@@ -1,4 +1,4 @@
-"""The rigid model's physics on its own (f116335d^:tests/sim.test.mjs's checks of web/sim,
+"""The rigid model's physics on its own (f116335d^:tests/sim.test.mjs's checks of the JS twin,
 ported): they hold on any twin, so they outlive the recorded JS outputs
 (tests/test_mech_dynamics.py skips when the twin changes)."""
 

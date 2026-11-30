@@ -2,7 +2,7 @@
 
 The PC (host/host.py) and the STM32G474 (docs/hardware/controller-g474.md)
 speak crank angles; IK, filtering and safety live on the PC. Per host tick:
-    host -> machine  send(q): crank angles, rad (web/kin q[0], MJCF A qpos;
+    host -> machine  send(q): crank angles, rad (q[0], MJCF A qpos;
                      0 at pose 0)
     machine -> host  status(): each drive's last encoder read (crank angle,
                      with its own time); rates are the host's to estimate

@@ -1,4 +1,4 @@
-// Material categories (web/shared/materials.js): part names from catalog.json
+// Material categories (hwc/web/shared/materials.js): part names from catalog.json
 // land in the right category; parts of no category keep their finish's values.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

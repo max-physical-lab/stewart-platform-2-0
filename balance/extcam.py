@@ -1,4 +1,4 @@
-"""External cameras around the plate: pinhole models, layouts, presets, visibility, triangulation.
+"""External cameras around the plate: pinhole models, layouts, presets, visibility.
 
 N global-shutter cameras (the DECXIN-2633V2 module: 1280×960, the rig's 102° diagonal lens = 89.3° × 73.1°,
 f = 648 px; balance/sensor.py CameraSpec is the same module under the plate) watch the ball above the plate.
@@ -6,7 +6,7 @@ They are MOUNTED ON THE PLATE'S RIM (`ExtRig.mounted`, the default: a mount is a
 the platform center, z along the normal, the top face 43 mm up) and move with it; the world pose of a camera is the
 plate's pose at the exposure × its mount. (`mounted=False`: fixed in the world, a ring around the machine, the
 comparison.) Each camera is free-running: its own exposure phase and clock rate, a latency from exposure to the host, a
-centroid noise in px, an exposure time (motion blur: balance/exttrack.py). No lens distortion (ASSUMED: the listing
+centroid noise in px, an exposure time (motion blur). No lens distortion (ASSUMED: the listing
 does not say; fisheyes: balance/extfish.py), no motion blur in the optics beyond that, calibration of the mount perfect unless the tracker is given a
 perturbed truth. Mounts that are not on the plate would need no plate pose; these do: the host knows the plate only as
 well as it knows its pose (FK or command, plus the hidden level error), the cameras see it as it is.
@@ -18,11 +18,6 @@ that can be bought (2.8 / 3.6 / 6 / 8 mm; 3.6 mm is 79.6° diagonal, near the li
 
 A ball is seen by a camera when its center projects into the image, it is ≥ `min_px` across, and no
 occluder is in the way (balance/extvis.py).
-
-`triangulate` (balance/exttri.py): ≥ 2 simultaneous pixels -> the ball's center, linear DLT then one Gauss–Newton step on the
-reprojection error, with the 3×3 covariance σ²(JᵀJ)⁻¹ from the pixel noise. A free-running rig is not
-simultaneous: the host filter takes each view as a ray (host/flight.py `ray`; its first fix is host/flightobs.py
-`fix`, a least-squares point of two rays); this is the ≤ 1 ms, simultaneous case (tests, validation).
 """
 
 from __future__ import annotations

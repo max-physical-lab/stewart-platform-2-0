@@ -9,7 +9,7 @@ gimbal's two small bodies turn on their own joints, so contacts see the
 yoke spin about Rr and the fork about R3.
 
 Every body is laid out at home (twin/home.py), so qpos0 closes the loops.
-Joint `ref` is the home angle: qpos equals web/kin's q (A = crank angle).
+Joint `ref` is the home angle: qpos equals space/kin.py's q (A = crank angle).
 Body frames are the CAD frame carried to home, so meshes stay in CAD
 coordinates and joint axes are rig.json's as they are. Units: m, kg.
 
@@ -47,7 +47,7 @@ WELD_SOLREF = "0.001 1"  # the mount bolted to the plate: rigid, 2 timesteps (0.
 # its impedance: MuJoCo's default (0.9, 0.95) left the bolt a spring in series with the drives, 31 % of the plate's
 # give under a static load at pose 0 (1.44× the drives' alone, 1.31–1.37× at home; near a singular pose 9× the sag:
 # docs/impulse-singularity.md §3); at (0.99, 0.999) 3.9 %, the plant step +1.6 % (paired, within noise); (0.999,
-# 0.9999) 0.4 % for +7.6 %. tests/test_weld_fidelity.py holds the plate's give to the drives'
+# 0.9999) 0.4 % for +7.6 %. a test since removed held the plate's give to the drives'
 WELD_SOLIMP = "0.99 0.999 0.001"
 HOME_GAP_MM = 1e-6  # loop closure required at qpos0
 RENDER = (1280, 960)  # offscreen buffer = camera resolution

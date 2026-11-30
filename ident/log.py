@@ -5,7 +5,7 @@ it sent, its setpoint, and the encoders' reads (each drive's G474 stamp and angl
 maps stamps to host time: host/clocksync.py); per camera frame the host time it arrived (`ready`: the host stamps a frame when it receives it) and the pixels (`px`, one row a marker or the
 ball). A frame's exposure time is not known on the real machine (it is the latency being identified): the sim
 adds it as `truth_t` for the tests only. Estimators read `Run`'s arrays, never the host. What a read is, how often and how fresh they come, and whether a drive
-follows are Run's methods (ident/reads.py holds the definitions once; the co-simulation's bench/read_cadence.py uses the same).
+follows are Run's methods (ident/reads.py holds the definitions once; the co-simulation's bench reader, removed in 92f2ebd1, used the same).
 """
 
 from __future__ import annotations

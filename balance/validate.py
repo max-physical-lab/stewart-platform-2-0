@@ -1,8 +1,7 @@
 """Checks of the plant (balance/plant.py) against independent references.
 
-1. Platform: the rigid model (mech/rigid.py: web/sim's closed-chain
-   dynamics in Python, its own derivation, pinned to the JS by
-   tests/test_mech_rigid.py) and the host (host/host.py) streaming the same
+1. Platform: the rigid model (mech/rigid.py: the closed-chain dynamics in
+   Python, its own derivation) and the host (host/host.py) streaming the same
    setpoints to the simulated machine (host/machine.py) -> the same platform
    motion (cross_check).
 2. Ball, analytic: rolling without slip down a held tilt accelerates at
@@ -50,7 +49,7 @@ APPROACH, HOLD = 0.5, 0.5  # s: the rigid run's min-jerk line from zero to home,
 
 
 def rigid_trace(scenario: str, home, rate: float = RATE, log_every: float = 5e-3) -> dict:
-    """The rigid model's run of a host script about home (was balance/js_trace.mjs):
+    """The rigid model's run of a host script about home:
     at rest at zero, where the plant boots, it settles 0.3 s, moves to home along a
     min-jerk line in APPROACH s, holds HOLD s, then runs the script as offsets from
     home. {targets: [[t, pose] per host tick, t from the run's start, scheduled as

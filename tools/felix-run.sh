@@ -17,14 +17,14 @@
 # run worktree links to felix main's two directories (SP2_FELIX_ASSETS=ship tars this checkout's
 # instead: for a job that rewrites them — `npm run assets` — a link would write into felix main's);
 # otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (tools/assets-fresh.py:
-# built from its current inputs); stale or unknown, the run is refused and says how to fix it. venv: `uv sync --frozen
-# --group rl` in the worktree (uv's cache makes it quick); node_modules: felix main's.
+# built from its current inputs); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
+# checkout's uv.lock (tools/felix-venv.sh); node_modules: felix main's.
 # Cancelled (INT/TERM), the run's whole process group on felix is killed and its worktree removed.
 # Whole script in main(): the shell reads a function whole, so editing this file while a run waits
 # does not shift the bytes it reads next. Locked on felix for the run's life (tools/felix-lib.sh
 # felix_hold) so tools/felix-gc.sh never sweeps a run that is still going; a cleanup that fails says
 # so (felix-gc sweeps what it left).
-#   sh tools/felix-run.sh 1 HEAD 'uv run pytest -q tests/test_rl_pivot.py'
+#   sh tools/felix-run.sh 1 HEAD 'uv run pytest -q tests/test_lane.py'
 #   sh tools/felix-run.sh -m 2 4 HEAD 'npm run space' web/assets/motion_space.json
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
@@ -92,7 +92,7 @@ main() {
   # The venv for this checkout's uv.lock (X25): built once per key (tools/felix-venv.sh: bounded, logged, stamped last, one build at a time
   # per key), then used as it is: a stamped venv costs no uv call. The build's own output is on felix (<venv>.log); its failure says where.
   # UV_FROZEN: the run never rewrites uv.lock.
-  venv=$(ssh_ "$target" "cd $run && sh tools/felix-venv.sh ensure \$HOME/.cache/sp2-venv rl" | tail -n 1) || {
+  venv=$(ssh_ "$target" "cd $run && sh tools/felix-venv.sh ensure \$HOME/.cache/sp2-venv" | tail -n 1) || {
     echo "felix-run: the venv for this uv.lock is not ready on $target_name (see the lines above; $(felix_state_cmd) names felix's queue)" >&2
     ssh_ "$target" "$(felix_state_cmd)" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
     exit 1

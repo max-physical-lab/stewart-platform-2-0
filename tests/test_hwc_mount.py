@@ -9,7 +9,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from host.server import make_app
 
-SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this (source/lockdiff.py)
+SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this
 
 
 def test_hwc_modules_are_served_through_the_guard():

@@ -117,7 +117,7 @@ def test_hwc_agent_page_has_no_input() -> None:
 
 def test_hwc_is_a_git_pin_on_main() -> None:
     """A local `path` source for hwc (developing it beside this repo: a branch's) works on one machine and breaks the
-    lane and cloud boxes, which ship this checkout and not ../hw-console: main pins a git rev."""
+    other Mac's runs, which ship this checkout and not ../hw-console: main pins a git rev."""
     run = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True, check=True)
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text()).get("tool", {}).get("uv", {}).get("sources", {})
     assert "hwc" in sources, "hwc has no [tool.uv.sources] entry: it would resolve from PyPI"

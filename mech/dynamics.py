@@ -1,6 +1,6 @@
 """Rigid-body dynamics of the whole platform in crank coordinates q (rad,
-relative to the CAD angle), from the twin's own kinematics (web/sim/dynamics.js
-in Python, the same finite differences: tests/test_mech_dynamics.py pins it):
+relative to the CAD angle), from the twin's own kinematics (the retired JS dynamics,
+ported to Python, the same finite differences: tests/test_mech_dynamics.py pins it):
 
   M(q) q̈ + h(q, q̇) = τ − g(q)
 
@@ -50,7 +50,7 @@ def _vee(D):
 
 class Dynamics:
     """M, g, h at a pose of platform P (its IK branch and last joint vector: each
-    pose is solved from P's state, as web/kin's solveQ from P.lastQ())."""
+    pose is solved from P's state, as space/kin.py's IK from P's last q)."""
 
     def __init__(self, P: Platform, mech: Mech):
         self.P, self.mech = P, mech

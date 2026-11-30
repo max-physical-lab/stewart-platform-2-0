@@ -3,7 +3,7 @@
 Run by `npm run space`, after python -m space space:
 - a joint `range` wherever joint_limits.json's swept table closes a side
   (R1 one side, R2 both; A, Rc, Rr and R3 are free); a free side is ±π,
-  the sweep's span. Units: qpos = web/kin's q (twin/mjcf.py: every leg
+  the sweep's span. Units: qpos = space/kin.py's q (twin/mjcf.py: every leg
   joint is a joint of the model), so the table's q is the range as it is.
 - each crank servo's `ctrlrange`: motion_space.json's crank envelope;
 - <custom><text name="motion_space" data=signature>: what they come from

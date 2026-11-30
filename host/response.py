@@ -1,6 +1,6 @@
 """The machine's response to one disturbance (host/disturb.py), from samples
 of it: live, every SAMPLE (2 ms) of simulated time; in the battery
-(host/battery.py), every millisecond, its deviation taken from an undisturbed
+(the battery tool, removed in 92f2ebd1), every millisecond, its deviation taken from an undisturbed
 run of the same seed.
 
 A sample: t (s), the deviation (6: mm, deg; live the true pose less the

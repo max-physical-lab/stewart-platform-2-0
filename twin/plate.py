@@ -1,8 +1,7 @@
 """Parametric moving plate: the CAD plate's design, re-laid out.
 
 The Shapr3D plate is a plain disk (r 110, 6 mm) with six M3 clearance-hole
-triangles, one per mount. A plate design (cad/plate_design.json, chosen by
-was design/study.mjs) moves every triangle to radius r at pair angle ±beta (pair
+triangles, one per mount. A plate design (cad/plate_design.json, chosen by the retired JS design study) moves every triangle to radius r at pair angle ±beta (pair
 azimuths measured from the CAD layout, pair_centers), turning it with its azimuth so the mount keeps its
 orientation to the radial direction, and sets the disk radius. Which holes
 form a mount's triangle comes from the bolting (the plate alone is

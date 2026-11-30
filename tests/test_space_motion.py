@@ -1,4 +1,4 @@
-"""space/space.py (what web/motion/space.js was) on the design geometry: with the operational error the
+"""space/space.py (what the deleted JS motion space was, ce37fe91) on the design geometry: with the operational error the
 machine's walks are held to the oracle (space/oracle.py: the ball sampled, the IK and the full check), and a
 walk dropped early, a check, leave the platform where the contract says."""
 

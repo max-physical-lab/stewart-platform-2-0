@@ -1,5 +1,5 @@
 // The control page's startup bar's plumbing: the stages (web/control/startup.js), the downloads'
-// bytes (web/shared/fetchbytes.js) and the host's build steps over the line (web/control/link.js).
+// bytes (hwc/web/shared/fetchbytes.js) and the host's build steps over the line (web/control/link.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodedTotal, fetchBytes, makeTally, parseJson } from 'hwc/shared/fetchbytes.js';

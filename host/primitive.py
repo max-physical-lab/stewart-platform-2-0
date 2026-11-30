@@ -23,7 +23,7 @@ PROFILES = ("impulse", "hold", "stream", "periodic", "noise")
 OF = {("plate", "force"): "force", ("plate", "torque"): "torque", ("base", "accel"): "base", ("ball", "force"): "ball"}
 # N, N·m, m/s²: a held or streamed level's cap (the ball's: host/ballcaps.py, per ball). The table's is under the table-shake
 # ladder's worst margin (1.68 m/s² at 0.5 Hz, golf: it is the plate's cone, g·sin(tilt)): a slide or a loop at 8 m/s²
-# lost the ball at 1 and 2 Hz in every machine sample (host/capcheck.py, 2026-10-20)
+# lost the ball at 1 and 2 Hz in every machine sample (measured with a tool since removed, 2026-10-20)
 STREAM = {"force": 60.0, "torque": 3.0, "base": 1.5}
 # N·s, N·m·s, m/s: an impulse's cap (the ball's: host/ballcaps.py). The torque's 0.5 is 63 % of the lowest stall trip
 # (roll 0.795, pitch 0.83, yaw 1.08 N·m·s: docs/impulse-singularity.md); 0.8 was on roll's

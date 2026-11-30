@@ -2,7 +2,7 @@
 
 web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
 - the crank servos replaced by the fitted SERVO42D (balance/servo.py) on the
-  motor shaft, as mech/rigid.py (was web/sim/sim.js): ctrl = motor torque J0·α_cmd, applied
+  motor shaft, as mech/rigid.py: ctrl = motor torque J0·α_cmd, applied
   through the gear η·N; the rotor, pulleys and belts reflected onto the
   crank joint as armature (balance/params.py). Joint damping is zeroed: the
   drive's losses are in the servo fit, joint friction is not modeled (as in
@@ -127,7 +127,7 @@ class Plant(BallWorld, Reads):
         self._fb = np.zeros(15)  # step_py's balance/hit.py, impact.py scratch (the kernel's: Stepper.fb)
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
-        self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= web/kin q[0] = 0)
+        self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= space/kin.py q[0] = 0)
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
@@ -208,7 +208,7 @@ class Plant(BallWorld, Reads):
     @property
     def batches(self) -> bool:
         """The runner may hand it runs of steps (`run`: the kernel's, balance/stepper.py), not one
-        `step` at a time (a Python plant; a subclass that reads every step: mech/machine.py)."""
+        `step` at a time (a Python plant; a subclass that reads every step, as the retired scripted machine did)."""
         return self._stepper is not None
 
     def step(self) -> None:

@@ -2,7 +2,7 @@
 
 > 三輪 bench 的整合模型（含勘誤、對 2.0 的含義）：[`docs/hardware/servo42d-model.md`](../../../docs/hardware/servo42d-model.md)。
 
-所有數字可由 `raw/` 重算：`PYTHONPATH=. uv run python -m bench.report bench/results/2026-10-17-servo42d-id3`。
+所有數字原可由 `raw/` 重算（報表腳本已於 92f2ebd1 移除；`summary.md`／`summary.json` 為其產出物）。
 完整表格見 [`summary.md`](summary.md)（自動產生）；機器可讀 [`summary.json`](summary.json)。
 
 ## 受測物與條件
@@ -86,7 +86,7 @@
 | 路徑 | 內容 |
 |---|---|
 | `raw/<block>__<test>.json.gz` | 每個測試的完整原始紀錄：收到的每一幀（板上時戳）、送出的每一幀（板上時戳、標籤）、逾時、錯誤、參數、前後匯流排狀態 |
-| `raw_discarded/`（已移除） | 作廢資料（OPEN 第一輪 host 時戳配對錯位、`*_ms64/ms128` 第一版漏設細分）；目錄已移除，可由 `git log -- bench/results/2026-10-17-servo42d-id3/raw_discarded` 找回 |
+| `raw_discarded/`（已移除） | 作廢資料（OPEN 第一輪 host 時戳配對錯位、`*_ms64/ms128` 第一版漏設細分）；目錄已於 6f2d0938 移除，可由該 commit 的父提交找回 |
 | `summary.md` / `summary.json` | 所有指標 |
 | `plots/f01–f24` | 學術格式圖（`~/files/desktop-misc/學術圖表格式規範.md`） |
 | `campaign.log` | 執行紀錄 |

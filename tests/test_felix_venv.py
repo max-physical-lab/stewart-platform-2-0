@@ -1,4 +1,4 @@
-"""The keyed venv (tools/felix-venv.sh, X25): the key is the uv.lock hash and the group; a stamped venv is used as it is (no uv call); a missing,
+"""The keyed venv (tools/felix-venv.sh, X25): the key is the uv.lock hash; a stamped venv is used as it is (no uv call); a missing,
 partial or other-key stamp rebuilds; a failed build leaves no stamp; a second ensure finds the stamp. A fake `uv` on PATH counts the builds."""
 
 from __future__ import annotations
@@ -44,13 +44,12 @@ def _builds(tmp: Path) -> int:
     return len(log.read_text().splitlines()) if log.exists() else 0
 
 
-def test_the_key_is_the_lock_and_the_group(tmp_path):
+def test_the_key_is_the_lock(tmp_path):
     co = _checkout(tmp_path)
-    a = _run(["key", "uv.lock", "rl"], co, _env(tmp_path)).stdout.strip()
-    assert len(a) == 64 and a == _run(["key", "uv.lock", "rl"], co, _env(tmp_path)).stdout.strip()  # stable
-    assert a != _run(["key", "uv.lock", "other"], co, _env(tmp_path)).stdout.strip()  # the group is in the key
+    a = _run(["key", "uv.lock"], co, _env(tmp_path)).stdout.strip()
+    assert len(a) == 64 and a == _run(["key", "uv.lock"], co, _env(tmp_path)).stdout.strip()  # stable
     (co / "uv.lock").write_text("version = 2\n")
-    assert a != _run(["key", "uv.lock", "rl"], co, _env(tmp_path)).stdout.strip()  # a changed lock is a new key
+    assert a != _run(["key", "uv.lock"], co, _env(tmp_path)).stdout.strip()  # a changed lock is a new key
 
 
 def test_a_build_is_stamped_and_the_next_ensure_uses_it_without_uv(tmp_path):

@@ -8,7 +8,6 @@ dependencies = [
     "cloudpickle>=3.1.2",
     "coacd==1.0.14",
     "coal>=3.0.3",
-    "gymnasium>=1.4.0",
     "hwc",
     "manifold3d>=3.5.5",
     "mapbox-earcut>=2.1.0",
@@ -40,11 +39,6 @@ dev = [
     "ruff==0.17.1",
     "vulture>=2.16",
 ]
-rl = [
-    "stable-baselines3>=2.9.0",
-    "tensorboard>=2.21.0",
-    "torch>=2.14.1",
-]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -52,12 +46,12 @@ addopts = "-p tests.goldens -m 'not slow'"  # the default tier; npm test (the wh
 timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate (00-README §13 X7); slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
-    "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips; runs on the cloud box. Applied by the plugin to every test that requests the `golden` fixture (test_fwsend_pin.py)",
-    "timing: RTF or wall-time measurement: only oscar's clock counts (tools/rtf.sh); stays off the cloud box (tools/lane-remote.sh, test:changed). No test asserts a speed today: the wall bounds in tests are hang or detach guards with structural margins (500x), not speed claims; a test that does assert one gets this marker",
+    "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips. Applied by the plugin to every test that requests the `golden` fixture (test_fwsend_pin.py)",
+    "timing: RTF or wall-time measurement: only oscar's clock counts (tools/rtf.sh); never moved to the other Mac (tools/lane-pin.sh). No test asserts a speed today: the wall bounds in tests are hang or detach guards with structural margins (500x), not speed claims; a test that does assert one gets this marker",
 ]
 
 [tool.uv]
-default-groups = ["dev", "bench"]  # rl (torch, SB3) is opt-in: `uv run --group rl` where training runs
+default-groups = ["dev", "bench"]
 
 [tool.ruff]
 target-version = "py313"
@@ -100,10 +94,3 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a private repo): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
 hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "b50f01194162a89894448a6a0e9329fc8a59aaf1" }
-# torch on the CPU-only cloud boxes (Linux aarch64): the CPU wheels, not the default CUDA ones (GBs of nvidia-* per box)
-torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
-
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true

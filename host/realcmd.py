@@ -122,7 +122,7 @@ def record(live, page, msg: dict) -> None:
 
 
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
-# a verb with no handler here is refused ("not on the real machine yet"), and tests/test_real_handlers.py pins that every row has one
+# a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one
 REAL_HANDLERS = {
     "power": lambda live, page, msg: powerverb.power(live, msg),  # host/powerverb.py: the one handler (the recover ladder included)
     "mode": mode_verb,

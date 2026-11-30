@@ -1,7 +1,7 @@
 """Pin the motion acceptance's sequence and baselines from the legsd run files (felix ~/tmp/sp2/runs), into host/accept_motions.json.
 
 - The sequence: the 14 legsd `arrive` runs of 2026-11-29 (run-20261129-115949 … 120006, in time order). Each header's `to` is the bench's
-  crank angles θ (deg, six legs); the host's crank angles are q_i = to_crank(θ) (host/crankplan.py: the inverse of the bench's
+  crank angles θ (deg, six legs); the host's crank angles are q_i = to_crank(θ) (host/rigmap.py to_crank: the inverse of the bench's
   q_th, 16 − θ on even legs, θ − 16 on odd); the pose is balance/kin.py CrankIK.forward(q) from pose 0 (chord=False: a function of q
   alone). Each pose is checked against CrankIK.solve (the round trip returns q).
 - The baselines, per run file, with the same functions host/accept.py uses on the hub:

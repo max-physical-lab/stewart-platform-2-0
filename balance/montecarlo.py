@@ -122,7 +122,7 @@ def main() -> None:
     with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief, args.perturb)) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
     res = result(args.n, args.seed, args.ctl, args.kf, trials, args.belief, {"perturb": args.perturb, "level": args.level, "latency": args.latency, "noise": args.noise})
-    if args.shard:  # the merge (tools/shardmerge.py) summarises and draws
+    if args.shard:  # shard: trials only (the merge tool was removed in 92f2ebd1)
         (args.out / shard.name("montecarlo", args.shard)).write_text(json.dumps({**res, "shard": list(args.shard)}))
         print(f"shard {args.shard[0]}/{args.shard[1]}: {len(trials)} trials -> {args.out}")
         return

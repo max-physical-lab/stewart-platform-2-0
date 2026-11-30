@@ -1,4 +1,4 @@
-"""SERVO42D position mode (F5) on the motor shaft: web/sim/servo.js in Python.
+"""SERVO42D position mode (F5) on the motor shaft: the retired JS servo model, in Python.
 
 The model fitted by mech/servo_fit.py (params in web/assets/servo.json).
 Units: rad, rad/s, s. `step` returns the no-load acceleration command α_cmd;
@@ -12,7 +12,7 @@ The drive's torque falls with speed (voltage limit): |α_cmd| ≤ min(A_MAX,
 P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking;
 with_vdc puts the dq motor's ceiling at a supply voltage instead
 (balance/motor_dq.py): the machine's, at MACHINE_VDC (the plant and the
-host's dynamics, mech/sim.py's machine, mech/rigid.py's runs); the fitted P
+host's dynamics, the retired scripted machine, mech/rigid.py's runs); the fitted P
 is the bench's supply (12–14 V by inference: `Plant(vdc=None)`, the rigid
 model's recorded JS parity).
 """

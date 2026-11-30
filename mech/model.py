@@ -1,4 +1,4 @@
-"""Mass model of the mechanism (web/sim/params.js + massprops.js in Python).
+"""Mass model of the mechanism (the retired JS params and massprops, in Python).
 
 Every moving body's {m kg, c mm, I kg·mm² about c} from the twin's meshes
 (model.glb, as the JS reads them: float32 vertices), each part weighed by its

@@ -1,7 +1,6 @@
 """The host's IK (space/platform.py, the only IK: the pages draw from its
 joints) on the built rig: closure, branch continuity and failure handling.
-Ported from f4a4b872^:tests/kin.test.mjs, deleted with the JS IK it tested (web/kin
-leg.js, platform.js; see git history)."""
+Ported from f4a4b872^:tests/kin.test.mjs, deleted with the JS IK it tested (its leg.js and platform.js; see git history)."""
 
 import numpy as np
 

@@ -52,7 +52,7 @@ _T = TypeVar("_T", float, np.ndarray)
 TICK = 1 / 800  # s, the F5 timer (G474 clock)
 DELIVERIES = ("timer", "playout", "locked")
 QUANTS = (None, "round", "shape")  # the F5 target as sent: floats (the sim's old), whole counts, counts noise-shaped
-QUANT = "round"  # the G474's (spec §4.3, B9): host/delivery_study.py quant — the same as floats but creep (+12 % ripple);
+QUANT = "round"  # the G474's (spec §4.3, B9; the delivery study that measured it was removed in 92f2ebd1): the same as floats but creep (+12 % ripple);
 #   shaped toggles a count at a held target (257 Hz, audible)
 PATTERN = 3  # drive ticks per pattern (default): the bench's 2 buses x 3 drives (g474-delivery §0)
 UNLOCKED_EVERY = 3  # a drive not locked to its tick gets the F5 timer's frame only every this many ticks, staggered by leg: 800 Hz of F5 off the drive's tick hung the bench's drives (until a 24 V cycle); 267 Hz holds (firmware/g474/core/fw_cfg.h)

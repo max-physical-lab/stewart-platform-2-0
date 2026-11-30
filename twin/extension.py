@@ -4,8 +4,8 @@ its motor axis A, and a printed spacer — the output hub's radius, i.e. the
 bore of the output pulley's base bearing — fills the gap from the crank
 hub's old gearbox-side face to its new one. The gearbox stays put. Mounts are
 bolted to the plate afterwards (rig.py), so the plate design (r, beta) keeps
-its meaning; home is re-solved there. Same operation as the old design/variant.mjs
-extend(), which the design study uses on the built twin.
+its meaning; home is re-solved there. Same operation as the retired JS variant
+extend(), which the retired design study used on the built twin.
 
 With the built hub (twin/hub.py, cad/arm.step) the extension is the part's:
 seat_hub bolts it flush on the output pulley of every leg (the export's place
@@ -65,8 +65,7 @@ def _spacer(parts: list[Part], catalog: dict, i: int, foot: np.ndarray, a_dir: n
 
 
 def _face(parts: list[Part], catalog: dict, i: int, a_pt: np.ndarray, a_dir: np.ndarray) -> float:
-    """Leg i's hub gearbox-side end along A: a planar face normal to A, so its vertices carry the extreme (the old
-    design/variant.mjs took it from the mesh)."""
+    """Leg i's hub gearbox-side end along A: a planar face normal to A, so its vertices carry the extreme (the retired JS variant took it from the mesh)."""
     hub = next(p for p in parts if catalog["parts"].get(p.id, {}).get("name") == f"legs/leg_{i}/crank/hub")
     return min(float((np.array([v.X, v.Y, v.Z]) - a_pt) @ a_dir) for v in hub.solid.vertices())
 

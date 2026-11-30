@@ -50,7 +50,7 @@
 # Local by default (user, 2026-10-23: oscar and felix are full lanes, memory-gated; felix's through
 # tools/felix-run.sh). This script only ever queues HERE: `sh tools/run.sh` (same arguments) puts the job on whichever Mac has room, asking
 # `lane.sh --room [-m GB] <n>` (one line: would it be admitted now, else how many GB short; nothing started).
-# SP2_LOCAL=1 marks a timing measurement (host.perf, pytest -m timing): another CPU would make the number meaningless.
+# SP2_LOCAL=1 marks a timing measurement (space.bench, pytest -m timing): another CPU would make the number meaningless.
 #
 #   sh tools/lane.sh 2 npm run space
 #   sh tools/lane.sh 1 uv run python diag.py
@@ -59,27 +59,19 @@ set -u
 # A worktree's copy of this script is whatever its branch was cut with: 2026-10-20 sessions in old worktrees ran
 # their stale lane.sh (old forward, no upload lock) beside the fixed one. Hand over to the main checkout's copy
 # when that differs from this one. The caller's $PWD, and with it the
-# checkout detection and the forwarded tree, stay the caller's. Not on the box (its lane.sh is shipped there);
+# checkout detection and the forwarded tree, stay the caller's.
 # SP2_LANE_MAIN is set by the hand-over itself (no loop) and by the lane's own tests, which run this very file.
 _main=$HOME/project/max-physical-lab/stewart-platform-2-0/tools
-if [ -z "${SP2_LANE_MAIN:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # (lane.sh, and the two files it sources: any of them stale hands over)
+if [ -z "${SP2_LANE_MAIN:-}" ]; then  # (lane.sh, and the two files it sources: any of them stale hands over)
   for _f in lane.sh lane-mem.sh plat.sh; do
     if [ -f "$_main/$_f" ] && ! cmp -s "$_main/$_f" "$(dirname "$0")/$_f"; then SP2_LANE_MAIN=1 exec sh "$_main/lane.sh" "$@"; fi
   done
 fi
-. "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux (shipped beside lane.sh on the box)
+. "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
-if [ -z "${SP2_LANE_SLOTS:-}" ]; then
-  if [ -n "${SP2_LANE_MEMGB:-}" ]; then  # the AWS box's lane: half GB of the RAM its jobs may hold
-    SP2_LANE_SLOTS=$((2 * ${SP2_LANE_MEMGB%.*}))
-  elif [ -n "${SP2_LANE_CPU:-}" ]; then  # a lane box without the RAM figure: a slot a vCPU
-    SP2_LANE_SLOTS=$(plat_ncpu)
-  else
-    SP2_LANE_SLOTS=$(plat_laneslots)
-  fi
-fi
+[ -n "${SP2_LANE_SLOTS:-}" ] || SP2_LANE_SLOTS=$(plat_laneslots)
 # SP2_LANE_CAP, when set, caps the slots here (an exported SP2_LANE_SLOTS too; the lane's own tests).
-if [ -z "${SP2_LANE_CPU:-}" ] && [ -n "${SP2_LANE_CAP:-}" ] && [ "$SP2_LANE_SLOTS" -gt "$SP2_LANE_CAP" ]; then
+if [ -n "${SP2_LANE_CAP:-}" ] && [ "$SP2_LANE_SLOTS" -gt "$SP2_LANE_CAP" ]; then
   SP2_LANE_SLOTS=$SP2_LANE_CAP
 fi
 N=$SP2_LANE_SLOTS
@@ -89,8 +81,8 @@ legacy=${SP2_LANE_LEGACY:-/tmp/sp2-heavy.lock}
 OLD="0 1 2 3 4 5 6 7 8 9"
 mkdir -p "$dir/queue" "$dir/guard"
 me=
-over=0 unreal=0 charged=0 memacc=  # tools/lane-mem.sh: what the running jobs hold, and the watchdog (not on the AWS box: its lane counts its own RAM)
-if [ -z "${SP2_LANE_CPU:-}" ] && [ -z "${SP2_LANE_MEMGB:-}" ]; then memacc=1; . "$(dirname "$0")/lane-mem.sh"; fi
+over=0 unreal=0 charged=0
+. "$(dirname "$0")/lane-mem.sh"  # what the running jobs hold, and the watchdog
 
 held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
   ! lockf -k -s -t 0 "$1" true && { sleep 0.2; ! lockf -k -s -t 0 "$1" true; }
@@ -107,7 +99,7 @@ scan() {  # free, nfree: this lane's free slots; spare: nfree less what the old 
   spare=$nfree
   for o in $OLD; do [ ! -e "$old/$o.lock" ] || ours $o || ! held "$old/$o.lock" || spare=$((spare - 6)); done
   ! held "$legacy" || spare=$((spare - 24))
-  [ -z "$memacc" ] || { lane_account; spare=$((spare - over)); }
+  lane_account; spare=$((spare - over))
 }
 ahead() {  # the need of the oldest live waiter queued before this one ($me; the guard: the head's)
   for t in $(ls "$dir/queue" | sort -t- -k1,1n -k2,2n); do
@@ -147,7 +139,7 @@ guard_up() {  # one guard: started in its own session (the caller's process grou
     </dev/null >/dev/null 2>&1 &)
 }
 [ "${1:-}" != --guard ] || { guard; exit 0; }
-[ "${1:-}" != --memguard ] || { [ -z "$memacc" ] || memguard; exit 0; }  # (nothing to watch on the AWS box: a no-op, not usage)
+[ "${1:-}" != --memguard ] || { memguard; exit 0; }
 room=; [ "${1:-}" != --room ] || { room=1; shift; }  # --room [-m GB] <n>: would it be admitted now? One line, nothing started (room_report, tools/lane-mem.sh; tools/run.sh)
 
 if [ -n "${SP2_LANE_GB:-}" ]; then
@@ -163,12 +155,7 @@ case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
 [ $# -gt 0 ] || [ -n "$room" ] || usage
-c=1  # slots a process takes
-if [ -n "${SP2_LANE_MEMGB:-}" ]; then
-  c=$(awk -v g="$gb" -v w="$(( (N + 2 * $(plat_ncpu) - 1) / (2 * $(plat_ncpu)) ))" 'BEGIN { x = 2 * g; k = (x == int(x)) ? x : int(x) + 1; print (k < w) ? w : k }')
-  n=$((p * c))
-elif [ -n "${SP2_LANE_CPU:-}" ]; then n=$p  # a slot a process
-else n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'); fi
+n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }')  # half-GB slots
 # A job wider than the lane runs with the processes that fit (at least 1; one process larger than the
 # lane takes all of it), SP2_WORKERS the clamped count: the job's own parallelism follows it
 # (SP2_LANE_GRANT: space/cores.py workers() takes the count as granted, not the cores idle at the start).
@@ -178,13 +165,9 @@ held=${SP2_LANE_HELD:-}
 [ -z "$held" ] || [ -n "$room" ] || N=$held
 if [ "$n" -gt "$N" ]; then
   was=$p
-  if [ -n "${SP2_LANE_MEMGB:-}" ]; then p=$((N / c)); [ "$p" -ge 1 ] || p=1; n=$((p * c)); [ "$n" -le "$N" ] || n=$N
-  elif [ -n "${SP2_LANE_CPU:-}" ]; then p=$N; n=$N
-  else
-    p=$(awk -v n="$N" -v g="$gb" 'BEGIN { x = int(n / (2 * g)); print (x < 1) ? 1 : x }')
-    n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }')
-    [ "$n" -le "$N" ] || n=$N
-  fi
+  p=$(awk -v n="$N" -v g="$gb" 'BEGIN { x = int(n / (2 * g)); print (x < 1) ? 1 : x }')
+  n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }')
+  [ "$n" -le "$N" ] || n=$N
   echo "lane: $was processes × $gb GB do not fit the lane ($N slots): running with $p" >&2
 fi
 [ "$n" -ge 1 ] || usage
@@ -192,31 +175,29 @@ if [ -n "$held" ] && [ -z "$room" ]; then  # (the clamp above fitted it to the g
   echo "lane: inside a lane job's grant ($held slots): $p × $gb GB here, no second admission" >&2
   exec env SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$n" "$@"
 fi
-case "$*" in *host.perf* | *perfmodes* | *perfsplit* | *timeline*)  # a niced job sits on the efficiency cores: 2× the µs/step
+case "$*" in *space.bench* | *"pytest -m timing"*)  # a niced job sits on the efficiency cores: 2× the µs/step
   echo "lane: hint: this looks like a timing measurement; use 'sh tools/rtf.sh <cmd>' (exclusive, not niced, waits for a quiet machine)" >&2 ;;
 esac
 floor=${SP2_LANE_FLOOR_GB:-2}
-admit_lock() {  # the scan through job_add is one critical section: two waiters that each fit alone must not both pass (plat_swapping sleeps ~1 s between a scan and the admission); fd 7, flock(2) by perl as in tools/cloud-ship.sh (lockf(1) cannot wrap shell functions), gone with the process; not on the AWS box (slot locks only)
-  [ -n "$memacc" ] || return 0
+admit_lock() {  # the scan through job_add is one critical section: two waiters that each fit alone must not both pass (plat_swapping sleeps ~1 s between a scan and the admission); fd 7, flock(2) by perl (lockf(1) cannot wrap shell functions), gone with the process
   exec 7>"$dir/admit.lock"
   perl -e 'open F, "<&=7"; use Fcntl ":flock"; my $t = shift; alarm($t < 1 ? 1 : $t); exit(flock(F, LOCK_EX) ? 0 : 1)' "${SP2_LANE_ADMIT_S:-5}" || { exec 7>&-; return 1; }
 }
-admit_unlock() { [ -z "$memacc" ] || exec 7>&-; }  # (nothing started while it is held may outlive it: the job and the daemons start after)
-memok() {  # the real-memory gate: available less what the running jobs have yet to take (unreal) and this job's n/2 GB stays at or above the floor (sets avail); not on the AWS box (its lane counts its own)
-  [ -z "${SP2_LANE_CPU:-}" ] && [ -z "${SP2_LANE_MEMGB:-}" ] || return 0
+admit_unlock() { exec 7>&-; }  # (nothing started while it is held may outlive it: the job and the daemons start after)
+memok() {  # the real-memory gate: available less what the running jobs have yet to take (unreal) and this job's n/2 GB stays at or above the floor (sets avail)
   avail=$(plat_availgb) swapping=$(plat_swapping)
   [ "$swapping" = 0 ] && awk -v a="$avail" -v u="$unreal" -v n="$n" -v f="$floor" 'BEGIN { exit !(a - u - n / 2 >= f) }'
 }
-[ -z "$room" ] || { [ -n "$memacc" ] || usage; room_report; exit 0; }  # (the AWS box's lane counts its own RAM: no verdict from here)
+[ -z "$room" ] || { room_report; exit 0; }
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 # Under tools/stages.py (a log, a status file, a heartbeat, a stall watchdog and the machine's job registry: `uv run python tools/stages.py ps`); SP2_NO_STAGES=1 runs it bare.
-# A lane.sh with no stages.py beside it (a copy: the box's ~/lane.sh, the lane tests' temp tools) runs bare too, not exit 2.
+# A lane.sh with no stages.py beside it (a copy: the lane tests' temp tools) runs bare too, not exit 2.
 [ -n "${SP2_NO_STAGES:-}" ] || [ ! -f "$(dirname "$0")/stages.py" ] || set -- uv run --no-project python "$(cd "$(dirname "$0")" && pwd)/stages.py" exec -- "$@"
 set -- nice -n "$([ "$(plat_machine)" = oscar ] && echo 19 || echo 10)" env SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$n" sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
 t0=$(date +%s)
 me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
-trap 'rm -f "$me"; [ -z "$memacc" ] || job_del' EXIT
+trap 'rm -f "$me"; job_del' EXIT
 trap 'exit 130' INT TERM
 said= said_mem= never0= nv_said=
 adm_since= adm_said=0  # X25: a contended admit lock says so (who holds it), after SP2_LANE_CONTENDED_S (60) s, then every SP2_LANE_CONTENDED_EVERY_S (300) s
@@ -234,7 +215,7 @@ while :; do
   if admit_lock; then  # a waiter that cannot get the lock in SP2_LANE_ADMIT_S tries again next round
     adm_since=
     scan
-    [ -z "$memacc" ] || never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)
+    never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)
     if [ "$spare" -ge $((n + $(ahead))) ]; then
       if memok; then fit=1
       elif [ -z "$said_mem" ]; then
@@ -250,7 +231,7 @@ while :; do
       said=1
     fi
     if [ $fit -eq 1 ]; then  # registered before it leaves the queue (no round in which it is neither), inside the critical section
-      [ -z "$memacc" ] || job_add "$n"  # the lane counts what it holds
+      job_add "$n"  # the lane counts what it holds
       rm -f "$me"  # running: no longer in the way of the queue
     fi
     admit_unlock
@@ -260,7 +241,7 @@ while :; do
   if [ $fit -eq 1 ]; then
     pick=$(echo $free | cut -d ' ' -f "1-$n")
     echo "lane: $n of $N slots ($p × $gb GB) after $(($(date +%s) - t0)) s" >&2
-    [ -z "$memacc" ] || memguard_up  # the watchdog watches it
+    memguard_up  # the watchdog watches it
     guard_up
     # Each slot one lockf around the next, the highest first (one order for every job: no cycle). Up to
     # 1 s for each: a waiter's or the guard's probe holds a slot for a few ms (with -t 0 it failed 2 of
@@ -268,7 +249,7 @@ while :; do
     (for s in $pick; do set -- lockf -k -s -t 1 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
     [ $r -eq 75 ] || exit $r
-    [ -z "$memacc" ] || job_del  # a slot taken since the scan: not running yet
+    job_del  # a slot taken since the scan: not running yet
   fi
   guard_up
   sleep 2

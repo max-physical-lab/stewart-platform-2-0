@@ -1,4 +1,4 @@
-// Playground performance probe: a browser snippet, not part of any page (docs/playground-perf.md).
+// Playground performance probe: a browser snippet, not part of any page.
 // Paste it into the page's console (or the Browser pane's javascript_tool) on /control.html with a mode
 // running; it installs `window.pgperf` and returns 'installed'. Then
 //   await pgperf({ seconds: 5 })            -> one JSON report (also left in window.__pgres)

@@ -15,7 +15,7 @@ LANE = ROOT / "tools" / "lane.sh"
 
 
 def env(tmp: Path, **extra: str) -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_PLAT", "SP2_LOCAL", "SP2_CLOUD"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_PLAT", "SP2_LOCAL"))}
     return e | {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
                 "SP2_LANE_MAIN": "1", "SP2_LANE_GB": "0.5", "SP2_PLAT_AVAIL_GB": "5.5", "SP2_PLAT_SWAPPING": "0"} | extra
 

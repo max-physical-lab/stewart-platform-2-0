@@ -3,7 +3,7 @@
 The pages speak to the host as they would to the real one; what only a
 simulation has is kept apart, so the real machine drops it and nothing else:
 - host commands: {type: power, action: enable|release|stop|clear} (the
-  firmware's rules), {type: mode, mode: idle|stream|move|script|balance|catch}
+  firmware's rules), {type: mode, mode: idle|stream|move|script|balance}
   (only while the machine is on; it falls back to idle when it is not),
   {type: stream, pose} (clamped to the motion space: host/safety.py),
   {type: move, target, speed} (refused if it leaves the space), {type: script, name},
@@ -11,12 +11,10 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/wallgate.py). Modes: idle (hold), stream
   and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
-  (host/modes.py with balance/control.py), catch (host/catch.py: home, up to
-  the wait pose; a ball coming down is docked, touched or held, then handed
-  to Balance, and once it is gone the plate waits again);
+  (host/modes.py with balance/control.py);
 - sim actions, {type: sim, action, ...}: what a hand or the simulator does
   on the real machine's side (host/world.py): place, drop, throw, flick,
-  push, remove the ball (in any mode; only balance and catch keep it there; a drop
+  push, remove the ball (in any mode; only balance keeps it there; a drop
   may be aimed: xy, height, v; a throw is a release {p, v, spin?} or an aim
   {aim, height, azimuth, distance, speed|elevation|time|apex, arc?, spin?}:
   host/pitch.py; refused only when not physical, never for what the host
@@ -70,13 +68,10 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   walked (`walking`: its corners not all handed on; a page waits for it), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first), and `tiltMax` (deg: the
-  balancer's cap, per ball: hello's is the ball's at connect; in Catch the one in force: during
-  the glide after a hand-off, host/catch.py tilt_cap), and what a way out
+  balancer's cap, per ball: hello's is the ball's at connect), and what a way out
   being certified off the session thread is for (`certifying`: {move: target, mode: move} |
   {mode} | {script}, with the walk's `stage` and its `percent` once it reports
-  one, null: none; host/certify.py); in Catch `catch` (host/catch.py state:
-  phase approaching|waiting|watching|planned|seated|balancing, caught (hand-offs
-  so far), events ahead {kind, t, v}, est {t, pos, vel (world mm, mm/s), landed});
+  one, null: none; host/certify.py);
   outside Stream and Move, `targetJoints`:
   the target's joint vector (6×6 rad [leg][A, Rc, R1, Rr, R2, R3], solved on
   the host: Drawn below; null if it does not close),

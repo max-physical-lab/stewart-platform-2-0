@@ -2,7 +2,7 @@
 
 > 三輪 bench 的整合模型（含勘誤、對 2.0 的含義）：[`docs/hardware/servo42d-model.md`](../../../docs/hardware/servo42d-model.md)；2.0 主控（G474 × 3 條匯流排、每條兩顆）見 [`controller-g474.md`](../../../docs/hardware/controller-g474.md)。
 
-多顆馬達共用匯流排之前必須弄懂的行為。重跑：`PYTHONPATH=. uv run python -u -m bench.gaps <port> <本資料夾> [scenario…]`；畫圖：`PYTHONPATH=. uv run python -m bench.plots4 <本資料夾>`。
+多顆馬達共用匯流排之前必須弄懂的行為。重跑腳本已於 92f2ebd1 移除，本資料夾保留原始資料與圖。
 
 - 條件：SR_vFOC、3 A、no-ack（`8C 00 00`），橋接用最終版韌體（未回請求數管理，見 [protection §5](../2026-10-17-servo42d-protection/README.md)）。
 - 結束狀態：設定與 [`config_original.json`](config_original.json) 一致；`0x8D`=0000、`0x4A`=00、自動回報已關（靜默 1 s 收到 0 幀）；「F5 到現位」移動 0.00°（座標已同步）。
@@ -87,6 +87,6 @@ runTime（×10 ms）是**到完全停止的總時間**，含加減速：
 | `rebase` | §5 |
 | `timed_f6` | §6 |
 
-程式：`bench/tests6.py`（情境）、`bench/gaps.py`（執行）、`bench/metrics4.py`（解碼）、`bench/plots4.py`（圖）。
+程式：情境、執行、解碼與圖的腳本已於 92f2ebd1 移除。
 
 `autoreport`、`autoreport_load`、`reach`、`reach_stuck`、`rebase` 的 raw 在 repo 內沒有解碼程式（`metrics4.py` 只解 raw／service_table），§2、§4、§5 的數字是人工讀 raw 得來，無法經 repo 重跑。

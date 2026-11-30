@@ -5,7 +5,7 @@ Floating-point last bits differ between machines (Accelerate vs OpenBLAS, Darwin
 codegen: source/platform.py), so goldens live under tests/goldens/<source.platform.key()>/ and a
 platform is compared with its own. A platform with none FAILS (never skips):
 
-    record with --force-regen on this platform      # e.g. on the AWS box: tools/cloud-run.sh @work 'uv run pytest --force-regen tests/test_x.py' tests/goldens
+    record with --force-regen on this platform      # e.g. on felix: sh tools/run.sh 1 'uv run pytest --force-regen tests/test_x.py'
 
 Use it for class (c) tests only: a claim that behaviour is unchanged is a same-machine A/B (compare two
 runs in one process), and a correctness claim is a tolerance. Usage:

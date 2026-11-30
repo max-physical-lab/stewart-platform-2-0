@@ -1,6 +1,6 @@
 """The plant (balance/plant.py) against independent references (balance/validate.py).
 
-Platform: the rigid model (mech/rigid.py, web/sim's in Python) fed the same
+Platform: the rigid model (mech/rigid.py, the deleted JS twin's in Python) fed the same
 F5 stream moves the same way, to well under its own tracking error (~0.5 mm
 in sway). Ball: analytic rolling, the restitution it was given, and rest.
 Needs the built assets.

@@ -48,7 +48,7 @@ LEAVE = 40  # samples: and is off by then
 
 
 def part(name: str) -> str:
-    return re.sub(r"^legs/leg_(\d+)/", r"L\1 ", name)  # as web/motion/kinematic.js stopText
+    return re.sub(r"^legs/leg_(\d+)/", r"L\1 ", name)
 
 
 def deficits(report: dict, margin: float) -> dict:

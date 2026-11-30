@@ -82,7 +82,7 @@ def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None =
         last[:] = [reallive.build(spec, scale, log, emit, cfg.lease)]
         return last[0]
 
-    # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB: host/legs/record.py) is past hwc's 64 KiB default
+    # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB) is past hwc's 64 KiB default
     cfg = Config(build=build, policy=REAL_POLICY, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
     cfg.on_page = leasing.on_page(cfg.lease)
     return cfg

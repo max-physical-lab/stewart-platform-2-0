@@ -12,10 +12,10 @@
 #   "never fits here" (fit 2: not even with the lane empty, so waiting here cannot help) is not "full": it goes to the other Mac (queued there if
 #   need be), and when it never fits there either (or the other Mac cannot take it) it runs here, where lane.sh refuses it (exit 76, with the numbers).
 # Heavy work lives on felix (user, 2026-10-29: oscar is the laptop in use; nothing heavy may load it). From oscar the default placement is
-# therefore felix, queued in felix's lane when it is full, never here (SP2_PLACE=local or SP2_HEAVY_HERE=1 opt out); a dirty tree is shipped as a
+# therefore felix, queued in felix's lane when it is full, never here unless asked (SP2_PLACE=local or SP2_HEAVY_HERE=1: allowed when felix is full, user 2026-11-30); a dirty tree is shipped as a
 # snapshot commit (tracked + untracked, not ignored: refs/sp2/snap/<pid>, deleted after); felix not answering is exit 69, not a run here.
-# Never moved: SP2_LOCAL=1 (an RTF / timing measurement), SP2_CLOUD=1, the AWS box, a Mac that is neither oscar nor felix, timing and serving
-# commands, pytest that may run timing tests (tools/lane-pin.sh, the cloud's own list). Not shippable (a dirty tree: the other Mac has the commit,
+# Never moved: SP2_LOCAL=1 (an RTF / timing measurement), a Mac that is neither oscar nor felix, timing and serving
+# commands, pytest that may run timing tests (tools/lane-pin.sh). Not shippable (a dirty tree: the other Mac has the commit,
 # not the files; HEAD pushed to no remote, except oscar -> felix, which fetches it from oscar by sha; a missing -i path), the other Mac not
 # answering ssh in 4 s (oscar sleeps: asked once, never retried), a run that fails before the job started there: the job runs here, with a line
 # saying why. SP2_PLACE=local|felix|oscar forces a Mac (the other one: refused, exit 69, where it would have fallen back).
@@ -123,7 +123,7 @@ CMD=("$@")
 me=$(plat_machine) place=${SP2_PLACE:-auto} forced=0
 case $me in oscar) peer=felix rhost=$felix ;; felix) peer=oscar rhost=$oscar ;; *) peer= ;; esac
 case $place in local) go_local "SP2_PLACE=local" ;; auto) ;; felix | oscar) forced=1 ;; *) echo "run: SP2_PLACE is auto, local, felix or oscar" >&2; exit 2 ;; esac
-if [ -n "${SP2_LOCAL:-}${SP2_CLOUD:-}${SP2_ON_BOX:-}${SP2_LANE_CPU:-}${SP2_LANE_MEMGB:-}${SP2_LANE_HELD:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / SP2_CLOUD / the box / inside a lane job / an unknown Mac)"; fi
+if [ -n "${SP2_LOCAL:-}${SP2_LANE_HELD:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / inside a lane job / an unknown Mac)"; fi
 if [ "$me" = oscar ] && [ $forced = 0 ] && [ -z "${SP2_HEAVY_HERE:-}" ]; then place=felix forced=1 heavy=1; fi  # heavy work lives on felix (header): timing/serving jobs too
 why=
 if [ -z "${heavy:-}" ] && timing_cmd; then go_local "pinned here (timing or serving command)"; fi

@@ -20,7 +20,7 @@ cd "$root" || exit 78
 . "$root/tools/plat.sh"
 state=${SP2_STATE_DIR:-$HOME/sp2-state}
 envfile="$state/env/$svc.env"
-[ -r "$envfile" ] || { echo "sp2-host: no $envfile (SP2_MACHINE=…): docs/deploy.md" >&2; exit 78; }
+[ -r "$envfile" ] || { echo "sp2-host: no $envfile (SP2_MACHINE=…): docs/entrypoints.md" >&2; exit 78; }
 set -a
 . "$envfile"
 set +a

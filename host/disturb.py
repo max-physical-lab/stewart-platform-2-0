@@ -34,7 +34,7 @@ from balance.external import puck_radius
 from balance.scenarios import SETTLE_MM
 
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
-from .nominal import nominal  # also host/trial.py's
+from .nominal import nominal
 from . import dstream
 from .ballcaps import gesture_caps
 from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase

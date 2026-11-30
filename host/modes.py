@@ -33,7 +33,7 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 LOST = 0.5  # s without a sighting
 AIR_MM = 10.0  # a sighting this far above the plate (its apparent diameter's distance; σ 1.5–1.9 mm per px of
 # diameter noise) is a ball in the air: read onto the plate it was a phantom 140 mm out that tilted the plate to
-# its cap under a throw still 2.4 m up (Pitcher, process 273); host/catch.py hands over hops lower than this
+# its cap under a throw still 2.4 m up (Pitcher, process 273).
 
 
 class Balance:
@@ -105,7 +105,7 @@ class Balance:
             self.frames.append(f)
 
     def take(self, t: float, host, est: dict) -> None:
-        """A ball handed over at host time t (host/catch.py): its filter seeded with the flight
+        """A ball handed over at host time t: its filter seeded with the flight
         estimate's position and velocity on the plate (world `est`, the host's belief of the plate)."""
         R, x = host.belief(t)
         p, v = R.T @ (est["pos"] - x), R.T @ est["vel"]

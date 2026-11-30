@@ -96,7 +96,7 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
 
 
 def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():
-    """host/scripts.py's scripts are web/sim/scenarios.js's (frozen: tests/jsfixture.py;
+    """host/scripts.py's scripts are the deleted JS twin's scenarios (frozen: tests/jsfixture.py;
     tests/test_space_assets.py walks them through the motion space)."""
     from host.scripts import SCRIPTS
     from tests import jsfixture

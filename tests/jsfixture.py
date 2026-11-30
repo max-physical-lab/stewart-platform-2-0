@@ -1,6 +1,6 @@
-"""The JS references, frozen: what the JS twin (deleted in f116335d and ce37fe91:
-web/collide, web/motion, web/sim, design/*.mjs, design/method/*.mjs) answered on the parity tests' cases, recorded
-once while it existed (tests/record_js.py, deleted with it: see git history)
+"""The JS references, frozen: what the JS twin (deleted in f116335d and ce37fe91: its collide, motion,
+sim and design modules) answered on the parity tests' cases, recorded
+once while it existed (its recorder was deleted with it: see git history)
 into tests/fixtures/js/<name>.json.
 
 What is left are the fixtures keyed only on inputs that cannot move: the servo the JS ran on

@@ -1,4 +1,4 @@
-"""space/limits.py (what web/collide/limits.js + design/limits.mjs were): the signatures, the swept
+"""space/limits.py (what the deleted JS collide and design limits were, f116335d and ce37fe91): the signatures, the swept
 ranges and culprits against joint_limits.json, the violations; the JSON it writes is JSON.stringify's
 character for character."""
 

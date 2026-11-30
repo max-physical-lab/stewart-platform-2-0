@@ -1,6 +1,6 @@
 /* Six scripted SERVO42Ds for the C unit tests of the boot and the power states: they answer what the core asks
- * (settings reads and writes, 0x3A/0x3E/0x31/0x35, F3 F7 0x92 0x3D), with the registers of tests/g474c/settings.py's
- * factory drive, and can be told to refuse a write, to stay mute or to wake up enabled (the co-simulation has the
+ * (settings reads and writes, 0x3A/0x3E/0x31/0x35, F3 F7 0x92 0x3D), with the registers of the factory drive (its settings table was removed in ed074840),
+ * and can be told to refuse a write, to stay mute or to wake up enabled (the co-simulation has the
  * real Drive models; this is for the cases only C can reach). Identity wiring: address leg + 1, bus leg / 2. */
 #ifndef UT_DRIVE_H
 #define UT_DRIVE_H

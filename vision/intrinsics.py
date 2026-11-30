@@ -80,7 +80,7 @@ def calibrate(target: Target, frames, through_cover: bool = True, rational: bool
 
 
 def to_model(intr: Intrinsics, px, cam) -> np.ndarray:
-    """(k, 2) raw OpenCV pixels -> the model's ideal pixels (balance/camera.Camera.pixel_of: pixel i covers [i, i+1), center
+    """(k, 2) raw OpenCV pixels -> the model's ideal pixels (balance/camera.py Camera.pixel_of: pixel i covers [i, i+1), center
     w/2, h/2, focal cam.f): the same directions, without the lens's distortion."""
     px = np.asarray(px, np.float64).reshape(-1, 1, 2)
     if len(px) == 0:

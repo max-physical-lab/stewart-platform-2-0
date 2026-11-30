@@ -18,7 +18,7 @@ WHERE = ROOT / "tools" / "where.sh"
 
 
 def env(tmp: Path, slots: int, **extra: str) -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_CLOUD", "SP2_PLAT", "SP2_LOCAL"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_PLAT", "SP2_LOCAL"))}
     return e | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
                 "SP2_LANE_SLOTS": str(slots), "SP2_LANE_GB": "0.5", "SP2_LANE_GUARD_TICK": "0.1", "SP2_LANE_RAMP_S": "0",
                 "SP2_PLAT_AVAIL_GB": "1000", "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0",

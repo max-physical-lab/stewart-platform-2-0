@@ -215,8 +215,7 @@ class Host(FkMixin):
             self.trim = ramp(self.trim, want, 1 / self.rate)
 
     def frame(self, f) -> None:
-        """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (balance/exttrack.py
-        View, `external`) goes to the mode's `ext`, if it takes them."""
+        """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (`external`) goes to the mode's `ext`, if it takes them."""
         if getattr(f, "external", False):
             if (ext := getattr(self.mode, "ext", None)) is not None:
                 ext(f, self)

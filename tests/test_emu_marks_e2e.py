@@ -1,6 +1,6 @@
 """X32, end to end on the emulator: the session opened with the emulator's marker camera (camera="emu-marks": host/emu/markwire.py's
 rows, host/emumarkcam.py's frames on the tick) carries the board's corners: frames with the ChArUco ids it saw and their pixels, inside
-the image. The emulator loads the simulator (Plant: the stale-assets gate, X2: run after the stamp, tools/x2-rerun.sh charuco)."""
+the image. The emulator loads the simulator (Plant: the stale-assets gate, X2: run after the stamp, by the x2-rerun runner removed in 3417ee79)."""
 
 import time
 

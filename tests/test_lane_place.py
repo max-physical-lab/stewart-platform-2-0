@@ -109,12 +109,12 @@ def test_from_felix_the_other_mac_is_oscar(tmp_path):
 
 
 def test_pinned_jobs_never_leave(tmp_path):
-    """SP2_LOCAL (an RTF measurement), SP2_CLOUD, timing and serving commands, pytest that may run timing tests, and a Mac that is neither oscar nor
+    """SP2_LOCAL (an RTF measurement), timing and serving commands, pytest that may run timing tests, and a Mac that is neither oscar nor
     felix: here, with no ssh — even when here is full and the other Mac is empty."""
     b = Box(tmp_path)
     b.full()
     b.set_remote(1, 0)
-    for extra, args in (({"SP2_LOCAL": "1"}, ("true",)), ({"SP2_CLOUD": "1"}, ("true",)), ({}, ("uv", "run", "python", "-m", "host.perf")),
+    for extra, args in (({"SP2_LOCAL": "1"}, ("true",)), ({}, ("uv", "run", "python", "-m", "host.server")),
                         ({}, ("uv", "run", "pytest", "-m", "timing", "tests/x.py")), ({}, ("npm", "test")), ({"SP2_PLAT_MACHINE": "unknown"}, ("true",)),
                         ({"SP2_PLACE": "local"}, ("true",))):
         assert place(b.run("--dry", "-m", "0.5", "2", *args, **extra)) == "here", (extra, args)

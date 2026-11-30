@@ -24,7 +24,7 @@ def eng() -> tuple[Any, list]:
 
 def test_the_crank_default_reproduces_the_old_seven_degrees_per_second():
     assert MOVE_SPEED["crank-level"] * MOVE_PEAK_MAX == pytest.approx(7.0)
-    assert MOVE_SPEED["platform"] == 0.6  # the Move page's slider (host/control move.js: 60 %)
+    assert MOVE_SPEED["platform"] == 0.6  # the Move page's slider (web/control/move.js: 60 %)
 
 
 def test_a_crank_move_is_started_at_the_share_of_its_budget():

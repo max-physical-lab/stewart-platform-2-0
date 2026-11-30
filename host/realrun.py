@@ -182,7 +182,7 @@ class RealRunner:
                 "max_ms": float(late.max()), "overruns": self.overruns, "skipped": self.skipped}
 
 
-# ---- the tick's statistics (one timing model: folded in from host/looptime.py, P1.14b2): the period between ticks, histogram and p99, life and
+# ---- the tick's statistics (one timing model: folded in from the former looptime module, P1.14b2): the period between ticks, histogram and p99, life and
 # a window; the runner feeds it each tick (`period.observe`), the crank rig's run takes its own window (`period.mark`, `period.window`) ----
 OVERRUN = 1.5  # x the nominal period: a period above it is an overrun
 BIN_MS = 0.01  # the percentile's resolution (ms)

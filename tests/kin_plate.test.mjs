@@ -1,4 +1,4 @@
-// web/kin: the plate's turn spelled once as numbers (math.js rotationOf, which poseT and the catch
+// web/shared/kin: the plate's turn spelled once as numbers (hwc's kin/math.js rotationOf, which poseT and the catch
 // tracker use) and once as three.js objects (plate.js, which the ball and the Disturb scene use):
 // both are Rz(yaw)·Ry(pitch)·Rx(roll), and the same pose puts a plate-frame point in the same place.
 import { test } from 'node:test';

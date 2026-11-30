@@ -1,7 +1,7 @@
 """The calibration file's history: one gzip snapshot per rev in <calibration stem>.history/, and an index of them (stdlib only).
 
 `NNNNNN-<UTC stamp>-<actor>.json.gz` holds the whole file as it was after that rev (its canonical bytes; rev 0 is a legacy file's own bytes);
-`import-NNN-<mtime>-<name>.json.gz` is a file brought in by tools/calimport.py (not a live rev). `index.jsonl` has one row per snapshot and is only
+`import-NNN-<mtime>-<name>.json.gz` is a file brought in by the calimport tool (removed in 3417ee79; not a live rev). `index.jsonl` has one row per snapshot and is only
 an accelerator: the directory listing is the truth, a missing row is rebuilt from the snapshot. A snapshot of a rev the live file never reached
 (a crash between the snapshot and the replace) is dropped by `history`, and a new write of that rev removes it."""
 

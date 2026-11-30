@@ -1,4 +1,4 @@
-// The light / dark setting shared by the control and replay pages (web/shared/theme.js): the pin on <html
+// The light / dark setting shared by the control and replay pages (hwc/web/shared/theme.js): the pin on <html
 // data-theme, the stored choice under one key, and a storage that is blocked (it must never break a page).
 import assert from 'node:assert/strict';
 import test from 'node:test';

@@ -1,6 +1,6 @@
 """The calibration writes (docs/unify-plan/12 §3.5: `calrun.trim`, `calrun.current`, `calrun.zero.apply`, `calrun.restore`): every one goes
 through host/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
-Split from host/calverbs.py (#7): the reads are host/calreads.py, the other calrun actions host/calhandlers.py, the dispatch the verb
+Split from the former calverbs module (#7, 33c92382): the reads are host/calreads.py, the other calrun actions host/calhandlers.py, the dispatch the verb
 registry (host/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/rigengine.py) and act on it; `crank_write` is the
 crank-level rig's door (its lock, its own checks; the skip source is host/skipapply.py's).
 

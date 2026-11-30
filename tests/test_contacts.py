@@ -1,7 +1,7 @@
 """Contact proxies (twin/proxies.py) and their check (balance/contacts.py).
 
 Every proxy contains its parts: the viewer's meshes (model.glb) carried into
-MuJoCo's own body frames by web/kin-independent home transforms (twin/home),
+MuJoCo's own body frames by the home transforms (twin/home),
 not by twin/mjcf.layout; the gimbal's yoke and fork, on their own joints,
 also wherever the IK (space/) puts them across the motion space. Every proxy collides with every other but the
 designed exclusions, the model is checked for the current motion space, and no two meet wherever it reaches. A

@@ -2,11 +2,9 @@
 
 > 三輪 bench 的整合模型（含勘誤、對 2.0 的含義）：[`docs/hardware/servo42d-model.md`](../../../docs/hardware/servo42d-model.md)。
 
-接續 [`../2026-10-17-servo42d-id3`](../2026-10-17-servo42d-id3/README.md) §1 的 F6 失控追趕。重跑：
-`PYTHONPATH=. uv run python -u -m bench.protection <port> <本資料夾> [scenario…]`（已存在的 raw 會跳過）；
-畫圖 `PYTHONPATH=. uv run python -m bench.plots3 <本資料夾>`。
+接續 [`../2026-10-17-servo42d-id3`](../2026-10-17-servo42d-id3/README.md) §1 的 F6 失控追趕。重跑腳本已於 92f2ebd1 移除，本資料夾保留原始資料與圖。
 
-- 條件：SR_vFOC、3000 mA、PID `[1024,10,0,0]`、16 細分、空載；ESP32-S3 + VP230 橋（[`firmware/can-bridge`](../../../firmware/can-bridge)）1 kHz 輪詢、板上 µs 時戳。
+- 條件：SR_vFOC、3000 mA、PID `[1024,10,0,0]`、16 細分、空載；ESP32-S3 + VP230 橋（韌體已於 02a910e0 移除）1 kHz 輪詢、板上 µs 時戳。
 - 落後製造法：
   - 失控重現：電流上限降到 100 mA，下 F6 600 RPM 或 F5 +8 圈 1000 RPM，轉子只跑約 100 RPM，落後持續累積；接著恢復 3 A。
   - 判據量測：20 mA（低於啟動摩擦 40–70 mA，轉子完全不動）+ F6 定速。此時落後量精確等於指令積分，可以單獨看判據。
@@ -40,7 +38,7 @@
 | 視窗 W | 1 單位 ≈ 15 ms | **20.2 ms**（19.9–20.5） |
 | 偵測額外延遲 | — | ≈ 19 ms（含 0x3E 讀取取樣），殘差 RMS 10 ms |
 
-圖：[p05](plots/p05_trip_vs_threshold.png)、[p06](plots/p06_trip_vs_window.png)。換算：實際角度 ≈ 手冊角度 × 0.78；實際時間 = W × 20 ms。`bench/tests3.set_9d` 的參數仍照手冊單位傳入。
+圖：[p05](plots/p05_trip_vs_threshold.png)、[p06](plots/p06_trip_vs_window.png)。換算：實際角度 ≈ 手冊角度 × 0.78；實際時間 = W × 20 ms。場景參數仍照手冊單位傳入（情境腳本已於 92f2ebd1 移除）。
 
 ### 3. 觸發後的狀態與指令行為
 
@@ -134,4 +132,4 @@
 - §1–§4、§6–§8 與 `criterion_stuck`／`e_scan`／`w_scan`：舊版（5 ms 逾時）。0x3D／0x9D 之後的回覆可能延遲 5–9 ms，只影響 §2 的固定偏移項，不影響斜率與結論；`err39_decay` 除外，它用最終版。
 - `reenable_emi`、`disabled_bus`、`burst_hunt`、`backlog`：同為 5 ms 逾時，但已加入 `A` 告警行。
 - `drain_check`、`err39_decay`：最終版（未回請求數）。
-程式：`bench/tests3.py`–`tests5.py`（情境）、`bench/protection.py`（執行）、`bench/metrics3.py`（解碼、擬合）、`bench/plots3.py`（圖）。
+程式：情境、執行、解碼與圖的腳本已於 92f2ebd1 移除。

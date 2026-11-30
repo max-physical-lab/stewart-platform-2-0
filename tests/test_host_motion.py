@@ -1,5 +1,5 @@
 """Host motion (host/dynamics.py, plan.py, setpoint.py, motion.py) against
-the rigid model's dynamics (mech/dynamics.py, web/sim/dynamics.js in Python)
+the rigid model's dynamics (mech/dynamics.py, the deleted JS twin's dynamics in Python)
 and the simulated machine."""
 
 import json

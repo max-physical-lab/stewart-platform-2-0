@@ -1,5 +1,4 @@
-"""The agent page's simulated runs (was web/sim/view.js, which ran web/sim's
-model in the page): a script (host/scripts.py) on the simulated machine —
+"""The agent page's simulated runs (the JS page model that ran them was retired in ec91b727): a script (host/scripts.py) on the simulated machine —
 the host streaming it to the drives over the simulated USB, the MuJoCo plant
 — sampled for playback, as the control page's Script mode runs it live.
 

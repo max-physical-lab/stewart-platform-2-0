@@ -108,7 +108,7 @@ def quiet_usb():
 
 
 class _Stepwise(Plant):
-    batches = False  # pyright: ignore[reportAssignmentType]  # the property as a constant (RecordedPlant's too); the runner hands it one step a call: `recorded` sees each (mech/machine.py's RecordedPlant)
+    batches = False  # pyright: ignore[reportAssignmentType]  # the property as a constant; the runner hands it one step a call
 
 
 def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.ndarray:

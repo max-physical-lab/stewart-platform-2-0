@@ -1,9 +1,9 @@
 """`--shard i/k`: this run does every k-th job of the tool's job list, starting at the i-th (0 ≤ i < k).
 
-The convention of the heavy tools (balance/montecarlo.py, host/limits.py, host/battery.py), so a scheduler can split one
+The convention of the heavy tools (balance/montecarlo.py), so a scheduler can split one
 into k runs on k boxes or fill the gaps of a box. A shard writes `<name>.<i>-of-<k>.json` next to where the whole run
-writes `<name>.json` (and no figure, no Markdown: they are the merge's); `uv run python tools/shardmerge.py <dir>` reads
-the k files, refuses an incomplete or mixed set, and writes what the whole run writes. Jobs are dealt round-robin
+writes `<name>.json` (and no figure, no Markdown). No merge tool is kept: the shardmerge script was removed in 92f2ebd1, and it
+merged the k files (refusing an incomplete or mixed set) into what the whole run writes. Jobs are dealt round-robin
 (items[i::k]), so shards get a mix of the list's cheap and dear jobs; each tool's job list is deterministic and does not
 depend on k (Monte Carlo trials are drawn before the split): the k shards together are the whole run.
 
@@ -32,7 +32,7 @@ def parse(v: str) -> Shard:
 
 def add(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--shard", type=parse, default=None, metavar="i/k",
-                    help="run every k-th job from the i-th (0 <= i < k); writes <name>.i-of-k.json for tools/shardmerge.py")
+                    help="run every k-th job from the i-th (0 <= i < k); writes <name>.i-of-k.json")
 
 
 def take(items: list[T], shard: Shard | None) -> list[T]:

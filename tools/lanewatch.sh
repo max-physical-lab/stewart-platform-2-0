@@ -1,7 +1,7 @@
 #!/bin/sh
 # sh tools/lanewatch.sh [--continue-stopped] — felix's watchdog for the lanes (X41b; the repo copy of ~/tmp/sp2/lanewatch.sh, which ran on felix
-# from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the legs daemon's status (GET /api/status, host/legs/
-# daemon.py: `state`, `drives`, the run's `phase`). The legs are energized when the state is enabling, on or stopped (a stopped crank still
+# from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy:
+# `state`, `drives`; source below). The legs are energized when the state is enabling, on or stopped (a stopped crank still
 # holds power: release is allowed from it, host/powerrules.py), or any drive is "on" (host/wiremsg.py DRIVES): lane-legs.sh's rule. While the
 # legs are energized, or a run is under way, or the daemon does not answer within 1 s (unsafe: it may be stalling), every lane job tree (the processes whose command line holds /tmp/sp2-run-, and their descendants) runs under background QoS
 # (`taskpolicy -b -p`, efficiency cores, throttled I/O), every tick, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)

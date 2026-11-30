@@ -1,7 +1,7 @@
 """The machine's conditioning margin (docs/impulse-singularity.md §6).
 
 The six rods are two-force members: the plate holds a wrench only through
-their lines, so σ_min of Ã = [u_i, (p_i − c) × u_i / L] (mech/singular.py's,
+their lines, so σ_min of Ã = [u_i, (p_i − c) × u_i / L] (the retired singularity tool's,
 rod lines u_i, upper joints p_i, the platform center c, L 100 mm) → 0 at a
 type-2 singularity, where the drives' stiffness along the gap direction
 vanishes: at σ 0.077 the plant sags 7.8 mm under its own weight from < 1 mrad
@@ -26,7 +26,7 @@ import numpy as np
 COND = 0.25  # σ_min(Ã) the machine's space keeps over the error ball
 FALL = 0.08  # the most σ falls over the operating error's ball (e 1.5 mm; scaled with e)
 E_FALL = 1.5  # mm: the ball FALL was measured on (space/error.py ERR)
-L = 100.0  # mm: the wrench's characteristic length (mech/singular.py L, design/coverage.py's)
+L = 100.0  # mm: the wrench's characteristic length (as the retired singularity and coverage tools used it)
 
 
 def sigma(P, q, Tp, bodies=None) -> np.ndarray:

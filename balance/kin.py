@@ -1,7 +1,7 @@
 """Pose <-> crank angles in Python for the host: the platform's crank solve (space/platform.py), and FK.
 
 Pose = [x, y, z mm, roll, pitch, yaw deg] relative to pose 0 (零位), rotating about
-the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (web/shared/kin/math.js poseT).
+the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (as space/kin.py).
 Only the crank angle is needed to drive a leg; it is space/ik.py's crank
 solve (the RUS distance equation, two branches; each leg keeps the branch it
 has at pose 0, by name, as space/platform.py does). Angles are the
@@ -76,7 +76,7 @@ class CrankIK:
             c.append(np.linalg.norm(r0))
             w.append(wi)
             e1.append(r0 / c[-1])
-            rod.append(np.linalg.norm(up - lower))  # derived, as web/kin
+            rod.append(np.linalg.norm(up - lower))  # derived, as space/kin.py
             upper.append(np.asarray(g["mount"]["R"]) @ up + g["mount"]["t"])
         self.w, self.pivot, self.e1 = np.array(w), np.array(pivot), np.array(e1)
         self.e2 = np.cross(self.w, self.e1)
@@ -85,7 +85,7 @@ class CrankIK:
         self._K = np.ascontiguousarray(np.column_stack([self.upper, self.pivot, self.e1, self.e2, self.c, self.rod]))
         self._fk_J = None  # the last Newton Jacobian (forward)
         self._fold = None  # (branch, Jacobian) of the last folded FK: the next one's chord
-        # pose 0: the branch nearest the CAD crank angle (q = 0), as web/kin
+        # pose 0: the branch nearest the CAD crank angle (q = 0), as space/kin.py
         self.branch = np.abs(self._candidates(ZERO)[0]).argmin(0)
 
     def _candidates(self, pose) -> tuple[np.ndarray, np.ndarray]:

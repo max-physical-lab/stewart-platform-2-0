@@ -22,7 +22,7 @@ from . import level
 from .homing import Homing
 
 # the motion space's home (its one owner: space/, `npm run space`): where the twin rests and every pose set below is laid out about.
-# It was z 30 when the sets were designed (ident/design.py); a later space moved it (z 32.5, 11-29) and a copy of the old number made
+# It was z 30 when the sets were designed (by the design tool removed in 3417ee79); a later space moved it (z 32.5, 11-29) and a copy of the old number made
 # every script refused (host/realscripts.py: "the twin's home is not the stream's"). The sets are offsets: each run certifies them.
 HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
 
@@ -36,7 +36,7 @@ PLAN = (_at(0, -15, 40), _at(0, 30, 5), _at(-30, 30, 20, 0, 0, 20), _at(-30, -30
         _at(30, 30, 20, 0, 0, -20), _at(30, -30, 5, 0, 0, 20), _at(30, -30, 20, 0, 0, -20), _at(-30, -30, 20, 0, 0, 20),
         _at(30, 30, 20, 0, 0, 20), _at(-30, -30, 20, 0, 0, -20), _at(-30, 30, 5, 0, 0, 20))
 # the bring-up default: 14 distinct bases, greedy A-optimal over the *certified* grid x, y ∈ {-30, -15, 0, 15, 30}, z ∈ {-25, -10, 5,
-# 20, 40}, yaw ∈ {-20, 0, 20} (ident/design.py: 315 of 375 are inside the motion space with its error ball; the corners of the
+# 20, 40}, yaw ∈ {-20, 0, 20} (the design tool, removed in 3417ee79: 315 of 375 are inside the motion space with its error ball; the corners of the
 # space, where the zero error shows most). A prefix is the best that many (home only 63; 5: 0.81; 7: 0.34; 14: 0.13 in the
 # study's mm-equivalent trace), a base once: a repeat would repeat its placement bias, not average it.
 BASES = PLAN[:7]

@@ -17,7 +17,7 @@ each (balance/envelope.py): coal holds the GIL.
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
 
-Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, web/kin; home, the rest pose, is motion_space.json's).
+Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, space/kin.py; home, the rest pose, is motion_space.json's).
 A stop is the violation that ends a walk (space/kinematic.py), with
 'text', a one-line description (stop_text); None means the target was reached.
 """
@@ -215,7 +215,7 @@ class Space:
             return self._platform().last()
 
     def crank_deg(self) -> np.ndarray:
-        """Crank angles (web/kin q[0], deg) at the current pose."""
+        """Crank angles (space/kin.py q[0], deg) at the current pose."""
         with self.srv.lock:
             return np.degrees(self._platform().last_q()[:, 0])
 

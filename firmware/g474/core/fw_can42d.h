@@ -1,5 +1,5 @@
-/* SERVO42D CAN frames (docs/hardware/servo42d/01-protocol.md; the Python reference is bench/servo.py
- * Servo.frame): CAN id = the drive's address (leg + 1), data big-endian, last byte
+/* SERVO42D CAN frames (docs/hardware/servo42d/01-protocol.md; the Python reference, removed in 92f2ebd1,
+ * was Servo.frame): CAN id = the drive's address (leg + 1), data big-endian, last byte
  * CRC = (id + every data byte before it) & 0xFF. */
 #ifndef FW_CAN42D_H
 #define FW_CAN42D_H

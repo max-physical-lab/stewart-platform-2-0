@@ -1,6 +1,6 @@
 """The offline replay's pure parts (host/shadow/replay.py, docs/unify-plan/05 P2.7): the records grouped by link time, and the G474
 clock minus the host's from the STATUS records (ClockSync fed the arrival times). The replay of a real raw log through the shadow is
-the emu test (tests/test_shadow_emu.py's neighbour), which waits for the j8 assets."""
+the emu test (not in the tree), which waits for the j8 assets."""
 
 import json
 from pathlib import Path

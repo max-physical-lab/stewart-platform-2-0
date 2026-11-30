@@ -1,6 +1,6 @@
 """Who holds the G474's serial port (04 P1.9, 13 §A3): `<state>/run/serial.owner`, a JSON note {pid, label, device, since, git}.
 
-The lock itself is the port's (host/linkio.py SerialTransport: pyserial `exclusive=True`, bench/bridge.py likewise); this note only
+The lock itself is the port's (host/linkio.py SerialTransport: pyserial `exclusive=True`); this note only
 names the holder, so the process that loses says who won, and a bench tool refuses before it opens the port at all. A note whose pid
 is dead (or unreadable) is no owner: a crash leaves nothing locked. stdlib only (the bench tools import it)."""
 

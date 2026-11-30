@@ -1,4 +1,4 @@
-"""The one delay/error computation of a run: a leg-bench run's (host/legs/engine.py computes it at the end of every run; analyses
+"""The one delay/error computation of a run: a leg-bench run's (the legs daemon, removed in f893beb3, computed it at the end of every run; analyses
 import this same function) and the shadow's windows (host/shadow/metrics.py: shadow crank vs real reading).
 The read position lags the command: read(t) ~ cmd(t - D). D = mean over the six legs of each leg's best-fit shift
 (least squares, 0..60 ms, 0.1 ms resolution). Error = read(t) - cmd(t - D) with that one D for all legs: what is left
@@ -177,7 +177,7 @@ def append_ledger(path: str, rows: list[dict]) -> list[dict]:
 
 
 def window_stat(w: dict) -> dict:
-    """A shadow window (host/shadow/metrics.py, radians) as a stat line in degrees: its delay, rms, max, bias (host/legs/gap.py's
+    """A shadow window (host/shadow/metrics.py, radians) as a stat line in degrees: its delay, rms, max, bias (host/analysis/gap.py's
     table reads it as the machine "shadow" rows)."""
     rad = lambda x: None if x is None else x * DEG  # noqa: E731
     return {"slow": w.get("delay_ms") is None, "peak": None, "delay_ms": w.get("delay_ms"), "delay_leg_ms": None,

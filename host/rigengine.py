@@ -1,7 +1,7 @@
 """The crank-level rig's control state machine: one `Session`'s machine (the real G474 or the emulator), commanded one raw crank angle
 per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/rigmap.py to_crank), so the rig needs no platform.
 
-Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-command ids and the release retry loop gone: a verb
+Ported from the legs daemon (removed in f893beb3), with the ctl file, the per-command ids and the release retry loop gone: a verb
 (host/rigverbs.py, host/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
 `legs` block). `tick()` is the one tick's host (host/realrun.py RealRunner, 800 Hz), under the runner's lock.
 
@@ -281,7 +281,7 @@ class Engine:
         return np.radians(r)  # told what they read
 
     def frame(self, f) -> None:
-        """The runner's camera frames: this rig takes none on the tick (its vision is the board's own, host/camowner.py)."""
+        """The runner's camera frames: this rig takes none on the tick (its vision is the board's own, vision/camowner.py)."""
 
     def start(self) -> None:
         """A companion's start: the runner already runs (attach started it)."""

@@ -1,4 +1,4 @@
-"""The rigid motor-to-platform model (web/sim/sim.js in Python): what a design
+"""The rigid motor-to-platform model (the retired JS sim, ported to Python): what a design
 variant runs on until it has a machine (an MJCF) of its own.
 
   host loop (rate Hz):  setpoint pose -> crank targets (IK) -> F5(N·q*, speed, acc);
@@ -13,7 +13,7 @@ variant runs on until it has a machine (an MJCF) of its own.
                         pose's angle axes) -> crank torques Jxᵀ·w
   integration (DT):     M q̈ = τ − g − h + Jxᵀ·w, semi-implicit Euler
 
-Unlike the machine (mech/machine.py) every F5 takes effect after a fixed delay
+Unlike the full machine model (since removed) every F5 takes effect after a fixed delay
 per leg, on time: no drive clocks, no USB, no firmware. The run starts at rest
 at `home`; motor angles are relative to it (the encoder zero taken there).
 """

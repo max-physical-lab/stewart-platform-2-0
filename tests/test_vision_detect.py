@@ -64,7 +64,7 @@ def test_pixel_and_diameter_errors_are_a_fraction_of_the_filters_assumed_noise(c
     assert all(r is not None for r, _, _ in res)
     err = np.array([r.px - px for r, px, _ in res])
     derr = np.array([r.d_px - d for r, _, d in res])
-    assert np.abs(err).max() < 0.4  # px: the filters assume 0.6 rms (host/flight.py FlightSpec.px)
+    assert np.abs(err).max() < 0.4  # px: the filters assume 0.6 rms (FlightSpec.px of the removed flight module, 3417ee79)
     assert np.sqrt((err ** 2).mean()) < 0.2
     assert -2.0 < derr.min() and derr.max() < 0.5  # the edge-fit bias: ≈ −1 px (docs/hardware/camera.md), no scatter beyond 0.4
     assert all(r.conf > 0.7 for r, _, _ in res)

@@ -1,4 +1,4 @@
-/* The console's lines: the ESP32 bridge's diagnostics (firmware/can-bridge/src/main.cpp), one per event, with the
+/* The console's lines: the ESP32 bridge's diagnostics (the bridge was removed in 02a910e0), one per event, with the
  * bus the event is on after the letter (the bridge has one bus, this has three). Text, newline-ended, written to
  * the debug UART (never the USB link: its frames are binary, host/wire.py).
  *

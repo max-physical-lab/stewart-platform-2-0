@@ -14,7 +14,7 @@ coins in each cup, vFOC [1024,10,0,0], encoder 0x31 at 1 kHz.
 - P_acc, P_brk: speed–torque steps (`tw`, ±500 RPM at acc = 0 from 500 and
   1000 RPM), n = 4 only: its ramps last 27–80 ms. n = 0's last 6–9 ms,
   inside the 3 ms rotor–arm coupling transient, and read 19–21 W: reported,
-  not used (mech/servo_score.py checks the model on them).
+  not used (a scoring tool since removed checked the model on them).
 """
 
 from __future__ import annotations

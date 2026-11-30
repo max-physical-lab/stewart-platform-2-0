@@ -6,8 +6,7 @@ m·(1 + k)·a = m·g·sin(tilt), a fraction of the ball's weight, whatever its k
 golf, default control, rolling m/s²: 0.476 = 36 % of that cap, 1.13 with the integral gate on) is below the plate's
 cap, so the hand's cap is WIND of it (0.3 → 0.4 m/s² on golf): a fixed force in newtons would be 18 m/s² on a 2.7 g
 ping-pong ball. A tap is a kick: its speed is the ball's, so its impulse is the speed × the mass (the kick ladder:
-673 mm/s on golf, the plate's rim at the end of its run). Whether both balls survive their own caps:
-host/capcheck.py."""
+673 mm/s on golf, the plate's rim at the end of its run)."""
 
 from __future__ import annotations
 

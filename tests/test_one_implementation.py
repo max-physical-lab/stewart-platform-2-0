@@ -78,23 +78,22 @@ OWNERS: dict[str, str | None] = {
     "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py", "DT": None,
     "ZERO": "balance/kin.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
     "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rigdata.py MOVE_SPEED)
-    "HOLD_ERR": "host/rigdata.py", "RAMP_ERR": "host/rigdata.py", "TH_MIN": "host/rigdata.py",  # host/crankrig dissolved (ec92f4e7, eb9d3f79)
+    "HOLD_ERR": "host/rigdata.py", "RAMP_ERR": "host/rigdata.py", "TH_MIN": "host/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
     "TH_MAX": "host/rigdata.py", "MOVE_PEAK_MAX": "host/rigdata.py", "RUN_PEAK": "host/rigdata.py",
     "TRIM_PEAK": "host/rigdata.py", "TRAJ_TH_MAX": "host/rigdata.py",
     "EASE": "host/rigdata.py", "READ_HZ": "host/machine.py",
     "RELEASE_TILT": "host/powerrules.py", "MIN_PEAK": "host/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": "host/certify.py",
 }
-# a copy that a later row removes: the name's strict xfail, citing the row. X71 is the stamp day: these files are in the stamped
-# closure (tools/closure-guard.py), so their renames land there, not before.
+# a copy that a later row of the unify plan removes: the name's strict xfail, citing the row (the strict xfail fails once the copy is gone).
 LATER: dict[str, str] = {
-    "RATE": "X71 (stamp day; host/delivery.py and balance/can.py are closure) and P1.14b (Lane A: bench/recover.py RATE in rad/s)",
-    "RATE_INT": "X71 (stamp day): host/delivery.py RATE → RATE_INT (closure file; with its importers)",
-    "CAN_BIT_RATE": "X71 (stamp day): balance/can.py RATE → CAN_BIT_RATE (closure file)",
-    "TICK": "X71 (stamp day): balance/drive.py TICK → DRIVE_TICK (closure file); fwsend's TICK stays",
-    "DRIVE_TICK": "X71 (stamp day): balance/drive.py TICK → DRIVE_TICK (closure file)",
-    "ZERO": "P1.14h (X71): space/kin.py `ZERO = np.zeros(6)` duplicates balance/kin.py (space/ is closure)",
-    "DT": "P1.14b: host/legs/protocol.py `DT, HOME = 0.005, 16.0` (Lane A's legs series; the legs motion model is absorbed)",
+    "RATE": "X71: host/delivery.py RATE and balance/can.py RATE are two meanings of one name",
+    "RATE_INT": "X71: host/delivery.py RATE → RATE_INT (with its importers)",
+    "CAN_BIT_RATE": "X71: balance/can.py RATE → CAN_BIT_RATE",
+    "TICK": "X71: balance/drive.py TICK → DRIVE_TICK; fwsend's TICK stays",
+    "DRIVE_TICK": "X71: balance/drive.py TICK → DRIVE_TICK",
+    "ZERO": "P1.14h (X71): space/kin.py `ZERO = np.zeros(6)` duplicates balance/kin.py",
+    "DT": "P1.14b: the legs protocol's `DT, HOME = 0.005, 16.0` (removed with the legs package in 096eed4f; the legs motion model is absorbed)",
     "HOME": "P1.14b: host/accept.py `HOME = [0.0] * 6` (the zero pose, not the home pose)",
 }
 

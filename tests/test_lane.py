@@ -1,7 +1,7 @@
 """tools/lane.sh: a job takes ⌈2·n·GB⌉ half-GB slots; a narrow one starts beside a
 wide one, a job that does not fit waits for its slots, the old lanes count while
 held, GB per process defaults by the caller's checkout, and the job's exit status
-comes back. Local by default (the cloud only with SP2_CLOUD=1); the slots are the RAM less the reserve; a
+comes back. The slots are the RAM less the reserve; a
 job waits while the available memory would fall under the floor."""
 
 import os
@@ -19,7 +19,7 @@ LANE = ROOT / "tools" / "lane.sh"
 
 
 def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_CLOUD", "SP2_PLAT", "SP2_LOCAL"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_PLAT", "SP2_LOCAL"))}
     e["SP2_LANE_MAIN"] = "1"  # run THIS lane.sh, not the main checkout's copy it would hand over to
     e |= {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),

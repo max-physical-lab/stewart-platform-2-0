@@ -1,5 +1,5 @@
 """The machine's conditioning margin (space/condition.py): σ_min(Ã) is
-mech/singular.py's, a pose under COND (or one whose error ball dips under it)
+what the removed mech singularity module computed (92f2ebd1), a pose under COND (or one whose error ball dips under it)
 stops as `condition`, and the poses the modes keep to clear it (the task box
 about home; the docstring's survey covers the rest)."""
 

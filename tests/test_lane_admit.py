@@ -69,12 +69,6 @@ def test_where_lists_every_stopped_job(tmp_path):
         subprocess.run(["pkill", "-f", "sleep 20.5"], check=False)
 
 
-def test_memguard_without_accounting_exits_cleanly(tmp_path):
-    """On the AWS box's lane (no lane-mem.sh) `--memguard` has nothing to watch: exit 0, not the usage error."""
-    e = env(tmp_path, 4, SP2_ON_BOX="1", SP2_LANE_CPU="1")
-    assert subprocess.run(["sh", str(LANE), "--memguard"], env=e, capture_output=True, text=True).returncode == 0
-
-
 @pytest.mark.parametrize("stale", ["lane.sh", "lane-mem.sh", "plat.sh", None])
 def test_a_stale_copy_of_any_of_the_three_files_hands_over_to_main(tmp_path, stale):
     """A branch's tools/ beside main's: each file marks which lane.sh ran. Any of lane.sh, lane-mem.sh, plat.sh differing from main's hands

@@ -11,7 +11,7 @@ acceleration. Each is deterministic in its parameters (and its seed).
   sudden start is a tap of its own): the magnitude is the amplitude.
 - chirp: a logarithmic sweep f0 → f1 over `T` s, phase continuous, ends
   faded over 5 %: the magnitude is the amplitude (the chirp of the battery:
-  the frequency response, host/battery.py).
+  the frequency response, measured with the battery tool since removed).
 - hold: a smoothstep rise over `rise` s, then the level until stopped (a hand that stays pressed).
 - stream: one row, the level the page sends while it is held (host/disturb.py `stream`); starts at 0.
 - wind: band-limited noise of rms 1 (exactly, before its fades), flat PSD in

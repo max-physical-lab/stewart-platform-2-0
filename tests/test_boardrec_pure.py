@@ -1,6 +1,6 @@
 """calrun.board.record's pure parts (host/boardrec.py): what stops a record from starting, and the record's own sequence on a fake crank engine
 (the poses are the segments of ident/boardrun.py; the engine is a stub that finishes each run at once). The emulator's record and the
-recovery of an injected zero error are tests/test_boardrec_emu.py, after the stamp."""
+recovery of an injected zero error are not tested here: no emulator test exists in the tree."""
 
 from __future__ import annotations
 

@@ -26,7 +26,7 @@ Fitted on the bench steps (vFOC 3000 mA, [1024,10,0,0]): the bare rotor's
 J ≈ 2.3·J0, caps 500 / 1000 RPM, 2–180°), which bracket the machine's motor
 side (≈ 1.3·J0), and both loads' F5 sine streams (250 Hz, 1–30 Hz: the way
 the machine drives it); FF and ACC on the acc = 240 steps. Held out: the
-acc-limited stream, the n = 2/4 coin loads, F6 runs (mech/servo_score.py).
+acc-limited stream, the n = 2/4 coin loads, F6 runs (scored by a tool since removed).
 Writes web/assets/servo.json (params + a parity trace that
 balance/servo.py must reproduce: tests/test_mech_physics.py).
 
@@ -82,7 +82,7 @@ def f5(h: str) -> tuple[float, float, float]:
 def simulate(p: dict, cmds: list, t_end: float, theta0: float, j_ratio: float = 1.0):
     """cmds: [(t, speed, slew, target rad)] sorted; returns t, θ, ω on the DT grid.
     j_ratio = J/J0 (load inertia), no load torque. Target None = F6 (validation
-    only, mech/servo_score.py): the reference integrates the signed speed,
+    only, a tool since removed): the reference integrates the signed speed,
     slewed at `slew` as given, and ω_ref has no speed clip (prot §1: catch-up
     runs past the command)."""
     c = np.array([(t, v, sl, np.nan if g is None else g) for t, v, sl, g in cmds], float).reshape(-1, 4)

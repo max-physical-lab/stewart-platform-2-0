@@ -1,5 +1,5 @@
 """What a drive's read IS, and how often and how freshly it arrives: defined once, for a recorded run (ident/log.py `Run`) and
-for the co-simulation (bench/read_cadence.py), which hand this module the same thing, a per-tick series of one drive's G474 stamp.
+for the co-simulation (its bench reader, removed in 92f2ebd1), which hands this module the same thing, a per-tick series of one drive's G474 stamp.
 
 A read is new when the stamp it carries moves: the G474 stamps each position read with its own TIM time (host/clocksync.py), and the
 STATUS that carries it comes every tick, so a stamp repeats until the next read. (The host-time stamp `stamp − theta` is NOT an

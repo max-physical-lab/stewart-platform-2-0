@@ -1,6 +1,6 @@
 // The legs bench's card on the playground (the crank-level rig: frame.legs is there, the desk gets the card). Motion only: six legs' theta,
 // command and difference; a run (arrive, roundtrip to a theta, pause, resume) and a move of all six. The calibration writes (the trim per
-// leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built by bench/legs.js on
+// leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
 // the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
 import { el } from '../ui.js';
 import { PEAK_MAX, TH_RANGE, legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
@@ -44,7 +44,7 @@ export function legsPanel(desk, send) {
 
   return {
     card,
-    /** the frame's legs block: { state, theta, note, run, … } (host/crankmode.py snapshot) */
+    /** the frame's legs block: { state, theta, note, run, … } (host/rigengine.py snapshot) */
     frame(legs) {
       if (has !== (legs !== undefined)) card.show(has = legs !== undefined);
       if (legs === undefined) return;

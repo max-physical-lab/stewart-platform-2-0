@@ -92,8 +92,8 @@ def pytest_xdist_auto_num_workers(config) -> int:
 @pytest.fixture(autouse=True)
 def _no_session_left_running(monkeypatch):
     """A live session (host/live.py) a test started is stopped by its end: one
-    left running steps a plant under every later test (balance/stepcost.py
-    counts every thread's steps). Fails the test that left it. (The thread holds its Live
+    left running steps a plant under every later test (the step counter, removed in 3417ee79,
+    counted every thread's steps). Fails the test that left it. (The thread holds its Live
     weakly, host/clock.py thread: the sessions are found by watching Live.__init__.)"""
     import sys
     import weakref

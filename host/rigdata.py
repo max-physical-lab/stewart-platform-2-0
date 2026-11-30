@@ -13,7 +13,7 @@ from here, so one definition per number. Theta is a leg's crank angle as the ben
 HOLD_ERR, RAMP_ERR = 4.0, 4.0
 TH_MIN, TH_MAX = 0.0, 95.0
 MOVE_PEAK_MAX = 15.0
-# A `move`'s speed is one share (0,1] of the rig's budget. The platform's default is the Move page's slider (60 %, host/control move.js).
+# A `move`'s speed is one share (0,1] of the rig's budget. The platform's default is the Move page's slider (60 %, web/control/move.js).
 # The crank's default reproduces the old PEAK of 7 deg/s: the move's peak is speed · W (host/rigverbs.py move), W = MOVE_PEAK_MAX = 15 deg/s,
 # so the share is 7 / 15 and 7/15 · 15 = 7 deg/s.
 MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}

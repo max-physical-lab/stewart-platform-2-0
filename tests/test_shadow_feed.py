@@ -1,6 +1,6 @@
 """The shadow's live feed without a plant (host/shadow/feed.py, attach.py; docs/unify-plan/05 P2.4c): the switch (SP2_SHADOW, never on
 the sim or the crank-level rig), the tap on the machine when it is on and off when it is not, one call at a time with the records and
-the facts, the block's staleness, the verbs and their refusals. The child is a fake here; the emu acceptance is tests/test_shadow_emu.py."""
+the facts, the block's staleness, the verbs and their refusals. The child is a fake here."""
 
 import time
 from concurrent.futures import Future

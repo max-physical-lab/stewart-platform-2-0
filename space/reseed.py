@@ -1,4 +1,4 @@
-"""Climbs started again from symmetric images (was design/space.mjs reseed).
+"""Climbs started again from symmetric images (was the retired JS reseed).
 
 A climb is a local optimum, and the machine's walls (a clearance that
 bulges across a slide) stop one leg's task where its symmetric image got
