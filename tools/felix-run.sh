@@ -75,8 +75,9 @@ main() {
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
     fetch="git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
   else fetch="git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"; fi
-  # Run worktrees a killed run left behind (its cleanup never ran): idle (no process names the path) and over a day old go first.
-  ssh_ "$target" "cd $repo && { for d in /tmp/sp2-run-*; do [ -d \"\$d\" ] && [ -n \"\$(find \"\$d\" -maxdepth 0 -mmin +1440)\" ] \
+  # Run worktrees a killed run left behind (its cleanup never ran): idle (no process names the path) and over an hour old go first (a run between
+  # its worktree and its job, shipping assets or building its venv, is idle for minutes; a day left them piling up, 11-30).
+  ssh_ "$target" "cd $repo && { for d in /tmp/sp2-run-*; do [ -d \"\$d\" ] && [ -n \"\$(find \"\$d\" -maxdepth 0 -mmin +60)\" ] \
     && ! pgrep -f \"\$d\" >/dev/null && { git worktree remove --force \"\$d\" 2>/dev/null || rm -rf \"\$d\"; }; done; git worktree prune; } 2>/dev/null || :"
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
