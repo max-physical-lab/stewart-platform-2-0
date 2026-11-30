@@ -1,29 +1,11 @@
-"""host/modectx.py: Balance's context (prune B left it the one control model). Read off the sim session it holds the session's own
-objects (the modes it builds are the ones built before: vision.simhash --mode digests unchanged), the tilt cap has one answer when
-the cone cannot be read, and a built mode's way home can start at another tick (the real machine's lock)."""
+"""host/modectx.py: Balance's context (prune B left it the one control model), read off the served session: the tilt cap has one
+answer when the cone cannot be read, and the certified cap is scaled."""
 
 from types import SimpleNamespace
 
 import pytest
 
-from host import automodes, modectx
-from host.live import Live
-from host.plan import plan_path
-from host.rate import RATE
-
-
-@pytest.fixture(scope="module")
-def live(rig_json):
-    s = Live(rig_json, [].append, powered=True, seed=0)
-    yield s
-    s.stop()
-
-
-def test_from_live_fields_are_the_same_objects(live):
-    ctx = modectx.from_live(live)
-    assert ctx.kind == "sim" and ctx.camera is live.sensor.cam and ctx.spec is live.spec and ctx.kf is live.kf is modectx.KF
-    assert ctx.lag == live.lag and ctx.home is live.plant.home and ctx.ball is live.plant.ball and ctx.ball_name == live.ball
-    assert ctx.planner is live.motion.planner and ctx.next_tick() == live.runner.next
+from host import modectx
 
 
 def test_tilt_cap_swallows_runtimeerror_with_reason():
@@ -38,17 +20,6 @@ def test_tilt_cap_swallows_runtimeerror_with_reason():
     assert modectx.tilt_cap(SimpleNamespace(tilt_cap=None), spec) == (0.2, None)
     assert modectx.tilt_cap(SimpleNamespace(tilt_cap=0.15), spec) == (0.15, None)
     assert modectx.tilt_cap(SimpleNamespace(tilt_cap=0.3), spec) == (0.2, None)
-
-
-@pytest.mark.parametrize("mode", ["balance"])
-def test_rebase_sets_t0_on_balance(live, mode):
-    ctx, home = modectx.from_live(live), [live.host.setpoint, live.plant.home]
-    plan = plan_path(live.motion.planner, RATE, home, 0.5)
-    built = automodes.build(ctx, mode, plan)
-    assert built.approach == (plan, live.runner.next)
-    automodes.rebase(built, 12.5)
-    assert built.approach is not None and built.approach[0] is plan and built.approach[1] == 12.5
-    automodes.rebase(SimpleNamespace(approach=None), 1.0)  # no way home: nothing to move
 
 
 def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):

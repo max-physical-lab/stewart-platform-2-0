@@ -148,7 +148,7 @@ fi
 
 # 5
 machine=$(sed -n 's/^SP2_MACHINE=//p' "$state/env/$svc.env" 2>/dev/null | tail -n 1 | tr -d "\"'")
-check=$(cd "$staging" && SP2_STATE_DIR=$state uv run --frozen python -m host.server --check --machine "${machine:-sim}")
+check=$(cd "$staging" && SP2_STATE_DIR=$state uv run --frozen python -m host.server --check --machine "${machine:-emu}")
 rc=$?
 checked=$(printf '%s' "$check" | jq -c . 2>/dev/null || echo null)
 if [ "$rc" -ne 0 ]; then

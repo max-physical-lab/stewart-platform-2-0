@@ -1,6 +1,6 @@
 # 平衡（Balance）的極限：現在的數字、設定、重現指令、卡住它的東西
 
-Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機器的時脈偏斜、USB、相機相位，`host/live.py` 的種子）下，把球穩在目標上，能扛多大的擾動、多快回來。控制器本體見 [`simulation.md`〈平衡器〉](simulation.md)；手勢上限的承諾見最後一節。
+Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機器的時脈偏斜、USB、相機相位，`host/emu/inproc.py` `assemble` 的種子）下，把球穩在目標上，能扛多大的擾動、多快回來。控制器本體見 [`simulation.md`〈平衡器〉](simulation.md)；手勢上限的承諾見最後一節。
 
 數字全部量自**重新定基後的 plant**（main 簽名 `6bcf659f`、plant hash `184d222f`）；每個表標出它的 commit，數據檔不進 git（`design/out/`）；各節的指令可重新產生。
 

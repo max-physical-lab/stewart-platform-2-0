@@ -5,7 +5,7 @@ and joint tables, the operational error ball), a platform per Space.
 One engine per process holds the scene, the collider and the joint tables
 (built on first use, ~3 s; a Space made after the assets it was built from
 changed — `npm run space` since — gets a new one; an existing Space keeps
-its engine: host/live.py compares signatures); each Space is a platform of
+its engine: callers compare signatures); each Space is a platform of
 its own on it, starting at zero (pose 0) and carrying its IK branch, so
 every query walks on from where the last one left it. Queries on one engine
 are serialized. Its probe's memory is shared by every Space on it and only

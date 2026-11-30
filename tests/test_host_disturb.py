@@ -162,55 +162,6 @@ def test_undisturb_takes_every_load_off():
     assert "refused" in w.undisturb(9999)
 
 
-def _run_response(f, patch=None):
-    """A Response sampled by 1 ms until done, its check answered with the future `f`."""
-    from host.response import Response
-    r = Response(0.0, 0.01)
-    for k in range(1, 3000):
-        t = k * 1e-3
-        r.sample(t, [1.0, 0, 0, 0, 0, 0] if t < 0.02 else [0.0] * 6, 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q: f)
-        if patch is not None and r.checking:
-            patch(f)
-        if r.done:
-            break
-    return r, t
-
-
-def test_a_response_waits_for_the_workers_answer_and_unknown_is_not_survived(monkeypatch):
-    """A check answers later (a Future: the certify worker): done once settled and answered; one never answered
-    (wall time past CHECK_WAIT_S, or failed) leaves the space unknown and survived None, not True."""
-    from concurrent.futures import Future
-
-    from host import response
-    for answer, ok in ((False, False), (True, True)):
-        r, t = _run_response(Future(), lambda f, a=answer: f.done() or f.set_result(a))
-        assert r.done and r.space is ok and not r.checking and t < 0.6  # done once settled
-        assert r.survived() is (True if ok else False) and r.metrics()["inSpace"] is ok
-    monkeypatch.setattr(response, "CHECK_WAIT_S", 0.0)  # never answered: late at the next sample
-    r, t = _run_response(Future())
-    assert r.done and r.space is None and r.survived() is None and r.metrics()["survived"] is None
-    f = Future()
-    f.set_exception(RuntimeError("the worker died"))
-    r, t = _run_response(f)
-    assert r.done and r.survived() is None
-    r, t = _run_response(Future(), lambda f: f.set_result(False) if not f.done() else None)  # out of the space is still out
-    assert r.survived() is False
-
-
-def test_a_response_in_flight_snapshots_and_asks_again_when_restored():
-    """host/snapshot.py cloudpickles the session: a check's Future is not state (it cannot be pickled)."""
-    from concurrent.futures import Future
-
-    import cloudpickle
-
-    from host.response import Response
-    r = Response(0.0, 0.01)
-    r.sample(0.001, [1.0, 0, 0, 0, 0, 0], 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q: Future())
-    assert r.checking and r.pending is None
-    b = cloudpickle.loads(cloudpickle.dumps(r))
-    assert not b.checking and list(b.pending) == [1.0, 0, 0, 0, 0, 0] and b.last_check == -np.inf
-
-
 def test_the_sampler_reads_the_plant_without_touching_it(world):
     """host/readout.py: the same numbers as a synced plant, bit for bit, and no write into d.xmat/xpos (a read at
     another step would change what the next step's plate-frame load rotates by: the trajectory)."""

@@ -130,7 +130,7 @@ class AppC:
         self.dec = wire.Decoder()
 
     def __getstate__(self) -> dict:
-        """The C state as bytes (sa_save; host/snapshot.py): this library's build only (a mutant's `lib` is not kept)."""
+        """The C state as bytes (sa_save): this library's build only (a mutant's `lib` is not kept)."""
         if self.L is not L:
             raise TypeError("AppC: a mutant build's core is not kept")
         b = C.create_string_buffer(self.L.sa_state_size())

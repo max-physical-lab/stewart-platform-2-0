@@ -134,7 +134,6 @@ type = "forbidden"
 source_modules = ["vision"]
 forbidden_modules = ["host", "ident", "evals"]
 allow_indirect_imports = true
-ignore_imports = ["vision.simhash -> host.clock", "vision.simhash -> host.live"]  # the sim session's digest: retired with host/live.py
 
 [[tool.importlinter.contracts]]
 name = "host is below ident and evals"

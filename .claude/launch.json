@@ -6,18 +6,9 @@
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "exec uv run python -m host.server ${PORT:-8710}"
+        "exec uv run python -m host.server ${PORT:-8710} --camera emu"
       ],
       "port": 8710
-    },
-    {
-      "name": "emu",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "exec uv run python -m host.server ${PORT:-8712} --machine emu --camera emu"
-      ],
-      "port": 8712
     }
   ]
 }

@@ -26,7 +26,7 @@ to the plant each step besides the ball's drag and push.
   set at run time, its geom in contact with the ball. None: mass 0, no contact.
 - The meter: since the last read, ∫F dt and ∫M dt (world, M about the plate's
   origin: the force's moment arm in), the peak |F| and |M|, and the latest
-  row applied (F, M, a): what the pages draw (host/report.py).
+  row applied (F, M, a): what the pages draw.
 `total` is the step's sum, in numba: the kernel (plant/stepper.py) inlines
 it, the Python step (Plant.step_py) calls it: the same bits.
 """

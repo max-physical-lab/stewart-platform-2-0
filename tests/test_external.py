@@ -160,28 +160,6 @@ def test_a_weight_is_the_compiled_body_and_comes_off_to_the_compiled_model():
     assert p.m.stat.meaninertia == pytest.approx(ref.m.stat.meaninertia, rel=1e-12)
 
 
-def test_a_snapshot_keeps_the_weight_and_the_shaking_base(rig_json, tmp_path):
-    from host import report, snapshot
-    from host.live import Live
-    path = tmp_path / "snap.pkl"
-    a = Live(rig_json, lambda m: None, powered=True, seed=3)
-    a.runner.advance(0.2)
-    a._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.25, "at": [60, 20]})
-    a._apply({"type": "sim", "action": "disturb", "kind": "shake", "size": 3.0, "T": 1.0})
-    a.runner.advance(a.plant.t + 0.3)
-    assert not np.array_equal(a.plant.m.opt.gravity, [0, 0, -9.81])  # the base mid-shake
-    snapshot.save(a, path)
-    b = Live(rig_json, lambda m: None, powered=True, seed=77)
-    snapshot.restore(b, path)
-    for s in (a, b):
-        s.runner.advance(s.plant.t + 1.0)
-    fa, fb = report.frame(a), report.frame(b)
-    fa.pop("w")
-    fb.pop("w")
-    assert np.array_equal(a.plant.d.qpos, b.plant.d.qpos) and fa == fb
-    assert np.array_equal(b.plant.m.opt.gravity, [0, 0, -9.81]) and b.plant.m.body_mass[b.plant.ext.body] == 0.25
-
-
 def test_a_ball_in_flight_is_not_touching_under_a_sideways_base_push():
     """hit.touched subtracts gravity as it now is, all three axes: with a base pushed 5 m/s² along x the ball's
     free flight changes its velocity by exactly that, not by 'a contact' (the Hertz spring never re-locked, Magnus

@@ -1,15 +1,15 @@
 # 操作入口總表（頁面、控制、埠、launchd）
 
-> **心智模型**：一台機器（sim／emu／real）只有**一個擁有者行程**，它是唯一寫入者；頁面與 `host.client` 都只是它的客戶端。要換擁有者先停掉舊的。
+> **心智模型**：一台機器（emu／real）只有**一個擁有者行程**，它是唯一寫入者；頁面與 `host.client` 都只是它的客戶端。要換擁有者先停掉舊的。
 
 ## 我想做什麼 → 開哪一個
 
 | 我想 | 開 | 備註 |
 |---|---|---|
-| 看孿生、拖姿態、跑模式（sim） | `npm run serve`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/index.html`（唯讀） |
-| 同一頁但接 emu／實機的整機 | `host.server --machine emu\|real:<dev>` | 非 sim 時頁面唯讀，先 `claim` 租約才能下指令 |
+| 看孿生、拖姿態、跑模式（emu） | `npm run serve -- --camera emu`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/index.html`（唯讀）；頁面先 `claim` 租約才能下指令 |
+| 同一頁但接實機 | `host.server --machine real:<dev>` | 同上 |
 | 回放錄製檔 | `/replay.html` | `/runs/*.json` |
-| 無頭 bring-up | `host.served.realsession --machine …`、`host.client` | `host.client` 與頁面共用租約 |
+| 無頭 bring-up | `host.client` | `host.client` 與頁面共用租約 |
 | 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.cal.calcli status\|history\|diff\|restore\|restamp\|adopt\|trim-discard` | 只碰檔案、不碰序列埠 |
 
 ## 埠

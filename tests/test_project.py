@@ -1,12 +1,11 @@
 """One function for every input (space/project.py): the farthest certified
 pose along a segment, and per axis the connected interval around a pose;
 the Stream gate keeps to both (host/safety/guard.py), the pages ask for ranges
-(host/commands.py)."""
+(host/rangeverb.py)."""
 
 import numpy as np
 import pytest
 
-from host.live import Live
 from host.safety.guard import Safety
 from space.project import project, project_many, ranges
 from space.space import FAST, run
@@ -80,19 +79,6 @@ def test_a_disconnected_slice_gives_only_the_poses_component(raw):
     Q = sp.platform()
     assert sp.check(Q, beyond, FAST)["stop"] is None  # on the wall's far side, the slice is feasible again
     assert r["why"]["hi"][3]  # but the interval stops at the wall between
-
-
-def test_a_page_asks_for_ranges_and_alone_gets_them(rig_json):
-    s = Live(rig_json, (out := []).append, powered=True, seed=0)  # driven by hand, its thread never started
-    s._apply({"type": "ranges", "pose": home().tolist()}, page=7)
-    s._commands()  # inline: the gate answered already; the session hands it on
-    got = [m for m in out if m.get("type") == "ranges"]
-    assert len(got) == 1 and got[0]["to"] == 7 and np.allclose(got[0]["pose"], home())
-    assert len(got[0]["lo"]) == 6 and got[0]["us"] > 0
-    s._apply({"type": "ranges", "pose": [0, 0, 300, 0, 0, 0]}, page=8)  # far out of reach
-    s._commands()
-    far = [m for m in out if m.get("type") == "ranges" and m["to"] == 8]
-    assert far and "refused" in far[0]
 
 
 def test_a_box_bounds_the_walks_its_ends_free(raw, home_ranges):

@@ -58,7 +58,7 @@ for f in "$logs/$svc.out.log" "$logs/$svc.err.log"; do
   fi
 done
 
-machine=${SP2_MACHINE:-sim}
+machine=${SP2_MACHINE:-emu}
 if [ "$svc" = camd ]; then
   exec uv run --frozen python -m vision.camd --bind "$ip" --port "$port"
 fi

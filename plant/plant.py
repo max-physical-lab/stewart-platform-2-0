@@ -157,7 +157,7 @@ class Plant(BallWorld, Reads):
 
     @property
     def tilt_cap(self) -> float | None:
-        """deg; read by the consumer (host/live.py), not at construction: control/envelope.py
+        """deg; read by the consumer, not at construction: control/envelope.py
         builds plants to certify the caps before motion_space.json has them."""
         return self._certified_cap(self._envelope)
 

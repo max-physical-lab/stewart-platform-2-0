@@ -1,6 +1,6 @@
 """Go on the served machine (host/served/reallive.py): {type: move, target, speed}, the minimum-jerk move of host/plan.py.
 
-The same planning the simulated Go uses (host/commands.py go): the certified way from the setpoint to `target` in the motion space (a rest
+The certified way from the setpoint to `target` in the motion space (a rest
 outside it is left by its way out: host/safety/guard.py move), planned at `speed` (0 < speed <= 1: the share of the fastest move the drives allow,
 host/plan.py: T = Tmin / speed) and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
 process (host/safety/certify.py: on this process's GIL the tick would be made late by seconds), under what host/served/realscripts.py asks of a start: the
@@ -33,7 +33,7 @@ class Go:
         return t - self.t0 >= self.plan.T
 
     def state(self, t: float) -> dict:
-        """The frame's `move` (host/report.py's: progress 0..1, its length T s)."""
+        """The frame's `move` (progress 0..1, its length T s)."""
         return {"progress": 1.0 if self.plan.T <= 0 else min(1.0, max(0.0, (t - self.t0) / self.plan.T)), "T": self.plan.T}
 
 

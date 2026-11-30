@@ -8,8 +8,8 @@ The queue, the lease and the refusals are hwc.serve's (inbox, lease, app); the P
   `preview`, the sliders' `ranges`; a Pause (not a Resume) is every page's too;
 - refusals repeat a sim command's `action` (the page routes the answer by it).
 
-`admit_common` is the one check order both machines make before their own (the sim: its pause; the real machine: its device); the
-sim's `admit` below is host/live.py's command gate (a pause, the TAKEN set). A refusal is `verbs.refusal` on either machine."""
+`admit_common` is the check order the served machine makes before its own (host/served/realcmd.py: its device, the emulator's pause).
+A refusal is `verbs.refusal`."""
 
 from __future__ import annotations
 
@@ -19,18 +19,12 @@ from hwc.serve.policy import Policy
 
 from . import leasing, verbs
 
-POLICY = verbs.policy_for("sim")  # derived from the verb table (host/verbtable.py; 12-verb-catalog.md)
-DRIVES = POLICY.drives
-refusal = verbs.refusal  # the one refusal shape (host/verbs.py), re-exported for the machines' callers
-
-# The real machine's (host/served/reallive.py): the same queue and lease, a stricter table (Release needs the lease there, as here; Stop and a
-# script's Stop are every page's; `claim` takes or renews the lease, host/served/realcmd.py). emu and real share it.
+# The machine's (host/served/reallive.py), derived from the verb table (host/verbtable.py): Stop and a script's Stop are every page's;
+# `claim` takes or renews the lease (host/served/realcmd.py). emu and real share it.
 REAL_POLICY = verbs.policy_for("real")
-
-# taken while paused (applied at once by the parked thread: no simulated time passes): the rows marked paused_ok (the timescale, the
-# Pitcher's preview, an undisturb, Stop, Release, a script's Stop); the rest is refused (nothing moves to act on it).
-TAKEN = verbs.taken("sim")
-KINDS = verbs.message_types()  # every type of every kind: one not on the sim is refused by verbs.allowed, naming where it is
+DRIVES = REAL_POLICY.drives
+refusal = verbs.refusal  # the one refusal shape (host/verbs.py), re-exported for the machines' callers
+KINDS = verbs.message_types()  # every type of every kind: one not on this kind is refused by verbs.allowed, naming where it is
 CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/served/realscripts.py, each)
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
@@ -65,27 +59,6 @@ def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: D
     if not leasing.leads(live, msg, page, policy):
         return _no(live, msg, page, kind, leasing.not_leading(live, msg))
     return None
-
-
-def admit(live, msg, page):
-    """Whether a page's command goes to the sim's inbox (True), or ACTED: Pause and Resume act here, at once
-    (the session thread may be parked); while paused only TAKEN goes (the caller pokes the gate), the rest is refused.
-    A command is a JSON object with a string `type` of KINDS (and `action`, if any): anything else is refused here,
-    before any set or comparison on the session thread takes it apart (and before it takes the lease: hwc.serve.lease)."""
-    verdict = admit_common(live, msg, page, "sim", "platform", POLICY)
-    if verdict is not None:
-        return verdict
-    gate, key = live.gate, POLICY.key(msg)  # (type, action): the action only for the types POLICY says have one
-    if key in POLICY.pausing:
-        if not isinstance(msg.get("on"), bool):
-            return _no(live, msg, page, "sim", "on is true or false")
-        if not msg["on"]:
-            live.still = None  # a page joining from now on is not shown the paused frame
-        gate.pause(msg["on"])
-        return ACTED
-    if gate.paused and key not in TAKEN:
-        return _no(live, msg, page, "sim", "the simulation is paused: Resume first")
-    return True
 
 
 def _no(live, msg, page, kind: str, why: str) -> bool:

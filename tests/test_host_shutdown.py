@@ -11,8 +11,15 @@ from typing import Any, cast
 
 import pytest
 
-from host import warming
-from host.server import hub
+from hwc.serve.app import Hub
+
+from host import machsel, server
+from host.served import reallive
+
+
+def hub() -> Hub:
+    """The server's hub, without a server (the machine's session: host/served/reallive.py)."""
+    return Hub(server.config(machsel.MachineSpec()))
 
 
 def test_a_stop_survives_its_waiter_being_cancelled():
@@ -58,7 +65,7 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
         def stop(self):
             self.stopped = True
 
-    monkeypatch.setattr(warming, "Live", Live)  # the session is built there (host/warming.py build)
+    monkeypatch.setattr(reallive, "build", lambda *a, **k: Live())  # the session is built there (host/server.py config)
 
     async def go():
         s = hub()
@@ -77,7 +84,6 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
     cleanup keeps the session within SHUTDOWN (open pages once held the shutdown past launchd's kill)."""
     from aiohttp import WSCloseCode
 
-    from host import server
     from hwc.serve.app import HUB
     closed = []
 

@@ -9,7 +9,7 @@ roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
 there first as the live machine does (host/plan.py plan_move at half speed,
 the camera and filter running), done at `t_base`.
 
-fit_lag: the platform's tilt lag on the live machine (host/live.py's: drawn
+fit_lag: the platform's tilt lag on the emulated machine (host/emu/inproc.py: drawn
 from a fixed seed as a session draws its own, booted, the F5 speed at the
 firmware's, the host's 800 Hz ticks over USB, host/emu/cmachine.py wired; the
 phase of the pose against a streamed sine about the pose origin, as a
@@ -121,7 +121,7 @@ LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
 def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4,
             seed: int = LAG_SEED, rate: float = RATE, servo: dict | None = None, j0: float | None = None) -> dict:
     """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
-    machine with `ball` (drawn from `seed` in host/live.py's order: magnets,
+    machine with `ball` (drawn from `seed` in host/emu/inproc.py's order: magnets,
     clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf). `servo`, `j0`: a refit
     machine's drive (Plant(servo=…), plant/whatif.py set_j0; ident/sim.py World)."""
     fit = None if servo is None and j0 is None else {"servo": servo, "j0": j0}

@@ -1,16 +1,16 @@
 """The host driving a real (or emulated) machine, headless: the bring-up session.
 
 The same Host as the live session's (host/host.py), on the wall clock (host/served/realrun.py), over host/served/realmachine.py.
-It is the real-link counterpart of host/live.py for what bring-up needs before the pages do: connect (the
+It is what bring-up needs before the pages do: connect (the
 calibration refused if absent: host/machsel.py), power (enable, release, stop, clear), hold, a certified way home and
-Balance, a status report, the event log. The pages' session (host/live.py) stays the simulator's; the real machine
+Balance, a status report, the event log. The real machine
 has no ball or camera here (the camera pipeline is its own), so Balance levels the plate about home.
 
 Safety: the host never releases a platform that is tilted, or whose pose it does not know (`release` is refused beyond
 RELEASE_TILT deg of roll or pitch off level, and when the link is lost, the encoders have no pose or their reads are old:
 lessons-from-1.0 D; `force` overrides, for the operator who has a hand on the plate). There is no "landing pose" to check
 the height against yet (the blocks the plate rests on are the user's open call: docs/bringup.md §1.1): z is not guarded. Enable is
-refused while the pose is unknown (host/commands.py's rule); a way to home is certified in the motion space
+refused while the pose is unknown; a way to home is certified in the motion space
 (host/safety/guard.py) before it is driven; a crashed tick loop stops the drives (host/served/realrun.py).
 The bring-up console is retired (P1.8): the served machine's commands are host/served/realcmd.py's, and the session closes through `close()`:
 the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.

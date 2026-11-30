@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from host.cal import calreads
-from host import commands, verbs
+from host import verbs
 from host.served import realcmd
 from host.policy import REAL_POLICY, admit_common
 
@@ -29,12 +29,6 @@ class Live:
 
 def test_every_real_row_has_a_handler_and_admission_names_the_rest():
     missing = [v.name for v in verbs.on("real") if verbs.handler_for(realcmd.REAL_HANDLERS, {"type": v.type, "action": v.action}) is None
-               and v.type != "claim"]
-    assert not missing, missing
-
-
-def test_every_sim_row_has_a_handler():
-    missing = [v.name for v in verbs.on("sim") if verbs.handler_for(commands.SIM_HANDLERS, {"type": v.type, "action": v.action}) is None
                and v.type != "claim"]
     assert not missing, missing
 
@@ -85,9 +79,9 @@ def test_one_refusal_shape_with_code_widget_and_no_own_prefix():
     msg = {"type": "power", "action": "reboot", "leg": 2}
     r = verbs.refusal(msg, "power.reboot: the drive is on", 7, "real")
     assert r == {"type": "refused", "to": 7, "re": "power", "message": "the drive is on", "widget": "power.reboot"}
-    r = verbs.refusal({"type": "sim", "action": "pause"}, "no_device: x", 3, "sim")
+    r = verbs.refusal({"type": "sim", "action": "pause"}, "no_device: x", 3, "emu")
     assert r["code"] == "no_device" and r["message"] == "x" and r["action"] == "pause" and r["re"] == "sim"
-    assert verbs.refusal({"type": "stream"}, "stream: moot", None, "sim")["message"] == "moot"
+    assert verbs.refusal({"type": "stream"}, "stream: moot", None, "emu")["message"] == "moot"
 
 
 def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
@@ -98,7 +92,7 @@ def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     assert admit_common(Live(absent=True), {"type": "mode", "mode": "idle"}, 1, "real", "platform", REAL_POLICY,
                         device=realcmd._device) is False
     gone = Live()
-    assert admit_common(gone, {"type": "calrun", "action": "trim", "leg": 0, "deg": 1}, 1, "sim", "platform", REAL_POLICY) is False
+    assert admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", "platform", REAL_POLICY) is False
     assert gone.out[-1]["code"] == "not_on_kind"
 
 

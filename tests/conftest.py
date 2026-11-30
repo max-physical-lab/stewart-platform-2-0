@@ -8,7 +8,6 @@ import struct
 # that depends on the thread count). NUMBA_NUM_THREADS stays as it is: no kernel here is prange-parallel.
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ[_v] = "1"
-import threading
 import time
 from pathlib import Path
 
@@ -104,33 +103,6 @@ def pytest_xdist_auto_num_workers(config) -> int:
     return n if n > 1 else 0
 
 
-@pytest.fixture(autouse=True)
-def _no_session_left_running(monkeypatch):
-    """A live session (host/live.py) a test started is stopped by its end: one
-    left running steps a plant under every later test (the step counter, removed in 3417ee79,
-    counted every thread's steps). Fails the test that left it. (The thread holds its Live
-    weakly, host/clock.py thread: the sessions are found by watching Live.__init__.)"""
-    import sys
-    import weakref
-
-    made: list = []
-    if (mod := sys.modules.get("host.live")) is not None:  # a test that never imports it needs no watch
-        init = mod.Live.__init__
-
-        def tracked(self, *a, **k):
-            made.append(weakref.ref(self))
-            init(self, *a, **k)
-        monkeypatch.setattr(mod.Live, "__init__", tracked)
-    yield
-    deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
-    while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
-        time.sleep(0.05)
-    for ref in made:  # stopped here, or every later test fails with this one
-        if (live := ref()) is not None and live.thread.is_alive():
-            live._stop.set()
-    assert not left, f"{len(left)} live session thread(s) left running"
-
-
 def _walls() -> list:
     """The wall's child processes (host/safety/wallgate.py: a background session's, one per Safety) still alive."""
     import multiprocessing
@@ -139,8 +111,8 @@ def _walls() -> list:
 
 @pytest.fixture(autouse=True, scope="module")
 def _no_wall_left_running():
-    """A background session or WallGate a module made is stopped by the module's end (Live.stop(), WallGate.close()):
-    a child left behind idles on a core until the run ends. Ended here, and fails the module that left it."""
+    """A WallGate a module made is closed by the module's end (WallGate.close()): a child left behind idles on a core until the run
+    ends. Ended here, and fails the module that left it."""
     yield
     deadline = time.monotonic() + 5  # a close may still be reaping it
     while (left := _walls()) and time.monotonic() < deadline:
@@ -148,39 +120,6 @@ def _no_wall_left_running():
     for p in left:
         p.terminate()
     assert not left, f"{len(left)} 'wall' process(es) left running: stop the sessions (the `stopping` fixture)"
-
-
-@pytest.fixture
-def stopping():
-    """stopping(live) -> live, stopped at the test's end, passing or not: its thread, the wall's child, the walk."""
-    made = []
-    yield lambda live: made.append(live) or live
-    for live in made:
-        live.stop()
-
-
-@pytest.fixture(scope="session")
-def collapse_file(rig_json, tmp_path_factory) -> Path:
-    """The machine let go at YAW and enabled where it fell (tests/session.py collapse), built once per run and
-    written (host/snapshot.py): the 4-8 s of simulated time every test starting there used to spend."""
-    from tests import session
-    path = tmp_path_factory.mktemp("collapse") / "collapsed.pkl"
-    session.collapse(rig_json, path)
-    return path
-
-
-@pytest.fixture
-def collapsed(rig_json, collapse_file):
-    """collapsed(out=None, **Live kwargs) -> a session on from the collapse, bit for bit; stopped at the test's end."""
-    from tests import session
-    made = []
-
-    def make(out=None, **kw):
-        made.append(live := session.restored(rig_json, collapse_file, out, **kw))
-        return live
-    yield make
-    for live in made:
-        live.stop()
 
 
 @pytest.fixture(scope="session")

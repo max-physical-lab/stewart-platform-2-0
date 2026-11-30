@@ -23,7 +23,6 @@ STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
 PLATFORM, CRANK = "platform", "crank-level"
-SERVED = ("emu", "real")  # the machines over a link (host/verbs.py SERVED)
 HINT = "Go home first, or force it with a hand on the plate"
 # the release refusals `force` overrides (a person's, hand on the plate: U3): each says HINT; hello.powerForceable (web/control/power.js Force…)
 RELEASE_GUARD = frozenset({"pose_unknown", "qok_bad", "reads_none", "reads_stale", "tilted"})
@@ -48,7 +47,7 @@ class View:
 
 @dataclass(frozen=True)
 class Ctx:
-    kind: str  # "sim" | "emu" | "real"
+    kind: str  # "emu" | "real"
     rig: str = PLATFORM
     force: bool = False
     leg: int | None = None
@@ -66,7 +65,7 @@ class Verdict:
 
 WORDS = {  # code -> the static text the pages show for a refusal drawn from the frame (hello.powerWords)
     "unknown_action": "not a power action", "force_release_only": "force overrides the release guard only",
-    "not_on_kind": "the simulated machine's firmware model has no reboot", "host_dead": "the host's tick died: restart the server",
+    "host_dead": "the host's tick died: restart the server",
     "state_not_allowed": "not in this state", "tripped": "legs are tripped (0x3E): Clear first",
     "pose_unknown": "the platform's pose is unknown", "cal_pending": "a leg's whole turn is in doubt: re-zero before Enable",
     "qok_bad": "legs have no valid position (STATUS.qok)",
@@ -87,15 +86,13 @@ def _bad_legs(qok: int) -> list[int]:
 
 
 def verdict(action: str, v: View, c: Ctx) -> Verdict:
-    machine, platform = c.kind in SERVED, c.rig == PLATFORM
+    platform = c.rig == PLATFORM
     if action not in ACTIONS:
         return _no("unknown_action", f"power {action!r}: one of {', '.join(ACTIONS)}")
     if c.force and action != "release":
         return _no("force_release_only", f"power {action} force: force overrides the release guard only")
     if action == "stop":
         return Verdict(True, "ok")
-    if action == "reboot" and c.kind == "sim":
-        return _no("not_on_kind", "reboot: the simulated machine's firmware model has no reboot (emu or real only)")
     if action == "enable" and v.host_dead:
         return _no("host_dead", f"enable: the host's tick died ({v.host_dead}): restart the server")
     if v.state not in STATES[action]:
@@ -111,14 +108,14 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
             return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
         if platform and v.pose_lost:
             return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
-        if machine and v.qok != QOK_ALL:
+        if v.qok != QOK_ALL:
             return _no("qok_bad", f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "
                                   "platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs")
     if action == "release" and not c.force:
         if (why := v.link_lost or (v.pose_lost if platform else None)) or not (platform or v.cranks_known):
             return _no("pose_unknown", f"release: the platform's pose is unknown ({why or 'a leg has no crank angle'}): it may be "
                                        f"tilted and would fall. {HINT}", HINT)
-        if machine and v.qok != QOK_ALL:
+        if v.qok != QOK_ALL:
             return _no("qok_bad", f"release: legs {_bad_legs(v.qok)} have no valid position (STATUS.qok {v.qok:#04x}), so the platform's "
                                   f"pose is unknown and it may be tilted. {HINT}", HINT)
         if v.reads_age is None:

@@ -1,11 +1,10 @@
-"""The served machine's wall (emu and real): the simulation's own (host/safety/guard.py Safety: its stream walks and the sliders' ranges on
+"""The served machine's wall (emu and real): host/safety/guard.py Safety (its stream walks and the sliders' ranges on
 the fast mesh wall, in the wallgate's child process), so every kind certifies a stream and answers ranges the same way (user 11-30:
 MIL, SIL and HIL share one format and one state).
 
-The simulation polls its Safety from its session loop (host/commands.py `walked`); the served machine's host ticks on the G474's clock,
-so this companion's thread polls instead: each certified stream pose (the target, or where the walk stopped short) is handed in order
+The host ticks on the G474's clock, so this companion's thread polls the Safety: each certified stream pose (the target, or where the walk stopped short) is handed in order
 to the host's Stream mode (host/served/realstream.py), never a target the wall did not pass; ranges go to the page that asked; a refused
-start or a failed walk ends the stream (the host holds where it is) and every page is told, in the simulation's words.
+start or a failed walk ends the stream (the host holds where it is) and every page is told.
 """
 
 from __future__ import annotations

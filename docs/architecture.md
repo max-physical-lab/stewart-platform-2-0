@@ -36,13 +36,12 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）。
   - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/served/realrig.py` 掛上。
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
-  - 時鐘：`host/clock.py`（sim，可縮放）、`host/served/realrun.py`（real／emu，牆鐘 800 Hz，`host/rate.py`）。
+  - 時鐘：`host/served/realrun.py`（牆鐘 800 Hz，`host/rate.py`）；emu 的暫停與倍速作用在連線時鐘（`host/emutime.py`，模擬器行程同讀）。
 - **機器**（`host/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）
-  - `sim`：`host/live.py` 的 `Live` 與 `host/emu/cmachine.py` 的 `CMachine`（實機同一份 C 韌體，經 `host/link/usb.py` 的模擬 USB）。plant 是 `plant/plant.py`（MuJoCo `stewart.xml`，伺服換成擬合模型）。
-  - `emu`：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/served/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant 與六顆驅動器模型（`host/emu/`）。
+  - `emu`（預設）：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/served/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant（`plant/plant.py`，MuJoCo `stewart.xml`，伺服換成擬合模型）與六顆驅動器模型（`host/emu/`）；世界與擾動走 `host/emu/worldwire.py`，手與相機走 `host/emu/camwire.py`。研究與 agent 頁的模擬（`host/simulate.py`、`host/simtrial.py`、測試的 `tests/simworld.py`）在行程內組同一台機器（`host/emu/inproc.py` `assemble`）。
   - `real`：`host/served/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/served/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
-  - **現況**：sim 與 emu/real 目前是兩個 session 類別（`Live`、`RealLive`），共用 `host/host.py`、`host/hostframe.py`、`host/policy.py`，但 session 層尚未合一。協調者 session 正在合併；這裡只寫現況。
-- **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera sim|usb:<n>|video:<file>` 選（`vision/cli.py`）；sim 的相機是模擬 sensor，沒有 camd。
+  - 只有一個 session 類別（`RealLive`）：emu 與 real 共用動詞表（`host/served/realcmd.py`）、frame（`host/served/realframe.py`）與安全。
+- **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera none|emu|emu-marks|usb:<n>|video:<file>|camd` 選（`host/served/realsensor.py`、`vision/cli.py`）；emu 的相機是模擬器行程的 sensor，沒有 camd。
 - **控制模型**：`control/balancer.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`control/estimator.py` + `plant/camera.py` + `host/simtrial.py`（觀測與濾波）、`control/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`kin/crank.py`（姿態 ↔ 曲柄）、`plant/servo.py`（擬合伺服）。
 - **模型建造**：`twin/`（STEP → 資產與 MJCF）、`space/`（資產 → 動作空間與碰撞）、`mech/`（傳動與剛體模型；伺服擬合 `mech/servo_fit.py` → `web/assets/servo.json`）、`design/motion/`（軌跡研究，唯一留下的 `design/` 內容）。
 - **仍待使用者決定**：操作誤差 `ERR`（`space/error.py` e 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）、任務工作空間大小、CAN 位址與腿的對應（校正流程，見 bringup）。
@@ -94,8 +93,8 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 | 來源 | 關節 | 實作 |
 |---|---|---|
-| 即時 frame（`q`，hwc/1 頂層，36 個 leg-major） | MuJoCo qpos 直讀（`twin/mjcf.py` 的 `ref` 讓 qpos 就是 rig 的 q）；迴路柔性與塌陷照實畫 | `plant/joints.py`、`host/report.py` |
-| ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支；不進 snapshot | `host/report.py` `Drawn` |
+| 即時 frame（`q`，hwc/1 頂層，36 個 leg-major） | MuJoCo qpos 直讀（`twin/mjcf.py` 的 `ref` 讓 qpos 就是 rig 的 q）；迴路柔性與塌陷照實畫 | `plant/joints.py`、`host/served/realframe.py` |
+| ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支 | `host/served/realframe.py` |
 | agent 頁 `twin.setPose` | `POST /api/place` | `host/place.py` |
 | agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/simulate.py` |
 | 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/record.py`、`host/served/realrecord.py` |
@@ -182,13 +181,13 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 使用者自己操作的頁面，各區塊行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機。
 
-- **協議**：頁面經 `/ws`（`web/control/link.js`）送命令，畫 frame（`{host, sim}`，協議寫在 `host/report.py` 檔頭）。所有頁面看同一台機器；模式換了其他頁跟著顯示。目標歸屬由主機決定：frame 的 `host.targetBy` 是最後送串流目標的頁面 id，那一頁畫自己的滑桿，其他頁畫 `host.target`。命令的回覆（`refused`、`planned`）只送給發命令的頁，錯誤（球掉了、重啟）每頁都收到。斷線：session 在跑時 4 s 沒收到訊息就重撥；伺服器每 10 s ping。
+- **協議**：頁面經 `/ws`（`web/control/link.js`）送命令，畫 frame（`{host, sim}`，協議寫在 `host/served/realframe.py` 與 `host/hostframe.py` 檔頭）。所有頁面看同一台機器；模式換了其他頁跟著顯示。目標歸屬由主機決定：frame 的 `host.targetBy` 是最後送串流目標的頁面 id，那一頁畫自己的滑桿，其他頁畫 `host.target`。命令的回覆（`refused`、`planned`）只送給發命令的頁，錯誤（球掉了、重啟）每頁都收到。斷線：session 在跑時 4 s 沒收到訊息就重撥；伺服器每 10 s ping。
 - **啟動條**（`loader.js`、`startup.js`）：只依真實訊號前進（頁面程式 → 資產下載 → 解析 GLB → 建場景 → 主機 session 的 `warming` 進度 → 第一幀）。
 - **機台**：實體 = 機器回報的位置（模擬時 `base.pose` 與 `q` 真值；實機是編碼器 FK 與 `host.joints`），半透明 ghost = 目標（`ghost.js`）。同剛體零件合併成一個 mesh。
 - **元件三類**（`look/kinds.css`）：控制（淺色卡 `.card`：Power、Target、Script、Collision、Pitcher、Disturb）、觀測（深色儀表 `.panel`：Now、Pose · Cranks、Drives、Tracking、Ball、Camera）、系統（毛玻璃 `.sys`：頂部列、Show、視角方塊、點零件卡）。
 - **桌面**（`win/desk.js`、`win/geometry.js`）：卡片與面板都是可移動的視窗，右上握把拖曳；Shift 吸附；左上 −/+ 切換尺寸 c/s/h/m/l。版面由計畫排，使用者動過就記住（localStorage）；Reset layout 回計畫。手機（≤ 640 px）單欄。
 - **時間圖表**（`chart/timechart.js`）：Pose、Cranks、Drives、Tracking、Ball 共用同一份歷史（每主機 frame 一筆，保留 60 s）、同一時鐘與時間窗（WINDOW 滑桿，log 1–60 s）。
-- **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`host/clock.py` `ceiling`）。
+- **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`host/emutime.py`、`host/emuworld.py`）。
 - **Now / Pose · Cranks**：Now 是一個字＋一圈，顏色依狀態類別（`status.js` `stateOf`）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
 - **電源**（`power.js`，Power 視窗）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/safety/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
 - **模式**（頂部列 MODE；Auto = Balance ┆ Manual = Script、Move、Stream）。只有一個 home（`hello.home`）。**換模式本身不動機器**：Balance、Script 先由主機認證並規劃回 home；Stream／Move 不送目標，滑桿採用主機的 `host.target`（`sync.js`）。
@@ -212,12 +211,11 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 | `--machine` | 實作 | 用途 |
 |---|---|---|
-| `sim`（預設） | `CMachine`：實機同一份 C 韌體（強化版）＋六顆驅動器與 CAN 匯流排 + MuJoCo plant，同一行程、自己的時間，經 `host/link/usb.py` 的模擬 USB（延遲、遲到、掉幀、tick 抖動） | 研究、RL、playground |
-| `emu` | `RealMachine` 接 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | 沒有硬體時把實機路徑從頭測到尾 |
+| `emu`（預設） | `RealMachine` 接 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | playground（felix SIM hub）、沒有硬體時把實機路徑從頭測到尾 |
 | `real:<device>` | `RealMachine`（`host/served/realmachine.py`）寫到真的串列／CDC（pyserial，`exclusive=True`），讀 G474 的 STATUS | 實機 |
 
-- **`sim` 與 `emu` 的差別**：兩者跑同一份 C 韌體（E4，12-01 起；Python 韌體已退役）。`sim` 在主機行程內、用自己的時間（不經 pty、不看牆鐘），批次與研究用；`emu` 是另一個行程、經 pty 說 G474 的 USB 協定、跟牆鐘跑（約 3.6–4 倍即時），可注入驅動器故障，用來把實機路徑從頭測到尾。
-- **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。`sim` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。
+- **行程內的同一台機器**：研究與批次（`host/simulate.py`、`host/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/emu/inproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。
+- **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。行程內 `CMachine` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。
 - **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `RATE`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
 - **連線監督與安全停機**（`host/served/realmachine.py`、`host/link/linkcore.py` 幀層、`host/link/linksup.py` 握手與看門狗；對照 [`hardware/controller-g474.md`](hardware/controller-g474.md) §5–6）：
   - **握手**：先等第一個 STATUS 才決定送什麼，絕不對狀態未知的機器送東西。韌體 hash 不符校正檔 `meta.fw` → 拒絕。`cfg` 不符且機器 off／booting → 送 CONFIG；已通電（on／enabling／stopped／fault）→ `LinkError` 拒絕連線（通電時改腿↔位址、方向、圈數，下一個 TARGET 會讓曲柄跳 22.5°；G474 端對非 off／booting 的 CONFIG 也回 ok=0）。連上時若機器是 on／enabling，送 `stop`，絕不接手續跑。
@@ -231,7 +229,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
   - 已知韌體缺口（未修，`fw_reads.c` follow_check；改韌體會換 binary，列 controller-g474 §10）：靜止的驅動器遇到一步跳 > 2° 的目標，可能被判「does not follow F5」。主機的 Follow 從現在位置連續起步時不發生。
 - **入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev> [--scale S] [--log PATH]`。一個行程擁有機器，所有人都能看，lease 決定誰能下指令。`RealLive` 不 park（G474 對靜默 250 ms 會 fault，`RealGate` 恆開）。Stop 永遠可送且不排隊；Release 與其他驅動指令只收 lease 持有者的。看門狗（20 Hz）：沒有 lease 的非 Hold 頁 → 換成 `Hold(setpoint)`，絕不 Release。每條執行緒有兜底：任一條死亡、連續 12 個 frame 失敗 → 對頁面發 fatal error、立刻 `close(stop=True)`，不自動重建。
 - **腳本與認證**（`host/served/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/safety/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/safety/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。`{type: record, …}` 同時錄到 `design/out/runs/<name>.json`（hwc.run/1）。
-- **headless 主控台**：`uv run python -m host.served.realsession --machine …`（`status`、`power …`、`mode hold|balance`、`wait`、`quit`）。`release` 在位姿未知或傾斜 > 5° 時拒絕，`force` 才放行。主機沒有「降落位」的概念（待使用者決定，bringup §1.1）。實機沒有球與相機，Balance 只是繞 home 的調平。
+- **Release 守衛**（`host/served/realsession.py`）：`release` 在位姿未知或傾斜 > 5° 時拒絕，`force` 才放行。主機沒有「降落位」的概念（待使用者決定，bringup §1.1）。實機沒有球與相機，Balance 只是繞 home 的調平。
 
 ## 主機的存取
 

@@ -5,17 +5,13 @@ compose the forward chain from it (web/shared/kin/placement.js jointState)."""
 
 import asyncio
 
-import mujoco
 import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import report
 from host.inspect import Refused
-from host.live import Live
 from host.place import Placer
 from host.server import make_app
-from space.kin import compose, pose_T
 from space.platform import Platform
 
 MM = 1e-3
@@ -89,33 +85,6 @@ def _bodies_err(m, d, rig, joints) -> float:
             theirs = corners @ body.xmat.reshape(3, 3).T + body.xpos / MM
             err = max(err, float(np.abs(mine - theirs).max()))
     return err
-
-
-def test_a_frame_carries_the_machines_joints_and_the_targets(rig_json):
-    live = Live(rig_json, lambda _m: None, powered=True, seed=0)
-    try:
-        live._apply({"type": "mode", "mode": "stream"})
-        live._apply({"type": "stream", "target": [10, 0, 5, 0, 3, 0]})
-        live.runner.advance(live.plant.t + 0.6)
-        f = live._frame()
-        assert "targetJoints" not in f["host"]  # Stream: the pages' sliders (host/place.py)
-        p = live.plant
-        mujoco.mj_kinematics(p.m, p.d)
-        q = p.d.qpos[report.drawn(p).adr]
-        assert _bodies_err(p.m, p.d, rig_json, q) < 1e-6  # qpos is the rig's q: the forward chain is MuJoCo's
-        assert np.abs(np.subtract(np.reshape(f["q"], q.shape), q)).max() <= 0.5e-5 + 1e-12  # sent at 1e-5 rad
-        assert _bodies_err(p.m, p.d, rig_json, np.reshape(f["q"], q.shape)) < 1e-2  # six of them along a chain, ~300 mm out
-        live._apply({"type": "mode", "mode": "idle"})
-        f = live._frame()
-        q = np.array(f["host"]["targetJoints"])  # idle: the setpoint held, closed by the host's IK
-        Tp = pose_T(f["host"]["target"], rig_json["platform"]["center"])
-        R, t = Platform(rig_json).legs.forward(q)
-        for i, g in enumerate(rig_json["legs"]):
-            M = np.array(g["mount"]["R"], float).reshape(3, 3), np.array(g["mount"]["t"], float)
-            want = compose(Tp, M)
-            assert np.abs(t[i, 5] - want[1]).max() < 1e-2 and np.abs(R[i, 5] - want[0]).max() < 1e-4  # sent at 1e-5 rad
-    finally:
-        live.stop()
 
 
 def test_a_recorded_run_carries_the_joints_of_what_the_replay_draws(golf_offset_run):

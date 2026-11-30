@@ -8,14 +8,15 @@ from aiohttp.test_utils import make_mocked_request
 
 from hwc.serve.access import Allow
 from hwc.serve.app import ALLOW
-from hwc.serve.gate import Gate
 from hwc.serve.inbox import CAP, Inbox
 from hwc.serve.lease import LEASE, Lease
 
-from host.policy import POLICY, admit
+from host import verbs
+from host.policy import admit_common
 from host.verbs import refusal
 from host.server import make_app
 
+POLICY = verbs.policy_for("emu")  # the simulated hub's table (the real one's: the same rows less the simulated world)
 IP = "100.118.39.104"  # felix's tailnet address
 OSCAR = "100.79.106.79"
 
@@ -133,15 +134,13 @@ def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
     assert p == 1 and m["n"] == "last" and "behind" in why and box.qsize() == CAP
     moot = box.put(1, {"type": "power", "action": "stop"})  # never dropped: first, page 2's target moot
     assert [(p, m["type"]) for p, m, _ in moot] == [(2, "stream")] and box.get()[1]["action"] == "stop"
-    assert refusal(m, why, 1, "sim") == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why, "widget": "pitcher.drop"}
+    assert refusal(m, why, 1, "emu") == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why, "widget": "pitcher.drop"}
 
 
 def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
     out = []
-    live = SimpleNamespace(gate=Gate(), _out=out.append)
+    live = SimpleNamespace(_out=out.append, lease=None)
     for msg in ([1, 2], {"type": ["power"]}, {"type": "power", "action": {"stop": 1}}, {"action": "stop"}, "stop"):
-        assert not admit(live, msg, 7)  # a list type once raised TypeError on the loop, dropping the page
+        assert not admit_common(live, msg, 7, "emu", "platform", POLICY)  # a list type once raised TypeError on the loop, dropping the page
         t = msg.get("type") if isinstance(msg, dict) else None
         assert out[-1]["type"] == "refused" and out[-1]["to"] == 7 and out[-1]["re"] == (t if isinstance(t, str) else None)
-    live.gate.pause(True)
-    assert not admit(live, {"type": ["mode"]}, 7) and out[-1]["re"] is None  # paused too (it compared a list)

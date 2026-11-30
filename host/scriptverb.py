@@ -1,8 +1,7 @@
 """The script verbs, one handler each (P1.14b2; docs/unify-plan/12 §3.3): `script` (a run; its pause and resume) and `stopScript`.
 
-The backend is the machine and rig the live object is served on: the simulated machine (host/commands.py's session: a certified run on
-the sim's host), the real platform (host/served/realscripts.py) or the crank-level rig (host/rig/rigverbs.py, the engine's lock). The two command
-tables (host/commands.py for sim, host/served/realcmd.py for real) call these and nothing else for these verbs.
+The backend is the rig the machine is served as: the platform (host/served/realscripts.py) or the crank-level rig (host/rig/rigverbs.py, the
+engine's lock). The command table (host/served/realcmd.py) calls these and nothing else for these verbs.
 """
 
 from __future__ import annotations
@@ -10,20 +9,16 @@ from __future__ import annotations
 from .served import realscripts
 from .rig import rigverbs
 from . import verbs
-from .backends import SIM, where
-from .host import Hold
-from .scripts import SCRIPTS
+from .backends import rig_of
 from .scriptrun import ScriptRun
 
 
 def script(live, page, msg: dict) -> None:
     """`script{name | traj.., record?}`, or `script{action: pause | resume}`. Refused (ValueError) before anything changes."""
-    machine, rig = where(live)
+    rig = rig_of(live)
     action = msg.get("action")
     if action in ("pause", "resume"):
-        _pause(live, machine, rig, action)
-    elif machine == SIM:
-        _sim_run(live, page, msg)
+        _pause(live, rig, action)
     elif rig == verbs.CRANK:
         if msg.get("record") is not None:
             raise ValueError("script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)")
@@ -35,23 +30,14 @@ def script(live, page, msg: dict) -> None:
 
 def stop_script(live, page, msg: dict) -> None:
     """`stopScript`: a running script ends in a Hold where the machine is; nothing running is refused."""
-    machine, rig = where(live)
-    if machine == SIM:
-        h = live.host
-        if not isinstance(h.mode, ScriptRun):
-            raise ValueError("Stop: no script is running")
-        live.plant.wrench[:] = 0
-        h.mode = Hold(h.setpoint)
-    elif rig == verbs.CRANK:
+    if rig_of(live) == verbs.CRANK:
         with live.crank.lock:
             live.crank.script_stop("the script was stopped")
     else:
         realscripts.stop(live)
 
 
-def _pause(live, machine: str, rig: str, action: str) -> None:
-    if machine == SIM:
-        raise ValueError(f"script {action}: the simulated script does not pause")
+def _pause(live, rig: str, action: str) -> None:
     if rig == verbs.CRANK:
         with live.crank.lock:
             live.crank.note = rigverbs.script_action(live.crank, action)
@@ -61,24 +47,3 @@ def _pause(live, machine: str, rig: str, action: str) -> None:
         if not isinstance(run, ScriptRun):
             raise ValueError(f"script {action}: no script is running")
         run.progress.want = action == "resume"
-
-
-def _sim_run(live, page, msg: dict) -> None:
-    name = msg["name"]
-    if name not in SCRIPTS:
-        raise ValueError(f"script {name!r}: one of {list(SCRIPTS)}")
-    if live.mode != "script":
-        live._set_mode("script", page)
-    live._certified(page, "script", {"script": name}, live.plant.home, lambda pts: _sim_start(live, name, pts))
-
-
-def _sim_start(live, name: str, points) -> None:
-    """A Script run on the sim, its way home certified (`points`): home, then the trajectory."""
-    from .plan import plan_path  # host/plan.py loads the simulator's dynamics: the sim's planner only
-    h = live.host
-    home = plan_path(live.motion.planner, live.rate, [h.setpoint, *points[1:]], 0.5)
-    live.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
-    run = h.mode = ScriptRun(name, home, live.runner.next)
-    if run.script.push:
-        from . import world  # the sim's world: the real path never loads it, host/commands.py's rule
-        world.script_push(live.runner, run, lambda: live.host.mode is run)

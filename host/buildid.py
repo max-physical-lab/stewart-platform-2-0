@@ -1,5 +1,4 @@
-"""The commit this host runs (the deploy's check that it took). Its own module: the real machine's frames read it and must not load the
-simulator's report (host/report.py)."""
+"""The commit this host runs (the deploy's check that it took). Its own module: the frames read it without loading the rest of the host."""
 
 from __future__ import annotations
 

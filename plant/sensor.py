@@ -67,7 +67,7 @@ class Sensor:
     @classmethod
     def drawn(cls, plant: Plant, rng, spec: CameraSpec | None = None) -> Sensor:
         """The camera free-running on its own clock, as on the machine: its noise seed and
-        its first exposure (within a frame of now) drawn from `rng` (the session's, host/live.py)."""
+        its first exposure (within a frame of now) drawn from `rng` (the session's)."""
         spec = CameraSpec() if spec is None else spec
         return cls(plant, spec, int(rng.integers(2**63)), float(rng.uniform(0, 1 / spec.fps)))
 

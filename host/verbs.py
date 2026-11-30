@@ -20,8 +20,8 @@ from typing import Any
 from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
 
-SIM, EMU, REAL = "sim", "emu", "real"
-ANY_KIND, SERVED = frozenset({SIM, EMU, REAL}), frozenset({EMU, REAL})  # SERVED: the machines over a link (host/served/)
+EMU, REAL = "emu", "real"
+ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
 ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj")  # 12 §2
@@ -163,7 +163,7 @@ def check(v: Verb | None, msg: dict) -> None:
                 raise ValueError(f"{v.name}: {a.name} {a.lo:g}..{a.hi:g}, not {x!r}")
 
 
-def refusal(msg, message: str, to=None, kind: str = SIM) -> dict:
+def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
     """A refused command's answer to its page, the one shape on every machine (hwc's, with the verb row's `widget` and, when the host
     gave one, a stable `code` — "no_device", "not_on_kind": the message then without it). The message loses the command's own prefix
     ("stopScript: …", "take.gui: …"): the page routes by `widget` and `re` (+`action` where the kind's rows say so), not by the words."""

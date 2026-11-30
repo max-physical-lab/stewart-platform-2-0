@@ -32,7 +32,7 @@ class Stream:
         return False  # a stream ends by a Stop, a target change or the machine leaving `on`, never by time
 
     def state(self, t: float) -> dict:
-        """The frame's `stream` (host/report.py's): the target it follows, and whether it is still on its way."""
+        """The frame's `stream`: the target it follows, and whether it is still on its way."""
         return {"target": self.filter.target.tolist(), "moving": self.filter.moving()}
 
     def take_refusal(self) -> str | None:

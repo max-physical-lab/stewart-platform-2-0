@@ -200,7 +200,7 @@ def test_a_clock_going_back_a_long_gap_and_a_jittery_drag_are_the_numpy_filters(
 
 
 def test_a_tick_rebinds_x_and_v_and_never_writes_into_them(budget):
-    # host/commands.py keeps copy.copy(filter) to roll a failed rebuild back: ticks rebind, never write into x and v
+    # a copy.copy(filter) rolls a failed rebuild back: ticks rebind, never write into x and v
     _, new = _pair(budget)
     new.set([5, 0, 3, 0, 0, 0])
     for j in range(100):

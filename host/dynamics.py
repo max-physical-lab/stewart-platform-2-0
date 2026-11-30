@@ -77,7 +77,7 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
     """The spec without its meshes, their geoms and the contact pairs: M, g, h read bodies, joints,
     sites and the welds (inertias explicit: inertiafromgeom false; contacts disabled; no fluid), so
     they come out bit for bit the same (tests/test_host_motion.py). The meshes were 237 MB of a
-    model the host builds twice (host/motion.py: the planner, the stream budget), plus their compile."""
+    model the host builds twice (the planner, the stream budget), plus their compile."""
     for el in [*spec.pairs, *spec.excludes, *(g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH),
                *spec.meshes]:
         spec.delete(el)

@@ -1,4 +1,4 @@
-"""plant/reads.py: the scratch MjData of the reads is not part of a plant's pickled state (host/snapshot.py
+"""plant/reads.py: the scratch MjData of the reads is not part of a plant's pickled state (a pickle
 writes the plant with its __dict__), and a plant rebuilt from that state reads the same poses and velocities
 as the one it was pickled from, after its scratch is made again."""
 

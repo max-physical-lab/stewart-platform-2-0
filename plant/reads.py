@@ -35,7 +35,7 @@ class Reads:
         return 0.0  # s d is behind the clock (Plant: a coarse macro's)
 
     def __getstate__(self) -> dict:
-        return {k: v for k, v in self.__dict__.items() if k not in ("_rd", "_rd_of")}  # host/snapshot.py pickles the plant
+        return {k: v for k, v in self.__dict__.items() if k not in ("_rd", "_rd_of")}  # a pickled plant leaves its scratch reads
 
     def view(self) -> mujoco.MjData:
         """An MjData whose body poses and velocities are those of the current qpos, qvel: `d` itself right

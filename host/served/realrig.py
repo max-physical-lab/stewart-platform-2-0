@@ -76,7 +76,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (13 §A7, host/link/relink.py)
         return absent(spec, opening, emit, lease, str(e))
-    progress.plan(progress.REAL)  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
+    progress.plan()  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
     rig = rig_of()
     realwarm.models(rig, RATE)  # before the link opens: its tick starts with it
     progress.step(progress.OPEN)

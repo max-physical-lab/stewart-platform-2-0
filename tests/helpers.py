@@ -1,4 +1,4 @@
-"""Light test helpers (no plant, no host.live): bit-for-bit array equality, a tilt about x or y, and a bounded wait."""
+"""Light test helpers (no plant, no host): bit-for-bit array equality, a tilt about x or y, and a bounded wait."""
 
 import math
 import time

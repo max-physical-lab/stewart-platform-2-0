@@ -30,7 +30,7 @@
 | `npm run assets` | 背：build → servo → space → delivery（乾淨 checkout 測試前必跑；`uv run python tools/stages.py status assets` 看進度） |
 | `npm run build`／`space`／`limits`／`clearance`／`reach`／`collide` | 資產與動作空間（[workflow](docs/workflow.md)） |
 | `npm run lint`、`npm run test:changed` | 推送閘（規則 8）；`npm test` 全套不跑 |
-| `npm run serve [-- --machine sim\|emu\|real:<dev>]` | `host.server`：唯一擁有機器的行程；非 sim 時頁面要先 `claim` 租約 |
+| `npm run serve [-- --machine emu\|real:<dev>]` | `host.server`：唯一擁有機器的行程（預設 emu）；頁面要先 `claim` 租約 |
 | `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>` | 腳本、代理與實機 bring-up 的客戶端（[bringup §1.2](docs/bringup.md)）；`verbs` 列出全部動詞（由 `host/verbtable.py` 產生） |
 
 其餘指令（servo、delivery、balance 驗證、錄製、頂板圖、單跑 node 測試）與旗標：[`docs/workflow.md`](docs/workflow.md)。

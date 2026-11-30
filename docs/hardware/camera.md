@@ -39,9 +39,9 @@
 | `sensor.py` | `VisionSensor`：執行緒讀、偵測、佇列（有界，滿了丟最舊並計數）；主機每 tick 呼叫 `update()`，與模擬的 `Sensor` 同介面（`host/runner.py` 不變）。`t` = 戳 − `stamp_lag`（量到的曝光→戳延遲，沒量就是 0）；`ready` = 偵測完的時鐘。相機死掉（`UsbSource` 連續 5 次抓不到／解不出幀）→ 下一次 `update()` 丟例外，不是「球一直看不到」。主機時鐘（`--camera` 在 live host 上是 plant 的時鐘）重來（重建機台）或停住（Pause）時重新對時（`reanchored`；Pause 後的殘差 ≤ 一個 chunk，4 ms × timescale）；實機相機的 session 不寫快照（`snapshot.keep`）。`report()`：frames／found／dropped（驅動戳的缺口、佇列滿）／偵測 ms／ready−t |
 | `latency.py`、`fakes.py` | H7，見 bringup.md §4 |
 | `synth.py`、`markers.py`、`validate.py` | 合成影像（模型的針孔＋兩片壓克力光線追蹤的球、印刷標記畫在球**上面**〔板在鏡頭與球之間，墨水不透明〕、眩光、天花板、PSF、動態模糊、散粒＋讀出雜訊、8 bit）與精度表 |
-| `cli.py`、`snap.py`、`simhash.py` | `--camera sim｜usb:<i>｜video:<檔>`；第一次看實機影像（`python -m vision.snap` 存疊了外框的 jpg）；模擬不變性的 A/B 雜湊 |
+| `cli.py`、`snap.py` | `--camera usb:<i>｜video:<檔>｜camd`；第一次看實機影像（`python -m vision.snap` 存疊了外框的 jpg） |
 
-**接上主機**：`host/server.py --camera usb:0`（`Live.camera`，`host/livestate.py`）；預設 `sim` 時整條程式路徑與以前相同（下）。
+**接上主機**：`host/server.py --camera usb:0`（`host/served/realsensor.py`）；預設 `none`，emu 用 `--camera emu`（模擬器行程的 sensor）。
 
 ### 精度（`uv run python -m vision.validate`，felix／oscar，球 20 mm 半徑，1280×960，預設成像：PSF σ 0.7 px、讀出雜訊 2 灰階＋散粒、曝光 2 ms）
 
@@ -71,10 +71,6 @@
 - **動態模糊與曝光**：像素在 L ≤ 8 px 內仍準，d_px 先壞（L 4 px −1.6、8 px −4.3、16 px 全 miss：外框不再是橢圓）。L = v·曝光·f/距離：乒乓球離鏡頭 365 mm、2 ms 曝光，L 8 px = 2.25 m/s；近板高速（Return 的 5 m/s 以上）需要曝光 ≤ 1 ms 與足夠的光。**手動曝光不是選項而是前提**：自動曝光在室內會拉到 8 ms 以上（`--cam-exposure-ms`，`vision.snap` 印驅動讀回的值）。
 - **算力**（CPU ms，oscar 全載，只是量級）：重新搜尋 13 ms（1280×960；> 一幀 8.3 ms：只在起頭與丟球後發生，期間掉幀並計數）、追蹤 1.4–1.9 ms（日常）。
 - 偵測器沒有時間記憶以外的狀態；不跑 numba，都是 OpenCV 的 C 核心。
-
-### 模擬不變性
-
-`Live.camera` 預設 `sim`：`host/live.py` 的程式路徑與以前逐行相同（只多一個 `camera_sensor` 分支）。`uv run python -m vision.simhash`（seed 0 的 live 會話：Balance 放球、2 s 模擬時間；雜湊每個到主機的 frame 的 t／ready／px／d_px 與結束時的曲柄、球）：**origin/main（25a84a75＋視覺檔，live.py 未動）`7c9bac32095f3d8a`（237 frames），本分支（fa6894a6，`--camera sim` 也一樣）`7c9bac32095f3d8a`（237 frames）**，felix，同機同資產。
 
 ### 實機 bring-up 的順序（相機到手後）
 

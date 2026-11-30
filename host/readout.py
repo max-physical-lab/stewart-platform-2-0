@@ -31,7 +31,7 @@ class Readout:
 
 
 def ball_block(p) -> dict | None:
-    """The ball as a frame says it (world mm, its orientation): None while none is on the machine (host/report.py's `sim.ball`,
+    """The ball as a frame says it (world mm, its orientation): None while none is on the machine (the frame's `sim.ball`,
     the emulator's EMU_WORLD: host/emu/worldwire.py)."""
     if not p.placed:
         return None

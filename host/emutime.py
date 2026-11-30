@@ -1,7 +1,7 @@
 """The emulated machine's time: sim.pause and sim.timescale on an emu session act on its link clock (host/link/linkio.py Clock, a file the
 emulator's process reads: --clock), so the host's tick and the emulator's world stop together and run at one scale.
 
-A pause is acted on at admission (the command thread may be waiting behind a slow command), as the SIM's is (host/policy.py admit).
+A pause is acted on at admission (the command thread may be waiting behind a slow command).
 While paused only the rows a paused simulation takes go (verbs.taken), and one of them that drives (Stop, Release) ends the pause
 first: it must reach the drives, and a paused emulator's firmware does not run. A real machine's time is the world's: none of this."""
 

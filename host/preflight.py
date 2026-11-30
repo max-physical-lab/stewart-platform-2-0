@@ -1,7 +1,7 @@
 """`python -m host.server --check [--machine M]`: would this checkout serve? The deploy runs it in the staged directory before the
 symlink moves (deploy/deploy-felix.sh step 5), so a broken build never replaces a working one.
 
-Checks, in order: the session's code imports (host.live for sim, host.served.reallive for emu/real); rig.json reads; no asset is stale
+Checks, in order: the session's code imports (host.served.reallive); rig.json reads; no asset is stale
 (source.provenance.report(): a stale one names its rerun); real only, the calibration passes the start gate (host/machsel.py
 `gate`, at host/paths.calibration_path()); the state dir is writable; the endpoint table parses. It never opens a serial port and
 never builds a session: a real check is safe while another process owns the G474."""
@@ -20,7 +20,7 @@ def check(spec, rig: str | None = None) -> dict:
     """{"ok", "problems": [str], "facts": {...}}: ok when there is no problem."""
     problems: list[str] = []
     facts: dict = {"machine": str(spec), "rig": rig or "platform", "state_dir": str(paths.state_dir())}
-    module = "host.live" if spec.kind == "sim" else "host.served.reallive"
+    module = "host.served.reallive"
     try:
         importlib.import_module(module)
     except Exception as e:  # any import failure is the answer

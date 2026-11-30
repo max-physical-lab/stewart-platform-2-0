@@ -28,7 +28,7 @@ def test_a_run_is_the_script_sampled_from_its_start_and_kept(sim):
     assert np.abs(pose - setpoint).max() < 1  # the plant follows the host within a millimetre / degree
     assert pose[-1, 2] - pose[0, 2] == pytest.approx(20, abs=0.1)  # risen 20 mm
     assert all(len(f["q"]) == len(f["qd"]) == len(f["load"]) == 6 for f in F) and run["ratio"] > 1
-    assert all(np.shape(f["joints"]) == (6, 6) for f in F)  # what the page draws, no IK there (host/report.py)
+    assert all(np.shape(f["joints"]) == (6, 6) for f in F)  # what the page draws, no IK there
     assert sim.run("heave") is run  # the same script, the same run
     with pytest.raises(ValueError, match="scenario"):
         sim.run("dance")

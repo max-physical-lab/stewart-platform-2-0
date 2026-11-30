@@ -1,4 +1,4 @@
-"""The simulated world's hand (host/live.py `sim` actions): what a person
+"""The simulated world's hand (the emulator's `sim` actions, host/emu/camwire.py): what a person
 does on the real machine's side — the ball put down, dropped, thrown from
 anywhere (host/pitch.py), flicked, pushed, taken away — and a script's push
 on the platform. None of it is the host's: on the real machine these

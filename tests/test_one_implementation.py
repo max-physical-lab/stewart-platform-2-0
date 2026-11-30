@@ -73,7 +73,7 @@ def _range_tables() -> set[str]:
 # §13-B constants: name -> the one module that defines it (None: the name must not be defined in production at all).
 OWNERS: dict[str, str | None] = {
     "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "plant/can.py",
-    "TICK": None, "DRIVE_TICK": "plant/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
+    "TICK": None, "DRIVE_TICK": "plant/drive.py", "CLOCK_CHUNK_S": None,
     "HZ": "host/rig/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "host/cal/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
@@ -83,7 +83,7 @@ OWNERS: dict[str, str | None] = {
     "TRIM_PEAK": "host/rig/rigdata.py", "TRAJ_TH_MAX": "host/rig/rigdata.py",
     "EASE": "host/rig/rigdata.py", "READ_HZ": None,
     "RELEASE_TILT": "host/safety/powerrules.py", "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/policy.py",
-    "WAY_OUT_S": "host/safety/certify.py",
+    "WAY_OUT_S": None,  # a way out was the sim session's (retired with the sim kind)
     "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapes/tapestat.py", "FINE_STEP": "host/tapes/tapestat.py",
     "ENABLE_TIMEOUT": "host/rig/rigdata.py", "TRAJ_START_TOL": "host/rig/rigdata.py", "TRAJ_DT": "host/rig/rigdata.py", "TRAJ_MIN_N": "host/rig/rigdata.py",
     "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",

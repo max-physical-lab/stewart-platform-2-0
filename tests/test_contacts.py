@@ -24,7 +24,6 @@ from evals.contacts import MEET, enforced, survey
 from plant.plant import Plant
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
-from tests.session import YAW
 from twin.proxies import DYN, covering, pieces
 
 MM = 1e-3
@@ -33,6 +32,8 @@ SOFT_MM = 0.1  # the stiff contacts' give at rest (solref 0.002)
 R1_SOFT_DEG = 0.1  # the R1 range's give at rest
 GIMBAL = ["rod_yoke", "fork"]  # the upper gimbal's bodies: turning on Rr, and on R2 and R3
 LIMIT = mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT
+
+YAW = [0, 0, 0, 0, 0, 38.75]  # where streaming yaw stopped live: released there, the machine collapses
 
 
 @pytest.fixture(scope="module")

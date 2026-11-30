@@ -1,4 +1,4 @@
-"""The real (or emulated) machine's hello and frame on the pages' wire (hwc/1; the protocol: host/report.py).
+"""The real (or emulated) machine's hello and frame on the pages' wire (hwc/1; host/hostframe.py builds the envelope).
 
 The same `host` block as the simulated session's (host/hostframe.py), without what only a simulation has: no `sim`, no ball, no
 camera. Hello and the frame envelope come from hostframe (hello_of, envelope): one builder for both sessions. The pages draw `q` at
@@ -40,7 +40,7 @@ def mode_of(s) -> str:
 
 
 def hello(live) -> dict:
-    """hwc/1's required keys and this machine's own (host/report.py hello's, less `sim`, `ret`, `rally`)."""
+    """hwc/1's required keys and this machine's own; `sim` on the emulated machine."""
     from .. import hostframe  # the platform's frame math: loaded where it is used, see realrig.build
 
     plant, safety = live.session.ready()
@@ -56,7 +56,14 @@ def hello(live) -> dict:
         device=live.spec.device, shadow=_shadow_hello(live),
         calibrated=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
         ratio=live.ratio, home=plant.home.tolist(), safety=safety,
-        balance={"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)}, scripts=live.scripts))
+        balance={"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)}, scripts=live.scripts,
+        extra=_sim_hello(live, plant, min(spec.tilt_max, cap))))
+
+
+def _sim_hello(live, plant, tilt_max: float) -> dict:
+    """hello.sim on the emulated machine (host/emuworld.py hello); none on a real one."""
+    sim = emuworld.hello(live, live.session.runner.rate, plant.plate_top, tilt_max)
+    return {} if sim is None else {"sim": sim}
 
 
 def frame(live) -> dict:

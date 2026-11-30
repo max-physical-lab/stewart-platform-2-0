@@ -11,7 +11,7 @@ the firmware faults a PC silent for 250 ms).
 What the host is told is the firmware's: `status` reads its core (sa_core_status), `power` is a POWER frame and a refusal is its REPLY's
 words (ValueError). The encoders' zero error is the magnets' (rig.build's `err`, known to the host: `calib`); a zero error hidden
 from the host (`set_zero`, `level`: q = crank − zero) is the magnets moved by it before the machine boots (the boot waits for the
-first call that needs it, so a study sets it first). Picklable (host/snapshot.py): the C state goes as bytes (applib.py AppC).
+first call that needs it, so a study sets it first). Picklable: the C state goes as bytes (applib.py AppC).
 """
 
 from __future__ import annotations

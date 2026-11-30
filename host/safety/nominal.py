@@ -1,8 +1,7 @@
 """Is a pose inside the machine's motion space as it is (host/disturb.py's responses): without the
 operational error ball (space/runtime.py Space's engine: where the machine is, not where a command may
 go) — it closes, every joint and partner range holds, and no two parts come closer than the space's
-margin (the meshes). ~10–25 ms a check (130 ms the first, compiling), so a live session asks its
-certify worker (host/safety/certify.py `Walks.inside`), never its own thread."""
+margin (the meshes). ~10–25 ms a check (130 ms the first, compiling): a Disturber given a Space of its own asks it."""
 
 from __future__ import annotations
 

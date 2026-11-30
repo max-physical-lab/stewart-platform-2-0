@@ -2,7 +2,7 @@
 // hand on the ball — what a person or a launcher does on the real machine:
 // choose the ball (a new plant), throw it from any height, distance and
 // direction, flick it, push it, set it down, take it away. Sent to the live
-// session as sim actions (host/live.py, link.js sim); it never drives the
+// session as sim actions (host/emu/camwire.py, link.js sim); it never drives the
 // platform, and nothing here flies a ball: the host solves the launch with
 // drag and answers a preview with its predicted arc (host/pitch.py), drawn
 // in the scene (aim.js) with the release speed, flight time and landing.

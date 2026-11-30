@@ -1,4 +1,4 @@
-"""The emulated machine's world report and disturbances: the SIM's own (host/disturb.py Disturber, host/report.py's `sim` block) on
+"""The emulated machine's world report and disturbances: host/disturb.py's Disturber and the frame's `sim` block on
 the emulator's plant (the inner plant.plant.Plant: needs --plant mujoco).
 
 `disturb <json>` lines on stdin (host/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's

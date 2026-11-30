@@ -34,7 +34,7 @@ def fit_from_calibration(choice: str, path=None) -> dict | None:
 
 
 def plant(ball, fit: dict | None, **kw):
-    """The sim hub's plant (host/live.py): nominal for fit None, else Plant with the calibration's servo fit and inertia."""
+    """The sim hub's plant: nominal for fit None, else Plant with the calibration's servo fit and inertia."""
     from plant.plant import Plant  # MuJoCo: the sim hub's machine, not this module's import
     from plant.whatif import set_j0
 

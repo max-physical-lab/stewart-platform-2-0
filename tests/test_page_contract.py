@@ -1,25 +1,33 @@
-"""The host -> page /ws contract (audit A59): a real session's hello and frame pass hwc's contract (hwc.wire.check: hwc/1's
-required keys, against the robot.json the rig reads as: host/robotjson.py), the paths this machine's control page reads
-beside them exist and are finite, and the enumerations the page repeats match the host's. The page swallows a missing field
-(`?? null`), so a rename here would otherwise pass every test and break the screen."""
+"""The host -> page /ws contract (audit A59): the simulated machine's hello and frame (the emulator served as the hub serves it:
+host/served/reallive.py) pass hwc's contract (hwc.wire.check: hwc/1's required keys, against the robot.json the rig reads as:
+host/robotjson.py), the paths this machine's control page reads beside them exist and are finite, and the enumerations the page
+repeats match the host's. The page swallows a missing field (`?? null`), so a rename here would otherwise pass every test and break
+the screen. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
 
 import json
 import math
+import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
 from hwc import wire
 from hwc.robot import validate_robot
+from hwc.serve.lease import Lease
 
-from host import launch, report, robotjson
-from host.live import MODES, Live
+from host import launch, machsel, robotjson
+from host.modereg import MODES
+from host.opening import Opening
+from host.policy import REAL_POLICY
+from host.served import reallive
 
 ROOT = Path(__file__).resolve().parents[1]
 
+SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 HELLO_NUMBERS = ["rate.ctrl_hz", "rate.frame_hz", "k", "f5Hz", "clearWait", "rpmMax", "torqueShare", "ratio", "sim.plateTop", "sim.hand.flick", "sim.hand.pushS",
-                 "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "plant.drop", "balance.tiltMax"]
+                 "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "balance.tiltMax"]
 HELLO_PRESENT = ["build", "scripts", "mode", "power", "home", "space", "crank", "balance.target", "sim.balls", "sim.kind", "sim.drop",
                  "sim.paused", "sim.disturb", "kind", "machine", "machineInfo.kind", "machineInfo.rig", "verbs", "leaseRenewS", "powerWords",
                  "powerForceable",
@@ -34,11 +42,20 @@ def at(m, path):
 
 
 @pytest.fixture(scope="module")
-def session(rig_json):
-    live = Live(rig_json, lambda m: None, powered=True, seed=5)
-    live.runner.advance(0.3)
-    live._power()
-    return json.loads(json.dumps(report.hello(live))), json.loads(json.dumps(report.frame(live)))
+def session():
+    out: list = []
+    live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu"), out.append, Lease(REAL_POLICY))
+    live.start()
+    live.gate.watch(True)
+    try:
+        end = time.monotonic() + 120
+        while not any(m.get("type") == "frame" and "sim" in m for m in list(out)):  # the emulator's first world report is in
+            assert time.monotonic() < end, "no frame with the simulated world"
+            time.sleep(0.05)
+        frame = next(m for m in list(out) if m.get("type") == "frame" and "sim" in m)
+        yield json.loads(json.dumps(live.hello())), json.loads(json.dumps(frame))
+    finally:
+        live.stop()
 
 
 def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
@@ -48,7 +65,7 @@ def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
     assert not validate_robot(robot), "host/robotjson.py must read the rig as a valid hwc.robot/1"
     assert hello["proto"] == "hwc/1" and hello["scene"] == "default" and len(hello["joints"]) == len(frame["q"]) == 36
     assert [m["name"] for m in hello["modes"]] == list(MODES) and hello["mode"] in MODES and frame["mode"] == hello["mode"]
-    assert len(frame["base"]["pose"]) == 6 and frame["paused"] is False and frame["k"] == hello["k"] == 1.0
+    assert len(frame["base"]["pose"]) == 6 and frame["paused"] is False and frame["k"] == hello["k"]
 
 
 def test_hello_has_every_path_the_page_reads(session):

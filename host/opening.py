@@ -16,4 +16,4 @@ class Opening:
     log_path: str | None = None  # the session's event log (host/eventlog.py)
     ball: str = "golf"  # the emulator's ball, and the twin's (Balance)
     booted: bool = False  # the emulator on at pose 0, not cold on its stops (a new ball on a machine that was on)
-    camera: str = "none"  # host/served/realsensor.py's spec ("emu": the emulator's camera looks at its ball); the SIM's: vision/cli.py's
+    camera: str = "none"  # host/served/realsensor.py's spec ("emu": the emulator's camera looks at its ball)

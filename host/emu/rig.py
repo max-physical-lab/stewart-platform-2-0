@@ -23,7 +23,7 @@ from . import applib as A
 from .plants import CrudePlant, MujocoPlant
 from .settings import SettingsWorld
 
-LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
+LANDING = 1.5  # s a cold machine is left to fall onto its stops 
 JITTER = (50e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s (the board's tick-fit error scale), share of 0.2-1 ms uniform tails (the shape is assumed; only the share is measured) (world.py `_late`)
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)

@@ -4,8 +4,7 @@ every mount factory is named by the table (no orphan) and every name the table g
 
 from __future__ import annotations
 
-from host import machsel, routetable, server
-from host.verbs import SIM
+from host import routetable, server
 
 
 def _registered(app) -> set[str]:
@@ -26,18 +25,13 @@ def _check(kind: str, app) -> None:
 
 
 def test_the_simulated_server_serves_exactly_its_table():
-    _check("sim", server.make_app())
-
-
-def test_a_real_host_never_serves_simulate():
-    app = server.make_app(machine=machsel.parse("emu"))
-    assert "/api/simulate" not in _registered(app)
+    app = server.make_app()  # the default machine: the emulated one
+    assert "/api/simulate" in _registered(app)
     _check("emu", app)
 
 
 def test_simulate_is_mounted_only_for_the_simulated_kind():
-    assert "simulate" in routetable.mounts(SIM) and "simulate" not in routetable.mounts("emu")
-    assert "simulate" not in routetable.mounts("real")
+    assert "simulate" in routetable.mounts("emu") and "simulate" not in routetable.mounts("real")
 
 
 def test_every_mount_name_has_a_factory_and_every_factory_is_named():
@@ -46,5 +40,5 @@ def test_every_mount_name_has_a_factory_and_every_factory_is_named():
 
 
 def test_mounts_are_each_named_once_in_table_order():
-    m = routetable.mounts("sim")
+    m = routetable.mounts("emu")
     assert len(m) == len(set(m)) and m[0] == "robot"

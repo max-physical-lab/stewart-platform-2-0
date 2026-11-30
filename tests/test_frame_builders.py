@@ -1,5 +1,5 @@
-"""One hello and one frame envelope for both sessions (host/hostframe.py hello_of, envelope): the simulated (host/report.py) and the
-real one's (host/served/realframe.py) build them only there, and the page reads `q` at `base.pose`, never the host's `joints`/`drawn` keys
+"""One hello and one frame envelope (host/hostframe.py hello_of, envelope): the served session's (host/served/realframe.py)
+builds them only there, and the page reads `q` at `base.pose`, never the host's `joints`/`drawn` keys
 (removed in refactor C: they were the real host's own copy of q and base.pose)."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ def _text(rel: str) -> str:
 
 
 def test_only_hostframe_calls_the_wire_builders():
-    for rel in ("host/report.py", "host/served/realframe.py"):
+    for rel in ("host/served/realframe.py",):
         assert "wire.hello(" not in _text(rel), f"{rel} builds hello itself: use hostframe.hello_of"
     assert "wire.hello(" in _text("host/hostframe.py")
 

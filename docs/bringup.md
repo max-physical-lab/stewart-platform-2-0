@@ -97,7 +97,7 @@ Findings the dry run produced: (1) the dry ladder 0.25 then 0.5 violated its own
 
 Code: `host/served/realmachine.py` (the `Machine` over a serial/CDC device), `host/link/wire.py` (the byte format, one codec for the host, the emulator and the firmware; `wire.ACTIONS` are the power actions), `host/served/realrun.py` (the 800 Hz tick on the wall clock), `host/served/realsession.py` (the real-link `Session` the server owns: connect, power, the safety rules; a library, it has no CLI), `host/served/realcmd.py` and `host/powerverb.py` (the served machine's commands), `host/cal/calib.py` (the file below). The served machine is `host/server.py`; its commands are the verb table, driven by `host/client` (sync API + CLI). Design: [architecture.md](architecture.md) "實機與模擬機".
 
-**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the C firmware, the one the board runs, on the plant and six drive models; the difference from `--machine sim`, which runs the same C firmware in-process on its own clock, is in architecture.md "實機與模擬機"):
+**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the C firmware, the one the board runs, on the plant and six drive models; `--machine emu`, the default):
 
 ```
 uv run python -m host.server 8731 --machine emu            # the server owns the emulated link; --scale < 1 runs it slower than the wall clock

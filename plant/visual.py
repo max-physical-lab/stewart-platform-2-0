@@ -86,7 +86,7 @@ class Visual:
         return m, d
 
     def __getstate__(self) -> dict:
-        """A snapshot (host/snapshot.py) pickles the plant: an MjSpec does not pickle, its model does."""
+        """A pickled plant: an MjSpec does not pickle, its model does."""
         self._compile()
         return self.__dict__
 

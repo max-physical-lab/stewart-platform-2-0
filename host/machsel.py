@@ -1,8 +1,8 @@
-"""Which machine the host drives: `--machine sim|real:<device>|emu` (host/server.py, host/served/realsession.py).
+"""Which machine the host drives: `--machine emu|real:<device>` (host/server.py, host/served/realsession.py).
 
-    sim              the simulated machine (default): host/live.py, the pages
+    emu              the simulated machine (default): the real-link code against host/emulator.py's G474 on a pty (a child process: the
+                     C firmware over the MuJoCo plant)
     real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/served/realmachine.py
-    emu              the same real-link code against host/emulator.py's G474 on a pty (a child process: the C firmware over the MuJoCo plant)
 
 `real` is refused unless the machine's calibration is present and valid (host/cal/calib.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
@@ -31,7 +31,7 @@ EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lo
 # emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,
 # and 0.14 once a script's certify worker took a core: it fell behind, and 50 ms of silence declared its pace a lost link (the hub's
 # scripts never ran). 0.4 is what every emulated session's tests had passed by hand.
-KINDS = ("sim", "real", "emu")
+KINDS = ("real", "emu")
 
 
 RIGS = ("platform", "crank-level")  # the served machine's rig: the Stewart platform, or the six crank angles (host/)
@@ -55,7 +55,7 @@ class NoDevice(MachineRefused):
 
 @dataclass(frozen=True)
 class MachineSpec:
-    kind: str = "sim"
+    kind: str = "emu"
     device: str | None = None  # the port, as the spec gave it (real:<device>) or as resolved from `serial`
     serial: str | None = None  # the G474's USB serial number (real:sn:<serial>): the port is found at open, wherever the USB put it
 
@@ -66,11 +66,11 @@ class MachineSpec:
 
 
 def parse(text: str | None) -> MachineSpec:
-    """`sim`, `emu`, `real:<device>` or `real:sn:<serial>`; ValueError otherwise."""
-    text = (text or "sim").strip()
+    """`emu`, `real:<device>` or `real:sn:<serial>`; ValueError otherwise."""
+    text = (text or "emu").strip()
     kind, _, device = text.partition(":")
     if kind not in KINDS:
-        raise ValueError(f"--machine {text!r}: one of sim, emu, real:<device>, real:sn:<serial> (e.g. real:/dev/cu.usbmodem1101)")
+        raise ValueError(f"--machine {text!r}: one of emu, real:<device>, real:sn:<serial> (e.g. real:/dev/cu.usbmodem1101)")
     if kind == "real" and device.startswith("sn:"):
         serial = device[3:]
         if not serial:
@@ -99,8 +99,8 @@ def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
 
 
 def add_argument(ap) -> None:
-    ap.add_argument("--machine", default="sim", metavar="sim|real:<device>|emu",
-                    help="the machine to drive (default sim); real needs a valid calibration (host/cal/calib.py)")
+    ap.add_argument("--machine", default="emu", metavar="emu|real:<device>",
+                    help="the machine to drive (default emu: the simulated one); real needs a valid calibration (host/cal/calib.py)")
 
 
 def add_real_arguments(ap) -> None:
@@ -112,9 +112,8 @@ def add_real_arguments(ap) -> None:
 
 def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
     """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--camera C] ->
-    (port, addr, spec, how its session is opened: host/opening.py); SystemExit with usage on a bad one. --scale, --log, --ball and --booted
-    are for the real/emu session only. --camera: the simulated machine's (sim | usb:<i> | video:<f> | camd[:<sock>]: vision/cli.py,
-    default sim) or the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
+    (port, addr, spec, how its session is opened: host/opening.py); SystemExit with usage on a bad one. --ball and --booted are the
+    emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
     ap.add_argument("port", nargs="?", type=int, default=8710)
     ap.add_argument("addr", nargs="?", default="127.0.0.1", help="felix's deploy binds its Tailscale IP")
@@ -126,12 +125,9 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         spec = parse(args.machine)
     except ValueError as e:
         ap.error(str(e))
-    if spec.kind == "sim" and (args.log or args.scale != 1.0 or args.ball != "golf" or args.booted):
-        ap.error("--log, --scale, --ball and --booted are for --machine real:<device> or emu")
     if spec.kind == "real" and (args.ball != "golf" or args.booted):
         ap.error("--ball and --booted are the emulator's (--machine emu)")
-    camera = args.camera or ("sim" if spec.kind == "sim" else "none")
-    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, camera)
+    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none")
 
 
 def server_args(argv) -> tuple[int, str, MachineSpec]:
@@ -141,9 +137,7 @@ def server_args(argv) -> tuple[int, str, MachineSpec]:
 
 def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
     """What the machine must have before it starts: the calibration for `real` (MachineRefused if it is absent, invalid, or made for another
-    geometry than `rig`, rig.json's; no stamp is a warning, in its `warnings`), IDENTITY for `emu`, nothing for `sim`."""
-    if spec.kind == "sim":
-        return None
+    geometry than `rig`, rig.json's; no stamp is a warning, in its `warnings`), IDENTITY for `emu`."""
     if spec.kind == "emu":
         return calibration.IDENTITY
     try:

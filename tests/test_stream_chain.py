@@ -1,14 +1,11 @@
-"""The stream's chain (host/safety/guard.py, host/safety/wallgate.py, host/commands.py): every
-certified pose handed to the host in order, each walked from the last; a
-stream anchored where the host comes to rest, restarted after a refused start;
-a move under the stream holding its targets until its end; one wall for a
-Go, a stream and the sliders' ranges."""
+"""The stream's chain (host/safety/guard.py, host/safety/wallgate.py): every certified pose handed to the host in order, each walked
+from the last; a stream anchored where the host comes to rest, restarted after a refused start; one wall for a Go, a stream and the
+sliders' ranges."""
 
 import numpy as np
 import pytest
 
 from host.safety.wallgate import WallGate
-from host.live import Live
 from host.safety.guard import Safety
 from tests.rays import rays
 from space.runtime import Space
@@ -17,13 +14,6 @@ from tests.built import home
 
 def up() -> np.ndarray:
     return home() + [0, 0, 10, 0, 0, 0]
-
-
-def _run(s: Live, seconds: float) -> dict:
-    s.runner.advance(s.plant.t + seconds)
-    s._power()
-    s._commands()
-    return s._frame()
 
 
 @pytest.fixture(scope="module")
@@ -120,19 +110,3 @@ def test_one_wall_past_the_fast_wall_go_stream_and_ranges_all_refuse(safety):
     assert "refused" not in r and np.allclose(r["pose"], there)
 
 
-def test_a_move_under_the_stream_holds_its_targets_until_it_ends(rig_json):
-    s = Live(rig_json, lambda m: None, powered=True, seed=0)
-    s._apply({"type": "mode", "mode": "balance"})
-    _run(s, 1.5)
-    s._apply({"type": "mode", "mode": "move"})
-    s._apply({"type": "move", "target": up().tolist(), "speed": 0.3})
-    _run(s, 0.05)
-    s._apply({"type": "mode", "mode": "stream"})  # mid-move: it carries on, the stream starts at its end
-    assert s.entering is not None and np.array_equal(s.entering, up())
-    there = up() + [4, -3, 0, 2, 0, 0]
-    s._apply({"type": "stream", "target": there.tolist()}, page=1)  # waits (no chord from mid-move)
-    assert s.held is not None and np.array_equal(s.held, there) and s.motion.plan is not None
-    _run(s, 3.0)  # the move ends: the stream starts there, the held target is streamed
-    assert s.entering is None and np.allclose(s.motion.target(), there)
-    _run(s, 1.5)
-    assert np.allclose(s.host.setpoint, there, atol=1e-6)

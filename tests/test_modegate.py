@@ -86,7 +86,7 @@ def test_stage_max_stops_a_stage_past_the_deploy(tmp_path):
 def test_stream_needs_power_and_a_pose_never_a_camera():
     """Stream (sliders streamed live) does not use the camera: it was refused 'camera is none' on the real machine (11-30). It is
     a mode the real host runs (modegate.RUNS), so like Move it is offered whatever the power: entering it refuses an
-    unpowered or lost machine (host/live.py _set_mode: "Enable it first")."""
+    unpowered or lost machine ("Enable it first")."""
     for cam in ("none", "stale", "dead", "live"):
         assert _codes(_ready(camera=cam), "stream") == []
     off = _ready(power="off", lost="no encoder pose")

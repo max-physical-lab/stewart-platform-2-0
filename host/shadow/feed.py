@@ -75,11 +75,11 @@ class Lateness:
 
 
 def enabled(kind: str, rig: str) -> bool:
-    """SP2_SHADOW=1 turns it on (0, the default, is off). Never on the sim, nor on the crank-level rig before P2.8."""
+    """SP2_SHADOW=1 turns it on (0, the default, is off). Never on the crank-level rig before P2.8."""
     v = os.environ.get(ENV, "0")
     if v not in ("0", "1"):
         raise ValueError(f"{ENV}={v!r}: 0 or 1")
-    return v == "1" and kind != "sim" and rig == PLATFORM
+    return v == "1" and rig == PLATFORM
 
 
 class ShadowFeed:

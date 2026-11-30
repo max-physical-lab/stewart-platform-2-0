@@ -1,4 +1,4 @@
-// The control page's fixed layout: which windows go where (main.js). Its modes are the host's: hello.modes (host/live.py MODES).
+// The control page's fixed layout: which windows go where (main.js). Its modes are the host's: hello.modes (host/modereg.py).
 /** @param {{ modes: { name: string }[] }} hello @returns {string[]} the mode names; idle: no mode (the host holds; the machine may be off) */
 export const modeNames = (hello) => hello.modes.map((m) => m.name);
 export const PLAN = { left: ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs'], right: ['drives', 'tracking', 'ball', 'camera', 'compare', 'calibrate'],

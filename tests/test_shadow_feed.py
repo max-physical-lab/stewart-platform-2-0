@@ -1,5 +1,5 @@
 """The shadow's live feed without a plant (host/shadow/feed.py, attach.py; docs/unify-plan/05 P2.4c): the switch (SP2_SHADOW, never on
-the sim or the crank-level rig), the tap on the machine when it is on and off when it is not, one call at a time with the records and
+the crank-level rig), the tap on the machine when it is on and off when it is not, one call at a time with the records and
 the facts, the block's staleness, the verbs and their refusals. The child is a fake here."""
 
 import time
@@ -68,12 +68,11 @@ def fake_worker(monkeypatch):
     monkeypatch.setattr(feed, "Worker", FakeWorker)
 
 
-def test_off_by_default_and_never_on_the_sim_or_the_crank_rig(monkeypatch):
+def test_off_by_default_and_never_on_the_crank_rig(monkeypatch):
     monkeypatch.delenv("SP2_SHADOW", raising=False)
     assert feed.enabled("emu", "platform") is False
     monkeypatch.setenv("SP2_SHADOW", "1")
     assert feed.enabled("emu", "platform") and feed.enabled("real", "platform")
-    assert not feed.enabled("sim", "platform")
     assert not feed.enabled("emu", "crank-level")
     monkeypatch.setenv("SP2_SHADOW", "yes")
     with pytest.raises(ValueError, match="0 or 1"):
@@ -141,11 +140,11 @@ def test_frame_and_hello_carry_the_shadow_or_none(monkeypatch, fake_worker):
     assert block_of(live.shadow)["state"] == "lost"
 
 
-def test_the_shadow_verb_is_a_free_row_on_the_machines_and_refused_elsewhere():
+def test_the_shadow_verb_is_a_free_row_on_every_machine():
     rows = {(v.type, v.action): v for v in verbs.rows() if v.type == "shadow"}
     assert set(rows) == {("shadow", "on"), ("shadow", "off")}
     for v in rows.values():
-        assert v.lease == "free" and v.kinds == verbs.SERVED and v.cli
+        assert v.lease == "free" and v.kinds == verbs.ANY_KIND and v.cli
     assert "shadow" in verbs.with_action()
 
 
@@ -161,18 +160,6 @@ def test_realcmd_shadow_refuses_without_a_shadow_and_toggles_with_one(monkeypatc
     realcmd.shadow(live, {"action": "off"})
     assert live.session.machine.tap is None
 
-
-def test_the_sim_refuses_the_verb_with_its_own_words():
-    import host.commands as commands
-
-    from host import verbs  # the shadow is the real machine's (12 §3.1): admission refuses it on the sim, before any handler
-
-    row = verbs.find({"type": "shadow", "action": "on"})
-    assert row is not None and str(verbs.allowed(row, "sim", verbs.PLATFORM)).startswith("not_on_kind")
-    assert "shadow" not in commands.SIM_HANDLERS
-
-
-# ---- P2.6: the tick-lateness gate (pure) ----
 
 def test_lateness_pauses_after_two_seconds_over_the_limit_not_before():
     g = feed.Lateness(1.0, 0)  # limit: max(1.5, 1.1) = 1.5 ms

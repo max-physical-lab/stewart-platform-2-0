@@ -72,7 +72,7 @@ class ScriptRun:
         return self.elapsed(t) >= self.script.duration
 
     def state(self, t: float) -> dict:
-        """The frame's `script` (host/report.py's: name, s into the script, its length)."""
+        """The frame's `script` (name, s into the script, its length)."""
         return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration}
 
     # ---- the crank-level rig's: its clock, phase and tape file (host/rig/rigengine.py)

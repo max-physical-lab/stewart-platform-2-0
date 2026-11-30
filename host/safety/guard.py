@@ -18,7 +18,7 @@ geometry is certified before execution and timing only chooses when:
   is the host's, each walked from the last. A stream is anchored where the
   host comes to rest (start): a refused start or a dead gate leaves it
   unanchored, the next target starts it anew; a move under the stream holds
-  its targets until it ends (host/commands.py). The stream filter's path
+  its targets until it ends (host/served/realstream.py). The stream filter's path
   between two certified poses is not a straight line while it turns
   (ASSUMED within the space's margin, motion_space.json `margin`).
 - move: the straight line from the setpoint on the same fast wall, at Go
@@ -48,7 +48,7 @@ geometry is certified before execution and timing only chooses when:
   A stream does not start outside the space: entering Stream there takes the
   way out only into it (`enter`: to its first sample in the space, no route:
   a stream needs only to be inside; a sag past a stream's limit moves one
-  sample), its targets waiting until it is in (host/live.py). In is inside
+  sample), its targets waiting until it is in (host/served/realstream.py). In is inside
   the fast wall too, where a stream may start (in on the meshes alone it
   was refused there).
 Scripts are certified once (host/scripts.py walked through the machine's
@@ -185,14 +185,14 @@ class Safety:
 
     def drain(self) -> list[dict]:
         """The gate's replies since the last poll, as the wire says them (`ranges` to the page that asked, `error` to every page):
-        the one decoding of the wall's tuples, shared by the simulated session (host/commands.py walked) and the real one (realwall)."""
+        the one decoding of the wall's tuples (host/served/realwall.py)."""
         out = [wire_of(m) for m in self.replies]
         self.replies.clear()
         return out
 
     @property
     def walking(self) -> bool:
-        """The stream's latest target not walked and handed on yet (host/report.py `walking`)."""
+        """The stream's latest target not walked and handed on yet (the frame's `walking`)."""
         return self.wall.walking or bool(self.chain)
 
     def outside(self, start) -> bool:

@@ -1,12 +1,12 @@
-"""host/leasing.py: one lease model for the sim and the real machine, through each session's admit (host/policy.py, host/served/realcmd.py)
-with fake sessions: no plant, no server."""
+"""host/leasing.py: one lease model for the emulated and the real machine, through the session's admit (host/served/realcmd.py) with
+fake sessions: no plant, no server."""
 
 from types import SimpleNamespace
 
 import pytest
 from hwc.serve.lease import LEASE, Lease
 
-from host import leasing, policy
+from host import leasing
 from host.served import realcmd
 from host.link.linkio import Clock as LinkClock
 from host.verbs import policy_for
@@ -28,14 +28,14 @@ def _live(kind: str, paused: bool = False):
 
 
 def _admit(kind):
-    return policy.admit if kind == "sim" else realcmd.admit
+    return realcmd.admit
 
 
 def _req(role=None, origin: str | None = "http://h:8710", host="h:8710"):
     return SimpleNamespace(headers={} if origin is None else {"Origin": origin}, host=host, query={} if role is None else {"role": role})
 
 
-@pytest.mark.parametrize("kind", ["sim", "emu", "real"])
+@pytest.mark.parametrize("kind", ["emu", "real"])
 def test_first_command_takes_a_free_lease_and_another_page_is_refused(kind):
     live, out = _live(kind)
     admit = _admit(kind)
@@ -52,7 +52,7 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(kind):
     assert "(bench script" in leasing.not_leading(live, mode)
 
 
-@pytest.mark.parametrize("kind", ["sim", "real"])
+@pytest.mark.parametrize("kind", ["emu", "real"])
 def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
     live, out = _live(kind)
     admit, mode = _admit(kind), {"type": "mode", "mode": "idle"}
@@ -65,7 +65,7 @@ def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
 
 
 def test_force_needs_hand_on_plate_and_a_person():
-    for kind in ("sim", "emu", "real"):
+    for kind in ("emu", "real"):
         live, out = _live(kind)
         admit = _admit(kind)
         rel = {"type": "power", "action": "release", "force": True}
@@ -88,7 +88,7 @@ def test_gui_role_needs_its_own_origin():
 
 
 def test_take_is_a_persons_and_hands_the_lease_over():
-    for kind in ("sim", "real"):
+    for kind in ("emu", "real"):
         live, out = _live(kind)
         admit = _admit(kind)
         live.lease.take(7, {"type": "mode", "mode": "idle"})  # a script holds it and renews it
@@ -100,7 +100,3 @@ def test_take_is_a_persons_and_hands_the_lease_over():
         assert admit(live, {"type": "claim", "action": "grab"}, 8) is False and "no action" in out[-1]["message"]
 
 
-def test_sim_claim_while_paused_is_taken():
-    live, out = _live("sim", paused=True)
-    assert policy.admit(live, {"type": "claim"}, 4) == "claimed"  # D18: a claim moves nothing
-    assert policy.admit(live, {"type": "mode", "mode": "idle"}, 4) is False and "paused" in out[-1]["message"]

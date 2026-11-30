@@ -3,7 +3,7 @@
 // in order or side by side (the host's line opens while the files download);
 // each is pending, active, done or failed, and moves only as its signal does:
 // bytes over the files' sizes (bytes(): ../fetchbytes.js), steps over steps
-// (steps(): the host's build, host/warming.py), else nothing until it ends.
+// (steps(): the host's build, host/progress.py), else nothing until it ends.
 // note() is progress without a fraction (a page file arrived), wait() a word
 // that is none (the host not reachable yet: retrying); reopen() takes a stage
 // that was done back to waiting (the host's line dropped before the panels:

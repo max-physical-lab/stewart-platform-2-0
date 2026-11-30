@@ -183,7 +183,7 @@ class Stepper:
 
     def _bind(self) -> None:
         """The kernel's handles on the plant's MjModel and MjData (addresses, views of their arrays):
-        made again where a snapshot restores the plant (host/snapshot.py: another MjData)."""
+        made again where a snapshot restores the plant (another MjData)."""
         m, d = self.plant.m, self.plant.d
         if self.gate:
             self.gate.m, self.gate.d = m, d

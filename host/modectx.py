@@ -1,5 +1,4 @@
-"""What a control-model mode is built from (host/automodes.py build): one context, read off the sim session (`from_live`) or the
-real one (`from_real`), so both build the same objects (the same objects as the session's, not copies: tests/test_modectx.py)."""
+"""What a control-model mode is built from (host/automodes.py build): one context, read off the served session (`from_real`)."""
 
 from __future__ import annotations
 
@@ -11,12 +10,12 @@ import numpy as np
 
 from control.estimator import KFSpec
 
-KF = KFSpec()  # the Balance filter's, the one definition (host/live.py Live.kf)
+KF = KFSpec()  # the Balance filter's, the one definition
 
 
 @dataclass(frozen=True)
 class ModeContext:
-    kind: str  # "sim" | "real"
+    kind: str  # "emu" | "real"
     home: np.ndarray  # the plant's home pose (mm, rad)
     rig: dict
     ball_name: str
@@ -32,23 +31,11 @@ class ModeContext:
 
 
 
-def from_live(live) -> ModeContext:
-    """The sim session's context: the fields automodes reads off `live` (host/live.py)."""
-    from plant.ball import pivot
-
-    p = live.plant
-    visual = p.visual
-    return ModeContext(
-        kind="sim", home=p.home, rig=p.rig, ball_name=live.ball, ball=p.ball, pivot=pivot(p), camera=live.sensor.cam,
-        kf=live.kf, lag=live.lag, spec=live.spec, planner=live.motion.planner, next_tick=lambda: live.runner.next,
-        warm=None if visual is None else (lambda: visual.at(p.d)))
-
-
 def from_real(live, scale: float) -> ModeContext:
     """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, camera and lag are the
     calibration's where it has fitted them (host/applied.py), the nominal model where not; the tilt cap is scale × the certified one
     (`tilt_cap`, the readiness gate's own reading). ValueError when the cap cannot be read: nothing is built. Starting the mode is
-    host/served/realmodes.py's; the pieces are the sim's (automodes.build) read off this context."""
+    host/served/realmodes.py's; the pieces are automodes.build's, read off this context."""
     from dataclasses import replace
 
     from plant.ball import BALLS

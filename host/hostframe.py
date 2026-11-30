@@ -1,5 +1,5 @@
-"""What a hello and a frame say of the machine itself, for any session that has a Host: the simulated one (host/report.py) and the
-real one's (host/served/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
+"""What a hello and a frame say of the machine itself, for any session that has a Host: the served one's
+(host/served/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
 
 - `block(h, st)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
   and rates, `unreachable`, `lost`, `folded` (host/host.py);
@@ -86,7 +86,7 @@ def block(h, st) -> dict:
             "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded}
 
 
-# what only a running mode has (host/report.py frame: a move's progress, a script, Balance's estimate, the stream's limit and
+# what only a running mode has (the frame: a move's progress, a script, Balance's estimate, the stream's limit and
 # walk, a way out being certified, whose target it is): the real machine runs none yet, so a frame says none (tests/test_real_live.py
 # keeps this list to the simulated frame's keys)
 MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "limit", "walking", "certifying"))
@@ -115,8 +115,6 @@ def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
 
 def calibration_info(kind: str, path=None) -> dict | None:
     """hello.machineInfo.calibration before P0's stamps (04 §3): the file, its sha256 and its rev."""
-    if kind == "sim":
-        return None
     p = Path(path) if path is not None else calib.default_path()
     out = {"path": str(p), "sha256": None, "rev": None}
     if kind == "real" and p.is_file():

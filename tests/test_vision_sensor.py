@@ -146,7 +146,7 @@ def pushed(s: VisionSensor, src: Stepper, k: int) -> list[Frame]:
 
 
 def test_a_host_clock_that_starts_over_is_followed_not_kept_on_the_old_anchor(cam):
-    """A rebuilt plant restarts its time (host/live.py _assemble): the first anchor would put every frame in the old
+    """A rebuilt plant restarts its time (host/emu/inproc.py assemble): the first anchor would put every frame in the old
     time, clamp it to the arrival and report a latency of 0."""
     src, host = Stepper(), {"shift": 50.0}
     s = VisionSensor(src, cam, clock=lambda: src.s + host["shift"], autostart=False)
@@ -202,9 +202,9 @@ def test_idle_until_says_nothing_is_due_on_the_plants_clock(cam):
 
 
 def test_the_camera_option_is_validated_at_start_up():
-    assert cli.parse("sim") == ("sim", "") and cli.parse("usb:2") == ("usb", "2") and cli.parse("video:a b.avi") == ("video", "a b.avi")
-    for bad in ("", "usb", "usb:x", "video:", "sim:1", "webcam"):
-        with pytest.raises(ValueError, match="sim \\| usb"):
+    assert cli.parse("usb:2") == ("usb", "2") and cli.parse("video:a b.avi") == ("video", "a b.avi")
+    for bad in ("", "usb", "usb:x", "video:", "sim", "webcam"):
+        with pytest.raises(ValueError, match="usb:<index>"):
             cli.parse(bad)
     ap = argparse.ArgumentParser()
     cli.add_arguments(ap)

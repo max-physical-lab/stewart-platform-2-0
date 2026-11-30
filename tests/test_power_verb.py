@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import pytest
 
 from host import powerverb
-from host.refused import Refused
 
 
 def platform_live(calls):
@@ -53,21 +52,3 @@ def test_recover_is_the_crank_rigs_ladder_and_refused_elsewhere(monkeypatch):
     assert live.crank.note == "recover begun"
 
 
-def test_the_sim_checks_the_rules_before_its_machine_acts(monkeypatch):
-    seen = []
-    m = SimpleNamespace(power=lambda act: seen.append(("machine", act)))
-    live = SimpleNamespace(runner=SimpleNamespace(machine=m, failed=None), host=object())
-    monkeypatch.setattr(powerverb.powerview, "view", lambda h, machine, failed=None: "VIEW")
-    monkeypatch.setattr(powerverb.powerrules, "check", lambda act, v, c: seen.append(("check", act, v, c.kind, c.force)))
-    powerverb.power(live, {"type": "power", "action": "enable", "force": False})
-    assert seen == [("check", "enable", "VIEW", "sim", False), ("machine", "enable")]
-
-
-def test_a_sim_refusal_never_reaches_its_machine(monkeypatch):
-    seen = []
-    m = SimpleNamespace(power=lambda act: seen.append(act))
-    live = SimpleNamespace(runner=SimpleNamespace(machine=m, failed=None), host=object())
-    monkeypatch.setattr(powerverb.powerview, "view", lambda h, machine, failed=None: "VIEW")
-    with pytest.raises(Refused):
-        powerverb.power(live, {"type": "power", "action": "enable", "force": True})  # force: the release guard only
-    assert seen == []

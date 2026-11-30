@@ -1,5 +1,5 @@
 """The ball's drop: where the drops the Monte Carlo verifies land (DROP, drop_case), and when a run counts as landed and settled
-(LANDED_MM, DWELL, SETTLE_MM). Light (numpy only): the host's world dice (host/pitch.py), its frames (host/report.py) and the
+(LANDED_MM, DWELL, SETTLE_MM). Light (numpy only): the host's world dice (host/pitch.py), its frames and the
 real path (host/served/realframe.py) read it without the scenarios' camera and simulator."""
 
 from __future__ import annotations

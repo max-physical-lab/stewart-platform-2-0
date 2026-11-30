@@ -53,15 +53,3 @@ def test_the_stream_stops_short_and_says_why(parts):
     assert np.abs(x - HOME).max() < 1e-3 and f.take_refusal() is None
 
 
-def test_the_pages_are_told_once():
-    from types import SimpleNamespace
-
-    from host import commands
-    out = []
-    filt = SimpleNamespace(refused="stopped short: gravity …")
-    filt.take_refusal = lambda: (filt.__dict__.pop("refused", None))
-    live = SimpleNamespace(safety=SimpleNamespace(poll=lambda: None, drain=lambda: []), mode="idle", entering=None,
-                           motion=SimpleNamespace(filter=filt), emit=out.append)
-    commands.walked(live)
-    commands.walked(live)
-    assert out == [{"type": "error", "message": "stream: stopped short: gravity …"}]
