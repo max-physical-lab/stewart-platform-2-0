@@ -12,7 +12,7 @@ from host.served import realscripts
 from host.safety import accel
 from host.safety.accel import A_LIM
 from host.rate import RATE
-from ident.calibrate import HOME
+from host.cal.calibrate import HOME
 
 
 def _rig() -> dict:

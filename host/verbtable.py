@@ -109,7 +109,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb("calrun", "step.run", kinds=SERVED, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)"),
     Verb("calrun", "fit", kinds=SERVED, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:FIT_STEPS)@ recs:str@"),
-         cli="cal fit STEP RECS", summary="a fit of recorded boards (ident.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)"),
+         cli="cal fit STEP RECS", summary="a fit of recorded boards (host.cal.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)"),
     Verb("calrun", "lens.record", kinds=SERVED, rigs=BOTH, drives=True, args=args("name:slug@ seconds?:int"),
          cli="cal lens-record NAME [--seconds S]", summary="camd records a lens run for the hand-held board (no machine moves; 06 P3.5b)"),
     Verb("calrun", "restore", kinds=SERVED, rigs=BOTH, drives=True, args=args("rev:int@ expect_rev:int"), cli="cal restore REV --expect-rev N", summary="the file as it was at a rev, as a new rev (off only)"),

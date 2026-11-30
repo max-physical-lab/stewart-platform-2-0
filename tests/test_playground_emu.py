@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from host.host import Hold
-from ident.calibrate import HOME
+from host.cal.calibrate import HOME
 
 from tests.realws import emu_server, frame_where, fresh, next_msg, run, until
 

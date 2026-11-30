@@ -202,7 +202,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | `secs` | 必填，`0 < secs ≤ 300`（`TRIAL_MAX`） | 可選，到時回 Hold |
 | `scale` | 可選，`≤ ladder.allowed(stage)`；預設 = allowed | 忽略（sim 不爬梯度） |
 | `record` | 可選；沒有就沒有梯度證據 | 忽略 |
-| `base` | 只給 balance，`ident.calibrate.PLAN` 的索引（`ident/calibrate.py:30-33`，14 個 base）| 拒絕 |
+| `base` | 只給 balance，`host.cal.calibrate.PLAN` 的索引（`host/cal/calibrate.py:30-33`，14 個 base）| 拒絕 |
 
 ### 4.2 指令 `return`／`rally`（aim）
 

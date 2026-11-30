@@ -3,7 +3,7 @@
 
 The poses (`design`): pose 0, each axis to + and − of BOX × scale, six mixed corners at 0.7 of it, pose 0 again (21; in the sim
 the cranks' zero comes back to ≤ 0.02° at scale 1, ≤ 0.04° at 0.5). Each is reached by a minimum-jerk move in crank space
-(≤ PEAK_SOFT deg/s, ≥ MOVE_S) and held HOLD_S: the holds are what ident/boardcal.py's `stills` finds.
+(≤ PEAK_SOFT deg/s, ≥ MOVE_S) and held HOLD_S: the holds are what host/cal/boardcal.py's `stills` finds.
 
 legsd's rules (stewart-platform session, 2026-11-28): a run is a `traj` that starts within 0.5° of where the legs stand, every
 theta in 0..100, peak ≤ the run's; its 5 ms write timeout stalls about once per 1–2 min under felix's load and the run is then
@@ -12,8 +12,8 @@ sent again (at most RETRIES times). The legs end at pose 0, the landing, and are
 is `stop`ped (brakes, holds) and a person decides.
 Kinematic reach only: legsd checks no plate collision; the box was checked corner by corner for reach and branch (all 64).
 
-    uv run python -m ident.boardrun plan [--scale 0.5]            the poses, the thetas, the time: moves nothing
-    uv run python -m ident.boardrun go …                           disabled until P3.6 (U14)
+    uv run python -m host.cal.boardrun plan [--scale 0.5]            the poses, the thetas, the time: moves nothing
+    uv run python -m host.cal.boardrun go …                           disabled until P3.6 (U14)
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ PER_RUN = 4
 TH_OK = (1.0, 60.0)  # deg: legsd refuses < 0 (horizontal is the hard end)
 
 
-DISABLED = ("ident.boardrun go: disabled until P3.6 (U14): the legs daemon it drove is retired (04 P1.8); P3.6's "
+DISABLED = ("host.cal.boardrun go: disabled until P3.6 (U14): the legs daemon it drove is retired (04 P1.8); P3.6's "
             "calrun.board.record drives the board's poses through the hub")
 
 

@@ -8,12 +8,12 @@ import numpy as np
 import pytest
 
 from ident import bringup, latency, steps
-from ident import calibrate as C
+from host.cal import calibrate as C
 from host.applied import Applied
 from ident.sim import world_of
 from host.cal.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from ident.ctx import Ctx
-from ident.log import Health, Run
+from host.tapes.runlog import Health, RunLog
 
 
 def ok(**kw) -> Outcome:
@@ -83,7 +83,7 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
 
 def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_decide(tmp_path, rig_json):
     from plant.camera import Camera
-    from ident.marker import pixels
+    from host.cal.marker import pixels
     from ident.step_homing import STEP_DEG, analyse_legmap
     c = ctx_of(tmp_path)
     ik, cam = c.ik, Camera(rig_json)
@@ -113,7 +113,7 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
     from ident.step_drive import analyse_latency
     c = ctx_of(tmp_path)
     n = 5
-    run = Run(np.arange(n) * 1e-3, np.zeros((n, 6)), np.zeros((n, 6)), np.ones((n, 6)), np.zeros(n), np.ones((n, 6)), np.arange(3) * 8e-3, [None] * 3,
+    run = RunLog(np.arange(n) * 1e-3, np.zeros((n, 6)), np.zeros((n, 6)), np.ones((n, 6)), np.zeros(n), np.ones((n, 6)), np.arange(3) * 8e-3, [None] * 3,
               Health.absent(), frame_truth_t=np.zeros(3), meta={})
     for name in ("latency.npz", "latency_2.npz", "latency_3.npz"):
         run.save(c.path(name))
@@ -187,7 +187,7 @@ def test_a_check_prints_as_data():
 
 def test_level_reads_holds_and_gates_on_what_they_leave(tmp_path, rig_json):
     """Synthetic holds on the kinematics (no plant): a ball at rest at the setpoint where the hidden zero error leaves the plate level."""
-    from ident.homing import Homing
+    from host.cal.homing import Homing
     from ident.step_level import analyse_level
     c = ctx_of(tmp_path)
     h, rng = Homing(c.ik), np.random.default_rng(1)
@@ -207,8 +207,8 @@ def test_level_reads_holds_and_gates_on_what_they_leave(tmp_path, rig_json):
 
 
 def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(tmp_path, rig_json):
-    from ident import extrinsics as X
-    from ident.marker import pixels
+    from host.cal import extrinsics as X
+    from host.cal.marker import pixels
     from ident.step_camera import analyse_camera
     c = ctx_of(tmp_path)
     rng = np.random.default_rng(2)
@@ -220,7 +220,7 @@ def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(
     px = np.array([pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (k, 2)) for p in poses])
     np.savez_compressed(c.path("camera_holds.npz"), poses=poses, px=px, frames=np.full(len(poses), 78))
     ft = np.arange(0.1, 3.0, 1 / 120)
-    still = Run(np.arange(0, 3.0, 1e-3), np.zeros((3000, 6)), np.zeros((3000, 6)), np.ones((3000, 6)), np.zeros(3000), np.ones((3000, 6)), ft,
+    still = RunLog(np.arange(0, 3.0, 1e-3), np.zeros((3000, 6)), np.zeros((3000, 6)), np.ones((3000, 6)), np.zeros(3000), np.ones((3000, 6)), ft,
                 [pixels(C.HOME, truth) + rng.normal(0, 0.45, (k, 2)) for _ in ft], Health.absent(), frame_truth_t=np.zeros(len(ft)), meta={})
     still.save(c.path("camera_still.npz"))
     o = analyse_camera(c)

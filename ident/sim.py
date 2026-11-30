@@ -26,7 +26,7 @@ from host.applied import TAU_NOMINAL
 from host.host import Follow
 from core.profile import smoothstep
 
-from .calibrate import HOME
+from host.cal.calibrate import HOME
 
 SETTLE = 1.0  # s a hold is given to reach its pose before it is read
 
@@ -39,7 +39,7 @@ class World:
     camera: CameraSpec = field(default_factory=CameraSpec)
     servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (plant/plant.py `servo`)
     j0: float | None = None  # the rotor inertia, kg·m² (plant/whatif.py set_j0); None: the bench's
-    cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (ident/extrinsics.py `moved`: mm, deg, f scale)
+    cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (host/cal/extrinsics.py `moved`: mm, deg, f scale)
 
 
 def plant_of(w: World) -> Plant:
@@ -53,7 +53,7 @@ def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=Non
     t = Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam)
     t.machine.set_zero(w.zero)
     if w.cam is not None:  # the camera that sees is off the rig's (the host's `host_cam` is the nominal, or the fitted one)
-        from .extrinsics import moved
+        from host.cal.extrinsics import moved
         t.sensor.cam = moved(t.sensor.cam, w.cam)
     if cal is not None:
         t.host.cal = np.asarray(cal, float)
@@ -89,12 +89,12 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
 
 def stream(w: World, pose_of_t, seconds: float, cal=None, taps=()):
     """The host streaming `pose_of_t` (s from the start -> mm, deg; host/host.py Follow) for `seconds`: the Run
-    (ident/log.py) it leaves."""
+    (host/tapes/runlog.py) it leaves."""
     return _stream(w, pose_of_t, seconds, None, cal, taps)[0]
 
 
 def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
-    """As `stream`, a marker camera (`marks`: plate-frame mm, ident/marker.py) watching too: (run, markers k × 3 mm,
+    """As `stream`, a marker camera (`marks`: plate-frame mm, host/cal/marker.py) watching too: (run, markers k × 3 mm,
     camera model)."""
     run, local, cam = _stream(w, pose_of_t, seconds, marks, cal)
     assert local is not None and cam is not None
@@ -107,8 +107,8 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     from host.rate import RATE
     from host.runner import Runner
 
-    from .log import Recorder
-    from .marker import MarkerSensor
+    from host.tapes.runlog import Recorder
+    from host.cal.marker import MarkerSensor
 
     p = plant_of(w)
     machine = CMachine(plant=p)  # the G474's own firmware, booted at pose 0 (its magnets' error none: the host's cal is `cal`'s)
@@ -121,7 +121,7 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     rec = Recorder().attach(host, machine)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     if sensor is not None and w.cam is not None:
-        from .extrinsics import moved
+        from host.cal.extrinsics import moved
         sensor.cam = moved(sensor.cam, w.cam)
     t0 = p.t
     events = [(t0 + t, fn) for t, fn in taps]
@@ -133,14 +133,14 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
 def shake(w: World, seconds: float = 5.0, marks=None, cal=None):
     """The plate moved by ident/latency.py's multisine with the marker camera watching."""
     from . import latency
-    from .marker import MARKS
+    from host.cal.marker import MARKS
     return stream_marked(w, latency.excite, seconds, MARKS if marks is None else marks, cal)
 
 
 def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, marks=None, cal=None):
     """The plate taken through `setpoints` (each reached by a min-jerk move of `move` s and held `hold` s) with the
     marker camera watching: [(setpoint, mean pixels (k, 2) over the hold's last stretch)], the markers and the camera."""
-    from .marker import MARKS
+    from host.cal.marker import MARKS
     sp = [np.asarray(x, float) for x in setpoints]
     seg = move + hold
 
@@ -149,7 +149,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         prev = sp[k - 1] if k else np.zeros(6)
         return prev + (sp[k] - prev) * smoothstep((t - k * seg) / move)
 
-    from .marker import mean_seen
+    from host.cal.marker import mean_seen
     run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks, cal)
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):

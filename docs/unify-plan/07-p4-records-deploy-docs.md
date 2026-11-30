@@ -126,7 +126,7 @@
 | N15 | felix `~/deploy` 內只有 `sp2-live`（`56a18328`）；oscar 沒有 `~/deploy`；`deploy/`、`host/paths.py`、`host/crankrig/`、`host/shadow/`、`tests/test_paths.py`、`tests/test_entrypoints.py` 目前都**不存在** | `ls`（兩台） |
 | N16 | `web/replay/main.js` 100 行；`kind === 'script'` 分支在 `:52`（onLoad）與 `:77`（onFrame）；sim-ball 本體 `:61-72`、`:83-93`；`m.hits` 直接讀（`:68`）所以非 sim-ball 的 meta 會丟例外 | 讀 `web/replay/main.js` |
 | N17 | `host/served/realrecord.py` 現況：156 行；`Recording.__init__`（`:48-56`）只擋 `OUT/<name>.json` 存在；`unique()`（`:114-120`）卻會悄悄改名 `-2`、`-3`；`make()`（`:123-135`）；`meta["rate"]`（`:68`）與 `host/served/realcmd.py:94 meta["hz"]` 重複同一個值 | 讀碼 |
-| N18 | `ident/log.py` 現況：`Run.save` 寫 npz（`:75-86`）、`Run.load`（`:88-97`）要求 `d["frame_truth_t"]` 必存在（`:97`）；`Health` 是欄位式陣列（`:29-50`，`FIELDS`＋`BUS_FIELDS` 是 core、`LEG_FIELDS` 是每腿 6 個），所以 `from_tape` 直接建 `Health(True, t, core, leg)`，不需要 `Health.of` | 讀 `ident/log.py:27-97` |
+| N18 | `host/tapes/runlog.py` 現況：`Run.save` 寫 npz（`:75-86`）、`Run.load`（`:88-97`）要求 `d["frame_truth_t"]` 必存在（`:97`）；`Health` 是欄位式陣列（`:29-50`，`FIELDS`＋`BUS_FIELDS` 是 core、`LEG_FIELDS` 是每腿 6 個），所以 `from_tape` 直接建 `Health(True, t, core, leg)`，不需要 `Health.of` | 讀 `host/tapes/runlog.py:27-97` |
 
 ---
 
@@ -145,7 +145,7 @@
 | D9 | `ident/skiplanding.py` `--rig` 改 `paths.rig_json()`，「z-wt 依賴消失」 | 預設本來就是本 checkout 的 `ASSETS/rig.json`（N14） | 降為**可選**：只在模組內其餘處不再用 `ASSETS` 時才換；否則不動（沒有行為收益） |
 | D10 | `host/tapes/tape.py` ≤ 280 行含 `write_run`、頻道常數 | 來源 `host/legs/record.py` 現檔 163 行（`host/tapes/tape.py` 尚不存在），加上 `header`、`provenance`、`calibration_identity`、tape/0 正規化、事件解析、`write_run`、兩份頻道表會逼近 300 | 拆成 `host/tapes/tape.py`（容器、reader、header、provenance、identity；≤ 250）與 `host/tapes/tapeout.py`（`write_run`、`LEGS_CHANNELS`、`SCRIPT_CHANNELS`；≤ 160） |
 | D11 | `Recording` 檢查「tape 或 doc 任一存在就拒」，`realrecord.OUT` 改 `paths.runs_dir()` | 既有測試 monkeypatch `realrecord.OUT`（N8） | 保留模組屬性 `OUT`（import 時取 `paths.runs_dir()`），另加 `tapes_dir()` 於呼叫時取；測試改用 `monkeypatch.setenv("SP2_STATE_DIR", …)` 同時重導兩者；`test_real_scripts.py:98` 改寫成 `setenv` |
-| D12 | `Run.from_tape` 與「記憶體中的 Run」逐陣列相等 | `frame_px` 是不等長 list，`Run.save`／`load` 本來就以 NaN 補齊再去掉 NaN 列（`ident/log.py:79-97`） | 驗收改為：`Run.from_tape(write_run(run))` 與 `Run.load(run.save(...))`（既有的正規化）逐陣列 `np.array_equal(equal_nan=True)`，`frame_px` 逐幀相等；不宣稱對「含部分 NaN 列的 px」位元相等 |
+| D12 | `Run.from_tape` 與「記憶體中的 Run」逐陣列相等 | `frame_px` 是不等長 list，`Run.save`／`load` 本來就以 NaN 補齊再去掉 NaN 列（`host/tapes/runlog.py:79-97`） | 驗收改為：`Run.from_tape(write_run(run))` 與 `Run.load(run.save(...))`（既有的正規化）逐陣列 `np.array_equal(equal_nan=True)`，`frame_px` 逐幀相等；不宣稱對「含部分 NaN 列的 px」位元相等 |
 | D13 | `deploygate.verdict(info, svc, force_human)` | 規則「無回應但有行程持有 label」需要 launchd 的 pid，簽名沒有這個輸入 | 簽名改為 `verdict(info, svc, force_human, label_pid)`；`label_pid` 由 CLI 以 `launchctl print gui/$(id -u)/com.stewart2.<svc>` 取得（純函式不碰 launchctl） |
 | D14 | `sp2-host.sh` 範例同時傳 `--log` | sim 帶 `--log` 會被 `server_cli` 拒（N6） | `--log` 只在 `SP2_MACHINE` 不是 `sim` 時傳；`--scale` 不由 sp2-host 傳（emu 才有意義，預設 1） |
 | D15 | 部署完成後「sim 與 snapshot」未提 | 快照在部署目錄內（N7） | `docs/deploy.md` 寫明：部署後 sim 第一次冷啟動，快照不遷移（不賭 pickle 跨版本） |
@@ -279,7 +279,7 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 | `host/served/realrecord.py:35`（OUT 經 record）、`:52` 訊息 | 沿用 `OUT`（D11）；訊息改用實際路徑，不寫死 `design/out/runs`；重 import 診斷在 P4.3d |
 | `host/client.py:195,264`、`host/served/realcmd.py:90` | docstring／help 改成「`<runs_dir>/NAME.json`（`host.paths`）」 |
 | `vision/camd.py:42-43` | `BIND = paths.bind_addr("camd")`、`PORT = paths.port("camd")`、`OUT = paths.board_dir()`（保留模組屬性，`tests/test_ident_boardcal.py:82` 仍可 monkeypatch）；`LEGSD` → `paths.state_dir()/"ctl"/"status.txt"`，標 TEMPORARY（P1.8 刪）；docstring `:3,11-15` 的 curl 範例改成 `$(uv run python -m host.paths url camd)` |
-| `ident/boardrun.py:31`、`ident/skipwatch.py:51-52` | `paths.url("legsd")`、`paths.url("camd")`、`paths.ssh("felix")`；`LG`（`skipwatch.py:52`）保留到 P3.7 |
+| `host/cal/boardrun.py:31`、`host/cal/skipwatch.py:51-52` | `paths.url("legsd")`、`paths.url("camd")`、`paths.ssh("felix")`；`LG`（`skipwatch.py:52`）保留到 P3.7 |
 | `ident/skiplanding.py:97` | **可選**（D9）：僅在模組不再需要 `ASSETS` 時換成 `paths.rig_json()` |
 | `host/legs/daemon.py:164-168,176-179` | `--port` 預設 `paths.port("legsd")`、`--runs` 預設 `paths.tapes_dir()`、`--ctl` 預設 `state_dir()/ctl`；`open_session` 的 link log 路徑 `paths.links_dir()/f"link-{stamp}.jsonl"`（P1.8 會刪此檔） |
 
@@ -295,7 +295,7 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 - `tools/pgperf.mjs:5`：預設 URL 由 `JSON.parse(readFileSync('deploy/endpoints.json'))` 組出；用法字串寫 `<felix>`。
 - `host/server.py:5` docstring：`SP2_ALLOW=<oscar ip>`（指向 `deploy/endpoints.json`）。
 - `README.md:24`：URL 寫 `http://<felix>:8730/control.html`，並註明「位址：`deploy/endpoints.json`」。
-- **測試**：`tests/test_paths.py::test_no_felix_literal_in_code`：`git grep -nE '100\.118\.39\.104|100\.79\.106\.79' -- '*.py' '*.sh' '*.mjs' '*.js' lab` 除 `deploy/endpoints.json` 與 `tests/` 外必須為空。現況命中（〔✔〕）：`host/server.py:5`、`ident/boardrun.py:31`、`ident/skipwatch.py:51`、`tools/felix-lib.sh:5,6`、`tools/pgperf.mjs:5`、`tools/where.sh:11`、`vision/camd.py:3,11,12,13,14,15,42`，共 7 檔 14 行。`tests/` 內的 fixture IP（`tests/test_host_access.py:18-19`、`tests/test_lane_place.py:15`）保留，因為測試要釘它檢查的值。
+- **測試**：`tests/test_paths.py::test_no_felix_literal_in_code`：`git grep -nE '100\.118\.39\.104|100\.79\.106\.79' -- '*.py' '*.sh' '*.mjs' '*.js' lab` 除 `deploy/endpoints.json` 與 `tests/` 外必須為空。現況命中（〔✔〕）：`host/server.py:5`、`host/cal/boardrun.py:31`、`host/cal/skipwatch.py:51`、`tools/felix-lib.sh:5,6`、`tools/pgperf.mjs:5`、`tools/where.sh:11`、`vision/camd.py:3,11,12,13,14,15,42`，共 7 檔 14 行。`tests/` 內的 fixture IP（`tests/test_host_access.py:18-19`、`tests/test_lane_place.py:15`）保留，因為測試要釘它檢查的值。
 - **驗收**：grep 0 命中；`sh tools/where.sh` 仍印兩台（手動跑一次，輕量）；`tests/test_lane_place.py` 全綠；`PORT= sh lab`（只看 `HTTP_PORT` 變數，不啟動）解出 8745。
 - **commit 邊界**：`tools/felix-lib.sh tools/where.sh lab tools/pgperf.mjs host/server.py README.md tests/test_lane_place.py tests/test_paths.py`。**回滾**：`git revert`。
 
@@ -404,20 +404,20 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 
 ### P4.3d — 服務中機器的 run 寫 tape；`Run.from_tape`；`realrecord` 瘦身
 
-**檔案**：改 `host/served/realrecord.py`（156→≤220）、`ident/log.py`（151→≤230）、`host/served/realcmd.py:94`、`host/safety/certify.py:122-124`（`save_run` 呼叫處，行為不變）、`tests/test_real_scripts.py`、`tests/test_real_no_sim_imports.py`；增 `tests/test_ident_from_tape.py`。
+**檔案**：改 `host/served/realrecord.py`（156→≤220）、`host/tapes/runlog.py`（151→≤230）、`host/served/realcmd.py:94`、`host/safety/certify.py:122-124`（`save_run` 呼叫處，行為不變）、`tests/test_real_scripts.py`、`tests/test_real_no_sim_imports.py`；增 `tests/test_ident_from_tape.py`。
 
 - **`host/served/realrecord.py`**：
-  - 頂層只留 `re`、`time`、`pathlib`、`numpy`、`ident.log.Recorder`、`host.tapes.tape`、`host.paths`；把 `from . import certify, hostframe, robotjson`（`:33`）、`from .host import ZERO, Host`（`:34`）、`from .record import FPS, OUT, run_doc, setpoint_joints`（`:35`）、`from balance import joints`（`:26`）、`from hwc import run`（`:24`）移進 `document()` 與 `make()`（F4）。`host.served.reallive` 經 `hostframe` 的 import 仍屬 P1.8 的問題，不在此修。
+  - 頂層只留 `re`、`time`、`pathlib`、`numpy`、`host.tapes.runlog.Recorder`、`host.tapes.tape`、`host.paths`；把 `from . import certify, hostframe, robotjson`（`:33`）、`from .host import ZERO, Host`（`:34`）、`from .record import FPS, OUT, run_doc, setpoint_joints`（`:35`）、`from balance import joints`（`:26`）、`from hwc import run`（`:24`）移進 `document()` 與 `make()`（F4）。`host.served.reallive` 經 `hostframe` 的 import 仍屬 P1.8 的問題，不在此修。
   - `Recording.__init__`（`:48-56`）：`paths.tapes_dir()/f"{name}.tape.jsonl.gz"` **或** `OUT/f"{name}.json"` 任一存在就拒（同一條規則，D11）。
   - `make()`（`:123-135`）：(1) `tapeout.write_run(tapes_dir/…, tape.header("script", channels=SCRIPT_CHANNELS, machine=…, rig=…, scale=…, hz=meta.get("rate"), fw=…, cfg=…, name=…, label=…, script=…, params=…), run, trim=…, loop=meta.get("loop"), ended=…, sent=sent)`，`O_EXCL`，撞名大聲失敗並回報頁面；(2) `doc = document(...)`，`meta |= {"kind": "script", "tape": {"file", "sha256"}, "machine": …}`；(3) `hwcrun.write`（P4.3a 後原子）→ `write_index`。
   - **刪** `unique()`（`:114-120`；建構子的拒絕已涵蓋）；**刪** `host/served/realcmd.py:94 meta["hz"]`，只留 `meta.rate`（`realrecord.py:68`）；`calibration_sha()`（`:138-141`）→ `tape.calibration_identity()`。
   - `SCRIPT_CHANNELS`（`host/tapes/tapeout.py`）：tick `t`（host s）、`sent`[6] rad（曲柄）、`setpoint`[6] mm/deg、`stamp`[6] G474 s、`theta` s、`read_q`[6] rad（編碼器原值）；事件 `frame` `{t_ready, t_exp, px: [[x,y],…] | null}`（`t_exp` 對應 `Run.frame_truth_t`，real 為空）、`health` `{t, core:{FIELDS+BUS_FIELDS: int}, leg:{LEG_FIELDS: [6 ints]}}`。
-- **批次寫入、零 tick 成本**：`write_run` 在 certify worker 內執行（`host/safety/certify.py:122-124 save_run → realrecord.make`），與目前產生衍生檔同一處；`Recorder` 本來就把整份 run 留在記憶體（`ident/log.py:125-151`），沒有串流 sink（捨棄 T6 的 `Recorder.sink`）。NaN → `null`。
-- **`ident/log.py`**：`@classmethod Run.from_tape(path) -> Run`：從 tick 行重建 `tick_t, sent, setpoint, stamp, theta, read_q`；從 `event.frame` 重建 `frame_t`、`frame_px`（`px` 為 list → `(k,2)` 陣列或 `None`）、`frame_truth_t`；從 `event.health` 直接組 `Health(True, t, core, leg)`（欄位式陣列，N18，dtype `uint32`，無 health 事件則 `Health.absent()`）；`meta` = header 去掉行鍵；`exact = True`。`Run.load`（npz）留作舊格式與 sim dossier 的讀取。**順手修** `ident/log.py:97`：`frame_truth_t` 缺檔時 `np.zeros(0)`（`d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0)`）。
+- **批次寫入、零 tick 成本**：`write_run` 在 certify worker 內執行（`host/safety/certify.py:122-124 save_run → realrecord.make`），與目前產生衍生檔同一處；`Recorder` 本來就把整份 run 留在記憶體（`host/tapes/runlog.py:125-151`），沒有串流 sink（捨棄 T6 的 `Recorder.sink`）。NaN → `null`。
+- **`host/tapes/runlog.py`**：`@classmethod Run.from_tape(path) -> Run`：從 tick 行重建 `tick_t, sent, setpoint, stamp, theta, read_q`；從 `event.frame` 重建 `frame_t`、`frame_px`（`px` 為 list → `(k,2)` 陣列或 `None`）、`frame_truth_t`；從 `event.health` 直接組 `Health(True, t, core, leg)`（欄位式陣列，N18，dtype `uint32`，無 health 事件則 `Health.absent()`）；`meta` = header 去掉行鍵；`exact = True`。`Run.load`（npz）留作舊格式與 sim dossier 的讀取。**順手修** `host/tapes/runlog.py:97`：`frame_truth_t` 缺檔時 `np.zeros(0)`（`d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0)`）。
 - **測試**：新 `tests/test_ident_from_tape.py`：`test_run_roundtrips_like_npz`（含 NaN、`px` 為 `None` 的幀、有 health 的合成 Run → `write_run` → `from_tape`，與 `Run.save`→`Run.load` 逐陣列 `np.array_equal(equal_nan=True)`，`frame_px` 逐幀相等，meta 鍵相符；D12）、`test_health_absent_roundtrip`、`test_npz_without_frame_truth_loads`。`tests/test_tape.py::test_write_run_is_exclusive_and_atomic`（`.part` 後 `os.replace`；已存在最終名 → `FileExistsError`）。`tests/test_real_scripts.py:97-123` 的錄製路徑：改用 `monkeypatch.setenv("SP2_STATE_DIR", tmp_path)`（取代 `:98` 的 `setattr(realrecord, "OUT", …)`），斷言 tape 與 doc 兩個檔都在、`doc.meta.tape.sha256` 等於 tape 的 sha；新增 `test_record_name_refused_if_either_exists`（只有 tape 沒有 doc 也拒）。`tests/test_real_no_sim_imports.py:10` 加 `"host.served.realrecord"`。
 - **emu 先行驗證**（felix lane：`sh tools/run.sh 2 …`）：`host.server --machine emu 8711` ＋ `host.client --hub emu:8711 run excite --record emu-p4-check`（`--hub` 取代舊 `--url`，12 §5）。驗收：兩個檔都寫出；`test_emu_record_tape_matches_run`（標 `slow`；用 `certify.worker` in-process 並以 hook 留下 Run）：`Run.from_tape(tape)` 對照記憶體 Run（D12 的標準）；`document(Run.from_tape(tape))` 與已存的 doc **位元組相同**；錄製路徑在 3 次 run 內，tick p99 遲到相對 `meta.loop` 改前基準增加 ≤ 1 %（寫入在 worker，預期 ≈ 0）。G-T1：記錄 60 s run 的 tape 大小（估 ≈ 4 MB gz）。
-- **驗收**：同上；`host/served/realrecord.py` ≤ 220 行、`ident/log.py` ≤ 230 行；`test_real_no_sim_imports` 綠（含 `host.served.realrecord`）。
-- **commit 邊界**：`host/served/realrecord.py ident/log.py host/served/realcmd.py host/tapes/tapeout.py tests/test_real_scripts.py tests/test_ident_from_tape.py tests/test_real_no_sim_imports.py`。**回滾**：`git revert`（舊 npz／doc 讀寫不變）。
+- **驗收**：同上；`host/served/realrecord.py` ≤ 220 行、`host/tapes/runlog.py` ≤ 230 行；`test_real_no_sim_imports` 綠（含 `host.served.realrecord`）。
+- **commit 邊界**：`host/served/realrecord.py host/tapes/runlog.py host/served/realcmd.py host/tapes/tapeout.py tests/test_real_scripts.py tests/test_ident_from_tape.py tests/test_real_no_sim_imports.py`。**回滾**：`git revert`（舊 npz／doc 讀寫不變）。
 
 ### P4.3e — `host/tapes/tape_export.py`（tape → `hwc.run/1`）
 

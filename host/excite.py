@@ -16,7 +16,7 @@ T_MULTI, T_BIG, T_END = 7.0, 14.0, 19.0  # s: the multisine ends, the big square
 SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0, 0.0, 0.0, 0.8),
          (17.0, 0.4, 0.0, 0.0), (23.0, 0.0, 0.25, 0.0), (31.0, 0.0, 0.0, 0.2),
          (43.0, 0.1, 0.0, 0.0), (61.0, 0.0, 0.03, 0.0), (79.0, 0.0, 0.0, 0.02))  # Hz, heave mm, roll°, pitch°: past
-# the reads' Nyquist (half their rate: 59.4 Hz measured on the board's default rotation, ident/reads.py) the model sees what aliases
+# the reads' Nyquist (half their rate: 59.4 Hz measured on the board's default rotation, host/link/reads.py) the model sees what aliases
 BIG = (8.0, 3.0, 0.307, 0.431)  # heave mm, roll deg, their periods s
 SMALL = (0.5, 0.08, 0.263, 0.347)
 

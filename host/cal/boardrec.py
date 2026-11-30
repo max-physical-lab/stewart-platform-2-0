@@ -1,6 +1,6 @@
-"""calrun.board.record (06 P3.6): the board calibration's still poses, driven by the hub instead of a script (ident/boardrun.py's `go`, retired).
+"""calrun.board.record (06 P3.6): the board calibration's still poses, driven by the hub instead of a script (host/cal/boardrun.py's `go`, retired).
 
-The poses and their segments are ident/boardrun.py's pure functions (design, segment). The preconditions are the old `go`'s, moved here:
+The poses and their segments are host/cal/boardrun.py's pure functions (design, segment). The preconditions are the old `go`'s, moved here:
 crank-level rig; the machine off, on or stopped, with no fault; every leg within REST_TOL of pose 0; camd healthy and on the board profile.
 Then camd records the plate (POST /record, mode plate), the drives are enabled if they are off, and the poses run in blocks of PER_RUN, each
 block a traj from where the legs stand, through the crank engine (engine.start_run). A run that aborts is sent again (RETRIES); any other end
@@ -26,10 +26,10 @@ from host.rig.rigengine import Engine
 from host.served.realtwin import rig_of
 from kin.crank import CrankIK
 from source import provenance
-from ident.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
+from host.cal.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
 
-GATE = 4.0  # deg: a run's tracking limit (ident/boardrun.py GATE)
-RETRIES = 2  # a run that aborts is sent again this many times (the write stalls of felix's load: ident/boardrun.py's history)
+GATE = 4.0  # deg: a run's tracking limit (host/cal/boardrun.py GATE)
+RETRIES = 2  # a run that aborts is sent again this many times (the write stalls of felix's load: host/cal/boardrun.py's history)
 REST_TOL = 3.0  # deg: each leg this close to pose 0 to start (the old go's 3°)
 HOME_TOL = 0.5  # deg: the release check at the end (pose 0 to within this; the old go's HOME_TOL is the value to confirm at P3.10)
 LIVE_STATES = ("off", "on", "stopped")

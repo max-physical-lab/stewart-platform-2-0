@@ -1,13 +1,13 @@
-"""ident/homing.py, level.py, calibrate.py on the kinematics alone (no plant): a hidden zero error z, 'the plate
+"""host/cal/homing.py, level.py, calibrate.py on the kinematics alone (no plant): a hidden zero error z, 'the plate
 stood level at this setpoint' rows with the hold's own noise, the zero error back and what it leaves."""
 
 import numpy as np
 import pytest
 
 from kin.crank import CrankIK
-from ident import calibrate as C
-from ident import level
-from ident.homing import Homing
+from host.cal import calibrate as C
+from host.cal import levelhold as level
+from host.cal.homing import Homing
 
 SD = np.radians(level.FLOOR)  # one hold's tilt error
 
@@ -98,12 +98,12 @@ def test_cal_round_trips(ik, tmp_path):
 
 
 def test_a_run_round_trips_through_a_file(tmp_path):
-    from ident.log import Health, Run
+    from host.tapes.runlog import Health, RunLog
     n = 5
-    run = Run(np.arange(n) * 1e-3, np.zeros((n, 6)), np.zeros((n, 6)), np.ones((n, 6)), np.zeros(n), np.ones((n, 6)), np.arange(3) * 8e-3,
+    run = RunLog(np.arange(n) * 1e-3, np.zeros((n, 6)), np.zeros((n, 6)), np.ones((n, 6)), np.zeros(n), np.ones((n, 6)), np.arange(3) * 8e-3,
               [np.ones((5, 2)), None, np.ones((5, 2)) * 2], Health.absent(), frame_truth_t=np.arange(3) * 8e-3 - 0.02, meta={"latency": 0.02})
     run.save(tmp_path / "r.npz")
-    back = Run.load(tmp_path / "r.npz")
+    back = RunLog.load(tmp_path / "r.npz")
     assert back.frame_px[1] is None and back.frame_px[2] == pytest.approx(run.frame_px[2])
     assert back.meta == {"latency": 0.02} and back.reads(0)[0] == pytest.approx(run.reads(0)[0])
 

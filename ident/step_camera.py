@@ -1,5 +1,5 @@
 """Step 8: the camera's noise, intrinsics (focal scale, principal point) and extrinsics (where it is), resected from the plate's
-marker pattern at the 24 poses `calibrate.CAM_POSES` (docs/bringup.md §4, §4.1; ident/camera.py, ident/extrinsics.py).
+marker pattern at the 24 poses `calibrate.CAM_POSES` (docs/bringup.md §4, §4.1; ident/camera.py, host/cal/extrinsics.py).
 The rim cameras' jig fit (`extrinsics.solve_ext`) needs the jig and the rim cameras, which the machine does not have yet (H1, H2): [open].
 """
 
@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import calibrate as C
-from . import extrinsics as X
+from host.cal import calibrate as C
+from host.cal import extrinsics as X
 from host.cal.calfile import Outcome
 from .camera import noise_px
 from .ctx import Ctx
-from .marker import MARKS
+from host.cal.marker import MARKS
 
 RMS_PASS, RMS_WARN = 0.3, 0.6  # px: the accept line; what the real machine is expected to leave (plate pose 0.07 mm ~ 0.3 px, §4.1)
 SUBSET_MM = 0.3  # plate-plane disagreement of two fits from different pose subsets: below it the model is not missing something
@@ -20,10 +20,10 @@ NOISE_PASS, NOISE_WARN = 1.0, 2.0  # px rms: Balance tolerates 0.2-1.0, 1-2 degr
 EYE_WARN, EYE_FAIL, TURN_WARN, TURN_FAIL = 10.0, 30.0, 3.0, 10.0  # mm, deg: the CAD places it to a few mm and tenths of a degree
 F_WARN, F_FAIL = 0.03, 0.15  # focal scale |eps|: 0.15+ is "102 deg diagonal vs horizontal" (the user's open item #2), not a fit
 N_FRAMES_MIN = 50
-RECIPE = ("Plate level after `level` (the host trims by its Cal), marker pattern lit. (1) For each of the 24 poses of ident.calibrate.CAM_POSES\n"
+RECIPE = ("Plate level after `level` (the host trims by its Cal), marker pattern lit. (1) For each of the 24 poses of host.cal.calibrate.CAM_POSES\n"
           "(`uv run python -m ident.bringup camera --plan`): move there in 1 s, hold 1.5 s, and average the marker pixels over the last ~0.65 s\n"
           "of each hold. Write <dir>/runs/camera_holds.npz = poses (24, 6: the host's setpoints), px (24, 5, 2), frames (24,: the count averaged).\n"
-          "(2) A still plate at home >= 50 frames after it settled: Recorder + Run.save -> <dir>/runs/camera_still.npz.")
+          "(2) A still plate at home >= 50 frames after it settled: Recorder + RunLog.save -> <dir>/runs/camera_still.npz.")
 
 
 def record_camera(ctx: Ctx) -> None:
@@ -38,13 +38,13 @@ def record_camera(ctx: Ctx) -> None:
 
 
 def analyse_camera(ctx: Ctx) -> Outcome:
-    from .log import Run
+    from host.tapes.runlog import RunLog
     d = np.load(ctx.need("camera_holds.npz", RECIPE))
-    still = Run.load(ctx.need("camera_still.npz", RECIPE))
+    still = RunLog.load(ctx.need("camera_still.npz", RECIPE))
     o = Outcome(runs=["runs/camera_holds.npz", "runs/camera_still.npz"])
     cam0 = ctx.camera
     poses, px, n = d["poses"], d["px"], d["frames"]
-    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6  # a pose's coordinates: six needed, three ChArUco corners (ident/marker.py pose_from_pixels)
+    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6  # a pose's coordinates: six needed, three ChArUco corners (host/cal/marker.py pose_from_pixels)
     o.check("board in view at every pose (>= 3 corners)", int(seen.sum()), f"== {len(poses)}", bool(seen.all()),
             note="a pose where the board is out of view: the board's placement is the user's (§8 #3)")
     if not seen.all():

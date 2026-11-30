@@ -1,11 +1,11 @@
-"""ident/boardstore.py (P3.4): the vision fit's sections, the basis, the twin gate, and the store's actor rules for the four vision writers.
+"""host/cal/boardstore.py (P3.4): the vision fit's sections, the basis, the twin gate, and the store's actor rules for the four vision writers.
 Pure: no camera, no rig; the store is a tmp file (CalStore, fullsync off)."""
 
 import numpy as np
 import pytest
 
 from host.cal.calstore import CalStore
-from ident import boardstore as BS
+from host.cal import boardstore as BS
 from vision.intrinsics import LENS_GOOD, Intrinsics
 
 K = np.array([[650.0, 0, 640.0], [0, 650.0, 480.0], [0, 0, 1]])

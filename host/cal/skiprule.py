@@ -1,7 +1,7 @@
 """The skip rule (06 P3.7a): one judgement per still, and a decision from two still: a skip is applied only when two trusted stills agree on
 the same whole teeth, and nothing moved between them. Pure numpy: no balance import (the hub reads this, and the monitor's worker judges).
 
-Moved here from ident/skipwatch.py (teeth, correction, verdict, the constants) and the retired landing checker (same_skip); their old
+Moved here from host/cal/skipwatch.py (teeth, correction, verdict, the constants) and the retired landing checker (same_skip); their old
 homes are gone (P3.7b). A crank that is off by something that is not a whole tooth is MOVED: a person decides, never the rule.
 """
 
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from host.cal.rezero import STILL  # a leg that moved more than this between the stills is not at rest: no skip is applied from it
-from ident import camnoise  # the camera's measured noise, one place for both lanes (ident/camnoise.py)
+from host.cal import camnoise  # the camera's measured noise, one place for both lanes (host/cal/camnoise.py)
 
 TOOTH = (1.125, 4.5)  # deg of crank: one tooth of belt stage 1, of stage 2
 LIMIT = 0.6  # deg: a crank moved against its motor (one still's worst on the baseline recordings: 0.53°)

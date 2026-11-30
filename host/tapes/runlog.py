@@ -5,7 +5,7 @@ it sent, its setpoint, and the encoders' reads (each drive's G474 stamp and angl
 maps stamps to host time: host/link/clocksync.py); per camera frame the host time it arrived (`ready`: the host stamps a frame when it receives it) and the pixels (`px`, one row a marker or the
 ball). A frame's exposure time is not known on the real machine (it is the latency being identified): the sim
 adds it as `truth_t` for the tests only. Estimators read `Run`'s arrays, never the host. What a read is, how often and how fresh they come, and whether a drive
-follows are Run's methods (ident/reads.py holds the definitions once; the co-simulation's bench reader, removed in 92f2ebd1, used the same).
+follows are Run's methods (host/link/reads.py holds the definitions once; the co-simulation's bench reader, removed in 92f2ebd1, used the same).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import numpy as np
 
 from host.tapes import tape as _tape
 
-from . import reads as rd
+from host.link import reads as rd
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
@@ -51,7 +51,7 @@ class Health:
 
 
 @dataclass
-class Run:
+class RunLog:
     tick_t: np.ndarray  # host s, per tick
     sent: np.ndarray  # (n, 6) crank rad sent
     setpoint: np.ndarray  # (n, 6) mm, deg: the host's pose setpoint
@@ -88,7 +88,7 @@ class Run:
                             **{f"h_{f}": v for f, v in self.health.core.items()}, **{f"h_{f}": v for f, v in self.health.leg.items()})
 
     @classmethod
-    def load(cls, path) -> Run:
+    def load(cls, path) -> RunLog:
         d = np.load(Path(path))
         px = [None if np.isnan(p).all() else p for p in d["frame_px"]]  # (the board's ids stay put: NaN is an unseen corner)
         exact = "stamp" in d.files
@@ -100,7 +100,7 @@ class Run:
                    d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0), json.loads(str(d["meta"])), exact)
 
     @classmethod
-    def from_tape(cls, path) -> Run:
+    def from_tape(cls, path) -> RunLog:
         """A tape (host/tapes/tape.py, sp2.tape/1; a script recording: host/tapes/tapeout.py write_run) read back as the Run it was written from:
         the tick arrays, the frames, the HEALTH frames (none: Health.absent, as the header says), the runner's sent samples."""
         rec = _tape.read(str(path))
@@ -170,8 +170,8 @@ class Recorder:
             return q
 
         def frame_(f):
-            if getattr(f, "ids", None) is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (ident/marker.py)
-                from .marker import pad  # ident/marker loads the camera model: the real hub's frames come in unpadded
+            if getattr(f, "ids", None) is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (host/cal/marker.py)
+                from ..cal.marker import pad  # ident/marker loads the camera model: the real hub's frames come in unpadded
                 px = None if f.marks is None else pad(f.ids, f.marks)
             else:
                 px = getattr(f, "marks", None) if getattr(f, "marks", None) is not None else (None if f.px is None else np.asarray(f.px)[None])
@@ -181,8 +181,8 @@ class Recorder:
         host.tick, host.frame = tick_, frame_
         return self
 
-    def run(self, **meta) -> Run:
+    def run(self, **meta) -> RunLog:
         t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick, strict=True))
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
-        return Run(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames],
+        return RunLog(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames],
                    health, frame_truth_t=np.array([f[2] for f in self.frames]), meta=meta)

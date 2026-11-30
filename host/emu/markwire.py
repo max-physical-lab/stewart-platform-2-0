@@ -1,7 +1,7 @@
 """The emulator's marker camera (X32): the board's corners the sim's camera sees on the emulated plant, written to the pipe as one row
-per frame, for host/emumarkcam.py to read as ident/marker.py MarkFrames (the hub's camera, the same tap the recordings use).
+per frame, for host/emumarkcam.py to read as host/cal/marker.py MarkFrames (the hub's camera, the same tap the recordings use).
 
-The camera is ident/marker.py's MarkerSensor on the inner Plant (the rig's camera, the corners at their fixed plate positions); the
+The camera is host/cal/marker.py's MarkerSensor on the inner Plant (the rig's camera, the corners at their fixed plate positions); the
 wire is the same shape as host/emu/camwire.py's ball rows, with the fixed id set in it:
 
     MARK_ROW "<2d%dd": t, ready (plant s), then the N corners' (u, v) px in ChArUco id order (NaN: not seen)
@@ -15,7 +15,7 @@ import struct
 import numpy as np
 
 from host.emu.camwire import CamWire
-from ident.marker import N_IDS, pad
+from host.cal.marker import N_IDS, pad
 
 MARK_ROW = struct.Struct(f"<{2 + 2 * N_IDS}d")
 
@@ -32,7 +32,7 @@ class MarkWire(CamWire):
     FLAG = "--camera-marks"
 
     def _sensor(self, plant, seed: int):
-        from ident.marker import MarkerSensor  # the simulator loads only with a camera
+        from host.cal.marker import MarkerSensor  # the simulator loads only with a camera
 
         return MarkerSensor(plant, seed=seed)
 

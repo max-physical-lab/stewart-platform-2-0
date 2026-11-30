@@ -1,5 +1,5 @@
 """The C firmware's numbers, read from the one place they are written (firmware/g474/core/fw_cfg.h), never copied: the host's link and
-modes (the G474's tick, its rest speed, how long a cleared drive waits …), ident/reads.py's read thresholds.
+modes (the G474's tick, its rest speed, how long a cleared drive waits …), host/link/reads.py's read thresholds.
 
 `const("TICK")` is `#define FW_TICK <value>`'s number. The value may be a constant arithmetic expression as C reads it: numbers
 (an `f` suffix refused: the header's floats are doubles; an int stays an int, so 1/2 is 0 as in C), + − * /, parentheses, and other

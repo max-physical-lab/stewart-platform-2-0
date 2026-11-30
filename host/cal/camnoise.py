@@ -1,7 +1,7 @@
-"""The camera's measured noise, one place for the lanes that use it (the skip rule, ident/skiprule.py on Lane A's line, and the leg probe,
-ident/legmap_pose.py). Measured, not assumed.
+"""The camera's measured noise, one place for the lanes that use it (the skip rule, host/cal/skiprule.py on Lane A's line, and the leg probe,
+host/cal/legmap_pose.py). Measured, not assumed.
 
-SIGMA_STILL_DEG: one still's per-leg crank-angle sd on the 38-still baseline: 0.11–0.16° (ident/skipwatch.py docstring, 2026-11-28); the
+SIGMA_STILL_DEG: one still's per-leg crank-angle sd on the 38-still baseline: 0.11–0.16° (host/cal/skipwatch.py docstring, 2026-11-28); the
 upper end is taken. Re-derive it after P3.10: the calibrated camera changes the still accuracy (ledger).
 SIGMA_STILL_RAD: the same, in radians."""
 
@@ -11,5 +11,5 @@ import math
 
 SIGMA_STILL_DEG = 0.16  # deg: one still's per-leg crank-angle sd on the 38-still baseline (the upper end of 0.11–0.16°)
 SIGMA_STILL_RAD = math.radians(SIGMA_STILL_DEG)
-SIGMA_SOURCE = "ident/skipwatch.py docstring: one still's error sd 0.11–0.16° per leg on the 38-still baseline (2026-11-28); upper end"
+SIGMA_SOURCE = "host/cal/skipwatch.py docstring: one still's error sd 0.11–0.16° per leg on the 38-still baseline (2026-11-28); upper end"
 SIGMA_REDERIVE = "re-measure the per-leg sd after P3.10 (the calibrated camera changes the still accuracy): ledger"

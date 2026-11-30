@@ -121,7 +121,7 @@
 | CL-04 | `lg` + ctl 檔 | felix `~/tmp/sp2/bin/lg`（不在 repo）、`host/legs/ops.py:149-169` | `enable`(`on`)、`release`(`off`)、`stop`、`move`、`zero`、`quit`、`st`、`start` | 與 HTTP 動詞集不相交（DUP-07）；`start` 只能啟動 daemon | delete（P5），由 `host.client legs …` 取代 |
 | CL-05 | legs HTTP | `host/legs/daemon.py`、`ops.py:36-72` | `start`、`pause`、`resume`、`stop`、`enable`、`release`、`trim`、`current`、`GET /api/status` | 無認證；逾時仍留佇列後執行 | merge → delete |
 | CL-06 | `ident.bringup` | `ident/bringup.py` | `can|h5|legmap|homing|level|servo|latency|camera|level-final|ball|rally|validate`、`status`、`next`、`apply`、`runbook`、`--plan`、`--scale`、`--confirm`、`all --sim` | `--real` 直寫活檔、無暫存；`servo --scale 0.5` raise（DRY 只 0.25/0.4）；`dry_step` 繞過 `record` | keep → P4 |
-| CL-07 | 視覺校準 CLI | `ident/boardcal.py`（`lens`、`turns`、`selfcal`）、`boardrun.py`（`plan`、`go`）、`boardhome.py`、`skipwatch.py`（`baseline`、`check [--apply]`）、`skiplanding.py` | — | 寫 `boardcal.json`／`zero.json`（無消費者），印 `lg zero`；`boardhome` rig 寫死 `ASSETS/rig.json:120` | merge into 擁有者 verb（P4） |
+| CL-07 | 視覺校準 CLI | `host/cal/boardcal.py`（`lens`、`turns`、`selfcal`）、`boardrun.py`（`plan`、`go`）、`boardhome.py`、`skipwatch.py`（`baseline`、`check [--apply]`）、`skiplanding.py` | — | 寫 `boardcal.json`／`zero.json`（無消費者），印 `lg zero`；`boardhome` rig 寫死 `ASSETS/rig.json:120` | merge into 擁有者 verb（P4） |
 | CL-08 | 錄製/分析 | `host.record`、`host.client run --record`、`host.legs.{replay,gap,frf,protocol}`、`host/frf.py`、`ident/*`（`servo`、`latency` …） | — | 4 種格式（§8） | P5 |
 | CL-09 | bench 腳本 | `bench/{recover,hang_hunt,suite,tune,multi_tune,limits,…}.py` | — | 無 `try/finally stop_all`（suite/tune/multi_tune/limits）；`limits.py:72` 空 `bus_states()` IndexError | LAB；P0 加 finally |
 | CL-10 | 工具 | `tools/run.sh`（felix 優先）、`lane.sh`、`felix-run.sh`、`where.sh`、`closure-guard.py`、`lint.sh`、`test-changed.sh` | — | `run.sh:17-18` 註解與 `:125` 行為矛盾（BUG-27） | keep；P5 修註解與測試 |
@@ -172,7 +172,7 @@
 | FM-1 | `hwc.run/1` 單一 JSON（t、q×36、base、meta、extra） | hw-console `hwc/run.py:129`（**非原子**寫，`:139`）；`host/record.py:89-105`（4 dp）；`host/served/realrecord.py:84-141`（t 5 dp、加 git+calibration_sha、`extra.sent`；`meta.hz` 與 `meta.rate` 同值兩名）；`rally/record.py:22` | `hwc/web/replay/*`、`web/replay/main.js`、`hwc run` | `design/out/runs/<name>.json`＋`index.json`（現僅 10 個 sim 檔） | keep（衍生重播檔）；P5 由 tape 轉出 |
 | FM-2 | legs tape `run-<stamp>.jsonl`（header/tick/end/stat） | `host/legs/record.py:33 RunWriter`（queue 8192、drop 計數） | `host/legs/record.py:116 read`、`runstat`、`gap`、`frf`、`replay` | daemon `--runs`，felix `~/tmp/sp2/runs`（**163 份**不可再生＋link log，共 266 項）；repo 預設 `design/out/legs/runs` | **keep 為 raw tape 容器**（P5 升為 `sp2.tape/1`，舊檔視 `sp2.tape/0` 唯讀） |
 | FM-3 | link log `link-<stamp>.jsonl`+`.raw.N` | `host/link/linklog.py`（雙向位元組；`linkcore._write` 呼叫 `RawLog.down`） | `linklog.replay` | 同 felix runs 目錄 | keep；與 tape 目錄並置 |
-| FM-4 | ident `Run` npz（tick_t、sent、setpoint、stamp、theta、read_q、frames、`h_*`、meta） | `ident/log.py:52,75`、`Recorder.attach/run` `:125-151` | `ident/log.py:88`、servo/latency/tap/reads | sim dossier 目錄（可由 seed 重生） | merge：`Run.from_tape`；npz 留作 sim 舊讀 |
+| FM-4 | ident `Run` npz（tick_t、sent、setpoint、stamp、theta、read_q、frames、`h_*`、meta） | `host/tapes/runlog.py:52,75`、`Recorder.attach/run` `:125-151` | `host/tapes/runlog.py:88`、servo/latency/tap/reads | sim dossier 目錄（可由 seed 重生） | merge：`Run.from_tape`；npz 留作 sim 舊讀 |
 | FM-5 | bench-lab 實驗目錄（`manifest.json`、`events.jsonl.gz`、`raw/experiment.json.gz`） | `bench/lab_record.py:16-95` | `lab_runs`、`lab_analysis`、`suite_report`、`lab_history.js` | `design/out/bench-lab/<id>`（9 個） | keep（LAB；writer 類別改共用 tape 的 queue writer） |
 | FM-6 | lab-group `.npz`+`.json` | `bench/lab_group.py:14,76-81` | — | `design/out/lab-group` | keep（LAB） |
 | FM-7 | campaign raw gzip JSON | `bench/campaign.py:159-163` | `metrics*`、`plots*`、`report` | `bench/results/2026-10-17-*`（4 個） | **凍結**（僅重現；`bench/` 編號檔不改名） |
@@ -223,9 +223,9 @@
 |---|---|---|
 | 8730 playground | 只在 felix plist（外部）＋`README.md:24`、`tools/pgperf.mjs:5`、`tests/startup.test.mjs:108,116`、`tests/test_host_access.py:41-78` 字面 | `endpoints.json`（P1） |
 | 8710 預設 | `machsel.py:68` ✔ | 同上 |
-| 8740 | `lab:15` ✔、`host/legs/daemon.py:41,176`、`ident/boardrun.py:31`、`ident/skipwatch.py:51` | legs 退役後釋放；`lab` 改 8745 |
+| 8740 | `lab:15` ✔、`host/legs/daemon.py:41,176`、`host/cal/boardrun.py:31`、`host/cal/skipwatch.py:51` | legs 退役後釋放；`lab` 改 8745 |
 | 8745 | `bench/jog.py:272` ✔、`bench/LAB.md`、`.claude/launch.json:27-29` | `endpoints.json` |
-| 8750/8751 | `camsrv`、`vision/camd.py:42`、`ident/boardrun.py:31`、`ident/skipwatch.py:51` | 同上 |
+| 8750/8751 | `camsrv`、`vision/camd.py:42`、`host/cal/boardrun.py:31`、`host/cal/skipwatch.py:51` | 同上 |
 | felix/oscar IP | `100.118.39.104`：`tools/where.sh:11`、`felix-lib.sh:5`、`plat.sh:101`、`pgperf.mjs:5`、`camd.py:42`、`boardrun.py:31`、`skipwatch.py:51`、`README.md:24`；`100.79.106.79`：`where.sh:11`、`felix-lib.sh:6`、`host/server.py:5` | 同上 |
 | 序列裝置名 | `/dev/cu.usbmodem11301`（`lg`、daemon doc）、`usbmodem1101`（`tests/test_calib.py:54`、`realsession.py:4` doc）、7 個 bench 腳本各自 glob（`limits.py:125` 無後備） | `SP2_MACHINE` 單一 env；bench 共用 `bench/lab_connection.py` |
 | 800 Hz | `host/rate.py:5 RATE=800.0`（closure 內）；字面散在 `fwsend.py:52`、`catching/filtered.py:32`、`catching/steer.py:55`、`emu/rig.py:32`、`emu/applib.py:121`、`emu/lib.py:171`、`hostfk.py:18` | 非 closure 檔改 `from host.rate import RATE`（P5，逐檔判斷） |
@@ -266,7 +266,7 @@
 | DUP-22 | HTTP mini-server | `legs/daemon.py:128-163`、`vision/camd.py:171-197`、`clouddash/server.py:203-232`、`bench/jog_http.py:42-91` | — | 各自 send／404；camd 永遠 200 | legs 刪；camd 修；其餘不動 |
 | DUP-23 | 相機擁有者 | camd | camsrv | 兩個 VideoCapture 無協調 | P4 刪 camsrv |
 | DUP-24 | 目標標記尺寸 | `Target()` 14.6 | `0.75*square`=14.625（`boardcal.py:207`、`camd.py:211`、`backing.py:118`）；`skipwatch.py:85,131` 忽略 `--square` | 0.025 mm | P4 `Baseline` 存 target |
-| DUP-25 | 校準姿態表 | `ident.calibrate.CAM_POSES`（24，sim） | `boardrun.design`（21，實機） | `boardfit.py:13-14` 文件指錯 | P4 修文件 |
+| DUP-25 | 校準姿態表 | `host.cal.calibrate.CAM_POSES`（24，sim） | `boardrun.design`（21，實機） | `boardfit.py:13-14` 文件指錯 | P4 修文件 |
 | DUP-26 | 其餘小重複 | `TURN`（4 處）、`host/safety/guard.py` vs `host/legs/safety.py` 同名、`MAX_ZERO` 註解 11.25° vs 0.2 rad=11.46°、測試 helper（`until` ×3、fake_g474 ×2） | — | — | P4/P5 |
 
 ## 13. 孤兒（ORP）
@@ -399,7 +399,7 @@
 
 **P1-1 `host/paths.py` ＋ `deploy/endpoints.json`（單一位址來源）**
 - 新增：`host/paths.py`（`state_dir()`（env `SP2_STATE_DIR`，預設 repo 內 `design/out`）、`calibration_path()`（仍尊重 `SP2_CALIBRATION`）、`runs_dir()`、`board_dir()`、`endpoints()`）、`deploy/endpoints.json`（`felix`、`oscar` IP；埠 `sim:8730`、`real:8731`、`bench:8745`、`camd:8751`、`preview:8710`）；shell（`tools/where.sh`、`felix-lib.sh`、`plat.sh`）與 node（`tools/pgperf.mjs`）讀同一 JSON。
-- 改：`vision/camd.py:42-43`、`ident/boardrun.py:31`、`ident/skipwatch.py:51`、`host/legs/daemon.py:41,176`、`host/machsel.py:68`、`README.md:24`、`lab`。
+- 改：`vision/camd.py:42-43`、`host/cal/boardrun.py:31`、`host/cal/skipwatch.py:51`、`host/legs/daemon.py:41,176`、`host/machsel.py:68`、`README.md:24`、`lab`。
 - 測試：`tests/test_paths.py`（env 覆寫、預設不變、JSON 欄位齊全）、`tests/test_endpoints_single_source.py`（grep 禁止字面 IP/埠於清單外檔案）。
 - 驗收：grep `100\.118\.39\.104|8751|8740` 於程式碼只剩 `endpoints.json` 與測試；舊預設在 oscar 行為不變。commit：2（paths＋測試；字面替換）。回滾：revert。
 
@@ -479,7 +479,7 @@
 
 **P4-2 `cal.*` verbs 與 UI**：`host/calverbs.py`（`cal.status|next|plan|history|diff` 免 lease；`cal.zero.apply|trim|current|signoff|restore|step.run|upload` 需 lease、machine off/stopped 守衛）；`host.client cal …`；`web/control/calibrate/*.js`（面板：出處標頭〔路徑/sha/年齡/各步驟/rig 一致性〕、每腿 Trim/Fold/Zero、current、legmap/sign、Level、Camera、Latency）。測試 `tests/test_calverbs.py`、`control_calibrate.test.mjs`。驗收：agent 與 GUI 同一 verb 完成「查狀態→套用→簽核」。commit：3。
 
-**P4-3 視覺進同一檔，`cal.zero.apply`（BUG-06、15）**：`ident/boardcal.py` 經 store 寫 `lens`、`board`（10 參數＋sd＋rms＋z 提案＋`rig_sha`＋target 規格）；`cal.zero.apply(source="board", legs, rev)` 直接 `rezero(session, 曲柄弧度真值)`（只讀 `boardhome.legs` 的曲柄值，刪 `boardcal.th_q`/`zero_commands`/`lg zero` 與 `ident/boardrun.py:61-63 theta_of`）；規則：機器 off/stopped、靜止、1° 容差、**第二張一致＋整齒**、`LIMIT`/`TRUST_PX` 閘；新 `host/cal/skipmonitor.py`（owner 端定期檢查）取代 `skiplanding` 程序；`skipwatch check --apply` 刪除或只呼叫同一函式；`Baseline` 存 `target`。測試 `tests/test_ident_skipwatch.py` 改、`test_skipmonitor.py`、`test_boardcal_store.py`。驗收：沒有任何程式碼路徑在單一 still 上對非整齒腳施零；`grep -r "lg zero"` 無結果。commit：3。
+**P4-3 視覺進同一檔，`cal.zero.apply`（BUG-06、15）**：`host/cal/boardcal.py` 經 store 寫 `lens`、`board`（10 參數＋sd＋rms＋z 提案＋`rig_sha`＋target 規格）；`cal.zero.apply(source="board", legs, rev)` 直接 `rezero(session, 曲柄弧度真值)`（只讀 `boardhome.legs` 的曲柄值，刪 `boardcal.th_q`/`zero_commands`/`lg zero` 與 `host/cal/boardrun.py:61-63 theta_of`）；規則：機器 off/stopped、靜止、1° 容差、**第二張一致＋整齒**、`LIMIT`/`TRUST_PX` 閘；新 `host/cal/skipmonitor.py`（owner 端定期檢查）取代 `skiplanding` 程序；`skipwatch check --apply` 刪除或只呼叫同一函式；`Baseline` 存 `target`。測試 `tests/test_ident_skipwatch.py` 改、`test_skipmonitor.py`、`test_boardcal_store.py`。驗收：沒有任何程式碼路徑在單一 still 上對非整齒腳施零；`grep -r "lg zero"` 無結果。commit：3。
 
 **P4-4 camd 唯一相機擁有者（BUG-30）**：`vision/camd_core.py`（≤300 行，建在 `UsbSource`；兩個 head：ChArUco、球）、`vision/remote.py:RemoteSource`（實作 `Source` 經 HTTP）、`vision/cli.py` 加 `--camera camd:<url>`；supervision：抓取例外記入 `/status{camera:"dead"}` 並非零退出；`rec` 加鎖；`seconds` 有限；HTTP 真狀態碼；`NICE`/`MAX_FPS` 保留；改讀 real hub `/ws` 取代 `ctl/status.txt`；`host/livestate.py:42-46` 修 IndexError；刪 camsrv。**人工**（H-3）：camera TCC 授權與 launchd GUI domain／app bundle spike；失敗退守 Terminal login item。測試 `tests/test_camd_core.py`（假 Source）、`test_remote_source.py`。commit：3。
 
@@ -489,7 +489,7 @@
 
 ### P5 錄製、孿生、清理、文件
 
-**P5-1 raw tape 統一（BUG-26、28、33）**：`host/tapes/tape.py`（由 `host/legs/record.py` 搬出：`RunWriter`、`read`、`Recording`、`append_stat`、單一 `provenance()`〔git/calibration_sha/fw/cfg/machine/scale〕、header 加 `schema:"sp2.tape/1"`、`kind`、`channels`；舊檔無 `schema` 視 `sp2.tape/0`）；`host/tapes/tapestat.py`（`stat/command/command_hash/recording_hash/lossy`，統一「哪些 tick 算」，修最後樣本、以實送位元組重算 hash 並加 `replay_of`）；`host/tapes/tape_export.py`（tape→`hwc.run/1`，重用 `realrecord.document`）；`host/served/realrecord.py` 同步寫 tape（sink）、移除 `meta.hz/meta.rate` 重複、`unique()` 與建構一致；`ident/log.py: Run.from_tape`；`web/replay/kinds.js`（kind registry，未知 kind 走通用視圖不 throw）＋`?vs=` 並排；`host/legs/record.py` 留一版轉出殼；共用常數 `DT/HOME/HZ/FPS`。felix 的 163 份 tape 以 `deploy/migrate-state.sh` **複製**到 `~/sp2-state/tapes/` 並核對雜湊。測試：`test_tape_*`（`test_unknown_header_and_end_keys_are_ignored` 保持）、`test_replay_hash_matches_bytes_sent`、`replay_kinds.test.mjs`。commit：4。
+**P5-1 raw tape 統一（BUG-26、28、33）**：`host/tapes/tape.py`（由 `host/legs/record.py` 搬出：`RunWriter`、`read`、`Recording`、`append_stat`、單一 `provenance()`〔git/calibration_sha/fw/cfg/machine/scale〕、header 加 `schema:"sp2.tape/1"`、`kind`、`channels`；舊檔無 `schema` 視 `sp2.tape/0`）；`host/tapes/tapestat.py`（`stat/command/command_hash/recording_hash/lossy`，統一「哪些 tick 算」，修最後樣本、以實送位元組重算 hash 並加 `replay_of`）；`host/tapes/tape_export.py`（tape→`hwc.run/1`，重用 `realrecord.document`）；`host/served/realrecord.py` 同步寫 tape（sink）、移除 `meta.hz/meta.rate` 重複、`unique()` 與建構一致；`host/tapes/runlog.py: Run.from_tape`；`web/replay/kinds.js`（kind registry，未知 kind 走通用視圖不 throw）＋`?vs=` 並排；`host/legs/record.py` 留一版轉出殼；共用常數 `DT/HOME/HZ/FPS`。felix 的 163 份 tape 以 `deploy/migrate-state.sh` **複製**到 `~/sp2-state/tapes/` 並核對雜湊。測試：`test_tape_*`（`test_unknown_header_and_end_keys_are_ignored` 保持）、`test_replay_hash_matches_bytes_sent`、`replay_kinds.test.mjs`。commit：4。
 
 **P5-2 wire tap ＋ shadow twin ＋ Compare 工作區**：`host/link/linkcore.py`（`_write`/`_on` 呼叫可選 listener，≈6 行；非 closure）、`host/wiretap.py`（記憶體 ring；**與 P5-1 的 `tape.py` 不同名**，避免 T6/T8 同名衝突）、`host/twin/{shadow,metrics,replay}.py`（子行程，QoS 低；`TapeHost` 以零階保持重放送出的 q；`set_zero` 取自校準；兩種殘差：自由／每 N s 重新錨定；遮罩 NaN／非 on／link-lost／qok 不全；狀態 `off|warming|tracking|drift|lost`）；`host/assemble.py`（自 `Live._assemble` 抽出，供 Live／shadow／`ident/sim.py`，須 `tests/test_live_parity.py` 位元一致；`host/live.py` 在 closure 閉包外？先 spike S-1）；frame 加頂層 `twin{state,t,lag_s,q,pose,res{…},anchor,hidden,cost}`；`web/control/ghost.js` 參數化（`{token,opacity,name}`）；`web/control/compare/*.js` 殘差視窗＋頂欄晶片。安全：real tick 遲到超門檻即暫停 shadow；shadow 不在 real 行程內 import mujoco。測試：emu 三測試——null（mujoco 同校準，殘差在計時雜訊底）、crude plant（殘差超門檻）、故障注入（`trip|frozen_f5|mute`→`drift|lost`）；`tests/test_real_no_sim_imports.py` 保持。驗收：emu 上 Compare 視窗並排顯示 real 與 twin，殘差指標與 `gap.py` 定義一致。commit：5。
 

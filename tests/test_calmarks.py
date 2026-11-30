@@ -7,7 +7,7 @@ import pytest
 
 from host.cal.calmarks import holds
 from host.posehold import windows
-from ident.marker import N_IDS, pad
+from host.cal.marker import N_IDS, pad
 
 POSES = [[0.0, 0.0, 2.0, 0.0, 0.0, 0.0], [3.0, -2.0, 1.0, 0.5, -0.5, 1.0]]
 

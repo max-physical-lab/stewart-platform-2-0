@@ -165,7 +165,7 @@ def shake(dirs: list[Path]) -> dict:
     """ident/latency.py on each dossier's `latency` run: τ̂ per dossier and across repeats."""
     from ident import latency
     from ident.dossier import Dossier
-    from ident.marker import MARKS
+    from host.cal.marker import MARKS
     from ident.validate import _env
 
     rig, ik, cam = _env()[:3]

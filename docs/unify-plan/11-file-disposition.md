@@ -122,7 +122,7 @@
 | `host/legs/engine.py` | 200 Hz 引擎，直接 `m.power`（`:129-156`）繞過 `Session.power` | **merge into** `host/crankrig/engine.py` | P1.7 | 一律走 `session.power`；刪 `try_release` 與 `status_txt/status_seq/cid` |
 | `host/legs/ops.py` | HTTP/ctl 兩個門的 verb 邏輯；`calib.save`（`:92,121`）；`zero-unbounded.json`（`:97-98`）；ctl 單 token 行會讓 daemon 崩（`:147-149`）；ctl `move` 覆寫進行中的 run（`:193`） | **merge into** `host/crankrig/verbs.py` | P1.7（+P0.5） | 持久化改走 `calstore`（`trim_pending`）；ctl 兩個 bug 隨門刪除而消失，**不另修**（P1 DV7） |
 | `host/legs/run.py` | run 流程；`calibration_sha()`（`:30-36`）；`SHAPE`（`:25-28`） | **merge into** `host/crankrig/run.py` | P1.7；P4.3b（header 改 `tape.header`） | `calibration_sha` 重複（F6）→ `tape.calibration_identity()` |
-| `host/legs/safety.py` | 軌跡驗證／限幅；`th_q/q_th`（`:36-37`）；`minjerk`（`:44`，不 clamp） | **merge into** `host/crankrig/crankmap.py` | P1.7 | `th_q/q_th` 成為唯一來源（`ident/boardcal.py:48-50`、`ident/boardrun.py:61-63` 改 import）；`minjerk` 改呼叫 `host.plan.min_jerk`（closure 內只呼叫不編輯） |
+| `host/legs/safety.py` | 軌跡驗證／限幅；`th_q/q_th`（`:36-37`）；`minjerk`（`:44`，不 clamp） | **merge into** `host/crankrig/crankmap.py` | P1.7 | `th_q/q_th` 成為唯一來源（`host/cal/boardcal.py:48-50`、`host/cal/boardrun.py:61-63` 改 import）；`minjerk` 改呼叫 `host.plan.min_jerk`（closure 內只呼叫不編輯） |
 | `host/legs/looptime.py` | `LoopStats`（overrun = 週期 > 1.5×） | **merge into** `host/crankrig/loop.py` | P1.7（定義統一至 `realrun.jitter` 屬 P4.3） | 兩種 overrun 定義（T1） |
 | `host/legs/page.py` | legs 自己的 HTTP 頁 | **delete** | P1.8 | 功能併入 `web/control` 的 Bench workspace（P1.7 `web/control/bench/legs.js`） |
 | `host/legs/record.py` | 逐行 JSONL RunWriter（163 行） | **merge into** `host/tapes/tape.py` | P4.3b；過渡 shim 至 P4.5 | 唯一原始紀錄格式 `sp2.tape/1`；舊檔 `tape/0` 由 reader 正規化，**不改寫** |
@@ -176,20 +176,20 @@
 | `ident/bringup.py` | bring-up CLI（276 行） | **change** | P0.2（`Conflict`→exit 2、`dry_step` 走 store）、P0.4、P0.6 | 276 行：新增程式碼放新模組 |
 | `ident/apply.py` | `Applied`，無 host 匯入者；zero 取 `level` 或 `level-final`（`:65`）與 PLACEHOLDERS（`:27`）不符 | **merge into** `host/applied.py` | P3.9 | 六個 importer（`bringup`、`sessions`、`step_ball`、`dryrun`、`step_validate`、`tests/test_ident_bringup.py`）同一 commit 改完，不留 shim |
 | `ident/latency.py` | `estimate` 呼叫 `track(run, ik)` 不帶 trim（`:54`） | **change** | P3.9 | 帶入 zero/trim；偏差以測試量出、不假設 |
-| `ident/log.py` | `Run`／`Recorder`／npz；`frame_truth_t` 必填（`:97`） | **change** | P4.3d（`Run.from_tape`、`frame_truth_t` 改可選） | 讓真機錄製可餵 ident |
-| `ident/boardcal.py` | ChArUco 自校準；`th_q`（`:48-50`）；寫 `boardcal.json`/`zero.json`（`:235-238`）；印 `lg zero`（`:191-194`） | **change** | P3.1（刪 `th_q`）、P3.4（寫入 store 的 `lens`/`board`；刪 json 與 `lg zero`） | 單一寫入者；GUI/CLI 同一動詞 `calrun.zero.apply` |
-| `ident/boardfit.py` | `BoardCal` 10 參數；`save/load` 檔案 I/O（`:76-81`）；`CAM_POSES` 敘述過期（`:13-14`） | **change** | P3.4 | 刪檔案 I/O，保留 `to_json/from_json` 當編碼 |
-| `ident/boardhome.py` | `TURN`（`:43`）；CLI 寫死 `ASSETS/rig.json`（`:120`） | **change** | P0.6、P4.1b | `TURN` 單一；rig 路徑走 `paths.rig_json()` |
-| `ident/boardrun.py` | 以 HTTP 驅動 legsd（`LEGSD/CAMD` 在 `:31`；`:90-181`）；`theta_of`（`:61-63`）；log 寫 CWD（`:181`） | **change**（只留規劃器） | P3.1（刪 `theta_of`）、P3.6（驅動搬 `host/cal/boardrec.py`） | 驅動屬 host（鐵律 6 精神）；daemon 退場前必須先改指 hub（P1 DV4） |
-| `ident/skipwatch.py` | skip 判斷與 baseline；`LEGSD/CAMD/FELIX/LG`（`:51-52`）；`grab/_get/judge/lg/check`（`:166-236`）；`check --apply` 單一 still 即套用（`:219-236`） | **change** | P3.1（`Baseline.target`）、P3.4（baseline 寫 `board.model`）、P3.7（刪 `grab/check/lg`；純規則移 `skiprule`） | 單一 still 不得寫入；`skipwatch` 只保留 `Model`/`fit_baseline`/CLI `baseline` |
-| `ident/skiplanding.py` | 常駐行程（felix pid 93979）：`due`（`:35-43`）、`same_skip`（`:46-49`）、第二 still 規則（`:52-68`）、輪詢 legsd（`:71-91`）、log `skiplog.jsonl`（`:32`） | **delete** | P3.7（邏輯併入 `host/cal/skipmonitor.py`＋`ident/skiprule.py`） | owner 內的 monitor 取代外部行程 |
-| `ident/skiprule.py`、`ident/stills.py` | 不存在 | **add** | P3.7 | 純規則（不 import mujoco）；`stills()` 從 `boardcal` 抽出（`boardcal` 會經 `plant.camera` 載入 mujoco） |
+| `host/tapes/runlog.py` | `Run`／`Recorder`／npz；`frame_truth_t` 必填（`:97`） | **change** | P4.3d（`Run.from_tape`、`frame_truth_t` 改可選） | 讓真機錄製可餵 ident |
+| `host/cal/boardcal.py` | ChArUco 自校準；`th_q`（`:48-50`）；寫 `boardcal.json`/`zero.json`（`:235-238`）；印 `lg zero`（`:191-194`） | **change** | P3.1（刪 `th_q`）、P3.4（寫入 store 的 `lens`/`board`；刪 json 與 `lg zero`） | 單一寫入者；GUI/CLI 同一動詞 `calrun.zero.apply` |
+| `host/cal/boardfit.py` | `BoardCal` 10 參數；`save/load` 檔案 I/O（`:76-81`）；`CAM_POSES` 敘述過期（`:13-14`） | **change** | P3.4 | 刪檔案 I/O，保留 `to_json/from_json` 當編碼 |
+| `host/cal/boardhome.py` | `TURN`（`:43`）；CLI 寫死 `ASSETS/rig.json`（`:120`） | **change** | P0.6、P4.1b | `TURN` 單一；rig 路徑走 `paths.rig_json()` |
+| `host/cal/boardrun.py` | 以 HTTP 驅動 legsd（`LEGSD/CAMD` 在 `:31`；`:90-181`）；`theta_of`（`:61-63`）；log 寫 CWD（`:181`） | **change**（只留規劃器） | P3.1（刪 `theta_of`）、P3.6（驅動搬 `host/cal/boardrec.py`） | 驅動屬 host（鐵律 6 精神）；daemon 退場前必須先改指 hub（P1 DV4） |
+| `host/cal/skipwatch.py` | skip 判斷與 baseline；`LEGSD/CAMD/FELIX/LG`（`:51-52`）；`grab/_get/judge/lg/check`（`:166-236`）；`check --apply` 單一 still 即套用（`:219-236`） | **change** | P3.1（`Baseline.target`）、P3.4（baseline 寫 `board.model`）、P3.7（刪 `grab/check/lg`；純規則移 `skiprule`） | 單一 still 不得寫入；`skipwatch` 只保留 `Model`/`fit_baseline`/CLI `baseline` |
+| `ident/skiplanding.py` | 常駐行程（felix pid 93979）：`due`（`:35-43`）、`same_skip`（`:46-49`）、第二 still 規則（`:52-68`）、輪詢 legsd（`:71-91`）、log `skiplog.jsonl`（`:32`） | **delete** | P3.7（邏輯併入 `host/cal/skipmonitor.py`＋`host/cal/skiprule.py`） | owner 內的 monitor 取代外部行程 |
+| `host/cal/skiprule.py`、`host/cal/stills.py` | 不存在 | **add** | P3.7 | 純規則（不 import mujoco）；`stills()` 從 `boardcal` 抽出（`boardcal` 會經 `plant.camera` 載入 mujoco） |
 | `ident/live.py` | `record_can` 直接 `machsel.open_machine`（`:38-48`）；第 7 種序列埠進入點 | **change** | P0.6（`calibration_so_far` 不帶 rig）、P1.9（刪 `record_can`，00-R12、13 §A3）、P3.5c（`poll_can` 邏輯搬進 `host/cal/calrecord.py`，`can` 改由 `calrun.record{step:"can"}` 錄製，13 §B） | 不再自己開序列埠 |
 | `ident/steps.py` | `importlib` 載入 `step_ball`/`step_validate`（`:80`） | **keep** | — | **不是**孤兒（T11 更正） |
 | `ident/step_ball.py`、`ident/step_validate.py` | 由 `steps.py` 動態載入 | **change**（僅 import 路徑） | P3.9 | `Applied` 搬家連帶 |
-| `ident/step_camera.py`、`ident/calibrate.py`（`CAM_POSES`） | 模擬 bring-up 的 marker resection 相機估測 | **change（條件式）→ 可能 delete** | P3.11（決策 gate） | 兩種相機估測器（marker resection vs ChArUco）並存是第二個重複；gate 通過才刪 |
+| `ident/step_camera.py`、`host/cal/calibrate.py`（`CAM_POSES`） | 模擬 bring-up 的 marker resection 相機估測 | **change（條件式）→ 可能 delete** | P3.11（決策 gate） | 兩種相機估測器（marker resection vs ChArUco）並存是第二個重複；gate 通過才刪 |
 | `ident/camera.py`（`pose_rows` `:22`）、`ident/sim.py`（`hold_at` `:78`）、`ident/turns.py`（`from_markers` `:33`） | 僅測試使用 | **keep** | — | 先記為待查孤兒（U20 sheet）；非本次統一的阻礙，不處置 |
-| `ident/boardrun.py` 的 `boardrun-NAME.json` | CWD 輸出檔 | **delete（輸出）** | P3.6 | 改寫 `link.json` 於錄製目錄 |
+| `host/cal/boardrun.py` 的 `boardrun-NAME.json` | CWD 輸出檔 | **delete（輸出）** | P3.6 | 改寫 `link.json` 於錄製目錄 |
 
 ### 2.F vision
 
@@ -362,8 +362,8 @@
 | `ident/bringup.py` | analysis（`--real` 只分析；`--sim` 是 study） | 否（`--machine` 刪，A3） | n/a | keep |
 | `ident/{boardcal,boardhome,design,dryrun}.py` | analysis／study | 否 | n/a | keep |
 | `ident/validate.py` | analysis（擬真度閘） | 否 | n/a | **keep → 接進 `calrun.step.run{step:"validate"}`**（A8） |
-| `ident/boardrun.py` | client（對 legsd） | 否（經網路） | n/a | P1.8 停用入口，P3.6 改寫（00-R19） |
-| `ident/skipwatch.py`、`ident/skiplanding.py` | client | 否（經網路） | n/a | P1.8 停用，P3.7／E6 併入 owner |
+| `host/cal/boardrun.py` | client（對 legsd） | 否（經網路） | n/a | P1.8 停用入口，P3.6 改寫（00-R19） |
+| `host/cal/skipwatch.py`、`ident/skiplanding.py` | client | 否（經網路） | n/a | P1.8 停用，P3.7／E6 併入 owner |
 | `vision/camd.py` | service | 是（相機） | camera（它就是擁有者） | keep（P3.2） |
 | `vision/{snap,latency}.py` | lab | 是（相機；`latency` 另開序列埠控 LED） | camera＋serial | keep，owner 檢查（A9） |
 | `vision/{backing,target}.py` | tool（產圖檔） | 否 | n/a | keep |
@@ -402,7 +402,7 @@
 | D5 | 租約續租 | `web/zmove/main.js:13`（1 s）、`host/client.py:28`（`RENEW=1.0`）、`host/served/realcmd.py:29-30` | `hello.leaseRenewS`（= `LEASE/5`），由 `host/leasing.py` 提供 | P1.3 |
 | D6 | 四種 run 紀錄 | `hwc/run.py:129`、`host/record.py`、`host/served/realrecord.py`、`host/legs/record.py` | 原始：`sp2.tape/1`（`host/tapes/tape.py`）；衍生：`hwc.run/1`（`host/tapes/tape_export.py`、sim `host/record.py`） | P4.3 |
 | D7 | `source_hash` vs `calibration_sha` | `host/robotjson.py:47` vs 校準 sha | 僅文件註明不同概念，不改碼 | P4.6 |
-| D8 | `TURN = 2π/16` | `host/cal/rezero.py:29`、`host/emu/rig.py:26`、`ident/boardhome.py:43`、`tests/test_g474c_app.py:22`（`rg` 驗證四處） | `host/cal/calib.py` `TURN`；測試以 AST 掃描斷言僅一處賦值 | P0.6 |
+| D8 | `TURN = 2π/16` | `host/cal/rezero.py:29`、`host/emu/rig.py:26`、`host/cal/boardhome.py:43`、`tests/test_g474c_app.py:22`（`rg` 驗證四處） | `host/cal/calib.py` `TURN`；測試以 AST 掃描斷言僅一處賦值 | P0.6 |
 | D9 | 速率常數 | `host/rate.py:5`（800 Hz，closure）與 7+ 字面值；`rl/` 的 `POLICY_HZ=100` | closure 內者不動；其餘 `DT/HOME/HZ/FPS` 合一 | P4.3b |
 | D10 | 埠 8740 | `lab:15` 與 `host/legs/daemon.py:41,176`；`bench/jog.py:272` 為 8745 | `deploy/endpoints.json`（bench=8745；legsd 退場） | P4.1c、P1.8 |
 | D11 | 測試輔助 | 三份 `until`、兩份假 G474、`test_real_jump_guard.py` 自帶 Clock/Machine/Host | `tests/helpers.py` 的 `until`、console fixture；假 G474 暫留 | P4.5 |
@@ -411,12 +411,12 @@
 | D14 | smoothstep | `host/scripts.py`、`rl/catchres.py`；`host/profiles.py` 文件寫 smoothstep、實作是 raised cosine | **不在本統一範圍**（記錄待辦） | — |
 | D15 | 整份工作樹複本 | `.claude/worktrees/vision-rehome` | 刪除 | P4.5 |
 | D16 | `calibration_sha()` | `host/legs/run.py:30`、`host/served/realrecord.py:138`（`git grep` 驗證） | `host/cal/calstore.py` `sha()`（別名 `tape.calibration_identity()`） | P0.1、P4.3b |
-| D17 | theta↔q 對映 | `host/legs/safety.py:36-37`、`ident/boardcal.py:48-50`、`ident/boardrun.py:61-63` | `host/crankrig/crankmap.py` `th_q/q_th` | P1.7、P3.1 |
+| D17 | theta↔q 對映 | `host/legs/safety.py:36-37`、`host/cal/boardcal.py:48-50`、`host/cal/boardrun.py:61-63` | `host/crankrig/crankmap.py` `th_q/q_th` | P1.7、P3.1 |
 | D18 | `ACTIONS` tuple | `host/link/wiremsg.py:22` 與 `host/served/realcmd.py:18` | `wire.ACTIONS` | P1.2 |
 | D19 | `KFSpec()` 與 glide lambda | `host/live.py:54` vs `host/served/realsession.py:210`；`returner.py:66` vs `rallylive.py:81` | `host/modectx.py` | P5.1 |
 | D20 | Aim 範圍 | `host/returner.py:58`、`host/commands.py:81-97`、`host/rallylive.py:33-34` | `host/aims.py` | P5.5 |
 | D21 | Mode 詞彙 | `modereg.MODES`、`host/served/realframe.py:25`、`host/served/realsession.py:46`、`web/control/main.js:173-179` | `host/modereg.py` | P1.4、P1.6 |
-| D22 | 相機估測器 | marker resection（`ident/step_camera.py`）與 ChArUco（`ident/boardfit.py`） | **待 gate**（P3.11） | P3.11 |
+| D22 | 相機估測器 | marker resection（`ident/step_camera.py`）與 ChArUco（`host/cal/boardfit.py`） | **待 gate**（P3.11） | P3.11 |
 | D23 | 校準之外的零點座標 | `tests`/`rezero` 失敗路徑（B4） | `rezero` journal | P0.3 |
 
 ---
@@ -479,9 +479,9 @@
 - 驗收：同上 grep 為零；`tests/test_tape.py`、`tests/test_tapestat.py` 綠；`host.legs.gap` 輸出與 P4.3c 前的 golden 逐位元相同。
 - commit：P4.5；回滾：`git revert`。
 
-### E6 刪除 `ident/skiplanding.py`、`ident/skipwatch.py` 的 `grab/check/lg`
+### E6 刪除 `ident/skiplanding.py`、`host/cal/skipwatch.py` 的 `grab/check/lg`
 
-- 前置：`host/cal/skipmonitor.py`＋`ident/skiprule.py` 綠；felix 上 skiplanding 行程已由使用者停止。
+- 前置：`host/cal/skipmonitor.py`＋`host/cal/skiprule.py` 綠；felix 上 skiplanding 行程已由使用者停止。
 - 驗收：`rg "skiplanding|def lg\(|--apply" ident/ host/` 為零；`tests/test_skipmonitor_emu.py::test_applies_with_apply_on_and_two_agreeing_stills` 綠；單一 still 永不寫入（`test_single_still_never_applies`）。
 - commit：P3.7；回滾：`git revert`（felix 上可由 board-wt 暫時重啟舊行程，直到 E11）。
 

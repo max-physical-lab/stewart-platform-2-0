@@ -9,7 +9,7 @@ import json
 import numpy as np
 
 from host.cal.calfile import Outcome
-from .calibrate import HOME
+from host.cal.calibrate import HOME
 from .ctx import Ctx
 
 STEP_DEG = 3.0  # deg of crank: the legmap step (others held, <= 1 A on the real drive)
@@ -54,16 +54,16 @@ def record_legmap(ctx: Ctx) -> None:
 
 
 PROBE_RECIPE = ("Platform rig: marker camera on, plate at home, drives enabled. Write <dir>/runs/legmap_probe.npz with poses (2, 6) = home and the "
-                "probe pose (ident/legmap_pose.py probe_pose), px (2, 88, 2) = the board's corners in each pose (NaN where not seen).")
+                "probe pose (host/cal/legmap_pose.py probe_pose), px (2, 88, 2) = the board's corners in each pose (NaN where not seen).")
 
 
 def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
-    """The platform rig's legmap from one pose move (ident/legmap_pose.py): the commanded crank changes per index and the camera's
+    """The platform rig's legmap from one pose move (host/cal/legmap_pose.py): the commanded crank changes per index and the camera's
     physical ones, matched by assignment; the margin says whether the match is separated."""
     from plant.camera import Camera
 
-    from . import legmap_pose as LP
-    from .marker import pose_from_pixels
+    from host.cal import legmap_pose as LP
+    from host.cal.marker import pose_from_pixels
     d = np.load(path)
     poses, px = d["poses"], d["px"]
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -91,12 +91,12 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
 
 
 def analyse_legmap(ctx: Ctx) -> Outcome:
-    if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (ident/legmap_pose.py), no per-leg move
+    if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (host/cal/legmap_pose.py), no per-leg move
         return analyse_legmap_probe(ctx, ctx.path("legmap_probe.npz"))
     from plant.camera import Camera
 
     from . import legmap
-    from .marker import pose_from_pixels
+    from host.cal.marker import pose_from_pixels
     d = np.load(ctx.need("legmap.npz", RECIPE_LEG))
     px, step = d["px"], float(d["step_deg"])
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -132,9 +132,9 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
 def record_homing(ctx: Ctx) -> None:
     from plant.sensor import CameraSpec
 
-    from .extrinsics import moved
-    from .log import Recorder
-    from .marker import MarkerSensor, mean_seen
+    from host.cal.extrinsics import moved
+    from host.tapes.runlog import Recorder
+    from host.cal.marker import MarkerSensor, mean_seen
     from .step_can import cold
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
@@ -171,7 +171,7 @@ def analyse_homing(ctx: Ctx) -> Outcome:
         guess = ik.forward(q, np.zeros(6))
     except (ValueError, RuntimeError):
         guess = np.zeros(6)
-    from .marker import pose_from_pixels
+    from host.cal.marker import pose_from_pixels
     pose = pose_from_pixels(px, cam, None, guess)[0]
     k_c, margin = turns.turn_counts(ik, ratio, q - k_a * turn, pose)
     o.check("A (blocks) and C (camera) agree on all six turn counts", int((k_c == k_a).sum()), "== 6", bool((k_c == k_a).all()),

@@ -96,7 +96,7 @@ def record_h5(ctx: Ctx) -> None:
     from host.host import Follow
     from core.profile import smoothstep
 
-    from .calibrate import HOME
+    from host.cal.calibrate import HOME
     p, host, run, _ = cold(ctx.world.zero)
     machine: Any = run.machine  # the C machine (power), not only Runner's Stepped
     run.advance(p.t + 0.1)

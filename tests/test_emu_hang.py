@@ -11,7 +11,7 @@ from host.host import Follow, Hold
 from host.served.realscripts import DEFAULTS
 from host.served.realsession import Session
 from host.excite import excite
-from ident.calibrate import HOME
+from host.cal.calibrate import HOME
 from tests.realws import enable_at_rest
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))

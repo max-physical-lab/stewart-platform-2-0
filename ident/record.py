@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from . import calibrate as C
+from host.cal import calibrate as C
 from .dossier import BALANCE, BALANCE_S, HOLDOUT, SCRIPTS, Dossier
 from .sim import World
 
@@ -15,8 +15,9 @@ def job(a):
     kind, name, w, cal = a
     from host import excite as stream
 
-    from . import level, sim, suite
-    from .marker import MARKS
+    from host.cal import levelhold as level
+    from . import sim, suite
+    from host.cal.marker import MARKS
     if kind == "hold":
         log = sim.balance_at(w, C.PLAN[name], C.HOLD_S + 0.2)
         return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])

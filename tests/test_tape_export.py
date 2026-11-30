@@ -61,8 +61,8 @@ def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
     from host.served import realrecord
     from host import robotjson
     from host.served.realsession import rig_of
-    from ident.log import Health, Run
-    from ident.log import FIELDS, BUS_FIELDS, LEG_FIELDS
+    from host.tapes.runlog import Health, RunLog
+    from host.tapes.runlog import FIELDS, BUS_FIELDS, LEG_FIELDS
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     rig = rig_of()
@@ -73,7 +73,7 @@ def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
     wave = home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6))
     health = Health(True, np.array([50.4, 50.6]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
                     {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
-    run = Run(t, wave, np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
+    run = RunLog(t, wave, np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
               rng.normal(size=n) * 0.001, wave, np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])], health,
               frame_truth_t=np.zeros(0), meta={}, exact=True)
     meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
@@ -90,13 +90,13 @@ def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
 def test_unknown_run_kind_refused_with_list(tmp_path):
     from host.tapes.tapeout import write_run
 
-    from ident.log import Run
+    from host.tapes.runlog import RunLog
 
-    from ident.log import Health
+    from host.tapes.runlog import Health
 
     t = 1.0 + np.arange(20) * 0.005
     z = np.zeros((20, 6))
-    run = Run(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
+    run = RunLog(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
     p = write_run(tmp_path / "x.tape.jsonl.gz", {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None,
                                                   "hz": None}, run, trim=None, loop=None, ended="done")
     with pytest.raises(ValueError, match="one of \\['legs-run', 'script'\\]"):

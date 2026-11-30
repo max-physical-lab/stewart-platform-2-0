@@ -1,11 +1,11 @@
 """The calibration target: one large ChArUco board put on the plate for a calibration and taken off for play ("target mode").
 
-The under-plate camera sees the plate's whole pose from the board (ident/boardfit.py, ident/boardhome.py). It is a mode, not a
+The under-plate camera sees the plate's whole pose from the board (host/cal/boardfit.py, host/cal/boardhome.py). It is a mode, not a
 fixture: printed opaque, it would hide the ball; printed on clear film its "white" cells would show whatever is above (light,
 ceiling, the ball) and the markers' contrast would vary with it. What makes a removable board useful is that it goes back to
 **the same place** every time (vision/backing.py: a disc over the seats' 18 M3 heads): the camera's pose is fitted once
 (boardfit), the board's placement on the plate with it, and a later re-home trusts both. Placed by eye (±2 mm, ±1°) only the
-whole turns of a crank are sure (§ ident/boardhome.py).
+whole turns of a crank are sure (§ host/cal/boardhome.py).
 
 Two ways to put it on: `top` = lying on the plate's top, **printed face down**, seen through the 6 mm plate (the camera model,
 plant/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, so it is modeled, not ignored); `under` =

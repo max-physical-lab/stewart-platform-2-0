@@ -7,7 +7,7 @@ import pytest
 
 from host.served import realscripts
 from host import scriptgen
-from ident.calibrate import HOME
+from host.cal.calibrate import HOME
 
 AMP = np.array([5, 5, 10, 3, 3, 4.0])
 

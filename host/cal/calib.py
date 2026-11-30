@@ -8,7 +8,7 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
      "legmap": [1, 2, 3, 4, 5, 6],        # legmap[i]: the CAN address (1-6) of leg i      (§1: ident/legmap.py)
      "sign":   [1, -1, 1, -1, 1, -1],     # sign[i]: +1 if +q (crank rad) turns leg i's motor forward, else -1
      "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1: ident/turns.py)
-     "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: ident/homing.py -> Host.cal)
+     "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: host/cal/homing.py -> Host.cal)
      "current_ma": [3000, 3000, 3000, 3000, 3000, 3000],  # optional, default 3000: leg i's drive working current, mA (100-3000)
      "meta":   {...}}                     # optional: who/when/how it was measured. Read: `fw` (the firmware hash
                                           # the G474 must report: an int or "0x…"; another is refused)
@@ -44,7 +44,7 @@ FIELDS = {  # field -> (the bring-up step that makes it)
     "legmap": "docs/bringup.md §1 (CAN address <-> leg: ident/legmap.py, signed off by the user against the wiring)",
     "sign": "docs/bringup.md §1 (which way +q turns each leg: ident/legmap.py)",
     "turns": "docs/bringup.md §1.1 (which motor turn each crank is on: ident/turns.py)",
-    "zero": "docs/bringup.md §2 (the encoders' zero error: ident/homing.py, ident/calibrate.py)",
+    "zero": "docs/bringup.md §2 (the encoders' zero error: host/cal/homing.py, host/cal/calibrate.py)",
 }
 
 

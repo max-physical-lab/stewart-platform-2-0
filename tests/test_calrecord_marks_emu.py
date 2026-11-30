@@ -10,8 +10,8 @@ from host.cal import calmarks
 from host.served import realrecord
 from host import client as hc
 from host.served.realtwin import rig_of
-from ident import legmap_pose
-from ident.calibrate import HOME
+from host.cal import legmap_pose
+from host.cal.calibrate import HOME
 from ident.ctx import Ctx
 from ident.step_homing import analyse_legmap_probe
 from tests.realws import emu_server, run

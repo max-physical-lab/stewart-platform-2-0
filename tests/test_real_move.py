@@ -7,7 +7,7 @@ import json
 import numpy as np
 
 from host.host import Hold
-from ident.calibrate import HOME
+from host.cal.calibrate import HOME
 
 from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
 from tests.test_real_scripts import _enabled

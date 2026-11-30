@@ -1,4 +1,4 @@
-"""ident/extrinsics.py with a hidden camera offset (docs/bringup.md §4): the under-plate camera from the marker pattern at
+"""host/cal/extrinsics.py with a hidden camera offset (docs/bringup.md §4): the under-plate camera from the marker pattern at
 the homing poses, the rim cameras from a jig. Pixel geometry only (no plant): lane, because the camera model loads mujoco."""
 
 import numpy as np
@@ -6,9 +6,9 @@ import pytest
 
 from plant.camera import Camera
 from plant.extcam import preset
-from ident import extrinsics as X
-from ident.calibrate import CAM_POSES
-from ident.marker import MARKS, pixels
+from host.cal import extrinsics as X
+from host.cal.calibrate import CAM_POSES
+from host.cal.marker import MARKS, pixels
 
 POSES = list(CAM_POSES)  # the plate where the §2 holds and the spread put it
 

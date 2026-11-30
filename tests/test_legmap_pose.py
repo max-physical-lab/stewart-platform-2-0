@@ -1,4 +1,4 @@
-"""ident/legmap_pose.py: the platform rig's leg mapping from one pose move. The probe pose is chosen offline and pinned; the assignment
+"""host/cal/legmap_pose.py: the platform rig's leg mapping from one pose move. The probe pose is chosen offline and pinned; the assignment
 recovers a permutation applied through the IK (the physical plate pose of a permuted command, measured as the camera would), and a
 near-tie is refused."""
 
@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from kin.crank import CrankIK
-from ident import legmap_pose as LP
-from ident.calibrate import HOME
+from host.cal import legmap_pose as LP
+from host.cal.calibrate import HOME
 
-SIGMA = LP.SIGMA_RAD  # the measured one still's crank sd (ident/camnoise.py): 0.16°
+SIGMA = LP.SIGMA_RAD  # the measured one still's crank sd (host/cal/camnoise.py): 0.16°
 
 
 def test_the_probe_pose_is_pinned_and_separates_the_six_crank_changes(rig_json):

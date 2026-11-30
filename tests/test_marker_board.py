@@ -1,11 +1,11 @@
-"""ident/marker.py on the ChArUco board (X32, decision B): the corners are vision/target.py's board, a frame carries the corners it sees,
+"""host/cal/marker.py on the ChArUco board (X32, decision B): the corners are vision/target.py's board, a frame carries the corners it sees,
 the analysers take a fixed id set NaN-padded, and the pose is fitted from the seen corners only."""
 
 import numpy as np
 import pytest
 
 from plant.camera import Camera
-from ident import marker as M
+from host.cal import marker as M
 from vision.target import Target, nominal
 
 

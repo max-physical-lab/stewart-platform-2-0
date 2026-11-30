@@ -1,5 +1,5 @@
 """A synthetic view of the target board: what a camera of known K and distortion sees of the board at a known pose, rendered
-by tracing every pixel's ray to the board plane (no refraction: the geometry tests of ident/boardfit.py run on pixels, through
+by tracing every pixel's ray to the board plane (no refraction: the geometry tests of host/cal/boardfit.py run on pixels, through
 the rig's refracting model; this is the detector's and the intrinsics' test bench).
 
 `render(target, K, dist, R, t)`: R, t = the board frame in the camera's optical frame (x right, y down, z forward; mm), as

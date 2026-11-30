@@ -30,9 +30,9 @@ RECIPE_DRY = ("Plate level (after level), hand on the supply, 0x9D at 129 deg mo
               "{T:.1f} s with the host's Recorder on and save the Run to <dir>/runs/servo_dry_{s}.npz. Then `servo --scale {s}`.")
 RECIPE_SERVO = ("After both dry runs passed: the full stream (scale 1) -> <dir>/runs/servo.npz; then the hammer tap straight down at the centre\n"
                 "(soft mallet / fingertip, ~0.1-0.2 N.s, one hit, no follow-through; hold still >= 0.8 s before, record >= 1 s after) -> tap.npz\n"
-                "(3 repeats; tap.npz is the best by SNR). Recorder.attach(host, machine) + Run.save; trim = the Cal in force.")
+                "(3 repeats; tap.npz is the best by SNR). Recorder.attach(host, machine) + RunLog.save; trim = the Cal in force.")
 RECIPE_LAT = ("Plate level, camera + marker pattern on: the host streams ident.latency.excite(t) for 5 s (multisine, 6 deg roll) with the\n"
-              "Recorder on; Run.save to <dir>/runs/latency.npz, latency_2.npz, latency_3.npz (3 repeats: the real USB jitter is the spread).")
+              "Recorder on; RunLog.save to <dir>/runs/latency.npz, latency_2.npz, latency_3.npz (3 repeats: the real USB jitter is the spread).")
 
 
 def peak_rpm(run, ratio: float, skip: float = 0.25) -> float:
@@ -53,9 +53,9 @@ def record_servo_dry(ctx: Ctx, scale: float) -> None:
 
 
 def analyse_servo_dry(ctx: Ctx, scale: float) -> Outcome:
-    from .log import Run
+    from host.tapes.runlog import RunLog
     o = Outcome(runs=[f"runs/servo_dry_{scale}.npz"])
-    run = Run.load(ctx.need(f"servo_dry_{scale}.npz", RECIPE_DRY.format(s=scale, T=stream.T_END + 0.5)))
+    run = RunLog.load(ctx.need(f"servo_dry_{scale}.npz", RECIPE_DRY.format(s=scale, T=stream.T_END + 0.5)))
     rpm = peak_rpm(run, float(ctx.rig["gearbox"]["ratio"]))
     o.under(f"peak motor speed at scale {scale} (RPM)", rpm, RPM_DRY, note="over it: stop, do not go to the next scale")
     flags = ctx.path("servo_flags.json")
@@ -122,13 +122,13 @@ def record_latency(ctx: Ctx) -> None:
 
 
 def analyse_latency(ctx: Ctx) -> Outcome:
-    from .log import Run
-    from .marker import MARKS
+    from host.tapes.runlog import RunLog
+    from host.cal.marker import MARKS
     cam, ik = ctx.camera, ctx.ik
     local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
     names = ["latency.npz"] + [f"latency_{k}.npz" for k in range(2, REPEATS + 1)]
     o = Outcome(runs=[f"runs/{n}" for n in names])
-    est = [latency.estimate(Run.load(ctx.need(n, RECIPE_LAT)), ik, cam, local, trim=ctx.zero) for n in names]
+    est = [latency.estimate(RunLog.load(ctx.need(n, RECIPE_LAT)), ik, cam, local, trim=ctx.zero) for n in names]
     taus = np.array([e["tau"] for e in est])
     tau, spread = float(taus.mean()), float(taus.std(ddof=1))
     use = float(taus.min() if spread > SPREAD_EARLY else tau)  # Balance wants the stamp early rather than late

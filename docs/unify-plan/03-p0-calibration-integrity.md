@@ -25,7 +25,7 @@
 
 另外附帶收斂兩件事（同一個資料面的重複）：
 
-- `TURN = 2π/16` 有 4 份定義（`host/cal/rezero.py:29`、`host/emu/rig.py:26`、`ident/boardhome.py:43`、`tests/test_g474c_app.py:22`）→ 一份，放 `host/cal/calib.py`。
+- `TURN = 2π/16` 有 4 份定義（`host/cal/rezero.py:29`、`host/emu/rig.py:26`、`host/cal/boardhome.py:43`、`tests/test_g474c_app.py:22`）→ 一份，放 `host/cal/calib.py`。
 - `calibration_sha` 有 2 份逐位元相同的實作（`host/served/realrecord.py:138-141`、`host/legs/run.py:30-36`）→ 一份，放 `host/cal/calstore.py`。
 - 校準檔沒有記錄「是用哪個幾何量的」：oscar 的 `web/assets/rig.json` 曲柄還是 68.8（gitignored、過期），felix 是 108.6；校準的 `turns`／`zero` 離開當時的曲柄幾何就沒有意義 → 加 `geom` 戳記並在開機閘比對。
 
@@ -33,7 +33,7 @@
 
 **做（P0 全部在 closure 外、不碰硬體）：**
 - 新增 `host/cal/calstore.py`、`host/cal/calhist.py`、`host/calsign.py`、`host/cal/calcli.py`、`tools/calimport.py`。
-- 修改 `host/cal/calib.py`、`host/cal/rezero.py`、`host/served/realmachine.py`、`host/served/realsession.py`、`host/machsel.py`、`host/served/realrecord.py`、`host/legs/ops.py`、`host/legs/run.py`、`host/legs/daemon.py`、`host/emu/rig.py`、`ident/calfile.py`、`ident/bringup.py`、`ident/boardhome.py`、`ident/step_homing.py`（只改提示文字）。
+- 修改 `host/cal/calib.py`、`host/cal/rezero.py`、`host/served/realmachine.py`、`host/served/realsession.py`、`host/machsel.py`、`host/served/realrecord.py`、`host/legs/ops.py`、`host/legs/run.py`、`host/legs/daemon.py`、`host/emu/rig.py`、`ident/calfile.py`、`ident/bringup.py`、`host/cal/boardhome.py`、`ident/step_homing.py`（只改提示文字）。
 - 新增／修改測試（第 6 節總表）、更新 `docs/bringup.md`、`docs/entrypoints.md`（各一段）、`docs/architecture.md:255` 的校正閘一句。
 
 **不做：**
@@ -42,7 +42,7 @@
 - 不做 WebSocket 動詞（`cal.*`／`calrun.*` 是 P1.7 與 P3.5，12 §3.5）、不做 sign-off 的 GUI（P3，見第 11 節的三個方案）、不做 powerrules（P1.1 會吸收 `hold_enable`）。
 - 不遷移 felix 的 daemon、不停任何 felix 行程、不在 felix 寫任何檔（P0.7 的 `--dry` 唯讀；真正匯入在 P1.10／P4.2）。
 - 不刪 felix 的 `calibration.pre-*`／`calibrations/` 原檔（U9，要先歸檔冷藏碟）。
-- 不修 `ident/boardcal.py` 的 `boardcal.json`／`zero.json`（06 P3.4）。
+- 不修 `host/cal/boardcal.py` 的 `boardcal.json`／`zero.json`（06 P3.4）。
 - 不實機注入故障（H4）。
 
 ## 3. 前置依賴
@@ -90,7 +90,7 @@
 | F10 | CRC 不符已經是 fail-safe：`off\|booting` 時 host 重送 CONFIG；上電時記 `config_mismatch_powered` 並回報不可清除的 `fault`；`_require_live` 在 `holds(msg.cfg)` 不成立時拒絕 `origin`、`enable` | `host/link/linkcore.py:204-217`、`:74-76`；`host/served/realmachine.py:110-118`（`status` 回 fault）、`:191-201`（`_require_live`，`:197-198` 查 `holds`）✔ |
 | F11 | `RealMachine.origin`：被拒絕時還原 `self.calib`；`LinkError` 時保留新 calib（「may or may not have applied」） | `host/served/realmachine.py:151-189`（`:186-189`）✔ |
 | F12 | `calibration_sha` 兩份 | `host/served/realrecord.py:138-141`；`host/legs/run.py:30-36`（後者多一層 `except OSError`）✔ |
-| F13 | `TURN = 2π/16` 4 份 | `host/cal/rezero.py:29`；`host/emu/rig.py:26`；`ident/boardhome.py:43`；`tests/test_g474c_app.py:22`（寫法是 `2 * np.pi / 16`）✔ |
+| F13 | `TURN = 2π/16` 4 份 | `host/cal/rezero.py:29`；`host/emu/rig.py:26`；`host/cal/boardhome.py:43`；`tests/test_g474c_app.py:22`（寫法是 `2 * np.pi / 16`）✔ |
 | F14 | closure 實測 159 檔；P0 觸碰的檔案**都不在內**；`host/__init__.py` 在內（空檔）；`host/plan.py` 在內 | 我用 `uv run --no-sync python -I <scratch 腳本>` 唯讀載入 `tools/closure-guard.py` 的 `closure(root, ROOTS)`：回 159；`host/cal/calib.py`、`rezero.py`、`realmachine.py`、`linkcore.py`、`machsel.py`、`realsession.py`、`realrecord.py`、`emulator.py`、`emu/rig.py`、`legs/{ops,engine,run,daemon}.py`、`wire.py`、`wiremsg.py`、`ident/{calfile,bringup,apply,live,boardhome}.py`、新檔 `calstore/calsign/calcli` 全為 False；`host/__init__.py`、`host/plan.py` 為 True ✔ |
 | F15 | felix 現行檔：扁平 7 key；legmap identity；sign 全 +1；turns `[0,-1,-1,-1,0,-1]`；zero 非零；`meta.signed_off:true`、`measured:false`、note 寫「sign NOT measured (+1 assumed)」 | `felix cat ~/tmp/sp2/calibration.current.json`（鍵：`current_ma, legmap, meta, sign, turns, version, zero`）；sha256 `a0ff2c96…5c67b`（會隨 trim 變動，H1 要在切換當下重算）✔ |
 | F16 | felix 17 份快照全部 `signed_off:true` | `felix` 唯讀 python 掃 `~/tmp/sp2/calibration.pre-*.json`（2）＋`~/tmp/sp2/calibrations/*.json`（15）✔；**補充 N4**：其中 12 份沒有 `current_ma` 鍵（felix 唯讀 `grep -L` 重算：12，原寫 9 已更正），所以 `calimport` 不得驗證鍵集合 |
@@ -109,7 +109,7 @@
 | N5 | `ident/live.calibration_so_far` 對 `real:` 呼叫 `machsel.gate(spec, ctx.cal.path)` | `ident/live.py:21-30`、`:45` | 這是 bring-up 的 `can` 步驟（唯讀、開真機連線）：新閘會讓「已記錄過 `can` 的檔案」需要 `signoff` 才能再跑 `can`（見 9.4） |
 | N6 | `tests/test_ident_hostcalib.py:83` 建出來的檔含 `"steps": {}`、`kind: real`、placeholder（`:83`），`meta.signed_off: true` 由同測試 `:89` 寫入，`:91` 期望 gate 通過 | `tests/test_ident_hostcalib.py:76-92` | 「舊扁平檔」的判定必須把「`steps` 為空」視為沒有 steps（見 7.2 `legacy` 定義與 9.2.4） |
 | N7 | 文件把被改掉的規則寫成事實 | `docs/bringup.md:26`（「placeholder 及其 signed_off 離開檔案」）、`:127`（「placeholder 與 identity 除非 `meta.signed_off` 為 true 否則拒絕」；「`meta.signed_off`，或 measured 且非 identity」實際在 `:26`）、`docs/architecture.md:255`、`host/machsel.py:10`、`host/cal/calib.py:13,24,132`、`ident/live.py:6`、`ident/calfile.py:174` | P0.4 必須同步改這些註解／文件 |
-| N8 | 既有測試匯入 `TURN`、`STILL` 自 `host.cal.rezero` | `tests/test_rezero.py:11`（`from host.cal.rezero import TURN`）、`tests/test_rezero_rest.py:12`（`STILL`）；`ident/boardcal.py:158,234` 用 `BH.TURN` | `host/cal/rezero.py`、`ident/boardhome.py` 必須用 `from host.cal.calib import TURN` 保留同名再匯出，不能刪名字 |
+| N8 | 既有測試匯入 `TURN`、`STILL` 自 `host.cal.rezero` | `tests/test_rezero.py:11`（`from host.cal.rezero import TURN`）、`tests/test_rezero_rest.py:12`（`STILL`）；`host/cal/boardcal.py:158,234` 用 `BH.TURN` | `host/cal/rezero.py`、`host/cal/boardhome.py` 必須用 `from host.cal.calib import TURN` 保留同名再匯出，不能刪名字 |
 | N9 | `host.legs.daemon` 已 import `Session`（`host/served/realsession.py`），所以 `test_real_no_sim_imports` 的 `host.legs.daemon` 已涵蓋 calib／rezero／realsession 的 import 鏈 | `tests/test_real_no_sim_imports.py:10`；`host/legs/daemon.py:28`（`from host.served.realsession import Session`；原寫 `:26` 已更正，`:26` 是 `from host import machsel`）、`:164-168`；`host/served/realsession.py:31-38`（`rig_of` 在 `realtwin` 內部 lazy import `space.scene`，`host/served/realtwin.py:11-14`） | 新增的模組只要不 import mujoco／coal 就不會破壞該測試；仍把新模組加進清單（保險） |
 | N10 | `ident/apply.py:60` 與 `ident/dryrun.py:204` 以唯讀方式建 `CalFile` | `ident/apply.py:60`、`ident/dryrun.py:204` | `CalStore.__init__` 與 `read()` **不得建立任何檔案**（鎖檔、history 目錄都延遲到第一次 `update`） |
 | N11 | felix 的 `~/sp2-state` 還不存在 | `felix ls -d ~/sp2-state` → `No such file` | P0.7 的真匯入目標在 P1.10 才有；P0 只做 `--dry` |
@@ -379,7 +379,7 @@ calib = rezero.reconcile(machine, store, calib, log)
 
 ### 7.10 常數與 sha 的使用者
 
-- `from host.cal.calib import TURN`：`host/cal/rezero.py:29`、`host/emu/rig.py:26`、`ident/boardhome.py:43`、`tests/test_g474c_app.py:22`；名字 `TURN` 保留在各自的命名空間（N8）。
+- `from host.cal.calib import TURN`：`host/cal/rezero.py:29`、`host/emu/rig.py:26`、`host/cal/boardhome.py:43`、`tests/test_g474c_app.py:22`；名字 `TURN` 保留在各自的命名空間（N8）。
 - `host/served/realrecord.py:138-141`、`host/legs/run.py:30-36`：`calibration_sha = calstore.sha`（名字保留，`engine.py:23,88`、`realrecord.py:131` 的呼叫端不用改）；移除變成多餘的 `hashlib`、`Path`、`calib` import（`host/served/realrecord.py:18,21,31`；`host/legs/run.py:13,15,19` 要先確認檔內其他地方沒用，否則 ruff F401 會擋）。
 
 ### 7.11 `tools/calimport.py`（新，stdlib only）
@@ -540,7 +540,7 @@ Q1 已查證（F9–F11），本步不用再等任何調查。
   | `tests/test_calsign.py::test_missing_stamp_warns` | 無 `geom` → 警告不拒絕 |
   | `tests/test_calsign.py::test_rezero_stamps_geom` | rezero／trim 寫入後 `geom` 存在且等於 `geom_of(rig)` |
   | `tests/test_calsign.py::test_geom_detects_crank_rest_deg` | `lower` 改變（`crank_rest_deg` 不同、`crank_len` 相同）也被抓到（`lower` 在 `geom` 內，F18） |
-- **驗收**：`grep -rn "^TURN *=" host ident vision tests` 恰一筆；oscar 過期 rig（68.8）對 felix 蓋章的檔（108.6）被拒——這是真實情境（F18）。`tests/test_rezero.py:11`、`tests/test_rezero_rest.py:12`、`ident/boardcal.py:158,234` 仍通過（N8）。
+- **驗收**：`grep -rn "^TURN *=" host ident vision tests` 恰一筆；oscar 過期 rig（68.8）對 felix 蓋章的檔（108.6）被拒——這是真實情境（F18）。`tests/test_rezero.py:11`、`tests/test_rezero_rest.py:12`、`host/cal/boardcal.py:158,234` 仍通過（N8）。
 - **commit**：`calib: single TURN/RATIO; geometry stamp (crank_len, pivot, lower) checked at the real-machine gate`。
 - **回退**：`git revert`。
 

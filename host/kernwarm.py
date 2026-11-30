@@ -52,7 +52,7 @@ def warm() -> None:
     from source.jitdir import kernels
 
     s = _stamp()
-    from control.estimator import KFSpec
+    from host.modectx import KF
     from control.load import Load
     from plant.plant import Plant  # numba and the plant only when warming
     p = Plant("golf")
@@ -60,7 +60,7 @@ def warm() -> None:
     p.step()  # plant/stepper.py steps, with the gate's update and the drives
     assert p.bank is not None  # the fast plant
     p.bank.step(p.t, np.zeros(p.n), np.zeros(p.n))  # the drives alone (a callback's resume)
-    ld = Load(KFSpec())  # the live Balance path's: the load test's tick, c2_at and fit (to the hinge scan, a load taken)
+    ld = Load(KF)  # the live Balance path's: the load test's tick, c2_at and fit (to the hinge scan, a load taken)
     for i in range(1200):
         ld.tick(i / 800, np.zeros(2))
         if i % 7 == 0:
@@ -97,7 +97,7 @@ def balance_for(ball: str, rig: dict, cam):
 
     from plant.ball import BALLS
     from control.balancer import Balancer, ControlSpec
-    from control.estimator import KFSpec
+    from host.modectx import KF
     from plant.plant import ASSETS
     from host.simtrial import lag
     from host.host import Host
@@ -109,7 +109,7 @@ def balance_for(ball: str, rig: dict, cam):
     cap = float(space["home"]["balance"]["balls"][ball]["cap"])
     control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap))
     pivot = np.array([0.0, 0.0, cam.plate_top + (1 + nominal.k) * nominal.radius * 1e3])  # control/balancer.py pivot
-    bal = Balance(Balancer(nominal.k, pivot, control), nominal.k, nominal.radius * 1e3, cam, KFSpec(), lag(ball), base=home)
+    bal = Balance(Balancer(nominal.k, pivot, control), nominal.k, nominal.radius * 1e3, cam, KF, lag(ball), base=home)
     host = Host(rig)
     host.mode, host.setpoint = bal, home.copy()
     return bal, host

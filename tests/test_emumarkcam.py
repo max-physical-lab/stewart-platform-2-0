@@ -10,7 +10,7 @@ import pytest
 
 from host.emu.markwire import MARK_ROW, pack_row
 from host.emumarkcam import EmuMarkCam
-from ident.marker import N_IDS
+from host.cal.marker import N_IDS
 
 
 def cam_on(rows: list[bytes], *, theta=0.5, now=10.0, close=True):

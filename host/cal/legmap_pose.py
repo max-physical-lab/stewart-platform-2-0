@@ -18,14 +18,14 @@ from scipy.optimize import linear_sum_assignment
 
 from . import camnoise
 
-SIGMA_RAD = camnoise.SIGMA_STILL_RAD  # the measured one still's crank sd (ident/camnoise.py): 0.16°
+SIGMA_RAD = camnoise.SIGMA_STILL_RAD  # the measured one still's crank sd (host/cal/camnoise.py): 0.16°
 MARGIN_SIGMA = 6.0  # the probe's crank changes are this many camera-crank sigmas apart at least
 MARGIN_MIN = 2.0  # cost units (sum of |dq| errors / sigma): below this the best and second-best matches are not separated
 BOUND_MM, BOUND_DEG = 4, 3  # the probe's offsets stay inside these (well inside the workspace: the IK closes)
 PROBE_OFFSETS = np.array([  # pose offsets (mm, deg) from home, tried in order: `search()`'s best and its mirror (x, roll... signs) on the
     # built geometry (the 108.6 mm crank, home z 32.5): a minimum pairwise crank gap of 10.27 σ (1.64° at the measured 0.16°; 6 σ required),
     # both inside the motion space. The previous pair ([0, ∓4, -2, ±3, 0, 0], 12.7 σ on the 2026-10 geometry) gives 0.88 σ now: mirror-
-    # symmetric legs move alike. A geometry change re-runs the search: `python -m ident.legmap_pose`.
+    # symmetric legs move alike. A geometry change re-runs the search: `python -m host.cal.legmap_pose`.
     [4.0, 4.0, 4.0, -3.0, 1.0, 1.0],
     [-4.0, 4.0, 4.0, -3.0, -1.0, -1.0],
 ])
@@ -50,7 +50,7 @@ def probe_pose(ik, home, sigma_rad: float) -> np.ndarray:
         if gaps.min() > MARGIN_SIGMA * sigma_rad:
             return home + off
     raise ValueError(f"no probe pose separates the six crank changes by {MARGIN_SIGMA:g} sigma ({sigma_rad:.2e} rad): "
-                     "the geometry moved; `python -m ident.legmap_pose` searches the offsets again")
+                     "the geometry moved; `python -m host.cal.legmap_pose` searches the offsets again")
 
 
 def search(ik, home, sigma_rad: float = SIGMA_RAD, top: int = 8) -> list[tuple[float, list[float]]]:
@@ -92,7 +92,7 @@ if __name__ == "__main__":
 
     from kin.crank import CrankIK
     from host import paths
-    from ident.calibrate import HOME
+    from host.cal.calibrate import HOME
 
     for gap, off in search(CrankIK(json.loads(paths.rig_json().read_text())), HOME):
         print(f"{gap:6.2f} σ  {off}")

@@ -13,7 +13,7 @@ import numpy as np
 
 from host.applied import Applied
 from host.cal.calfile import Outcome
-from .calibrate import Cal
+from host.cal.calibrate import Cal
 from .ctx import Ctx
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 

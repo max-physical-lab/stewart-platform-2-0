@@ -2,7 +2,7 @@
 raw pixel to the pixel the rig's distortion-free pinhole (plant/camera.Camera) would have shown.
 
 The listing says "102° distortion-free"; a 102° lens is not, and the model has no distortion term (docs/bringup.md open item 9).
-So the board pipeline (ident/boardfit.py, ident/boardhome.py) works in the model's ideal pixels: a detected pixel is undistorted
+So the board pipeline (host/cal/boardfit.py, host/cal/boardhome.py) works in the model's ideal pixels: a detected pixel is undistorted
 with the measured K and dist to a direction, and that direction re-projected with the model's own f and center (`to_model`).
 
 **Through the cover.** Calibrate with the camera in place, looking through `frame/cover` (2 mm, 3.5 mm above the lens): the
@@ -59,7 +59,7 @@ def calibrate(target: Target, frames, through_cover: bool = True, rational: bool
     `rational`: the 8-coefficient model (wide lenses whose edge 5 coefficients leave over ~0.5 px).
     `K0`: hold the focal length and principal point at this K, fit the distortion only: for views that are all nearly face-on
     at one distance (the board on the plate), where f trades with the distance and the center with the camera's turn. Those
-    trades are what ident/boardcal.py's self-calibration fits anyway (the camera's pose, the board's scale)."""
+    trades are what host/cal/boardcal.py's self-calibration fits anyway (the camera's pose, the board's scale)."""
     board, det = target.board(), detector(target)
     corners3 = np.asarray(board.getChessboardCorners(), np.float32)
     obj, img, size = [], [], None

@@ -1,10 +1,10 @@
-"""The skip rule (ident/skiprule.py, 06 P3.7a): a single still never applies; a non-whole-tooth error is flagged, never applied; a leg that moved
+"""The skip rule (host/cal/skiprule.py, 06 P3.7a): a single still never applies; a non-whole-tooth error is flagged, never applied; a leg that moved
 between two agreeing stills is refused; an untrusted still is not judged. Pure."""
 
 import numpy as np
 import pytest
 
-from ident import skiprule as R
+from host.cal import skiprule as R
 
 
 def j(e_deg, rms=0.5, q=(0.0,) * 6, mono=0.0):

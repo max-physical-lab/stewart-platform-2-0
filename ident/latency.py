@@ -1,11 +1,11 @@
 """The camera's latency (exposure → the host has the frame): the delay that lines the markers' pixels up with the
 plate the encoders report.
 
-A plate moved by a multisine (`excite`) shows markers (ident/marker.py) whose pixels are a known function of its pose:
+A plate moved by a multisine (`excite`) shows markers (host/cal/marker.py) whose pixels are a known function of its pose:
 the encoders' cranks at the frame's exposure → FK → the camera model. The frame arrives τ late, so the observed
 pixels at arrival time s match the prediction at s − τ. `estimate` scans τ, with an offset per marker and axis taken
 out (the encoder zero error and the camera's mounting tilt only shift the pixels); the minimum is refined by a
-parabola through its neighbours. Needs only a Run (ident/log.py) and the rig: the same on the real machine.
+parabola through its neighbours. Needs only a Run (host/tapes/runlog.py) and the rig: the same on the real machine.
 τ is on the reads' clock: the G474 stamps a read when its reply is in, after the drive sampled it (0.3–0.5 ms in the
 emulated machine), so τ comes out that much under the camera's own: the delay the host lines frames up by.
 """
@@ -19,7 +19,7 @@ import numpy as np
 from kin.crank import CrankIK, pose_rotation
 from core.profile import smoothstep
 
-from .calibrate import HOME
+from host.cal.calibrate import HOME
 
 GRID = 2e-3  # s: the scan's step, then parabolic
 FINE = 1 / 400  # s: the encoder track's grid

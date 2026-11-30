@@ -1,6 +1,6 @@
 """The plate's printed markers as the camera sees them: what the detector must not take for the ball.
 
-The layout is **[open]** (the user prints it, docs/bringup.md §1.1/§2: five dots at least, ident/marker.py's MARKS);
+The layout is **[open]** (the user prints it, docs/bringup.md §1.1/§2: five dots at least, host/cal/marker.py's MARKS);
 this is the synthetic scene's: a 40 mm grid of 3 mm-radius dots on the plate's top surface. The ink is opaque and lies
 between the lens and a ball above the plate, so a dot can cut the ball's disc and its limb. `decoys` is what
 `Detector.detect(decoys=…)` takes: where each dot shows now and how big, for the plate where the host believes it is.
@@ -12,7 +12,7 @@ import numpy as np
 
 from plant.camera import Camera
 
-MARK_STEP = 40.0  # mm between the printed markers (a grid; ident/marker.py's five are a subset)
+MARK_STEP = 40.0  # mm between the printed markers (a grid; host/cal/marker.py's five are a subset)
 MARK_R = 3.0  # mm: marker radius
 MARK_EDGE = 128.0  # mm: the grid stops here (the plate is 140)
 

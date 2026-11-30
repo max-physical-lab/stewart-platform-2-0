@@ -4,15 +4,15 @@ The motor's encoder sits before the belts (two GT2 stages 20T -> 80T, docs/mecha
 crank against the motor by a whole tooth: 1.125° of crank on stage 1 (a tooth of the 80T intermediate pulley, through 1:4),
 4.5° on stage 2 (the 80T crank pulley); a crank slipping on its shaft by any amount. The encoders cannot see it; the camera can.
 
-**The baseline** (once, from camd's recordings: ident/boardrun.py) fixes everything but the cranks: the camera's pose (6), the
+**The baseline** (once, from camd's recordings: host/cal/boardrun.py) fixes everything but the cranks: the camera's pose (6), the
 board's placement (4) and each leg's effective rod length (6), with the cranks' zeros held at the legs' calibration. A length,
 not a zero, takes up the geometry's error: on felix's two recordings (2026-11-28, 38 stills) zeros alone left 0.78 px, lengths
 0.65 px (both together cannot be told apart near pose 0), and it is what a still is then judged against. After that a single
 still gives six numbers (the plate's pose) for six unknowns (each crank's error), so one frame checks every leg: on those
-recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin (ident/skiprule.py: the verdicts, and the monitor that checks landings:
+recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin (host/cal/skiprule.py: the verdicts, and the monitor that checks landings:
 host/cal/skipmonitor.py, in the served machine).
 
-    uv run python -m ident.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics.json, runs/
+    uv run python -m host.cal.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics.json, runs/
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from plant.plant import ASSETS
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, nominal, placed
 
-from . import boardcal as BC
+from host.cal import boardcal as BC
 from .boardfit import lens, pnp_pose
 from .extrinsics import moved
 from .marker import pixels
@@ -72,7 +72,7 @@ class Model:
     @classmethod
     def from_store(cls, doc: dict, rig: dict) -> Model:
         """The machine as the calibration store has it (board.model, and the lens of the same store): not a file's copy of it."""
-        from . import boardstore as BS
+        from host.cal import boardstore as BS
 
         m = doc.get("board", {}).get("model")
         if not isinstance(m, dict):
@@ -151,7 +151,7 @@ def main() -> None:
 
         from host.cal.calstore import CalStore, Conflict  # the store is the host's one writer
 
-        from . import boardstore as BS
+        from host.cal import boardstore as BS
 
         store = CalStore(a.calib)
         doc = store.read()

@@ -1,6 +1,6 @@
 """Still frames of the board, pure numpy (06 P3.7a): what the calibration fit and the skip monitor both read a still from.
 
-Moved here from ident/boardcal.py so that the skip monitor (host/cal/skipmonitor.py) can take a still without importing plant.camera, and with
+Moved here from host/cal/boardcal.py so that the skip monitor (host/cal/skipmonitor.py) can take a still without importing plant.camera, and with
 it mujoco. A still is a run of camd frames where the cranks and the board hold still; `stills()` finds them, `rows_q()` gives each frame its
 crank angle (q, rad) from legsd's theta or the hub's q.
 """

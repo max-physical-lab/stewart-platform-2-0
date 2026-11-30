@@ -1,5 +1,5 @@
 """The tape's channels (`sp2.tape/1`, docs/unify-plan/07 P4.3b/P4.3d): what each tick line's fields are (in the header's `channels`), and
-`write_run`, the batch writer of a script recording (ident/log.py Run.from_tape reads it back)."""
+`write_run`, the batch writer of a script recording (host/tapes/runlog.py Run.from_tape reads it back)."""
 
 from __future__ import annotations
 

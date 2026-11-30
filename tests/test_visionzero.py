@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.camera import visionzero
-from ident.skiprule import LIMIT
+from host.cal.skiprule import LIMIT
 
 
 def _row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True):

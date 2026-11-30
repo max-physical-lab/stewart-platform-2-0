@@ -1,10 +1,10 @@
 """Sim-vs-real validation (docs/bringup.md §6): the same host scripts on both machines, the same metrics from the
 logs, compared.
 
-`script_metrics` reads one Run (ident/log.py) of a host script (host/scripts.py: the stream about home) with the
-marker camera on (ident/marker.py): per leg the crank tracking error against the targets sent (after the drives' own
+`script_metrics` reads one Run (host/tapes/runlog.py) of a host script (host/scripts.py: the stream about home) with the
+marker camera on (host/cal/marker.py): per leg the crank tracking error against the targets sent (after the drives' own
 delay: the fitted td, so what is left is the response, not the delay), the encoders' peak speed, and the plate's
-pose against the setpoint from the markers (ident/marker.py `pose_from_pixels`: the camera's frame, where the ball
+pose against the setpoint from the markers (host/cal/marker.py `pose_from_pixels`: the camera's frame, where the ball
 is). `balance_metrics` is evals/scenarios.py `metrics` of a Balance trial's log (the real machine's: the host's own
 estimate stands for the truth, as `pos`). `compare` lines two metric dicts up with the tolerance each has."""
 
@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from .calibrate import HOME
-from .marker import pose_from_pixels
+from host.cal.calibrate import HOME
+from host.cal.marker import pose_from_pixels
 from host.excite import square
 from core.profile import smoothstep
 

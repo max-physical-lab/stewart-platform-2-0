@@ -11,7 +11,7 @@ def homing(live, page, msg: dict) -> dict:
     written from it (calmarks.homing_doc). `page` and `msg` are the recorder's; the capture is the same for any page."""
     from host.cal import calmarks
     from host.cal.calrecord import _need_camera, _session, _write  # the recorders' own helpers
-    from ident.log import Recorder  # the tap the other recordings use (ident/log.py)
+    from host.tapes.runlog import Recorder  # the tap the other recordings use (host/tapes/runlog.py)
 
     s = _session(live)
     if s.status().state != "off":

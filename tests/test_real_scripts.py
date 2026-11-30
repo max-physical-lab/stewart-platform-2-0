@@ -11,8 +11,8 @@ from hwc import run as hwcrun
 from host import client as hc
 from host.served import realrecord, realscripts
 from host import robotjson
-from ident.calibrate import HOME
-from ident.log import Run
+from host.cal.calibrate import HOME
+from host.tapes.runlog import RunLog
 from host.host import Follow, Hold
 from ident.sim import World, stream
 
@@ -117,7 +117,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 assert [e["name"] for e in json.loads((tmp_path / "runs" / "index.json").read_text())] == ["e1"]
                 tp = tmp_path / "tapes" / "e1.tape.jsonl.gz"  # the record: the tape, the document is derived from it
                 assert tp.exists() and doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
-                assert len(Run.from_tape(tp).tick_t) > 100  # the tape reads back as the run it was written from
+                assert len(RunLog.from_tape(tp).tick_t) > 100  # the tape reads back as the run it was written from
                 m = doc["meta"]  # the provenance and the loop the run was made on (realrecord.py make, Recording.attach/detach)
                 assert {"git", "fw", "cfg", "calibration_sha", "rate", "loop"} <= set(m)
                 assert m["fw"] is not None and m["cfg"] is not None and m["rate"] > 0

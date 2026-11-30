@@ -42,7 +42,7 @@ RECORDABLE: dict[str, Step] = {
     "homing": Step("a", ("homing.json",), "homing", camera=True),  # the landing state: a tap of the host, nothing moves
     "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo"),  # tap.npz is a person's hammer tap, not a recording
     "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), "latency", camera=True),
-    "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True),  # the platform rig: one pose move (ident/legmap_pose.py)
+    "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True),  # the platform rig: one pose move (host/cal/legmap_pose.py)
     "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), "camera", camera=True),
     "level": Step("d", ("hold_level_<k>.npz",), "level", camera=True),  # a balance trial with the ball placed by hand (realmodes.start)
     "level-final": Step("d", ("hold_final_<k>.npz",), "level", camera=True),
@@ -185,14 +185,14 @@ def _tape(name: str) -> Path:
 
 
 def collect(name: str, dest: Path) -> Path:
-    """A finished recording's tape as the Run file (ident/log.py Run.save) the analyser loads. ValueError: not recorded (or not finished)."""
-    from ident.log import Run
+    """A finished recording's tape as the Run file (host/tapes/runlog.py RunLog.save) the analyser loads. ValueError: not recorded (or not finished)."""
+    from host.tapes.runlog import RunLog
 
     t = _tape(name)
     if not t.exists():
         raise ValueError(f"collect {name}: no recording of that name ({t})")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    Run.from_tape(str(t)).save(dest)
+    RunLog.from_tape(str(t)).save(dest)
     return dest
 
 
@@ -201,7 +201,7 @@ def level(live, page, msg: dict) -> dict:
     (tag: level | final). The ball is put at the centre and released by hand when the trial starts; the hold's file is written when it
     ends (host/served/realdrive.py hold -> host/tapes/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
     from host.served import realmodes
-    from ident.level import START, WINDOW  # numpy only (ident/calibrate.py's HOLD_S is START + WINDOW)
+    from host.cal.levelhold import START, WINDOW  # numpy only (host/cal/calibrate.py's HOLD_S is START + WINDOW)
 
     k = int(msg.get("k", 0))
     if k != 0:
@@ -230,7 +230,7 @@ def camera(live, page, msg: dict) -> dict:
     import numpy as np
 
     from host.cal import calmarks
-    from ident.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)
+    from host.cal.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)
 
     part = msg.get("part", "holds")
     if part not in ("holds", "still"):
@@ -268,7 +268,7 @@ def latency(live, page, msg: dict) -> dict:
 
 
 def legmap(live, page, msg: dict) -> dict:
-    """The platform rig's leg mapping (ident/legmap_pose.py): the plate at home, then the pinned probe pose, each dwelt on and seen by the
+    """The platform rig's leg mapping (host/cal/legmap_pose.py): the plate at home, then the pinned probe pose, each dwelt on and seen by the
     camera, as the pose-hold recording `legmap_probe`. With `collect`, its tape is written as legmap_probe.npz (ident/step_homing.py)."""
     import numpy as np
 
@@ -276,8 +276,8 @@ def legmap(live, page, msg: dict) -> dict:
     from host.cal import calmarks
     from host.served import realcmd
     from host.served.realtwin import rig_of  # the served rig (the real hub's own read of rig.json)
-    from ident import legmap_pose
-    from ident.calibrate import HOME
+    from host.cal import legmap_pose
+    from host.cal.calibrate import HOME
 
     name = "legmap_probe"
     if msg.get("collect") is True:

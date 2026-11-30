@@ -1,4 +1,4 @@
-"""ident/boardcal.py on a synthetic camd recording: a plate turned by hand through 20 still poses about pose 0 (drives off),
+"""host/cal/boardcal.py on a synthetic camd recording: a plate turned by hand through 20 still poses about pose 0 (drives off),
 the legs' encoders wrong by whole turns and fractions, the camera off its CAD place, the board on its backing. The stills are
 found in the frame stream, and the cranks' zero, the camera and the board come back with nothing trusted."""
 
@@ -10,12 +10,12 @@ import pytest
 
 from plant.camera import Camera
 from kin.crank import CrankIK
-from ident import boardcal as BC
-from ident import boardhome as BH
-from ident.boardfit import lens
-from ident.extrinsics import moved
+from host.cal import boardcal as BC
+from host.cal import boardhome as BH
+from host.cal.boardfit import lens
+from host.cal.extrinsics import moved
 from host.rig.rigmap import to_crank, to_target
-from ident.marker import pixels
+from host.cal.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
 from vision.target import Target, nominal, placed
@@ -115,7 +115,7 @@ def test_retime_takes_theta_from_the_ticks_inside_a_run(tmp_path):
 
 
 def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
-    from ident import boardrun as BR
+    from host.cal import boardrun as BR
 
     P = BR.design(0.5)
     th = BR.thetas(CrankIK(rig_json), P)
@@ -127,7 +127,7 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
 
 def _store_with_lens(tmp_path, intr):
     from host.cal.calstore import CalStore
-    from ident import boardstore as BS
+    from host.cal import boardstore as BS
 
     calib = tmp_path / "calibration.json"
     CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}),

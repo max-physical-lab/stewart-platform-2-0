@@ -1,7 +1,7 @@
 """The skip monitor's judge, in a child process of its own (06 P3.7a): one still's crank errors against the board model the calibration
-store holds (ident/skipwatch.py Model, the same model the baseline fit wrote).
+store holds (host/cal/skipwatch.py Model, the same model the baseline fit wrote).
 
-Only this child imports ident.skipwatch (mujoco, numba); the server takes numbers back through host/worker.py, never the model. The model is
+Only this child imports host.cal.skipwatch (mujoco, numba); the server takes numbers back through host/worker.py, never the model. The model is
 built once per store content (its board.model's hash), so a still costs one crank-error solve, not a rebuild.
 
     w = Worker("host.camera.visionwork:VisionWork", rig, qos=BACKGROUND)
@@ -19,10 +19,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from host.cal.calstore import CalStore
-from ident.skiprule import LIMIT, TRUST_PX
+from host.cal.skiprule import LIMIT, TRUST_PX
 
 if TYPE_CHECKING:
-    from ident.skipwatch import Model  # (mujoco and numba: imported here, in the child, only)
+    from host.cal.skipwatch import Model  # (mujoco and numba: imported here, in the child, only)
 
 
 class VisionWork:
@@ -32,7 +32,7 @@ class VisionWork:
         self._model: Model | None = None
 
     def _model_of(self, store_path: str) -> Model:
-        from ident.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only
+        from host.cal.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only
 
         doc = CalStore(Path(store_path)).read()
         m = doc.get("board", {}).get("model")

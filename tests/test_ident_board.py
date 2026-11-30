@@ -1,4 +1,4 @@
-"""ident/boardfit.py, ident/boardhome.py on pixels through the rig's refracting camera model: a hidden camera offset, board
+"""host/cal/boardfit.py, host/cal/boardhome.py on pixels through the rig's refracting camera model: a hidden camera offset, board
 placement and print scale fitted from the reference poses; then one frame of a sagged platform whose cranks read wrong by whole
 turns, a belt slip and a fold, re-homed through the seats' shadow and a remount on the backing's hole and slot (±0.05 mm). Pixel geometry only (no plant, no images: tests/test_vision_board.py has those)."""
 
@@ -9,11 +9,11 @@ import pytest
 
 from plant.camera import Camera
 from kin.crank import CrankIK
-from ident import boardfit as BF
-from ident import boardhome as BH
-from ident.calibrate import CAM_POSES
-from ident.extrinsics import moved
-from ident.marker import pixels
+from host.cal import boardfit as BF
+from host.cal import boardhome as BH
+from host.cal.calibrate import CAM_POSES
+from host.cal.extrinsics import moved
+from host.cal.marker import pixels
 from vision.backing import hidden
 from vision.target import Target, nominal, placed
 

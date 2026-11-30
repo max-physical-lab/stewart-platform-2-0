@@ -41,9 +41,9 @@ def recovered(cal: CalFile, truth) -> dict:
     """How close each recovered number is to the hidden truth."""
     from plant.camera import Camera
 
-    from . import calibrate as C
-    from . import extrinsics as X
-    from .homing import Homing
+    from host.cal import calibrate as C
+    from host.cal import extrinsics as X
+    from host.cal.homing import Homing
     from .step_can import cold
     rig = json.loads(Path("web/assets/rig.json").read_text())
     from kin.crank import CrankIK
@@ -75,7 +75,7 @@ def _arm(truth_json, cal_path):
 
 def balance_job(a) -> dict:
     from . import suite
-    from .calibrate import HOME
+    from host.cal.calibrate import HOME
     from .sessions import balance_run
     from .sim import World, balance_at
     arm, tj, cp, seed = a

@@ -78,9 +78,9 @@ def legs_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> di
 
 
 def script_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> dict:
-    """A script recording's document: realrecord.document of the tape's Run, with the meta its recording made (host/served/realrecord.py make)."""
+    """A script recording's document: realrecord.document of the tape's RunLog, with the meta its recording made (host/served/realrecord.py make)."""
     from host.served import realrecord
-    from ident.log import Run
+    from host.tapes.runlog import RunLog
 
     h = rec.header
     keys = ("script", "params", "machine", "fw", "cfg", "git", "calibration_sha")
@@ -88,7 +88,7 @@ def script_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> 
             "tape": _tape_meta(rec, path)}
     if rec.end and rec.end.get("loop") is not None:
         meta["loop"] = rec.end["loop"]
-    return realrecord.document(rig, Run.from_tape(path), (rec.end or {}).get("trim"), name, label, meta)
+    return realrecord.document(rig, RunLog.from_tape(path), (rec.end or {}).get("trim"), name, label, meta)
 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:

@@ -21,7 +21,7 @@
 | 1.1 | 指令表 | 唯一：`host/verbtable.py:26` `VERBS`（M＝T，檢查於 `host/verbs.py:83–89`） | host.server 指令表 | 即是 | P1.2（已列） | 見 §13-A |
 | 1.2 | legsd 動詞分派 | M：`host/legs/ops.py:41` `api()`、`:151` `command()`（`:155–172` 第二張 if 鏈）；T：已無 `legs/ops.py`，搬到 `host/crankrig/verbs.py` | 機器 real（應消失） | `host/verbtable.py` | P1.8、P1.14b（已列） | 「8740 只剩退役註記」(§13-A) |
 | 1.3 | legsd HTTP 路由 | M：`host/legs/daemon.py:141`（`/api/status`）、`:143`（`/`）、`:154`（`POST /api/<verb>`）；`deploy/endpoints.json:14` 仍登記 `legsd:8740` | 介面（不應存在） | host.server 的 HTTP 路由（12 §4，00-R6） | P1.8、00-R19（已列） | `rg 8740` 只剩退役註記 |
-| 1.4 | ctl 檔協定（`lg <verb>` → `$CTL/cmd`、`status.txt`） | M：`host/legs/daemon.py:8`（說明）、`:35` `CTL_FILES`、`:40` `__init__`；`ident/boardcal.py:15, :192–194` 直接產生 `lg zero i v` 文字 | 介面（不應存在） | host.client（一條 ws 協定） | P1.8、P1.14c（已列；`lg zero` 刪除） | `tests/test_frozen_consumers.py:18–22` 已守 `:8740`、`ctl/status.txt`；擴充到 `cmd.tmp` |
+| 1.4 | ctl 檔協定（`lg <verb>` → `$CTL/cmd`、`status.txt`） | M：`host/legs/daemon.py:8`（說明）、`:35` `CTL_FILES`、`:40` `__init__`；`host/cal/boardcal.py:15, :192–194` 直接產生 `lg zero i v` 文字 | 介面（不應存在） | host.client（一條 ws 協定） | P1.8、P1.14c（已列；`lg zero` 刪除） | `tests/test_frozen_consumers.py:18–22` 已守 `:8740`、`ctl/status.txt`；擴充到 `cmd.tmp` |
 | 1.5 | bench 控制台動詞 | `bench/jog.py:4`（自有 http :8745）、`bench/jog_http.py:15` `ROUTES`、`:66–68` `/api/state`、`/api/runs`；兩者都直接開序列埠（`bench/jog.py:280–294`） | 圖外（bench）→ 無列 | 併入 host.client 或退役 | **新增 P1.14f** | 同 §13-A；bench 路由由 AST 掃描只允許 `host/server.py`、`host/client/` |
 | 1.6 | 動詞種類（kind）常數 | `host/kinds.py:53` `ALL = {**KINDS, **GESTURES}`；`host/verbs.py:17` 的 `ALL, MACHINE` 是另一個 `ALL`（同名不同義） | host.server | `verbs.py` 的 `ALL` 改名（00-R23 已列） | 00-R23 | 名稱守衛 §11 |
 | 1.7 | 命令列 argparse | 唯一：`host/client/cli.py`（00-R5）；`bench/*` 各自 argparse（`bench/jog.py`、`bench/fwlog.py`…） | 介面 | `host/client/cli.py` | P1.3、00-R5 | bench 併入 §1.5 |
@@ -53,7 +53,7 @@
 | 3.4 | 歸零的重新寫入 | M：`host/cal/rezero.py:94`（`_calib.save(new, path)`）；T：`host/cal/rezero.py:56,127,188,249,259`（`replace(...)` 記憶體內，寫入經 store） | 校正管理 | `host/cal/rezero.py`（唯一的 rezero 入口，00-R2） | P0.3、P1.14c | §13-C |
 | 3.5 | 超過半圈的歸零暫存 | M：`host/legs/ops.py:101–102` 寫 `zero-unbounded.json`（第二個狀態檔） | 校正管理 | 併入 calstore 的 `zero` 欄位或 journal | P0.3 | §13-C（寫入 allowlist 含此檔） |
 | 3.6 | bring-up 的校正檔寫入（另一個 `CalFile.save`） | M：`ident/calfile.py:118`（`save`，tmp＋`os.replace`，`:146` 呼叫）；T：`ident/calfile.py:16–17` 已宣告「CalFile has no save of its own」 | 校正管理（bring-up） | `host/cal/calstore.py` | P0.2（已列） | §13-C |
-| 3.7 | camd 的校正輸入 | `vision/camd.py` 不寫校正（只寫 `info.json` `:123` 與幀 `:105–109`）；校正來源是 `ident/boardcal.py:192–194`（`lg zero` 文字）與 `ident/skipwatch.py:14`（歸零） | camd → 校正管理 | camd 只送 `calrun.zero.apply{source:"camera"}` | P1.14c、P3.4（已列） | §13-C（camd 不寫） |
+| 3.7 | camd 的校正輸入 | `vision/camd.py` 不寫校正（只寫 `info.json` `:123` 與幀 `:105–109`）；校正來源是 `host/cal/boardcal.py:192–194`（`lg zero` 文字）與 `host/cal/skipwatch.py:14`（歸零） | camd → 校正管理 | camd 只送 `calrun.zero.apply{source:"camera"}` | P1.14c、P3.4（已列） | §13-C（camd 不寫） |
 | 3.8 | 校正檔路徑 | `host/cal/calib.py:40`（M）／`:43`（T）`PATH`；`host/paths.py:28–29` `calibration_path()`；`ident/bringup.py:34–41`（`design/out/calibration.json` 與 `SIM_DIR` 自算）；`ident/apply.py:3` 的字面路徑 | 校正管理 | `host/paths.py:28` | P4.1（已列） | §13-C（字面路徑 allowlist） |
 | 3.9 | 校正的「one place」讀取 | M：`ident/apply.py:47` `class Applied`；T：`host/applied.py`（同一類，搬移） | 校正管理 | T 的 `host/applied.py` | P3.9 | 單一類別名稱守衛 |
 
@@ -88,7 +88,7 @@
 | 6.2 | legsd 錄製 `{"kind": …}` 列 | M：`host/legs/record.py:81`、`:104`；T：`host/legs/record.py` 只剩 3 行（已退化） | 機器 real（應消失） | `host/tapes/tape.py` | P1.7、P4.3 | §13-F |
 | 6.3 | 回放格式 `hwc.run/1` | M：`host/record.py:7,90,101`（`hwc.run/1`）、`host/served/realrecord.py:1,85,124`；T：同檔，`realrecord.py:7` 說「tape 是來源、write_run」 | 介面（replay 頁） | 由 `host/tapes/tape.py` 匯出（`tape_export.py`），不另寫 | P4.3；**決定 D2** | §13-F |
 | 6.4 | 影子的 wire 紀錄 | `host/shadow/wiretap.py`（M／T，名稱不得撞 `tape`，P2.2） | 影子 | 取 tape 的讀取器（P4.3） | P2.2（已列） | §13-F（命名） |
-| 6.5 | Run 模型 | `ident/log.py` 的 `Run`（`Run.from_tape`，`realrecord.py:7` 引用） | bring-up | 讀 tape 的唯一類別 | P4.3、00-R13 | §13-F |
+| 6.5 | Run 模型 | `host/tapes/runlog.py` 的 `Run`（`Run.from_tape`，`realrecord.py:7` 引用） | bring-up | 讀 tape 的唯一類別 | P4.3、00-R13 | §13-F |
 
 ## 7. DT／HZ／HOME／RATE／TICK 常數
 

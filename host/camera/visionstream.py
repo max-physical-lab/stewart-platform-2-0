@@ -8,7 +8,7 @@ with the crank angles at ITS exposure, judged, and kept as one row carrying its 
                                        τ not measured: τ_sd is the estimator's range (visiondelay HI, a bound): a row at rest is trusted
     trusted = rms_px ≤ TRUST_PX and σ_row ≤ ROW_SIGMA_DEG
 
-ROW_SIGMA_DEG (0.15°: the camera's own still noise, ident/camnoise.py) is the speed limit of a streamed row: at 30 °/s it holds with
+ROW_SIGMA_DEG (0.15°: the camera's own still noise, host/cal/camnoise.py) is the speed limit of a streamed row: at 30 °/s it holds with
 δt ≤ 5 ms. The judge runs in its child, one call after another, so rows come out in detection order; each is emitted through `on_row`.
 Camera frames come from camd over HTTP (host/camera/camdfeed.py); crank angles from the machine's stamped reads (host/link/readhist.py ReadFeed,
 polled faster than the reads come).
@@ -28,8 +28,8 @@ from host.camera import camdfeed
 from host.camera import visiondelay as VD
 from host.link.readhist import ReadFeed, ReadHistory
 from host.worker import Worker
-from ident.skiprule import TRUST_PX
-from ident.stills import MIN_IDS
+from host.cal.skiprule import TRUST_PX
+from host.cal.stills import MIN_IDS
 
 ROW_SIGMA_DEG = 0.15  # deg: a streamed row's uncertainty limit (the camera's still noise; see the module doc)
 POLL_WAIT = 0.02  # s: a camd call waits this long for the next detection (the crank is read between calls)
@@ -100,7 +100,7 @@ class VisionStream:
         if len(self._pending) >= PENDING:
             self._pending.popleft()
             self.counts["dropped"] += 1
-        if len(d["ids"]) < MIN_IDS:  # (a still's minimum, ident/stills.py: fewer do not fix the plate's pose; OpenCV asserts below 4)
+        if len(d["ids"]) < MIN_IDS:  # (a still's minimum, host/cal/stills.py: fewer do not fix the plate's pose; OpenCV asserts below 4)
             self.counts["few"] += 1
             self._pending.append(({**meta, "why": f"{len(d['ids'])} corners seen: ≥ {MIN_IDS} are needed (is the board lit, in view?)"}, None))
             return

@@ -8,8 +8,8 @@ from host.cal import caljobs
 
 def test_each_step_runs_its_module_under_lane_sh():
     argv = caljobs.fit_argv("selfcal", ["/d/a"])
-    assert argv[:2] == ["sh", "tools/lane.sh"] and "ident.boardcal" in argv and argv[-2:] == ["selfcal", "/d/a"]
-    assert "ident.skipwatch" in caljobs.fit_argv("baseline", ["/d/b"])
+    assert argv[:2] == ["sh", "tools/lane.sh"] and "host.cal.boardcal" in argv and argv[-2:] == ["selfcal", "/d/a"]
+    assert "host.cal.skipwatch" in caljobs.fit_argv("baseline", ["/d/b"])
     assert caljobs.fit_argv("lens", ["/d/c", "/d/d"])[-3:] == ["lens", "/d/c", "/d/d"]
 
 

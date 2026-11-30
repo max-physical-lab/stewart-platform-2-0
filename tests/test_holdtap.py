@@ -9,7 +9,7 @@ import pytest
 from host.cal import calrecord
 from host.tapes import holdtap
 from host import paths
-from ident.level import START, WINDOW
+from host.cal.levelhold import START, WINDOW
 
 
 class Host:

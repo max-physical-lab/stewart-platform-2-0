@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from ident import boardrun
+from host.cal import boardrun
 from tests.test_legs_retired import LEGSD_PORT
 
 

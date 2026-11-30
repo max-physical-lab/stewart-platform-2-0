@@ -11,8 +11,9 @@ import pytest
 
 from kin.crank import CrankIK
 from plant.sensor import CameraSpec
-from ident import calibrate as C
-from ident import latency, level, sim
+from host.cal import calibrate as C
+from ident import latency, sim
+from host.cal import levelhold as level
 
 WORKERS = max(1, min(int(os.environ.get("SP2_WORKERS", 2)), 7))
 ZERO_SD = 0.02  # rad per crank (1.1°): a tilt of ~0.5–1° at home and mm-level offsets, the Monte Carlo's scale

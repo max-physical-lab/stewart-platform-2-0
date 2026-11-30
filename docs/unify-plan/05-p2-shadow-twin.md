@@ -91,10 +91,10 @@ P2.1、P2.2、P2.3、P2.4a、P2.4b **只依賴 HEAD**，可立刻開工。
 | `sent_log` 屬性與 append | `host/served/realrun.py:41,100-101` |
 | `late[]` 環形緩衝 `KEEP=8192`（`:27,38,76`）；`jitter()` 取最後 KEEP 個 | `host/served/realrun.py:125-132` |
 | tick thread 啟動時 `sys.setswitchinterval(5e-4)`——讀取執行緒要在 0.5 ms 內拿到 GIL | `host/served/realrun.py:46` |
-| `Recorder.tick_` 存的 `(t, q, setpoint, status.t, theta, status.q)` 與 `host.tick` 回傳的 q 相同 | `ident/log.py:134-136`；`Run.sent` 欄位 `:54` |
+| `Recorder.tick_` 存的 `(t, q, setpoint, status.t, theta, status.q)` 與 `host.tick` 回傳的 q 相同 | `host/tapes/runlog.py:134-136`；`Run.sent` 欄位 `:54` |
 | `Recording.sent` 與 `runner.sent_log` 綁定；`document(..., sent=)` 與 `sent_mismatch` 分支 | `host/served/realrecord.py:55,67,77,84-111,123-135,154` |
 | `certify.Walks.save_run(..., sent)` 轉手 | `host/safety/certify.py:123-125` |
-| `Run.read_t = stamp − theta`（讀取時刻的唯一定義） | `ident/log.py:66-69` |
+| `Run.read_t = stamp − theta`（讀取時刻的唯一定義） | `host/tapes/runlog.py:66-69` |
 
 ### 5.3 Session／frame／hello
 
@@ -229,7 +229,7 @@ felix，hub 行程（host.server --machine emu|real:<dev>）                子�
 
 對每個 STATUS 事件、每條「stamp 有變動且 qok 該位為真」的腿：
 
-1. `τ = stamp_i − θ`（`ident/log.py:66-69` 的定義；θ 由 parent 在 feed 時給）。
+1. `τ = stamp_i − θ`（`host/tapes/runlog.py:66-69` 的定義；θ 由 parent 在 feed 時給）。
 2. `q_shadow_enc(τ) = crank_truth_i(τ) − zero_i`：`crank_truth` 是 `runner.on_tick` 鉤子記的 800 Hz 曲柄真值環形緩衝（無讀取相位雜訊），線性內插。
 3. 殘差 `= q_real_i − q_shadow_enc(τ)`（真機 − 影子，rad）。
 4. 平板姿態殘差：`Host(rig).fk(q_real + cal)` 對 `fk(crank_truth(τ))`，取 mm／°。
@@ -340,7 +340,7 @@ P2.8（受 U-P2-1 決定，大綱）
 
 ### P2.2 Wire tap，並刪除 `sent_log` 重複
 
-**為什麼**：影子要吃「實際跨過線的位元組」。同時刪掉與 `Recorder` 重複的 `sent_log`（設計稿 F2；`Recorder` 已存同一份，`ident/log.py:134-136`）。
+**為什麼**：影子要吃「實際跨過線的位元組」。同時刪掉與 `Recorder` 重複的 `sent_log`（設計稿 F2；`Recorder` 已存同一份，`host/tapes/runlog.py:134-136`）。
 
 **檔案**
 
@@ -533,7 +533,7 @@ P2.8（受 U-P2-1 決定，大綱）
 
 | 約束 | 禁止什麼 | 本章作法 |
 |---|---|---|
-| closure（實測 159 檔，含 `machine.py`、`runner.py`、`host.py`、`hostfk.py`、`firmware.py`、`fwplay.py`、`usb.py`、`clocksync.py`、`plant/plant.py`、`balance/kin.py`、`dynamics.py`、`plant/servo.py`、`host/rate.py`；**不含** `linkcore.py`、`realrun.py`、`realframe.py`、`reallive.py`、`report.py`、`hostframe.py`、`worker.py`、`wire.py`、`calib.py`、`linkio.py`、`ident/log.py`、`host/legs/runstat.py`、`realrecord.py`、`certify.py`、`linklog.py`、`realmachine.py`、`host/emu/*`） | 動 closure 內任一檔 | 影子只 import／呼叫公開 API：`wired(speed=…)`、`set_zero`、`send`、`power`、`Runner.on_tick`；錨定用 servo pull；Live 的 2500 留到 stamp day（§13） |
+| closure（實測 159 檔，含 `machine.py`、`runner.py`、`host.py`、`hostfk.py`、`firmware.py`、`fwplay.py`、`usb.py`、`clocksync.py`、`plant/plant.py`、`balance/kin.py`、`dynamics.py`、`plant/servo.py`、`host/rate.py`；**不含** `linkcore.py`、`realrun.py`、`realframe.py`、`reallive.py`、`report.py`、`hostframe.py`、`worker.py`、`wire.py`、`calib.py`、`linkio.py`、`host/tapes/runlog.py`、`host/legs/runstat.py`、`realrecord.py`、`certify.py`、`linklog.py`、`realmachine.py`、`host/emu/*`） | 動 closure 內任一檔 | 影子只 import／呼叫公開 API：`wired(speed=…)`、`set_zero`、`send`、`power`、`Runner.on_tick`；錨定用 servo pull；Live 的 2500 留到 stamp day（§13） |
 | hwc/1 凍結 | 改必填 key 或型別 | 新頂層 `shadow`（hello、frame）、`extra.shadow`、新 CSS token——token 先在 hw-console commit＋push 再升 pin |
 | 鐵律 6（頁面不跑 IK） | 頁面解影子的關節 | 子行程送 `q`（36 數字）與 `hidden.pose`，頁面只放網格 |
 | 300 行上限 | — | `host/shadow/` 拆 7 個小模組；`reallive.py` 只加 ≤ 4 行；`main.js` ≤ 3 行（依賴 P1.6） |

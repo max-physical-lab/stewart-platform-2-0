@@ -6,9 +6,10 @@ import pytest
 
 from plant.camera import Camera
 from kin.crank import CrankIK
-from ident import marker, turns
-from ident.calibrate import BASES, HOME, TESTS
-from ident.homing import Homing
+from host.cal import marker
+from ident import turns
+from host.cal.calibrate import BASES, HOME, TESTS
+from host.cal.homing import Homing
 
 RATIO = 16.0
 POSES = [np.zeros(6), HOME, *TESTS, HOME + [0, 0, -30, 12, -10, 15], *BASES]

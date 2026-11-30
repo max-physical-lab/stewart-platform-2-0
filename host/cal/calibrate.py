@@ -2,7 +2,7 @@
 
 `BASES`: where the ball is held (mm, deg; level tilt, the other four spread over the motion space: x, y, z, yaw move
 how the zero error shows as a tilt, which is what lets tilt alone fix all six crank offsets: docs/bringup.md §2).
-Each hold gives one ident/level.py equilibrium; `solve` turns them into `Cal` (ident/homing.py), whose `zero` is
+Each hold gives one host/cal/levelhold.py equilibrium; `solve` turns them into `Cal` (host/cal/homing.py), whose `zero` is
 what `Host.cal` takes (host/host.py: the trim it keeps, under the level estimator's) and whose `cov` says what is
 left. `check` is the acceptance: the plate's residual pose over test setpoints, from the model.
 """
@@ -18,7 +18,7 @@ import numpy as np
 from kin.crank import CrankIK
 from space.scene import home_pose
 
-from . import level
+from host.cal import levelhold as level
 from .homing import Homing
 
 # the motion space's home (its one owner: space/, `npm run space`): where the twin rests and every pose set below is laid out about.
@@ -46,7 +46,7 @@ _LEVEL = np.array([17.5, 17.5, 19.25, 4.2, 4.2, 10.5])  # ± about the centre: x
 SPREAD = tuple(HOME + np.array([0, 0, 7.5, 0, 0, 0]) + row * _LEVEL for row in _PB12)  # a designed set over the task box (every factor balanced)
 HOLD_S = level.START + level.WINDOW  # s of Balance a base needs after the ball's release
 TESTS = (HOME, _at(25), _at(0, -25, 0, 0, 0, 12), _at(0, 0, 20, 8, -6, 10), _at(-15, 15, -20, -10, 8, -12))
-CAM_POSES = (HOME, *BASES, *TESTS[1:], *SPREAD)  # 24 poses (TESTS[0] is HOME) the camera extrinsics (ident/extrinsics.py) are fitted at (docs/bringup.md §4.1)
+CAM_POSES = (HOME, *BASES, *TESTS[1:], *SPREAD)  # 24 poses (TESTS[0] is HOME) the camera extrinsics (host/cal/extrinsics.py) are fitted at (docs/bringup.md §4.1)
 
 
 @dataclass
@@ -65,7 +65,7 @@ class Cal:
 
 
 def solve(ik: CrankIK, holds: list[dict]) -> Cal:
-    """From the holds' equilibria (ident/level.py `equilibrium` dicts)."""
+    """From the holds' equilibria (host/cal/levelhold.py `equilibrium` dicts)."""
     h = Homing(ik)
     for eq in holds:
         level.add_hold(h, eq)

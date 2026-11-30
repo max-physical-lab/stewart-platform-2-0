@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 
-from ident.marker import N_IDS
+from host.cal.marker import N_IDS
 from host import machsel
 from host.served.realsession import Session
 

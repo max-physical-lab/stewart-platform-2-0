@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from ident import suite
-from ident.calibrate import Cal
+from host.cal.calibrate import Cal
 from ident.dossier import Dossier
 
 

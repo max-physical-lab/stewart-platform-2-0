@@ -1,11 +1,11 @@
 """A run of the served machine, recorded: an hwc.run/1 file for the replay page (host/record.py's format, web/replay.html).
 
-`{type: record, script, name, …}` (host/served/realscripts.py) runs a script and taps the host while it does: ident/log.py's Recorder, the
+`{type: record, script, name, …}` (host/served/realscripts.py) runs a script and taps the host while it does: host/tapes/runlog.py's Recorder, the
 host's own per-tick record, the same on the real, the emulated and the simulated machine. When the script is over (or a Stop, the page
 leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made in the certify worker's process
 (`make`: its IK and its writes are no work for the tick's GIL; the tick's process takes only the run's arrays and sends them). The record
-is the tape (`<tapes>/<name>.tape.jsonl.gz`, sp2.tape/1, host/tapes/tapeout.py write_run; ident/log.py Run.from_tape reads it back); the
-replay page's hwc.run/1 document (`<runs>/<name>.json`) is derived from the same Run:
+is the tape (`<tapes>/<name>.tape.jsonl.gz`, sp2.tape/1, host/tapes/tapeout.py write_run; host/tapes/runlog.py RunLog.from_tape reads it back); the
+replay page's hwc.run/1 document (`<runs>/<name>.json`) is derived from the same RunLog:
 
 - `t` s from the first tick, a sample every tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say
   (their reads, trim applied, through the host's FK), `base.pose` that pose; `extra.setpoint` and `extra.setpoint_joints` the host's
@@ -28,7 +28,7 @@ from plant import joints
 from host import paths
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
-from ident.log import Recorder, Run
+from host.tapes.runlog import Recorder, RunLog
 
 from ..host import ZERO, Host
 
@@ -86,12 +86,12 @@ class Recording:
             self._runner.sent_log = None
             self.meta["loop"] = self._runner.since(self._mark)  # the loop over this run: lateness (ms), overruns, skipped, ticks
 
-    def run(self) -> Run:
+    def run(self) -> RunLog:
         return self._tap.run()
 
 
-def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
-    """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together.
+def document(rig: dict, run: RunLog, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
+    """The hwc.run/1 document of `run` (host/tapes/runlog.py RunLog): see the module's doc; host/record.py's run_doc puts it together.
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
     from host.record import FPS, run_doc, setpoint_joints
@@ -126,7 +126,7 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent:
     return doc
 
 
-def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
+def make(run: RunLog, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
     """The recording's files, made in the certify worker (host/safety/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
     taken is a FileExistsError) and the hwc.run/1 document the replay page plays, from the same Run (hwc.run.write checks it against the
     rig's robot document; the run list, index.json, made again) -> {name, path, samples}. meta.git and meta.calibration_sha (the source's

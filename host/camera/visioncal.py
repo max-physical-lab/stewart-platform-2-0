@@ -32,7 +32,7 @@ from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
 from host.camera.visiontrim import VisionTrim
 from host.worker import Worker
-from ident.skiprule import LIMIT, TRUST_PX
+from host.cal.skiprule import LIMIT, TRUST_PX
 
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log
 LOG = "visionlog.jsonl"

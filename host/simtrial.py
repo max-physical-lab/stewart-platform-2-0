@@ -55,7 +55,7 @@ class Trial:
     plant: Plant
     policy: Policy
     camera: CameraSpec = field(default_factory=CameraSpec)
-    kf: KFSpec = KFSpec()
+    kf: KFSpec = field(default_factory=KFSpec)
     lag: float = 0.0  # s, setpoint -> pose the estimator assumes
     seed: int = 0
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances

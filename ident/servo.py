@@ -24,7 +24,7 @@ from plant.kernel import AMAX, KP, KV, NDQ, NP, pack
 from plant.servo import MACHINE_VDC, RPM, load, with_vdc
 from host.excite import T_MULTI
 
-from .calibrate import HOME
+from host.cal.calibrate import HOME
 from .cascade import simulate
 
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
@@ -125,7 +125,7 @@ def _solve(pr: Problem, x: np.ndarray, free: np.ndarray):
 
 
 def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start: float = SKIP) -> Fit:
-    """All six legs of a Run (ident/log.py) of the `excite` stream; ratio: the gear ratio N. Two stages, because the big
+    """All six legs of a Run (host/tapes/runlog.py) of the `excite` stream; ratio: the gear ratio N. Two stages, because the big
     squares' transients (ceilings, speed cap) are modelled to ~0.07 rad of motor while the multisine's linear response is
     to 0.002: fitted together, kp and kv are bent to the big squares (kv 3–4× off). (1) kp, kv, td, γ on the multisine
     only (the ceilings are not reached: c = 1); (2) the ceilings' scales c_acc, c_brk (and td, γ) on the whole stream,

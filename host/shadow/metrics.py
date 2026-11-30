@@ -2,7 +2,7 @@
 the offline replay feed it; nothing here runs a simulator.
 
 A sample is one real STATUS reading per leg whose stamp moved and whose qok bit is set, at its read time τ = stamp − θ
-(ident/log.py Run.read_t; θ = ClockSync.theta, G474 − host). The residual is real − shadow in encoder space at τ:
+(host/tapes/runlog.py Run.read_t; θ = ClockSync.theta, G474 − host). The residual is real − shadow in encoder space at τ:
 q_real − (crank_shadow(τ) − zero), zero = the real host's calibration (host.cal), i.e. (q_real + zero) − crank_shadow(τ);
 crank angles here are from pose 0 (the encoders' frame before the zero error). Windows: a sliding NOW_S for `now` (each leg's
 rms), and the last completed WINDOW_S for q / rms / max / bias / pose / delay_ms (host/tapes/tapestat.py, the one run statistic).

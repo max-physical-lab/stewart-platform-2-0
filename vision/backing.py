@@ -2,7 +2,7 @@
 (docs/mechanism.md: 3 × M3 per seat, through the plate from above). The printed board is glued under it, face down on the plate.
 
 **Located by a hole and a slot.** A re-home is only as good as the board going back where it was (vision/target.py): in the
-sim (`ident.boardhome`, 71 corners seen) a remount off by ±0.25 mm costs up to 0.62° of crank, ±0.5 mm 1.2°. Eighteen tight holes
+sim (`host.cal.boardhome`, 71 corners seen) a remount off by ±0.25 mm costs up to 0.62° of crank, ±0.5 mm 1.2°. Eighteen tight holes
 cannot do it: the screws sit ±0.3 mm in their Ø3.6 holes, so the heads are not where the CAD has them and a disc with 18 tight
 holes jams. So, the textbook way: one tight round hole on one head (LOCATE: where), one tight slot on a head of another seat
 group pointing at the first (ORIENT: the turn, free along its length so the heads' scatter does not bind), every other hole

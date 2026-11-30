@@ -1,6 +1,6 @@
 """Steps 5 and 9: the plate's level, tilt and the homing residual (docs/bringup.md §2), coarse at first power-on and final after the
 drive, latency and camera are known. A ball held at rest by Balance says the plate is level at that setpoint
-(ident/level.py); the holds at the bases of `calibrate.PLAN` fix the six encoder zero errors (ident/homing.py).
+(host/cal/levelhold.py); the holds at the bases of `calibrate.PLAN` fix the six encoder zero errors (host/cal/homing.py).
 """
 
 from __future__ import annotations
@@ -9,17 +9,17 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import calibrate as C
-from . import level
+from host.cal import calibrate as C
+from host.cal import levelhold as level
 from host.cal.calfile import Outcome
 from .ctx import Ctx
-from .homing import Homing
+from host.cal.homing import Homing
 
 N_HOLDS = {"level": len(C.BASES), "level-final": len(C.PLAN)}  # coarse: 7 bases (0.07 deg rms in the driver), final: all 14 (0.057)
 TILT_DEG = 0.1  # the target: residual tilt 1 sigma over the test poses
 GATES = {"level": (1.0, 0.25), "level-final": (0.5, 0.12)}  # (mm, deg) of plate pose, 1 sigma over the test poses: coarse, final
 CRANK_SD_DEG = 0.25  # Catch's pingpong tolerance on a crank's zero (half of it, 0.125, is the aim: a warning)
-RECIPE = ("{n} holds, one per base of ident.calibrate.PLAN[:{n}] (`uv run python -m ident.bringup level --plan`): move to the base, put the\n"
+RECIPE = ("{n} holds, one per base of host.cal.calibrate.PLAN[:{n}] (`uv run python -m ident.bringup level --plan`): move to the base, put the\n"
           "ball at the plate's centre by hand, let go, Balance for {s:.1f} s. Per hold write <dir>/runs/hold_{tag}_<k>.npz with t (s from the\n"
           "release), cmd (n x 6 setpoints), est_pos, est_vel (n x 2, the host's ball estimate) and trim (6, the host's Host.cal in force: zeros\n"
           "before the first calibration). Hand within reach of the ball; the ball is the only thing that moves the plate off its base.")

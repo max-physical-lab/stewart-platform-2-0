@@ -70,7 +70,7 @@ def test_the_real_machine_is_refused_without_a_calibration_and_the_message_names
         machsel.gate(machsel.parse("real:/dev/null"), tmp_path / "none.json")
     msg = str(e.value)
     assert "refusing to start the real machine" in msg and str(tmp_path / "none.json") in msg
-    assert all(step in msg for step in ("§1 ", "§1.1", "§2", "ident/legmap.py", "ident/turns.py", "ident/homing.py"))
+    assert all(step in msg for step in ("§1 ", "§1.1", "§2", "ident/legmap.py", "ident/turns.py", "host/cal/homing.py"))
     (tmp_path / "bad.json").write_text(json.dumps({**GOOD, "sign": [1] * 5}))
     with pytest.raises(machsel.MachineRefused, match="sign"):
         machsel.gate(machsel.parse("real:/dev/null"), tmp_path / "bad.json")

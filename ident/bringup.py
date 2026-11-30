@@ -5,7 +5,7 @@
     sh tools/run.sh -m 2 4 uv run python -m ident.bringup all --sim          # every step, on a machine with a hidden truth
 
 steps (in order): can h5 legmap homing level servo latency camera level-final ball rally validate. A step reads recorded runs (`runs/`:
-the files a `Recorder` leaves on the host, ident/log.py) with the existing estimator, checks its gate, and writes its result with its
+the files a `Recorder` leaves on the host, host/tapes/runlog.py) with the existing estimator, checks its gate, and writes its result with its
 provenance into calibration.json (host/cal/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
 simulated machine whose hidden truth (`truth.json`) the steps are not told; `--real` analyses what the human recorded and says what
 to record when a file is missing. One calibration.json never mixes the two (`--dir` defaults keep them apart).
@@ -172,7 +172,7 @@ def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
 
 
 def plan(step: str) -> int:
-    from . import calibrate as C
+    from host.cal import calibrate as C
     poses = {"level": C.BASES, "level-final": C.PLAN, "camera": C.CAM_POSES}.get(step)
     if poses is None:
         print(f"{step} has no pose plan", file=sys.stderr)

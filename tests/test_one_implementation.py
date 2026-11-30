@@ -75,9 +75,9 @@ OWNERS: dict[str, str | None] = {
     "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "plant/can.py",
     "TICK": None, "DRIVE_TICK": "plant/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
     "HZ": "host/rig/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
-    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py",
-    "ZERO": "kin/crank.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
-    "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rig/rigdata.py MOVE_SPEED)
+    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "host/cal/boardrun.py",
+    "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
+    "PEAK": "host/cal/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rig/rigdata.py MOVE_SPEED)
     "HOLD_ERR": "host/rig/rigdata.py", "RAMP_ERR": "host/rig/rigdata.py", "TH_MIN": "host/rig/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
     "TH_MAX": "host/rig/rigdata.py", "MOVE_PEAK_MAX": "host/rig/rigdata.py", "RUN_PEAK": "host/rig/rigdata.py",
     "TRIM_PEAK": "host/rig/rigdata.py", "TRAJ_TH_MAX": "host/rig/rigdata.py",

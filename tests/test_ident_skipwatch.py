@@ -1,4 +1,4 @@
-"""ident/skipwatch.py: against a baseline (camera off its CAD place, board placed, rods off by mm), one still frame finds the leg
+"""host/cal/skipwatch.py: against a baseline (camera off its CAD place, board placed, rods off by mm), one still frame finds the leg
 whose crank moved against its motor by a belt tooth, the others untouched, and names the tooth."""
 
 import math
@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 
 from plant.camera import Camera
-from ident import skiprule as R
-from ident import skipwatch as SW
-from ident.marker import pixels
+from host.cal import skiprule as R
+from host.cal import skipwatch as SW
+from host.cal.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
 from vision.target import Target

@@ -1,6 +1,6 @@
 """Re-home from one frame: the plate's true pose from the board, and from it what each crank truly is, with the machine still.
 
-The plate's pose is the board's (ident/boardfit.py: the camera's pose and the board's placement), fitted through the rig's
+The plate's pose is the board's (host/cal/boardfit.py: the camera's pose and the board's placement), fitted through the rig's
 refracting model (`marker.pose_from_pixels`, started from a PnP that needs no guess: a collapsed platform stands anywhere).
 The crank angle of each leg is then its own closed-form IK (kin/crank.py CrankIK): one leg's error does not leak into
 another's, and nothing has to move. What `host/cal/rezero.py` takes as `truth` (crank rad, 0 at pose 0).
@@ -39,8 +39,8 @@ from host.cal.calib import TURN  # one crank turn of the motor (host/cal/calib.p
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, detect
 
-from .boardfit import BoardCal, pnp_pose
-from .marker import pixels, pose_from_pixels
+from host.cal.boardfit import BoardCal, pnp_pose
+from host.cal.marker import pixels, pose_from_pixels
 
 FRAC_OK = math.radians(1.0)  # a branch within this of a whole turn from the reading explains it: the calibrated fraction
 # (~0.1–0.5°, by eye or §2) plus this read's own (≤ 0.25°); the other branch lands inside it by chance ~9 % of the time
@@ -115,7 +115,7 @@ def report(reads: list[LegRead], pose, rms: float) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Read each crank's true angle from one frame of the board (ident/boardhome.py).")
+    ap = argparse.ArgumentParser(description="Read each crank's true angle from one frame of the board (host/cal/boardhome.py).")
     ap.add_argument("image", help="a still frame of the board (the machine at rest)")
     ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's): board.selfcal and the lens")
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")

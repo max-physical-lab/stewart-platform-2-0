@@ -36,7 +36,7 @@ def _sine(amp, f: float):  # faded in over its first period (no velocity step at
     return lambda t: np.asarray(amp, float) * smoothstep(t * f) * np.sin(2 * np.pi * f * t)
 
 
-AT_ZERO = lambda t: np.zeros(6)  # the offset 0 at every t: stand at home (not ident.calibrate.HOME, the home pose)
+AT_ZERO = lambda t: np.zeros(6)  # the offset 0 at every t: stand at home (not host.cal.calibrate.HOME, the home pose)
 
 
 @dataclass(frozen=True)
