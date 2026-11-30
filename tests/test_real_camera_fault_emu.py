@@ -20,7 +20,7 @@ SETTLE = 0.5  # link s of frames before the fault is injected
 
 @pytest.fixture(scope="module")
 def cam():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, link_timeout=0.4, camera="emu")
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, camera="emu")
     yield s
     s.close()
 

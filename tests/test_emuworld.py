@@ -63,6 +63,16 @@ def test_a_preview_is_told_to_the_asking_page_only_and_throws_nothing():
     assert live.throws == 0 and live.throw is None
 
 
+def _after(rows: list, t: float, timeout: float = 60.0) -> tuple:
+    """The first camera row exposed at or after plant time `t` (row[0]): plant seconds, not wall ones (a loaded machine's emulator runs
+    behind its clock: after a wall sleep of 0.3/SCALE at load 29 the flicked ball had moved 47 mm, not the > 60 asked)."""
+    end = time.monotonic() + timeout
+    while not rows or rows[-1][0] < t:
+        assert time.monotonic() < end, f"no camera row at plant {t:.3f} s (last {rows[-1][0] if rows else None})"
+        time.sleep(0.01)
+    return next(x for x in rows if x[0] >= t)
+
+
 def test_the_emulators_hand_refuses_sets_down_and_flicks():
     r, w = os.pipe()
     emu = launch(booted=True, seed=3, timescale=SCALE, camera_fd=w, camera_truth=True)
@@ -86,11 +96,10 @@ def test_the_emulators_hand_refuses_sets_down_and_flicks():
         with pytest.raises(ValueError, match="no ball on the plate"):
             emu.ball("flick")
         assert isinstance(emu.ball("drop", xy=[0, 0], height=0, v=[0, 0]), dict)  # (set down: what it let go)
-        time.sleep(0.5 / SCALE)  # 0.5 plant s: at rest
-        at = rows[-1][5:7]
+        at = _after(rows, rows[-1][0] + 0.5)[5:7]  # 0.5 plant s: at rest
         assert emu.ball("flick") is None
-        time.sleep(0.3 / SCALE)
-        moved = math.dist(rows[-1][5:7], at)
+        t0 = rows[-1][0]
+        moved = math.dist(_after(rows, t0 + 0.3)[5:7], at)
         assert moved > 0.5 * world.FLICK * 0.3, (at, rows[-1][5:7])  # 400 mm/s sideways for 0.3 s: well over half of its 120 mm
     finally:
         stop.set()

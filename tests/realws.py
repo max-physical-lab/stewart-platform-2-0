@@ -86,6 +86,19 @@ async def until(pred, timeout=10.0):
         await asyncio.sleep(0.02)
 
 
+async def enable_on(ws, live, timeout: float = 30.0) -> None:
+    """Enable over the hub until the machine is on, asked again each second it is still braked: the hub brakes a booted machine it finds
+    on at connect, and the G474 refuses an Enable while the platform still settles from that ('moving': enable_at_rest's, through a page)."""
+    loop = asyncio.get_running_loop()
+    end, asked = loop.time() + timeout, -1e9
+    while (state := live.session.status().state) != "on":
+        assert loop.time() < end, f"not on within {timeout:g} s (it is {state})"
+        if state in ("stopped", "off") and loop.time() - asked > 1.0:
+            await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+            asked = loop.time()
+        await asyncio.sleep(0.05)
+
+
 @contextlib.asynccontextmanager
 async def emu_server(booted: bool = False, camera: str | None = None):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts

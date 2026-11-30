@@ -8,7 +8,7 @@ import numpy as np
 
 from ident.calibrate import HOME
 
-from tests.realws import emu_server, frame_where, next_msg, run, until
+from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
 from tests.test_real_scripts import _enabled
 
 
@@ -20,8 +20,7 @@ def test_ranges_answer_and_a_stream_stops_at_the_wall():
             await a.send_str(json.dumps({"type": "ranges", "pose": home}))
             r = await next_msg(a, "ranges", timeout=120)
             assert len(r["lo"]) == 6 and len(r["hi"]) == 6 and r["lo"][2] < home[2] < r["hi"][2]
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 30)
+            await enable_on(a, live, 30)
             wall = live.wall
             assert wall is not None  # (the platform rig's: host/realrig.py attach)
             await a.send_str(json.dumps({"type": "mode", "mode": "stream"}))

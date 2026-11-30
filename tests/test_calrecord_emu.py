@@ -12,14 +12,16 @@ from host.realsession import Session
 from ident.ctx import Ctx
 from ident.step_can import analyse_can, analyse_h5
 from tests.realws import enable_at_rest, on_again
+from core.profile import smoothstep
 from host.host import Follow
 
+H5_MOVE = 1.5  # link s: ident/step_can.py's move to home
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
 @pytest.fixture(scope="module")
 def sess():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, link_timeout=0.4)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
     on_again(s)  # (braked at connect: on again)
     yield s
     s.close()
@@ -38,15 +40,18 @@ def test_can_on_the_emulator_is_what_analyse_can_passes(sess, cal):
 
 
 def _home(s) -> None:
-    """H5 starts at home (z 32.5 since X75), and each repeat ends landed on its stops (released): on again from rest, then the certified
-    way home, as the operator's Enable and a page's Go would run it (h5 itself never drives there: "put it on home first")."""
+    """H5 starts at home (z 32.5 since X75), and each repeat ends landed on the blocks (released): on again from rest, then the recipe's
+    "move to home" as ident's own H5 driver runs it (ident/step_can.py: a smoothstep in pose over 1.5 s). Not the certified way out: a
+    landing is on the blocks by design (L2's R1 7.1° past its range on the emulator), outside the space, and none leaves it ("a way home
+    is not on the hub yet": h5 itself never drives there)."""
     if s.status().state != "on":
         enable_at_rest(s)
         assert s.wait("on", 10.0), s.status()
-    plan = s.way_home()
+    home = s.ready()[0].home
     with s.runner.lock:
-        s.host.mode = Follow(plan, plan.T)
-    s.clock.sleep(plan.T + 0.5)
+        start = s.host.setpoint.copy()
+        s.host.mode = Follow(lambda t: start + (home - start) * smoothstep(t / H5_MOVE), H5_MOVE)
+    s.clock.sleep(H5_MOVE + 0.5)
 
 
 def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):

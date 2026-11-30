@@ -10,7 +10,7 @@ from host import realscripts
 from host.scriptrun import ScriptRun
 from host.host import Hold
 
-from tests.realws import emu_server, next_msg, run, until
+from tests.realws import emu_server, enable_on, next_msg, run, until
 from tests.test_real_scripts import _enabled
 
 
@@ -38,8 +38,7 @@ def test_a_stop_while_the_script_is_certified_starts_nothing(monkeypatch):
     async def body():
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 60)
+            await enable_on(a, live, 60)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
             await _until_set(entered, 120)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
@@ -76,8 +75,7 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             seen = _watch_drive(live)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 60)
+            await enable_on(a, live, 60)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
             await _until_set(entered, 120)
             await a.close()  # the lease is free now
@@ -130,8 +128,7 @@ def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeyp
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             seen = _watch_drive(live)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 60)
+            await enable_on(a, live, 60)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
             await _until_set(entered, 120)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))

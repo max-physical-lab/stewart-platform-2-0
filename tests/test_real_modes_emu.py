@@ -6,7 +6,7 @@ import json
 
 from host import realmodes
 from host.ladder import Ladder
-from tests.realws import emu_server, next_msg, run, until
+from tests.realws import emu_server, enable_on, next_msg, run, until
 
 
 async def _leader(c, hub):
@@ -20,8 +20,7 @@ async def _leader(c, hub):
 async def _enabled(c, hub, live):
     """The leader with the machine on: a trial's own limits are checked after the readiness gate (realmodes.plan: power first)."""
     ws = await _leader(c, hub)
-    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
-    await until(lambda: live.session.status().state == "on", 60)
+    await enable_on(ws, live, 60)
     return ws
 
 

@@ -37,6 +37,10 @@ def usb_modems() -> list[str]:
 
 
 EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
+EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
+# emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,
+# and 0.14 once a script's certify worker took a core: it fell behind, and 50 ms of silence declared its pace a lost link (the hub's
+# scripts never ran). 0.4 is what every emulated session's tests had passed by hand.
 KINDS = ("sim", "real", "emu")
 
 
@@ -172,6 +176,8 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
         emulator = launch(timescale=clock.scale, clock=clock.path, **(emu or {}))
         device = emulator.device
         calib = emulator.calib  # (identity wiring; the homing turns are where its cranks landed)
+    if link_timeout is None and spec.kind == "emu":
+        link_timeout = EMU_LINK_TIMEOUT
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
     # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget); the emulator's pty is read by a Python process
     # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one

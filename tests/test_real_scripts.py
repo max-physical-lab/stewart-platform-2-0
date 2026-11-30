@@ -15,7 +15,7 @@ from ident.log import Run
 from host.host import Follow, Hold
 from ident.sim import World, stream
 
-from tests.realws import emu_server, frame_where, next_msg, run, until
+from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
 from tests.test_real_client import _url, off_loop
 
 
@@ -56,8 +56,7 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
             a, me = await _enabled(c, hub)
             await a.send_str(json.dumps({"type": "script", "name": "excite"}))
             assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 30)
+            await enable_on(a, live, 30)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 2}))
             assert "scale" in (await next_msg(a, "refused", re="script"))["message"]
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.5}))
@@ -83,8 +82,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_ends_it_too():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 30)
+            await enable_on(a, live, 30)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
             await next_msg(a, "frame", timeout=60, mode="script")
             await a.send_str(json.dumps({"type": "stopScript"}))  # the lease holder's
@@ -149,8 +147,7 @@ def test_a_wave_runs_on_the_served_machine_to_a_hold_at_home():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a, _ = await _enabled(c, hub)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 30)
+            await enable_on(a, live, 30)
             await a.send_str(json.dumps({"type": "script", "name": "wave", "amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1}))
             f = await next_msg(a, "frame", timeout=60, mode="script")
             assert f["host"]["script"]["name"] == "wave"

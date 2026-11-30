@@ -23,7 +23,7 @@ def cold():
 
 @pytest.fixture(scope="module")
 def booted():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, link_timeout=0.4)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
     on_again(s)  # (braked at connect: on again)
     yield s
     s.close()

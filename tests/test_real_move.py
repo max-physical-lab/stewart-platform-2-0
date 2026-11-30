@@ -9,7 +9,7 @@ import numpy as np
 from host.host import Hold
 from ident.calibrate import HOME
 
-from tests.realws import emu_server, frame_where, next_msg, run, until
+from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
 from tests.test_real_scripts import _enabled
 
 
@@ -24,8 +24,7 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             z0 = float(HOME[2])
             await a.send_str(json.dumps(_move(z0 + 4)))
             assert "Enable it first" in (await next_msg(a, "refused", re="move"))["message"]
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 30)
+            await enable_on(a, live, 30)
             for bad in (0, 1.5, "fast", True):
                 await a.send_str(json.dumps(_move(z0 + 4, speed=bad)))
                 assert "speed" in (await next_msg(a, "refused", re="move"))["message"]
@@ -60,8 +59,7 @@ def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             z0 = float(HOME[2])
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 30)
+            await enable_on(a, live, 30)
             await a.send_str(json.dumps(_move(z0 + 6, speed=0.3)))
             p = await next_msg(a, "planned", timeout=90)
             assert p["dry"] is False and p["T"] > 0.2

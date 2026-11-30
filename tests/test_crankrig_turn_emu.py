@@ -46,7 +46,7 @@ def _enabled(s) -> Engine:
 
 @pytest.fixture
 def booted():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, link_timeout=0.4, continuity=True)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, continuity=True)
     s.clock.sleep(5.0)
     rezero.rezero(s, s.machine.status().q.copy(), range(6))  # the reference where the legs stand (the operator's Confirm landing)
     s.clock.sleep(0.3)

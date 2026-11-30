@@ -21,7 +21,7 @@ LEG = 4
 
 @pytest.mark.parametrize("seed", [5, 7])
 def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": seed}, link_timeout=0.4)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": seed})
     emu = s.emulator
     assert emu is not None
     try:
