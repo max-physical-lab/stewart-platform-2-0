@@ -180,12 +180,13 @@ def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):
     r = felix_run(b, "2", "HEAD", "true", SP2_RUN_STARTED=str(marker))
     assert r.returncode == 69 and not marker.exists()  # failed before the job: tools/run.sh runs it here
     calls = sshes(b)
-    assert calls and all(FELIX in c for c in calls) and any("fetch -q origin main" in c for c in calls)  # felix: its main is fast-forwarded from origin
+    assert calls and all(FELIX in c for c in calls) and any("origin +refs/heads/main:refs/remotes/origin/main" in c for c in calls) \
+        and not any("FETCH_HEAD" in c for c in calls)  # felix: its main is fast-forwarded from origin by name, never FETCH_HEAD (X81)
     (tmp_path / "ssh-calls").unlink()
     r = felix_run(b, "2", "HEAD", "true", SP2_REMOTE="oscar", SP2_RUN_STARTED=str(marker))
     calls = sshes(b)
     assert r.returncode == 69 and calls and all(OSCAR in c for c in calls), calls
-    assert not any("fetch -q origin main" in c for c in calls) and any("fetch -q origin" in c for c in calls)  # oscar's main is a person's: never touched
+    assert not any("refs/heads/main" in c for c in calls) and any("fetch -q --no-write-fetch-head origin" in c for c in calls)  # oscar's main is a person's: never touched
     assert felix_run(b, "2", "HEAD", "true", SP2_REMOTE="nowhere").returncode == 2
 
 

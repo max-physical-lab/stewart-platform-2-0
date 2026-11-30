@@ -162,7 +162,7 @@ def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
     f.set(target)
     dt = 1 / RATE
     x, v = f.at(0), (np.zeros(6) if not start else np.array(start[1], float))
-    worst_w = worst_a = true_w = true_a = over = 0.0
+    worst_w = worst_a = true_w = true_a = over = worst_c = 0.0
     share = lambda M, u, cap: float(np.max(np.abs(M @ u) / cap))
     for j in range(1, int(seconds * RATE) + 1):
         y = f.at(j * dt)
@@ -173,10 +173,11 @@ def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
             worst_w = max(worst_w, share(used[-1].J, w, b.W))
             true_w = max(true_w, share(here.J, w, b.W)) if here else true_w
         worst_a = max(worst_a, float(np.max(used[-1].peak(acc) / used[-1].room)))
+        worst_c = max(worst_c, share(used[-1].J, acc, b.a_crank))  # the crank's cap (X68, Budget.a_crank)
         true_a = max(true_a, float(np.max(here.peak(acc) / here.room))) if here else true_a
         over = max(over, float(np.max(np.sign(target) * (y - target))))
         x, v = y, w
-    return {"x": x, "worst_w": worst_w, "worst_a": worst_a, "true_w": true_w, "true_a": true_a, "over": over}
+    return {"x": x, "worst_w": worst_w, "worst_a": worst_a, "worst_c": worst_c, "true_w": true_w, "true_a": true_a, "over": over}
 
 
 @pytest.mark.parametrize("target", [[30, 0, 0, 0, 0, 0], [0, 0, 0, 15, 0, 0], [20, -15, 10, 6, -4, 12]])
@@ -188,7 +189,10 @@ def test_the_stream_filter_reaches_targets_inside_the_joint_space_budget(rig_jso
 
 
 def test_one_axis_alone_gets_the_whole_budget(rig_json):
-    assert _stream_run(rig_json, np.array([0, 0, 30, 0, 0, 0.0]))["worst_w"] > 0.99
+    """Uniform scaling gives a single axis the whole of what binds: the speed ceiling W, or (X76, since the stream holds the X68 crank cap)
+    the crank's acceleration cap, which a 30 mm z step reaches before W (0.80 of W)."""
+    r = _stream_run(rig_json, np.array([0, 0, 30, 0, 0, 0.0]))
+    assert max(r["worst_w"], r["worst_c"]) > 0.99, r
 
 
 def test_the_catch_up_is_the_drives_own(dyn):
