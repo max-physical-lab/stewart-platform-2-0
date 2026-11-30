@@ -142,7 +142,7 @@ def harvest(tmp: Path, stale: str):
     (lane / "cad/out").mkdir(parents=True)
     (dep / "web").mkdir(parents=True)
     (dep / "cad").mkdir()
-    env = {**shims(tmp, uv=f"printf '%s' '{stale}'"), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
+    env = {**shims(tmp, uv=f"printf '%s' '{stale}'"), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy"), "SP2_PLAT_MACHINE": "felix"}
     return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True,
                           text=True, timeout=30), dep
 
@@ -190,7 +190,8 @@ def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: 
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     curl = f"echo '{{\"sha\": \"{sha12}\"}}'" if answers else "exit 7"
     env = {**shims(tmp, uv=uv, launchctl=lc, curl=curl), "HOME": str(tmp), "SP2_STATE_DIR": str(tmp / "state"),
-           "SP2_DEPLOY_DIR": str(deploys), "SP2_REPO": str(repo), "SP2_DEPLOY_LOCKED": "1", "SP2_POLL_S": "1"}
+           "SP2_DEPLOY_DIR": str(deploys), "SP2_REPO": str(repo), "SP2_DEPLOY_LOCKED": "1", "SP2_POLL_S": "1",
+           "SP2_PLAT_MACHINE": "felix"}
     r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "HEAD"], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
     return r, deploys, sha12
 
@@ -239,3 +240,11 @@ def test_a_deploy_that_answers_goes_live(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert os.readlink(deploys / "sim") == f"sp2-{sha12}"
     assert log_lines(tmp_path)[-1]["phase"] == "live"
+
+
+def test_deploy_runs_on_felix_only(tmp_path):
+    """Run on oscar (11-30) it made ~/deploy there and built the assets on oscar's lane: it refuses any Mac but felix, saying how."""
+    env = {**shims(tmp_path), "SP2_STATE_DIR": str(tmp_path / "s"), "SP2_DEPLOY_DIR": str(tmp_path / "deploy"), "SP2_DEPLOY_LOCKED": "1",
+           "SP2_PLAT_MACHINE": "oscar"}
+    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "main"], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 64 and "run on felix, this is oscar" in r.stderr and not (tmp_path / "deploy").exists()

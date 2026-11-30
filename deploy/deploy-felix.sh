@@ -40,6 +40,10 @@ while [ $# -gt 0 ]; do
   shift
 done
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../tools/plat.sh"
+# felix only: run on oscar it made ~/deploy there and built the assets on oscar's lane, exit 4 telling it to come back (11-30)
+m=$(plat_machine)
+[ "$m" = felix ] || { echo "deploy: the services run on felix, this is $m: run it there, from felix's main checkout (docs/entrypoints.md)" >&2; exit 64; }
 deploys=${SP2_DEPLOY_DIR:-$HOME/deploy}
 repo=${SP2_REPO:-$(dirname "$here")}
 label=com.stewart2.$svc
