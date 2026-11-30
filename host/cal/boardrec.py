@@ -22,7 +22,7 @@ import numpy as np
 
 from host.camera import camproxy
 from core import paths
-from host.rig.rigengine import Engine
+from host.cranklevel.rigengine import Engine
 from host.served.realtwin import rig_of
 from kin.crank import CrankIK
 from source import provenance

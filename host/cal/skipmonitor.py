@@ -25,7 +25,7 @@ import numpy as np
 from host.camera import camdfeed
 from core import paths
 from host.link.readhist import machine_feed
-from host.rig.rigmap import to_target
+from host.cranklevel.rigmap import to_target
 from host.worker import Worker
 from host.cal.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
 from host.cal.stills import stills

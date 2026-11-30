@@ -11,7 +11,7 @@ from host.cal import calreads, calwrites
 def read(live, page, msg: dict) -> None:
     """cal.* (the reads, free): the same file on every machine; the vision ones are the camera companion's (host/camera/visioncal.py)."""
     if str(msg.get("action")).startswith("vision"):
-        from host.camera import visioncal  # the vision calibration: the served machine's companion, host/served/realrig.py
+        from host.camera import visioncal  # the vision calibration: the served machine's companion, host/served/realbuild.py
         calreads.answer(live, page, msg, visioncal.verb(live, msg))
     else:
         calreads.answer(live, page, msg, calreads.read(msg))

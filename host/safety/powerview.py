@@ -39,7 +39,7 @@ def view(host, machine: RealMachineLike, *, failed=None, lock=None) -> View:
 
 
 def crank(eng, now: float) -> View:
-    """The crank-level rig's View (host/rig/rigengine.py): no platform pose, so no tilt and no pose_lost. The reads are the last tick's
+    """The crank-level rig's View (host/cranklevel/rigengine.py): no platform pose, so no tilt and no pose_lost. The reads are the last tick's
     (the engine's link time of its last status), the cranks are the status's. The caller holds the engine's lock."""
     failed = getattr(eng.runner, "failed", None)
     try:

@@ -1,5 +1,5 @@
 """The one move planner (P1.14b2): plan_move, a minimum-jerk move timed by the rig's budget. Pure: the real path imports it (the crank-level
-rig's move, host/rig/rigengine.py), so nothing here loads the simulator; the platform's rig (host/dynamics.py Dynamics: the fitted drives) is the
+rig's move, host/cranklevel/rigengine.py), so nothing here loads the simulator; the platform's rig (host/dynamics.py Dynamics: the fitted drives) is the
 one rig that does, and plan.py keeps the platform's budget and delivery terms.
 
 A rig is a PlanRig (place, crank_q, model, budget): plan_move times the straight line from start to end in its pose space so that every
@@ -26,7 +26,7 @@ TAU_TOL = 1e-6  # the refined peak's τ, as a share of the move (0.2 µs on a 0.
 
 @dataclass(frozen=True)
 class Budget:
-    """The motor-side budget of one drive (identical for every leg): the platform's drives, or the crank rig's crank (host/rig/rigmap.py)."""
+    """The motor-side budget of one drive (identical for every leg): the platform's drives, or the crank rig's crank (host/cranklevel/rigmap.py)."""
     per_torque: float  # motor rad/s² per crank N·m
     chatter: float  # motor rad/s² per crank rad/s
     a_max: float  # rad/s², the acceleration share
@@ -46,7 +46,7 @@ class ReachBoundary(ValueError):
 
 class PlanRig(Protocol):
     """What the one planner needs of a rig (P1.14b2): the pose's crank angles and torque model, and the rig's budget. The platform's rig is
-    host/dynamics.py Dynamics (the fitted drives); the crank-level rig's is host/rig/rigmap.py CrankRig (the identity map, one inertia, the
+    host/dynamics.py Dynamics (the fitted drives); the crank-level rig's is host/cranklevel/rigmap.py CrankRig (the identity map, one inertia, the
     CrankBudget ceilings)."""
 
     def place(self, pose) -> object: ...

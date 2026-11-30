@@ -15,7 +15,7 @@ from ..cal import calhandlers
 from .. import emureset, emutime, emuworld, leasing, powerverb, rangeverb, scriptverb, streamverb, verbs
 from . import realmachine, realmodes, realmove, realrecord, realscripts
 from ..safety import modegate
-from host.rig import rigverbs
+from host.cranklevel import rigverbs
 from ..policy import admit_common
 from ..verbtable import BALL_ACTIONS, DISTURB_ACTIONS
 
@@ -107,7 +107,7 @@ def script(live, page, msg: dict) -> None:
 
 
 def move(live, page, msg: dict) -> None:
-    """Go: the crank-level rig's move (host/rig/rigverbs.py move) on its lock, or the platform's certified move (host/served/realmove.py)."""
+    """Go: the crank-level rig's move (host/cranklevel/rigverbs.py move) on its lock, or the platform's certified move (host/served/realmove.py)."""
     if live.crank is not None:
         with live.crank.lock:
             live.crank.note = rigverbs.move(live.crank, msg)

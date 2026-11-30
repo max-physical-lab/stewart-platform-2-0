@@ -18,7 +18,7 @@ import numpy as np
 from host.safety import accel
 
 from host.refused import Refused
-from host.rig.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/rig/rigdata.py)
+from host.cranklevel.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/cranklevel/rigdata.py)
 LEG_MOVES = ("arrive", "traj", "roundtrip")
 LIVE = ("arming", "running", "pausing", "paused")  # a run's phases while it holds the legs
 ACTIVE = LIVE[1:]  # ...and while it is being commanded

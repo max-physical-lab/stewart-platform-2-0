@@ -11,7 +11,7 @@ import pytest
 
 from host import machsel
 from host.cal import rezero
-from host.rig.rigengine import Engine
+from host.cranklevel.rigengine import Engine
 from host.served.realsession import Session
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))

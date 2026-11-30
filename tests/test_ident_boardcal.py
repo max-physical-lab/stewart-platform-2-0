@@ -14,7 +14,7 @@ from host.cal import boardcal as BC
 from host.cal import boardhome as BH
 from host.cal.boardfit import lens
 from host.cal.extrinsics import moved
-from host.rig.rigmap import to_crank, to_target
+from host.cranklevel.rigmap import to_crank, to_target
 from host.cal.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
@@ -22,7 +22,7 @@ from vision.target import Target, nominal, placed
 
 
 def _theta(i: int, q_deg: float) -> float:
-    """The host's crank angle -> legsd's theta: the inverse of host.rig.rigmap.to_crank."""
+    """The host's crank angle -> legsd's theta: the inverse of host.cranklevel.rigmap.to_crank."""
     return 16 - q_deg if i % 2 == 0 else 16 + q_deg
 
 

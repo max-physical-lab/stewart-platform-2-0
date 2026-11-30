@@ -28,7 +28,7 @@ CMD = 19  # the app's count(): leg i's `cmd`, the crank angle its last TARGET wa
 class WorldWire:
     def __init__(self, world, plant, seed: int, rig: dict, err):
         """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; rig: rig.json's (the kinematics); err: the
-        encoders' zero error (host/emu/rig.py Rig.err: the firmware's q is crank + err)."""
+        encoders' zero error (host/emu/board.py Rig.err: the firmware's q is crank + err)."""
         self.world, self.plant, self.ik, self.err = world, plant, CrankIK(rig), np.asarray(err, float)
         self.d = Disturber(plant)
         self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)

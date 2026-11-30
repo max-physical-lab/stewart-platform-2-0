@@ -24,7 +24,7 @@ from typing import Callable
 import numpy as np
 
 from host import excite as stream
-from host.rig.rigdata import EASE
+from host.cranklevel.rigdata import EASE
 from core.profile import smoothstep
 
 

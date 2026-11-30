@@ -16,7 +16,7 @@ Every thread is guarded: one that dies of anything unforeseen ends the session (
 the drives told stop at once): a safety thread gone silently is the one failure this class must not have. The session never parks: the
 G474 faults a host silent for 250 ms (host/served/realsession.py), so `RealGate` stays open whoever watches. A host that dies (host/served/realrun.py)
 ends the session the same way; under `host.server` the process then exits 75 for launchd to restart (13 §A6: FATAL_EXIT).
-The construction is host/served/realrig.py's (`build`, re-exported here)."""
+The construction is host/served/realbuild.py's (`build`, re-exported here)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from . import realcmd, realframe, realrecord, realscripts
 from ..absent import AbsentMachine
 from ..link.linkio import LinkError
 from .realdrive import Drive
-from .realrig import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
+from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from ..opening import Opening
 from .realsession import Session
 from .realstops import Stops
@@ -60,10 +60,10 @@ class RealLive(Stops, Drive):
         self.stage_max: str | None = None  # --stage-max (08 §11): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/cal/boardrec.py; calhandlers.board_record)
-        self.rig_kind = "platform"  # the served rig (host/served/realrig.attach sets it); crank: self.crank is its Engine (host/rig/rigengine.py)
+        self.rig_kind = "platform"  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
         self.crank = None
-        self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realrig.py attach): None on a crank rig
-        self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realrig.py attach)
+        self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
+        self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emutime.py)
@@ -121,7 +121,7 @@ class RealLive(Stops, Drive):
         old, self.session, self.spec = self.session, session, spec
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
-            from .realrig import attach
+            from .realbuild import attach
             attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
         if not self.absent:  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")

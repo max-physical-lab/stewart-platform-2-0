@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from kin.crank import CrankIK
-from host.rig.rigmap import to_target
+from host.cranklevel.rigmap import to_target
 from core.profile import min_jerk_u
 
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)

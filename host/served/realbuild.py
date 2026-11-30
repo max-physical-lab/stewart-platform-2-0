@@ -23,7 +23,7 @@ class RealGate(Gate):
 
 
 def attach(live, rig_kind: str, runs_dir: str) -> None:
-    """The served rig's own parts. The crank-level rig: its Engine (host/rig/rigengine.py), which takes over the session's one tick (the runner
+    """The served rig's own parts. The crank-level rig: its Engine (host/cranklevel/rigengine.py), which takes over the session's one tick (the runner
     ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
     (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py)."""
     live.rig_kind = rig_kind
@@ -37,7 +37,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
         live.wall = RealWall(live)
         live.companions.append(live.wall)
         return
-    from host.rig.rigengine import Engine  # (the platform's processes do not need the crank rig)
+    from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)
 
     live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
     live.companions.append(live.crank)

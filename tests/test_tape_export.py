@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host.tapes import tape, tape_export
-from host.rig.rigmap import to_crank
+from host.cranklevel.rigmap import to_crank
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "legs_realrun.jsonl.gz"
 

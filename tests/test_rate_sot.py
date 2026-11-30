@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from host.emu import rig as emu_rig
+from host.emu import board as emu_board
 from host.rate import RATE
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,5 +27,5 @@ def test_the_host_rate_is_the_f5_timers_and_the_firmwares() -> None:
 
 
 def test_the_emulators_stream_is_the_host_rate() -> None:
-    assert emu_rig.STREAM == pytest.approx(1 / RATE)
+    assert emu_board.STREAM == pytest.approx(1 / RATE)
 

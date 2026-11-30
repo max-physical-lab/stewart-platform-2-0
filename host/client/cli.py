@@ -23,7 +23,7 @@ import aiohttp
 
 from core import paths
 from .. import verbs
-from ..rig.rigdata import MOVE_SPEED
+from ..cranklevel.rigdata import MOVE_SPEED
 from ..routetable import ROUTES, Route
 from .api import Client, Refused
 

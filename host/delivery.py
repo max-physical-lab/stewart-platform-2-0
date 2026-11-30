@@ -22,7 +22,7 @@ half their peak. Stored: the worst phase's peak as `spread` s, the band
 beyond the even step it amounts to (coefficient = KV·KP·(1/rate + spread)/2),
 so a servo refit rescales it. USB's rare hiccups (LATE, a late PC tick, a
 lost frame: ASSUMED 1e-3 a frame) and the drives' rare late replies (0.2-1 ms
-past their tick, 1.5 % of replies: host/emu/rig.py JITTER, the share the
+past their tick, 1.5 % of replies: host/emu/board.py JITTER, the share the
 bench's) are left out: they pile frames up or move one F5 a tick, and the
 drives saturate for a tick or two (measured 11-30: with them the worst peak
 is 1.3-2x; before FW_LOST_N one late reply restarted the G474's tick fit and
@@ -57,7 +57,7 @@ from space.cores import workers
 from twin import materials
 
 from .link import usb
-from .emu import rig as emu_rig
+from .emu import board as emu_board
 from .emu.cmachine import CMachine
 from .emu.lib import FW
 from .link.fwcfg import const
@@ -79,7 +79,7 @@ FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
 FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's (generated: bit
 # for bit; materials.json, the last, written by hand: its data, not its note)
-STEADY = (emu_rig.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
+STEADY = (emu_board.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
 FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
 
 
@@ -88,7 +88,7 @@ def timing() -> dict:
     p, _ = load()
     return {"rate": RATE, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_rig.JITTER),
+            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_board.JITTER),
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES[:-1], raw=True) | provenance.digests(FILES[-1:]),

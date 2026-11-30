@@ -74,18 +74,18 @@ def _range_tables() -> set[str]:
 OWNERS: dict[str, str | None] = {
     "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "plant/can.py",
     "TICK": None, "DRIVE_TICK": "plant/drive.py", "CLOCK_CHUNK_S": None,
-    "HZ": "host/rig/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
+    "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "host/cal/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
-    "PEAK": "host/cal/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rig/rigdata.py MOVE_SPEED)
-    "HOLD_ERR": "host/rig/rigdata.py", "RAMP_ERR": "host/rig/rigdata.py", "TH_MIN": "host/rig/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
-    "TH_MAX": "host/rig/rigdata.py", "MOVE_PEAK_MAX": "host/rig/rigdata.py", "RUN_PEAK": "host/rig/rigdata.py",
-    "TRIM_PEAK": "host/rig/rigdata.py", "TRAJ_TH_MAX": "host/rig/rigdata.py",
-    "EASE": "host/rig/rigdata.py", "READ_HZ": None,
+    "PEAK": "host/cal/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/cranklevel/rigdata.py MOVE_SPEED)
+    "HOLD_ERR": "host/cranklevel/rigdata.py", "RAMP_ERR": "host/cranklevel/rigdata.py", "TH_MIN": "host/cranklevel/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
+    "TH_MAX": "host/cranklevel/rigdata.py", "MOVE_PEAK_MAX": "host/cranklevel/rigdata.py", "RUN_PEAK": "host/cranklevel/rigdata.py",
+    "TRIM_PEAK": "host/cranklevel/rigdata.py", "TRAJ_TH_MAX": "host/cranklevel/rigdata.py",
+    "EASE": "host/cranklevel/rigdata.py", "READ_HZ": None,
     "RELEASE_TILT": "host/safety/powerrules.py", "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": None,  # a way out was the sim session's (retired with the sim kind)
     "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapes/tapestat.py", "FINE_STEP": "host/tapes/tapestat.py",
-    "ENABLE_TIMEOUT": "host/rig/rigdata.py", "TRAJ_START_TOL": "host/rig/rigdata.py", "TRAJ_DT": "host/rig/rigdata.py", "TRAJ_MIN_N": "host/rig/rigdata.py",
+    "ENABLE_TIMEOUT": "host/cranklevel/rigdata.py", "TRAJ_START_TOL": "host/cranklevel/rigdata.py", "TRAJ_DT": "host/cranklevel/rigdata.py", "TRAJ_MIN_N": "host/cranklevel/rigdata.py",
     "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",
 }
 # a copy that a later row of the unify plan removes: the name's strict xfail, citing the row (the strict xfail fails once the copy is gone).
@@ -127,9 +127,9 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, None, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, None, "move-planner"),
     ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, None, "script-runner"),
-    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rig/rigmap.py"}, None, "rig-map"),
+    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/cranklevel/rigmap.py"}, None, "rig-map"),
     ("engine: one controller", _defs("Host", "Engine"), {"host/host.py"},
-     "the crank-level rig's Engine (host/rig/rigengine.py) beside Host: the machine-unify backlog", "one-engine"),
+     "the crank-level rig's Engine (host/cranklevel/rigengine.py) beside Host: the machine-unify backlog", "one-engine"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, None, "tape-format"),
     ("record: hwc.run/1 is an export only", _files_with("hwc.run/1"), {"host/tapes/tape_export.py"},
      "P4.3 (D2: hwc.run/1 only as export; host/record.py and realrecord write it)", "run-format"),
@@ -154,7 +154,7 @@ def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> Non
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
     """P1.14b2 step 5: host/crankrig is gone; its parts are the one stack's modules."""
     assert not (ROOT / "host" / "crankrig").exists()
-    for f in ("rig/rigengine", "rig/admit", "scriptrun", "safety/recover", "rig/rigverbs", "refused", "rig/rigmap", "rig/rigdata"):
+    for f in ("cranklevel/rigengine", "cranklevel/admit", "scriptrun", "safety/recover", "cranklevel/rigverbs", "refused", "cranklevel/rigmap", "cranklevel/rigdata"):
         assert (ROOT / "host" / f"{f}.py").exists(), f
 
 

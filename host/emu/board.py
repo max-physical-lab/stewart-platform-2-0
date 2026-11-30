@@ -32,7 +32,7 @@ STREAM = 1.25e-3  # s: the host's 800 Hz
 
 
 @dataclass
-class Rig:
+class Board:
     world: SettingsWorld
     app: A.AppC
     calib: Calib
@@ -46,7 +46,7 @@ class Rig:
         self.world.sent.clear()
 
 
-def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = JITTER) -> Rig:
+def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = JITTER) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
     port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (a mutant: tests/g474c/mutant.py); `jitter`: the drives' reply
     lateness (host/emu/world.py `_late`; None: none)."""
@@ -66,30 +66,30 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in err))  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
-    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed), app, calib, err, None, kw)
+    board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed), app, calib, err, None, kw)
     if booted:
-        bring_up(rig)
-    return rig
+        bring_up(board)
+    return board
 
 
 class Ghost:
-    """A stand-in host: 800 Hz TARGETs for `q` with tags of its own (negative: before any real host's), until `rig` hears a real one."""
+    """A stand-in host: 800 Hz TARGETs for `q` with tags of its own (negative: before any real host's), until `board` hears a real one."""
 
-    def __init__(self, rig: Rig, q):
-        self.rig, self.q, self.k, self.next = rig, np.asarray(q, float), 0, rig.world.p.t
+    def __init__(self, board: Board, q):
+        self.board, self.q, self.k, self.next = board, np.asarray(q, float), 0, board.world.p.t
 
     def feed(self, t: float) -> None:
         while self.next <= t:
-            self.rig.app.rx(t, wire.encode(wire.Target(-1e3 + self.k * STREAM, self.q)))
+            self.board.app.rx(t, wire.encode(wire.Target(-1e3 + self.k * STREAM, self.q)))
             self.k, self.next = self.k + 1, self.next + STREAM
 
     def next_due(self) -> float:
         return self.next
 
 
-def run_to(rig: Rig, t_end: float, ghost: Ghost | None = None) -> None:
+def run_to(board: Board, t_end: float, ghost: Ghost | None = None) -> None:
     """The world on to `t_end` (plant s), the ghost's frames fed as they fall due."""
-    w = rig.world
+    w = board.world
     while w.p.t < t_end:
         step_to = min(t_end, ghost.next_due() if ghost else t_end)
         w.advance(max(step_to, w.p.t + w.p.dt))
@@ -98,30 +98,30 @@ def run_to(rig: Rig, t_end: float, ghost: Ghost | None = None) -> None:
         w._emit()
 
 
-def _wait(rig: Rig, state: str, limit: float, ghost: Ghost | None = None) -> None:
-    end = rig.world.p.t + limit
-    while rig.app.state != state:
-        if rig.world.p.t > end:
-            raise RuntimeError(f"the emulated firmware did not reach {state!r} in {limit} s: {rig.app.state} {rig.app.status(0.0)['fault']!r}")
-        run_to(rig, rig.world.p.t + 0.01, ghost)
+def _wait(board: Board, state: str, limit: float, ghost: Ghost | None = None) -> None:
+    end = board.world.p.t + limit
+    while board.app.state != state:
+        if board.world.p.t > end:
+            raise RuntimeError(f"the emulated firmware did not reach {state!r} in {limit} s: {board.app.state} {board.app.status(0.0)['fault']!r}")
+        run_to(board, board.world.p.t + 0.01, ghost)
 
 
-def bring_up(rig: Rig) -> Ghost:
-    """CONFIG, Enable and a walk to pose 0 (crank 0), by a stand-in host; the ghost that keeps holding it is left on `rig.ghost`."""
-    w, app = rig.world, rig.app
-    app.rx(w.p.t, wire.encode(rig.calib.config(1)))
+def bring_up(board: Board) -> Ghost:
+    """CONFIG, Enable and a walk to pose 0 (crank 0), by a stand-in host; the ghost that keeps holding it is left on `board.ghost`."""
+    w, app = board.world, board.app
+    app.rx(w.p.t, wire.encode(board.calib.config(1)))
     w._emit()
-    _wait(rig, "off", 10)
-    run_to(rig, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
+    _wait(board, "off", 10)
+    run_to(board, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
     app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None)))
     w._emit()
-    start = w.p.cranks() + rig.err  # (in the firmware's own coordinates: what its q says)
-    ghost = Ghost(rig, start)
-    _wait(rig, "on", 10, ghost)
-    t0, walk = w.p.t, float(np.abs(start - rig.err).max() / WALK_RATE)
+    start = w.p.cranks() + board.err  # (in the firmware's own coordinates: what its q says)
+    ghost = Ghost(board, start)
+    _wait(board, "on", 10, ghost)
+    t0, walk = w.p.t, float(np.abs(start - board.err).max() / WALK_RATE)
     while w.p.t < t0 + walk + 1.0:
-        ghost.q = rig.err + (start - rig.err) * max(0.0, 1.0 - (w.p.t - t0) / walk)
-        run_to(rig, w.p.t + STREAM, ghost)
+        ghost.q = board.err + (start - board.err) * max(0.0, 1.0 - (w.p.t - t0) / walk)
+        run_to(board, w.p.t + STREAM, ghost)
     app.up_bytes()  # no host was there: a G474 holds nothing unconfigured (usb_cdc.c), so the boot's frames are gone, not served to the first
-    rig.ghost = ghost  # real host (whose handshake read an `off` STATUS of this boot: it sent a CONFIG into a machine that was on, or never stopped it)
+    board.ghost = ghost  # real host (whose handshake read an `off` STATUS of this boot: it sent a CONFIG into a machine that was on, or never stopped it)
     return ghost

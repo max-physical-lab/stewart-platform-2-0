@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from host.safety import accel
-from host.rig import rigverbs as crank
+from host.cranklevel import rigverbs as crank
 from host.refused import Refused
-from host.rig.rigdata import MOVE_PEAK_MAX
-from host.rig.rigmap import to_crank
+from host.cranklevel.rigdata import MOVE_PEAK_MAX
+from host.cranklevel.rigmap import to_crank
 from tests.test_crankrig_engine import Machine, engine, tick
 
 

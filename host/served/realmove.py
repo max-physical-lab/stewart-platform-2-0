@@ -15,7 +15,7 @@ import numpy as np
 
 from ..safety import certify
 from ..poseio import as_pose
-from ..rig.rigdata import MOVE_SPEED
+from ..cranklevel.rigdata import MOVE_SPEED
 from .realscripts import _ask
 from ..scriptrun import ScriptRun
 
@@ -41,7 +41,7 @@ def start(live, page, msg: dict) -> None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
     the move is planned and told only."""
-    speed = msg.get("speed", MOVE_SPEED["platform"])  # the one share of the budget (host/rig/rigdata.py MOVE_SPEED)
+    speed = msg.get("speed", MOVE_SPEED["platform"])  # the one share of the budget (host/cranklevel/rigdata.py MOVE_SPEED)
     if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not 0 < speed <= 1:
         raise ValueError(f"speed {speed!r}: want 0 < speed <= 1 (of the fastest move)")
     target = as_pose(msg.get("target"))

@@ -14,7 +14,7 @@ HOLD_ERR, RAMP_ERR = 4.0, 4.0
 TH_MIN, TH_MAX = 0.0, 95.0
 MOVE_PEAK_MAX = 15.0
 # A `move`'s speed is one share (0,1] of the rig's budget. The platform's default is the Move page's slider (60 %, web/control/move.js).
-# The crank's default reproduces the old PEAK of 7 deg/s: the move's peak is speed · W (host/rig/rigverbs.py move), W = MOVE_PEAK_MAX = 15 deg/s,
+# The crank's default reproduces the old PEAK of 7 deg/s: the move's peak is speed · W (host/cranklevel/rigverbs.py move), W = MOVE_PEAK_MAX = 15 deg/s,
 # so the share is 7 / 15 and 7/15 · 15 = 7 deg/s.
 MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}
 RUN_PEAK = 600.0
@@ -26,7 +26,7 @@ TRAJ_MIN_N = 3
 EASE = 0.8
 ENABLE_TIMEOUT = 6.0  # s: an Enable not on by then is a failed one (the crank rig's; the platform's Enable is held to its own wait)
 
-# The crank-level rig's map (the one definition, host/rig/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
+# The crank-level rig's map (the one definition, host/cranklevel/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
 # (90 = vertical up). Even legs are mirrored (16 − θ), odd legs are not (θ − 16); the map is its own inverse per leg.
 MAP_SIGN = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0)
 MAP_OFFSET = (16.0, -16.0, 16.0, -16.0, 16.0, -16.0)

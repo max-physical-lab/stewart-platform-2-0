@@ -5,7 +5,7 @@
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
 The process speaks the G474's USB protocol (host/link/wire.py) on a pty and runs, behind it, the C firmware itself (core + USB codec,
-hardened: host/emu/rig.py) over six SERVO42D models on the CAN buses and the MuJoCo plant (host/emu/plants.py; `--plant crude`: a
+hardened: host/emu/board.py) over six SERVO42D models on the CAN buses and the MuJoCo plant (host/emu/plants.py; `--plant crude`: a
 unit inertia on each shaft, for the link's own tests): host <-> pty <-> firmware <-> drives <-> plant. It runs on the wall clock
 (x `timescale`: host/link/linkio.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
 firmware's bytes go out as it writes them. Cold by default as the live session builds one (lying on its stops, booting to `off`
@@ -40,7 +40,7 @@ import time
 import tty
 
 
-from .emu import rig as R
+from .emu import board as B
 from .emu.worldwire import WorldWire
 from .served.realtwin import rig_of
 from .link import wire
@@ -60,19 +60,19 @@ UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ri
 PTY_HELD = 512
 
 class Emulator:
-    def __init__(self, rig: R.Rig, clock: Clock, cam=None, world=None, room=lambda: UP_HELD):
-        self.rig, self.clock, self.cam = rig, clock, cam  # cam: a host/emu/camwire.py CamWire, or None
+    def __init__(self, board: B.Board, clock: Clock, cam=None, world=None, room=lambda: UP_HELD):
+        self.board, self.clock, self.cam = board, clock, cam  # cam: a host/emu/camwire.py CamWire, or None
         self.room = room  # bytes the host's side takes now without a loss (pty_room: what the pty's queue has left of PTY_HELD)
         self.world = world  # a host/emu/worldwire.py WorldWire (the disturbances, the world report), or None (the crude plant)
         self.wires = [x for x in (cam, world) if x is not None]  # each: next_event() (the world stops there), pump() after
-        self.base, self.c0 = rig.world.p.t, clock.now()  # plant s at serving's start
+        self.base, self.c0 = board.world.p.t, clock.now()  # plant s at serving's start
         self.mute = self.deaf = False
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0, "slowed": 0}  # behind_max: plant s the clock ran ahead
         self.gov: tuple[float, float] | None = None  # while it slows the shared clock: (the scale it found, the scale it set)
         self._rx_lock, self._rx_buf, self._rx_last = threading.Lock(), bytearray(), -math.inf  # the receive (`_drain`)
         self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
-        self.window = [rig.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
+        self.window = [board.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
         if world is not None:
             world.pace = self.pace
 
@@ -81,14 +81,14 @@ class Emulator:
         (droppable) is refused while anything is in it, so STATUS never queues behind STATUS; anything else is taken while it fits, and a
         REPLY that does not is the firmware's loss, counted (up_lost). Batches cut whole past the ring (until 11-30) took the REPLYs
         written among the STATUS, and the STATUS that queued made a slow host read stale ones. No host yet (the stand-in): nothing held."""
-        if self.rig.ghost is None:
-            self.rig.app.set_busy(bool(self.pending))
-            self.rig.app.set_room(UP_HELD - len(self.pending))
+        if self.board.ghost is None:
+            self.board.app.set_busy(bool(self.pending))
+            self.board.app.set_room(UP_HELD - len(self.pending))
 
     def pace(self) -> dict:
         """How fast it ran since the last call (the world report's, once a frame): rt, plant s per wall s; rtMax, plant s per wall s of the
         serving loop's own work (its waits for the clock left out: what it would run at flat out, the timescale's ceiling here)."""
-        t, wall = self.rig.world.p.t, time.perf_counter()
+        t, wall = self.board.world.p.t, time.perf_counter()
         sim, dt, waited = t - self.window[0], wall - self.window[1], self.window[2]
         self.window = [t, wall, 0.0]
         return {"rt": sim / dt if dt > 0 else 0.0, "rtMax": sim / (dt - waited) if dt - waited > 0 else None}
@@ -100,11 +100,11 @@ class Emulator:
     def _apply(self, line: str) -> None:
         a = line.split()
         if a[0] == "fault" and a[2] == "turn":
-            self.rig.world.fault(int(a[1]), "turn", k=int(a[3]))
+            self.board.world.fault(int(a[1]), "turn", k=int(a[3]))
         elif a[0] == "fault":
-            self.rig.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
+            self.board.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
         elif a[0] == "reboot":
-            self.rig.reboot(int(a[1]))
+            self.board.reboot(int(a[1]))
         elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
             from .emu.camwire import parse_ball
 
@@ -131,7 +131,7 @@ class Emulator:
     def _advance(self, until: float | None = None, want: float | None = None) -> float:
         """The world on toward the clock's time (`want`: the caller's, else now; or `until`, earlier) by at most CHUNK; how far behind the
         clock it is, plant s."""
-        w, ghost = self.rig.world, self.rig.ghost
+        w, ghost = self.board.world, self.board.ghost
         want = self._plant_now() if want is None else want
         if ghost:
             ghost.feed(w.p.t)
@@ -151,14 +151,14 @@ class Emulator:
             want = self._plant_now()  # (before the drain: whatever the host wrote by now is in the inbox before the world passes it)
             self._drain(tp, rx)
             inbox.extend(self._take(rx, 0.0))
-            was = self.rig.world.p.t
+            was = self.board.world.p.t
             behind = self._advance(inbox[0][0] if inbox else None, want=want)  # one CHUNK at most, never past the next packet
-            self._deliver(inbox, stalled=self.rig.world.p.t <= was, want=want)
+            self._deliver(inbox, stalled=self.board.world.p.t <= was, want=want)
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
             self._govern(behind)
-            out = self.rig.app.up_bytes()
+            out = self.board.app.up_bytes()
             if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then the ring (set_room above)
-                if self.rig.ghost is not None:
+                if self.board.ghost is not None:
                     try:
                         n = 0 if self.pending else tp.write_some(out[:self.room()])
                     except LinkClosed:
@@ -186,13 +186,13 @@ class Emulator:
         uplink between, however far behind the world is: a world that caught up to a packet in one go wrote no STATUS for as long
         (400 ms on a loaded oscar: a lost link, 11-30). A world that cannot step finer (`stalled` short of a packet the clock has
         passed) applies it there, as near as it gets."""
-        w = self.rig.world
+        w = self.board.world
         while inbox and (inbox[0][0] <= w.p.t + 1e-9 or (stalled and inbox[0][0] <= want)):
             _, data = inbox.popleft()
             stalled = False
             if not self.deaf:
-                self.rig.ghost = None  # a real host speaks: the stand-in stops
-                self.rig.app.rx(w.p.t, data)
+                self.board.ghost = None  # a real host speaks: the stand-in stops
+                self.board.app.rx(w.p.t, data)
                 w._emit()
                 self.stats["down"] += len(data)
 
@@ -320,35 +320,35 @@ def main(argv=None) -> None:
     ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
     ap.add_argument("--camera-marks", action="store_true", help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball")
     args = ap.parse_args(argv)
-    rig = R.build(args.seed, args.plant, args.booted, args.ball)
+    board = B.build(args.seed, args.plant, args.booted, args.ball)
     clock = Clock(args.timescale, args.clock)
     cam = None
     if args.camera_fd is not None and args.camera_marks:
         from .emu.markwire import MarkWire
 
-        cam = MarkWire(getattr(rig.world.p, "plant", rig.world.p), args.camera_fd, args.seed)
+        cam = MarkWire(getattr(board.world.p, "plant", board.world.p), args.camera_fd, args.seed)
     elif args.camera_fd is not None:
         from .emu.camwire import CamWire
 
-        cam = CamWire(getattr(rig.world.p, "plant", rig.world.p), args.camera_fd, args.seed, args.camera_truth)
-    inner = getattr(rig.world.p, "plant", rig.world.p)
+        cam = CamWire(getattr(board.world.p, "plant", board.world.p), args.camera_fd, args.seed, args.camera_truth)
+    inner = getattr(board.world.p, "plant", board.world.p)
     world = None
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
-        world = WorldWire(rig.world, inner, args.seed, rig_of(), rig.err)
+        world = WorldWire(board.world, inner, args.seed, rig_of(), board.err)
     tp, device, slave = open_pty()
-    emu = Emulator(rig, clock, cam, world, pty_room(slave))
+    emu = Emulator(board, clock, cam, world, pty_room(slave))
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     signal.signal(signal.SIGUSR1, lambda *_: setattr(emu, "mute", not emu.mute))
     signal.signal(signal.SIGUSR2, lambda *_: setattr(emu, "deaf", not emu.deaf))
     threading.Thread(target=lambda: [emu.command(line) for line in sys.stdin], daemon=True).start()
-    c = rig.calib
+    c = board.calib
     print(f"EMU_DEVICE={device}", flush=True)
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
     sys.setswitchinterval(5e-4)  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/realrun.py does the same)
     try:
-        emu.c0, emu.base = clock.now(), rig.world.p.t  # serving starts now
+        emu.c0, emu.base = clock.now(), board.world.p.t  # serving starts now
         emu.serve(tp, stop)
     finally:
         if emu.gov is not None and clock.scale == emu.gov[1]:  # (stopped while it slowed the shared clock: the host gets its scale back)

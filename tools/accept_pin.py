@@ -1,7 +1,7 @@
 """Pin the motion acceptance's sequence and baselines from the legsd run files (felix ~/tmp/sp2/runs), into host/accept_motions.json.
 
 - The sequence: the 14 legsd `arrive` runs of 2026-11-29 (run-20261129-115949 … 120006, in time order). Each header's `to` is the bench's
-  crank angles θ (deg, six legs); the host's crank angles are q_i = to_crank(θ) (host/rig/rigmap.py to_crank: the inverse of the bench's
+  crank angles θ (deg, six legs); the host's crank angles are q_i = to_crank(θ) (host/cranklevel/rigmap.py to_crank: the inverse of the bench's
   q_th, 16 − θ on even legs, θ − 16 on odd); the pose is kin/crank.py CrankIK.forward(q) from pose 0 (chord=False: a function of q
   alone). Each pose is checked against CrankIK.solve (the round trip returns q).
 - The baselines, per run file, with the same functions host/accept.py uses on the hub:
@@ -63,7 +63,7 @@ def run_lag(ticks: list[dict]) -> float | None:
 
 def pose_of(ik: CrankIK, theta) -> tuple[list[float], list[float]]:
     """(the pose, the crank q in deg) of one arrive's θ (deg, six legs); raises if the round trip does not return q."""
-    from host.rig.rigmap import to_crank  # the one crank map (single source)
+    from host.cranklevel.rigmap import to_crank  # the one crank map (single source)
     q_deg = to_crank("crank", theta).tolist()
     q = np.radians(q_deg)
     pose = ik.forward(q, guess=np.zeros(6), chord=False)

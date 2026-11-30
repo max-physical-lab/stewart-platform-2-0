@@ -1,8 +1,8 @@
 """The crank-level rig's control state machine: one `Session`'s machine (the real G474 or the emulator), commanded one raw crank angle
-per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/rig/rigmap.py to_crank), so the rig needs no platform.
+per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/cranklevel/rigmap.py to_crank), so the rig needs no platform.
 
 Ported from the legs daemon (removed in f893beb3), with the ctl file, the per-command ids and the release retry loop gone: a verb
-(host/rig/rigverbs.py, host/cal/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
+(host/cranklevel/rigverbs.py, host/cal/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
 `legs` block). `tick()` is the one tick's host (host/served/realrun.py RealRunner, 800 Hz), under the runner's lock.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,
@@ -21,20 +21,20 @@ from source import provenance
 from host.safety import accel
 from core.profile import min_jerk
 from host.rate import RATE
-from host.rig.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
+from host.cranklevel.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
 from host.setpoint import StreamFilter
 from host.streamparts import CrankBudget
 
-from host.rig.rigmap import CrankRig, to_crank, to_target
+from host.cranklevel.rigmap import CrankRig, to_crank, to_target
 from host.planning import plan_move
 
 from host.safety import recover
-from host.rig.admit import err_limit, parse_start, size_run
+from host.cranklevel.admit import err_limit, parse_start, size_run
 from host.tapes import tape
 from host.refused import Refused
 
 from host.scriptrun import ScriptRun
-from host.rig.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
+from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
 HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link (P1.14b2)
 
@@ -292,7 +292,7 @@ class Engine:
             self.do_stop("the rig is closing")
 
     def refresh_status(self, st, r) -> None:
-        if self.clock.now() - self.last_stat >= 0.2:  # the page's legs block (host/rig/rigfold.py snapshot), five times a second
+        if self.clock.now() - self.last_stat >= 0.2:  # the page's legs block (host/cranklevel/rigfold.py snapshot), five times a second
             self.last_stat, self.snap = self.clock.now(), snapshot(self, st, r)
 
 def fmt(th) -> str:

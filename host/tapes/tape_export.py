@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host.rig.rigmap import to_target
+from host.cranklevel.rigmap import to_target
 
 from core import paths
 from host.tapes import tape, tapestat
@@ -36,7 +36,7 @@ def crank_check(rec: Recording) -> float | None:
         return None
     x = np.array([p["r_deg"] for p in T], float) + z
     th = np.array([p["theta_read"] for p in T], float)
-    return float(np.abs(th - to_target("crank", x)).max())  # the one map (host/rig/rigmap.py)
+    return float(np.abs(th - to_target("crank", x)).max())  # the one map (host/cranklevel/rigmap.py)
 
 
 def _tape_meta(rec: Recording, path: Path) -> dict:

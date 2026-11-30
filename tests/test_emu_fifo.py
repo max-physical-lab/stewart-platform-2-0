@@ -2,7 +2,7 @@
 landing on a full FIFO was refused, and asked again a whole `every` later at the same phase, 70-240 ms (bench 2026-11-26: legs 2 and 5, the third drive of a
 bus, ~6 a 100 s run). The fix (a refused read asked again on the next timer tick, a position older than FW_READ_MAX asked on the slot whatever else carries
 it) is the contract of firmware/g474/test/ut_read_age.c with the port refusing on purpose; here the port refuses as the board's does (frames queued, TX
-completion reported), over the six SERVO42D models, in-process (host/emu/rig.py Rig, a stand-in host that streams ideally: not through the pty emulator).
+completion reported), over the six SERVO42D models, in-process (host/emu/board.py Rig, a stand-in host that streams ideally: not through the pty emulator).
 
 Since the reads moved to the gap after an F5 (12-01, fw_slots.c reply_clear) a bus's frames no longer fill the 3-deep FIFO here (0 refusals in 20 s; the
 old slots 1, and neither starved without the fix: the 11-26 stall no longer reproduces in this model), so the fix is shown on a FIFO of 2: refused often,
@@ -13,23 +13,23 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from host.emu import rig as R
+from host.emu import board as B
 from tests.g474c import mutant
 
 SECONDS = 20.0  # the stream (the board stalled ~6 times in 100 s)
 LONGEST = 0.045  # s: a position-read gap this long while ON is a stall (FW_STALL_READ)
 
 
-def longest_gaps(lib=None, seconds: float = SECONDS, seed: int = 3, fifo: int = R.FIFO) -> tuple[np.ndarray, int]:
+def longest_gaps(lib=None, seconds: float = SECONDS, seed: int = 3, fifo: int = B.FIFO) -> tuple[np.ndarray, int]:
     """(each leg's longest gap between new position reads, s; the port's refusals) over `seconds` of the stream of a booted machine."""
-    rig = R.build(seed, "crude", booted=True, lib=lib, fifo=fifo)
-    w, app, g = rig.world, rig.app, rig.ghost
+    board = B.build(seed, "crude", booted=True, lib=lib, fifo=fifo)
+    w, app, g = board.world, board.app, board.ghost
     assert g is not None
-    R.run_to(rig, w.p.t + 1.0, g)
+    B.run_to(board, w.p.t + 1.0, g)
     last, worst = np.array([app.get(4, i) for i in range(6)]), np.zeros(6)
     end = w.p.t + seconds
     while w.p.t < end:
-        R.run_to(rig, w.p.t + R.STREAM, g)
+        B.run_to(board, w.p.t + B.STREAM, g)
         now = np.array([app.get(4, i) for i in range(6)])
         moved = now != last
         worst = np.where(moved, np.maximum(worst, now - last), worst)

@@ -11,9 +11,9 @@ from __future__ import annotations
 import numpy as np
 
 from host.safety import powerrules, powerview, recover
-from host.rig.rigengine import Engine
+from host.cranklevel.rigengine import Engine
 from host.refused import Refused
-from host.rig.rigdata import MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
+from host.cranklevel.rigdata import MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
 
 
 def legs_of(v) -> list[int]:

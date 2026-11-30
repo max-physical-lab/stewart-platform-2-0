@@ -5,11 +5,11 @@ machine a Runner (host/runner.py) steps (the Python firmware it replaced was ret
 Booted (`booted`): the real firmware refuses drives found enabled at power-up (their crank angle unknown:
 "enabled at power-up … qok 0"), so a booted machine is made the way the bench makes one, CONFIG then Enable, with the platform held
 at pose 0 by a fixture while it boots (MuJoCo's gravity off: the unpowered plant starts at pose 0 and nothing falls) and let go once
-the drives hold it (0.1 s of plant time; measured 11-30). Until the first `send` a stand-in host holds pose 0 (host/emu/rig.py Ghost:
+the drives hold it (0.1 s of plant time; measured 11-30). Until the first `send` a stand-in host holds pose 0 (host/emu/board.py Ghost:
 the firmware faults a PC silent for 250 ms).
 
 What the host is told is the firmware's: `status` reads its core (sa_core_status), `power` is a POWER frame and a refusal is its REPLY's
-words (ValueError). The encoders' zero error is the magnets' (rig.build's `err`, known to the host: `calib`); a zero error hidden
+words (ValueError). The encoders' zero error is the magnets' (board.build's `err`, known to the host: `calib`); a zero error hidden
 from the host (`set_zero`, `level`: q = crank − zero) is the magnets moved by it before the machine boots (the boot waits for the
 first call that needs it, so a study sets it first). Picklable: the C state goes as bytes (applib.py AppC).
 """
@@ -27,7 +27,7 @@ from host.cal.calib import IDENTITY, TURN, Calib
 from host.machine import Status, machine_clocks
 
 from . import applib as A
-from . import rig as R
+from . import board as B
 from .plants import MujocoPlant
 from .settings import SettingsWorld
 
@@ -38,7 +38,7 @@ BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.
 class CMachine:
     has_firmware = False  # (its HEALTH frames are not served yet: health() is empty)
 
-    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=R.JITTER, plant=None, tim=None,
+    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=B.JITTER, plant=None, tim=None,
                  usb: bool = False, **plant_kw):
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
@@ -59,12 +59,12 @@ class CMachine:
             mp = MujocoPlant.around(plant, self.log)
             abs0 = np.array([dv.abs0 for dv in plant.drives])
         self.plant, self.abs0 = mp.plant, abs0  # plant/plant.py Plant: what a Runner steps and reads
-        self.err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error the host knows: q = crank + err (rig.build's)
+        self.err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error the host knows: q = crank + err (board.build's)
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self._calib()
-        self.app = A.AppC(mp.t, 0, fw_id=R.FW_ID, tim=tim, hardened=True, fifo=R.FIFO, lib=None)
+        self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
         self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed)
-        self.rig = R.Rig(self.world, self.app, self.calib, self.err, None, {"fifo": R.FIFO, "lib": None})
+        self.board = B.Board(self.world, self.app, self.calib, self.err, None, {"fifo": B.FIFO, "lib": None})
         self.seq = 0
         self.down = None if not usb else usb_m.Pipe(usb_m.Draws(np.random.default_rng(rng.integers(2**63))))
         self.jitter = np.random.default_rng(rng.integers(2**63)) if usb else None  # the PC tick's σ (usb.TICK_JITTER)
@@ -107,7 +107,7 @@ class CMachine:
 
     def configure(self) -> "CMachine":
         """A cold boot, as the hub boots the bench: CONFIG (the homing turns of the magnets where the legs stand now) -> `off`; the
-        drives stay off. Until the first `send` a stand-in host speaks for the PC (rig.Ghost: it holds the legs where they read)."""
+        drives stay off. Until the first `send` a stand-in host speaks for the PC (board.Ghost: it holds the legs where they read)."""
         if self.configured:
             raise ValueError("CMachine.configure: the G474 is configured already")
         self.configured = True
@@ -115,8 +115,8 @@ class CMachine:
         w = self.world
         self.app.rx(w.p.t, wire.encode(self.calib.config(self._seq())))
         w._emit()
-        self.rig.ghost = R.Ghost(self.rig, w.p.cranks() + self.err)
-        R._wait(self.rig, "off", BOOT_LIMIT, self.rig.ghost)
+        self.board.ghost = B.Ghost(self.board, w.p.cranks() + self.err)
+        B._wait(self.board, "off", BOOT_LIMIT, self.board.ghost)
         self.app.up_bytes()  # (nobody was reading: the boot's frames are not a host's)
         return self
 
@@ -132,7 +132,7 @@ class CMachine:
             self.configure()
             t_on = self.plant.t
             self.power("enable")
-            R._wait(self.rig, "on", BOOT_LIMIT, self.rig.ghost)
+            B._wait(self.board, "on", BOOT_LIMIT, self.board.ghost)
             # `on` comes before each drive's own arming ends (its ZERO, then its F5 stream): held until every leg streams (let go
             # sooner, the weight moved two legs still arming and their stream began 70 ms late, a step: measured 11-30)
             while {e[1] for e in self.log if e[0] >= t_on and e[2] == "f5"} != set(range(self.plant.n)):
@@ -155,7 +155,7 @@ class CMachine:
     def send(self, q, t: float | None = None) -> None:
         """Crank angles for host time t (the TARGET's tag): a USB frame into the firmware now (`usb`: when the pipe brings it)."""
         self._up()
-        self.rig.ghost = None  # a real host speaks: the stand-in stops
+        self.board.ghost = None  # a real host speaks: the stand-in stops
         frame = wire.encode(wire.Target(self.plant.t if t is None else t, np.asarray(q, float)))
         if self.down is None:
             self.app.rx(self.plant.t, frame)
@@ -198,8 +198,8 @@ class CMachine:
         self._up()
         w = self.world
         t = w.now = self.plant.t
-        if self.rig.ghost is not None:
-            self.rig.ghost.feed(t)
+        if self.board.ghost is not None:
+            self.board.ghost.feed(t)
         if self.down is not None and t >= self.down.next:
             for frame in self.down.take(t):
                 self.app.rx(t, frame)
@@ -220,8 +220,8 @@ class CMachine:
         """Nothing before then: the firmware's wake, a bus frame due, a USB frame in, the stand-in's next frame."""
         self._up()
         due = [self.app.next_wake, *(b.next for b in self.world.buses), math.inf if self.down is None else self.down.next]
-        if self.rig.ghost is not None:
-            due.append(self.rig.ghost.next_due())
+        if self.board.ghost is not None:
+            due.append(self.board.ghost.next_due())
         return min(due)
 
 

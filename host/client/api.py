@@ -216,7 +216,7 @@ class Client:
         return self.planned[mark]
 
     def move_legs(self, msg: dict) -> str:
-        """move on the crank-level rig (host/rig/rigverbs.py move: one theta or six, deg; legs; speed a share of its budget): its engine
+        """move on the crank-level rig (host/cranklevel/rigverbs.py move: one theta or six, deg; legs; speed a share of its budget): its engine
         answers in the frame's legs.note, not with a plan. -> that note."""
         self.command(msg)
         return str(self.frame(fresh=True).get("legs", {}).get("note", ""))

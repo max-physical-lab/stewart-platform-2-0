@@ -12,7 +12,7 @@ from host.cal import calhist, calib, rezero
 from host.cal.calstore import CalStore
 from host.cal import calwrites
 from host.refused import Refused
-from host.rig.rigengine import Engine, fold_zero
+from host.cranklevel.rigengine import Engine, fold_zero
 from host.served.realrun import LoopStats
 
 

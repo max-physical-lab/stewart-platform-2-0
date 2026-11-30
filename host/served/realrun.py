@@ -44,7 +44,7 @@ class RealRunner:
         self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
-        self._rebased = 0  # the host's `rebased` (host/rig/rigengine.py) the guard last saw
+        self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
         self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
         self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py Recording)
         self._stop = threading.Event()

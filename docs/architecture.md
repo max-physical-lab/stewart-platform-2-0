@@ -34,7 +34,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 動詞：`host/verbtable.py` 是唯一的表（一列一動詞）；`host/verbs.py` 由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
   - 模式：`host/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/host.py`（Hold／Follow、`Host`）、`host/modes.py`（Balance）、`host/plan.py`（Move 規劃）、`host/scripts.py`。
   - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）。
-  - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/served/realrig.py` 掛上。
+  - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/served/realbuild.py` 掛上。
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
   - 時鐘：`host/served/realrun.py`（牆鐘 800 Hz，`host/rate.py`）；emu 的暫停與倍速作用在連線時鐘（`host/emutime.py`，模擬器行程同讀）。
 - **機器**（`host/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）

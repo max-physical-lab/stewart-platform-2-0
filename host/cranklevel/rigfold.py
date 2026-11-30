@@ -1,4 +1,4 @@
-"""The crank-level rig's whole-turn fold of a zero (host/rig/rigengine.py _tick_on calls it): Stop, relabel the whole turn through the one
+"""The crank-level rig's whole-turn fold of a zero (host/cranklevel/rigengine.py _tick_on calls it): Stop, relabel the whole turn through the one
 rezero route (calwrites.zero_apply), Enable again in place; and the frame's legs block (snapshot)."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
-    from host.rig.rigengine import Engine
+    from host.cranklevel.rigengine import Engine
 
 
 def fold_zero(eng: Engine, legs: list[int]) -> None:

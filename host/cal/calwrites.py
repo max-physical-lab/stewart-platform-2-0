@@ -1,7 +1,7 @@
 """The calibration writes (docs/unify-plan/12 §3.5: `calrun.trim`, `calrun.current`, `calrun.zero.apply`, `calrun.restore`): every one goes
 through host/cal/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
 Split from the former calverbs module (#7, 33c92382): the reads are host/cal/calreads.py, the other calrun actions host/cal/calhandlers.py, the dispatch the verb
-registry (host/served/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/rig/rigengine.py) and act on it; `crank_write` is the
+registry (host/served/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/cranklevel/rigengine.py) and act on it; `crank_write` is the
 crank-level rig's door (its lock, its own checks; the skip source is host/cal/skipapply.py's); on the platform rig zero.apply alone goes through,
 to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
 
@@ -20,9 +20,9 @@ from host.cal.calreads import store
 from host.cal.calstore import Conflict
 from core.profile import min_jerk
 from host.refused import Refused
-from host.rig.rigdata import TRIM_PEAK
-from host.rig.rigmap import to_crank
-from host.rig.rigengine import Engine
+from host.cranklevel.rigdata import TRIM_PEAK
+from host.cranklevel.rigmap import to_crank
+from host.cranklevel.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
 ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/cal/skipapply.py); landing (the reads confirmed)
@@ -121,7 +121,7 @@ def platform_zero(live, msg: dict) -> str:
     model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there."""
     if msg.get("source") not in ("manual", "landing"):
         raise ValueError(f"zero.apply: source {msg.get('source')!r} on the platform rig: manual or landing")
-    from host.rig.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)
+    from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)
 
     legs = legs_of(msg["legs"])
     out = _zero(live.session, legs, msg.get("truth_deg"), expect_rev(msg), msg.get("keep_fraction") is True,
@@ -175,7 +175,7 @@ def restore(live, msg: dict) -> dict:
 def crank_write(live, action: str, msg: dict) -> str:
     """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine (the skip source is
     host/cal/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
-    from host.rig.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
+    from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
 
     if live.crank is None and action == "zero.apply":
         return platform_zero(live, msg)

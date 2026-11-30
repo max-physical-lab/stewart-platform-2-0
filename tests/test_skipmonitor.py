@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.cal import skipmonitor as sm
-from host.rig.rigmap import to_target
+from host.cranklevel.rigmap import to_target
 from host.cal.skipmonitor import SkipMonitor, due
 
 HOME_TH = np.array([16.0] * 6)  # θ of pose 0

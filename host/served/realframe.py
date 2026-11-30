@@ -41,7 +41,7 @@ def mode_of(s) -> str:
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own; `sim` on the emulated machine."""
-    from .. import hostframe  # the platform's frame math: loaded where it is used, see realrig.build
+    from .. import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build
 
     plant, safety = live.session.ready()
     spec = ControlSpec()

@@ -18,8 +18,8 @@ from host.cal import calib as _calib
 from host.cal import calwrites
 from host.cal.calstore import CalStore
 from host.refused import Refused
-from host.rig.rigmap import to_target
-from host.rig.rigverbs import legs_of
+from host.cranklevel.rigmap import to_target
+from host.cranklevel.rigverbs import legs_of
 from host.cal.rezero import STILL
 
 SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second still (06 P3.7)

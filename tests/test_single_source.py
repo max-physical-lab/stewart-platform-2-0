@@ -35,7 +35,7 @@ RULES: dict[str, Rule] = {
     "ACTIONS": Rule(r'^ACTIONS = \("enable"', PY, only=("host/link/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/cal/calstore.py sha() is the one calibration hash
-    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rig/rigmap.py",)),  # P1.14b2: the one rig map (host/rig/rigmap.py)
+    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/cranklevel/rigmap.py",)),  # P1.14b2: the one rig map (host/cranklevel/rigmap.py)
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
@@ -112,7 +112,7 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
     return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
 
 
-RENAMED = {"host/legs/safety.py": "host/rig/admit.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
+RENAMED = {"host/legs/safety.py": "host/cranklevel/admit.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

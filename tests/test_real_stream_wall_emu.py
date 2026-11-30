@@ -22,7 +22,7 @@ def test_ranges_answer_and_a_stream_stops_at_the_wall():
             assert len(r["lo"]) == 6 and len(r["hi"]) == 6 and r["lo"][2] < home[2] < r["hi"][2]
             await enable_on(a, live, 30)
             wall = live.wall
-            assert wall is not None  # (the platform rig's: host/served/realrig.py attach)
+            assert wall is not None  # (the platform rig's: host/served/realbuild.py attach)
             await a.send_str(json.dumps({"type": "mode", "mode": "stream"}))
             await until(lambda: live.session.mode == "stream", 30)
             up = [home[0], home[1], home[2] + 5.0, 0, 0, 0]

@@ -21,8 +21,8 @@ import time
 import numpy as np
 
 from host.tapes import tape
-from host.rig.admit import ACTIVE, LIVE, Start
-from host.rig.rigdata import EASE
+from host.cranklevel.admit import ACTIVE, LIVE, Start
+from host.cranklevel.rigdata import EASE
 from host.scripts import SCRIPTS, Progress, Script
 from host.tapes.tapeout import LEGS_CHANNELS
 
@@ -41,7 +41,7 @@ class ScriptRun:
 
     @classmethod
     def for_start(cls, start: Start, dur: float, n: int = 0) -> "ScriptRun":
-        """The crank-level rig's run: `start` (host/rig/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
+        """The crank-level rig's run: `start` (host/cranklevel/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
         run = cls.__new__(cls)
         run.name, run.script, run.home, run.t0, run.scale = None, None, None, 0.0, 0.0
         run.progress = Progress(dur)
@@ -75,7 +75,7 @@ class ScriptRun:
         """The frame's `script` (name, s into the script, its length)."""
         return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration}
 
-    # ---- the crank-level rig's: its clock, phase and tape file (host/rig/rigengine.py)
+    # ---- the crank-level rig's: its clock, phase and tape file (host/cranklevel/rigengine.py)
     @property
     def prog(self) -> float:
         return self.progress.prog
