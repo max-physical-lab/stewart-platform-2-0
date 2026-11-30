@@ -92,7 +92,7 @@ def timing(**fw) -> dict:
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "reads": [list(fwreads.ROTATION), fwreads.REPLY, fwreads.NO_REPLY],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
-            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES),
+            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES, raw=True),
             "plant": {"macro": P.MACRO_DEFAULT, **{multirate.NAMES[k]: v for k, v in multirate.DEFAULTS.items()}}}
 
 

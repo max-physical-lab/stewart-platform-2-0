@@ -15,6 +15,12 @@ product's state, code drift included. A product without an entry (made
 before provenance, 2026-10-19) is taken as it is; its next run records one.
 The products themselves are not touched: their bits stay the producers'.
 
+An input's hash is what a producer reads of it: a JSON file's data without its DOC_KEYS ("note": prose no
+producer reads, tests/test_provenance.py), recorded "j1:<hash>"; any other file's bytes. So a reworded note
+stales nothing (7685960b reworded cad/plate_design.json's and staled every build). A record made before
+(a bare hash: the JSON file's bytes) holds while the bytes do; `--upgrade` rewrites such a record to j1 when
+the bytes still match (the same content, re-expressed), so the note can then change freely.
+
     build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
                        balance/plant.py Plant refuses it stale (masses built from other materials)
     joint_limits.json  space/__main__.py limits: terms space/limits.py terms (ZONE, SLACK, CLEAR,
@@ -59,6 +65,37 @@ def sha(path: Path) -> str | None:
     return _sha(str(Path(path).resolve()), st.st_mtime_ns, st.st_size)
 
 
+DOC_KEYS = frozenset({"note"})  # a JSON input's prose: in no hash
+SEMANTIC = "j1:"  # a JSON input's hash over its data without DOC_KEYS (canonical: sorted keys, no spaces)
+
+
+def _strip(x):
+    if isinstance(x, dict):
+        return {k: _strip(v) for k, v in x.items() if k not in DOC_KEYS}
+    return [_strip(v) for v in x] if isinstance(x, list) else x
+
+
+@cache
+def _data(path: str, raw: str) -> str:  # (raw: the bytes' hash, the cache key that follows an edit)
+    doc = json.dumps(_strip(json.loads(Path(path).read_text())), sort_keys=True, separators=(",", ":"))
+    return SEMANTIC + hashlib.sha256(doc.encode()).hexdigest()[:16]
+
+
+def content(path: Path) -> str | None:
+    """What a producer depends on in an input (None: missing): a JSON file's data without its prose, else its bytes."""
+    raw = sha(path)
+    if raw is None or Path(path).suffix != ".json":
+        return raw
+    return _data(str(Path(path).resolve()), raw)
+
+
+def _holds(name: str, was: str | None) -> bool:
+    """`name`'s recorded hash still describes it: an older JSON record (no j1: prefix) by the bytes, any other by content."""
+    if was is not None and name.endswith(".json") and not was.startswith(SEMANTIC):
+        return sha(_path(name)) == was
+    return content(_path(name)) == was
+
+
 def _name(path) -> str:
     """Repo-relative where it can be (a worktree's copy reads as the same input; so does
     web/assets linked to another checkout's: the name is the path's, not the link's target)."""
@@ -72,9 +109,10 @@ def _path(f) -> Path:
     return p if p.is_absolute() else ROOT / p
 
 
-def digests(files) -> dict:
-    """{repo-relative name: content hash} of each file (a path, or a name as recorded)."""
-    return {_name(_path(f)): sha(_path(f)) for f in files}
+def digests(files, raw: bool = False) -> dict:
+    """{repo-relative name: content hash} of each file (a path, or a name as recorded); `raw`: the bytes' hash even for
+    JSON (a term that pins generated files bit for bit: host/delivery.py timing)."""
+    return {_name(_path(f)): (sha if raw else content)(_path(f)) for f in files}
 
 
 def code(roots) -> str:
@@ -106,6 +144,14 @@ def read(path: Path | None = None) -> dict:
         return {}
 
 
+def _save(path: Path, doc: dict) -> None:
+    """Write `doc` by rename (the caller holds the lock)."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".provenance-")
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    os.replace(tmp, path)
+
+
 def record(product: str, producer: str, rerun: str, roots, inputs, terms=None, path: Path | None = None) -> dict:
     """Record `product` as made now by `producer` (`rerun`: the command that
     remakes it) from `inputs` (files) under `terms`; written under a lock, by
@@ -118,10 +164,7 @@ def record(product: str, producer: str, rerun: str, roots, inputs, terms=None, p
         fcntl.flock(lock, fcntl.LOCK_EX)
         doc = read(path)
         doc[product] = entry
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".provenance-")
-        with os.fdopen(fd, "w") as f:
-            f.write(json.dumps(doc, indent=1, sort_keys=True) + "\n")
-        os.replace(tmp, path)
+        _save(path, doc)
     return entry
 
 
@@ -131,9 +174,9 @@ def stale(product: str, inputs=None, terms=None, path: Path | None = None) -> li
     entry = read(path).get(product)
     if entry is None:
         return []
-    now = digests(entry["inputs"] if inputs is None else inputs)
+    names = set(entry["inputs"]) if inputs is None else {_name(_path(f)) for f in inputs}
     was = entry["inputs"]
-    out = [f for f in sorted(set(now) | set(was)) if now.get(f) != was.get(f)]
+    out = [f for f in sorted(names | set(was)) if f not in names or not _holds(f, was.get(f))]
     if terms is not None:
         t, w = _plain(terms), entry["terms"]
         out += [f"term {k}" for k in sorted(set(t) | set(w)) if t.get(k) != w.get(k)]
@@ -146,6 +189,24 @@ def check(product: str, inputs=None, terms=None, path: Path | None = None) -> No
         entry = read(path)[product]
         raise RuntimeError(f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since "
                            f"{entry['commit']} made it): run `{entry['rerun']}`")
+
+
+def upgrade(path: Path | None = None) -> list[str]:
+    """Rewrite older JSON input records (the bytes' hash) to j1 where the bytes still match; a record that no longer
+    matches is left as it is (stale stays stale). Returns "product: input" for each rewritten one."""
+    path = _at(path)
+    done = []
+    with open(path.with_name(f".{path.stem}.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        doc = read(path)
+        for product, entry in sorted(doc.items()):
+            for name, was in sorted(entry["inputs"].items()):
+                if name.endswith(".json") and was and not was.startswith(SEMANTIC) and sha(_path(name)) == was:
+                    entry["inputs"][name] = content(_path(name))
+                    done.append(f"{product}: {name}")
+        if done:
+            _save(path, doc)
+    return done
 
 
 TERMS = {  # product -> "module:function" giving its terms now (the listing's; readers pass their own)
@@ -169,5 +230,9 @@ def report(path: Path | None = None) -> list[str]:
     return out
 
 
-if __name__ == "__main__":
-    print("\n".join(report(Path(sys.argv[1]) if len(sys.argv) > 1 else None)) or "no provenance recorded")
+if __name__ == "__main__":  # uv run python -m source.provenance [--upgrade] [provenance.json]
+    args = sys.argv[1:]
+    if args[:1] == ["--upgrade"]:
+        print("\n".join(upgrade(Path(args[1]) if len(args) > 1 else None)) or "nothing to upgrade")
+    else:
+        print("\n".join(report(Path(args[0]) if args else None)) or "no provenance recorded")

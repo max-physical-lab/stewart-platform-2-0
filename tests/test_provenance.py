@@ -45,7 +45,8 @@ def test_records_of_other_products_are_kept(at):
 def test_repo_inputs_are_named_and_read_from_this_checkout():
     names = provenance.digests([provenance.ROOT / "twin" / "materials.json"])
     assert names == provenance.digests(["twin/materials.json"])  # a recorded name, resolved under ROOT
-    assert list(names) == ["twin/materials.json"] and len(names["twin/materials.json"]) == 16
+    h = names["twin/materials.json"]
+    assert list(names) == ["twin/materials.json"] and h.startswith(provenance.SEMANTIC) and len(h) == len(provenance.SEMANTIC) + 16
 
 
 def test_limits_swept_under_other_terms_are_refused(at, monkeypatch):
@@ -66,4 +67,47 @@ def test_assets_linked_from_another_checkout_keep_their_names(tmp_path, monkeypa
     link.parent.mkdir(parents=True)
     link.symlink_to(real)
     monkeypatch.setattr(provenance, "ROOT", tmp_path / "root")
-    assert provenance.digests([link / "rig.json"]) == {"web/assets/rig.json": provenance.sha(real / "rig.json")}
+    assert provenance.digests([link / "rig.json"]) == {"web/assets/rig.json": provenance.content(real / "rig.json")}
+
+
+def test_a_json_inputs_note_is_not_in_its_hash(at):
+    tmp, _ = at
+    src = tmp / "design.json"
+    src.write_text(json.dumps({"r": 140.0, "note": "why"}))
+    e = provenance.record("x.json", "p", "r", ["source/provenance.py"], [src])
+    assert next(iter(e["inputs"].values())).startswith(provenance.SEMANTIC)
+    src.write_text(json.dumps({"note": "reworded", "r": 140.0}, indent=2))  # prose and layout: the same data
+    provenance.check("x.json")
+    src.write_text(json.dumps({"r": 141.0, "note": "reworded"}))
+    assert provenance.stale("x.json") == [str(src.resolve())]
+
+
+def test_an_older_record_holds_by_its_bytes_until_upgraded(at):
+    tmp, _ = at
+    src = tmp / "design.json"
+    src.write_text('{"r": 140.0, "note": "why"}')
+    name = str(src.resolve())
+    provenance.record("x.json", "p", "r", ["source/provenance.py"], [src])
+    doc = provenance.read()
+    doc["x.json"]["inputs"][name] = provenance.sha(src)  # as recorded before j1: the bytes' hash
+    (tmp / "provenance.json").write_text(json.dumps(doc))
+    provenance.check("x.json")  # the bytes hold
+    assert provenance.upgrade() == [f"x.json: {name}"] and provenance.upgrade() == []
+    src.write_text('{"r": 140.0, "note": "reworded"}')
+    provenance.check("x.json")  # upgraded: the note is free
+    doc = provenance.read()
+    doc["x.json"]["inputs"][name] = "0" * 16  # an older record whose bytes no longer match: left as it is
+    (tmp / "provenance.json").write_text(json.dumps(doc))
+    assert provenance.upgrade() == [] and provenance.stale("x.json") == [name]
+
+
+def test_the_build_reads_no_doc_key():
+    """DOC_KEYS stay out of the hash only because the producer of the JSON inputs never reads them (twin/build.py's closure)."""
+    import re
+
+    from source import closure
+
+    keys = "|".join(sorted(provenance.DOC_KEYS))
+    pat = re.compile(rf"""\[\s*["']({keys})["']\s*\]|\.get\(\s*["']({keys})["']""")
+    files = closure.imports(["twin/build.py"])
+    assert files and not [f for f in files if pat.search((provenance.ROOT / f).read_text())]
