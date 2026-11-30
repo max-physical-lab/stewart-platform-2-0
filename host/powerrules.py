@@ -12,9 +12,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .firmware import REST
+from .fwcfg import const
 from .wiremsg import ACTIONS, N, QOK_ALL
 from host.refused import Refused  # the one refusal (host/refused.py)
+
+REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
 STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
           "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host

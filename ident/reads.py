@@ -8,31 +8,22 @@ stamp: for them a jump of more than LEGACY_JUMP is a new read (theta drifts by <
 (the G474 restarted and counts from 0) is a new read too; the interval across the restart is left out, so no interval is negative.
 
 The firmware's own thresholds for a read that is too old or a drive that stopped following its F5s are read from its header
-(`fw_const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is core/fw_reads.c `follow_check` on a recorded run.
+(host/fwcfg.py `const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is core/fw_reads.c `follow_check` on a recorded run.
 """
 
 from __future__ import annotations
 
 import math
-import re
-from pathlib import Path
 
 import numpy as np
 
-CFG = Path(__file__).resolve().parent.parent / "firmware" / "g474" / "core" / "fw_cfg.h"
+from host.fwcfg import const
+
 LEGACY_JUMP = 2e-3  # s: a legacy host-time stamp that moved this much between ticks is a new read
 ALTERNATING = 1.6  # an interval this many times its neighbour's: the short/long pattern of the reads' slot rotation (12/24 ms)
 
 
-def fw_const(name: str) -> float:
-    """`FW_<name>`'s number in the firmware's fw_cfg.h (the one place it is written)."""
-    m = re.search(rf"^#define\s+FW_{name}\s+(\S+?)(?=\s|/\*|//|$)", CFG.read_text(), re.M)  # (a comment or the line's end follows the value)
-    if m is None or not re.fullmatch(r"[-+]?\d+(\.\d*)?([eE][-+]?\d+)?", m.group(1)):
-        raise KeyError(f"FW_{name} is not a plain number in {CFG}: {m.group(1) if m else 'not defined'}")
-    return float(m.group(1))
-
-
-FOLLOW_WIN, FOLLOW_MOVE, FOLLOW_SPAN, READ_FRESH = (fw_const(n) for n in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"))
+FOLLOW_WIN, FOLLOW_MOVE, FOLLOW_SPAN, READ_FRESH = (const(n) for n in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"))
 
 
 def fresh(stamp: np.ndarray, tol: float = 0.0) -> np.ndarray:

@@ -21,12 +21,13 @@ from hwc import wire
 from balance import joints
 from space.platform import Platform
 
-from .firmware import CLEAR_WAIT
-from .firmware import TICK as F5_TICK
+from .fwcfg import const
 from . import calib, powerrules, powerview, verbs
 from .leasing import LEASE_RENEW_S
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS
+
+CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
 
 
 # the crank angle of pose 0 above the CAD's horizontal (cad/hardware.json): the pages' θ = restDeg − own-sense q (0° horizontal out, 90° up)

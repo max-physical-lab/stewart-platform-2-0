@@ -21,7 +21,9 @@ import math
 
 from balance.usblink import REBASE
 
-from .fwplay import RISE
+from .fwcfg import const
+
+RISE = const("RISE")  # s per s the clock offset may rise (the firmware's, fw_cfg.h)
 
 
 class ClockSync:

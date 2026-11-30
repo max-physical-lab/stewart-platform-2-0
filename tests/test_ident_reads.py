@@ -9,6 +9,7 @@ import re
 import numpy as np
 import pytest
 
+from host import fwcfg
 from ident import reads
 from ident.log import Health, Run
 
@@ -95,8 +96,8 @@ def test_follow_stalls_replays_the_firmwares_check():
 
 
 def test_thresholds_are_the_firmwares():
-    """The header's numbers, read independently of fw_const (its own parse of each #define line), match ident.reads."""
-    text = reads.CFG.read_text()
+    """The header's numbers, read independently of host/fwcfg.py (its own parse of each #define line), match ident.reads."""
+    text = fwcfg.CFG.read_text()
     for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
         assert getattr(reads, name) == float(value)
@@ -104,15 +105,16 @@ def test_thresholds_are_the_firmwares():
     assert AGE_MAX == reads.READ_FRESH
 
 
-def test_fw_const_refuses_what_is_not_a_plain_number(tmp_path, monkeypatch):
+def test_the_headers_constants_are_read_as_c_reads_them_and_the_rest_refused(tmp_path):
     cfg = tmp_path / "fw_cfg.h"
-    cfg.write_text("#define FW_A 0.3 /* s: a comment */\n#define FW_B 2e-3\n#define FW_C (0.3 * 2)\n#define FW_D 1.0/2\n"
-                   "#define FW_E 0.3f\n#define FW_F 7// c\n#ifndef FW_G\n#define FW_G\n#endif\n")
-    monkeypatch.setattr(reads, "CFG", cfg)
-    assert (reads.fw_const("A"), reads.fw_const("B"), reads.fw_const("F")) == (0.3, 2e-3, 7.0)
-    for bad in "CDEGH":
+    cfg.write_text("#define FW_A 0.3 /* s: a comment */\n#define FW_B 2e-3\n#define FW_C (FW_A * 2)\n#define FW_D 1/2\n#define FW_I 1.0/2\n"
+                   "#define FW_E 0.3f\n#define FW_F 7// c\n#ifndef FW_G\n#define FW_G\n#endif\n#define FW_J FW_FT(8)\n#define FW_K (int)FW_A\n"
+                   "#define FW_L (FW_M + 1)\n#define FW_M (FW_L)\n#define FW_N (1 + /* why */\n 2)\n")
+    got = [fwcfg.const(n, cfg) for n in ("A", "B", "C", "D", "I", "F")]
+    assert got == [0.3, 2e-3, 0.6, 0.0, 0.5, 7.0]  # (1/2: C's int quotient)
+    for bad in ("E", "G", "H", "J", "K", "L", "N"):  # suffixed, empty, undefined, a macro call, a cast, a cycle, split over lines
         with pytest.raises(KeyError):
-            reads.fw_const(bad)
+            fwcfg.const(bad, cfg)
 
 
 def test_a_run_with_no_interval_does_not_crash(tmp_path):

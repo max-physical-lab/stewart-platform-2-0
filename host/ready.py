@@ -11,9 +11,11 @@ import math
 import numpy as np
 
 from . import wire
-from .firmware import REST
+from .fwcfg import const
 from .linkio import LinkError
 from .machine import Status
+
+REST = const("REST")  # rad/s of crank: at rest (the firmware's, fw_cfg.h)
 
 
 def missing(st: Status, enc, lost: str | None) -> list[str]:
