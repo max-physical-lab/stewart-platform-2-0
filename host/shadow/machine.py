@@ -20,7 +20,9 @@ class ShadowMachine:
     """A CMachine in the real host's encoder frame (the Runner's machine: the rest is the CMachine's)."""
 
     def __init__(self, m: CMachine, cal=None):
-        self.m = m
+        self.m, self.plant = m, m.plant
+        self.pre_step, self.post_step, self.idle_until, self.idled = m.pre_step, m.post_step, m.idle_until, m.idled
+        self.power = m.power
         self.own = np.array(m.calib.zero, float)  # the C machine's frame: q = crank − own
         self.set_zero(np.zeros(6) if cal is None else cal)
 
@@ -35,8 +37,9 @@ class ShadowMachine:
         st = self.m.status()
         return dataclasses.replace(st, q=st.q - (self.zero - self.own))
 
-    def __getattr__(self, name: str):
-        return getattr(self.m, name)
+    @property
+    def t(self) -> float:
+        return self.m.t
 
 
 def build(rng: np.random.Generator, *, cal=None, servo: dict | None = None, j0: float | None = None) -> tuple[Plant, ShadowMachine]:

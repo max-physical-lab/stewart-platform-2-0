@@ -17,17 +17,39 @@ camera frame: each `due` as `step` checks it), to step in its own loop
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from .host import Host
-from .machine import SimMachine
 
 if TYPE_CHECKING:
-    from .emu.cmachine import CMachine
+    from balance.plant import Plant
+
+    from .machine import Status
+
+
+class Stepped(Protocol):
+    """The machine a Runner steps (host/emu/cmachine.py CMachine; host/machine.py SimMachine): the host's side and the plant's."""
+
+    plant: Plant
+
+    @property
+    def t(self) -> float: ...
+
+    def send(self, q, t: float | None = None) -> None: ...
+
+    def status(self) -> Status: ...
+
+    def pre_step(self) -> None: ...
+
+    def post_step(self) -> None: ...
+
+    def idle_until(self) -> tuple: ...
+
+    def idled(self, wake: float) -> None: ...
 
 
 class Runner:
-    def __init__(self, host: Host, machine: SimMachine | CMachine, sensor=None, events=(), link=None):
+    def __init__(self, host: Host, machine: Stepped, sensor=None, events=(), link=None):
         self.host, self.machine, self.sensor, self.link = host, machine, sensor, link
         self.next = machine.t  # the next host tick, s
         self.scheduled = machine.t  # with a link: the tick the PC's timer is set for

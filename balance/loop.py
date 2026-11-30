@@ -133,12 +133,14 @@ def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles:
     host.mode = mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
     run = Runner(host, machine, link=link)
     run.step()  # the host's first tick: the sine's t = 0 (Follow.t0; the boot took plant time before it)
+    t0 = mode.t0
+    assert t0 is not None
     t_end = settle + cycles / f
     ts, ys = [], []
-    while p.t - mode.t0 < t_end:
+    while p.t - t0 < t_end:
         run.step()
-        if p.t - mode.t0 > settle and p.s % 5 == 0:
-            ts.append(p.t - mode.t0)
+        if p.t - t0 > settle and p.s % 5 == 0:
+            ts.append(p.t - t0)
             ys.append(p.pose()[3])
     t, y = np.array(ts), np.array(ys)
     z = 2 * np.mean(y * np.exp(-2j * np.pi * f * t)) / (-1j * amp)  # pose / command
