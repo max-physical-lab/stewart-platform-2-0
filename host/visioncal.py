@@ -16,6 +16,7 @@ the camera never drives a motor: the verbs are free (host/verbtable.py cal.visio
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 from collections import deque
@@ -43,6 +44,8 @@ class VisionCal:
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
         self.stream: VisionStream | None = None  # Live's rows (set_live)
+        self.tau: tuple[float, float] = (0.0, math.nan)  # the camera's offset (s, 1σ): 0 and unknown until measure_tau
+        self.lag = None  # the last measure_tau's answer (host/visiondelay.py Lag)
         self.busy = False  # a measurement is being taken
         self.progress: dict | None = None  # {job, step, k, n} while the thread works (the page's bar), else None
         self.result: dict | None = None  # the last calibrate job's outcome (host/visionzero.py), {at, ok, msg, …}
@@ -68,11 +71,24 @@ class VisionCal:
         if on and self.stream is None:
             self.stream = VisionStream(status=lambda: self.live.session.machine.status(),
                                        zero=lambda: np.asarray(self.live.session.calib.zero_error, float), store_path=self.store_path,
-                                       rig=self._rig, on_row=self.record)
+                                       rig=self._rig, on_row=self.record, tau_s=self.tau[0], tau_sd_s=self.tau[1])
             self.stream.start()
         elif not on:
             self._end_stream()
         self.on = bool(on)
+
+    def measure_tau(self) -> dict:
+        """The camera's time offset from the motion Live has streamed (host/visiondelay.py); a measured one is used by the rows judged
+        from now on. Refused unless Live is on (its rows and the encoders' history are the estimate's data)."""
+        s = self.stream
+        if s is None:
+            raise ValueError("vision.tau: Live is off: turn it on, then move the cranks (an accelerating motion) while it streams")
+        lag = s.estimate_tau()
+        if lag.ok:
+            self.tau = (lag.tau, lag.sd)
+            s.set_tau(lag.tau, lag.sd)
+        self.lag = lag
+        return lag.as_dict()
 
     def _end_stream(self) -> None:
         if self.stream is not None:
@@ -99,7 +115,9 @@ class VisionCal:
     def snapshot(self, since: float | None = None) -> dict:
         rows = [r for r in list(self.rows) if since is None or r["at"] > since]
         return {"live": self.on, "busy": self.busy or self._asked.is_set(), "last": self.rows[-1] if self.rows else None, "rows": rows,
-                "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result}
+                "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result,
+                "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
+                        "lag": None if self.lag is None else self.lag.as_dict()}}
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -159,5 +177,7 @@ def verb(live, msg: dict) -> dict:
         vc.set_live(bool(msg["on"]))
     elif action == "vision.measure":
         vc.measure()
+    elif action == "vision.tau":
+        vc.measure_tau()
     since = msg.get("since")
     return vc.snapshot(None if since is None else float(since))

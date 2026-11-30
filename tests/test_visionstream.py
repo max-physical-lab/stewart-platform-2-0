@@ -128,3 +128,42 @@ def test_rows_come_out_in_detection_order_behind_a_slow_judge():
         w._settle(f)
     s._collect()
     assert [r["seq"] for r in rows] == [1, 2]
+
+
+def sin_truth(t):
+    """The true crank angles (rad) at host time t (any shape) -> (..., legs): a 1 Hz sinusoid of 0.2 rad, each leg its own phase."""
+    phase = np.linspace(0.0, 1.3, LEGS)
+    return 0.2 * np.sin(2 * np.pi * np.asarray(t, float)[..., None] + phase)
+
+
+class SinJudge(FakeWorker):
+    """The judge for the true crank at the still's exposure (arrival − tau_true): e = true − q, exactly as host/visionwork.py reports it."""
+
+    def __init__(self, tau_true):
+        super().__init__()
+        self.tau_true = tau_true
+
+    def call(self, name, store, still):
+        q = np.asarray(still["q"], float)
+        e = np.degrees(sin_truth(still["mono"] - self.tau_true) - q)
+        f = Future()
+        f.set_result({"e_deg": e.tolist(), "rms_px": 0.3, "corners": 40, "bad": [], "q_rad": q.tolist(), "mono": still["mono"]})
+        self.calls.append(still)
+        return f
+
+
+def test_the_stream_measures_its_own_offset_from_the_motion_it_saw():
+    tau_true = 0.031
+    rows = []
+    s = make(rows, SinJudge(tau_true), tau=0.0, tau_sd=math.nan)
+    for k in range(int(4.0 * 67)):  # the encoders: each drive read at its own stamp, the cranks on a 1 Hz sinusoid
+        stamps = np.full(LEGS, k / 67) + np.arange(LEGS) * 1e-4
+        s.hist.feed(SimpleNamespace(t=stamps, q=sin_truth(stamps)[np.arange(LEGS), np.arange(LEGS)]))
+    for seq, arr in enumerate(np.arange(0.5, 3.5, 0.1), 1):  # the camera's frames, arriving at 10 Hz
+        s._submit(det(seq, mono=float(arr)))
+    s._collect()
+    assert len(rows) == 30 and all(r["ok"] for r in rows)
+    lag = s.estimate_tau()
+    assert lag.ok and abs(lag.tau - tau_true) < 1e-3, lag
+    s.set_tau(lag.tau, lag.sd)
+    assert s.tau == lag.tau and s.estimate_tau().ok  # (the stream keeps its estimate's samples)

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import visioncal
+from host import visioncal, visiondelay
 from host.calstore import CalStore
 from host.visioncal import VisionCal
 
@@ -101,6 +101,12 @@ class FakeStream:
         self._stop.set()
         self.stopped = True
 
+    def estimate_tau(self):
+        return visiondelay.Lag(False, "fake stream: no motion seen")
+
+    def set_tau(self, tau_s, tau_sd_s):
+        pass
+
 
 def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
@@ -126,6 +132,20 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
         vc.stop()
     logged = [json.loads(x) for x in (tmp_path / visioncal.LOG).read_text().splitlines()]
     assert len(logged) >= len(vc.rows) - 1 and logged[0]["ok"]
+
+
+def test_the_offset_is_refused_with_live_off_and_reported_with_it_on(tmp_path, store, monkeypatch):
+    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    with pytest.raises(ValueError, match="Live is off"):
+        visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
+    vc.set_live(True)
+    try:
+        snap = visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
+        assert snap["tau"]["lag"]["ok"] is False  # the fake stream judged no motion: not an estimate, and the reason is kept
+        assert snap["tau"]["s"] == 0.0 and snap["tau"]["sd_s"] is None
+    finally:
+        vc.stop()
 
 
 def test_a_machine_without_one_refuses():
