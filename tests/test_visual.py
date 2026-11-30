@@ -27,7 +27,14 @@ def test_the_split_model_has_no_visual_mesh_and_builds_its_own_lazily(plants):
     vis = lambda m: sum(m.geom_group[g] == 2 and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH for g in range(m.ngeom))
     assert vis(full.m) > 100 and vis(split.m) == 0 and full.visual is None and split.visual.m is None
     assert split.m.nq == full.m.nq and split.m.nbody == full.m.nbody
-    assert split.m.nbuffer < full.m.nbuffer / 10
+    # what goes is the visual meshes, all of them and nothing else (12-01: 662k of 771k vertices; the buffer 5.7x smaller, not 10x:
+    # the collision proxies' convex graphs, 1.6M, stay, more of them since the 108.6 mm crank's pieced proxies)
+    shown = {int(full.m.geom_dataid[g]) for g in range(full.m.ngeom)
+             if full.m.geom_group[g] == 2 and full.m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH}
+    verts = lambda m, ids: sum(int(m.mesh_vertnum[i]) for i in ids)
+    assert split.m.nmesh == full.m.nmesh - len(shown)
+    assert verts(split.m, range(split.m.nmesh)) == verts(full.m, set(range(full.m.nmesh)) - shown) < verts(full.m, shown)
+    assert split.m.nbuffer < full.m.nbuffer
 
 
 def test_the_table_stands_where_the_full_models_world_puts_it(plants):
