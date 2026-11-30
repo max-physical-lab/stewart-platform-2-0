@@ -128,6 +128,7 @@
 |---|---|---|---|---|---|---|---|
 | `calrun.zero.apply` | both | off／stopped | `source:enum(manual\|skip\|landing)`、`legs:legs`、`truth_deg?:deg6`、`expect_rev?:int`（landing 以外必填）、`keep_fraction?:bool` | `cal-zero-apply-<source>`（二段） | `cal zero --source S --legs L [--truth a,b,c,d,e,f] --rev N` | 需要 | **P1.7 建立，只收 `source:"manual"`**；P3.5 加 `board`、`skip` |
 | `calrun.vision.apply` | both | off／stopped（on 先停、停在 stopped） | — | `cal-vision-apply` | `cal vision-apply` | 需要 | 11-30（`host/visionzero.py`：兩張一致的可信靜止影像，\|e\| ≥ LIMIT 的腿經 `calwrites._zero`（`source:"vision"`，唯一的 rezero）重定，再量一次驗證） |
+| `calrun.vision.follow` | both | 任何狀態 | `on:bool` | `cal-vision-follow` | `cal vision-follow --on\|--no-on` | 需要 | 11-30（`host/visiontrim.py`：Live 的可信列逐腿修進零點，6 列中位數、過 3σ 死區、不限大小；off 時 Live 照常） |
 | `calrun.trim` | crank-level | on／stopped | `leg:leg`（pos）、`deg:num`（pos，\|deg\|≤2） | `cal-trim-<leg>±` | `cal trim LEG DEG` | 需要 | P1.7 |
 | `calrun.current` | both | off | `ma:ma6`（100..3000） | `cal-current` | `cal current MA[,MA×5]` | 需要 | P1.7 |
 | `calrun.signoff` | both | 任何 | `expect_rev:int`、`statement:str`、`basis:str` | `cal-signoff` | 無（`cli_why`: U3 已定 2026-11-28，簽核只由使用者本人；`gui_only`） | — | P3.5a（函式 `calsign.signoff`，10-C14） |
