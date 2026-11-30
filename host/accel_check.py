@@ -7,6 +7,8 @@ The path starts and ends at rest (the way home arrives at rest; a script fades t
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from .accel_bound import A_LIM, A_LIM_NOTE, within
@@ -33,6 +35,13 @@ def crank_path(ik, poses, rate: float) -> np.ndarray:
         out.append(np.degrees(q))
         prev = q
     return np.array(out)
+
+
+def ticks(plan, rate: float) -> list:
+    """The poses the host commands of a plan, one a tick (rate, Hz) from its start through the first tick at or past its end (where the
+    plan stands at its end: the runtime's tick asks it there). To int(T·rate) only, a move shorter than its last tick (0.03 mm at speed 1:
+    T 6.24 ms) was cut while still moving and read as stopping in one tick (5,591 deg/s², refused at home on the bench, 11-30)."""
+    return [plan(i / rate) for i in range(int(math.ceil(plan.T * rate)) + 1)]
 
 
 def check_poses(rig: dict, poses, rate: float, what: str) -> None:
