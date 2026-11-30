@@ -15,7 +15,7 @@ import math
 
 import numpy as np
 
-from balance.kin import ZERO, CrankIK
+from kin.crank import ZERO, CrankIK
 from host.disturb import SAMPLE, Disturber
 from host.readout import Readout, ball_block
 
