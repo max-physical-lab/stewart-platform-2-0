@@ -107,7 +107,11 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #endif
 #define FW_FOLLOW_WIN 0.3 /* s: a drive whose read has not moved (FW_FOLLOW_MOVE) for this long while the F5s sent to it moved FW_FOLLOW_SPAN is not following them: a fault (bench 2026-11-25: a drive silently stops following F5 once in ~100 Enables, reports on and untripped, and only F3 0 then F3 1 brings it back) */
 #define FW_FOLLOW_MOVE 0.25 /* crank deg: the read moved less than this = not moving */
-#define FW_FOLLOW_SPAN 2.0 /* crank deg of F5 travel in the window that a drive must answer with a move */
+#define FW_FOLLOW_SPAN (2 * FW_FOLLOW_MOVE) /* crank deg of F5 travel in the window that a drive must answer with a move: two read steps
+ * unanswered. Was 2.0: a hang under a slow, small move went unseen (X80, 11-30: leg 1 held still 5.7 s under 2.1 deg, the plate pulled
+ * 2 mm / 1.1 deg off). Bounds, measured on the real machine's link log (11-30, ~1700 still-read windows, 11 moves and holds): a healthy
+ * drive left at most 0.215 deg unanswered (the floor: no false fault); 2.0 deg crank cost 2 mm of pose there, so the most a hang may
+ * pull unseen stays under the certified operating error E 1.5 mm (space/error.py) for spans up to ~1.4 deg (the ceiling) */
 #define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (cfg.hardened: nothing is zeroed, resumed or judged at rest on it) */
 #define FW_JUMP_TOL 0.0087 /* crank rad (0.5 deg): a read's jump is no restart while within the physical bound plus this. A guess pending the bench's measured read noise (before P1.10) */
 #define FW_JUMP_MARGIN 2.0 /* x FW_SLEW: the ceiling for a driven crank's overshoot (the drive's lag and its transients are not measured; a guess pending the bench, before P1.10) */

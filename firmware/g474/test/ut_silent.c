@@ -132,6 +132,19 @@ static void a_drive_that_stops_following_f5_is_a_fault(void) {
     CHECK(w.now - t_hang < 0.6); /* found within the window (0.3 s) and the 2 deg of travel, not after the sweep */
 }
 
+static void a_drive_that_hangs_under_a_slow_small_move_is_a_fault(void) { /* X80: 1 deg in 3 s, under the old 2 deg span */
+    int k = 0;
+    on_and_streaming(&k);
+    for (int i = 0; i < FW_N; i++) b.d[i].frozen = false;
+    sweep(0.0, 0.01745, 3.0, &k);
+    CHECK(w.f.state == FW_ON); /* all follow a slow small move: no fault */
+    b.d[2].frozen = true;
+    double t_hang = w.now;
+    sweep(0.01745, 0.0, 3.0, &k);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: drive does not follow F5") != NULL);
+    CHECK(w.now - t_hang < 1.9); /* FW_FOLLOW_SPAN of travel (1.5 s of this ramp) and FW_FOLLOW_WIN after it */
+}
+
 static void a_step_gives_a_still_drive_the_window_to_answer(void) {
     int k = 0;
     on_and_streaming(&k);
@@ -163,6 +176,7 @@ void ut_silent(void) {
     RUN(enable_waits_for_a_fresh_read_of_every_leg);
     RUN(a_stale_speed_is_not_rest);
     RUN(a_drive_that_stops_following_f5_is_a_fault);
+    RUN(a_drive_that_hangs_under_a_slow_small_move_is_a_fault);
     RUN(a_frozen_drive_under_a_constant_command_is_not_a_fault);
     RUN(a_step_gives_a_still_drive_the_window_to_answer);
 }
