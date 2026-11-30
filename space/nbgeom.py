@@ -13,7 +13,7 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from .ik import njit
+from .ik import njit, rot_into
 from .nbfall import FORM, NS, _dot, fall, fall3, fall_cap
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
@@ -21,20 +21,10 @@ PRUNE = 24  # points: from this many, lowest() caps their fall first and skips t
 
 
 @njit()
-def rot(w, q, R):
-    x, y, z = w[0], w[1], w[2]
-    c, s = math.cos(q), math.sin(q)
-    v = 1 - c
-    R[0, 0], R[0, 1], R[0, 2] = c + x * x * v, x * y * v - z * s, x * z * v + y * s
-    R[1, 0], R[1, 1], R[1, 2] = y * x * v + z * s, c + y * y * v, y * z * v - x * s
-    R[2, 0], R[2, 1], R[2, 2] = z * x * v - y * s, z * y * v + x * s, c + z * z * v
-
-
-@njit()
 def screws(P, W, q, R, t):
     """Rotations by q[n] about the lines through P[n] along W[n] -> R n×3×3, t n×3 (filled)."""
     for n in range(len(q)):
-        rot(W[n], q[n], R[n])
+        rot_into(W[n], q[n], R[n])
         for a in range(3):
             t[n, a] = P[n, a] - (R[n, a, 0] * P[n, 0] + R[n, a, 1] * P[n, 1] + R[n, a, 2] * P[n, 2])
 

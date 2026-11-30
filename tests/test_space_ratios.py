@@ -16,7 +16,7 @@ from space import nbfall, reach
 from space.collide import Collider
 from space.drift import Drift
 from space.error import ERR, curves, fall, ratios, states
-from space.kin import wrap
+from core.angle import wrap
 from space.nbfall import FORM, FORM_REACH
 from space.oracle import ball
 from space.platform import Platform

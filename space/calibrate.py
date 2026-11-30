@@ -42,7 +42,7 @@ from . import nbfall, reach
 from .collide import Collider
 from .cores import workers
 from .error import ERR, curves, ratios, slack, states
-from .kin import wrap
+from core.angle import wrap
 from .oracle import STEP, WALK, ball
 from .pipeline import TASKS
 from .platform import Platform

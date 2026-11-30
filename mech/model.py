@@ -22,7 +22,6 @@ from twin.materials import materials  # not twin.mass: that loads OCCT (OCP), 6 
 
 KG_M3 = 1000  # per g/cm³
 PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
-G = 9.81  # m/s²
 
 
 def _density(fill: float) -> dict:

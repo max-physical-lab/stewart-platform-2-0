@@ -30,6 +30,7 @@ import numpy as np
 from . import extfish
 from .extfish import FISHEYES
 from .extvis import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
+from core.rot import rot
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
 LENSES = {"2.4mm/102°": 2.43, "2.8mm": 2.8, "3.6mm": 3.6, "6mm": 6.0, "8mm": 8.0}  # M12 focal lengths, mm
@@ -44,12 +45,6 @@ RIM = 150.0  # mm: the cameras' distance from the axis on the rim (the disc is 1
 def fov_diag(f_mm: float) -> float:
     """deg: the diagonal field of view of lens f_mm on the 1/3″ sensor (any binned mode)."""
     return math.degrees(2 * math.atan(DIAG_MM / 2 / f_mm))
-
-
-def rodrigues(k: np.ndarray, a: float) -> np.ndarray:
-    """The rotation by a rad about the unit axis k."""
-    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
-    return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
 
 
 @dataclass(frozen=True)
@@ -210,7 +205,7 @@ class ExtRig:
         for c in self.cams:
             w = rng.normal(0, math.radians(ang_deg), 3)  # a small rotation vector
             th = float(np.linalg.norm(w))
-            Q = rodrigues(w / th, th) if th > 0 else np.eye(3)
+            Q = rot(w / th, th) if th > 0 else np.eye(3)
             cams.append(ExtCam(c.pos + rng.normal(0, pos_mm, 3), c.rot @ Q, c.spec))
         return replace(self, cams=tuple(cams))
 

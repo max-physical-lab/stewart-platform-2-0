@@ -27,6 +27,7 @@ import numpy as np
 
 from balance.kin import CrankIK
 from host.rigmap import to_target
+from core.profile import min_jerk_u
 
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
 ZMID = 3.0
@@ -77,7 +78,7 @@ def segment(th0: np.ndarray, targets: np.ndarray) -> np.ndarray:
     for b in targets:
         T = max(MOVE_S, 1.875 * float(np.abs(b - a).max()) / PEAK_SOFT)
         s = np.arange(1, int(round(T / BOARD_DT)) + 1) * BOARD_DT / T
-        h = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
+        h = min_jerk_u(s)
         out += list(a + h[:, None] * (b - a))
         out += [b] * int(round(HOLD_S / BOARD_DT))
         a = b

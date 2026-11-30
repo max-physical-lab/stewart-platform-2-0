@@ -35,7 +35,7 @@ def _recording(rig, seed, n_poses=20, cam_turn=0.0):
     L = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:])
     ids = np.flatnonzero(~hidden(rig, L))
     z = np.radians(rng.normal(0, 1.5, 6)) + np.array([0, 1, 0, 0, -2, 0]) * BH.TURN
-    K = np.array([[cam0.f, 0, cam0.w / 2], [0, cam0.f, cam0.h / 2], [0, 0, 1]])
+    K = cam0.K
     intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.0, 0)
     rows, tt = [], 0.0
     for _ in range(n_poses):

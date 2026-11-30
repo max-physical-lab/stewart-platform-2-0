@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from build123d import Box, Location
 
-from twin.home import rot
+from core.rot import rot
 from twin.mass import combine, solid_props
 from twin.materials import density, materials
 

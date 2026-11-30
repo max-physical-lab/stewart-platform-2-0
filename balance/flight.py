@@ -18,8 +18,8 @@ import math
 import numpy as np
 
 from balance.ball import AIR, Ball
+from core.units import G_M as G
 
-G = 9.81
 GRAV = np.array([0.0, 0.0, -G])
 
 

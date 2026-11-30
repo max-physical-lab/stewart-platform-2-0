@@ -20,25 +20,10 @@ from __future__ import annotations
 import numpy as np
 
 from . import ik, ikpose
+from core.angle import DEG
+from core.rot import rot
 
-DEG = np.pi / 180
-ZERO = np.zeros(6)
 MAX_JOINT_STEP, MAX_DEPTH = 20 * DEG, 10  # a step that jumps a joint more is halved
-
-
-def wrap(x):
-    return np.arctan2(np.sin(x), np.cos(x))
-
-
-def rot(w, q):
-    """Rodrigues: rotation by q (rad, shape S) about unit axes w (S×3) -> S×3×3."""
-    w, q = np.asarray(w, float), np.asarray(q, float)
-    x, y, z = np.moveaxis(np.broadcast_to(w, q.shape + (3,)), -1, 0)
-    c, s = np.cos(q), np.sin(q)
-    v = 1 - c
-    return np.stack([np.stack([c + x * x * v, x * y * v - z * s, x * z * v + y * s], -1),
-                     np.stack([y * x * v + z * s, c + y * y * v, y * z * v - x * s], -1),
-                     np.stack([z * x * v - y * s, z * y * v + x * s, c + z * z * v], -1)], -2)
 
 
 def mv(R, v):

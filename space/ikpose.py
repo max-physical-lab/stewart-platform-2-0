@@ -10,7 +10,7 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from .ik import _mm, _mv, _rot, _wrap, njit
+from .ik import _mm, _mv, rot_into, _wrap, njit
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
@@ -23,9 +23,9 @@ def pose_T(pose, center, R, t):
     ex, ey, ez = np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
     d = math.pi / 180
     for n in range(pose.shape[0]):
-        _rot(ez, pose[n, 5] * d, Z)
-        _rot(ey, pose[n, 4] * d, Y)
-        _rot(ex, pose[n, 3] * d, X)
+        rot_into(ez, pose[n, 5] * d, Z)
+        rot_into(ey, pose[n, 4] * d, Y)
+        rot_into(ex, pose[n, 3] * d, X)
         _mm(Z, _mm(Y, X, np.empty((3, 3))), R[n])
         m = _mv(R[n], center)
         for j in range(3):
@@ -61,7 +61,7 @@ def extremes(pose, center, e, rho, out):
         for k in range(3):
             ax[:] = 0.0
             ax[k] = 1.0
-            _rot(ax, s * e / rho, S)
+            rot_into(ax, s * e / rho, S)
             _mm(S, R[0], M)
             a = (math.atan2(M[2, 1], M[2, 2]) / d, -math.asin(min(1.0, max(-1.0, M[2, 0]))) / d,
                  math.atan2(M[1, 0], M[0, 0]) / d)

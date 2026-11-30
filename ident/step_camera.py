@@ -28,7 +28,7 @@ RECIPE = ("Plate level after `level` (the host trims by its Cal), marker pattern
 
 def record_camera(ctx: Ctx) -> None:
     from . import sim
-    from host.scripts import smoothstep
+    from core.profile import smoothstep
     w, z = ctx.world, ctx.zero
     obs, _, _ = sim.hold_markers(w, C.CAM_POSES, cal=z)
     frames = np.full(len(obs), max(1, int(0.65 * w.camera.fps)))  # (the hold's last 0.65 s at the camera's rate)

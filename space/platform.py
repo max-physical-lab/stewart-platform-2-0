@@ -1,5 +1,5 @@
-"""The platform with its IK branch (the only IK: the pages draw from its
-joints, CLAUDE.md rule 6) and where every part is at a solved pose
+"""The platform with its IK branch (the pages draw from its joints, CLAUDE.md rule 6;
+its numba kernels and balance/kin.py CrankIK are pinned to agree: tests/test_fk_ik_pins.py) and where every part is at a solved pose
 (web/shared/kin/placement.js composes the same from the joints).
 
 Platform.solve(pose) walks from the last solved pose: a step that would turn
@@ -21,7 +21,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from . import ikpose, ikwalk, nbgeom
-from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, mv, pose_T, wrap
+from .kin import MAX_DEPTH, MAX_JOINT_STEP, Legs, compose, mv, pose_T
+from balance.kin import ZERO
+from core.angle import wrap
 
 I3 = np.eye(3)
 

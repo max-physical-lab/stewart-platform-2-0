@@ -1,5 +1,5 @@
 """Anchoring the shadow to the real machine by a servo pull (docs/unify-plan/05 §8.2, P2.4b). There is no API that places a
-Plant at given crank angles (balance/plant.py is in the signed closure; Plant.restore needs the drives off), so the shadow is
+Plant at given crank angles (Plant.restore needs the drives off), so the shadow is
 driven there the way the real one would be: its tape host sends, instead of the real TARGETs, a min-jerk path from its own
 encoder reading to the real one's (PULL_S) and holds it (HOLD_S), through the public SimMachine.send only. Encoder frame
 throughout: what goes down the wire. The plant's clock runs PULL_S + HOLD_S while the link's stands still (the engine adds
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.minjerk import min_jerk
+from core.profile import min_jerk
 
 PULL_S, HOLD_S = 0.15, 0.05  # s: the min-jerk path, the hold at its end
 SETTLE_S = 0.1  # link s after an anchor its readings are masked (`settle`)

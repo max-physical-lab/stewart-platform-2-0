@@ -75,7 +75,7 @@ class BoardCal:
 def pnp_pose(cam: Camera, local: np.ndarray, px: np.ndarray) -> np.ndarray:
     """The plate pose (mm, deg) whose points `local` (plate frame) show at the ideal pixels px, by OpenCV's PnP on the pinhole
     alone (no slabs: within ~2 mm and a few tenths of a degree): the start of a refracting fit, from no guess at all."""
-    K = np.array([[cam.f, 0, cam.w / 2], [0, cam.f, cam.h / 2], [0, 0, 1.0]])
+    K = cam.K
     ok, rvec, tvec = cv2.solvePnP(np.asarray(local, float), np.asarray(px, float), K, None, flags=cv2.SOLVEPNP_SQPNP)
     if not ok:
         raise ValueError("PnP failed: too few or degenerate corners")

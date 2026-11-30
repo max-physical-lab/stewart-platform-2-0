@@ -1,6 +1,7 @@
 """The FK/IK copies pinned to balance/kin.py's CrankIK (docs/unify-plan/19-one-implementation.md §8, row P1.14h).
 
-Until P1.14h (the stamp day X71) the numba kernels (space/ik.py, via space.platform's walk) stay separate code. Each copy is
+The numba kernels (space/ik.py, via space.platform's walk) stay separate code (merging their crank equation moves space's SEARCH
+signature and needs a space rerun). Each copy is
 checked against CrankIK here: a tolerance pin (active: agreement to 1e-12 rad, the float noise of two evaluation orders) and a
 strict xfail on bit-identity (0 of 60 random poses are bit-identical today). The row removes the copy, so the xfail flips.
 twin/home.py is not a pure copy: it places each leg at its own home lift, which one platform pose cannot express (the platform

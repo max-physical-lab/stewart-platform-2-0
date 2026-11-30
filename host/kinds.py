@@ -19,6 +19,7 @@ import numpy as np
 
 from .profiles import OPEN, SHAPES
 from host.refused import Refused  # the one refusal (host/refused.py)
+from host.refused import is_number
 
 ON = {"force": "N", "torque": "N·m", "base": "m/s²", "ball": "N"}  # ball: a force on the ball's center (the world's hand)
 # past where the machine fails (the stall trip: Stream at home, 2026-10-19 on felix — a side tap 5 N·s, an
@@ -58,12 +59,8 @@ FIELDS = {"shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "me
 
 
 
-def _num(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
-
-
 def _unit(v, what: str) -> np.ndarray:
-    ok = isinstance(v, (list, tuple)) and len(v) == 3 and all(map(_num, v))
+    ok = isinstance(v, (list, tuple)) and len(v) == 3 and all(map(is_number, v))
     n = float(np.linalg.norm(v)) if ok else 0.0
     if n < 1e-9:
         raise ValueError(f"{what} {v!r}: want a nonzero [x, y, z]")
@@ -83,18 +80,18 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
         raise ValueError(f"seed {ev['seed']!r}: want an integer ≥ 0")
     if "at" in ev:
         at = ev["at"]
-        if not (isinstance(at, list) and len(at) == 2 and all(map(_num, at)) and math.hypot(*at) <= radius_mm):
+        if not (isinstance(at, list) and len(at) == 2 and all(map(is_number, at)) and math.hypot(*at) <= radius_mm):
             raise ValueError(f"at {at!r}: want [x, y] mm on the plate (within {radius_mm:.0f} mm)")
         ev["at"] = [float(x) for x in at]
     if kind == "weight":
-        if not (_num(ev["mass"]) and 0 <= ev["mass"] <= MASS_MAX):
+        if not (is_number(ev["mass"]) and 0 <= ev["mass"] <= MASS_MAX):
             raise Refused(f"weight: mass {ev['mass']!r} kg, want 0–{MASS_MAX:g}")
         ev["mass"] = float(ev["mass"])
         return ev
     shape, on = ev.get("shape"), ev.get("on")
     if shape not in SHAPES or on not in ON:
         raise ValueError(f"disturb: shape {shape!r} on {on!r}: one of {SHAPES} on one of {list(ON)}")
-    if not (_num(ev.get("size")) and ev["size"] > 0):
+    if not (is_number(ev.get("size")) and ev["size"] > 0):
         raise ValueError(f"{kind}: size {ev.get('size')!r}, want a number > 0")
     if on == "torque":
         ax = ev.get("axis", "yaw")

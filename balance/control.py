@@ -57,8 +57,7 @@ from scipy.linalg import solve_continuous_are
 from . import ctlkernel
 from .estimator import G_MM
 from .kin import pose_rotation
-
-DEG = np.pi / 180
+from core.angle import DEG
 
 
 @dataclass(frozen=True)

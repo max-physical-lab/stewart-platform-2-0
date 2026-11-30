@@ -26,10 +26,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from space.kin import DEG, compose, pose_T
+from space.kin import compose, pose_T
+from core.angle import DEG
 from space.platform import Platform
 
-from .model import G, Mech
+from .model import Mech
+from core.units import G_M as G
 
 H = np.full(6, 1e-3)  # FD step, pose units (mm, deg)
 SI = np.array([1e-3, 1e-3, 1e-3, DEG, DEG, DEG])  # pose unit -> m, rad

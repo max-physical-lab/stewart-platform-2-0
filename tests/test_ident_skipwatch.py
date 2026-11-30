@@ -18,7 +18,7 @@ from vision.target import Target
 def test_one_still_finds_the_skipped_leg_and_its_tooth(rig_json):
     rng = np.random.default_rng(3)
     cam0 = Camera(rig_json)
-    K = np.array([[cam0.f, 0, cam0.w / 2], [0, cam0.f, cam0.h / 2], [0, 0, 1]])
+    K = cam0.K
     intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.0, 0)  # the model's own pinhole: to_model is the identity
     bl = SW.Baseline([*rng.normal(0, 1.5, 3), *rng.normal(0, 0.5, 3)], [0.4, -0.3, 0.6, 0.002], rng.normal(0, 3, 6).tolist(),
                      intr.to_json(), 0.6, 38)

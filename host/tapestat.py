@@ -21,16 +21,13 @@ from host.tape import REPLAY_DT, Recording
 # A leg's delay is identified only if it moves at least one encoder count per fine search step (the fit's own grid, FINE_STEP): below
 # that the read position is quantization, not the command's delay (X47's derivation, on main). The same bound gates the run (its fastest leg).
 # (Measured: the still legs' readback σ is 0.001°, the bootstrap CI of the delay is ~0.9 ms at every travel and peak, so neither says more.)
-COUNT_DEG = 360.0 / 2**18  # the encoder's count (18 bits)
-FINE_STEP = 1e-4  # s: the fine delay search's step (stat below)
+COUNT_DEG = 360 / 2**18  # deg: one encoder count (18 bits per turn; the roll+ run's readback steps are multiples of it: 0.001373)
+FINE_STEP = 1e-4  # s: the fine delay search's grid (its 0.1 ms resolution, stat below)
 MIN_PEAK = COUNT_DEG / FINE_STEP  # deg/s: 13.7
 MAX_DELAY = 0.060  # s
-FINE_STEP = 0.0001  # s: the delay search's fine grid (its 0.1 ms resolution, below)
-COUNT_DEG = 360 / 2**18  # deg: one encoder count (18 bits per turn; the roll+ run's readback steps are multiples of it: 0.001373)
-MIN_PEAK_LEG = COUNT_DEG / FINE_STEP  # deg/s (13.7): MIN_PEAK per leg. A leg that moves less than one count per fine step cannot show its
+MIN_PEAK_LEG = MIN_PEAK  # deg/s (13.7): the same bound per leg. A leg that moves less than one count per fine step cannot show its
 # delay above the readback's quantisation; its fit is the quantised readback's bias, not an estimate (the roll+ run: legs 2-5 at 1.6-5.1 deg/s
 # gave 26-53 ms, legs 0-1 at 61 deg/s gave 12 ms). Derived, not tuned: the run's MIN_PEAK stays as the whole run's gate.
-DEG = 180 / np.pi  # radians -> degrees (a shadow window is in radians)
 
 
 def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_LEG) -> dict:
@@ -179,9 +176,9 @@ def append_ledger(path: str, rows: list[dict]) -> list[dict]:
 def window_stat(w: dict) -> dict:
     """A shadow window (host/shadow/metrics.py, radians) as a stat line in degrees: its delay, rms, max, bias (host/analysis/gap.py's
     table reads it as the machine "shadow" rows)."""
-    rad = lambda x: None if x is None else x * DEG
+    deg = lambda x: None if x is None else np.degrees(x)  # (a shadow window is in rad)
     return {"slow": w.get("delay_ms") is None, "peak": None, "delay_ms": w.get("delay_ms"), "delay_leg_ms": None,
-            "rms": rad(w.get("rms")), "max": rad(w.get("max")), "bias": rad(w.get("bias"))}
+            "rms": deg(w.get("rms")), "max": deg(w.get("max")), "bias": deg(w.get("bias"))}
 
 
 def _cell(x: float | None, width: int, prec: int, sign: str = "") -> str:

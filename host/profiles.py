@@ -25,6 +25,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from core.profile import smoothstep
+from host.refused import is_number
 
 SHAPES = ("tap", "push", "sine", "chirp", "wind", "hold", "stream")
 OPEN = ("hold", "stream")  # no end of their own: held until stopped
@@ -51,7 +53,7 @@ def _fade(t: np.ndarray, T: float, w: float) -> np.ndarray:
 
 def _num(p: dict, k: str, lo: float, hi: float) -> float:
     x = p.get(k)
-    if not (isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and lo <= x <= hi):
+    if not (is_number(x) and lo <= x <= hi):
         raise ValueError(f"{k} {x!r}: want a number in [{lo:g}, {hi:g}]")
     return float(x)
 
@@ -71,12 +73,12 @@ def series(shape: str, p: dict, dt: float) -> tuple[np.ndarray, int, float]:
         k = _k(T, dt)
         t = (np.arange(max(1, round(T / (k * dt)))) + 0.5) * k * dt
         u = np.clip(np.minimum(t, T - t) / rise, 0, 1) if rise > 0 else np.ones_like(t)
-        return u * u * (3 - 2 * u), k, len(t) * k * dt
+        return smoothstep(u), k, len(t) * k * dt
     if shape == "hold":
         rise = _num(p, "rise", 0.0, 5)
         n = max(1, round(rise / dt)) if rise > 0 else 1
         u = np.clip((np.arange(n) + 1.0) / n, 0, 1)
-        return u * u * (3 - 2 * u), 1, n * dt  # the last row (1) is held
+        return smoothstep(u), 1, n * dt  # the last row (1) is held
     if shape == "stream":
         return np.zeros(1), 1, dt
     if shape == "sine":

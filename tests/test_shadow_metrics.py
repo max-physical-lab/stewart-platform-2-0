@@ -55,7 +55,7 @@ def test_window_delay_is_tapestats_and_rms_per_leg():
         w.add(status(tk, tk, np.full(6, real[k])), 0.0, lambda tau, k=k: np.full(6, shadow[k]), None)
     rows = w.samples.between(0, 2.0)
     got = mx.window(rows, 0, 2.0)
-    ref = tapestat.stat(t[:len(rows)], np.tile(shadow[:len(rows), None], 6) * mx.DEG, np.tile(real[:len(rows), None], 6) * mx.DEG,
+    ref = tapestat.stat(t[:len(rows)], np.degrees(np.tile(shadow[:len(rows), None], 6)), np.degrees(np.tile(real[:len(rows), None], 6)),
                         min_peak=10)
     assert got["delay_ms"] == ref["delay_ms"] and abs(got["delay_ms"] - 8.0) < 0.3
     e = real[:len(rows)] - shadow[:len(rows)]

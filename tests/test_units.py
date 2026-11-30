@@ -1,32 +1,22 @@
-"""host/units.py: the shared gravity constants equal the closure files' own definitions (drift fails here).
-
-balance/estimator.py and balance/ctlkernel.py are in the 155-file closure and cannot import host/units.py, so their
-G_MM literals are read from the AST instead of imported (no heavy import, no edit to the closure files).
-"""
+"""core/units.py: gravity has one definition; the models that need it import it (no literal of their own)."""
 
 import ast
 from pathlib import Path
 
-from host import units
-from host.ballcaps import G as BALLCAPS_G
+import pytest
+
+from core import units
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _module_constant(rel: str, name: str) -> float:
-    tree = ast.parse((ROOT / rel).read_text())
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            value = node.value
-            assert isinstance(value, ast.Constant), f"{rel}:{name} is not a literal"
-            return float(value.value)
-    raise AssertionError(f"{rel} defines no {name}")
+def test_g_mm_is_g_m_in_mm():
+    assert units.G_M == 9.81 and units.G_MM == 9810.0
 
 
-def test_g_mm_matches_the_closure_definitions():
-    assert units.G_MM == _module_constant("balance/estimator.py", "G_MM") == 9810.0
-    assert units.G_MM == _module_constant("balance/ctlkernel.py", "G_MM")
-
-
-def test_host_modules_reexport_the_shared_constants():
-    assert BALLCAPS_G is units.G_M == 9.81
+@pytest.mark.parametrize("rel", ["balance/estimator.py", "balance/ctlkernel.py", "balance/flight.py", "balance/validate.py", "mech/model.py",
+                                 "mech/dynamics.py", "host/ballcaps.py"])
+def test_no_module_writes_its_own_gravity(rel):
+    for node in ast.walk(ast.parse((ROOT / rel).read_text())):
+        if isinstance(node, ast.Constant) and node.value in (9.81, 9810.0, 9810):
+            raise AssertionError(f"{rel}:{node.lineno}: a gravity literal (core/units.py owns it)")

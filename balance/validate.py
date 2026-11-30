@@ -38,11 +38,12 @@ from space.scene import load_scene
 from .ball import BALLS
 from .plant import Plant
 from .servo import load
+from core.profile import min_jerk
+from core.units import G_M as G
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTLE = 0.3  # s the plant rests (at zero, where it boots) before a ball test
 SCENARIOS = ("heave", "tilt", "sway", "fast")
-G = 9.81
 
 
 APPROACH, HOLD = 0.5, 0.5  # s: the rigid run's min-jerk line from zero to home, then the hold there
@@ -64,7 +65,7 @@ def rigid_trace(scenario: str, home, rate: float = RATE, log_every: float = 5e-3
         if t >= start:
             return home + sc.trajectory(t - start)
         u = min(t / APPROACH, 1.0)
-        return home * (u ** 3 * (10 - 15 * u + 6 * u * u))
+        return home * min_jerk(u)[0]
 
     s, servo = load_scene(meshes="render"), load()[0]  # the rigid model's masses: the render meshes
     res = simulate(Platform(s.rig), mech_model(s.meshes, s.catalog, s.rig), servo, zero, run, start + sc.duration,

@@ -14,9 +14,9 @@ from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import ACC, SimMachine, machine_clocks
 from host.motion import Motion
-from host.minjerk import min_jerk
-from tests.built import SAG_TOL, held
 from host.plan import RPM_MAX, TORQUE_SHARE, budget, plan_move
+from core.profile import min_jerk
+from tests.built import SAG_TOL, held
 from host.streambudget import StreamBudget, catch_up
 from host.runner import Runner
 from host.setpoint import StreamFilter

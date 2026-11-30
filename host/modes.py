@@ -28,6 +28,7 @@ import numpy as np
 from balance.camera import Camera
 from balance.estimator import BallKF, KFSpec, ball_accel
 from balance.load import Load
+from host.modectx import KF
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 LOST = 0.5  # s without a sighting
@@ -38,7 +39,7 @@ AIR_MM = 10.0  # a sighting this far above the plate (its apparent diameter's di
 
 class Balance:
     def __init__(self, policy: Policy, k: float, radius_mm: float, camera: Camera,
-                 kf: KFSpec = KFSpec(), lag: float = 0.0, log: bool = True, base=None, approach=None):
+                 kf: KFSpec = KF, lag: float = 0.0, log: bool = True, base=None, approach=None):
         """`base`: the pose it balances about (the live machine: home); `approach`
         (plan, t0): a planned move there first (host/plan.py), from host time t0."""
         self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log

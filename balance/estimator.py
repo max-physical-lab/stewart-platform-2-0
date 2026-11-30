@@ -28,8 +28,8 @@ import numpy as np
 
 from . import kfkernel
 from .kinkernel import DEG
+from core.units import G_MM
 
-G_MM = 9810.0  # mm/s²
 HISTORY = 0.15  # s of ticks kept (> the camera latency)
 NOISE_GAP = 0.1  # s without a frame: the noise estimate starts again from the next ones
 NOISE_CLIP = 4.0  # × r: the most one frame's scatter counts (a Gaussian one is clipped past 2σ, 4.6 % of them; the mean it keeps is 0.92 of σ²)
@@ -94,11 +94,6 @@ class BallKF:
         """x F^T + a g^T, F P F^T + Q (F, g, Q: `_fq`'s) in numba, numpy's bits (balance/kfkernel.py)."""
         s = self.spec
         return kfkernel.step(x, P, a, float(dt), s.accel ** 2, s.bias_walk ** 2, np.empty((2, 3)), np.empty((3, 3)))
-
-    def _step_py(self, x, P, a, dt):
-        """`_step` in numpy: the reference (tests/test_kfkernel.py)."""
-        F, g, Q = self._fq(dt)
-        return x @ F.T + np.outer(a, g), F @ P @ F.T + Q
 
     def predict(self, t: float, a: np.ndarray) -> None:
         """Advance to t with the input acceleration `a` (2,) held since self.t.

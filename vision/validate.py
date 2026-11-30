@@ -64,7 +64,7 @@ def scene(cam: Camera, c: Case) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 def evaluate(cam: Camera, cases: list[Case], im: synth.Imaging, spec: DetectorSpec, radius: float = 20.0, seeds: int = 2,
              decoys: bool = False, track: bool = False) -> Result:
     """Each case drawn `seeds` times with fresh noise. `track`: detected from a prior 2 px / 3 % off the truth."""
-    det = Detector(spec, cam.f, (cam.w / 2, cam.h / 2))
+    det = Detector(spec, cam.f, (cam.cx, cam.cy))
     out = Result()
     rng = np.random.default_rng(7)
     for c in cases:

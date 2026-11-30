@@ -10,7 +10,7 @@ import numpy as np
 from space import nbfall, nbscreen, nbtree
 from space import nbgeom as nb
 from space.nbfall import NS
-from tests.rays import rot_vec
+from core.rot import rotvec as rot_vec
 
 GILBERT = 40
 

@@ -42,7 +42,7 @@ class VisionSensor:
         """clock: the host's (s); None: the source's own. decoys(t) -> (k × 3) markers' (u, v, d px) where the host believes
         the plate was at t (vision/markers.py). keep: how many (Frame, Detection) pairs `log` holds, for tools."""
         self.source, self.cam, self.clock, self.stamp_lag, self.decoys = source, cam, clock, stamp_lag, decoys
-        self.detector = detector or Detector(DetectorSpec(), cam.f, (cam.w / 2, cam.h / 2))
+        self.detector = detector or Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy))
         self.queue: deque[Frame] = deque(maxlen=queue_max)
         self.lock = threading.Lock()
         self.stop_flag, self.ended = threading.Event(), threading.Event()

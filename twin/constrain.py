@@ -28,9 +28,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from .mjcf import CHAIN, check
+from core.angle import DEG
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
-DEG = math.pi / 180
 # A range is the clamps meeting, rigid at this scale: MuJoCo's default limit
 # (solref 0.02) let a crank servo push R1 1.8° past it; time constant ≥ 2 timesteps.
 LIMIT_SOLREF = "0.002 1"

@@ -24,10 +24,7 @@ from typing import Callable
 import numpy as np
 
 from host.rigdata import EASE
-
-
-def smoothstep(u: float) -> float:
-    return 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)
+from core.profile import smoothstep
 
 
 def _move(to, T: float):

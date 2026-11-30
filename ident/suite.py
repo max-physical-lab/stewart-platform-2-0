@@ -15,6 +15,7 @@ import numpy as np
 from .calibrate import HOME
 from .marker import pose_from_pixels
 from .wave import square
+from core.profile import smoothstep
 
 # metric -> (relative tolerance, absolute floor): sim and real agree when |a − b| ≤ max(rel·|b|, floor)
 TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak": (0.15, 0.2), "plate_rms_mm": (0.30, 0.15),
@@ -43,8 +44,7 @@ def scripted(name: str):
     trajectory, duration = EXTRA[name] if name in EXTRA else (SCRIPTS[name].trajectory, SCRIPTS[name].duration)
 
     def pose_of_t(t: float) -> np.ndarray:
-        u = min(max(t / LEAD, 0.0), 1.0)
-        return HOME * u * u * (3 - 2 * u) + (trajectory(min(t - LEAD, duration)) if t > LEAD else 0.0)
+        return HOME * smoothstep(t / LEAD) + (trajectory(min(t - LEAD, duration)) if t > LEAD else 0.0)
 
     return pose_of_t, LEAD + duration + 0.3
 

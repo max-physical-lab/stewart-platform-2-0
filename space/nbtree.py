@@ -102,8 +102,8 @@ def pack(trees: list) -> Packed:
     """Trees of every part, flat: (pts, lo, hi, left, right, c, r, root per part)."""
     po = np.cumsum([0] + [len(t["pts"]) for t in trees])
     no = np.cumsum([0] + [len(t["lo"]) for t in trees])
-    cat = lambda k, add: np.concatenate([t[k] + a for t, a in zip(trees, add, strict=True)])
-    child = lambda k: np.concatenate([np.where(t[k] < 0, -1, t[k] + a) for t, a in zip(trees, no, strict=True)])
+    cat = lambda k, add: np.concatenate([t[k] + a for t, a in zip(trees, add[:-1], strict=True)])
+    child = lambda k: np.concatenate([np.where(t[k] < 0, -1, t[k] + a) for t, a in zip(trees, no[:-1], strict=True)])
     return (np.ascontiguousarray(np.concatenate([t["pts"] for t in trees])), cat("lo", po), cat("hi", po),
             child("left"), child("right"), np.ascontiguousarray(np.concatenate([t["c"] for t in trees])),
             np.concatenate([t["r"] for t in trees]), no[:-1].astype(np.int64))

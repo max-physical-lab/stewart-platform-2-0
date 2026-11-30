@@ -15,11 +15,12 @@ import pytest
 from space import nbfall, nbtree
 from space.nbtri import tri_tri
 from space.error import ERR, extremes, slack, states
-from space.kin import wrap
+from core.angle import wrap
 from space.nbgeom import lowest
 from space.oracle import ball, fib
 from space.platform import Platform
 from space.scene import load_scene
+from core.rot import rot, rotvec
 
 
 def _linear_states(e, A, b):
@@ -73,12 +74,6 @@ def _bvh(V, F):
     return m
 
 
-def _rot(w, a):
-    w = np.asarray(w, float) / np.linalg.norm(w)
-    K = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
-    return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
-
-
 # A U (part i, its hull swallowing k) and a block in its slot, 2 mm off each side
 U = _merge(_box([0, 0, 0], [30, 10, 4]), _box([0, 0, 4], [4, 10, 20]), _box([26, 0, 4], [30, 10, 20]))
 BLOCK = _box([6, 2, 8], [24, 8, 30])
@@ -95,7 +90,7 @@ def _ball_distance(e, rho, n=60):
         lam, u = rng.uniform(), rng.normal(size=3)
         moves.append((lam * e * u / np.linalg.norm(u), rng.normal(size=3), (1 - lam) * e / rho))
     for dc, w, th in moves:
-        S = _rot(w, th) if th else np.eye(3)
+        S = rot((w := np.asarray(w, float)) / np.linalg.norm(w), th) if th else np.eye(3)
         req, res = coal.DistanceRequest(), coal.DistanceResult()
         coal.distance(a, coal.Transform3s(), b, coal.Transform3s(S, C - S @ C + dc), req, res)
         out.append(res.min_distance)
@@ -126,7 +121,7 @@ def _least(e, rho, base, need=False):
     R, t = [], []
     for w in nbfall.W:  # each state: e·w[:3] of translation, the turn e/ρ·w[3:] about C
         om = e / rho * w[3:]
-        S = _rot(om, np.linalg.norm(om)) if om.any() else np.eye(3)
+        S = rotvec(om)
         R.append(S)
         t.append(C - S @ C + e * w[:3])
     T = nbtree.pack([nbtree.build(*U), nbtree.build(*BLOCK)])

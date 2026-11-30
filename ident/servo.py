@@ -28,6 +28,7 @@ from balance.servo import MACHINE_VDC, RPM, load, with_vdc
 from .calibrate import HOME
 from .cascade import simulate
 from .wave import square
+from core.profile import smoothstep
 
 T_MULTI, T_BIG, T_END = 7.0, 14.0, 19.0  # s: the multisine ends, the big squares end, the small squares end
 SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0, 0.0, 0.0, 0.8),
@@ -47,8 +48,7 @@ def excite(t: float, scale: float = 1.0) -> np.ndarray:
 
 
 def _excite(t: float) -> np.ndarray:
-    f = min(t / 0.5, 1.0)
-    f = f * f * (3 - 2 * f)
+    f = smoothstep(t / 0.5)
     if t < T_MULTI:
         d = sum(np.array([0, 0, z, r, p, 0.0]) * np.sin(2 * np.pi * hz * t + 0.9 * i)
                 for i, (hz, z, r, p) in enumerate(SINES))

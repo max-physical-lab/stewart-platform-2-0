@@ -12,15 +12,11 @@ Transforms are (R, t) with x' = R x + t, mm, home world = STEP coordinates.
 from __future__ import annotations
 
 import numpy as np
+from core.rot import rot
+from core.angle import wrap
 
 CLOSE_MM = 1e-6  # mount closure, as space/ik.py's
 CLOSE_RAD = 1e-5  # as space/ik.py's
-
-
-def rot(w, a: float) -> np.ndarray:
-    w = np.asarray(w, float)
-    k = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
-    return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
 
 
 def screw(p, w, a: float) -> tuple[np.ndarray, np.ndarray]:
@@ -35,10 +31,6 @@ def compose(a, b):
 
 def inverse(a):
     return a[0].T, -a[0].T @ a[1]
-
-
-def _wrap(x: float) -> float:
-    return float(np.arctan2(np.sin(x), np.cos(x)))
 
 
 def pk1(w, u, v) -> float:
@@ -68,7 +60,7 @@ def pk2(w1, w2, p, q) -> list[tuple[float, float]]:
 def _nearest(cands, prev):
     if not cands:
         raise ValueError("home pose: no IK branch")
-    return min(cands, key=lambda c: sum(_wrap(x - y) ** 2 for x, y in zip(c, prev, strict=True)))
+    return min(cands, key=lambda c: sum(wrap(x - y) ** 2 for x, y in zip(c, prev, strict=True)))
 
 
 def forward(leg: dict, q) -> list[tuple[np.ndarray, np.ndarray]]:

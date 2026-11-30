@@ -1,5 +1,5 @@
-"""The legs bench's pure modules (host/analysis): runstat on signals of known delay and on a real recorded run, the run file and its command
-hash, the start checks and error gates, one run's progress, and the gap table. No machine: the engine on the emulator is test_legs_emu.py."""
+"""The bench's pure modules (host/analysis): runstat on signals of known delay and on a real recorded run, the run file and its command
+hash, the start checks and error gates, one run's progress, and the gap table. No machine."""
 
 import gzip
 import json

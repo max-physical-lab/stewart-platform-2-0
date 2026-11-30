@@ -15,7 +15,7 @@ import math
 from source.jitcache import fresh
 
 from .ik import njit
-from .nbgeom import rot
+from .ik import rot_into
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
@@ -41,8 +41,8 @@ def _app(A, x0, x1, x2, t0, t1, t2):
 def place(C0R, C0t, pa, wa, sa, qa, C1R, C1t, pb, wb, sb, qb, C2R, C2t, Sa, Sb, M, R, t):
     """C0·Sa(sa·qa)·C1·Sb(sb·qb)·C2 -> R, t (filled; Sa, Sb, M scratch 3×3):
     x ↦ C0R·(Sa·(C1R·(Sb·(C2R·x + C2t − pb) + pb) + C1t − pa) + pa) + C0t."""
-    rot(wa, sa * qa, Sa)
-    rot(wb, sb * qb, Sb)
+    rot_into(wa, sa * qa, Sa)
+    rot_into(wb, sb * qb, Sb)
     _mul(Sb, C2R, M)
     _mul(C1R, M, R)
     _mul(Sa, R, M)
@@ -58,7 +58,7 @@ def place(C0R, C0t, pa, wa, sa, qa, C1R, C1t, pb, wb, sb, qb, C2R, C2t, Sa, Sb, 
 def radius(X, pb, wb, sb, qb, C1R, C1t, pa, wa, Sb):
     """Most any point of X (k's hull in Sb's frame) lies from a's axis once
     turned by b (qb) and carried by C1 (Sb scratch)."""
-    rot(wb, sb * qb, Sb)
+    rot_into(wb, sb * qb, Sb)
     out = 0.0
     for j in range(len(X)):
         v = _app(Sb, X[j, 0] - pb[0], X[j, 1] - pb[1], X[j, 2] - pb[2], pb[0], pb[1], pb[2])

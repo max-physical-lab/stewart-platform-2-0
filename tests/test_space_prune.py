@@ -10,7 +10,7 @@ from numba import njit
 
 from space.nbfall import FORM, NS, W, fall, fall_cap
 from space.nbgeom import PRUNE, _mtv, lowest
-from tests.rays import rot_vec
+from core.rot import rotvec as rot_vec
 
 
 @njit()

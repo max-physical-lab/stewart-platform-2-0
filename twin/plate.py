@@ -21,10 +21,7 @@ from build123d import Align, Cylinder, Pos
 
 from .mating import hole_radius, plate_holes
 from .step_parts import Part
-
-
-def _wrap(a: float) -> float:
-    return (a + 180.0) % 360.0 - 180.0
+from core.angle import wrap_deg
 
 
 def pair_centers(bolted: list[np.ndarray]) -> list[float]:
@@ -33,8 +30,8 @@ def pair_centers(bolted: list[np.ndarray]) -> list[float]:
     az = [float(np.degrees(np.arctan2(c[1], c[0]))) for c in (t.mean(0) for t in bolted)]
     centers = set()
     for i, a in enumerate(az):
-        j = min((j for j in range(len(az)) if j != i), key=lambda j: abs(_wrap(az[j] - a)))
-        centers.add(round(_wrap(a + _wrap(az[j] - a) / 2), 9))
+        j = min((j for j in range(len(az)) if j != i), key=lambda j: abs(wrap_deg(az[j] - a)))
+        centers.add(round(wrap_deg(a + wrap_deg(az[j] - a) / 2), 9))
     if len(centers) * 2 != len(az):
         raise ValueError(f"mounts do not pair up: azimuths {az}")
     return sorted(centers)
@@ -44,8 +41,8 @@ def relayout(tri: np.ndarray, r: float, beta: float, pairs: list[float]) -> np.n
     """Move one hole triangle: centroid to radius r at its pair angle ±beta."""
     c = tri.mean(0)
     az = np.degrees(np.arctan2(c[1], c[0]))
-    pair = min(pairs, key=lambda p: abs(_wrap(az - p)))
-    new = np.radians(pair + np.sign(_wrap(az - pair)) * beta)
+    pair = min(pairs, key=lambda p: abs(wrap_deg(az - p)))
+    new = np.radians(pair + np.sign(wrap_deg(az - pair)) * beta)
     rot = new - np.radians(az)
     rz = np.array([[np.cos(rot), -np.sin(rot), 0], [np.sin(rot), np.cos(rot), 0], [0, 0, 1]])
     moved = tri @ rz.T

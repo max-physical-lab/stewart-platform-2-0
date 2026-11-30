@@ -86,4 +86,4 @@ def to_model(intr: Intrinsics, px, cam) -> np.ndarray:
     if len(px) == 0:
         return np.zeros((0, 2))
     n = cv2.undistortPoints(px, intr.K, intr.dist).reshape(-1, 2)  # normalized x right, y down
-    return np.column_stack([cam.w / 2 + cam.f * n[:, 0], cam.h / 2 + cam.f * n[:, 1]])
+    return np.column_stack([cam.cx + cam.f * n[:, 0], cam.cy + cam.f * n[:, 1]])

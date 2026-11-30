@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from .scripts import Script, smoothstep
+from .scripts import Script
+from core.profile import smoothstep
 
 MIN_MOVE = 0.5  # s: a move this short is a step to the drives
 MIN_DWELL = 0.5  # s: a still stretch this short cannot be measured (the frames of a hold need ~0.5 s)

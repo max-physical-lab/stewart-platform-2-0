@@ -36,6 +36,7 @@ from balance.flight import crossing, fly, terminal
 from balance.scenarios import DROP, DROP_V
 
 from . import launch
+from host.refused import is_number
 
 SPEED_MAX = 80e3  # mm/s: a golf drive's ball speed is ~70 m/s
 HEIGHT_MAX = 30e3  # mm above the plate top
@@ -55,20 +56,16 @@ class Release:
     spin: np.ndarray  # rad/s
 
 
-def _num(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
-
-
 def _vec(msg, k, n, default=None) -> np.ndarray:
     x = msg.get(k, default)
-    if not (isinstance(x, (list, tuple)) and len(x) == n and all(map(_num, x))):
+    if not (isinstance(x, (list, tuple)) and len(x) == n and all(map(is_number, x))):
         raise ValueError(f"throw: {k} is [{', '.join('xyz'[:n])}] as {n} numbers")
     return np.array(x, float)
 
 
 def _scalar(msg, k, lo, hi, unit, default=None) -> float:
     x = msg.get(k, default)
-    if not _num(x) or not lo <= x <= hi:
+    if not is_number(x) or not lo <= x <= hi:
         raise ValueError(f"throw: {k} {x!r}: a number in [{lo:g}, {hi:g}] {unit}")
     return float(x)
 

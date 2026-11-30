@@ -15,7 +15,7 @@ import numpy as np
 from .powerrules import View
 from .wiremsg import QOK_ALL
 
-class RealMachineLike(Protocol):  # (host/machine.py is in the signed closure: the optional link facts are read with getattr)
+class RealMachineLike(Protocol):  # (qok and lost are real-link facts a SimMachine lacks: read with getattr)
     def status(self) -> Any: ...
 
 

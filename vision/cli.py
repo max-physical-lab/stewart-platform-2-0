@@ -85,5 +85,5 @@ def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, dec
     src = open_source(spec, clock, **o)
     o = {**DEFAULTS, **o}
     det = Detector(DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"]), cam.f,
-                   (cam.w / 2, cam.h / 2))
+                   (cam.cx, cam.cy))
     return VisionSensor(src, cam, det, clock=clock, stamp_lag=o["stamp_lag"], decoys=decoys)

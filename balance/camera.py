@@ -27,6 +27,8 @@ shifted eye.
 
 from __future__ import annotations
 
+import copy
+
 import mujoco
 import numpy as np
 
@@ -56,6 +58,7 @@ class Camera:
         self.dir, self.up, self.right = (np.asarray(cam[k], float) for k in ("dir", "up", "right"))
         self.w, self.h = cam["resolution"]
         self.f = self.h / 2 / np.tan(np.radians(cam["fov_v_deg"]) / 2)  # px
+        self.cx, self.cy = self.w / 2, self.h / 2  # px: the principal point (the sensor's centre until a fit moves it: `shifted`)
         self.n = cam["acrylic"]["n"]
         (c0, c1), (p0, p1) = cam["acrylic"]["slabs_home_z"]
         self.cover_t, self.plate_t = c1 - c0, p1 - p0
@@ -70,63 +73,37 @@ class Camera:
 
     def pixel_of(self, d: np.ndarray) -> np.ndarray:
         z = d @ self.dir
-        return np.array([self.w / 2 + self.f * (d @ self.right) / z, self.h / 2 - self.f * (d @ self.up) / z])
+        return np.array([self.cx + self.f * (d @ self.right) / z, self.cy - self.f * (d @ self.up) / z])
 
     def ray_of(self, px: np.ndarray) -> np.ndarray:
-        return _unit(self.dir + ((px[0] - self.w / 2) * self.right - (px[1] - self.h / 2) * self.up) / self.f)
+        return _unit(self.dir + ((px[0] - self.cx) * self.right - (px[1] - self.cy) * self.up) / self.f)
 
     def project(self, p: np.ndarray, R: np.ndarray, iters: int = 20) -> np.ndarray:
-        """Pixel (u, v) of world point p (mm, above the plate), plate rotation R (balance/camkernel.py: `project_py`'s
-        operations in numba)."""
+        """Pixel (u, v) of world point p (mm, above the plate), plate rotation R (balance/camkernel.py: the numpy of tests/test_camkernel.py, in numba)."""
         nz = R[:, 2]
         return camkernel.project(np.asarray(p, float), self.eye, self.cover_n, self.cover_t, nz, self.plate_t, self.n,
-                                 self.n ** 2, iters, self.dir, self.right, self.up, self.w / 2, self.h / 2, self.f,
+                                 self.n ** 2, iters, self.dir, self.right, self.up, self.cx, self.cy, self.f,
                                  np.empty(2), not nz.flags.c_contiguous)
-
-    def project_py(self, p: np.ndarray, R: np.ndarray, iters: int = 20) -> np.ndarray:
-        """`project` in numpy: the reference (tests/test_camkernel.py)."""
-        d = _unit(p - self.eye)
-        for _ in range(iters):
-            nxt = _unit(p - self.eye - self._shift(d, R))
-            if np.linalg.norm(nxt - d) < 1e-12:
-                break
-            d = nxt
-        return self.pixel_of(d)
 
     def backproject(self, px: np.ndarray, R: np.ndarray, x: np.ndarray, height: float) -> np.ndarray:
         """Where the ray of pixel px meets the plane `height` mm above the plate
         top, in the plate frame (mm; z = plate_top + height). Plate pose R, x (origin, mm). In numba
-        (balance/camkernel.py backproject: `backproject_py`'s operations) for a C- or F-ordered R."""
+        (balance/camkernel.py backproject: the numpy of tests/test_camkernel.py) for a C- or F-ordered R."""
         if not (c := R.flags.c_contiguous) and not R.flags.f_contiguous:
-            return self.backproject_py(px, R, x, height)
+            R, c = np.ascontiguousarray(R), True  # (a view strided both ways: copied once)
         return camkernel.backproject(R, np.asarray(x, float), float(height), self.eye, self.cover_n, self.cover_t,
-                                     self.plate_t, self.n, self.n ** 2, self.dir, self.right, self.up, self.w / 2,
-                                     self.h / 2, self.f, float(px[0]), float(px[1]), self.plate_top, c, np.empty(3))
-
-    def backproject_py(self, px: np.ndarray, R: np.ndarray, x: np.ndarray, height: float) -> np.ndarray:
-        """`backproject` in numpy: the reference (tests/test_camkernel.py)."""
-        d = self.ray_of(px)
-        q = self.eye + self._shift(d, R)  # a point on the ray past both slabs
-        nz = R[:, 2]
-        lam = (self.plate_top + height - nz @ (q - x)) / (nz @ d)
-        return R.T @ (q + lam * d - x)
+                                     self.plate_t, self.n, self.n ** 2, self.dir, self.right, self.up, self.cx,
+                                     self.cy, self.f, float(px[0]), float(px[1]), self.plate_top, c, np.empty(3))
 
     def diameter(self, p: np.ndarray, R: np.ndarray, radius: float, px: np.ndarray | None = None) -> float:
         """Apparent diameter (px, the outline's minor axis) of a ball of `radius` mm centered at p.
         `px`: the pixel `project(p, R)` already gave, if the caller has it (else projected here). In numba
-        (balance/camkernel.py diameter: `diameter_py`'s operations)."""
+        (balance/camkernel.py diameter: the numpy of tests/test_camkernel.py)."""
         px = self.project(p, R) if px is None else px
         nz = R[:, 2]
         return camkernel.diameter(np.asarray(p, float), self.eye, self.cover_n, self.cover_t, nz, self.plate_t, self.n,
-                                  self.n ** 2, self.dir, self.right, self.up, self.w / 2, self.h / 2, self.f,
+                                  self.n ** 2, self.dir, self.right, self.up, self.cx, self.cy, self.f,
                                   float(px[0]), float(px[1]), float(radius), not nz.flags.c_contiguous)
-
-    def diameter_py(self, p: np.ndarray, R: np.ndarray, radius: float, px: np.ndarray) -> float:
-        """`diameter` in numpy: the reference (tests/test_camkernel.py)."""
-        d = self.ray_of(px)
-        dist = np.linalg.norm(p - self.eye - self._shift(d, R))
-        sa, c = min(radius / dist, 1.0), d @ self.dir
-        return float(2 * self.f * sa / np.sqrt(c * c - sa * sa))
 
     def distance(self, px: np.ndarray, diam: float, radius: float) -> float:
         """The ball's distance (mm) past the shifted eye from its pixel and apparent diameter (inverse of `diameter`)."""
@@ -135,16 +112,22 @@ class Camera:
 
     def point(self, px: np.ndarray, diam: float, radius: float, R: np.ndarray) -> np.ndarray:
         """The ball's center (world mm) from its pixel and apparent diameter, plate rotation R (balance/camkernel.py
-        point: `point_py`'s operations)."""
+        point: the numpy of tests/test_camkernel.py)."""
         nz = R[:, 2]
         return camkernel.point(self.eye, self.cover_n, self.cover_t, nz, self.plate_t, self.n, self.n ** 2, self.dir,
-                               self.right, self.up, self.w / 2, self.h / 2, self.f, float(px[0]), float(px[1]),
+                               self.right, self.up, self.cx, self.cy, self.f, float(px[0]), float(px[1]),
                                float(diam), float(radius), not nz.flags.c_contiguous, np.empty(3))
 
-    def point_py(self, px: np.ndarray, diam: float, radius: float, R: np.ndarray) -> np.ndarray:
-        """`point` in numpy: the reference (tests/test_camkernel.py)."""
-        d = self.ray_of(px)
-        return self.eye + self._shift(d, R) + self.distance(px, diam, radius) * d
+    @property
+    def K(self) -> np.ndarray:
+        """The pinhole's intrinsic matrix (OpenCV's convention): f on the diagonal, the principal point in the last column."""
+        return np.array([[self.f, 0, self.cx], [0, self.f, self.cy], [0, 0, 1.0]])
+
+    def shifted(self, pp) -> Camera:
+        """A copy whose principal point is `pp` px further (a fit's offset: every pixel it reads or gives moves with it)."""
+        c = copy.copy(self)
+        c.cx, c.cy = self.cx + float(pp[0]), self.cy + float(pp[1])
+        return c
 
     def in_image(self, px: np.ndarray) -> bool:
         return 0 <= px[0] <= self.w and 0 <= px[1] <= self.h

@@ -33,10 +33,12 @@ import numpy as np
 
 from .collide import CLEAR, Collider
 from .error import ERR, Err, extremes
-from .kin import pose_T, wrap
+from .kin import pose_T
+from core.angle import wrap
 from .limits import Limits
 from .scene import ASSETS, load_scene
 from .space import Space
+from core.rot import rot
 
 N, N_PATH = 600, 200  # samples per family (T, R, M): at a final pose, along a path
 STEP = 5.0  # mm / deg between a path's checked points
@@ -47,12 +49,6 @@ def fib(n: int) -> np.ndarray:
     i = np.arange(n) + 0.5
     phi, th = np.arccos(1 - 2 * i / n), np.pi * (1 + 5 ** 0.5) * i
     return np.stack([np.cos(th) * np.sin(phi), np.sin(th) * np.sin(phi), np.cos(phi)], 1)
-
-
-def _turn(w, a) -> np.ndarray:
-    w = np.asarray(w, float) / np.linalg.norm(w)
-    K = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
-    return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
 
 
 def _euler(M) -> np.ndarray:  # pose_T's: R = Rz(yaw)·Ry(pitch)·Rx(roll)
@@ -70,7 +66,7 @@ def ball(pose, center, err, n: int, seed: int = 0) -> tuple[np.ndarray, list]:
         p = pose.copy()
         p[:3] += dc
         if a:
-            p[3:] = pose[3:] + np.degrees(wrap(np.radians(_euler(_turn(w, a) @ R0) - pose[3:])))
+            p[3:] = pose[3:] + np.degrees(wrap(np.radians(_euler(rot(np.asarray(w, float) / np.linalg.norm(w), a) @ R0) - pose[3:])))
         return p
 
     out, tags = [], []

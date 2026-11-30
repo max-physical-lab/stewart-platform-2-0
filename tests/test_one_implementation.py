@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # the AST scan reads every production module: any Python change can move a definition (source/affected.py)
-PKGS = ("host", "balance", "space", "twin", "ident", "bench", "vision", "mech")
+PKGS = ("core", "host", "balance", "space", "twin", "ident", "bench", "vision", "mech", "tools")
 
 
 @functools.cache
@@ -75,7 +75,7 @@ OWNERS: dict[str, str | None] = {
     "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "balance/can.py",
     "TICK": "host/fwsend.py", "DRIVE_TICK": "balance/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
     "HZ": "host/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
-    "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py", "DT": None,
+    "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py",
     "ZERO": "balance/kin.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
     "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rigdata.py MOVE_SPEED)
     "HOLD_ERR": "host/rigdata.py", "RAMP_ERR": "host/rigdata.py", "TH_MIN": "host/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
@@ -84,6 +84,9 @@ OWNERS: dict[str, str | None] = {
     "EASE": "host/rigdata.py", "READ_HZ": "host/machine.py",
     "RELEASE_TILT": "host/powerrules.py", "MIN_PEAK": "host/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": "host/certify.py",
+    "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapestat.py", "FINE_STEP": "host/tapestat.py",
+    "ENABLE_TIMEOUT": "host/rigdata.py", "TRAJ_START_TOL": "host/rigdata.py", "TRAJ_DT": "host/rigdata.py", "TRAJ_MIN_N": "host/rigdata.py",
+    "FIRST_SCALE": "host/ladder.py", "RUNG": "host/ladder.py",
 }
 # a copy that a later row of the unify plan removes: the name's strict xfail, citing the row (the strict xfail fails once the copy is gone).
 LATER: dict[str, str] = {
@@ -92,9 +95,6 @@ LATER: dict[str, str] = {
     "CAN_BIT_RATE": "X71: balance/can.py RATE → CAN_BIT_RATE",
     "TICK": "X71: balance/drive.py TICK → DRIVE_TICK; fwsend's TICK stays",
     "DRIVE_TICK": "X71: balance/drive.py TICK → DRIVE_TICK",
-    "ZERO": "P1.14h (X71): space/kin.py `ZERO = np.zeros(6)` duplicates balance/kin.py",
-    "DT": "P1.14b: the legs protocol's `DT, HOME = 0.005, 16.0` (removed with the legs package in 096eed4f; the legs motion model is absorbed)",
-    "HOME": "P1.14b: host/accept.py `HOME = [0.0] * 6` (the zero pose, not the home pose)",
 }
 
 
@@ -115,8 +115,21 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/calib.py"}, set(),
      "P0.1–P0.3 (calstore and the rezero journal)", "calib-writer"),
     ("serial port: one opener (host/linkio.py)", _opened_serial(), {"host/linkio.py"}, None, "serial-opener"),
-    ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk"), {"host/plan.py"},
-     "P1.7 (crankrig/crankmap minjerk) and P3.3 (shadow/anchor min_jerk); D1 later moves it to host/profile.py", "min-jerk"),
+    ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, None, "min-jerk"),
+    ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, None, "smoothstep"),
+    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", "space/ik.py"}, None,
+     "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
+    ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "balance/kinkernel.py"},
+     None, "wrap"),  # (the three numba kernels inline their own: ik/kinkernel atan2 forms, nbclear's floor form)
+    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py", "host/tapeout.py",
+     "vision/camd_http.py"}, None, "is-number"),  # (the _num of profiles, tapeout and camd_http read a field with its range or default)
+    ("refusal: one class", _defs("Refused"), {"host/refused.py"}, None, "refused"),
+    ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, None, "stream-filter"),
+    ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, None, "move-planner"),
+    ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, None, "script-runner"),
+    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rigmap.py"}, None, "rig-map"),
+    ("engine: one controller", _defs("Host", "Engine"), {"host/host.py"},
+     "the crank-level rig's Engine (host/rigengine.py) beside Host: the machine-unify backlog", "one-engine"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tape.py"}, None, "tape-format"),
     ("record: hwc.run/1 is an export only", _files_with("hwc.run/1"), {"host/tape_export.py"},
      "P4.3 (D2: hwc.run/1 only as export; host/record.py and realrecord write it)", "run-format"),
@@ -136,3 +149,22 @@ def _role_cases():
 @pytest.mark.parametrize(("concept", "got", "owner"), list(_role_cases()))
 def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> None:
     assert got == owner, f"{concept}: found in {sorted(got)}"
+
+
+def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
+    """P1.14b2 step 5: host/crankrig is gone; its parts are the one stack's modules."""
+    assert not (ROOT / "host" / "crankrig").exists()
+    for f in ("rigengine", "admit", "scriptrun", "recover", "rigverbs", "refused", "rigmap", "rigdata"):
+        assert (ROOT / "host" / f"{f}.py").exists(), f
+
+
+def test_the_ladder_is_one_module():
+    assert _defs("begin", "step") and all(p.startswith("host/recover.py") for p in _defs("_qok"))
+
+
+def test_one_power_handler():
+    """The verb table's power dispatches to one module-level function (host/powerverb.py); the machines' own methods named power are
+    the machine interface, not the verb."""
+    found = {rel for rel, tree in _trees().items() if rel.startswith("host/")
+             for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "power"}
+    assert found == {"host/powerverb.py"}, found

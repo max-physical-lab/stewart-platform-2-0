@@ -18,7 +18,8 @@ from scipy import signal
 
 from .accel_bound import A_LIM
 from .accel_check import peak_accel
-from .scripts import Script, smoothstep
+from .scripts import Script
+from core.profile import smoothstep
 
 PHI = (1 + 5**0.5) / 2
 
@@ -31,7 +32,7 @@ def sequence(shape: tuple[int, ...], T: int, beta: float, rng: np.random.Generat
     x = np.fft.irfft(z, n=T, axis=-1)
     x -= x.mean(-1, keepdims=True)
     return x / np.maximum(x.std(-1, keepdims=True), 1e-12)
-DT = 0.01  # s: a noise script's own sampling (interpolated between)
+NOISE_DT = 0.01  # s: a noise script's own sampling (interpolated between)
 
 
 def _six(v) -> np.ndarray:
@@ -71,11 +72,11 @@ def _sampled(x: np.ndarray, secs: float):
 
 def brown(amp, fc: float, secs: float, seed: int = 0, ramp: float = 2.0) -> Script:
     _check(secs, ramp)
-    if not 0 < fc < 0.5 / DT:
-        raise ValueError(f"brown fc {fc!r}: want 0 < fc < {0.5 / DT:g} Hz")
-    n = int(round(secs / DT)) + 1
-    x = signal.sosfiltfilt(signal.butter(2, fc, fs=1 / DT, output="sos"), sequence((6,), n, 2.0, np.random.default_rng(seed)).T, axis=0)
-    x = (x - x.mean(0)) * np.array([_fade(i * DT, secs, ramp) for i in range(n)])[:, None]
+    if not 0 < fc < 0.5 / NOISE_DT:
+        raise ValueError(f"brown fc {fc!r}: want 0 < fc < {0.5 / NOISE_DT:g} Hz")
+    n = int(round(secs / NOISE_DT)) + 1
+    x = signal.sosfiltfilt(signal.butter(2, fc, fs=1 / NOISE_DT, output="sos"), sequence((6,), n, 2.0, np.random.default_rng(seed)).T, axis=0)
+    x = (x - x.mean(0)) * np.array([_fade(i * NOISE_DT, secs, ramp) for i in range(n)])[:, None]
     m = np.abs(x).max(0)
     x = x / np.where(m > 0, m, 1.0) * _six(amp)
     return Script(f"brown ≤{fc:g} Hz, {secs:g} s, seed {seed}", _sampled(x, secs), secs)

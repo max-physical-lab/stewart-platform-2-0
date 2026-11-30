@@ -22,7 +22,6 @@ NOW_S, WINDOW_S = 0.25, 2.0  # s: the sliding `now`, the completed window
 DRIFT_HOLD, STATE_HOLD = 0.25, 0.1  # s: a residual over the threshold, a real state the shadow does not share, before `drift`
 STATUS_LOST, ANSWER_LOST, LAG_LOST = 0.05, 0.5, 1.5  # s: no STATUS (linkcore LINK_TIMEOUT), no answer from the child, behind
 POSE_ROWS = 50  # readings a window's pose residual is computed on (evenly spaced): FK is the costly part
-DEG = 180 / np.pi
 
 
 @dataclass(frozen=True)
@@ -96,7 +95,7 @@ def window(rows: list[Row], t0: float, t1: float, fk=None, min_peak: float = tap
         out["pose"] = np.sqrt((d ** 2).mean(0)).tolist()
     t = np.array([r.t for r in full])
     if len(t) >= 2 and np.all(np.diff(t) > 0):
-        s = tapestat.stat(t, np.array([r.shadow for r in full]) * DEG, np.array([r.real for r in full]) * DEG, min_peak=min_peak)
+        s = tapestat.stat(t, np.degrees([r.shadow for r in full]), np.degrees([r.real for r in full]), min_peak=min_peak)
         out["delay_ms"] = None if s.get("slow") else s["delay_ms"]
     return out
 

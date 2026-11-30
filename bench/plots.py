@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .metrics import DEG, labeled, window
+from .metrics import COUNTS_PER_DEG, labeled, window
 from .plot_style import SUMMARY_AXES_STYLE, apply_common_style, create_figure, style_axes
 
 apply_common_style()
@@ -52,7 +52,7 @@ def step_trace(d, size, phase="go", sign="1", rep="0"):
     for t1, t2, f in labeled(d, "step:"):
         if float(f[1]) == size and f[2] == sign and f[3] == rep and f[4] == phase:
             tt, pp = window(d, t1 - 0.005, t2)
-            return (tt - t1) * 1e3, (pp - pp[0]) / DEG
+            return (tt - t1) * 1e3, (pp - pp[0]) / COUNTS_PER_DEG
     return None
 
 

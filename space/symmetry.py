@@ -17,7 +17,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .kin import DEG, euler_of, pose_T, rot
+from .kin import euler_of, pose_T
+from core.angle import DEG
+from core.rot import rot
 
 MIRROR = np.diag([-1.0, 1.0, 1.0])
 AXIS_TOL = (0.5, 4.7e-6)  # mm off the line, 1 − |cos| (0.18°: 0.5 mm at the crank pivot, 163 mm along the axis): a leg's crank axis maps onto another's (the CAD: 7e-9 mm)

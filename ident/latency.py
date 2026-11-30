@@ -15,7 +15,7 @@ import warnings
 import numpy as np
 
 from balance.kin import CrankIK, pose_rotation
-from host.scripts import smoothstep
+from core.profile import smoothstep
 
 from .calibrate import HOME
 

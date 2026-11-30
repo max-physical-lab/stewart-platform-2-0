@@ -13,7 +13,8 @@ from space import nbgeom as nb
 from space.collide import CLEAR, Collider
 from space.drift import Drift
 from space.error import ERR, slack
-from space.kin import euler_of, pose_T, rot
+from space.kin import euler_of, pose_T
+from core.rot import rot
 from space.limits import Limits
 from space.scene import load_scene
 from space.space import Space

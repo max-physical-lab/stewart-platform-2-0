@@ -95,7 +95,7 @@ def analyse_can(ctx: Ctx) -> Outcome:
 def record_h5(ctx: Ctx) -> None:
     from host.firmware import REST
     from host.host import Follow
-    from host.scripts import smoothstep
+    from core.profile import smoothstep
 
     from .calibrate import HOME
     p, host, run, _ = cold(ctx.world.zero)

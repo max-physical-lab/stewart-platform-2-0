@@ -22,7 +22,7 @@ from balance.sensor import CameraSpec
 from balance.whatif import set_j0
 from host.applied import TAU_NOMINAL
 from host.host import Follow
-from host.scripts import smoothstep
+from core.profile import smoothstep
 
 from .calibrate import HOME
 

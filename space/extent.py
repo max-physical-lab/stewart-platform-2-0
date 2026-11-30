@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .kin import DEG
+from core.angle import DEG
 
 UNIT = np.array([1, 1, 1, 0.5, 0.5, 0.5])  # mm, deg per step unit: h = 10 -> 10 mm, 5°
 GAIN = 1e-3  # objective units per step unit: a move of h that gains less than GAIN·h is none

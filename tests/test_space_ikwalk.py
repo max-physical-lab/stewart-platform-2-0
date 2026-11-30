@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 import space.platform as platform
-from space.kin import MAX_DEPTH, MAX_JOINT_STEP, pose_T, wrap
+from space.kin import MAX_DEPTH, MAX_JOINT_STEP, pose_T
+from core.angle import wrap
 from space.platform import Platform
 from space.scene import load_scene
 

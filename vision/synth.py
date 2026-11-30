@@ -62,7 +62,7 @@ def _sphere(cam: Camera, R: np.ndarray, c: np.ndarray, r: float, img: np.ndarray
     o = (np.arange(ss) + 0.5) / ss
     u = (np.arange(x0, x1)[None, :, None, None] + o[None, None, None, :]) + np.zeros((y1 - y0, 1, ss, 1))
     v = (np.arange(y0, y1)[:, None, None, None] + o[None, None, :, None]) + np.zeros((1, x1 - x0, 1, ss))
-    a, b = (u - cam.w / 2) / cam.f, (v - cam.h / 2) / cam.f
+    a, b = (u - cam.cx) / cam.f, (v - cam.cy) / cam.f
     d = cam.dir + a[..., None] * cam.right - b[..., None] * cam.up  # (h, w, ss, ss, 3), not yet unit
     d = d / np.linalg.norm(d, axis=-1, keepdims=True)
     o3 = cam.eye + cam._shift(cam.ray_of(px), R)  # where the ray past the slabs starts (the ball's own: a constant)

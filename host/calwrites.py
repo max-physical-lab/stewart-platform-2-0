@@ -17,7 +17,7 @@ from host import calhist, rezero, wire
 from host import calib as _calib
 from host.calreads import store
 from host.calstore import CalStore, Conflict
-from host.minjerk import min_jerk
+from core.profile import min_jerk
 from host.refused import Refused
 from host.rigdata import TRIM_PEAK
 from host.rigmap import to_crank

@@ -15,11 +15,10 @@ import numba
 from source.jitcache import fresh
 
 from .kinkernel import fma
+from core.angle import DEG
+from core.units import G_MM
 
 fresh(__file__)
-
-G_MM = 9810.0  # balance/estimator.py's (the step's g: the same constant)
-DEG = math.pi / 180
 
 
 @numba.njit(inline="always")

@@ -34,10 +34,10 @@ from numba import types
 from numba.extending import intrinsic
 
 from source.jitcache import fresh
+from core.angle import DEG
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
-DEG = np.pi / 180
 FD_STEP = 1e-3  # balance/kin.py FK_STEP: the Jacobian's central difference
 
 

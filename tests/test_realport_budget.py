@@ -1,4 +1,4 @@
-"""X62 hotfix, legsd side. (1) A real CDC write that stalls 5-8 ms (the W-C losses: the G474 accepted the bytes 5-8 ms late) is not a dead
+"""X62 hotfix. (1) A real CDC write that stalls 5-8 ms (the W-C losses: the G474 accepted the bytes 5-8 ms late) is not a dead
 link: the real port's budget rides it out. (2) The run statistics are computed in a worker process, not a thread of the daemon, and the
 worker's answer is the in-process fit (the statistics worker was removed with the legs package in 3417ee79)."""
 

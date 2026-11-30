@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 
 CPR = 16384
-DEG = CPR / 360
+COUNTS_PER_DEG = CPR / 360
 
 
 def load(path: Path) -> dict:
@@ -112,10 +112,10 @@ def step_metrics(t, p, t_cmd, target) -> dict[str, Any] | None:
         return float(t[bad[-1] + 1] - t_cmd) if bad[-1] < len(t) - 1 else np.nan
 
     _, v = rpm(t, p, 0.003)
-    return dict(size_deg=abs(span) / DEG, dead_ms=dead * 1e3, rise_ms=rise * 1e3,
-                overshoot_deg=max(over, 0.0) / DEG, overshoot_pct=max(over, 0.0) / abs(span) * 100,
-                settle_0p5deg_ms=settle(0.5 * DEG) * 1e3, settle_0p1deg_ms=settle(0.1 * DEG) * 1e3,
-                final_err_deg=final / DEG, tail_pp_counts=float(np.ptp(tail)),
+    return dict(size_deg=abs(span) / COUNTS_PER_DEG, dead_ms=dead * 1e3, rise_ms=rise * 1e3,
+                overshoot_deg=max(over, 0.0) / COUNTS_PER_DEG, overshoot_pct=max(over, 0.0) / abs(span) * 100,
+                settle_0p5deg_ms=settle(0.5 * COUNTS_PER_DEG) * 1e3, settle_0p1deg_ms=settle(0.1 * COUNTS_PER_DEG) * 1e3,
+                final_err_deg=final / COUNTS_PER_DEG, tail_pp_counts=float(np.ptp(tail)),
                 peak_rpm=float(np.abs(v).max()) if len(v) else np.nan)
 
 
@@ -142,11 +142,11 @@ def m_repeat(d):
     # 整體座標偏移（0x92 遺留）另外報，重複性只看離散
     offset = float(np.median([x for sides in by.values() for v in sides.values() for x in v])) if by else 0.0
     by = {t: {k: [x - offset for x in v] for k, v in sides.items()} for t, sides in by.items()}
-    out: dict[Any, float | dict[str, Any]] = {"_frame_offset_deg": offset / DEG}
+    out: dict[Any, float | dict[str, Any]] = {"_frame_offset_deg": offset / COUNTS_PER_DEG}
     for tgt, sides in by.items():
         allv = np.concatenate([np.array(v) for v in sides.values()])
         out[tgt] = dict(range_counts=float(np.ptp(allv)), sd_counts=float(allv.std()),
-                        mean_err_deg=float(allv.mean() / DEG),
+                        mean_err_deg=float(allv.mean() / COUNTS_PER_DEG),
                         hysteresis_counts=float(np.mean(sides.get("1", [0])) - np.mean(sides.get("-1", [0]))),
                         per_side={k: [float(x) for x in v] for k, v in sides.items()})
     return out
@@ -218,7 +218,7 @@ def m_coast(d):
         A = np.vstack([np.ones_like(w), w]).T
         (c, b), *_ = np.linalg.lstsq(A, dw, rcond=None)
         rows.append(dict(from_rpm=int(f[1]), coasted=True, coulomb_rad_s2=float(c), viscous_per_s=float(b),
-                         stop_ms=float((tv[-1] - t1) * 1e3), stop_angle_deg=float(abs(pp[-1] - pp[0]) / DEG)))
+                         stop_ms=float((tv[-1] - t1) * 1e3), stop_angle_deg=float(abs(pp[-1] - pp[0]) / COUNTS_PER_DEG)))
     return rows
 
 
@@ -248,7 +248,7 @@ def m_track(d):
         ref = np.interp(tt, ct, cp)
         e = pp - ref
         rows.append(dict(freq_hz=f, amp_deg=amp, gain=float(ap / ac), phase_deg=float(ph),
-                         delay_ms=float(-ph / 360 / f * 1e3), offset_deg=float(e.mean() / DEG),
-                         rms_err_deg=float(e.std() / DEG), peak_err_deg=float(np.abs(e - e.mean()).max() / DEG),
-                         residual_rms_deg=float(np.sqrt(np.mean((pp - fit) ** 2)) / DEG)))
+                         delay_ms=float(-ph / 360 / f * 1e3), offset_deg=float(e.mean() / COUNTS_PER_DEG),
+                         rms_err_deg=float(e.std() / COUNTS_PER_DEG), peak_err_deg=float(np.abs(e - e.mean()).max() / COUNTS_PER_DEG),
+                         residual_rms_deg=float(np.sqrt(np.mean((pp - fit) ** 2)) / COUNTS_PER_DEG)))
     return sorted(rows, key=lambda r: (r["amp_deg"], r["freq_hz"]))

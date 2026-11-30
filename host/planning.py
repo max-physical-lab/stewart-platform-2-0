@@ -17,7 +17,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .minjerk import min_jerk
+from core.profile import min_jerk
 
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²

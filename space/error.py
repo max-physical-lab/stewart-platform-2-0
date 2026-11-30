@@ -25,7 +25,9 @@ from types import MappingProxyType
 import numpy as np
 
 from . import ikpose, nbfall, reach
-from .kin import euler_of, pose_T, rot, wrap
+from .kin import euler_of, pose_T
+from core.angle import wrap
+from core.rot import rot
 
 Err = Mapping[str, float]  # the operational error: {e: mm, rho: mm/rad}
 ERR: Err = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)

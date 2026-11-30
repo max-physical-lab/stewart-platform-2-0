@@ -1,6 +1,6 @@
 """SERVO42D position mode (F5) -> a fitted motor model for the simulator.
 
-Phenomenological cascade on the motor shaft (rad, s), stepped at DT:
+Phenomenological cascade on the motor shaft (rad, s), stepped at MODEL_DT:
 
     c_d(t)  = F5 target delayed by TD
     r, ṙ    = acc = 0: r = c_d, ṙ = 0; acc > 0: time-optimal trapezoid toward
@@ -58,7 +58,7 @@ FIT = ["steps_3000_acc0", "steps_1000_acc0", "steps_300_acc0"]
 ACC_FIT = ["steps_3000_acc240"]  # acc > 0 behaviour (FF, ACC)
 LOAD_FIT = ["n0_vfoc_3000_r500", "n0_vfoc_3000_r1000"]  # bare printed arm, J = J_b ≈ 2.3·J0 (servo_bench)
 STREAM = "track"  # F5 sine streams: the machine's mode (F5 acc = 0 streamed), with the steps in the fit
-DT = 1e-4  # s, model step (the drive's speed loop runs at 10 kHz)
+MODEL_DT = 1e-4  # s, model step (the drive's speed loop runs at 10 kHz)
 RAD = 2 * np.pi / M.CPR  # rad per encoder count
 RPM = 2 * np.pi / 60
 WINDOW = 0.25  # s after each command used in the fit
@@ -80,7 +80,7 @@ def f5(h: str) -> tuple[float, float, float]:
 
 
 def simulate(p: dict, cmds: list, t_end: float, theta0: float, j_ratio: float = 1.0):
-    """cmds: [(t, speed, slew, target rad)] sorted; returns t, θ, ω on the DT grid.
+    """cmds: [(t, speed, slew, target rad)] sorted; returns t, θ, ω on the MODEL_DT grid.
     j_ratio = J/J0 (load inertia), no load torque. Target None = F6 (validation
     only, a tool since removed): the reference integrates the signed speed,
     slewed at `slew` as given, and ω_ref has no speed clip (prot §1: catch-up
@@ -88,29 +88,29 @@ def simulate(p: dict, cmds: list, t_end: float, theta0: float, j_ratio: float = 
     c = np.array([(t, v, sl, np.nan if g is None else g) for t, v, sl, g in cmds], float).reshape(-1, 4)
     par = np.array([p["td"], p["kp"], p["kv"], p["ff"], p.get("acc", 1.0), p["amax"], p["pacc"], p["pbrk"]])
     out = _run(par, c, float(t_end), float(theta0), float(j_ratio))
-    return np.arange(len(out)) * DT, out[:, 0], out[:, 1]
+    return np.arange(len(out)) * MODEL_DT, out[:, 0], out[:, 1]
 
 
 @njit(cache=True)
 def _run(par, c, t_end, theta0, j_ratio):  # the model step by step (balance/servo.py)
     td, kp, kv, ff, acc, amax, pacc, pbrk = par[0], par[1], par[2], par[3], par[4], par[5], par[6], par[7]
-    n = int(t_end / DT) + 1
+    n = int(t_end / MODEL_DT) + 1
     th, om, r, rd = theta0, 0.0, theta0, 0.0
     out = np.empty((n, 2))
     k, tgt, v, slew, f6 = 0, theta0, np.inf, np.inf, False
     for i in range(n):
-        t = i * DT
+        t = i * MODEL_DT
         while k < len(c) and c[k, 0] + td <= t:
             v, slew, tgt, f6 = c[k, 1], c[k, 2], c[k, 3], np.isnan(c[k, 3])
             slew *= 1.0 if f6 else acc
             k += 1
         if f6:
-            rd = v if slew == np.inf else rd + min(max(v - rd, -slew * DT), slew * DT)
-            r += rd * DT
+            rd = v if slew == np.inf else rd + min(max(v - rd, -slew * MODEL_DT), slew * MODEL_DT)
+            r += rd * MODEL_DT
             a = kv * (kp * (r - th) + ff * rd - om)
             lim = min(amax, (pacc if a * om > 0 else pbrk) / max(abs(om), 1e-6))
-            om += min(max(a, -lim), lim) / j_ratio * DT
-            th += om * DT
+            om += min(max(a, -lim), lim) / j_ratio * MODEL_DT
+            th += om * MODEL_DT
             out[i, 0], out[i, 1] = th, om
             continue
         if slew == np.inf:
@@ -118,14 +118,14 @@ def _run(par, c, t_end, theta0, j_ratio):  # the model step by step (balance/ser
         else:
             e = tgt - r
             vdes = np.copysign(min(v, np.sqrt(2 * slew * abs(e))), e)
-            rd += min(max(vdes - rd, -slew * DT), slew * DT)
-            r += rd * DT
+            rd += min(max(vdes - rd, -slew * MODEL_DT), slew * MODEL_DT)
+            r += rd * MODEL_DT
         w = min(max(kp * (r - th) + ff * rd, -v), v)
         a = kv * (w - om)
         lim = min(amax, (pacc if a * om > 0 else pbrk) / max(abs(om), 1e-6))
         a = min(max(a, -lim), lim) / j_ratio
-        om += a * DT  # semi-implicit Euler
-        th += om * DT
+        om += a * MODEL_DT  # semi-implicit Euler
+        th += om * MODEL_DT
         out[i, 0], out[i, 1] = th, om
     return out
 
@@ -161,11 +161,11 @@ def residuals(x, segs, ff=0.0, acc=1.0, streams=()):
     p = dict(zip(("td", "kp", "kv"), np.exp(x), strict=True), ff=ff, acc=acc, **FIXED)
     res = []
     for s in streams:
-        t, th, _ = simulate(p, s["cmds"], s["t"][-1] + DT, s["cmds"][0][3], s["jr"])
+        t, th, _ = simulate(p, s["cmds"], s["t"][-1] + MODEL_DT, s["cmds"][0][3], s["jr"])
         e = np.interp(s["t"], t, th) - s["p"]
         res.append((e - np.median(e)) / s["amp"])
     for s in segs:
-        t, th, _ = simulate(p, [s["cmd"]], s["t"][-1] + 0.003 + DT, 0.0, s.get("jr", 1.0))
+        t, th, _ = simulate(p, [s["cmd"]], s["t"][-1] + 0.003 + MODEL_DT, 0.0, s.get("jr", 1.0))
         model = np.interp(s["t"], t, th)
         res.append((model - s["p"]) / max(s["size"], 2 * np.pi / 180))  # 2° floor
     return np.concatenate(res)
@@ -215,7 +215,7 @@ def main(argv: list[str]) -> None:
     kt = DQ.kt_bench(bench)
     out = {
         "source": f"{RESULTS.name}/{BLOCK}", "model": (__doc__ or "").split("\n\n")[1],
-        "params": {**p, "dt": DT},
+        "params": {**p, "dt": MODEL_DT},
         "fixed": {"j0": bench["j0"] * 1e-7, "j_b": bench["j_b"], "j_part": bench["j_part"],
                   "j_coin": bench["j_coin"], "tau_max": bench["tau_max"], "p_acc_W": bench["p_acc_W"],
                   "p_brk_W": bench["p_brk_W"], "source": "mech/servo_bench.py <- " + SB.RES.name,

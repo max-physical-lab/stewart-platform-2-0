@@ -1,6 +1,6 @@
 """The shadow's machine (docs/unify-plan/05 P2.3): the simulator the sim playground runs (host/machine.py SimMachine on a
 ball-less Plant), booted and on at pose 0, its F5 speed pinned to the C firmware's. `wired` defaults to the host's cap
-(RPM_MAX, 2500) and host/machine.py is in the signed closure: the shadow passes the real firmware's speed itself
+(RPM_MAX, 2500), not the firmware's: the shadow passes the real firmware's speed itself
 (firmware/g474/core/fw_cfg.h FW_F5_RPM, tests/test_shadow_speed.py). Its encoders' zero error is the real host's
 calibration (host.cal), so its encoder readings are in the real STATUS.q's frame: q_enc = crank − zero.
 Imported only by the shadow's child process (host/shadow/engine.py): it loads MuJoCo."""

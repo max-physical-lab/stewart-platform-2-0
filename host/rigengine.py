@@ -19,7 +19,7 @@ from host import tape as record, tapestat as runstat
 from source import provenance
 
 from host import accel_bound
-from host.minjerk import min_jerk
+from core.profile import min_jerk
 from host.rate import RATE
 from host.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
 from host.setpoint import StreamFilter

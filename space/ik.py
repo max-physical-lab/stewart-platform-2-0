@@ -83,7 +83,7 @@ def _wrap(x):
 
 
 @njit()
-def _rot(w, q, R):
+def rot_into(w, q, R):
     x, y, z = w[0], w[1], w[2]
     c, s = math.cos(q), math.sin(q)
     v = 1 - c
@@ -102,7 +102,7 @@ def forward(P, W, q, R, t):
 def _chain(P, W, q, R, t, k0, k1, S, st):
     """forward's bodies k0 … k1 − 1 (those before k0 already in R, t), on scratch S, st: the same sums."""
     for k in range(k0, k1):
-        _rot(W[k], q[k], S)
+        rot_into(W[k], q[k], S)
         for i in range(3):  # screw: rotate about the line through P[k]
             st[i] = P[k, i] - (S[i, 0] * P[k, 0] + S[i, 1] * P[k, 1] + S[i, 2] * P[k, 2])
         if k == 0:
@@ -172,8 +172,8 @@ def gimbal(P, W, ref, a, rc, r1, Rt, prev, q, work):
     u0, u1, ok, g2 = _pk2_nearest(W[3], W[4], W[5], _mv(G, W[5]), prev[3], prev[4])
     if not ok:
         return False, g2
-    _rot(W[3], u0, A)
-    _rot(W[4], u1, B)
+    rot_into(W[3], u0, A)
+    rot_into(W[4], u1, B)
     _mtm(_mm(A, B, M), G, S)  # H = (A·B)ᵀ·G, in S
     q[3], q[4], q[5] = u0, u1, _pk1(W[5], ref, _mv(S, ref))
     return True, g2
@@ -214,7 +214,7 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     pick = near if branch == 0 else (1 if branch > 0 else 0)
     th = c1 if pick == 1 else c0
     flip = (g1 if pick == 1 else g0) > min(g0, g1) + 1e-12
-    _rot(W[0], th, S)
+    rot_into(W[0], th, S)
     lw = _add(_mv(S, lower), _sub(P[0], _mv(S, P[0])))  # the crank's lower joint
     aim = _sub(ut, lw)
     aim = _sc(1 / math.sqrt(_dot(aim, aim)), aim)

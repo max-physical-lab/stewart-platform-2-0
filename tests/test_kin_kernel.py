@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from balance import kin, kinkernel
-from balance.kin import ZERO, CrankIK, pose_rotation, _wrap
+from balance.kin import ZERO, CrankIK, pose_rotation
+from core.angle import wrap as _wrap
 from source.platform import mirrors_accelerate
 from tests.floatcmp import EPS, same
 

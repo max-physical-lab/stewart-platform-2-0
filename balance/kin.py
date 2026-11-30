@@ -26,6 +26,7 @@ import numpy as np
 
 from . import kinkernel as KK
 from .kinkernel import DEG, FD_STEP
+from core.angle import wrap
 
 ZERO = np.zeros(6)  # pose 0 (零位): the coordinate origin, not the rest pose (motion_space.json home)
 FK_STEP = [FD_STEP] * 6  # pose units (mm, deg): the Jacobian's central difference
@@ -53,10 +54,6 @@ def pose_of(R: np.ndarray, offset_mm) -> np.ndarray:
     pitch = np.arcsin(np.clip(-R[2, 0], -1, 1))
     roll, yaw = np.arctan2(R[2, 1], R[2, 2]), np.arctan2(R[1, 0], R[0, 0])
     return np.array([*offset_mm, roll / DEG, pitch / DEG, yaw / DEG])
-
-
-def _wrap(x):
-    return np.arctan2(np.sin(x), np.cos(x))
 
 
 class CrankIK:
@@ -149,8 +146,8 @@ class CrankIK:
                 cands, ok = self._candidates(x)
                 if not ok.all():
                     break
-                branch = np.abs(_wrap(cands - q)).argmin(0)
-                if np.abs(_wrap(q - cands[branch, np.arange(self.n)])).max() < tol:
+                branch = np.abs(wrap(cands - q)).argmin(0)
+                if np.abs(wrap(q - cands[branch, np.arange(self.n)])).max() < tol:
                     off = np.flatnonzero(branch != self.branch)
                     self._fold = (branch, self.jacobian(x, q, branch)) if len(off) else None
                     return (x, [int(i) for i in off]) if len(off) else None
@@ -163,7 +160,7 @@ class CrankIK:
     def _step(self, q, x, branch) -> np.ndarray | None:
         """One damped Newton step toward q on `branch` (halved until it stays in the workspace)."""
         try:
-            dx = np.linalg.solve(self.jacobian(x, q, branch), _wrap(q - self.solve(x, q, branch)))
+            dx = np.linalg.solve(self.jacobian(x, q, branch), wrap(q - self.solve(x, q, branch)))
         except (ValueError, np.linalg.LinAlgError):
             return None
         for _ in range(8):

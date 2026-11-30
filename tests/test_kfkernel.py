@@ -1,4 +1,4 @@
-"""balance/kfkernel.py and estimator.ball_accel against the numpy they replaced (BallKF._step_py, pose_rotation's
+"""balance/kfkernel.py and estimator.ball_accel against the numpy they replaced (`_numpy_step` here, pose_rotation's
 transpose times −g): bit for bit where a kernel follows Accelerate's sums (source/platform.py
 mirrors_accelerate), elsewhere within a few ulp of each entry's scale. Steps from the first frame's diagonal P
 (zeros: their signs too) and from covariances any run reaches; poses at and about level."""
@@ -13,6 +13,12 @@ from balance.kin import pose_rotation
 from source.platform import mirrors_accelerate
 
 ULP = 0 if mirrors_accelerate() else 8
+
+
+def _numpy_step(kf, x, P, a, dt):
+    """The step in numpy (the kernel's reference): x F^T + a g^T, F P F^T + Q with BallKF._fq's F, g, Q."""
+    F, g, Q = kf._fq(dt)
+    return x @ F.T + np.outer(a, g), F @ P @ F.T + Q
 
 
 def _same(got, ref, scale):
@@ -35,7 +41,7 @@ def test_the_step_is_numpys():
             L = rng.normal(size=(3, 3)) * rng.uniform(0.1, 300, 3)
             P = L @ L.T
         a = rng.normal(size=2) * 300
-        (xg, Pg), (xr, Pr) = kf._step(x, P, a, dt), kf._step_py(x, P, a, dt)
+        (xg, Pg), (xr, Pr) = kf._step(x, P, a, dt), _numpy_step(kf, x, P, a, dt)
         _same(xg, xr, np.abs(xr).max())
         _same(Pg, Pr, np.abs(Pr).max())
 
@@ -53,7 +59,7 @@ class _Ref(BallKF):
     """correct's replay as it was: a copy per entry, the numpy step."""
 
     def _step(self, x, P, a, dt):
-        return self._step_py(x, P, a, dt)
+        return _numpy_step(self, x, P, a, dt)
 
     def correct(self, t_meas, xy):
         from bisect import bisect_right

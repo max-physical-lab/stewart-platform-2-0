@@ -30,7 +30,9 @@ from source.jitcache import fresh
 from . import collide
 from .ik import njit
 from .jsjson import fixed, stringify
-from .kin import DEG, ZERO, compose, farthest, screw
+from .kin import compose, farthest, screw
+from balance.kin import ZERO
+from core.angle import DEG
 from .pairs import decider
 from .scene import mesh_key
 

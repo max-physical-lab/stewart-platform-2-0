@@ -22,7 +22,7 @@ import numpy as np
 from source.jitcache import fresh
 
 from . import ik, ikpose
-from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, _rot, _sc, _sub, _wrap, forward, njit
+from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, rot_into, _sc, _sub, _wrap, forward, njit
 
 if TYPE_CHECKING:
     from .platform import Platform
@@ -55,7 +55,7 @@ def leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt, tt, prev, branch, out
         return
     d = math.acos(k / h)
     th = _wrap(math.atan2(b, a) + d) if branch > 0 else _wrap(math.atan2(b, a) - d)
-    _rot(W[0], th, S)
+    rot_into(W[0], th, S)
     lw = _add(_mv(S, lower), _sub(P[0], _mv(S, P[0])))
     aim = _sub(ut, lw)
     aim = _mtv(S, _sc(1 / math.sqrt(_dot(aim, aim)), aim))

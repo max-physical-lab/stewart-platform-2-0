@@ -34,7 +34,7 @@ def test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly(cam, xy
     c = x + np.array([xy[0], xy[1], cam.plate_top + h])
     px, e = rim_ellipse(cam, R, c, 20.0)
     assert e is not None
-    got = ellipse.center_of(e, cam.f, cam.w / 2, cam.h / 2)
+    got = ellipse.center_of(e, cam.f, cam.cx, cam.cy)
     assert np.hypot(*(np.array(got) - px)) < 0.01  # px
     assert abs(2 * e[3] - cam.diameter(c, R, 20.0, px)) < 0.01
     if xy == (100, 0):  # the ellipse's own center is 5.6 px off: what the cone inversion is for
@@ -46,7 +46,7 @@ CASES = [Case((20.0, -10.0), 25.0), Case((-40.0, 30.0), 300.0), Case((60.0, 20.0
 
 
 def detect_all(cam, im, spec=DetectorSpec(), decoys=False, cases=CASES, track=False, radius=20.0):
-    det = Detector(spec, cam.f, (cam.w / 2, cam.h / 2))
+    det = Detector(spec, cam.f, (cam.cx, cam.cy))
     rng = np.random.default_rng(3)
     out = []
     for c in cases:
@@ -98,7 +98,7 @@ def test_no_ball_is_no_detection_even_with_glare_and_markers(cam):
     rng = np.random.default_rng(1)
     far = np.array([5000.0, 5000.0, 5000.0])  # off the image: only background, glare, markers
     img = synth.render(cam, R, x, far, 20.0, synth.Imaging(), rng)
-    assert Detector(DetectorSpec(), cam.f, (cam.w / 2, cam.h / 2)).detect(img) is None
+    assert Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy)).detect(img) is None
 
 
 def test_noise_and_blur_degrade_gracefully(cam):
@@ -116,5 +116,5 @@ def test_the_pixel_convention_is_the_models(cam):
     x = cam.center
     c = x + R @ np.array([0.0, 0.0, cam.plate_top + 60.0])
     img = synth.render(cam, R, x, c, 20.0, synth.Imaging(markers=False, glare=False), np.random.default_rng(0))
-    r = Detector(DetectorSpec(), cam.f, (cam.w / 2, cam.h / 2)).detect(img)
-    assert r is not None and np.hypot(*(r.px - [cam.w / 2, cam.h / 2])) < 0.15
+    r = Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy)).detect(img)
+    assert r is not None and np.hypot(*(r.px - [cam.cx, cam.cy])) < 0.15
