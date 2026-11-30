@@ -15,6 +15,7 @@ import os
 import re
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import asdict
 
@@ -34,6 +35,9 @@ IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
 MAX_FPS = 6.0  # frames detected per second while recording or watched (1 otherwise): a detection is 37 ms of an M4 core and
 # ~2× that on felix under load, where the host faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
+DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
+WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
+WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 NICE = 10  # below the host
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
@@ -79,8 +83,11 @@ class Camd:
         self.src = open_src(profile)
         self.frame, self.t, self.n, self.t0 = None, 0.0, 0, time.monotonic()
         self.rec: dict | None = None
-        self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)), 0.0, None)  # ids, px, the grab on the wall clock, its mono (None: none yet)
-        self.watched = 0.0  # monotonic: /frame was asked for until then (frames are detected at max_fps, not 1/s)
+        self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
+        self.dets: deque[dict] = deque(maxlen=DET_KEEP)  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px}
+        self.cv = threading.Condition(self.lock)  # a detection notifies: /detections waits on it
+        self.wake = threading.Event()  # a consumer asked: the next frame is detected, not the one a 1 s timer lets through
+        self.watched = 0.0  # monotonic: a consumer asked until then (frames are detected at max_fps, not 1/s)
         self.dead: str | None = None
         self.exit = 0  # the process exit code once the camera died (EXIT_DEAD), else 0
         self.errors, self.error_last = 0, None  # detector exceptions (the head carries on)
@@ -140,6 +147,9 @@ class Camd:
         due = 0.0
         while (g := tap.read()) is not None:
             now = time.monotonic()
+            if self.wake.is_set():  # asked since the last frame: this one is detected at once
+                self.wake.clear()
+                due = 0.0
             if now < due:
                 continue
             with self.lock:
@@ -148,8 +158,11 @@ class Camd:
             try:
                 img = gray(g.image)
                 ids, px = detect(self.target, img, self.det)
-                with self.lock:
-                    self.last = (ids, px, time.time() - (time.monotonic() - g.t_recv), g.t_recv)
+                with self.cv:
+                    self.seq += 1
+                    self.dets.append({"seq": self.seq, "mono": g.t_recv, "wall": time.time() - (time.monotonic() - g.t_recv),
+                                      "ids": ids, "px": px})
+                    self.cv.notify_all()
                 self._log(img, g.t_recv, ids, px)
             except Exception as e:  # a detector exception is counted; the head carries on
                 with self.lock:
@@ -232,21 +245,37 @@ class Camd:
 
     def health(self) -> dict:
         with self.lock:
-            ids = self.last[0]
+            corners = len(self.dets[-1]["ids"]) if self.dets else 0
             return {"camera": "dead" if self.dead else "ok", "error": self.dead, "profile": self.profile,
                     "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1), "frames": self.n,
-                    "corners": len(ids), "of": len(self.target.corners()), "errors": self.errors,
+                    "corners": corners, "of": len(self.target.corners()), "errors": self.errors, "detections": self.seq,
                     "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
                     "subscribers": sum(t is not self.board_tap for t in self.taps)}
 
-    def newest(self) -> dict:
-        """The newest detection (ident/skipwatch.py): asking keeps detection at max_fps for 3 s."""
-        with self.lock:
-            self.watched = time.monotonic() + 3.0
-            ids, px, wall, mono = self.last
-        if mono is None:
-            raise Unavailable("no frame yet")
-        return {"mono": round(mono, 6), "wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist()}
+    def detections(self, since: int | None = None, wait: float = 0.0) -> dict:
+        """The detections after number `since` (oldest first), each {seq, mono, wall, ids, px}; `head` is the newest number.
+        since None: no list, the head only (a consumer starts from now). Waits up to `wait` s (≤ WAIT_MAX) for one. A consumer that
+        fell behind the ring gets the oldest kept and `gap` (the detections it missed). Asking keeps detection at max_fps for WATCH_S."""
+        if wait < 0 or wait > WAIT_MAX:
+            raise BadRequest(f"wait: a number in [0, {WAIT_MAX:g}]")
+        with self.cv:
+            self.watched = time.monotonic() + WATCH_S
+            self.wake.set()
+            if since is not None and wait > 0:
+                end = time.monotonic() + wait
+                while self.seq <= since and not self.dead and (left := end - time.monotonic()) > 0:
+                    self.cv.wait(left)
+            if self.dead:
+                raise Unavailable(self.dead)
+            head = self.seq
+            if since is None:
+                return {"head": head, "gap": 0, "dets": []}
+            if since > head:
+                raise BadRequest(f"since {since} is past the head {head}")
+            kept = [d for d in self.dets if d["seq"] > since]
+            gap = max(0, (kept[0]["seq"] if kept else head + 1) - since - 1)
+        return {"head": head, "gap": gap, "dets": [{"seq": d["seq"], "mono": round(d["mono"], 6), "wall": round(d["wall"], 4),
+                                                    "ids": d["ids"].tolist(), "px": np.round(d["px"], 3).tolist()} for d in kept]}
 
     def snap(self) -> bytes:
         with self.lock:

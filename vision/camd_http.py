@@ -17,7 +17,8 @@ import cv2
 
 from .camd import BadRequest, Busy, Camd, Unavailable
 
-GET_PATHS = ("/status", "/frame", "/snap", "/stream")
+GET_PATHS = ("/status", "/detections", "/snap", "/stream")
+WAIT_DEFAULT = 0.0  # s: a /detections call without wait= answers at once
 POST_PATHS = ("/record", "/stop", "/profile")
 STREAM_MAX = 3  # concurrent /stream clients (§6.5): a fourth gets 503
 STREAM_FPS = 5.0  # the most a stream client gets a second (§6.5); a request above it is capped
@@ -29,6 +30,13 @@ def _num(q: dict, key: str, default: float) -> float:
         return float(q.get(key, default))
     except ValueError:
         raise BadRequest(f"{key}: a number") from None
+
+
+def _int(q: dict, key: str) -> int:
+    try:
+        return int(q[key])
+    except ValueError:
+        raise BadRequest(f"{key}: an integer") from None
 
 
 def _jpeg(img) -> bytes:
@@ -58,14 +66,16 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
             if u.path in POST_PATHS:
                 return self._send(405, {"ok": False, "msg": f"{u.path} is POST"})
             if u.path not in GET_PATHS:
-                return self._send(404, {"ok": False, "msg": "GET /status | /frame | /snap | /stream?fps=&w= ; POST /record /stop /profile"})
+                return self._send(404, {"ok": False, "msg": "GET /status | /detections?since=&wait= | /snap | /stream?fps=&w= ; POST /record /stop /profile"})
             try:
                 if u.path == "/snap":
                     return self._send(200, camd.snap(), "image/jpeg")
                 if u.path == "/stream":
                     return self._stream(parse_qs(u.query))
-                if u.path == "/frame":
-                    return self._send(200, camd.newest())
+                if u.path == "/detections":
+                    q = {k: v[0] for k, v in parse_qs(u.query).items()}
+                    since = None if "since" not in q else _int(q, "since")
+                    return self._send(200, camd.detections(since, _num(q, "wait", WAIT_DEFAULT)))
                 return self._send(503 if camd.dead else 200, camd.health())  # dead: 503 with camera "dead" and the error
             except Unavailable as e:
                 return self._send(503, {"ok": False, "msg": str(e)})

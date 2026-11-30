@@ -40,6 +40,15 @@ class FakeSrc(Source):
         self.stop.set()
 
 
+class LiveSrc(FakeSrc):
+    """A camera at 50 fps: each frame's arrival is stamped when it is read (FakeSrc's frames carry their construction time)."""
+
+    def read(self):
+        if self.stop.wait(0.02):
+            return None
+        return Grab(np.zeros((960, 1280), np.uint8), time.monotonic(), None, 0)
+
+
 def frame(i: int = 0) -> Grab:
     return Grab(np.zeros((960, 1280), np.uint8), time.monotonic(), None, i)
 
@@ -165,3 +174,47 @@ def test_http_status_codes(out):
         server.shutdown()
         live.src.close()
         dead.src.close()
+
+
+def test_asked_detection_is_the_next_frame_not_a_stale_one(out):
+    """After idle (detection at 1 Hz) an ask is answered by the next frame the camera makes: no 1 s wait, no frame from before."""
+    d = camd.Camd(lambda p: LiveSrc(), Target())
+    assert wait_for(lambda: d.seq >= 1, 2.0)
+    time.sleep(1.2)  # idle: the next detection is due up to 1 s away
+    head = d.detections(None)["head"]
+    t0 = time.monotonic()
+    got = d.detections(head, wait=1.0)
+    assert got["dets"] and got["dets"][0]["seq"] == head + 1
+    assert time.monotonic() - t0 < 0.3 and got["dets"][0]["mono"] >= t0 - 0.05
+    d.src.close()
+
+
+def test_detections_since_head_gap_and_bounds(out, monkeypatch):
+    monkeypatch.setattr(camd, "DET_KEEP", 5)
+    d = camd.Camd(lambda p: FakeSrc([frame(i) for i in range(400)], pace=0.01), Target())
+    d.watched = time.monotonic() + 3.0
+    assert wait_for(lambda: d.seq >= 12, 3.0)
+    got = d.detections(0)
+    assert len(got["dets"]) == 5 and got["gap"] == d.seq - 5 and got["dets"][-1]["seq"] == got["head"]
+    assert d.detections(None) == {"head": d.seq, "gap": 0, "dets": []}
+    with pytest.raises(camd.BadRequest):
+        d.detections(got["head"] + 1)
+    with pytest.raises(camd.BadRequest):
+        d.detections(got["head"], wait=camd.WAIT_MAX + 1)
+    d.src.close()
+
+
+def test_http_detections_route(out):
+    d = camd.Camd(lambda p: FakeSrc([frame(i) for i in range(50)], pace=0.02), Target())
+    assert wait_for(lambda: d.seq >= 1, 2.0)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(d, threading.Semaphore(2)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        assert call_on(server, "/detections") == 200
+        assert call_on(server, "/detections?since=0&wait=0") == 200
+        assert call_on(server, "/detections?since=x") == 400
+        assert call_on(server, "/detections?since=0&wait=9") == 400
+        assert call_on(server, "/frame") == 404  # superseded by /detections
+    finally:
+        server.shutdown()
+        d.src.close()

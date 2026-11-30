@@ -32,8 +32,9 @@ HOME_TOL = 0.5  # deg of θ: at pose 0 (θ 16), and the sag below it (the same a
 LEAVE = 2.0  # deg of θ: a crank this far from its last check's θ re-arms the check
 HELD = ("on", "stopped")
 POLL = 0.2  # s: the thread's period while it waits for the rig to land
-FRAMES = 8  # frames per still (ident/stills.py keeps a run of at least this many)
-FRAME_PERIOD = 0.1  # s: 10 Hz, as the stills need (a still lasts STILL_S)
+FRAMES = 8  # frames per still (ident/stills.py keeps a run of at least this many: at camd's detection rate, a still lasts ~1.3 s)
+ACQUIRE_S = 4.0  # s: the frames must come by then (camd detects at ≥ 6 Hz while asked): else no still
+POLL_WAIT = 0.05  # s: one /detections call waits this long for a new detection; the crank is sampled between calls
 LOG = "skiplog.jsonl"
 
 
@@ -70,29 +71,39 @@ def _busy(live, st) -> bool:
             or bool(getattr(st, "fault", "")))
 
 
-def _frame() -> dict:
-    code, body, _ = camproxy._get("/frame", timeout=2.0)
+def _detections(since: int | None, wait: float = 0.0) -> dict:
+    """camd's detections after `since` (vision/camd.py detections): since None, the head only."""
+    q = "" if since is None else f"?since={since}&wait={wait:g}"
+    code, body, _ = camproxy._get("/detections" + q, timeout=wait + 2.0)
     if code != 200:
-        raise RuntimeError(f"camd /frame: {code}")
+        raise RuntimeError(f"camd /detections: {code}")
     return json.loads(body)
 
 
 def acquire(live, frames: int = FRAMES, on_frame=None) -> dict:
-    """One still: camd's frames at 10 Hz, each paired (np.interp on the monotonic clock) with the machine's crank angle at that moment.
+    """One still: the next `frames` detections camd makes from now (each paired by np.interp on the monotonic clock with the machine's
+    crank angle, sampled between the calls).
     -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners}: whether
     any frame saw the board, and the most corners one saw (not seen: the board is not in view; seen: the plate moved). on_frame(k): after
 each frame (k of `frames`). The skip monitor's and the vision calibration's (host/visioncal.py)."""
     zero = np.asarray(live.session.calib.zero_error, float)
+    since = _detections(None)["head"]  # the frames from now on: nothing kept from before
     ts, qs, rows = [], [], []
-    for _ in range(frames):
+    end = time.monotonic() + ACQUIRE_S
+    while len(rows) < frames and time.monotonic() < end:
         t0 = time.monotonic()
+        q = np.asarray(live.session.machine.status().q, float) + zero
+        got = _detections(since, POLL_WAIT)
         ts.append(t0)
-        qs.append(np.asarray(live.session.machine.status().q, float) + zero)
-        f = _frame()
-        rows.append({"t": f["mono"], "mono": f["mono"], "ids": f["ids"], "px": f["px"]})
-        if on_frame is not None:  # (the caller's progress: frame k of `frames`)
-            on_frame(len(rows))
-        time.sleep(max(0.0, FRAME_PERIOD - (time.monotonic() - t0)))
+        qs.append(q)
+        for d in got["dets"][: frames - len(rows)]:
+            since = d["seq"]
+            rows.append({"t": d["mono"], "mono": d["mono"], "ids": d["ids"], "px": d["px"]})
+            if on_frame is not None:  # (the caller's progress: frame k of `frames`)
+                on_frame(len(rows))
+    rows = rows[:frames]
+    if len(rows) < frames:  # (the frames did not come in ACQUIRE_S: no still)
+        return {"seen": any(len(r["ids"]) for r in rows), "corners": max((len(r["ids"]) for r in rows), default=0)}
     ts, qs = np.asarray(ts), np.vstack(qs)
     for r in rows:
         r["q"] = [float(np.interp(r["mono"], ts, qs[:, i])) for i in range(6)]
