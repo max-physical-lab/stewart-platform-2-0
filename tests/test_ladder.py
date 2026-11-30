@@ -25,7 +25,7 @@ def test_the_ladder_is_the_one_realscripts_had():
 
 def test_stage_of_a_mode_balance_by_its_camera():
     assert stage_of("balance", False) == "S1" and stage_of("balance", True) == "S2"
-    assert stage_of("catch", True) == "S3" and stage_of("return", True) == "S4" and stage_of("rally", True) == "S5"
+    assert stage_of("catch", True) is None and stage_of("rally", True) is None  # (the ball modes past Balance are gone)
     assert stage_of("move", False) is None
 
 
@@ -63,9 +63,9 @@ def test_emulator_evidence_never_opens_a_real_stage(tmp_path):
 def test_a_non_graded_stage_passes_on_one_trial_and_runs_at_the_first_rung(tmp_path):
     store = tmp_path / "ladder.json"
     lad = Ladder(store, "real")
-    assert not lad.passed("S4", "abc") and lad.allowed("S4", "abc") == 0.25
-    lad.add(ev(stage="S4", mode="return"))
-    assert lad.passed("S4", "abc") and lad.allowed("S4", "abc") == 0.25
+    assert not lad.passed("S1", "abc") and lad.allowed("S1", "abc") == 0.25
+    lad.add(ev(stage="S1"))
+    assert lad.passed("S1", "abc") and lad.allowed("S1", "abc") == 0.25
 
 
 def test_a_failed_trial_is_kept_and_passes_nothing(tmp_path):
@@ -100,6 +100,6 @@ def test_two_processes_adding_at_once_keep_every_entry(tmp_path):
     assert len(json.loads(store.read_text())["entries"]) == 20
 
 
-def test_stages_are_the_five_of_the_table():
-    assert list(STAGES) == ["S1", "S2", "S3", "S4", "S5"]
-    assert {n for n, s in STAGES.items() if s.graded} == {"S2", "S3"}
+def test_stages_are_the_two_of_the_table():
+    assert list(STAGES) == ["S1", "S2"]
+    assert {n for n, s in STAGES.items() if s.graded} == {"S2"}
