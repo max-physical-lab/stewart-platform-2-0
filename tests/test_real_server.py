@@ -27,7 +27,7 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
             live = hub.live
             assert isinstance(live, reallive.RealLive) and "sim" not in ha and ha["you"] != hb["you"]
             fa = await next_msg(a, "frame")
-            assert fa["driver"] is None and np.isfinite(fa["host"]["joints"]).all()
+            assert fa["driver"] is None and np.isfinite(fa["q"]).all()
             calls = []
             run = live.session.machine
             power = run.power

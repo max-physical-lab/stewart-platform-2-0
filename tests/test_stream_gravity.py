@@ -60,7 +60,7 @@ def test_the_pages_are_told_once():
     out = []
     filt = SimpleNamespace(refused="stopped short: gravity …")
     filt.take_refusal = lambda: (filt.__dict__.pop("refused", None))
-    live = SimpleNamespace(safety=SimpleNamespace(poll=lambda: None, replies=[]), mode="idle", entering=None,
+    live = SimpleNamespace(safety=SimpleNamespace(poll=lambda: None, drain=lambda: []), mode="idle", entering=None,
                            motion=SimpleNamespace(filter=filt), emit=out.append)
     commands.walked(live)
     commands.walked(live)
