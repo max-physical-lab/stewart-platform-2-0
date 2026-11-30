@@ -88,6 +88,8 @@ class Session:
                 r, w = os.pipe()
                 emu = {**(emu or {}), "camera_fd": w, "camera_marks": camera == "emu-marks"}
             machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
+            if emulator is not None:  # its wiring, turns and zero error are the emulator's (where its cranks landed), not the store's: the host
+                calib = emulator.calib  # kept the store's zero (0) and saw a cold emulator 10.5 mm, 4° off its landing, against its stops (11-30)
         except BaseException:
             log.close()
             if r is not None:

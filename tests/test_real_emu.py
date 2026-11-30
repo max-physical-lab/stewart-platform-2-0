@@ -46,6 +46,11 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"}
     s.clock.sleep(0.5)
     assert s.host.lost is None and s.host.power == "off"
+    # the encoders' zero error is the emulator's (its calibration), taken out of the reads: the plate lies as it landed, level and centred
+    # (seed 0: cranks ±0.229 rad); with the store's zero (0) the host saw it 10.5 mm, 4° off and outside the motion space (11-30)
+    assert s.host.cal is not None and np.allclose(s.host.cal, s.emulator.calib.zero_error) and np.abs(s.host.cal).max() > 0.01
+    lay = _pose(s)
+    assert np.abs(lay[:2]).max() < 0.5 and np.abs(lay[3:5]).max() < 0.3, lay
     with pytest.raises(ValueError, match="stop: not while off"):
         s.drive_power("stop")  # the G474's refusal, over the wire, as the simulator raises it
     before = _pose(s)
