@@ -109,7 +109,7 @@ def test_the_motion_space_a_response_is_judged_in_has_the_meshes():
     from twin.space import Space
     s = Space()
     assert disturb.nominal(s, [0] * 6)
-    assert not disturb.nominal(s, [0, 0, -30, 0, 0, 0])  # a joint past its range
+    assert not disturb.nominal(s, [0, 0, -32, 0, 0, 0])  # a joint past its range (R1 −25.7° at z −30.25: the 108.6 mm crank)
     assert not disturb.nominal(s, [84.0, -7.5, 13.5, -12.4, -3.2, 4.8])  # it closes, every joint holds: parts too near
     assert disturb.nominal(s, [0] * 6)  # each from zero, whatever was checked before
 

@@ -66,20 +66,17 @@ def test_project_is_the_stream_walk(raw, home_ranges):
     assert r["stop"] and abs(r["pose"][3] - home_ranges["hi"][3]) < 0.02
 
 
-DISCONNECTED = np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])  # roll+: the FAST wall at 12.91°, free again 24.7–24.85°
-# (the meshes' own bounds: 14.28°, 24.3–25.05°; the certificates' are tighter by their eps)
+DISCONNECTED = np.array([25.743, 6.799, 31.329, -9.754, -17.094, -28.927])  # roll+: the FAST wall at 14.17°, free again from 20.22° to
+# 30.57° (a random search over the built geometry, the 108.6 mm crank; the 2026-10 pose [-14.374, 24.0, 32.029, …] is connected now)
 
 
 def test_a_disconnected_slice_gives_only_the_poses_component(raw):
     sp, P = raw
     r = run(ranges(sp, P, DISCONNECTED))
-    # 15.56° before the meshes' slack (space/collide.py SLACK), 14.28 on the 0.01 mm meshes' own bounds; the FAST
-    # wall is the certificates' (space/drift.py: their bound less eps_i + eps_k: sound, so tighter): 12.91 with
-    # every part certified at CHORD 0.1 (eps ≤ 0.145), 14.94 since a part certifies on its own collision mesh
-    # (eps 0) unless a CERT 0.05 certificate halves it (7 of 254 parts keep one: twin/deflection.py LEANER)
-    assert 14 < r["hi"][3] < 15.5, r["hi"][3]
+    # the FAST wall is the certificates' (space/drift.py: their bound less eps_i + eps_k: sound, so tighter): 14.17
+    assert 13.5 < r["hi"][3] < 15, r["hi"][3]
     beyond = DISCONNECTED.copy()
-    beyond[3] = 24.75
+    beyond[3] = 25.0
     Q = sp.platform()
     assert sp.check(Q, beyond, FAST)["stop"] is None  # on the wall's far side, the slice is feasible again
     assert r["why"]["hi"][3]  # but the interval stops at the wall between
