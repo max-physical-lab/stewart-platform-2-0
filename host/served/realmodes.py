@@ -14,7 +14,7 @@ from pathlib import Path
 from core import paths
 
 from ..safety import modegate
-from ..safety.ladder import FIRST_SCALE, Evidence, max_scale
+from ..safety.ladder import FIRST_SCALE, Evidence, max_scale, scale_ok
 from ..modereg import MODES
 from .realrecord import NAME
 from ..safety.trialmeter import TRIAL_MAX_S
@@ -45,10 +45,7 @@ def parse(msg: dict, *, done: float = 0.0) -> Request:
     secs = msg.get("secs")
     if not isinstance(secs, (int, float)) or isinstance(secs, bool) or not (math.isfinite(secs) and 0 < secs <= TRIAL_MAX_S):
         raise ValueError(f"mode {mode}: secs {secs!r}: want a number in (0, {TRIAL_MAX_S:g}] (a trial is bounded)")
-    scale = msg.get("scale", FIRST_SCALE)
-    allowed = max_scale(done)
-    if not isinstance(scale, (int, float)) or isinstance(scale, bool) or not (0 < scale <= allowed + 1e-12):
-        raise ValueError(f"mode {mode}: scale {scale!r}: the ladder allows at most {allowed:.3g} now (done {done:g})")
+    scale = scale_ok(msg.get("scale", FIRST_SCALE), max_scale(done), f"mode {mode}", f" now (done {done:g})")
     record = msg.get("record")
     if record is not None and not (isinstance(record, str) and NAME.fullmatch(record)):
         raise ValueError(f"mode {mode}: record {record!r}: a name of letters, digits, '_', '.', '-' (1 to 64)")

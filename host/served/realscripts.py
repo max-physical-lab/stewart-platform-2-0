@@ -27,7 +27,7 @@ from host.excite import home as stream_home
 
 from .. import scriptgen
 from ..safety import certify
-from ..safety.ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
+from ..safety.ladder import FIRST_SCALE, RUNG, max_scale, scale_ok  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from ..policy import CERTIFY_S
 from ..posehold import pose_hold
 from ..scriptrun import ScriptRun
@@ -44,6 +44,13 @@ KNOWN = (*REGISTRY, POSE_HOLD)  # the script names a command may name
 
 
 INTS = ("mix", "seed")
+
+
+def known(name) -> str:
+    """`name` if it is a script this machine runs, else ValueError naming them."""
+    if name not in KNOWN:
+        raise ValueError(f"script {name!r}: one of {list(KNOWN)}")
+    return name
 
 
 def params(name: str, msg: dict) -> dict:
@@ -75,10 +82,8 @@ def params_for(name: str, msg: dict) -> dict:
 
 def build(name: str, p: dict) -> Script:
     """The script `name` with its run's numbers `p`, not yet held to the speed cap (the certify worker builds it from the same dict)."""
-    if name == POSE_HOLD:
+    if known(name) == POSE_HOLD:
         return pose_hold(p["poses"], p["dwell"], p["move"])
-    if name not in REGISTRY:
-        raise ValueError(f"script {name!r}: one of {list(KNOWN)}")
     return _REGISTRY[name].make(**{k: v for k, v in p.items() if k != "vmax"})
 
 
@@ -129,18 +134,16 @@ def certified(walks, name: str, params: dict, home, rate: float):
 def start(live, page, name, msg: dict, recording=None) -> None:
     """A script's start, refused (ValueError) before anything changes: a known name, the machine on, nothing running, the whole trajectory
     and the way home in the motion space. Then it is the host's, under `page`'s lease (and `recording`, if any, taps the host)."""
-    if name not in KNOWN:
-        raise ValueError(f"script {name!r}: one of {list(KNOWN)}")
+    known(name)
     s = live.session
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
     s.require_on()
     pr = params_for(name, msg)
     script = build(name, pr)
-    scale = pr.get("scale", FIRST_SCALE)  # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
-    if scale > max_scale(live.completed):
-        raise ValueError(f"{name} scale {scale:g}: the ladder allows at most {max_scale(live.completed):.3g} now "
-                         f"({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
+    # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
+    scale = scale_ok(pr.get("scale", FIRST_SCALE), max_scale(live.completed),
+                     name, f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
     p = s.ready()[0]
     if not np.allclose(p.home, stream_home()):
         raise ValueError("the twin's home is not the stream's (host/excite.py home): not run")

@@ -54,9 +54,7 @@ class RealWall:
     def stream(self, target) -> None:
         """Walk toward `target`: its certified poses come back to this thread's poll, in order (only this thread hands them on)."""
         with self.lock:
-            if not self.safety.anchored:
-                raise ValueError("the stream has no start: start it where the host rests")
-            self.safety.wall.stream(np.asarray(target, float))
+            self.safety.send(target)
 
     def ranges(self, page, pose, box=None) -> None:
         with self.lock:

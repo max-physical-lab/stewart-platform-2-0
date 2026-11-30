@@ -15,7 +15,7 @@ from typing import Any
 
 from core import paths
 from ..cal.calstore import CalStore
-from .ladder import FIRST_SCALE, Ladder, signature, stage_of
+from .ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
 from ..modereg import MODES
 
 # 08 §4.3: code -> what it means (the `why` a missing entry carries unless it says more). No `ext` (00-R27).
@@ -189,11 +189,8 @@ def require(snap: Snapshot, mode: str, msg: dict) -> tuple[str | None, str | Non
         raise ValueError(f"mode {mode}: not ready:\n" + "\n".join(f"  {x['code']}: {x['why']}" for x in view["missing"]))
     if view["stage"] is None:
         return None, None, None
-    scale = msg.get("scale", FIRST_SCALE)
-    allowed = view["scale"]["allowed"]
-    if not isinstance(scale, (int, float)) or isinstance(scale, bool) or not 0 < scale <= allowed + 1e-12:
-        raise ValueError(f"mode {mode}: scale {scale!r}: the ladder allows at most {allowed:.3g} for {view['stage']} now")
-    return view["stage"], view["tier"], float(scale)
+    scale = scale_ok(msg.get("scale", FIRST_SCALE), view["scale"]["allowed"], f"mode {mode}", f" for {view['stage']} now")
+    return view["stage"], view["tier"], scale
 
 
 def refusal(doc: dict, mode: str) -> str | None:

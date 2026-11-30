@@ -158,12 +158,16 @@ class Safety:
         self.anchored, self.limit = False, None
         self.chain.clear()
 
-    def stream(self, target) -> np.ndarray | None:
-        """Walk toward `target` (host/safety/wallgate.py): the next certified pose to hand on
-        (the target if reachable, else where the walk stopped); None if none is back yet."""
+    def send(self, target) -> None:
+        """Walk toward `target` (host/safety/wallgate.py): its certified poses come back to `poll`, in order. ValueError: no start."""
         if not self.anchored:
             raise ValueError("the stream has no start: start it where the host rests")
-        self.wall.stream(target)
+        self.wall.stream(np.asarray(target, float))
+
+    def stream(self, target) -> np.ndarray | None:
+        """`send`, then `poll`: the next certified pose to hand on (the target if reachable, else where the walk stopped); None if
+        none is back yet."""
+        self.send(target)
         return self.poll()
 
     def poll(self) -> np.ndarray | None:

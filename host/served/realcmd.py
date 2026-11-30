@@ -123,9 +123,7 @@ def ranges(live, page, msg: dict) -> None:
 def record(live, page, msg: dict) -> None:
     """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (core.paths)
     (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone: 00-R3.)"""
-    name = msg.get("name")
-    if name not in realscripts.KNOWN:
-        raise ValueError(f"script {name!r}: one of {list(realscripts.KNOWN)}")
+    name = realscripts.known(msg.get("name"))
     meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec), "hz": live.session.runner.rate}
     label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
     rec = realrecord.Recording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
