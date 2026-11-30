@@ -93,9 +93,9 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent:
     """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together.
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
-    from host.record import FPS, run_doc, setpoint_joints  # noqa: PLC0415 (MuJoCo: host/record.py -> balance/plant.py)
+    from host.record import FPS, run_doc, setpoint_joints  # MuJoCo: host/record.py -> balance/plant.py
 
-    from .hostframe import Aim  # noqa: PLC0415 (MuJoCo: host/hostframe.py -> host/plan.py)
+    from .hostframe import Aim  # MuJoCo: host/hostframe.py -> host/plan.py
 
     sent = run.sent_log if sent is None else sent
     dt = float(np.median(np.diff(run.tick_t)))
@@ -132,10 +132,10 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
     commit, the calibration file as it is now) come from the tape's provenance builder, the same as a legs run's header. `out` and `tapes`
     (default: this process's paths.tapes_dir()) are the session's folders, passed in: the certify worker is a process started once, its
     environment the first session's (11-30: a test's SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
-    from hwc import run as hwcrun  # noqa: PLC0415
+    from hwc import run as hwcrun
 
-    from . import robotjson  # noqa: PLC0415
-    from .realsession import rig_of  # noqa: PLC0415
+    from . import robotjson
+    from .realsession import rig_of
 
     rig, out_dir = rig_of(), Path(out)
     tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
@@ -156,16 +156,16 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
 def save_soon(live, rec: Recording, ended: str) -> None:
     """The file is made in the certify worker (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
     told, not the session's end). Here only the run's arrays are taken from the tap."""
-    from . import certify  # noqa: PLC0415
+    from . import certify
 
     def told(f) -> None:
         try:
             live._out({"type": "recorded", **f.result(), "ended": ended})
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
     try:
         walks = certify.worker(live.session.ready()[0].signature)
         walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent,
                    str(paths.tapes_dir())).add_done_callback(told)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})

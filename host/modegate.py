@@ -138,7 +138,7 @@ def snapshot(live) -> Snapshot:
         doc = CalStore(paths.calibration_path()).read()
         steps = {}
         with contextlib.suppress(Exception):
-            from ident.calfile import STEPS, CalFile  # noqa: PLC0415 — the bring-up file's own status (stale: DEPENDS, PRODUCES)
+            from ident.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
 
             cf = CalFile(paths.calibration_path(), kind=doc.get("kind", kind))
             steps = {st: cf.status(st) for st in STEPS}
@@ -157,8 +157,8 @@ def snapshot(live) -> Snapshot:
 
 def _cap(twin) -> tuple[float | None, str | None]:
     """The Balance tilt cap the readiness gate reads (host/modectx.py tilt_cap: the reason when it cannot be read; None: no twin yet)."""
-    from .modectx import tilt_cap  # noqa: PLC0415
-    from balance.control import ControlSpec  # noqa: PLC0415 — (the spec's tilt limit is the cap's other half)
+    from .modectx import tilt_cap
+    from balance.control import ControlSpec  # the spec's tilt limit is the cap's other half
 
     if twin is None:
         return None, None
@@ -167,7 +167,7 @@ def _cap(twin) -> tuple[float | None, str | None]:
 
 
 def _busy(s) -> bool:
-    from .scriptrun import ScriptRun  # noqa: PLC0415
+    from .scriptrun import ScriptRun
 
     return isinstance(s.host.mode, ScriptRun)
 

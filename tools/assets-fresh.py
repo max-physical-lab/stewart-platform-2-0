@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from source import provenance  # noqa: E402  (the repo root is put on the path above)
+from source import provenance  # the repo root is put on the path above
 
 TOL_MM = 0.01  # a mount misses its socket at the zero pose by more than this: the pair is mixed (a matched pair: ~0; a mixed one 1.2–9.5 mm)
 
@@ -34,11 +34,11 @@ TOL_MM = 0.01  # a mount misses its socket at the zero pose by more than this: t
 def pair_gap(assets: Path) -> float:
     """The largest mount-to-socket gap (mm) of any leg at the zero pose, the cranks from the IK and each passive joint at its
     layout (host/dynamics.py's own model of the loops): a Dynamics built on rig.json and stewart.xml, read, not closed."""
-    import mujoco  # noqa: PLC0415 — the model's own libraries, loaded only for the pair check
-    import numpy as np  # noqa: PLC0415
+    import mujoco  # the model's own libraries, loaded only for the pair check
+    import numpy as np
 
-    from balance.kin import pose_rotation  # noqa: PLC0415
-    from host.dynamics import Dynamics  # noqa: PLC0415
+    from balance.kin import pose_rotation
+    from host.dynamics import Dynamics
 
     rig = json.loads((assets / "rig.json").read_text())
     dyn = Dynamics(rig, assets / "stewart.xml")
@@ -53,7 +53,7 @@ def pair_gap(assets: Path) -> float:
     mujoco.mju_mat2Quat(quat, pose_rotation(*pose[3:]).ravel())
     d.qpos[dyn.plate_q:dyn.plate_q + 7] = [*(dyn.center + pose[:3] * 1e-3), *quat]
     d.qpos[dyn.passive_adr] = dyn.home
-    r, _ = dyn._loops()  # noqa: SLF001 — the model's own loop residual (host/dynamics.py _loops), read here, not closed
+    r, _ = dyn._loops()  # the model's own loop residual (host/dynamics.py _loops), read here, not closed
     return float(np.linalg.norm(r.reshape(-1, 6)[:, :3], axis=1).max() * 1e3)
 
 
@@ -61,7 +61,7 @@ def pair_fault(assets: Path) -> str | None:
     """None when rig.json and stewart.xml close together at the zero pose; else the reason (a mixed pair, or a pair that does not load)."""
     try:
         gap = pair_gap(assets)
-    except Exception as e:  # noqa: BLE001 — a pair that does not load as one model is not a pair
+    except Exception as e:  # a pair that does not load as one model is not a pair
         return f"rig.json and stewart.xml do not load as one model ({type(e).__name__}: {e}); run `npm run build`"
     if gap > TOL_MM:
         return (f"rig.json and stewart.xml are a mixed pair: at the zero pose a mount misses its socket by {gap:.3f} mm "

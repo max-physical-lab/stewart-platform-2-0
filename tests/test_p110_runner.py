@@ -7,9 +7,9 @@ from __future__ import annotations
 import json
 import math
 
-import pytest  # noqa: F401
+import pytest
 
-from tests.p110_fake import G, R, Hub, env, frame, go  # noqa: F401
+from tests.p110_fake import G, R, Hub, env, frame, go
 
 
 def test_a_human_act_is_never_assumed_and_makes_no_hub_call(tmp_path):

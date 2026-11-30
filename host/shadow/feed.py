@@ -143,14 +143,14 @@ class ShadowFeed:
             if self.on and self.worker is not None:
                 try:
                     self.tick()
-                except Exception as e:  # noqa: BLE001 — the block says why; the thread goes on
+                except Exception as e:  # the block says why; the thread goes on
                     self.error = f"{type(e).__name__}: {e}"
 
     def _off(self) -> bool:
         """P2.6 guards the tick while it drives: armed unless the G474 says off (a status that cannot be read is not off)."""
         try:
             return self.live.session.status().state == "off"
-        except Exception:  # noqa: BLE001 — no status: armed
+        except Exception:  # no status: armed
             return False
 
     def tick(self) -> None:
@@ -194,7 +194,7 @@ class ShadowFeed:
         try:
             self.last, self.error = f.result(), None
             self.block_at = time.perf_counter()
-        except Exception as e:  # noqa: BLE001 — a cancelled or failed call: the block says lost until the next answer
+        except Exception as e:  # a cancelled or failed call: the block says lost until the next answer
             self.error = f"{type(e).__name__}: {e}"
 
     # ---- what the frame and the hello say ----

@@ -31,7 +31,7 @@ class VisionWork:
         self._model: Model | None = None
 
     def _model_of(self, store_path: str) -> Model:
-        from ident.skipwatch import Model as _Model  # noqa: PLC0415 (mujoco and numba: loaded here, in the child only)
+        from ident.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only
 
         doc = CalStore(Path(store_path)).read()
         m = doc.get("board", {}).get("model")

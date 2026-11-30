@@ -5,6 +5,7 @@ violation it samples in steps that cannot skip a contact, and the machine's
 space is the design's shrunk by the operational error. Needs the built
 assets (`npm run assets`)."""
 
+from itertools import pairwise
 import json
 
 import numpy as np
@@ -178,7 +179,7 @@ def test_a_climb_lands_where_a_fine_walk_along_its_path_lands(tw):
     P = K.platform()
     res = run(climb(K, P, CrankObjective(2, -1), meshes=False))
     R = Platform(rig)
-    for a, b in zip(res["path"][:-1], res["path"][1:]):
+    for a, b in pairwise(res['path']):
         for k in range(1, 51):
             assert R.solve(a + k / 50 * (b - a)).ok
     assert abs(R.last_q()[2][0] - P.last_q()[2][0]) < 1e-9, (R.last_q()[2][0] / DEG, P.last_q()[2][0] / DEG)

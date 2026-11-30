@@ -256,7 +256,7 @@ class Client:
                 self._call(ws.close())
             if getattr(self, "_session", None) is not None:
                 self._call(self._session.close())
-        except Exception:  # noqa: BLE001 — (closing a socket that is already gone)
+        except Exception:  # closing a socket that is already gone
             pass
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join(3.0)

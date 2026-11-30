@@ -52,7 +52,7 @@ class Response:
         baseline: the deviation's peak (mm, deg) just before it; ball: one on the plate at t0;
         settle_ball: (target xy mm, band mm): settled is the ball's (Balance)."""
         self.t0, self.t1, self.settle_ball = t0, t1, settle_ball
-        self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline))
+        self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline, strict=True))
         self.peak, self.peak_t = [0.0, 0.0], None
         self.load, self.fault, self.space, self.pending = 0.0, None, None, None  # space None: not checked
         self.checking: list = []  # [(Future, wall time asked, pose)]: checks the certify worker has not answered

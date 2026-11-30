@@ -24,7 +24,7 @@ class _Fk(FkMixin):
 
 
 def _rig_ik():
-    import json  # noqa: PLC0415 — only the rig tests need it
+    import json  # only the rig tests need it
 
     return CrankIK(json.loads(RIG.read_text()))
 
@@ -46,7 +46,7 @@ def test_unread_encoders_give_the_last_pose_with_a_reason():
     h = _Fk(None)
     h._fk = np.array([0, 0, 12.0, 0, 0, 0])
     pose, why = h._solve(np.array([np.nan] * 6))
-    assert np.array_equal(pose, [0, 0, 12.0, 0, 0, 0]) and "no encoder reads yet" in why
+    assert np.array_equal(pose, [0, 0, 12.0, 0, 0, 0]) and why is not None and "no encoder reads yet" in why
     assert h._unsolved == 0  # not counted: the encoders have not been read yet
 
 
@@ -57,8 +57,10 @@ def test_nearest_pose_is_a_function_of_the_angles_on_the_grid():
     h = _Fk(ik)
     on_grid = np.round(q / NEAR_STEP) * NEAR_STEP
     a = h.nearest_pose(on_grid)
+    assert a is not None
     # a sub-grid wobble of the encoders rounds to the same grid point: the same picture, not a new solve
-    assert np.array_equal(h.nearest_pose(on_grid + 0.2 * NEAR_STEP), a)
+    b = h.nearest_pose(on_grid + 0.2 * NEAR_STEP)
+    assert b is not None and np.array_equal(b, a)
     assert np.abs(a - ik.forward(on_grid)).max() < 1e-6
 
 
@@ -72,7 +74,7 @@ def test_nearest_pose_caches_the_last_key_and_forgets_it_when_the_angles_move():
     other = q.copy()
     other[0] += 5 * NEAR_STEP
     assert h.nearest_pose(other) is not first
-    assert h._near[0] == (np.round(other / NEAR_STEP) * NEAR_STEP).tobytes()  # the key is the grid point's bytes
+    assert h._near is not None and h._near[0] == (np.round(other / NEAR_STEP) * NEAR_STEP).tobytes()  # the key is the grid point's bytes
 
 
 @needs_rig
@@ -107,7 +109,7 @@ def test_solve_with_no_pose_on_any_branch_counts_the_miss_and_keeps_the_last_pos
     h = _Fk(_NoPose())
     h._fk = np.array([1.0, 2.0, 3.0, 0.0, 0.0, 0.0])
     pose, why = h._solve(np.zeros(6))
-    assert np.array_equal(pose, h._fk) and "no platform pose" in why
+    assert np.array_equal(pose, h._fk) and why is not None and "no platform pose" in why
     assert h._unsolved == 1 and h.folded is None
 
 
@@ -124,4 +126,4 @@ def test_a_folded_platform_reports_its_legs_and_the_pose_on_the_other_branch():
     h = _Fk(_Folded())
     pose, why = h._solve(np.zeros(6))
     assert np.array_equal(pose, folded_pose) and h.folded == [2]
-    assert "leg 2 is folded" in why
+    assert why is not None and "leg 2 is folded" in why

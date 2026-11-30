@@ -51,8 +51,8 @@ class SerialFlasher:
 
     def __init__(self, port: str, baud: int = 115200, on: bytes = b"1", off: bytes = b"0", delay: float = 0.001,
                  delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
-        from host import owner  # noqa: PLC0415
-        from host.linkio import open_serial  # noqa: PLC0415 — the one opener (19 §13-D)
+        from host import owner
+        from host.linkio import open_serial  # the one opener (19 §13-D)
         owner.refuse_if_owned("vision.latency", "that port is the G474's: the LED board is another", device=port)
 
         self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = open_serial(port, baud), on, off, delay, delay_sd, clock

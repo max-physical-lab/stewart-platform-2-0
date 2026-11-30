@@ -201,7 +201,7 @@ def test_the_reaches_are_the_same_at_every_configuration():
     for _ in range(20):
         mujoco.mj_integratePos(m, d.qpos, rng.uniform(-3, 3, m.nv), 1.0)
         mujoco.mj_kinematics(m, d)
-        r = np.array([reach(m, d, int(j), int(g.geom[i])) for i, j in zip(k, g.gj)])
+        r = np.array([reach(m, d, int(j), int(g.geom[i])) for i, j in zip(k, g.gj, strict=True)])
         assert np.allclose(r, g.gv, rtol=0, atol=1e-12), np.abs(r - g.gv).max()
     assert g.gv.max() < 0.3, g.gv.max()  # the machine's size, not the tree's offsets summed (up to 2.8 m)
 
@@ -217,7 +217,7 @@ def _bound(g, qpos):
 
 
 def _pair_contacts(p) -> int:
-    pairs = {tuple(sorted(x)) for x in zip(p.m.pair_geom1.tolist(), p.m.pair_geom2.tolist())}
+    pairs = {tuple(sorted(x)) for x in zip(p.m.pair_geom1.tolist(), p.m.pair_geom2.tolist(), strict=True)}
     return sum(tuple(sorted((int(c.geom1), int(c.geom2)))) in pairs for c in p.d.contact[:p.d.ncon])
 
 

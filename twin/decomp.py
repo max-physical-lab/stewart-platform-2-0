@@ -71,7 +71,7 @@ def convex_pieces_many(inputs: list[tuple[np.ndarray, np.ndarray, int]]) -> list
     if miss:
         jobs = [inputs[i] for i in miss]
         with cf.ProcessPoolExecutor(min(len(jobs), os.cpu_count() or 1)) as ex:
-            for i, pieces in zip(miss, ex.map(_run, jobs)):
+            for i, pieces in zip(miss, ex.map(_run, jobs), strict=True):
                 out[i] = pieces
                 _store(CACHE / f"{keys[i]}.npz", pieces)
     return out  # type: ignore[return-value]  # every entry is set: from the cache or the pool

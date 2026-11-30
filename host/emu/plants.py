@@ -60,7 +60,7 @@ class MujocoPlant:
     """balance/plant.py's Plant, unpowered (a cold machine falls onto its stops), its drives wrapped as links."""
 
     def __init__(self, abs0, clocks, log: list, ball: str | None = "golf", powered: bool = False):
-        from balance.plant import Plant  # noqa: PLC0415 — the simulator loads only here
+        from balance.plant import Plant  # the simulator loads only here
 
         self.plant = Plant(ball, clocks=clocks, powered=powered, abs0=abs0)
         self.dt, self.n, self.ratio = self.plant.m.opt.timestep, self.plant.n, self.plant.ratio

@@ -176,13 +176,13 @@ def survey(xml: Path, log=print) -> list:
     pool = walkers(procs)
     try:
         with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
-            runs = list(ex.map(_run, [(xml, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
+            runs = list(ex.map(_run, [(xml, legs, at) for (_, _, legs), at in zip(jobs, ats, strict=True)]))
         names_ = [n for n, _, _ in jobs]
         walked = _walk(pool, [samples(m, rig, f) for f in runs], handled, limited)
     finally:
         pool.shutdown(cancel_futures=True)
     out, bad, missing = [], [], {}
-    for name, f, run in zip(names_, runs, walked):
+    for name, f, run in zip(names_, runs, walked, strict=True):
         give = judge(name, f, run, m, d, body, limited, bad, missing)
         if max(f["gaps"]) > GAP_MM:
             raise RuntimeError(f"{name}: a leg's loop opened {max(f['gaps']):.2f} mm")

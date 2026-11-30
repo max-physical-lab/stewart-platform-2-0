@@ -35,7 +35,7 @@ def _dot(a, b):
 
 PA = np.array([a for a in range(6) for b in range(a + 1, 6)])  # the mixes' axes (x y z, then the turns)
 PB = np.array([b for a in range(6) for b in range(a + 1, 6)])
-MIX = np.array([2 ** -0.5 if (a < 3) == (b < 3) else 0.5 for a, b in zip(PA, PB)])  # on the ball's boundary
+MIX = np.array([2 ** -0.5 if (a < 3) == (b < 3) else 0.5 for a, b in zip(PA, PB, strict=True)])  # on the ball's boundary
 NS = 13 + len(PA)
 FORM = (4.2, 7.2)  # rest's (kappa, lam): 3× every sampled excess of a joint's swing, a body's corner, a pair's (4.19, 7.17)
 FORM_REACH = (2.4, 5.8)  # the same for the reach residuals (2.34, 5.77; smooth in their sources: no joint solved from them)
@@ -182,8 +182,8 @@ def falls(X, r, form, out):
         out[j] = a + b
 
 
-GROUP = np.array([0] * 3 + [1] * 3 + [2] * 3 + [3] * 3 + [2 if b < 3 else 3 if a >= 3 else 4 for a, b in zip(PA, PB)])
-WEIGHT = np.array([1.0] * 12 + [2 ** 0.5 if b < 3 or a >= 3 else 1.0 for a, b in zip(PA, PB)])
+GROUP = np.array([0] * 3 + [1] * 3 + [2] * 3 + [3] * 3 + [2 if b < 3 else 3 if a >= 3 else 4 for a, b in zip(PA, PB, strict=True)])
+WEIGHT = np.array([1.0] * 12 + [2 ** 0.5 if b < 3 or a >= 3 else 1.0 for a, b in zip(PA, PB, strict=True)])
 
 
 @njit(inline="always")

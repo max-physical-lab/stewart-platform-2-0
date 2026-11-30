@@ -51,7 +51,7 @@ def test_a_step_is_cut_to_the_certified_speed_and_the_machine_keeps_going():
     w, ad, want = on_machine()
     th0 = w.p.theta.copy()
     n0 = len(w.log)
-    jump = lambda s: want + np.where(np.arange(6) == 0, 0.5, 0.0)  # noqa: E731 (a 0.5 rad step on leg 0)
+    jump = lambda s: want + np.where(np.arange(6) == 0, 0.5, 0.0)  # a 0.5 rad step on leg 0
     stream(w, ad, jump, 0.2)
     assert ad.state == "on", ad.status(w.p.t)["fault"]
     f5 = [e[3] for e in w.log[n0:] if e[1] == 0 and e[2] == "f5"]

@@ -54,7 +54,7 @@ def _platform(live, page, msg: dict) -> None:
 def _filter(session, since):
     """The simulation's stream filter at `since` (its dynamics model loaded here, in the command thread, never in the tick's), refused
     where its budget does not hold: past reach, or where gravity alone takes a drive's room (the filter would have no answer to start on)."""
-    from .streambudget import GravityLimit, stream_filter  # noqa: PLC0415 (a simulator: loaded when a stream starts, not at import)
+    from .streambudget import GravityLimit, stream_filter  # a simulator: loaded when a stream starts, not at import
 
     filt = stream_filter(session.ready()[0].rig, session.runner.rate, since)
     try:

@@ -4,6 +4,8 @@ twin/drawing.py draws circles only and is in the stamped closure (CLAUDE.md), so
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import numpy as np
 
 from twin.drawing import LINE, MARGIN, PT, ROTATE_DEG
@@ -21,7 +23,7 @@ def _arc(cx: float, cy: float, r: float, a0: float, a1: float, first: bool) -> l
         return cx + r * np.cos(a) - d * np.sin(a), cy + r * np.sin(a) + d * np.cos(a)
 
     ops = [f"{pt(a0)[0] * PT:.4f} {pt(a0)[1] * PT:.4f} {'m' if first else 'l'}"]
-    for b0, b1 in zip(th[:-1], th[1:]):
+    for b0, b1 in pairwise(th):
         ops.append(" ".join(f"{v * PT:.4f}" for v in (*pt(b0, k), *pt(b1, -k), *pt(b1))) + " c")
     return ops
 

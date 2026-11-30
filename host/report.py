@@ -131,7 +131,7 @@ def warm_tick(rig: dict) -> None:
     warm_balance_kernels(rig)
 
 
-from .buildid import BUILD  # noqa: F401 (the commit this host runs: host/buildid.py)
+from .buildid import BUILD  # the commit this host runs: host/buildid.py
 
 
 def hello(live) -> dict:

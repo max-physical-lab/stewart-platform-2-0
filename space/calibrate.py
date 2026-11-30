@@ -60,7 +60,7 @@ class _Worker:
         self.slots = np.array(slots)
         self.corners = np.empty((len(slots), 8, 3))
         for n, s in enumerate(slots):
-            V = np.concatenate([p["V"] for p, x in zip(self.C.parts, self.C.slot) if x == s])
+            V = np.concatenate([p["V"] for p, x in zip(self.C.parts, self.C.slot, strict=True) if x == s])
             lo, hi = V.min(0), V.max(0)
             self.corners[n] = [[(hi if m >> a & 1 else lo)[a] for a in range(3)] for m in range(8)]
         at = {s: n for n, s in enumerate(slots)}

@@ -165,7 +165,7 @@ LREC = 1 << 14  # steps of per-step peak load kept (`Stepper.lrec`, a power of t
 def timestep(m: mujoco.MjModel) -> np.ndarray:
     """A (1,) float64 view of m.opt.timestep in the model's own memory (the kernel's sub-steps set it),
     found by a sentinel written to it."""
-    import ctypes  # noqa: PLC0415
+    import ctypes
 
     dt, mark = m.opt.timestep, 0.123456789012345e-3
     m.opt.timestep = mark

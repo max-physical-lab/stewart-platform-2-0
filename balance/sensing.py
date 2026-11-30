@@ -50,7 +50,7 @@ def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, see
     # the newest frame at each logged instant, taken as the present
     ready = np.array([f.ready for f in seen])
     latest = []
-    for t, truth in zip(log["t"][keep], log["pos"][keep]):
+    for t, truth in zip(log["t"][keep], log["pos"][keep], strict=True):
         i = np.searchsorted(ready, t, side="right") - 1
         if i >= 0:
             latest.append(seen[i].xy - truth)

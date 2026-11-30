@@ -80,7 +80,7 @@ class _Ref(BallKF):
         new = (hist[:i + 1] if i is not None else []) + [(t_meas, x.copy(), P.copy(), a)]
         seq = [(t_meas, a)] + [(h[0], h[3]) for h in later]
         ends = [h[0] for h in later] + [self.t]
-        for j, ((tj, aj), t_end) in enumerate(zip(seq, ends)):
+        for j, ((tj, aj), t_end) in enumerate(zip(seq, ends, strict=True)):
             if j:
                 new.append((tj, x.copy(), P.copy(), aj))
             if t_end > tj:

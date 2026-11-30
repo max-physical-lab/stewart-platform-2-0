@@ -149,7 +149,7 @@ def close(nodes: Nodes, lo, axes, e, rho, own, arm=0.0) -> tuple[bool, int, obje
         if enough(levels, h, axes, e, rho, own, arm):
             cells += 1
             continue
-        bad = [c for c, v in zip(cs, levels) if v < nodes.least]
+        bad = [c for c, v in zip(cs, levels, strict=True) if v < nodes.least]
         if bad:
             return False, cells, bad[0]
         terms = [h[i] * (1.0 if AXES.index(a) < 3 else (rho + arm) * math.pi / 180) if size[i] > 1 else -1.0
@@ -233,7 +233,7 @@ def certify_box(sp, home, axes=AXES[:5], limit=LIMIT, own=True, run=None, pivot=
                 hi[i] += 1
             else:
                 lo[i] -= 1
-    inward = lambda v: math.copysign(math.floor(abs(v) * 1e4) / 1e4, v)  # noqa: E731  rounded into the box
+    inward = lambda v: math.copysign(math.floor(abs(v) * 1e4) / 1e4, v)  # rounded into the box
     return {"axes": list(axes), "lo": [inward(lo[i] * 2 * half[i]) for i in range(n)],
             "hi": [inward(hi[i] * 2 * half[i]) for i in range(n)], "faces": faces,
             "base": [float(v) for v in half], "own": own, "frame": "pose" if c is None else "pivot",

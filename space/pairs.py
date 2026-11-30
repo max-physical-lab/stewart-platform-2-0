@@ -75,7 +75,7 @@ def rel_dof(a: Member, b: Member, rig: dict) -> int:
     x, y = _node(a, P), _node(b, P)
     if x == y and x in (0, P):
         return 0
-    ends = lambda n: n in (0, P)  # noqa: E731
+    ends = lambda n: n in (0, P)
     if ends(x) and ends(y):
         return P  # S to P: the whole pose
     if ends(x) or ends(y):

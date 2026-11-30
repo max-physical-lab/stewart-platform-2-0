@@ -64,7 +64,7 @@ class Emulator:
         elif a[0] == "reboot":
             self.rig.reboot(int(a[1]))
         elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
-            from .emu.camwire import parse_ball  # noqa: PLC0415
+            from .emu.camwire import parse_ball
 
             act, msg = parse_ball(line)
             try:
@@ -210,11 +210,11 @@ def main(argv=None) -> None:
     clock = Clock(args.timescale, args.clock)
     cam = None
     if args.camera_fd is not None and args.camera_marks:
-        from .emu.markwire import MarkWire  # noqa: PLC0415
+        from .emu.markwire import MarkWire
 
         cam = MarkWire(getattr(rig.world.p, "plant", rig.world.p), args.camera_fd, args.seed)
     elif args.camera_fd is not None:
-        from .emu.camwire import CamWire  # noqa: PLC0415
+        from .emu.camwire import CamWire
 
         cam = CamWire(getattr(rig.world.p, "plant", rig.world.p), args.camera_fd, args.seed, args.camera_truth)
     emu = Emulator(rig, clock, cam)

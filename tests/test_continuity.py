@@ -1,5 +1,6 @@
 """host/continuity.py: the whole-turn check and the last-pose file (pure; the wiring and the emu scenarios are P0.8's, not here)."""
 
+from itertools import pairwise
 import json
 import math
 import os
@@ -115,7 +116,7 @@ def test_write_discipline_pacer_is_at_most_half_a_hertz():
         if p.due(now, q):
             p.wrote(now, q)
             writes.append(now)
-    assert all(b - a >= c.MIN_PERIOD_S - 1e-9 for a, b in zip(writes, writes[1:]))
+    assert all(b - a >= c.MIN_PERIOD_S - 1e-9 for a, b in pairwise(writes))
     assert len(writes) <= 100 / c.MIN_PERIOD_S + 1
 
 
@@ -188,7 +189,7 @@ def test_failed_writes_count_for_the_period(tmp_path):
             attempts.append(now)
             p.failed(now)
     assert p.failures == len(attempts) and len(attempts) <= 100 / c.MIN_PERIOD_S + 1
-    assert all(b - a >= c.MIN_PERIOD_S - 1e-9 for a, b in zip(attempts, attempts[1:]))
+    assert all(b - a >= c.MIN_PERIOD_S - 1e-9 for a, b in pairwise(attempts))
     assert p.q is None and p.due(1e3, q)  # still nothing written: the next attempt is due once the period passed
 
 

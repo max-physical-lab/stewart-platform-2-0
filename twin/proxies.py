@@ -199,7 +199,7 @@ def _mesh(nm: str | None, wanted: list, where: dict, names: dict, mesh_of) -> tu
     if len(body) != 1:
         raise ValueError(f"proxy {nm} spans bodies {sorted(body)}")
     meshes = [mesh_of(where[pid][1]) for pid in ids]
-    pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
+    pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes, strict=True)])
     faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
     return body.pop(), ids, pts, faces
 
@@ -216,7 +216,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
     out, flagged = {}, []
     dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape in ("decomp", "planes")}
-    pieces = dict(zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()])))  # pass 1: one batch
+    pieces = dict(zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()]), strict=True))  # pass 1: one batch
     pieces |= cut_planes({nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"}, pieces, PAD)
     for nm, g, rule, wanted in jobs:
         body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)

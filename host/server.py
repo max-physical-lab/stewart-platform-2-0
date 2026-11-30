@@ -175,7 +175,7 @@ def main() -> None:
     check = "--check" in sys.argv  # would this checkout serve? (host/preflight.py; the deploy's step 5) — then exit
     port, host, spec, scale, log = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
     if check:
-        from . import preflight  # noqa: PLC0415
+        from . import preflight
         result = preflight.check(spec)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)

@@ -14,7 +14,7 @@ import math
 import numpy as np
 from source.jitcache import fresh
 
-from .nbjit import njit  # noqa: F401 — the kernels' modules import it from here
+from .nbjit import njit  # the kernels' modules import it from here
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 

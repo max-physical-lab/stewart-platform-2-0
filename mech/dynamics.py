@@ -57,7 +57,7 @@ class Dynamics:
         props = [b for leg in mech.legs for b in leg] + [mech.platform]
         self.m = np.array([b.m for b in props])
         self.c = np.array([b.c for b in props])  # mm, CAD
-        self.I = np.array([b.I for b in props]) * 1e-6  # kg·m², CAD  # noqa: E741
+        self.I = np.array([b.I for b in props]) * 1e-6  # kg·m², CAD
         self.n_bodies = sum(map(len, mech.legs))  # leg bodies: crank … fork, then the mount (rig.bodies)
         if [len(leg) for leg in mech.legs] != [6] * len(P.mounts[0]) or P.legs.P.shape[1] != 6:
             raise ValueError("want six bodies a leg, the mount last (rig.bodies: crank … fork, mount)")

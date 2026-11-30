@@ -18,13 +18,13 @@ from host.posehold import windows
 def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tuple[np.ndarray, np.ndarray]:
     """(px (n, N, 2), frames (n,)) of each pose's dwell: its frames' mean corner pixels (mid-dwell is not used: all the frames of the
     dwell), the frames that arrived between t0 + a and t0 + b for the dwell (a, b) in script time."""
-    from ident.marker import N_IDS, mean_seen  # noqa: PLC0415 (the marker module loads the camera model: only when collecting)
+    from ident.marker import N_IDS, mean_seen  # the marker module loads the camera model: only when collecting
 
     n = len(poses)
     px = np.full((n, N_IDS, 2), np.nan)
     count = np.zeros(n, int)
     for k, (a, b) in enumerate(windows(n, dwell, move)):
-        sel = [p for t, p in zip(frame_t, frame_px) if p is not None and t0 + a <= t < t0 + b]
+        sel = [p for t, p in zip(frame_t, frame_px, strict=True) if p is not None and t0 + a <= t < t0 + b]
         count[k] = len(sel)
         if sel:
             px[k] = mean_seen(sel)
@@ -37,7 +37,7 @@ MIN_FRAMES = 20  # the landed plate's frames the homing document needs (ident/st
 def homing_doc(read_q, frame_px) -> dict:
     """The homing file of the landing state (ident/step_homing.py analyse_homing): the encoders' mean crank angles (rad) and the board's
     mean corners over the frames seen, NaN where a corner was not. ValueError under MIN_FRAMES frames: the board is not in view."""
-    from ident.marker import mean_seen  # noqa: PLC0415 (the marker module loads the camera model: only when collecting)
+    from ident.marker import mean_seen  # the marker module loads the camera model: only when collecting
 
     px = [p for p in frame_px if p is not None]
     if len(px) < MIN_FRAMES:
@@ -49,9 +49,9 @@ def homing_doc(read_q, frame_px) -> dict:
 def collect_holds(tape: str, dest) -> str:
     """The pose-hold tape `tape` (host/tape.py) as camera_holds.npz at `dest`: each pose absolute (the script's poses about home plus
     `home`), its dwell's corner pixels and its frame count. ValueError: the tape is not a pose-hold, or has no script time 0."""
-    from host import tape as _tape  # noqa: PLC0415
-    from ident.calibrate import HOME  # noqa: PLC0415
-    from ident.log import Run  # noqa: PLC0415
+    from host import tape as _tape
+    from ident.calibrate import HOME
+    from ident.log import Run
 
     rec = _tape.read(tape)
     par, t0 = rec.header.get("params") or {}, rec.header.get("script_t0")

@@ -14,7 +14,7 @@ from balance import scenarios
 
 from . import pitch
 
-from .verbtable import BALL_ACTIONS  # noqa: F401  (the one list: host/verbtable.py)
+from .verbtable import BALL_ACTIONS  # the one list: host/verbtable.py
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world

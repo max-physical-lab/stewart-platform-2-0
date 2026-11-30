@@ -2,6 +2,7 @@
 launch lands on its aim, from any height and direction; non-physical input
 is refused, nothing the host could not catch is."""
 
+from itertools import pairwise
 import math
 
 import numpy as np
@@ -112,7 +113,7 @@ def test_describe_predicts_the_arc_down_to_the_table(plant):
     d = pitch.describe(plant, rel, aim)
     assert d["landing"]["onPlate"] and np.hypot(*d["landing"]["xy"]) < 1.0
     assert d["arc"][0][1:] == pytest.approx(rel.p.tolist(), abs=0.1) and d["arc"][-1][3] < plant.table * 1e3 + 25
-    assert all(b[0] > a[0] for a, b in zip(d["arc"], d["arc"][1:]))
+    assert all(b[0] > a[0] for a, b in pairwise(d['arc']))
     miss = pitch.describe(plant, *pitch.release(plant, {"p": [2000, 0, 500], "v": [0, 3000, 0]}))
     assert miss["landing"] is None or not miss["landing"]["onPlate"]
 

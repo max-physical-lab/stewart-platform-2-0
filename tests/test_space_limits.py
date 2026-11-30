@@ -43,7 +43,7 @@ def test_signatures_are_the_js_ones(setup):
 
 
 def _rows(got, want):
-    for j, (row, w) in enumerate(zip(got, want)):
+    for j, (row, w) in enumerate(zip(got, want, strict=True)):
         assert (row is None) == (w is None), j
         if row:
             assert abs(row.get("center", 0) - w.get("center", 0)) < 1e-9

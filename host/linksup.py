@@ -154,11 +154,11 @@ class Supervisor(LinkCore):
                 log.error("link reader: %s", tb)
                 try:
                     self._lose(f"reader error: {e!r}")
-                except Exception:  # noqa: BLE001 — (the loss itself failed: the log has it; the G474's 250 ms is the rest)
+                except Exception:  # the loss itself failed: the log has it; the G474's 250 ms is the rest
                     log.exception("link loss")
                 try:
                     self.log.add("reader_error", why=repr(e), tb=tb)  # (after the loss: the pipe is let go whatever the log does)
-                except Exception:  # noqa: BLE001
+                except Exception:
                     log.exception("link log")
                 wait = min(wait * 2, RECONNECT[1])
                 self.clock.sleep(0.05)

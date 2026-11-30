@@ -149,7 +149,7 @@ def sweep_limits(C, log=lambda leg, r: None, which=lambda leg, j: True) -> list:
                 continue
             sub = C.subset(lambda A, B, kind, leg=leg, j=j: A["m"].leg == leg == B["m"].leg
                            and sorted((A["m"].chain, B["m"].chain)) == [j, j + 1])
-            hit = lambda q, leg=leg, j=j, sub=sub: (  # noqa: E731
+            hit = lambda q, leg=leg, j=j, sub=sub: (
                 C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"] or [None])[0]
             if hit(0):
                 raise RuntimeError(f"leg {leg} joint {name} collides at its CAD angle")

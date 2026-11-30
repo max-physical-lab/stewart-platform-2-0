@@ -40,7 +40,7 @@ def fresh():
 def test_a_chord_after_its_neighbours_ends_as_it_does_fresh(fresh):
     sp = _space(Collider(load_scene()))  # one collider, its memory shared by every walk on it
     rng = np.random.default_rng(3)
-    for c, f in zip(CHORDS, fresh):
+    for c, f in zip(CHORDS, fresh, strict=True):
         for _ in range(3):  # neighbouring chords first: they fill the memory near this one's end
             _walk(sp, np.asarray(c, float) + rng.normal(0, 1.0, 6) * [1, 1, 1, 0.5, 0.5, 0.5])
         w = _walk(sp, c)

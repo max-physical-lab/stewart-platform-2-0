@@ -180,7 +180,7 @@ def restore(live, msg: dict) -> dict:
 def crank_write(live, action: str, msg: dict) -> str:
     """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine (the skip source is
     host/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
-    from host.rigverbs import legs_of  # noqa: PLC0415 (the rig's own vocabulary, loaded for the crank-level writes only)
+    from host.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
 
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
@@ -191,7 +191,7 @@ def crank_write(live, action: str, msg: dict) -> str:
         if action == "current":
             return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
         if msg.get("source") == "skip":
-            from host import skipapply  # noqa: PLC0415 (06 P3.7: the skip's zero, from the monitor's pending decision)
+            from host import skipapply  # 06 P3.7: the skip's zero, from the monitor's pending decision
 
             return skipapply.apply(live, eng, msg)
         if msg.get("source") not in ("manual", "landing"):

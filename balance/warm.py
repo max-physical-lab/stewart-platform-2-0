@@ -17,13 +17,13 @@ ROOTS = ["balance/plant.py", "balance/load.py"]  # the plant's kernels, and the 
 
 def _key() -> str:
     """Every source ROOTS import, hashed (a kernel's own key covers a subset), and the Python."""
-    from source.closure import fingerprint, imports  # noqa: PLC0415 — stdlib only: no numba for a check
+    from source.closure import fingerprint, imports  # stdlib only: no numba for a check
 
     return f"py{sys.version_info[0]}{sys.version_info[1]}-{fingerprint(sorted(imports(ROOTS)))}"
 
 
 def _stamp() -> Path:
-    from source.jitdir import stamp  # noqa: PLC0415
+    from source.jitdir import stamp
 
     return stamp("plant", _key())
 
@@ -45,16 +45,16 @@ def warm() -> None:
     """A plant's kernels compiled into the cache: a fresh checkout's first step otherwise pays
     numba's compile (~8 s on a quiet laptop, a minute on a loaded felix) wherever it falls.
     Stamped (with the kernel directories) only if no source moved while it ran."""
-    import numpy as np  # noqa: PLC0415 — numpy and the plant only for this
+    import numpy as np  # numpy and the plant only for this
 
-    from source import jitcache  # noqa: PLC0415
-    from source.closure import imports, relative  # noqa: PLC0415
-    from source.jitdir import kernels  # noqa: PLC0415
+    from source import jitcache
+    from source.closure import imports, relative
+    from source.jitdir import kernels
 
     s = _stamp()
-    from .estimator import KFSpec  # noqa: PLC0415
-    from .load import Load  # noqa: PLC0415
-    from .plant import Plant  # noqa: PLC0415 — numba and the plant only when warming
+    from .estimator import KFSpec
+    from .load import Load
+    from .plant import Plant  # numba and the plant only when warming
     p = Plant("golf")
     p.f5(np.zeros(p.n), 3000, 0)  # a lumped command: the bank's queue
     p.step()  # balance/stepper.py steps, with the gate's update and the drives
@@ -90,18 +90,18 @@ EVERY = 1 / 120  # s between the camera frames a warm-up shows
 
 def balance_for(ball: str, rig: dict, cam):
     """-> (Balance, Host): a throwaway Balance mode at home on a Host with no machine: only the mode's own kernels run on it."""
-    import json  # noqa: PLC0415
-    from dataclasses import replace  # noqa: PLC0415
+    import json
+    from dataclasses import replace
 
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
-    from balance.ball import BALLS  # noqa: PLC0415
-    from balance.control import Balancer, ControlSpec  # noqa: PLC0415
-    from balance.estimator import KFSpec  # noqa: PLC0415
-    from balance.plant import ASSETS  # noqa: PLC0415
-    from balance.scenarios import lag  # noqa: PLC0415
-    from host.host import Host  # noqa: PLC0415
-    from host.modes import Balance  # noqa: PLC0415
+    from balance.ball import BALLS
+    from balance.control import Balancer, ControlSpec
+    from balance.estimator import KFSpec
+    from balance.plant import ASSETS
+    from balance.scenarios import lag
+    from host.host import Host
+    from host.modes import Balance
 
     space = json.loads((ASSETS / "motion_space.json").read_text())
     nominal = BALLS[ball]
@@ -118,11 +118,11 @@ def balance_for(ball: str, rig: dict, cam):
 def warm_balance_kernels(rig: dict, ball: str = "golf") -> None:
     """Balance's filter, controller and camera kernels (balance/kfkernel.py, ctlkernel.py, camkernel.py) loaded from the cache on a
     throwaway Balance reading a ball on the plate, so the live tick's first frame (budget 1.25 ms) does not load them."""
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
-    from balance.ball import BALLS  # noqa: PLC0415
-    from balance.camera import Camera  # noqa: PLC0415
-    from balance.sensor import Frame  # noqa: PLC0415
+    from balance.ball import BALLS
+    from balance.camera import Camera
+    from balance.sensor import Frame
 
     cam = Camera(rig)
     bal, host = balance_for(ball, rig, cam)

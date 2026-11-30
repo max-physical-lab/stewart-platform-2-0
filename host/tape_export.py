@@ -44,9 +44,9 @@ def _tape_meta(rec: Recording, path: Path) -> dict:
 
 def legs_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
-    from host.hostframe import Aim  # noqa: PLC0415 (MuJoCo: host/hostframe.py -> host/plan.py; this is an offline tool)
-    from host.host import ZERO  # noqa: PLC0415
-    from host.record import FPS, run_doc  # noqa: PLC0415
+    from host.hostframe import Aim  # MuJoCo: host/hostframe.py -> host/plan.py; this is an offline tool
+    from host.host import ZERO
+    from host.record import FPS, run_doc
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]
     if len(T) < 2:
@@ -78,8 +78,8 @@ def legs_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> di
 
 def script_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> dict:
     """A script recording's document: realrecord.document of the tape's Run, with the meta its recording made (host/realrecord.py make)."""
-    from host import realrecord  # noqa: PLC0415
-    from ident.log import Run  # noqa: PLC0415
+    from host import realrecord
+    from ident.log import Run
 
     h = rec.header
     keys = ("script", "params", "machine", "fw", "cfg", "git", "calibration_sha")
@@ -92,10 +92,10 @@ def script_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:
     """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, problems}."""
-    from hwc import run as hwcrun  # noqa: PLC0415
+    from hwc import run as hwcrun
 
-    from host import robotjson  # noqa: PLC0415
-    from host.realsession import rig_of  # noqa: PLC0415
+    from host import robotjson
+    from host.realsession import rig_of
 
     p = Path(path)
     rec = tape.read(str(p))

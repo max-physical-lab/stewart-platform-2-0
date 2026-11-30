@@ -211,7 +211,7 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
 
         def seeded(jobs: list[tuple[Task, int]]):
             futs = [pool.submit(_extreme, *o, seed) for o, seed in jobs]
-            return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs)]
+            return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs, strict=True)]
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))
         bases = sorted(bases + [_result(f, f"home base z0 {z}") for z, f in fine.items()], key=lambda r: r["z0"])
     except BaseException:

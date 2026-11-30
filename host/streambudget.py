@@ -97,10 +97,10 @@ def stream_filter(rig: dict, rate: float, start=None):
     simulation's), and the refused stream's own model for `holds`, built when first asked. The simulation's Motion and the real machine's
     Stream both take it from here (X76: the real machine had a 6-D table instead, every cell of which held an unreachable corner). Its
     steps are held to the crank's cap as the runtime guard reads it, on the platform's IK (host/crankcap.py)."""
-    from balance.kin import CrankIK  # noqa: PLC0415
+    from balance.kin import CrankIK
 
-    from .crankcap import CrankCap  # noqa: PLC0415
-    from .setpoint import StreamFilter  # noqa: PLC0415
+    from .crankcap import CrankCap
+    from .setpoint import StreamFilter
 
     budget, check = StreamBudget(Dynamics(rig), rate), []
 

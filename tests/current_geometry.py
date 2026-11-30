@@ -32,7 +32,7 @@ def current_platform():
     if not (rig_p.exists() and xml_p.exists()):
         pytest.fail(f"SP2_CURRENT_ASSETS={root}: rig.json and stewart.xml must both be there")
     rig = json.loads(rig_p.read_text())
-    from host.dynamics import Dynamics, ReachBoundary  # noqa: PLC0415 — the model (MuJoCo) is read only when a test needs it
+    from host.dynamics import Dynamics, ReachBoundary  # the model (MuJoCo) is read only when a test needs it
 
     dyn = Dynamics(rig, xml=xml_p)
     for pose in (HOME, np.zeros(6)):

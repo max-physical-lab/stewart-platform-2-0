@@ -35,7 +35,7 @@ def mode_of(s) -> str:
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own (host/report.py hello's, less `sim`, `ret`, `rally`)."""
-    from . import hostframe  # noqa: PLC0415 (the platform's frame math: loaded where it is used, see realrig.build)
+    from . import hostframe  # the platform's frame math: loaded where it is used, see realrig.build
 
     plant, safety = live.session.ready()
     spec = ControlSpec()
@@ -55,7 +55,7 @@ def hello(live) -> dict:
 
 def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
-    from . import hostframe  # noqa: PLC0415 (see hello)
+    from . import hostframe  # see hello
 
     s = live.session
     plant = s.ready()[0]

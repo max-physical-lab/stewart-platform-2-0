@@ -56,6 +56,8 @@ through fast heaves).
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import math
 
 import llvmlite.binding as llvm
@@ -102,7 +104,7 @@ def reach(m: mujoco.MjModel, d: mujoco.MjData, j: int, g: int) -> float:
     v = pts[0] - d.xanchor[j]
     if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE:
         v = v - v.dot(d.xaxis[j]) * d.xaxis[j]
-    return float(np.linalg.norm(v) + sum(np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])) + m.geom_rbound[g])
+    return float(np.linalg.norm(v) + sum(np.linalg.norm(b - a) for a, b in pairwise(pts)) + m.geom_rbound[g])
 
 
 class Gate:
@@ -122,8 +124,8 @@ class Gate:
                 self.items.append((g, cut))
             return slot[g, cut]
         p1, p2, frame = [], [], []
-        for a, b in zip(g1.tolist(), g2.tolist()):
-            cut = next((i for i, (x, y) in enumerate(zip(chain[a], chain[b])) if x != y),
+        for a, b in zip(g1.tolist(), g2.tolist(), strict=True):
+            cut = next((i for i, (x, y) in enumerate(zip(chain[a], chain[b], strict=False)) if x != y),
                        min(len(chain[a]), len(chain[b])))  # the joints above both: the shared prefix
             p1.append(item(a, cut))
             p2.append(item(b, cut))

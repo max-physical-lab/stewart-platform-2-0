@@ -9,9 +9,9 @@ HOMING_S = 3.0  # s the landed plate is read still (the homing frames: well over
 def homing(live, page, msg: dict) -> dict:
     """The landing state: refused unless the drives are off and the session has a camera; then the tap runs HOMING_S s and homing.json is
     written from it (calmarks.homing_doc). `page` and `msg` are the recorder's; the capture is the same for any page."""
-    from host import calmarks  # noqa: PLC0415
-    from host.calrecord import _need_camera, _session, _write  # noqa: PLC0415 — the recorders' own helpers
-    from ident.log import Recorder  # noqa: PLC0415 — the tap the other recordings use (ident/log.py)
+    from host import calmarks
+    from host.calrecord import _need_camera, _session, _write  # the recorders' own helpers
+    from ident.log import Recorder  # the tap the other recordings use (ident/log.py)
 
     s = _session(live)
     if s.status().state != "off":

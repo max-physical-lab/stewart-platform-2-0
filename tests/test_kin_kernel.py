@@ -64,7 +64,7 @@ def _same(a, b):
     if isinstance(a, (type, str)):
         return a == b
     if isinstance(a, tuple):
-        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b, strict=True))
     if a is None or b is None:
         return a is b
     a, b = np.asarray(a), np.asarray(b)

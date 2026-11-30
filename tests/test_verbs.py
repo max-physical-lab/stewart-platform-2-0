@@ -58,7 +58,7 @@ def test_rows_unique_and_type_level_flags_are_uniform():
 def test_every_verb_has_a_handler_on_its_kind():
     """The registry is the dispatch (host/commands.py SIM_HANDLERS, host/realcmd.py REAL_HANDLERS): every row on a kind has one, and every
     handler names a verb (tests/test_handler_registry.py checks the handlers themselves)."""
-    from host import commands, realcmd  # noqa: PLC0415 (the two machines' registries)
+    from host import commands, realcmd  # the two machines' registries
     acted = {"claim", "claim.take", "sim.pause"}  # acted on at admission (the lease; a simulated machine's pause): no handler
     for kinds, table in ((("sim",), commands.SIM_HANDLERS), (("emu", "real"), realcmd.REAL_HANDLERS)):  # (one table for emu and real)
         for kind in kinds:

@@ -67,7 +67,7 @@ def test_a_name_is_normalized_and_the_installed_distributions_name_their_imports
 
 
 def test_a_source_pin_that_moves_is_a_change_though_the_version_did_not():
-    git = lambda rev: ("0.1.0", f'git = "https://example.com/hwc?rev={rev}#{rev}"')  # noqa: E731
+    git = lambda rev: ("0.1.0", f'git = "https://example.com/hwc?rev={rev}#{rev}"')
     one = {"pyproject.toml": PYPROJECT, "uv.lock": lock({"numpy": "2.5.4", "hwc": git("aaa")})}
     two = {"pyproject.toml": PYPROJECT, "uv.lock": lock({"numpy": "2.5.4", "hwc": git("bbb")})}
     got = impact(one, two)

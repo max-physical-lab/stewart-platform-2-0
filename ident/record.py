@@ -52,7 +52,7 @@ def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool =
     d.put_cal(cal)
     jobs = [("servo", "servo", w, cz), ("latency", "latency", w, cz), ("tap", "tap", w, cz), ("tap2", "tap2", w, cz)] + [("script", n, w, cz) for n in SCRIPTS] + \
            [("balance", n, w, cz) for n in BALANCE]
-    for (kind, name, _, _), res in zip(jobs, pool.map(job, jobs)):
+    for (kind, name, _, _), res in zip(jobs, pool.map(job, jobs), strict=True):
         if kind == "balance":
             d.put_balance(name, res)
         else:

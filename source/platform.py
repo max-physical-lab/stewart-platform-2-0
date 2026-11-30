@@ -26,7 +26,7 @@ EXACT_ACCELERATE = "darwin-arm64-accelerate"
 
 @cache
 def _blas() -> str:
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
     try:
         name = np.show_config(mode="dicts")["Build Dependencies"]["blas"]["name"]
@@ -39,10 +39,10 @@ def _blas() -> str:
 @cache
 def fingerprint() -> dict:
     """{os, arch, blas, numpy, numba, llvmlite, mujoco, python}: versions are those of the running process."""
-    import llvmlite  # noqa: PLC0415
-    import mujoco  # noqa: PLC0415
-    import numba  # noqa: PLC0415
-    import numpy as np  # noqa: PLC0415
+    import llvmlite
+    import mujoco
+    import numba
+    import numpy as np
 
     return {"os": sys.platform, "arch": _py.machine().lower(), "blas": _blas(),
             "numpy": np.__version__, "numba": numba.__version__, "llvmlite": llvmlite.__version__,

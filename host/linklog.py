@@ -86,7 +86,7 @@ class RawLog:
                 self._rotate()
             self.file.write(rec)  # (unbuffered: a crashed host loses nothing the writer had taken)
             self.size += len(rec)
-        except Exception as e:  # noqa: BLE001 — a full disk, a volume that went away: the writer thread must outlive it
+        except Exception as e:  # a full disk, a volume that went away: the writer thread must outlive it
             self.errors += 1
             self.dropped += 1
             _io_error("the raw log", "cannot write", e)
@@ -173,7 +173,7 @@ class EventLog:
     def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False,
                  raw_segment: int = SEGMENT, raw_keep: int = KEEP):
         if clock is None:
-            from .linkio import Clock  # noqa: PLC0415 — linkio re-exports this module's classes: it cannot be imported at the top
+            from .linkio import Clock  # linkio re-exports this module's classes: it cannot be imported at the top
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file, self.raw, self.errors, self.failed = None, None, 0, False
@@ -195,7 +195,7 @@ class EventLog:
             if self.file is not None:
                 try:
                     self.file.write(json.dumps(ev, default=str) + "\n")
-                except Exception as e:  # noqa: BLE001 — a full disk, a volume that went away (or a file closed under us)
+                except Exception as e:  # a full disk, a volume that went away (or a file closed under us)
                     self.errors += 1
                     self.failed = True
                     _io_error("the event log", "cannot write", e)
@@ -212,7 +212,7 @@ class EventLog:
         """The raw log's segments kept past rotation (see `pin`); [] without a raw log. Never raises."""
         try:
             return [] if self.raw is None else pin(self.raw, name)
-        except Exception as e:  # noqa: BLE001 — the safety path logs
+        except Exception as e:  # the safety path logs
             self.add("pin_failed", error=repr(e))
             return []
 

@@ -5,6 +5,8 @@ console's X lines, a busy USB pipe. Every STATUS the app sends is checked agains
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import re
 from typing import cast
 
@@ -290,8 +292,8 @@ def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
         w.step()
     h = ad.health[n0 - 1:]  # (the frame before the window is the first pair's)
     assert 18 <= len(h) <= 22, len(h)  # 2 s at 10 Hz
-    assert all((b.seq - a.seq) & 0xFFFF == 1 for a, b in zip(h, h[1:]))
-    for a, b in zip(h, h[1:]):
-        assert all(x <= y for x, y in zip(a.asks + a.misses + a.skips + a.slips, b.asks + b.misses + b.skips + b.slips))
+    assert all((b.seq - a.seq) & 0xFFFF == 1 for a, b in pairwise(h))
+    for a, b in pairwise(h):
+        assert all(x <= y for x, y in zip(a.asks + a.misses + a.skips + a.slips, b.asks + b.misses + b.skips + b.slips, strict=True))
     assert h[-1].asks[0] > 0 and h[-1].bad_crc == 0
     assert h[-1].tec == (0, 37) and h[-1].rec == (0, 5)

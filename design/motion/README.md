@@ -1,5 +1,7 @@
 # Motion study: TOPP-RA and Ruckig against the host's planners (docs/unify-plan/16 M5)
 
+> The study's scripts and outputs (`b1*.py`, `b2_streams.py`, `topp*.py`, `scurve.py`, `smooth.py`, `sequence.py`, `relaxed.py`, `validate_grid.py`, `common.py`, `grid.py`, `out/*.json`) were removed after the verdict; they are at `fc0db695` (`git show fc0db695:design/motion/<file>`).
+
 Verdict (2026-11-29): **no time-optimal planner or Ruckig smoothing is adopted.** The host keeps min-jerk (`host/plan.py`) for
 moves and the second-order `StreamFilter` (`host/setpoint.py`, kernel `host/setpoint_kernel.py`) for streams. Nothing here is
 imported by the host. Decision 4 (16-motion-control.md §1.4, time bar ≥ 20 %) is not met by any candidate that passes the

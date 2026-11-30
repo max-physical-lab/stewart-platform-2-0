@@ -251,7 +251,7 @@ def guard(live) -> tuple:
 
 def _changed(was: tuple, now: tuple) -> str | None:
     names = ("rebuilt", "another mode", "another mode", "power", "power cycled", "moved")
-    for name, a, b in zip(names, was, now):
+    for name, a, b in zip(names, was, now, strict=True):
         same = np.array_equal(a, b) if isinstance(a, np.ndarray) else a is b or a == b
         if not same:
             return name

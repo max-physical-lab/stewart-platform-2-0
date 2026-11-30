@@ -24,10 +24,10 @@ _RECORDED: dict[str, str | None] = {}  # resolved path -> sha256 of the bytes co
 
 def _process_start() -> float:
     try:
-        import psutil  # noqa: PLC0415
+        import psutil
 
         return psutil.Process().create_time()
-    except Exception:  # noqa: BLE001 — no psutil: this import's time, later than the start (more unknowns, not fewer)
+    except Exception:  # no psutil: this import's time, later than the start (more unknowns, not fewer)
         return time.time()
 
 

@@ -38,7 +38,7 @@ def test_every_hint_parses():
 
 
 def test_p1_rules():
-    ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}  # noqa: E731
+    ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}
     sim = modegate.report(_live())
     assert sim["kind"] == "sim" and ok(sim) == set(MODES)
     real = modegate.report(_live("real"))
@@ -51,7 +51,7 @@ def test_p1_rules():
 
 
 # ---- P5.4: the rules over a snapshot (pure) ----
-from host.ladder import Evidence, Ladder  # noqa: E402
+from host.ladder import Evidence, Ladder
 
 
 def _ready(**kw):

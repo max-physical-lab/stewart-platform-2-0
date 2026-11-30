@@ -21,7 +21,7 @@ def figures(res: dict, out: Path) -> None:
     t = np.array(sway["t"]) * 1e3
     rigid, mj = np.array(sway["rigid"]), np.array(sway["mj"])
     fig, ax = fig_ax()
-    for k, (c, name) in enumerate(zip(TAB, ("x", "z"))):
+    for k, (c, name) in enumerate(zip(TAB, ("x", "z"), strict=False)):
         axis = (0, 2)[k]
         ax.plot(t, rigid[:, axis], "-", color=c, lw=1.5, label=f"{name}, rigid model")
         ax.plot(t, mj[:, axis], "--", color="k", lw=0.9, label="MuJoCo plant" if k == 0 else None)
@@ -33,7 +33,7 @@ def figures(res: dict, out: Path) -> None:
            r"Time $t$ (ms)", r"Offset from home (mm)", fontsize=8, loc="upper right")
 
     fig, ax = fig_ax()
-    for c, (name, r) in zip(TAB, res["roll"].items()):
+    for c, (name, r) in zip(TAB, res["roll"].items(), strict=False):
         ts = np.array(r["t"])
         ax.plot(ts * 1e3, r["s"], "o", ms=2.5, color=c, label=f"{name}, simulated")
         ax.plot(ts * 1e3, 0.5 * r["want"] * ts ** 2 * 1e3, "-", color=c, lw=1.0,
@@ -42,7 +42,7 @@ def figures(res: dict, out: Path) -> None:
            r"Time $t$ (ms)", r"Downhill distance $s$ (mm)", fontsize=8, loc="upper left")
 
     fig, ax = fig_ax()
-    for c, (name, r) in zip(TAB, res["bounce"].items()):
+    for c, (name, r) in zip(TAB, res["bounce"].items(), strict=False):
         ax.plot(np.array(r["t"]) * 1e3, r["gap"], "-", color=c, lw=1.2,
                 label=f"{name}: e = {r['e']:.3f} (set {r['target']})")
         ax.axhline(r["target"] ** 2 * 30, color=c, lw=0.8, ls=":")
@@ -74,7 +74,7 @@ def scenario_figure(res: dict, out: Path, ball: str = "golf") -> None:
     from .scenarios import SETTLE_MM
     apply_common_style()
     fig, ax = fig_ax()
-    for c, (key, r) in zip(TAB, ((k, v) for k, v in res.items() if k.startswith(ball + "/"))):
+    for c, (key, r) in zip(TAB, ((k, v) for k, v in res.items() if k.startswith(ball + "/")), strict=False):
         tr = r["trace"]
         d = np.hypot(*(np.array(tr["pos"]) - r["target"]).T)
         name = key.split("/")[1]
@@ -94,7 +94,7 @@ def montecarlo_figure(res: dict, out: Path) -> None:
     fig, ax = fig_ax()
     kinds = sorted({r["case"]["kind"] for r in res["trials"]})
     labels = []
-    for i, (c, kind) in enumerate(zip(TAB, kinds)):
+    for i, (c, kind) in enumerate(zip(TAB, kinds, strict=False)):
         rs = [r for r in res["trials"] if r["case"]["kind"] == kind]
         ok = [r["settle"] * 1e3 for r in rs if r["settle"] is not None and not r["lost"]]
         ax.plot(ok, np.full(len(ok), i) + np.linspace(-0.25, 0.25, len(ok)), "o", ms=2.5, color=c)

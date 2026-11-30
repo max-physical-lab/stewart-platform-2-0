@@ -32,7 +32,7 @@ class MarkWire(CamWire):
     FLAG = "--camera-marks"
 
     def _sensor(self, plant, seed: int):
-        from ident.marker import MarkerSensor  # noqa: PLC0415 — the simulator loads only with a camera
+        from ident.marker import MarkerSensor  # the simulator loads only with a camera
 
         return MarkerSensor(plant, seed=seed)
 

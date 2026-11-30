@@ -68,13 +68,13 @@ def pk2(w1, w2, p, q) -> list[tuple[float, float]]:
 def _nearest(cands, prev):
     if not cands:
         raise ValueError("home pose: no IK branch")
-    return min(cands, key=lambda c: sum(_wrap(x - y) ** 2 for x, y in zip(c, prev)))
+    return min(cands, key=lambda c: sum(_wrap(x - y) ** 2 for x, y in zip(c, prev, strict=True)))
 
 
 def forward(leg: dict, q) -> list[tuple[np.ndarray, np.ndarray]]:
     """Home-world transform of each chain body (crank … mount) at q."""
     out, t = [], (np.eye(3), np.zeros(3))
-    for j, a in zip(leg["joints"], q):
+    for j, a in zip(leg["joints"], q, strict=True):
         w = np.array(j["dir"], float) / np.linalg.norm(j["dir"])
         t = compose(t, screw(np.array(j["point"], float), w, a))
         out.append(t)

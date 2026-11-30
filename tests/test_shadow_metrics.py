@@ -61,7 +61,7 @@ def test_window_delay_is_tapestats_and_rms_per_leg():
     e = real[:len(rows)] - shadow[:len(rows)]
     assert np.allclose(got["q"], np.sqrt(np.mean(e ** 2))) and got["n"] == 6 * len(rows)
     assert got["pose"] is None  # no FK given
-    fk = lambda q: np.concatenate([q[:3] * 1000, q[3:]])  # noqa: E731 — a stand-in FK
+    fk = lambda q: np.concatenate([q[:3] * 1000, q[3:]])  # a stand-in FK
     assert len(mx.window(rows, 0, 2.0, fk)["pose"]) == 6
 
 

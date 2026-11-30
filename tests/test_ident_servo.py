@@ -53,7 +53,7 @@ def one(name):
 @pytest.fixture(scope="module")
 def fits():
     with ProcessPoolExecutor(WORKERS, mp_context=mp.get_context("spawn")) as ex:
-        return dict(zip(CASES, ex.map(one, CASES)))
+        return dict(zip(CASES, ex.map(one, CASES), strict=True))
 
 
 @pytest.mark.parametrize("name", CASES)

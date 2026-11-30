@@ -39,7 +39,7 @@ def cosine_peak_accel(far: float, dur: float, cycles: float) -> float:
 
 def sampled_peak_accel(traj, dt: float) -> tuple[float, int, int]:
     """The largest |Δ²θ|/dt² of a sampled trajectory (N x 6, deg), and where it is: (deg/s², sample index, leg)."""
-    import numpy as np  # noqa: PLC0415 (this module stays importable without numpy until a sampled trajectory is checked)
+    import numpy as np  # this module stays importable without numpy until a sampled trajectory is checked
 
     a = np.abs(np.diff(np.asarray(traj, float), 2, axis=0)) / (dt * dt)
     k, i = np.unravel_index(int(np.argmax(a)), a.shape)

@@ -30,6 +30,8 @@ filter: host/streambudget.py.
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import numpy as np
 
 from balance.servo import RPM
@@ -108,5 +110,5 @@ class Path:
 
 def plan_path(rig: PlanRig, rate: float, points, speed: float = 1.0) -> Plan | Path:
     """Minimum-jerk moves through `points` (the certified waypoints, start first), at rest at each."""
-    plans = [plan_move(rig, rate, a, b, speed) for a, b in zip(points[:-1], points[1:])]
+    plans = [plan_move(rig, rate, a, b, speed) for a, b in pairwise(points)]
     return plans[0] if len(plans) == 1 else Path(plans)

@@ -96,7 +96,7 @@ def pose_from_pixels(px, cam, local, guess, sd_px: float = 0.3, iters: int = 6) 
         raise ValueError(f"pose_from_pixels: {int(ok.sum())} coordinates seen, 6 needed for a pose")
     for _ in range(iters):
         f0 = pixels(x, cam, local).ravel()[ok]
-        J = np.stack([(pixels(x + h * e, cam, local).ravel()[ok] - f0) / h for e, h in zip(np.eye(6), STEP)], 1)
+        J = np.stack([(pixels(x + h * e, cam, local).ravel()[ok] - f0) / h for e, h in zip(np.eye(6), STEP, strict=True)], 1)
         step = np.linalg.lstsq(J, y[ok] - f0, rcond=None)[0]
         x += step
         if np.abs(step / STEP).max() < 1e-2:

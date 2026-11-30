@@ -19,6 +19,8 @@ Steps (each prints what it found; `--rig` the build the machine runs, felix's ~/
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import argparse
 import hashlib
 import json
@@ -121,12 +123,12 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
     def f(p):
         c, L = moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
         return np.concatenate([pixels(ik.forward(q + p[10:], guess=g, chord=False), c, L[ids]).ravel()
-                               for (q, ids, _), g in zip(obs, guess)])
+                               for (q, ids, _), g in zip(obs, guess, strict=True)])
 
     J = np.zeros((len(y), 16))
     for _ in range(iters):
         r0 = f(p)
-        J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), STEP)], 1)
+        J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), STEP, strict=True)], 1)
         step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         p = p + step
         if np.abs(step / STEP).max() < 1e-2:
@@ -134,16 +136,16 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
     r = y - f(p)
     rms = float(np.sqrt(np.mean(r ** 2)))
     sizes = np.cumsum([0] + [2 * len(ids) for _, ids, _ in obs])
-    per = [float(np.sqrt(np.mean(r[a:b] ** 2))) for a, b in zip(sizes[:-1], sizes[1:])]
+    per = [float(np.sqrt(np.mean(r[a:b] ** 2))) for a, b in pairwise(sizes)]
     return p, np.linalg.inv(J.T @ J) * max(rms, 0.05) ** 2, rms, per
 
 
 def main(argv: list[str] | None = None) -> None:
     """lens <rec>: the lens into the store. turns <recs…>: the legs' whole turns, report only. selfcal <recs…>: every recording is one
     fit (the camera, the board, the zeros), written as board.selfcal and board.zero_proposal; nothing moves a leg."""
-    from host.calstore import CalStore, Conflict  # noqa: PLC0415 (the store is the host's one writer)
+    from host.calstore import CalStore, Conflict  # the store is the host's one writer
 
-    from . import boardstore as BS  # noqa: PLC0415
+    from . import boardstore as BS
 
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("lens", "turns", "selfcal"))

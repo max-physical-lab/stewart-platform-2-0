@@ -13,7 +13,7 @@ from typing import Callable
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # host.* for the crank map (one definition)
-from host.rigmap import to_target  # noqa: E402
+from host.rigmap import to_target
 from host import machsel
 
 FELIX = json.loads((Path(__file__).resolve().parent.parent / "deploy" / "endpoints.json").read_text())["hosts"]["felix"]["ssh"]  # the one table of hosts (deploy/endpoints.json)
@@ -96,7 +96,7 @@ def track(f: dict) -> Check:
     qt, q = f["host"].get("qTarget"), f["host"].get("q")
     if not (six_finite(qt) and six_finite(q)):
         return Check("tracking error < 4°", False, "no finite qTarget/q in the frame", f"< {TRACK_DEG:g}°")
-    err = max(abs(math.degrees(a - b)) for a, b in zip(qt, q))  # frame angles in rad (the status's unit)
+    err = max(abs(math.degrees(a - b)) for a, b in zip(qt, q, strict=True))  # frame angles in rad (the status's unit)
     return Check("tracking error < 4°", err < TRACK_DEG, f"max |qTarget − q| = {err:.2f}°", f"< {TRACK_DEG:g}°")
 
 
@@ -212,7 +212,7 @@ def hp02_checks(env: Env, st: dict) -> list[Check]:
     keys = sorted(diff)
     nonhost = [k for k in keys if k not in HOST_KEYS]
     q0, q1 = before["q"], env.frame()["host"].get("q")
-    dq = max(abs(a - b) for a, b in zip(q0, q1)) if six_finite(q0) and six_finite(q1) else float("nan")
+    dq = max(abs(a - b) for a, b in zip(q0, q1, strict=True)) if six_finite(q0) and six_finite(q1) else float("nan")
     return [Check("rev +2", rev1 == before["rev"] + 2, f"rev {before['rev']} → {rev1}", f"{before['rev'] + 2}"),
             Check("turns unchanged", "turns" not in diff and after.get("turns") == before["turns"], f"turns changed keys: {[k for k in keys if k == 'turns'] or 'none'}",
                   "unchanged"),

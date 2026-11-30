@@ -10,7 +10,7 @@ import json
 
 
 def _refuse(msg: str) -> None:
-    from .calib import CalibrationError  # noqa: PLC0415 (host.calib imports this module lazily too)
+    from .calib import CalibrationError  # host.calib imports this module lazily too
     raise CalibrationError(msg)
 
 
@@ -35,12 +35,12 @@ def geom_diff(stamp: dict, now: dict, tol_mm: float = 0.1) -> list[str]:
     for key in ("crank_len_mm", "pivot", "lower"):
         if len(stamp.get(key, [])) != len(now[key]):
             out.append(f"{key}: {len(stamp.get(key, []))} legs vs rig {len(now[key])}")
-    for i, (a, b) in enumerate(zip(stamp.get("crank_len_mm", []), now["crank_len_mm"])):
+    for i, (a, b) in enumerate(zip(stamp.get("crank_len_mm", []), now["crank_len_mm"], strict=False)):
         if abs(a - b) > tol_mm:
             out.append(f"leg {i} crank_len {a:g} mm vs rig {b:g} mm")
     for key in ("pivot", "lower"):
-        for i, (a, b) in enumerate(zip(stamp.get(key, []), now[key])):
-            d = max(abs(x - y) for x, y in zip(a, b))
+        for i, (a, b) in enumerate(zip(stamp.get(key, []), now[key], strict=False)):
+            d = max(abs(x - y) for x, y in zip(a, b, strict=True))
             if d > tol_mm:
                 out.append(f"leg {i} {key} off by {d:.3f} mm")
     return out

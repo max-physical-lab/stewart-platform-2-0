@@ -60,7 +60,7 @@ def run(env: Env, st: dict, state_path: Path, continue_stage: str | None, out=sy
                 print(f"  WAITING: when done, run `tools/p110.sh --machine {env.machine} --hub {env.hub} --continue {name}`", file=out)
                 return 3
             checks = CHECKS[name](env, st)
-        except Exception as e:  # noqa: BLE001 (a failed read is the gate's failure, with its rollback)
+        except Exception as e:  # a failed read is the gate's failure, with its rollback
             return fail(name, env, st, state_path, f"error: {type(e).__name__}: {e}", out)
         print("  checks", file=out)
         if not show(checks, out):
@@ -115,7 +115,7 @@ def run_probe(env: Env, name: str, out=sys.stdout) -> int:
     print(f"probe {name} ({env.machine}, hub {env.hub})", file=out)
     try:
         checks = probe_checks(env, name)
-    except Exception as e:  # noqa: BLE001 (a probe that cannot run is a failure, with the reason)
+    except Exception as e:  # a probe that cannot run is a failure, with the reason
         print(f"    [FAIL] {name}: error: {type(e).__name__}: {e}", file=out)
         return 1
     show(checks, out)

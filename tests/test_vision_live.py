@@ -2,6 +2,7 @@
 is what it was before the option existed (the A/B digest vision/simhash.py: docs/hardware/camera.md has base and branch);
 video: feeds the host a recorded clip through the same Runner/Host path, the filters unchanged."""
 
+from itertools import pairwise
 import pytest
 
 from balance.sensor import Frame, Sensor
@@ -46,7 +47,7 @@ def test_a_recorded_video_reaches_the_hosts_modes_as_frames(rig_json, clip):  # 
                 break
         assert len(got) == 12
         assert all(type(f) is Frame and f.px is not None and f.d_px is not None for f in got)
-        assert all(b.t > a.t and b.ready >= b.t for a, b in zip(got, got[1:]))
+        assert all(b.t > a.t and b.ready >= b.t for a, b in pairwise(got))
     finally:
         live.stop()
 

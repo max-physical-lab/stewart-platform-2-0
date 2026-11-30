@@ -18,10 +18,10 @@ GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/nbpieces.py", "twin/
 def collision_stamp(glb) -> str:
     """What a current collision.npz carries: its build's model.glb, the code that
     made it and OCCT's version (the mesher), without importing OCP."""
-    import hashlib  # noqa: PLC0415
-    from importlib.metadata import version  # noqa: PLC0415
+    import hashlib
+    from importlib.metadata import version
 
-    from source.closure import code_fingerprint  # noqa: PLC0415
+    from source.closure import code_fingerprint
     return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{code_fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
 
 
@@ -33,7 +33,7 @@ def content_key(a: dict) -> str:
     meshes, their slack and their certificates (the fast wall stops on those:
     twin/deflection.py collision_arrays), not the winding (no clearance depends
     on it) nor the stamp."""
-    import hashlib  # noqa: PLC0415
+    import hashlib
     h = hashlib.sha256()
     for k in KEYED:
         h.update(k.encode() + str(a[k].dtype).encode() + a[k].tobytes())

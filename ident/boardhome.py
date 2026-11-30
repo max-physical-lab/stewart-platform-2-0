@@ -130,9 +130,9 @@ def main() -> None:
             ap.error("--cal and --intrinsics go together (offline), or neither (the store)")
         cal, intr = BoardCal.from_json(json.loads(a.cal.read_text())), Intrinsics.from_json(json.loads(a.intrinsics.read_text()))
     else:
-        from host.calstore import CalStore  # noqa: PLC0415 (the store is the host's one writer)
+        from host.calstore import CalStore  # the store is the host's one writer
 
-        from . import boardstore as BS  # noqa: PLC0415
+        from . import boardstore as BS
 
         doc = CalStore(a.calib).read()
         sc = doc.get("board", {}).get("selfcal")

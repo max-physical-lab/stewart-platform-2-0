@@ -152,7 +152,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):
         a, b = t0 + k * seg + move + 0.5 * hold, t0 + (k + 1) * seg - 0.1 + w.camera.latency
-        px = [f for t, f in zip(run.frame_t, run.frame_px) if a + w.camera.latency <= t < b and f is not None]
+        px = [f for t, f in zip(run.frame_t, run.frame_px, strict=True) if a + w.camera.latency <= t < b and f is not None]
         out.append((x, mean_seen(px)))  # (N, 2): each corner's mean over the frames that saw it
     return out, local, cam
 

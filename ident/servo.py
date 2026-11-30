@@ -15,6 +15,8 @@ the sim takes (`j0`). Jr, the plate's and legs' load reflected to the motor, is 
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -163,7 +165,7 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     pr.w = np.ones(len(pr.t))
     x, sd2, r = _solve(pr, x, ceil)
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
-    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in zip(cuts[:-1], cuts[1:])])
+    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
     kp, kv, c_acc, c_brk = (float(v) for v in x[:4])
     return Fit(kp, kv, c_acc, c_brk, x[4:4 + n], x[4 + n:],
                {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "c_brk": sd2[1], "td": sd2[2:2 + n], "gamma": sd2[2 + n:]}, rms)
@@ -213,6 +215,6 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
     x = np.r_[kp, kv_eff, c_acc, f0.c_brk, f0.td, f0.gamma]
     x, sd, r = _solve(pr, x, np.arange(4, 4 + 2 * n))
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
-    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in zip(cuts[:-1], cuts[1:])])
+    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
     return Fit(float(kp), float(kv_eff), float(c_acc), f0.c_brk, x[4:4 + n], x[4 + n:],
                {**f0.sd, "td": sd[:n], "gamma": sd[n:]}, rms)

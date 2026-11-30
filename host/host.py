@@ -69,7 +69,7 @@ class Reading:
         booting) has no angle (NaN), its first read no rate."""
         qd = [((q - q0) / (t - t0) if math.isfinite(t0) else 0.0) if math.isfinite(t) and not t <= t0 else qd0
               for t, q, t0, q0, qd0 in zip(st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(),
-                                           self.qd.tolist())]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
+                                           self.qd.tolist(), strict=True)]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
         return Reading(st.t.copy(), st.q.copy(), np.array(qd))
 
 

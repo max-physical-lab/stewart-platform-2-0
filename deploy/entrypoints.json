@@ -3,7 +3,6 @@
   "about": "11 \u00a72.O (00-R25): every `if __name__ == \"__main__\"` module and every listener (tests/test_entrypoints.py). `modules`: the files that open a listener, a serial port or a camera (13 \u00a7A9); `files`: the other entrypoints; `dirs`: the directory defaults (study, no hardware). owner_check: the owner a hardware entrypoint must check (serial, camera, serial+camera) or n/a.",
   "dirs": {
     "balance/": {"role": "study", "hardware": false, "owner_check": "n/a"},
-    "design/motion/": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "mech/": {"role": "study", "hardware": false, "owner_check": "n/a"}
   },
   "modules": {

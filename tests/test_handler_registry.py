@@ -73,7 +73,7 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
-    from host import currents, wiremsg  # noqa: PLC0415
+    from host import currents, wiremsg
     assert (currents.CURRENT_MIN, currents.CURRENT_MAX) == (wiremsg.CURRENT_MIN, wiremsg.CURRENT_MAX) == (100, 3000)
     assert currents.CURRENT_PAGE_DEFAULT == 1000 and currents.CURRENT_DEFAULT == 3000
 

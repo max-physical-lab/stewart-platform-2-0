@@ -104,8 +104,8 @@ class Pool:
         new = np.unique(c[self.level[at] == -2], axis=0)
         k = max(1, -(-len(new) // (self.n * CHUNKS)))
         parts = [new[i:i + k] for i in range(0, len(new), k)]
-        for part, (got, checks) in zip(parts, self.ex.map(_probe, [[tuple(int(v) * self.one for v in q) for q in p] for p in parts])):
-            for q, (v, stop) in zip(part, got):
+        for part, (got, checks) in zip(parts, self.ex.map(_probe, [[tuple(int(v) * self.one for v in q) for q in p] for p in parts]), strict=True):
+            for q, (v, stop) in zip(part, got, strict=True):
                 self.level[tuple(q + self.reach)] = v
                 if stop is not None:
                     self.stop[tuple(int(x) for x in q)] = stop
@@ -127,15 +127,15 @@ class Pool:
                 break
             else:
                 out.append(len(jobs))
-                jobs.append((tuple(lo), [(tuple(int(v) * self.one for v in q), int(x)) for q, x in zip(c[i], lv[i])]))
+                jobs.append((tuple(lo), [(tuple(int(v) * self.one for v in q), int(x)) for q, x in zip(c[i], lv[i], strict=True)]))
         # the cells to refine go out in blocks of neighbours (BLOCK base cells a side): a worker's memo then
         # holds the sub-nodes they share
         order = sorted(range(len(jobs)), key=lambda j: (tuple(v // BLOCK for v in jobs[j][0]), jobs[j][0]))
         k = max(1, -(-len(order) // (self.n * CHUNKS)))
         groups = [order[i:i + k] for i in range(0, len(order), k)]
         refined: list = [None] * len(jobs)
-        for g, (got, checks) in zip(groups, self.ex.map(_refine, [[jobs[j] for j in g] for g in groups])):
-            for j, r in zip(g, got):
+        for g, (got, checks) in zip(groups, self.ex.map(_refine, [[jobs[j] for j in g] for g in groups]), strict=True):
+            for j, r in zip(g, got, strict=True):
                 refined[j] = r
             self.total += checks
         self.log(f"box: {len(cells)} cells, {len(new)} nodes, {len(jobs)} refined, {time.time() - t0:.0f} s")

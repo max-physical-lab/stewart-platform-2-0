@@ -93,7 +93,7 @@ class VisionCal:
             if self._worker is None:
                 self._worker = Worker("host.visionwork:VisionWork", self._rig)
             v = self._worker.call("judge", self.store_path, st).result()
-        except Exception as e:  # noqa: BLE001 (camd down, the judge failed: a row that says so; the thread lives)
+        except Exception as e:  # camd down, the judge failed: a row that says so; the thread lives
             return {**row, "why": f"{type(e).__name__}: {e}"}
         e_deg = [round(float(x), 4) for x in v["e_deg"]]
         return {**row, "ok": True, "e_deg": e_deg, "rms_deg": round(float(np.sqrt(np.mean(np.square(e_deg)))), 4),

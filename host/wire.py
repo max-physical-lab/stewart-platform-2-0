@@ -202,7 +202,7 @@ def _decode(kind: int, p: bytes):
         text, end = _read_text(p, 28 + 83)
         if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
             raise WireError("status fields out of range")
-        from .machine import Status  # noqa: PLC0415 — the host's Status (the simulator's modules load with it): only a decoder of STATUS needs it
+        from .machine import Status  # the host's Status (the simulator's modules load with it): only a decoder of STATUS needs it
 
         st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state],
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))

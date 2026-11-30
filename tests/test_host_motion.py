@@ -91,7 +91,7 @@ def _usage(dyn: Dynamics, plan) -> dict:
         speed = max(speed, np.abs(qd).max() / B.w_max)
         accel = max(accel, np.abs(qdd).max() / B.a_crank)
         need = B.per_torque * np.abs(m["M"] @ qdd + m["h"] + m["g"]) + B.chatter * np.abs(qd)
-        torque = max(torque, max(B.share(a, abs(w)) for a, w in zip(need, qd)))
+        torque = max(torque, max(B.share(a, abs(w)) for a, w in zip(need, qd, strict=True)))
     return {"speed": speed, "torque": torque, "accel": accel}
 
 

@@ -16,7 +16,7 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
     host/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. P1.14c: the one route to rezero is
     calwrites.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
     machine is stopped, and then the fold fails safe and says why."""
-    from host import calwrites  # noqa: PLC0415
+    from host import calwrites
 
     eng.log("fold zero of legs", legs, "zero", eng.zero[legs].round(2).tolist())
     eng.do_stop("whole turn of the zero")

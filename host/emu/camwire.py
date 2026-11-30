@@ -47,7 +47,7 @@ class CamWire:
         self._n = itertools.count()
 
     def _sensor(self, plant, seed: int):
-        from balance.sensor import Sensor  # noqa: PLC0415 — the simulator loads only with a camera
+        from balance.sensor import Sensor  # the simulator loads only with a camera
 
         return Sensor.drawn(plant, self.rng)
 
@@ -81,7 +81,7 @@ class CamWire:
 
     def ball(self, act: str, msg: dict) -> dict | None:
         """The world's hand: host/world.py ball on the inner plant, this wire its runner (a push's end)."""
-        from host import world  # noqa: PLC0415
+        from host import world
 
         return world.ball(self.plant, self, self.rng, act, msg)
 

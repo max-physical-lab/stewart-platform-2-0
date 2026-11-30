@@ -212,7 +212,7 @@ def after(hits, qpos, qvel, B, HB, dt, fb, grav):
 def bound(m, ball_geom: int, radius: float, table: float) -> np.ndarray:
     """(R, z_lo, z_hi, table) m: a box around every geom the ball can touch but the table, at the
     model's pose, grown by REACH and the ball's radius; the table's z (m) with it."""
-    import mujoco  # noqa: PLC0415 — the kernels need none of it
+    import mujoco  # the kernels need none of it
 
     d = mujoco.MjData(m)
     mujoco.mj_kinematics(m, d)

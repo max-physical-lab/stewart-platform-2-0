@@ -126,8 +126,8 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
 
 
 def _store_with_lens(tmp_path, intr):
-    from host.calstore import CalStore  # noqa: PLC0415
-    from ident import boardstore as BS  # noqa: PLC0415
+    from host.calstore import CalStore
+    from ident import boardstore as BS
 
     calib = tmp_path / "calibration.json"
     CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}),
@@ -136,7 +136,7 @@ def _store_with_lens(tmp_path, intr):
 
 
 def test_selfcal_writes_the_zero_proposal_through_the_store(rig_json, tmp_path):
-    from host.calstore import CalStore  # noqa: PLC0415
+    from host.calstore import CalStore
 
     rows, z, intr = _recording(rig_json, 0)
     rec = tmp_path / "plate1"

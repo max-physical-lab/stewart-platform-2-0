@@ -108,7 +108,7 @@ def test_install_renders_bootstraps_and_is_idempotent(tmp_path):
     env = {**shims(tmp_path, launchctl=lc), "HOME": str(tmp_path), "SP2_STATE_DIR": str(tmp_path / "s")}
     if sys.platform != "darwin":
         env = {**shims(tmp_path, launchctl=lc, plutil="exit 0"), "HOME": str(tmp_path), "SP2_STATE_DIR": str(tmp_path / "s")}
-    run = lambda *a: subprocess.run(["sh", str(DEPLOY / "install.sh"), *a], env=env, capture_output=True, text=True, timeout=30)  # noqa: E731
+    run = lambda *a: subprocess.run(["sh", str(DEPLOY / "install.sh"), *a], env=env, capture_output=True, text=True, timeout=30)
     r = run("sim")
     assert r.returncode == 0, r.stderr
     dest = tmp_path / "Library/LaunchAgents/com.stewart2.sim.plist"
@@ -196,7 +196,7 @@ def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: 
 
 
 def log_lines(tmp: Path) -> list[dict]:
-    import json  # noqa: PLC0415
+    import json
     return [json.loads(ln) for ln in (tmp / "state/deploy.log").read_text().splitlines()]
 
 

@@ -58,9 +58,9 @@ class Drive:
     def start_trial(self, page, p, rec, sig: str) -> None:
         """A real trial the page `page` started (host/realmodes.py start, after the session's Balance is installed): its clock from now,
         its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick."""
-        from . import realmodes  # noqa: PLC0415 (realmodes calls this: loaded after it)
-        from .holdtap import HoldTap  # noqa: PLC0415
-        from .trialmeter import Meter, Trial  # noqa: PLC0415
+        from . import realmodes  # realmodes calls this: loaded after it
+        from .holdtap import HoldTap
+        from .trialmeter import Meter, Trial
 
         s = self.session
         req = p.request
@@ -99,14 +99,14 @@ class Drive:
             s.mode = "hold"
         if tr is not None:
             ended = "done" if trial_done else why or "stopped"
-            from . import realmodes  # noqa: PLC0415
+            from . import realmodes
             loop = s.runner.since(mark)
             overrun = loop["overruns"] / max(1, loop["ticks"])
             ev = realmodes.finish(tr, mt, ended, self.trial_sig, self.spec.kind, realmodes.store_path(self.spec.kind), overrun)
             self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
             done = trial_done
             if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
-                from . import calrecord  # noqa: PLC0415
+                from . import calrecord
                 t_release = ht.release_time()  # the proposed release (host/holdtap.py); the trial's start when none is seen
                 ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
         if rec is not None:

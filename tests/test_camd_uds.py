@@ -1,6 +1,7 @@
 """vision/camd_uds.py: the ball head's socket on a fake camera (no camera, no felix): the protocol lines, monotonic stamps, the
 profile going to ball on a subscription and back to board on the last one leaving, and the refusal while recording."""
 
+from itertools import pairwise
 import json
 import os
 import socket
@@ -63,7 +64,7 @@ def test_subscribe_streams_frames_with_monotonic_stamps(sock):
         assert set(msg) >= {"k", "t", "ready", "px", "d_px", "conf", "mode", "drop_q", "drop_drv"}
         assert msg["ready"] >= msg["t"]
         ts.append(msg["t"])
-    assert len(ts) >= 20 and all(b >= a for a, b in zip(ts, ts[1:]))
+    assert len(ts) >= 20 and all(b >= a for a, b in pairwise(ts))
     assert d.profile == "ball"
     rd.close()
     s.close()

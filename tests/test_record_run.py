@@ -25,7 +25,7 @@ N = 3
 def doc():
     rig = json.loads((ASSETS / "rig.json").read_text())
     q = np.arange(N * 36, dtype=float).reshape(N, 6, 6) / 100
-    zeros = lambda w: [[0.0] * w for _ in range(N)]  # noqa: E731
+    zeros = lambda w: [[0.0] * w for _ in range(N)]
     return rig, q, run_doc(rig, name="golf-flick", label="x", t=[0.0, 0.005, 0.01], pose=zeros(6), setpoint=zeros(6), q=q.tolist(),
                            setpoint_joints=q.tolist(), ball_pos=zeros(3), ball_quat=[[1.0, 0, 0, 0]] * N, truth=zeros(2),
                            est=[[None, None]] * N, meta={"frames": [], "metrics": {}})

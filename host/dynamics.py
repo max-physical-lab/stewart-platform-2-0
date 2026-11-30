@@ -93,7 +93,7 @@ class Dynamics:
         self.d = mujoco.MjData(self.m)
         self.ik, self.n = CrankIK(rig), len(rig["legs"])
         m, n = self.m, self.n
-        dof = lambda name: m.jnt_dofadr[m.joint(name).id]  # noqa: E731
+        dof = lambda name: m.jnt_dofadr[m.joint(name).id]
         self.crank = np.array([dof(f"{names[0]}{i}") for i in range(n)])
         passive = range(1, len(names))
         self.passive = np.array([[dof(f"{names[k]}{i}") for k in passive] for i in range(n)])
@@ -130,7 +130,7 @@ class Dynamics:
 
     def budget(self, rate: float):
         """The platform's budget for the one planner (host/plan.py PlanRig): the drives' ceilings at the host's `rate`."""
-        from .plan import budget as _budget  # noqa: PLC0415 (plan.py imports this module)
+        from .plan import budget as _budget  # plan.py imports this module
 
         return _budget(self, rate)
 

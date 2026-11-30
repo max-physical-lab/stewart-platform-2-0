@@ -135,7 +135,7 @@ def build_catalog(all_parts: list[Part]) -> dict:
     g_of = assign(gears, hubs, lambda g, h: line_dist(center(h), gax[id(g)]["foot"],
                                                     gax[id(g)]["dir"]))
     legs = []
-    for k, hub in zip(sorted(arms), hubs):
+    for k, hub in zip(sorted(arms), hubs, strict=True):
         gear = next(g for g in gears if hubs[g_of[id(g)]] is hub)
         d = gax[id(gear)]["dir"]
         d = d if (center(hub) - center(gear)) @ d > 0 else -d

@@ -98,7 +98,7 @@ class Heat:
             G = geometry([([(slot[y], *_rel(R, t, x, y), z) for y, z in partners[x]], R[x], t[x]) for x in xs],
                          [self.surface(y) for y in ys])
             kept = facets([self.C.parts[x]["V"][self.C.parts[x]["F"]] for x in xs], G)
-            for j, (x, f) in enumerate(zip(xs, kept)):
+            for j, (x, f) in enumerate(zip(xs, kept, strict=True)):
                 if len(f):
                     pts = f.reshape(-1, 3)
                     parts.append({"id": self.ins.id_of[self.C.parts[x]["name"]], "pos": _b64(pts),

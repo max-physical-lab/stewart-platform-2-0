@@ -66,7 +66,7 @@ def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, late
     rms, mx = crank_error(run, ratio, td)
     speed = max(float(np.abs(np.diff(q) / np.diff(t)).max()) for t, q in (run.reads(i) for i in range(run.sent.shape[1])))
     t0, err = run.tick_t[0], []
-    for t, px in zip(run.frame_t, run.frame_px):
+    for t, px in zip(run.frame_t, run.frame_px, strict=True):
         s = t - latency - t0
         if px is None or s < LEAD:
             continue

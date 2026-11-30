@@ -21,7 +21,7 @@ def test_solve_many_is_each_solved_from_the_same_state(scene):
     s0 = P.save()
     many = P.solve_many(poses)
     assert np.array_equal(P.save()[0], s0[0]) and np.array_equal(P.save()[1], s0[1])  # left as it was
-    for pose, r in zip(poses, many):
+    for pose, r in zip(poses, many, strict=True):
         P.restore(s0)
         one = P.solve(pose)
         assert one.ok == r.ok and np.array_equal(one.q, r.q)

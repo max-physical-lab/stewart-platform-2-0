@@ -172,7 +172,7 @@ def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion
     halves filled the space a neighbour's yoke passes through)."""
     poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + [c["pose"] for c in motion_space_json["certified"]]
     d = mujoco.MjData(model)
-    for pose, at in zip(poses, place(poses)):
+    for pose, at in zip(poses, place(poses), strict=True):
         assert at["ok"], pose
         _set(model, d, rig_json, at)
         names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM)
@@ -191,7 +191,7 @@ def released(mjcf_path, motion_space_json):
     out["yaw"] = release(mjcf_path, yaw, t_max=3.0)
     runs = [[{"pose": f.poses[-1], "q": f.lows[-1]}] for _, f in out.values()]
     walker = Walker()
-    return {k: (*v, walker.run(r, MEET, enforced(plant.m))[0]) for (k, v), r in zip(out.items(), runs)}
+    return {k: (*v, walker.run(r, MEET, enforced(plant.m))[0]) for (k, v), r in zip(out.items(), runs, strict=True)}
 
 
 def _rests_on_its_stops(plant, f, seen):
@@ -218,7 +218,7 @@ def r1_vertex(joint_limits_json) -> float:
     for at in place([[0, 0, z, 0, 0, 0] for z in zs]):
         assert at["ok"]
         side = []
-        for leg, q in zip(joint_limits_json["table"], at["q"]):
+        for leg, q in zip(joint_limits_json["table"], at["q"], strict=True):
             r1, deg = next(j for j in leg if j["joint"] == "R1"), np.degrees(q[2])
             side += [deg - r1["min"]["q"]] if r1["min"] else []
             side += [r1["max"]["q"] - deg] if r1["max"] else []

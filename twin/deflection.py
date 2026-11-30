@@ -254,7 +254,7 @@ def collision_arrays(parts) -> dict:
         cVs.append(cV)
         cFs.append(cF)
         eps.append(e)
-    span = lambda xs: np.cumsum([0] + [len(x) for x in xs])  # noqa: E731
+    span = lambda xs: np.cumsum([0] + [len(x) for x in xs])
     return {"ids": np.array(ids), "voff": span(Vs), "foff": span(Fs), "V": np.concatenate(Vs),
             "F": np.concatenate(Fs), "S": np.concatenate(Ss), "reversed": np.concatenate(Rs),
             "cvoff": span(cVs), "cfoff": span(cFs), "cV": np.concatenate(cVs), "cF": np.concatenate(cFs),

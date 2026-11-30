@@ -50,14 +50,14 @@ def analyse_camera(ctx: Ctx) -> Outcome:
     if not seen.all():
         return o
     sd = 0.3 / np.sqrt(float(n.mean()))
-    obs = list(zip(poses, px))
+    obs = list(zip(poses, px, strict=True))
     delta, cov, rms = X.solve(cam0, obs, sd_px=sd)
     half = (X.solve(cam0, obs[0::2], sd_px=sd)[0], X.solve(cam0, obs[1::2], sd_px=sd)[0])
     sub = X.plate_error(X.moved(cam0, half[0]), X.moved(cam0, half[1]))["rms"]
     after = X.plate_error(X.moved(cam0, delta), cam0)["rms"]  # what the unfitted (rig) camera would have missed by
     start = still.tick_t[0] + 1.6
     noise = noise_px(still, start, still.tick_t[-1])
-    nf = sum(1 for t, f in zip(still.frame_t, still.frame_px) if start <= t < still.tick_t[-1] and f is not None)
+    nf = sum(1 for t, f in zip(still.frame_t, still.frame_px, strict=True) if start <= t < still.tick_t[-1] and f is not None)
     o.under("residual (px rms)", rms, RMS_PASS, warn_at=RMS_WARN, note="the plate pose from level (0.07 mm ~ 0.3 px) is most of it on the real machine")
     o.under("two pose subsets disagree on the plate plane (mm rms)", sub, SUBSET_MM, note="above: the model (not the data) is missing something: lens distortion / acrylic (§8 #9)")
     o.under("camera noise (px rms)", noise, NOISE_PASS, warn_at=NOISE_WARN, note="above 2 px it is the hardware or the light, not bring-up")

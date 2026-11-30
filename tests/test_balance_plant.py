@@ -28,7 +28,7 @@ FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
 def test_plant_moves_as_the_rigid_model(scenario):
     r = cross_check(scenario)
     for what, part in (("scenario", r), ("approach", r["approach"])):  # about home; the way there from zero
-        for k, (err, amp) in enumerate(zip(part["err_max"], part["amp"])):
+        for k, (err, amp) in enumerate(zip(part["err_max"], part["amp"], strict=True)):
             assert err <= max(0.01 * amp, FLOOR[k]), (scenario, what, k, err, amp)
     assert r["limited"] == 0, f"{scenario}: a joint range was active on {r['limited']} steps"
 

@@ -46,7 +46,7 @@ def twin_suspect(place_yaw_deg: float) -> bool:
 
 
 def params_of(p) -> dict:
-    return {k: float(v) for k, v in zip(PARAMS, p)}
+    return {k: float(v) for k, v in zip(PARAMS, p, strict=True)}
 
 
 def selfcal_sections(p, sd, rms: float, per: list[float], stills: int, recs: list[str], z_rad, z_sd_rad, lens_sha_: str, rig_sha: str,
@@ -54,7 +54,7 @@ def selfcal_sections(p, sd, rms: float, per: list[float], stills: int, recs: lis
     """(board.selfcal, board.zero_proposal): the camera, the board and the zeros, from one fit over every given recording."""
     params = params_of(p[:10])
     twin = twin_suspect(params["place_yaw"])
-    selfcal = {"params": params, "sd": {k: float(v) for k, v in zip(PARAMS, sd[:10])}, "z_rad": [float(x) for x in z_rad],
+    selfcal = {"params": params, "sd": {k: float(v) for k, v in zip(PARAMS, sd[:10], strict=True)}, "z_rad": [float(x) for x in z_rad],
                "z_sd_rad": [float(x) for x in z_sd_rad], "rms_px": float(rms), "per_still_px": [float(x) for x in per], "stills": int(stills),
                "recs": list(recs), "lens_sha": lens_sha_, "rig_sha": rig_sha, "basis": basis, "twin_suspect": twin,
                "noise_px": float(noise_px), "noise_label": "corner noise (per still, px), not ball noise", "at": at}

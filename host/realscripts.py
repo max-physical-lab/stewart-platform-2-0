@@ -115,7 +115,7 @@ def certified(walks, name: str, params: dict, home, rate: float):
     {peak, cap} deg/s, k the slow-down the cap needs (1: none))."""
     try:
         got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate)
-    except Exception as e:  # noqa: BLE001 — (a worker that failed or is not there is a refusal, not a run)
+    except Exception as e:  # a worker that failed or is not there is a refusal, not a run
         raise ValueError(f"{name}: not certified ({type(e).__name__}: {e})") from e
     if (bad := got["bad"]) is not None:
         raise ValueError(f"{name} {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")

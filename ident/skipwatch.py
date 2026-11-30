@@ -72,7 +72,7 @@ class Model:
     @classmethod
     def from_store(cls, doc: dict, rig: dict) -> Model:
         """The machine as the calibration store has it (board.model, and the lens of the same store): not a file's copy of it."""
-        from . import boardstore as BS  # noqa: PLC0415
+        from . import boardstore as BS
 
         m = doc.get("board", {}).get("model")
         if not isinstance(m, dict):
@@ -112,11 +112,11 @@ def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], targe
 
     def f(p):
         k, c, L = with_rods(ik, p[10:]), moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
-        return np.concatenate([pixels(k.forward(q, guess=g, chord=False), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess)])
+        return np.concatenate([pixels(k.forward(q, guess=g, chord=False), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
 
     for _ in range(iters):
         r0 = f(p)
-        J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), step)], 1)
+        J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), step, strict=True)], 1)
         st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         p = p + st
         if np.abs(st / step).max() < 1e-2:
@@ -146,12 +146,12 @@ def main() -> None:
     a = ap.parse_args()
     rig = json.loads(a.rig.read_text())
     if a.step == "baseline":
-        import hashlib  # noqa: PLC0415
-        import time  # noqa: PLC0415
+        import hashlib
+        import time
 
-        from host.calstore import CalStore, Conflict  # noqa: PLC0415 (the store is the host's one writer)
+        from host.calstore import CalStore, Conflict  # the store is the host's one writer
 
-        from . import boardstore as BS  # noqa: PLC0415
+        from . import boardstore as BS
 
         store = CalStore(a.calib)
         doc = store.read()

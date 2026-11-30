@@ -11,7 +11,7 @@ POSES = np.array([[0.0, 0.0, 2.0, 0.0, 0.0, 0.0], [3.0, -2.0, 1.0, 0.5, -0.5, 1.
 
 def test_each_dwell_sits_on_its_pose():
     s = pose_hold(POSES, dwell=1.0, move=0.8)
-    for (a, b), p in zip(windows(len(POSES), 1.0, 0.8), POSES):
+    for (a, b), p in zip(windows(len(POSES), 1.0, 0.8), POSES, strict=True):
         mid = (a + b) / 2
         assert np.allclose(s.trajectory(mid), p, atol=1e-9)
 

@@ -90,8 +90,8 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
     """X76's regression: on the built assets the real machine's filter has a budget where Stream starts (home) and shapes a 10 mm step."""
-    from host.rate import RATE  # noqa: PLC0415
-    from space.scene import ASSETS  # noqa: PLC0415
+    from host.rate import RATE
+    from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())
     home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
@@ -114,10 +114,10 @@ def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(star
     """X76: from where the emu rested (pitch −9.8°) to home z + 5 the filter commanded 12,744 deg/s² (leg 3) and the X68 guard stopped the
     host: the drives' room was the filter's only bound. Its crank acceleration is held to the transmission's cap (Budget.a_crank), as checked
     by the runtime guard itself (host/accel_check.py AccelGuard) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
-    from balance.kin import CrankIK  # noqa: PLC0415
-    from host.accel_check import AccelGuard  # noqa: PLC0415
-    from host.rate import RATE  # noqa: PLC0415
-    from space.scene import ASSETS  # noqa: PLC0415
+    from balance.kin import CrankIK
+    from host.accel_check import AccelGuard
+    from host.rate import RATE
+    from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())
     home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)

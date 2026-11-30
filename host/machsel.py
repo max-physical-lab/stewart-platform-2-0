@@ -29,7 +29,7 @@ USB_MODEM_GLOB = "/dev/cu.usbmodem*"  # the G474's (or the bridge's) USB CDC por
 
 def usb_modems() -> list[str]:
     """The USB modem ports now, sorted (a bench tool picks its port from these; the host's real machine names its port itself)."""
-    import glob  # noqa: PLC0415
+    import glob
 
     return sorted(glob.glob(USB_MODEM_GLOB))
 
@@ -93,7 +93,7 @@ def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
     if spec.serial is None:
         return spec
     if ports is None:
-        from serial.tools import list_ports  # noqa: PLC0415 (the port list is a system call: read where it is needed)
+        from serial.tools import list_ports  # the port list is a system call: read where it is needed
 
         ports = list_ports.comports()
     for p in ports:
@@ -159,7 +159,7 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     emulator = None
     device = spec.device
     if spec.kind == "emu":
-        from .emulator import launch  # noqa: PLC0415 — the emulator's process loads the simulator, not this one
+        from .emulator import launch  # the emulator's process loads the simulator, not this one
 
         emulator = launch(timescale=clock.scale, clock=clock.path, **(emu or {}))
         device = emulator.device

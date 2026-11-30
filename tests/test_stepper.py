@@ -65,7 +65,7 @@ def test_stepper_matches_plant_step_through_every_frame_and_callback(clocked):
     logs, rngs = ([], []), (np.random.default_rng(7), np.random.default_rng(7))
     tripped = False  # some drive's stall protection ran (the 24 V drives follow closer: a 0.1 rad window)
     while ref.s < 4000:
-        for p, log, g in zip((ref, fast), logs, rngs):
+        for p, log, g in zip((ref, fast), logs, rngs, strict=True):
             if g.random() < 0.5:
                 p.f5(g.normal(0, 0.5, 6), 3000, int(g.choice([0, 100])))
             dv, kind, t = p.drives[int(g.integers(6))], int(g.integers(7)), p.t

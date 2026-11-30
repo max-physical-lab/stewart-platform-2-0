@@ -121,7 +121,7 @@ class Oracle:
         (text or None, the least clearance seen, samples)."""
         X, tags = ball(P.last(), P.center, self.err, n)
         worst = math.inf
-        for k, (r, tag, x) in enumerate(zip(P.solve_many(X), tags, X)):
+        for k, (r, tag, x) in enumerate(zip(P.solve_many(X), tags, X, strict=True)):
             if not r.ok:
                 return f"{tag} {np.round(x - P.last(), 4).tolist()}: leaves the IK (legs {np.flatnonzero(~r.legs_ok).tolist()})", worst, k + 1
             rep = self.C.check(self.C.placement.pose_state(r), CLEAR, self.limits)

@@ -49,7 +49,7 @@ MAX_K = 4.0  # the fastest timescale a simulated machine takes (sim.timescale: t
 
 def shared_clock() -> str:
     """A new file for a shared Clock (a session's own: two sessions in one process never share one; the session removes it)."""
-    import tempfile  # noqa: PLC0415
+    import tempfile
 
     fd, path = tempfile.mkstemp(prefix="sp2-clock-")
     os.close(fd)
@@ -62,7 +62,7 @@ class Clock:
     the others read. A scale change rebases link0 at the change, so link time never jumps; scale 0 is paused (link time stands still)."""
 
     def __init__(self, scale: float = 1.0, path: str | None = None):
-        import numpy as np  # noqa: PLC0415
+        import numpy as np
 
         if not scale > 0:
             raise ValueError(f"clock scale {scale}: need > 0")
@@ -148,7 +148,7 @@ class Transport(Protocol):
 def open_serial(device: str, baud: int = 115200, *, timeout: float = 0, write_timeout: float | None = None):
     """The one pyserial opener (19 §13-D): every port the host or a bench tool opens goes through here, exclusive: a second
     process (or a terminal program) on the same port would stream against ours. Raises pyserial's errors as they are."""
-    import serial  # noqa: PLC0415 — pyserial: only the real link needs it
+    import serial  # pyserial: only the real link needs it
 
     return serial.Serial(device, baud, timeout=timeout, write_timeout=write_timeout, exclusive=True)
 
@@ -158,7 +158,7 @@ class SerialTransport:
     keeps macOS from asking the driver for a custom rate (IOSSIOSPEED), which a pty (the emulator) refuses."""
 
     def __init__(self, device: str, baud: int = 115200, write_timeout: float = WRITE_TIMEOUT):
-        import serial  # noqa: PLC0415 — pyserial: only the real link needs it
+        import serial  # pyserial: only the real link needs it
 
         self._serial = serial
         try:

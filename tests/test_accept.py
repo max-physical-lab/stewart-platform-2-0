@@ -94,7 +94,7 @@ def test_the_step_time_is_first_command_to_first_half_degree_step():
     t = [0.0, 0.01, 0.02, 0.03, 0.04, 0.05]
     cmd = [[16.0] * 6, [16.0] * 6, [16.5] * 6, [17.0] * 6, [17.0] * 6, [17.0] * 6]  # command moves at the third tick (t=0.02)
     read = [[16.0] * 6, [16.0] * 6, [16.0] * 6, [16.0] * 6, [16.6] * 6, [17.0] * 6]  # readback steps 0.5° at t=0.04
-    ticks = [{"t": a, "theta_cmd": c, "theta_read": r} for a, c, r in zip(t, cmd, read)]
+    ticks = [{"t": a, "theta_cmd": c, "theta_read": r} for a, c, r in zip(t, cmd, read, strict=True)]
     assert pin.step_ms(ticks) == pytest.approx(20.0)  # from the command's start (t=0.02) to the readback's step (t=0.04)
 
 
@@ -214,7 +214,7 @@ def test_a_motion_the_hub_refuses_is_recorded_as_refused():
 
     class Refusing(FakeHub):
         def command(self, msg, until=None, timeout=5.0):
-            raise Refused("move", "leaves the space")
+            raise Refused("leaves the space")
 
     r = accept.run_motion(Refusing(step_deg=[0.0] * 6), {"id": "t", "waypoints": [[0] * 6]}, {"vmax": 60}, None)
     assert r == {"id": "t", "refused": "leaves the space"}

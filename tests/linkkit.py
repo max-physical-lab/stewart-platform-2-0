@@ -41,7 +41,7 @@ class Sender:
         while not self.stop.is_set():
             try:
                 self.m.send(self.q, self.m.clock.now())
-            except Exception as e:  # noqa: BLE001 — recorded for the test
+            except Exception as e:  # recorded for the test
                 self.errors.append(e)
             nxt += self.period
             time.sleep(max(0.0, nxt - time.monotonic()))

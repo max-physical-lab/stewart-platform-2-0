@@ -225,7 +225,7 @@ def test_built_crank_joints_are_the_cad_ones_moved_e_along_a(rig):
     built = json.loads(BUILT_RIG.read_text())
     e = built["crank_extension"]
     assert built["crank_hub"] == ARM.name and e == pytest.approx(-3.0, abs=1e-3)
-    for cad, now in zip(rig["legs"], built["legs"]):
+    for cad, now in zip(rig["legs"], built["legs"], strict=True):
         a = np.array(cad["joints"][0]["dir"])
         assert now["joints"][0]["point"] == pytest.approx(cad["joints"][0]["point"], abs=1e-9)
         for k in (1, 2):  # along A only: cad/hardware.json's crank_len and crank_rest_deg move them across A

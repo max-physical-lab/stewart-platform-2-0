@@ -112,7 +112,7 @@ def test_two_parts_close_in_over_the_ball_by_at_most_their_bound(tw, near):
     """Safe, and tighter than both whole parts carried in the world; blind to direction, so loose."""
     C, rng = tw["C"], np.random.default_rng(7)
     checked = below = 0
-    for base, rows in zip(BASES, near):
+    for base, rows in zip(BASES, near, strict=True):
         assert len(rows) >= 5, f"{base}: {len(rows)} near pairs"
         P, _, _, D = at_base(tw, base)
         s0 = P.save()
@@ -138,7 +138,7 @@ def test_the_slab_along_the_closest_points_bounds_the_distance_over_the_ball(tw,
     C, rng = tw["C"], np.random.default_rng(11)
     pairs = tight = 0
     ratio = 0.0
-    for base, rows in zip(BASES, near):
+    for base, rows in zip(BASES, near, strict=True):
         P, st, ball, D = at_base(tw, base)
         states, s0 = [C.placement.pose_state(r) for r in ball], P.save()
         for _, i, k, _ in rows:

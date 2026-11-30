@@ -211,7 +211,7 @@ def test_a_dirty_tree_is_shipped_as_a_snapshot_commit_and_the_ref_is_removed(tmp
     r = b.run("-m", "0.5", "2", "true")
     assert r.returncode == 0, r.stderr
     ref = next(a for a in b.stub_args() if a.startswith("ARG:") and len(a) == 44)[4:]  # the 40-hex snapshot sha, not HEAD
-    out = lambda *a: subprocess.run(["git", *a], cwd=b.repo, env=b.env, capture_output=True, text=True).stdout  # noqa: E731
+    out = lambda *a: subprocess.run(["git", *a], cwd=b.repo, env=b.env, capture_output=True, text=True).stdout
     assert ref != out("rev-parse", "HEAD").strip()
     assert out("show", f"{ref}:wip.py") == "x = 1\n"
     assert out("for-each-ref", "refs/sp2") == ""  # deleted with the run

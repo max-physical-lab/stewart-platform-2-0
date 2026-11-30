@@ -34,7 +34,7 @@ def _same(a: Run, b: Run) -> None:
     for k in ("tick_t", "sent", "setpoint", "stamp", "theta", "read_q", "frame_t", "frame_truth_t"):
         assert np.array_equal(getattr(a, k), getattr(b, k), equal_nan=True), k
     assert len(a.frame_px) == len(b.frame_px)
-    for p, q in zip(a.frame_px, b.frame_px):
+    for p, q in zip(a.frame_px, b.frame_px, strict=True):
         assert (p is None and q is None) or np.array_equal(np.asarray(p, float), np.asarray(q, float), equal_nan=True)
     assert a.health.present == b.health.present
     assert np.array_equal(a.health.t, b.health.t) and set(a.health.core) == set(b.health.core)

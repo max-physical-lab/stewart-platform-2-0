@@ -51,7 +51,7 @@ class HoldTap:
         """The hold's file (ValueError: no tick was taken). `t0`: the release (link s): the file's t counts from it."""
         if not self.rows:
             raise ValueError(f"{path.name}: no tick was recorded: nothing to write")
-        t, cmd, pos, vel = (np.array(c) for c in zip(*self.rows))
+        t, cmd, pos, vel = (np.array(c) for c in zip(*self.rows, strict=True))
         path.parent.mkdir(parents=True, exist_ok=True)
         np.savez(path, t=t - t0, cmd=cmd, est_pos=pos, est_vel=vel, trim=np.zeros(6) if trim is None else np.asarray(trim, float))
         return path

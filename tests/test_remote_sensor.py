@@ -1,6 +1,7 @@
 """vision/remote.py: RemoteSensor against a fake camd socket (no camera): frames in order with camd's stamp, a dead camd raises at the
 next update, bright only, the px map, and a clock jump re-anchors (the shared Anchor)."""
 
+from itertools import pairwise
 import json
 import os
 import socket
@@ -63,7 +64,7 @@ def test_frames_in_order_with_camd_stamp():
     got = collect(s, 30)
     assert len(got) == 30
     t = [f.t for f in got]
-    assert all(b >= a for a, b in zip(t, t[1:]))  # exposure order
+    assert all(b >= a for a, b in pairwise(t))  # exposure order
     assert all(f.ready >= f.t for f in got)
     assert all(f.px is not None and f.d_px == 20.0 for f in got)
     assert s.report()["frames"] == 30 and s.stamp == "camd"

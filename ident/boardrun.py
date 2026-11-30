@@ -90,7 +90,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("plan",))
     ap.add_argument("--scale", type=float, default=0.5)
-    from balance.plant import ASSETS  # noqa: PLC0415 (the simulator's assets: main only; the poses and segments are pure, for the hub too)
+    from balance.plant import ASSETS  # the simulator's assets: main only; the poses and segments are pure, for the hub too
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
     a = ap.parse_args()
     ik = CrankIK(json.loads(a.rig.read_text()))
@@ -99,7 +99,7 @@ def main() -> None:
         raise SystemExit(f"theta {th.min():.1f}..{th.max():.1f} outside {TH_OK}: a smaller --scale")
     if a.step == "plan":
         P = design(a.scale)
-        for k, (p, t) in enumerate(zip(P, th)):
+        for k, (p, t) in enumerate(zip(P, th, strict=True)):
             print(f"{k:2d} pose {np.round(p, 1).tolist()}  theta {np.round(t, 2).tolist()}")
         segs = [segment(th[0], th[i:i + PER_RUN]) for i in range(0, len(th), PER_RUN)]
         v = max(np.abs(np.diff(s, axis=0)).max() / BOARD_DT for s in segs)

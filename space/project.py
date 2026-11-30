@@ -59,7 +59,7 @@ def walk(sp, P, start, to, tol):
         raise ValueError(f"walk to {to!r}: want 6 finite numbers")
     frm = P.last()
     d = to - frm
-    at = lambda u: frm + u * d  # noqa: E731
+    at = lambda u: frm + u * d
     moving = np.abs(d) > 1e-12
     if not moving.any():
         return {"pose": frm, "u": 1.0, "stop": None}
@@ -116,7 +116,7 @@ def climb(sp, P, to, tol):
     from .space import FAST
     L, e, to, frm = ladder(sp), sp.err["e"], np.asarray(to, float), P.last()
     d = to - frm
-    at = lambda u: frm + u * d  # noqa: E731
+    at = lambda u: frm + u * d
     moving = np.abs(d) > 1e-12
     if not moving.any():
         return {"pose": frm, "u": 1.0, "stop": None}
@@ -156,7 +156,7 @@ def project_many(sp, platforms, targets) -> dict:
         raise ValueError(f"project_many: {len(platforms)} platforms, targets {targets.shape}: want N×6 for N")
     if not np.isfinite(targets).all() or sp.err is None or len({id(P) for P in platforms}) != len(platforms):
         raise ValueError("project_many: want finite targets, a Space with the error ball, distinct platforms")
-    out = [project(sp, P, to) for P, to in zip(platforms, targets)]
+    out = [project(sp, P, to) for P, to in zip(platforms, targets, strict=True)]
     return {"pose": np.array([r["pose"] for r in out]).reshape(-1, 6), "u": np.array([r["u"] for r in out]),
             "reached": np.array([r["stop"] is None for r in out], bool), "stop": [r["stop"] for r in out]}
 

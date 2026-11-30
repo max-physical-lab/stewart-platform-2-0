@@ -91,9 +91,9 @@ def test_checkouts_with_the_same_sources_share_kernels(tmp_path):
 def test_a_shared_index_is_saved_under_its_lock():
     """numba saves the index, then the data: two processes adding signatures to one shared
     index at once could leave it naming the other's data. The locator and the lock are in place."""
-    from numba.core import caching  # noqa: PLC0415
+    from numba.core import caching
 
-    from source import jitcache  # noqa: PLC0415
+    from source import jitcache
     assert caching.CacheImpl._locator_classes[0] is jitcache.ClosureLocator
     assert caching.IndexDataCacheFile.save is jitcache._locked_save
     assert caching.IndexDataCacheFile._load_index is jitcache._touching_load
@@ -113,7 +113,7 @@ def test_a_kernel_is_keyed_by_the_sources_the_process_runs(tmp_path, mode):
 
 def test_a_just_loaded_kernel_survives_gc(tmp_path, monkeypatch):
     """A load touches its index (APFS moves atime only when older than mtime; numba replaces files)."""
-    from source import jitdir  # noqa: PLC0415
+    from source import jitdir
     cache = tmp_path / "numba"
     _tree(tmp_path / "t", 1)
     _run(tmp_path / "t", cache)
@@ -130,7 +130,7 @@ def test_a_just_loaded_kernel_survives_gc(tmp_path, monkeypatch):
 
 def test_the_toolchain_settings_separate_the_kernels(monkeypatch):
     """A bounds-checked build must not load an unchecked kernel."""
-    from source import jitdir  # noqa: PLC0415
+    from source import jitdir
     plain = jitdir.toolchain()
     monkeypatch.setenv("NUMBA_BOUNDSCHECK", "1")
     assert jitdir.toolchain() != plain

@@ -53,7 +53,7 @@ def gc(days: float = 14) -> int:
     """Drop the key directories and stamps no process used in `days`. Returns how many went."""
     now = time.time()
     cut, young = now - days * 86400, now - 60
-    newest = lambda d: max([d.stat().st_mtime, *(f.stat().st_mtime for f in d.iterdir())])  # noqa: E731
+    newest = lambda d: max([d.stat().st_mtime, *(f.stat().st_mtime for f in d.iterdir())])
     gone = 0
     for s in list(ROOT_DIR.glob("*/stamps/*")):
         if s.stat().st_mtime < cut:

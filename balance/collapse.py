@@ -44,7 +44,7 @@ def put(plant: Plant, at: dict) -> None:
     mujoco.mju_mat2Quat(quat, R.ravel())
     a = m.joint("plate").qposadr[0]
     qpos[a:a + 7] = [*((R @ plant.center + t) * MM), *quat]
-    shafts = [(plant.ratio * (qpos[adr] - q0), 0.0) for adr, q0 in zip(plant.a_adr, plant.q0)]
+    shafts = [(plant.ratio * (qpos[adr] - q0), 0.0) for adr, q0 in zip(plant.a_adr, plant.q0, strict=True)]
     plant.restore(plant.s, qpos, np.zeros(plant.m.nv), shafts)
 
 

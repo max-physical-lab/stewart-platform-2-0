@@ -45,9 +45,9 @@ def combine(items) -> dict:
     m = float(sum(masses))
     if m <= 0:
         raise ValueError("body without mass")
-    com = sum(mi * ci for mi, ci in zip(masses, coms)) / m
+    com = sum(mi * ci for mi, ci in zip(masses, coms, strict=True)) / m
     total = np.zeros((3, 3))
-    for mi, ci, ii in zip(masses, coms, inertias):
+    for mi, ci, ii in zip(masses, coms, inertias, strict=True):
         d = ci - com  # parallel-axis shift to the body's center of mass
         total += ii + mi * ((d @ d) * np.eye(3) - np.outer(d, d))
     ev = np.linalg.eigvalsh(total)

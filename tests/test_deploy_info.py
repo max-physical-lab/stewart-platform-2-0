@@ -52,7 +52,7 @@ class _Status:
 
 
 class _Live:
-    class session:  # noqa: N801 — stands in for a RealLive's session
+    class session:  # stands in for a RealLive's session
         @staticmethod
         def status():
             return _Status()
@@ -76,7 +76,7 @@ def test_real_calibration_fact(monkeypatch, tmp_path):
 @pytest.mark.slow
 def test_api_deploy_emu_reports_power_off():
     """The emulated machine boots cold: /api/deploy says its drives are off (deploy/deploy-felix.sh's real gate reads this)."""
-    from tests.realws import emu_server, run, until  # noqa: PLC0415 — the emulator's harness
+    from tests.realws import emu_server, run, until  # the emulator's harness
 
     async def go():
         async with emu_server() as (c, hub, _live):

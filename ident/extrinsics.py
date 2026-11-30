@@ -88,7 +88,7 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
     d = np.zeros(n)
     for _ in range(iters):
         r0 = f(d)
-        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP[:n])], 1)
+        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP[:n], strict=True)], 1)
         step = np.linalg.lstsq(J, y[ok] - r0, rcond=None)[0]
         d = d + step
         if np.abs(step / STEP[:n]).max() < 1e-2:
@@ -133,7 +133,7 @@ def solve_ext(cam0: ExtCam, pts, px, sd_px: float = 0.4, iters: int = 8) -> tupl
     d = np.zeros(6)
     for _ in range(iters):
         r0 = f(d)
-        J = np.stack([(f(d + k * e) - r0) / k for e, k in zip(np.eye(6), h)], 1)
+        J = np.stack([(f(d + k * e) - r0) / k for e, k in zip(np.eye(6), h, strict=True)], 1)
         step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         d = d + step
         if np.abs(step / h).max() < 1e-2:
@@ -147,7 +147,7 @@ def ray_error(true: ExtCam, est: ExtCam, pts) -> dict:
     pts = np.asarray(pts, float)
     uv = true.project(pts)[0]
     err = []
-    for P, p in zip(pts, uv):
+    for P, p in zip(pts, uv, strict=True):
         d = est.ray(p)
         v = P - est.pos
         err.append(np.linalg.norm(v - (v @ d) * d))

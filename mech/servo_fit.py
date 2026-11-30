@@ -135,7 +135,7 @@ def segments(d: dict) -> list[dict]:
     Targets are relative (0x92 leaves an offset between frame and target)."""
     out, prev = [], None
     sends = [(t, h) for t, h, _ in d["cmds"] if h.lower().startswith("f5")]
-    for (t1, h), nxt in zip(sends, sends[1:] + [(d["t"][-1], None)]):
+    for (t1, h), nxt in zip(sends, sends[1:] + [(d["t"][-1], None)], strict=True):
         v, slew, tgt = f5(h)
         m = (d["t"] >= t1 - 0.003) & (d["t"] < min(nxt[0], t1 + WINDOW))
         tt, pp = d["t"][m], d["p"][m]
@@ -158,7 +158,7 @@ def stream(d: dict, jr: float = 1.0) -> dict:
 def residuals(x, segs, ff=0.0, acc=1.0, streams=()):
     """Steps: residual / max(step, 2°); streams: residual (less its median: 0x92
     leaves an offset) / the sine's amplitude."""
-    p = dict(zip(("td", "kp", "kv"), np.exp(x)), ff=ff, acc=acc, **FIXED)
+    p = dict(zip(("td", "kp", "kv"), np.exp(x), strict=True), ff=ff, acc=acc, **FIXED)
     res = []
     for s in streams:
         t, th, _ = simulate(p, s["cmds"], s["t"][-1] + DT, s["cmds"][0][3], s["jr"])
@@ -189,7 +189,7 @@ def track(p: dict, name: str = "track") -> list[dict]:
     meas, mod = M.m_track(d), M.m_track(sim)
     return [{"freq_hz": a["freq_hz"], "amp_deg": a["amp_deg"], "gain_meas": a["gain"],
              "gain_model": b["gain"], "phase_meas": a["phase_deg"], "phase_model": b["phase_deg"]}
-            for a, b in zip(meas, mod)]
+            for a, b in zip(meas, mod, strict=True)]
 
 
 def main(argv: list[str]) -> None:
@@ -204,12 +204,12 @@ def main(argv: list[str]) -> None:
         stream(M.load(SB.RES / "raw" / f"{n}__{STREAM}.json.gz"), jr) for n in LOAD_FIT]
     x0 = np.log([0.002, 150.0, 800.0])
     sol = least_squares(residuals, x0, args=(fit_segs, 0.0, 1.0, streams), x_scale=1.0, diff_step=1e-3)
-    rms = lambda r: float(np.sqrt(np.mean(r ** 2)))  # noqa: E731  (steps: of the step; streams: of the sine amplitude)
+    rms = lambda r: float(np.sqrt(np.mean(r ** 2)))  # steps: of the step; streams: of the sine amplitude
     # FF and ACC only act with acc > 0 (ṙ = 0 otherwise): the acc = 240 steps decide them
     grid = [(ff, a) for ff in (0.0, 1.0) for a in np.arange(1.0, 2.51, 0.05)]
     val = {g: rms(residuals(sol.x, val_segs, *g)) for g in grid}
     ff, acc = min(val, key=val.__getitem__)
-    p = dict(zip(("td", "kp", "kv"), map(float, np.exp(sol.x))), ff=ff, acc=float(acc), **FIXED)
+    p = dict(zip(("td", "kp", "kv"), map(float, np.exp(sol.x)), strict=True), ff=ff, acc=float(acc), **FIXED)
     s = val_segs[len(val_segs) // 2]  # parity trace: one validation step
     t, th, om = simulate(p, [s["cmd"]], 0.05, 0.0)
     kt = DQ.kt_bench(bench)

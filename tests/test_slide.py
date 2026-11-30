@@ -84,7 +84,7 @@ def test_each_segment_between_corners_is_certified():
     got = _streamed(g, home() + [0, 0, 0, -40, 0, 30])
     assert g.work is not None
     sp = g.work.stream_space
-    for a, b in zip([home().tolist()] + [m[2] for m in got[:-1]], [m[2] for m in got]):
+    for a, b in zip([home().tolist()] + [m[2] for m in got[:-1]], [m[2] for m in got], strict=True):
         sp.reset()
         assert sp.check(a, meshes="fast") is None
         w = sp.segment(b, meshes="fast")

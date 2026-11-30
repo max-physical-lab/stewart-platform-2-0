@@ -63,7 +63,7 @@ def test_the_kernels_flag_reply_is_pythons(fw, reg, v, dk, dep):
     before = [a.copy() for a in _arrays(fw)]
     fw._replied(LEG, tr, v, k, ep, reg)
     python = _seen(fw)
-    for a, b in zip(_arrays(fw), before):
+    for a, b in zip(_arrays(fw), before, strict=True):
         a[...] = b  # in place: the views stay bound
     DF, DI, FB, KF, WR, BI, TF, TI, TN, TX, buf = _arrays(fw)
     fwread.flag(LEG, tr, v, k, ep, reg, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf, FB)

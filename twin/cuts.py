@@ -6,6 +6,8 @@ through. Units: the points' (mm in twin/proxies.py).
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import numpy as np
 
 
@@ -61,7 +63,7 @@ def slabs(pts: np.ndarray, faces: np.ndarray, ax, inner) -> list[np.ndarray]:
     ta, tb, A, B = t[e[:, 0]], t[e[:, 1]], pts[e[:, 0]], pts[e[:, 1]]
     flat, span = tb == ta, np.where(tb > ta, tb - ta, 1.0)
     out = []
-    for k, (lo, hi) in enumerate(zip(cuts[:-1], cuts[1:])):
+    for k, (lo, hi) in enumerate(pairwise(cuts)):
         on_lo, on_hi = k > 0, k < len(inner)  # the plane is an inner cut, not an end
         m = np.where(flat, (ta >= lo if on_lo else ta > lo) & (ta <= hi if on_hi else ta < hi), (ta < hi) & (tb > lo))
         s0 = np.where(flat[m], 0.0, np.clip((lo - ta[m]) / span[m], 0, 1))[:, None]

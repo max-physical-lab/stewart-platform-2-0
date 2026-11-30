@@ -34,7 +34,7 @@ class RunWriter:
 
     def __init__(self, path: str):
         self.path = path
-        self._fh = open(path, "x")  # noqa: SIM115 — closed by the writer thread
+        self._fh = open(path, "x")  # closed by the writer thread
         self.dropped = 0
         self.error = ""  # a write that failed: the rest of the lines are dropped (and counted)
         self._q: queue.Queue = queue.Queue(maxsize=QUEUE)

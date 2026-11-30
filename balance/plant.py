@@ -180,7 +180,7 @@ class Plant(BallWorld, Reads):
 
     def f5(self, targets, speed: float, acc: int) -> None:
         """One F5 frame to every drive now: motor angles (rad, from pose 0), speed (RPM), acc (0–255)."""
-        for dv, x in zip(self.drives, targets):
+        for dv, x in zip(self.drives, targets, strict=True):
             dv.f5(self.t, float(x), speed, acc)
 
     def cranks(self) -> tuple[np.ndarray, np.ndarray]:
@@ -278,7 +278,7 @@ class Plant(BallWorld, Reads):
     def restore(self, s: int, qpos, qvel, shafts, contact=None) -> None:
         """Back to a snapshot (of a plant like this one, its drives disabled)."""
         self.s, self.d.qpos[:], self.d.qvel[:] = s, qpos, qvel
-        for dv, (th, om) in zip(self.drives, shafts):
+        for dv, (th, om) in zip(self.drives, shafts, strict=True):
             dv.theta, dv.omega = th, om
         if contact is not None:
             self.set_contact(contact)

@@ -80,7 +80,7 @@ def follow_stalls(t_read: np.ndarray, q: np.ndarray, t_sent: np.ndarray, sent: n
     move, span = np.radians(FOLLOW_MOVE), np.radians(FOLLOW_SPAN)
     target = sent[np.clip(np.searchsorted(t_sent, t_read, side="right") - 1, 0, None)]
     out, anchor, r0, lo, hi = [], None, 0.0, 0.0, 0.0
-    for t, r, g in zip(t_read, q, target):
+    for t, r, g in zip(t_read, q, target, strict=True):
         if anchor is None or abs(r - r0) > move:
             anchor, r0, lo, hi = t, r, g, g
             continue

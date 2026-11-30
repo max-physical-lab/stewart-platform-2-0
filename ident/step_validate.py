@@ -33,7 +33,7 @@ def record_validate(ctx: Ctx) -> None:
     w, z = ctx.world, ctx.zero
     jobs = [("tap2", "tap2", w, z)] + [("script", n, w, z) for n in SCRIPTS] + [("balance", n, w, z) for n in BALANCE]
     d = Dossier(ctx.runs)
-    for (kind, name, _, _), res in zip(jobs, ctx.pool.map(vjob, jobs)):
+    for (kind, name, _, _), res in zip(jobs, ctx.pool.map(vjob, jobs), strict=True):
         if kind == "balance":
             d.put_balance(name, res)
         else:
@@ -67,7 +67,7 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     w = replace(world_of(ap), seed=1)
     jobs = [("tap2", "tap2", w, None)] + [("script", n, w, None) for n in SCRIPTS] + [("balance", n, w, None) for n in BALANCE]
     sim = Dossier(ctx.dir / "refit")
-    for (kind, name, _, _), res in zip(jobs, ctx.pool.map(refit_run, jobs)):
+    for (kind, name, _, _), res in zip(jobs, ctx.pool.map(refit_run, jobs), strict=True):
         if kind == "balance":
             sim.put_balance(name, res)
         else:

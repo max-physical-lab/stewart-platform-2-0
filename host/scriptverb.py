@@ -72,11 +72,11 @@ def _sim_run(live, page, msg: dict) -> None:
 
 def _sim_start(live, name: str, points) -> None:
     """A Script run on the sim, its way home certified (`points`): home, then the trajectory."""
-    from .plan import plan_path  # noqa: PLC0415 (host/plan.py loads the simulator's dynamics: the sim's planner only)
+    from .plan import plan_path  # host/plan.py loads the simulator's dynamics: the sim's planner only
     h = live.host
     home = plan_path(live.motion.planner, live.rate, [h.setpoint, *points[1:]], 0.5)
     live.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
     run = h.mode = ScriptRun(name, home, live.runner.next)
     if run.script.push:
-        from . import world  # noqa: PLC0415 (the sim's world: the real path never loads it, host/commands.py's rule)
+        from . import world  # the sim's world: the real path never loads it, host/commands.py's rule
         world.script_push(live.runner, run, lambda: live.host.mode is run)

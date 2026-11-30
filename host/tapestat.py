@@ -141,7 +141,7 @@ def table(runs: list[tuple[str, str, dict]]) -> list[str]:
         cells = [_cell(v[0], 6, 0), _cell(v[1], 10, 2), _cell(v[2], 8, 2), _cell(v[3], 9, 3), _cell(v[4], 9, 3), _cell(v[5], 8, 3)]
         out.append(f"{nm:34s}{machine:>12s}{''.join(cells)}")
         if k and first is not None:
-            d = [None if a is None or b is None else a - b for a, b in zip(v, first)]
+            d = [None if a is None or b is None else a - b for a, b in zip(v, first, strict=True)]
             dc = [_cell(d[0], 6, 0, "+"), _cell(d[1], 10, 2, "+"), _cell(d[2], 8, 2, "+"), _cell(d[3], 9, 3, "+"), _cell(d[4], 9, 3, "+"), _cell(d[5], 8, 3, "+")]
             out.append(f"{'  vs ' + runs[0][0][:28]:34s}{'':>12s}{''.join(dc)}")
     return out
@@ -179,7 +179,7 @@ def append_ledger(path: str, rows: list[dict]) -> list[dict]:
 def window_stat(w: dict) -> dict:
     """A shadow window (host/shadow/metrics.py, radians) as a stat line in degrees: its delay, rms, max, bias (host/analysis/gap.py's
     table reads it as the machine "shadow" rows)."""
-    rad = lambda x: None if x is None else x * DEG  # noqa: E731
+    rad = lambda x: None if x is None else x * DEG
     return {"slow": w.get("delay_ms") is None, "peak": None, "delay_ms": w.get("delay_ms"), "delay_leg_ms": None,
             "rms": rad(w.get("rms")), "max": rad(w.get("max")), "bias": rad(w.get("bias"))}
 

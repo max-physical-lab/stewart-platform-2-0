@@ -73,7 +73,7 @@ def test_pixel_and_diameter_errors_are_a_fraction_of_the_filters_assumed_noise(c
 def test_tracking_from_a_prior_agrees_with_acquiring(cam):
     a = detect_all(cam, synth.Imaging(), cases=CASES[:4])
     t = detect_all(cam, synth.Imaging(), cases=CASES[:4], track=True)
-    for (ra, _, _), (rt, _, _) in zip(a, t):
+    for (ra, _, _), (rt, _, _) in zip(a, t, strict=True):
         assert rt is not None and rt.mode == "track" and ra.mode == "acquire"
         assert np.hypot(*(ra.px - rt.px)) < 0.3 and abs(ra.d_px - rt.d_px) < 0.5
 

@@ -71,7 +71,7 @@ def polygons(p: np.ndarray, tris, sag: float = 0.0) -> list[list]:
         cover[k] = set(t)
     owner = {}
     for k, loop in polys.items():
-        for i, j in zip(loop, loop[1:] + loop[:1]):
+        for i, j in zip(loop, loop[1:] + loop[:1], strict=True):
             owner[(i, j)] = k
     edges = {(min(i, j), max(i, j)) for i, j in owner}
     border = {v for i, j in owner if (j, i) not in owner for v in (i, j)}  # the outline's vertices
@@ -93,7 +93,7 @@ def polygons(p: np.ndarray, tris, sag: float = 0.0) -> list[list]:
                     del owner[(x, y)]
             del polys[kb], cover[kb]
             polys[ka], cover[ka] = loop, covered
-            for x, y in zip(loop, loop[1:] + loop[:1]):
+            for x, y in zip(loop, loop[1:] + loop[:1], strict=True):
                 owner[(x, y)] = ka
             break
     return [_simplify(loop, p) for loop in polys.values()]

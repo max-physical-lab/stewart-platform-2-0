@@ -59,9 +59,9 @@ def stale_assets(lines: list[str]) -> list[str]:
 
 
 def assets() -> dict:
-    from source import provenance  # noqa: PLC0415 — reads the terms' modules
+    from source import provenance  # reads the terms' modules
 
-    from . import robotjson  # noqa: PLC0415
+    from . import robotjson
     try:
         robot_hash = robotjson.robot_hash(json.loads(paths.rig_json().read_text()))
     except (OSError, ValueError):
@@ -71,7 +71,7 @@ def assets() -> dict:
 
 def facts(spec, rig: str | None = None, started: float | None = None) -> dict:
     """Everything that does not change while the server runs."""
-    from source import provenance  # noqa: PLC0415
+    from source import provenance
 
     git = provenance.commit()
     sha, dirty = parse_describe(git)

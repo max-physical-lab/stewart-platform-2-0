@@ -19,7 +19,7 @@ def carried(C, n, R, t, state, tf, margin):
     res, _, (R0, t0) = hit
     if res is None:
         return None
-    move = lambda x: (np.asarray(x).reshape(-1, 3) - t0) @ R0 @ R[i].T + t[i]  # noqa: E731 (then -> now)
+    move = lambda x: (np.asarray(x).reshape(-1, 3) - t0) @ R0 @ R[i].T + t[i]  # then -> now
     out = dict(res)
     if "count" in res:
         out["segs"] = move(res["segs"]).reshape(-1, 6)

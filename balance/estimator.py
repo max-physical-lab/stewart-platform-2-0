@@ -123,7 +123,7 @@ class BallKF:
             z.clear()
         if len(z) == 3 and t > z[2][0] > z[1][0] > z[0][0]:
             w = [np.prod([(t - z[j][0]) / (z[i][0] - z[j][0]) for j in range(3) if j != i]) for i in range(3)]
-            miss = xy - sum(wi * zi[1] for wi, zi in zip(w, z))
+            miss = xy - sum(wi * zi[1] for wi, zi in zip(w, z, strict=True))
             sample = float(np.mean(miss ** 2)) / (1 + sum(wi * wi for wi in w))
             # a misdetection must not read as noise: one sample moves r by at most (NOISE_CLIP − 1)·adapt of itself (and the three
             # parabolas after it, which it is in) — a 100 mm outlier raises the gain's R by ~1.3×, not by ×1000
@@ -167,7 +167,7 @@ class BallKF:
         X[0], PP[0] = x, P
         kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel ** 2, s.bias_walk ** 2, X, PP)
         new = hist[:i + 1] if i is not None else []
-        new.extend(zip(ts, X[:m], PP[:m], aa))
+        new.extend(zip(ts, X[:m], PP[:m], aa, strict=True))
         self.x, self.P, self.hist = X[m], PP[m], deque(new)
 
     def state(self) -> dict:

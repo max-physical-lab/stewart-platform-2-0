@@ -19,7 +19,7 @@ from host import tape, tapestat
 def root_warning(recs: list[tape.Recording]) -> str | None:
     """A warning when a run's command root is not the first run's: the gap is then not like-for-like."""
     roots = [tapestat.identity(r)["cmd_root"] for r in recs]
-    differ = [tapestat.name(r.path) for r, root in zip(recs, roots) if root != roots[0]]
+    differ = [tapestat.name(r.path) for r, root in zip(recs, roots, strict=True) if root != roots[0]]
     if not differ:
         return None
     return (f"WARNING: not the same command as {tapestat.name(recs[0].path)}: {', '.join(differ)} "
@@ -46,7 +46,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     recs = [tape.read(p) for p in a.runs]
     stats = [r.stat or tapestat.stat_of(r) for r in recs]
-    rows = [(tapestat.name(r.path) + ("" if r.stat else "*"), r.header.get("machine") or "?", s) for r, s in zip(recs, stats)]
+    rows = [(tapestat.name(r.path) + ("" if r.stat else "*"), r.header.get("machine") or "?", s) for r, s in zip(recs, stats, strict=True)]
     print("\n".join(tapestat.table(rows)))
     if (warn := root_warning(recs)) is not None:
         print(warn, file=sys.stderr)
@@ -54,7 +54,7 @@ def main(argv=None) -> int:
         print(note, file=sys.stderr)
     if not a.no_ledger:
         path = a.ledger or tapestat.ledger_path()
-        new = tapestat.append_ledger(path, [tapestat.ledger_row(r, s) for r, s in zip(recs, stats)])
+        new = tapestat.append_ledger(path, [tapestat.ledger_row(r, s) for r, s in zip(recs, stats, strict=True)])
         print(f"ledger {path}: {len(new)} new row(s) of {len(recs)}")
     return 0
 

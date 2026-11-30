@@ -19,7 +19,7 @@ from source import provenance
 
 def stale(xml: Path | None = None) -> str | None:
     """None when a Plant on `xml` (default: the built assets' stewart.xml) would load; else the one line the gate prints."""
-    from balance import plant  # noqa: PLC0415 — the runtime's own checks (mujoco loads here, as it would in the tests)
+    from balance import plant  # the runtime's own checks (mujoco loads here, as it would in the tests)
 
     xml = Path(xml) if xml is not None else plant.ASSETS / "stewart.xml"
     if not xml.is_file():

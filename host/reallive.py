@@ -97,7 +97,7 @@ class RealLive(Stops, Drive):
         """The device's port is gone (host/relink.py Unplug): this session becomes an absent one, the old session is closed (its drives told
         close attempts a stop, which cannot reach a device that is gone; the firmware's silence handling holds the drives (R38). The host commands
         nothing while absent. The device is looked for again (a Relink, started now); the pages see `no_device` from the next frame."""
-        from .relink import Relink  # noqa: PLC0415
+        from .relink import Relink
         old = self.session
         self.session = Session.absent(why)
         old.close(stop=True)
@@ -112,7 +112,7 @@ class RealLive(Stops, Drive):
         old, self.session, self.spec = self.session, session, spec
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
-            from .realrig import attach  # noqa: PLC0415
+            from .realrig import attach
             attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
         if not self.absent:  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")

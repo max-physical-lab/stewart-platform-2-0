@@ -84,8 +84,8 @@ def plate_radius_mm(plant) -> float:
 def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float) -> Evidence | None:
     """A finished trial's evidence (host/trialmeter.py judge), kept in the ladder only when it ended done (a stopped or lost trial is no
     evidence). Returns the Evidence (kept or not) or None when there is nothing to judge."""
-    from .ladder import Ladder  # noqa: PLC0415
-    from .trialmeter import judge  # noqa: PLC0415
+    from .ladder import Ladder
+    from .trialmeter import judge
 
     if tr is None or meter is None:
         return None
@@ -103,7 +103,7 @@ def start(live, page, msg: dict) -> None:
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial comes with P5.7)")
-    from . import automodes, modectx, realrecord  # noqa: PLC0415
+    from . import automodes, modectx, realrecord
 
     rec = realrecord.Recording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
         if p.request.record is not None else None  # (a bad or taken name is refused here, before the machine moves)
@@ -129,7 +129,7 @@ def store_path(kind: str) -> Path:
 
 def ladder_status(live) -> dict:
     """ladder.status (08 §P5.5): the evidence this machine has, under the calibration's signature now."""
-    from .ladder import status  # noqa: PLC0415
+    from .ladder import status
 
     snap = modegate.snapshot(live)
     return status(snap.ladder, snap.sig) if snap.ladder is not None else {"sig": snap.sig, "machine": snap.kind, "stages": {}}

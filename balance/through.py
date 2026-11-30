@@ -45,7 +45,7 @@ def samples(m, rig: dict, f) -> list[dict]:
     the meshes judged in the state the proxies are in (the IK's upper gimbal is off the model's by its weld)."""
     adr = np.array([[m.jnt_qposadr[m.joint(f"{j}{i}").id] for j in rig["chain"]] for i in range(len(rig["legs"]))])
     poses, qpos = (f["poses"], f["qpos"]) if isinstance(f, dict) else (f.poses, f.qpos)
-    return [{"pose": p, "joints": np.asarray(q)[adr].tolist()} for p, q in zip(poses, qpos)]
+    return [{"pose": p, "joints": np.asarray(q)[adr].tolist()} for p, q in zip(poses, qpos, strict=True)]
 
 
 def member(name: str, rig: dict) -> Member | None:
@@ -129,7 +129,7 @@ def judge(name, f, run, m, d, body, limited, bad: list, missing: dict) -> float:
     in deeper than SINK_MM, or REST_MM where it rests) and `missing` (no proxy covers a part): a joint past
     its table raises. -> the proxies' deepest give (mm)."""
     give = 0.0
-    for k, (r, qpos, t) in enumerate(zip(run, f["qpos"], f["t"])):
+    for k, (r, qpos, t) in enumerate(zip(run, f["qpos"], f["t"], strict=True)):
         for h in r["hits"]:
             if h["kind"] == "joint" and h["joint"] not in limited:  # the walk ends here
                 raise RuntimeError(f"{name}: {h['joint']}{h['leg']} past its table, {h['qDeg']:.1f}° ({h['a']} × {h['b']})")

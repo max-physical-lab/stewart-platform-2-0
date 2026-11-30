@@ -15,6 +15,8 @@ a web thinner than MIN_WEB between holes or to the rim.
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import argparse
 from pathlib import Path
 
@@ -109,7 +111,7 @@ def _circle(x: float, y: float, r: float) -> str:
         return x + r * np.cos(a) - d * np.sin(a), y + r * np.sin(a) + d * np.cos(a)
 
     ops = [f"{pt(0)[0] * PT:.4f} {pt(0)[1] * PT:.4f} m"]
-    for a0, a1 in zip(th[:-1], th[1:]):
+    for a0, a1 in pairwise(th):
         ops.append(" ".join(f"{v * PT:.4f}" for v in (*pt(a0, k), *pt(a1, -k), *pt(a1))) + " c")
     return "\n".join(ops) + "\nh S"  # closed: kerf offsets need a closed path
 

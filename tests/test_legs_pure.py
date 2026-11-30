@@ -45,7 +45,7 @@ def test_runstat_means_the_legs_and_reports_each():
     ds = [10.0, 11.0, 12.0, 13.0, 14.0, 15.0]
     r = tapestat.stat(*signals(ds))
     assert abs(r["delay_ms"] - 12.5) < 0.2
-    assert all(abs(a - b) < 0.3 for a, b in zip(r["delay_leg_ms"], ds))
+    assert all(abs(a - b) < 0.3 for a, b in zip(r["delay_leg_ms"], ds, strict=True))
 
 
 def test_runstat_output_keys_and_slow_runs():

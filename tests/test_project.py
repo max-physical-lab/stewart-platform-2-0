@@ -116,10 +116,10 @@ def test_project_many_is_project_per_platform(raw):
     targets = home() + rng.normal(0, 1, (4, 6)) * [30, 30, 20, 10, 10, 15]
     starts = [home(), home() + [5, -8, 3, 2, -1, 6], home(), [0.0] * 6]  # each env from its own pose
     many, one = [sp.platform() for _ in targets], [sp.platform() for _ in targets]
-    for P, s in zip(many + one, starts + starts):
+    for P, s in zip(many + one, starts + starts, strict=True):
         assert sp.check(P, s, FAST)["stop"] is None
     got = project_many(sp, many, targets)
-    for n, (P, to) in enumerate(zip(one, targets)):
+    for n, (P, to) in enumerate(zip(one, targets, strict=True)):
         want = project(sp, P, to)
         assert np.array_equal(got["pose"][n], want["pose"]) and got["u"][n] == want["u"]
         assert got["reached"][n] == (want["stop"] is None) and (got["stop"][n] is None) == (want["stop"] is None)
@@ -130,7 +130,7 @@ def test_project_many_is_project_per_platform(raw):
     before = [P.last() for P in many]
     with pytest.raises(ValueError):  # refused before any platform moves
         project_many(sp, many, np.vstack([targets[:3], [np.nan] * 6]))
-    assert all(np.array_equal(P.last(), b) for P, b in zip(many, before))
+    assert all(np.array_equal(P.last(), b) for P, b in zip(many, before, strict=True))
     with pytest.raises(ValueError):
         project_many(sp, [many[0], many[0]], targets[:2])
     empty = project_many(sp, [], [])

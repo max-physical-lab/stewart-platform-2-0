@@ -78,7 +78,7 @@ def test_the_screen_hands_the_meshes_what_the_chain_did():
             got.append((at, more[at]))
             at += 1
         assert got == want
-        assert all(np.array_equal(a, b, equal_nan=True) for a, b in zip(seen, ref))
+        assert all(np.array_equal(a, b, equal_nan=True) for a, b in zip(seen, ref, strict=True))
         handed += len(got)
     assert 0 < handed < 300 * n  # both ways taken
 
@@ -139,7 +139,7 @@ def test_the_trees_early_walk_decides_as_the_full_one():
                 assert (nd < base) == (full < base) and nd <= early  # its pruning is not full's: either may be lower
                 seen = nbtree.witness(*T[:7], T[7][1], T[7][0], R, t, base, rr, leaf[0], leaf[1])
                 assert seen == (early < base)  # the leaf it stopped at witnesses it
-                for la, lb in zip(rng.integers(T[7][1], len(T[1]), 20), rng.integers(0, T[7][1], 20)):
+                for la, lb in zip(rng.integers(T[7][1], len(T[1]), 20), rng.integers(0, T[7][1], 20), strict=True):
                     if nbtree.witness(*T[:7], T[7][1], T[7][0], R, t, base, rr, la, lb):  # any witness is a true one
                         assert full < base
                         witnessed += 1

@@ -69,7 +69,7 @@ def _root3(a: float, b: float, c: float, k: float, p: float) -> float:
     """Largest x ≥ 0 with (a·x² + b·x + c)·k·x ≤ p (all ≥ 0; the left side rises with x)."""
     if not k > 0 or a + b + c == 0:
         return np.inf
-    f = lambda x: (a * x * x + b * x + c) * k * x - p  # noqa: E731
+    f = lambda x: (a * x * x + b * x + c) * k * x - p
     lo, hi = 0.0, 1.0
     while f(hi) < 0:
         hi *= 2

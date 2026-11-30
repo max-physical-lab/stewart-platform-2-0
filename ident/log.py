@@ -171,7 +171,7 @@ class Recorder:
 
         def frame_(f):
             if getattr(f, "ids", None) is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (ident/marker.py)
-                from .marker import pad  # noqa: PLC0415 — (ident/marker loads the camera model: the real hub's frames come in unpadded)
+                from .marker import pad  # ident/marker loads the camera model: the real hub's frames come in unpadded
                 px = None if f.marks is None else pad(f.ids, f.marks)
             else:
                 px = getattr(f, "marks", None) if getattr(f, "marks", None) is not None else (None if f.px is None else np.asarray(f.px)[None])
@@ -182,7 +182,7 @@ class Recorder:
         return self
 
     def run(self, **meta) -> Run:
-        t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick))
+        t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick, strict=True))
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
         return Run(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames],
                    health, frame_truth_t=np.array([f[2] for f in self.frames]), meta=meta)

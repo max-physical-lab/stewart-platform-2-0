@@ -157,7 +157,7 @@ def _fit(a_of_x, taken=0.0, **kw):
 def test_fit_sees_the_quadratic_not_the_offset_of_y(off, c1):
     held = _fit(lambda x: 900.0, off=off, c1=c1)
     assert held[3] == 1.0 and abs(held[0] - 900) < 15, held
-    push = lambda x: 800.0 * (0.1 <= x < 0.9)  # noqa: E731 — a push of 0.8 s that began 0.1 s into the window
+    push = lambda x: 800.0 * (0.1 <= x < 0.9)  # a push of 0.8 s that began 0.1 s into the window
     start = _fit(push, off=off, c1=c1)
     assert start[2] <= LOAD_CHI * SIGMA ** 2 + 0.3 ** 2 and start[3] == 0.0, start  # the residual passes it: the hinge finds it
     assert _fit(push, taken=1.0, off=off, c1=c1)[3] == 1.0  # taken, a load stays while the residual and newest frames hold

@@ -75,7 +75,7 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
     rng = np.random.default_rng(0)
     home = rng.uniform(-20, 20, (10, 6))
     blocks = rng.uniform(15, 25, 6)  # where the plate comes to rest, whatever pose it fell from
-    drop = lambda spread: blocks + rng.uniform(-spread, spread, (10, 6)) / 2  # noqa: E731
+    drop = lambda spread: blocks + rng.uniform(-spread, spread, (10, 6)) / 2
     for land, want in ((drop(0.4), True), (drop(8.0), False), (home + 0.3, False)):  # tight blocks; loose blocks; it never fell
         c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": land.tolist(), "creep_deg_per_h": None}))
         assert analyse_h5(c).ok == want

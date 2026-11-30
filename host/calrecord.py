@@ -87,7 +87,7 @@ def _session(live):
 
 
 def _write(name: str, doc: dict) -> Path:
-    import json  # noqa: PLC0415
+    import json
 
     d = runs_dir()
     d.mkdir(parents=True, exist_ok=True)
@@ -99,7 +99,7 @@ def _write(name: str, doc: dict) -> Path:
 def can(live, page, msg: dict) -> dict:
     """The CAN poll (ident/step_can.py poll_can, the hub's machine): six reads over half a second. TEC and REC are not read off the G474
     yet (None: analyse_can says so, a warning)."""
-    from ident.step_can import poll_can  # noqa: PLC0415 — the analyser's own poll: the same evidence
+    from ident.step_can import poll_can  # the analyser's own poll: the same evidence
 
     s = _session(live)
     doc = poll_can(s.machine, s.clock.sleep, tec=None, rec=None, addresses=list(CAN_ADDRESSES), firmware=None)
@@ -133,7 +133,7 @@ def _rest(s, timeout: float = 20.0) -> None:
 def h5(live, page, msg: dict) -> dict:
     """One repeat of the H5 back-drive test (ident/step_can.py RECIPE_H5): plate at home, drives on, read home, release, read the landing once
     it rests. Each call is one repeat and appends to runs/h5.json; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
     s = _session(live)
     if s.status().state not in ("on", "off"):
@@ -155,7 +155,7 @@ def h5(live, page, msg: dict) -> dict:
     p = runs_dir() / "h5.json"
     doc = {"home_deg": [], "landing_deg": [], "creep_deg_per_h": None}
     if p.exists():
-        import json  # noqa: PLC0415
+        import json
 
         doc |= json.loads(p.read_text())
     doc["home_deg"].append(home.tolist())
@@ -167,8 +167,8 @@ def h5(live, page, msg: dict) -> dict:
 def servo(live, page, msg: dict) -> dict:
     """The excite stream of ident/servo.py (scale `scale`, the whole T_END) through the script path, recorded as the tape `servo_dry_<s>`
     (scale < 1) or `servo` (scale 1). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
-    from host import realcmd  # noqa: PLC0415 — the script path (the same as a page's `script` with `record`)
-    from ident import servo as _servo  # noqa: PLC0415
+    from host import realcmd  # the script path (the same as a page's `script` with `record`)
+    from ident import servo as _servo
 
     scale = float(msg.get("scale", 1.0))
     name = "servo" if scale == 1.0 else f"servo_dry_{scale:g}"
@@ -179,14 +179,14 @@ def servo(live, page, msg: dict) -> dict:
 
 
 def _tape(name: str) -> Path:
-    from host import realrecord  # noqa: PLC0415
+    from host import realrecord
 
     return realrecord.tape_path(name)
 
 
 def collect(name: str, dest: Path) -> Path:
     """A finished recording's tape as the Run file (ident/log.py Run.save) the analyser loads. ValueError: not recorded (or not finished)."""
-    from ident.log import Run  # noqa: PLC0415
+    from ident.log import Run
 
     t = _tape(name)
     if not t.exists():
@@ -200,8 +200,8 @@ def level(live, page, msg: dict) -> dict:
     """One level hold (ident/step_level.py RECIPE): a balance trial of START + WINDOW + 0.2 s with its record `hold_<tag>_<k>`
     (tag: level | final). The ball is put at the centre and released by hand when the trial starts; the hold's file is written when it
     ends (host/realdrive.py hold -> host/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
-    from host import realmodes  # noqa: PLC0415
-    from ident.level import START, WINDOW  # noqa: PLC0415 — numpy only (ident/calibrate.py's HOLD_S is START + WINDOW)
+    from host import realmodes
+    from ident.level import START, WINDOW  # numpy only (ident/calibrate.py's HOLD_S is START + WINDOW)
 
     k = int(msg.get("k", 0))
     if k != 0:
@@ -227,10 +227,10 @@ def camera(live, page, msg: dict) -> dict:
     """The camera stage (13 A10): part "holds" (default), the plate taken through the camera poses (ident/calibrate CAM_POSES, each a
     measured dwell) as a pose-hold recording `camera_holds`; part "still", the plate held at home for STILL_DWELL s as `camera_still`.
     With `collect`, the finished tape is written as the analyser's file (ident/step_camera.py)."""
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
-    from host import calmarks  # noqa: PLC0415
-    from ident.calibrate import CAM_POSES, HOME  # noqa: PLC0415 — the camera poses (the same the sim's stage takes)
+    from host import calmarks
+    from ident.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)
 
     part = msg.get("part", "holds")
     if part not in ("holds", "still"):
@@ -244,7 +244,7 @@ def camera(live, page, msg: dict) -> dict:
     _need_camera(live)
     offsets = (np.asarray(CAM_POSES, float) - HOME).tolist() if part == "holds" else [[0.0] * 6]
     dwell = CAM_DWELL if part == "holds" else STILL_DWELL
-    from host import realcmd  # noqa: PLC0415 — the script path (the same as a page's `script` with `record`)
+    from host import realcmd  # the script path (the same as a page's `script` with `record`)
 
     realcmd.record(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": dwell, "move": CAM_MOVE, "record": name})
     return {"record": name, "tape": str(_tape(name))}
@@ -253,7 +253,7 @@ def camera(live, page, msg: dict) -> dict:
 def latency(live, page, msg: dict) -> dict:
     """One latency excite (the servo stream's first seconds, ident/latency.py's `excite`) recorded as `latency` (k 1) or `latency_<k>`;
     with `collect`, its tape is written as the analyser's Run file."""
-    from host import realcmd  # noqa: PLC0415
+    from host import realcmd
 
     k = int(msg.get("k", 1))
     if k not in (1, 2, 3):
@@ -270,13 +270,13 @@ def latency(live, page, msg: dict) -> dict:
 def legmap(live, page, msg: dict) -> dict:
     """The platform rig's leg mapping (ident/legmap_pose.py): the plate at home, then the pinned probe pose, each dwelt on and seen by the
     camera, as the pose-hold recording `legmap_probe`. With `collect`, its tape is written as legmap_probe.npz (ident/step_homing.py)."""
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
-    from balance.kin import CrankIK  # noqa: PLC0415 (numpy and the IK: the real hub's process loads no simulator)
-    from host import calmarks, realcmd  # noqa: PLC0415
-    from host.realtwin import rig_of  # noqa: PLC0415 — the served rig (the real hub's own read of rig.json)
-    from ident import legmap_pose  # noqa: PLC0415
-    from ident.calibrate import HOME  # noqa: PLC0415
+    from balance.kin import CrankIK  # numpy and the IK: the real hub's process loads no simulator
+    from host import calmarks, realcmd
+    from host.realtwin import rig_of  # the served rig (the real hub's own read of rig.json)
+    from ident import legmap_pose
+    from ident.calibrate import HOME
 
     name = "legmap_probe"
     if msg.get("collect") is True:

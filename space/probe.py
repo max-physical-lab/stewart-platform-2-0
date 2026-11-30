@@ -281,7 +281,7 @@ class Probe:
         distance, the slab along its closest points, the triangle trees."""
         C = self.C
         i, k, kind = C.pairs[n][:3]
-        out = lambda typ, need=None: {"type": typ, "kind": kind, "a": C.names[i], "b": C.names[k],  # noqa: E731
+        out = lambda typ, need=None: {"type": typ, "kind": kind, "a": C.names[i], "b": C.names[k],
                                       **({"need": need} if need is not None else {})}
         known = None if np.isnan(self.seen_ax[n][0]) else self.seen_ax[n].copy()
         d, axis = self.nearest(n, R, tf, base + more + REACH)

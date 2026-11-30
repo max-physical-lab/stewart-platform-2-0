@@ -23,7 +23,7 @@ SERVO = ("target", "v", "slew", "r", "rd")
 
 def _same(a, b) -> bool:
     if isinstance(a, tuple):
-        return all(_same(x, y) for x, y in zip(a, b))
+        return all(_same(x, y) for x, y in zip(a, b, strict=True))
     if isinstance(a, float) and isinstance(b, float):
         return (math.isnan(a) and math.isnan(b)) or (a == b and math.copysign(1, a) == math.copysign(1, b))
     return a == b
@@ -80,12 +80,12 @@ def _run(clocks, seed, steps, rate):
                 _frame(rng, dvs[i], t, log, i)
         a_r = [dv.step(t, *shafts[i]) for i, dv in enumerate(ref)]
         a_b = bank.step(t, shafts[:, 0].copy(), shafts[:, 1].copy()).copy()
-        assert all(_same(float(x), float(y)) for x, y in zip(a_r, a_b)), (s, a_r, a_b)
+        assert all(_same(float(x), float(y)) for x, y in zip(a_r, a_b, strict=True)), (s, a_r, a_b)
         for i in range(n):
             sr, sb = _state(ref[i]), _state(bank[i])
             bad = [k for k in sr if not _same(sr[k], sb[k])]
             assert not bad, (s, i, {k: (sr[k], sb[k]) for k in bad})
-        assert len(log_r) == len(log_b) and all(_same(x, y) for x, y in zip(log_r, log_b)), s
+        assert len(log_r) == len(log_b) and all(_same(x, y) for x, y in zip(log_r, log_b, strict=True)), s
         for i in range(n):
             seen |= {k for k in ("tripped", "braking", "stopped", "refused", "dropped") if getattr(ref[i], k)}
             seen |= {"deaf"} if ref[i].deaf[0] <= t < ref[i].deaf[1] else set()

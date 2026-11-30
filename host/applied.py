@@ -57,7 +57,7 @@ class Applied:
     def load(cls, path, log=None) -> Applied:
         """From the calibration store's file (a missing file: nothing is applied, every value is a placeholder); `log` (an EventLog)
         gets what is applied, once."""
-        from ident.calfile import CalFile  # noqa: PLC0415 (the bring-up's file reader: ident is not the server's import)
+        from ident.calfile import CalFile  # the bring-up's file reader: ident is not the server's import
         if isinstance(path, CalFile):
             f = path
         else:
@@ -72,10 +72,10 @@ class Applied:
 
     @classmethod
     def _from(cls, f) -> Applied:
-        from ident.calfile import STEPS  # noqa: PLC0415
+        from ident.calfile import STEPS
         d = f.data
         ok = {s for s in STEPS if f.status(s) == "done"}  # (the store's other steps, e.g. baseline, are not bring-up steps)
-        pick = lambda step, key: d.get(key) if step in ok else None  # noqa: E731
+        pick = lambda step, key: d.get(key) if step in ok else None
         sv = pick("servo", "servo")
         cam, lat = pick("camera", "camera"), pick("latency", "latency")
         z = d.get("zero") if "level-final" in ok else None
@@ -98,22 +98,22 @@ class Applied:
     def camera(self, cam):
         """The camera the host reads frames with. The board's model (lens, then the pose the board's fit found, as skipwatch.Model
         builds it) when it is applied; else the camera step's delta; else the rig's own."""
-        from ident.boardfit import lens  # noqa: PLC0415 (balance.camera: mujoco)
-        from ident.extrinsics import moved  # noqa: PLC0415
+        from ident.boardfit import lens  # balance.camera: mujoco
+        from ident.extrinsics import moved
         intr = self._board_lens()
         if self.model is not None and intr is not None:
-            from vision.target import Target  # noqa: PLC0415
+            from vision.target import Target
             return moved(lens(cam, Target(), intr.through_cover), [*self.model["cam"], 0.0])
         return cam if self.cam_delta is None else moved(cam, self.cam_delta)
 
     def _board_lens(self):
         """The lens the board's model was fitted through (None unless both the model and its lens are applied)."""
-        from vision.intrinsics import Intrinsics  # noqa: PLC0415
+        from vision.intrinsics import Intrinsics
         return None if self.model is None or self.lens is None else Intrinsics.from_json(self.lens)
 
     def pixel_map(self, cam):
         """raw pixels -> the model's ideal pixels for the rig's `cam` (identity unless the board's lens is applied)."""
-        from vision.intrinsics import to_model  # noqa: PLC0415
+        from vision.intrinsics import to_model
         intr = self._board_lens()
         if intr is None:
             return lambda px: px
@@ -130,7 +130,7 @@ class Applied:
     def kf_noise(self, cam):
         """balance.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),
         or None when the camera step has not measured it (the caller keeps its defaults)."""
-        from balance.estimator import KFSpec  # noqa: PLC0415 (balance: mujoco)
+        from balance.estimator import KFSpec  # balance: mujoco
         if self.noise_px is None:
             return None
         plate = cam.center + np.array([0.0, 0.0, cam.plate_top])

@@ -23,21 +23,21 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
     (host/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/visioncal.py)."""
     live.rig_kind = rig_kind
-    from .visioncal import VisionCal  # noqa: PLC0415 (the vision calibration: both rigs, off until cal.vision.live or a measure)
+    from .visioncal import VisionCal  # the vision calibration: both rigs, off until cal.vision.live or a measure
 
     live.vision = VisionCal(live, rig_of())
     live.companions.append(live.vision)
     if rig_kind != verbs.CRANK:
-        from .realwall import RealWall  # noqa: PLC0415
+        from .realwall import RealWall
 
         live.wall = RealWall(live)
         live.companions.append(live.wall)
         return
-    from host.rigengine import Engine  # noqa: PLC0415 (the platform's processes do not need the crank rig)  # noqa: PLC0415 (the platform's processes do not need the crank rig)
+    from host.rigengine import Engine  # (the platform's processes do not need the crank rig)
 
     live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
     live.companions.append(live.crank)
-    from .skipmonitor import SkipMonitor  # noqa: PLC0415 (06 P3.7: the landings' skip check; off until calrun.skip.watch arms it)
+    from .skipmonitor import SkipMonitor  # 06 P3.7: the landings' skip check; off until calrun.skip.watch arms it
 
     live.skip = SkipMonitor(live, rig_of())
     live.companions.append(live.skip)
@@ -46,11 +46,11 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 def absent(spec: machsel.MachineSpec, scale: float, log_path, emit, lease, why: str):
     """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
-    from balance.params import drive  # noqa: PLC0415
-    from balance.servo import load  # noqa: PLC0415
+    from balance.params import drive
+    from balance.servo import load
 
-    from .reallive import RealLive  # noqa: PLC0415
-    from .relink import Relink  # noqa: PLC0415
+    from .reallive import RealLive
+    from .relink import Relink
 
     rig = rig_of()
     live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
@@ -62,11 +62,11 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
-    from balance.params import drive  # noqa: PLC0415
-    from . import hostframe  # noqa: PLC0415 (the platform's IK kernels: loaded here, and only by the platform rig's process)
-    from balance.servo import load  # noqa: PLC0415
+    from balance.params import drive
+    from . import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process
+    from balance.servo import load
 
-    from .reallive import RealLive  # noqa: PLC0415 (reallive imports this module: the class is looked up when built)
+    from .reallive import RealLive  # reallive imports this module: the class is looked up when built
 
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
@@ -80,7 +80,7 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/relink.py)
-            from .relink import Unplug  # noqa: PLC0415
+            from .relink import Unplug
             live.companions.append(Unplug(live, scale if spec.kind == "emu" else 1.0, log_path))
         shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only, until P2.8)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame

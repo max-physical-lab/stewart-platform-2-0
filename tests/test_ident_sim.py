@@ -81,7 +81,7 @@ def test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_h
     ik = CrankIK(rig_json)
     seeds = range(10, 14)
     err = []
-    for s, eqs in zip(seeds, pool.map(plan_holds, seeds)):
+    for s, eqs in zip(seeds, pool.map(plan_holds, seeds), strict=True):
         assert all(e is not None for e in eqs), "a ball was not held"
         err.append(np.degrees(zero(s) - C.solve(ik, eqs).zero))
     assert np.sqrt(np.mean(np.square(err))) < 0.12, np.round(err, 3)

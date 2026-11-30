@@ -88,8 +88,8 @@ MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude i
 
 def excite(scale: float, secs: float, taper: float) -> Script:
     """ident/servo.py's excite about home, `scale` of it, `secs` long, faded out over the last `taper` s (ValueError: out of range)."""
-    from ident import servo  # noqa: PLC0415 (lazy: the sim's table loads no ident)
-    from ident.calibrate import HOME  # noqa: PLC0415
+    from ident import servo  # lazy: the sim's table loads no ident
+    from ident.calibrate import HOME
 
     if not 0 < scale <= 1:
         raise ValueError(f"excite scale {scale!r}: want 0 < scale ≤ 1")
@@ -123,7 +123,7 @@ class Entry:
 def _gen(kind: str) -> Callable[..., Script]:
     """A host/scriptgen.py builder, imported at use (it imports this module)."""
     def build(**p) -> Script:
-        from . import scriptgen  # noqa: PLC0415
+        from . import scriptgen
         return getattr(scriptgen, kind)(**p)
     return build
 

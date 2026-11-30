@@ -81,6 +81,6 @@ def test_mjcf_masses_match_the_rigid_model(mjcf_path, rig_json, mech):
     # MuJoCo from exact B-rep volumes; every leg body is a body of the MJCF
     m = mujoco.MjModel.from_xml_path(str(mjcf_path))
     for i, leg in enumerate(mech.legs):
-        for b, body in zip(rig_json["bodies"], leg):
+        for b, body in zip(rig_json["bodies"], leg, strict=True):
             assert m.body(f"{b}{i}").mass[0] == pytest.approx(body.m, rel=5e-3), (b, i)
     assert m.body("plate").mass[0] == pytest.approx(mech.platform.m, rel=5e-3)

@@ -31,7 +31,7 @@ OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
 DUP_RC = 17
 
-from jobreg import _now, duplicates, jobs_table, register  # noqa: E402  (beside this file: tools/ is not a package)
+from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
 
 SPACE = [  # the motion space and what is derived from it (was `npm run space`, one && chain)
     "npm run limits",
@@ -219,7 +219,7 @@ def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float,
     name = st.data["name"]
     if first > 1 and (out / "status.json").exists():  # (a resume keeps what the earlier stages recorded)
         old = json.loads((out / "status.json").read_text())
-        for s, o in zip(st.data["stages"][: first - 1], old["stages"]):
+        for s, o in zip(st.data["stages"][: first - 1], old["stages"], strict=False):
             s.update({k: v for k, v in o.items() if k not in ("n", "cmd", "log")})
     st.save()
     for s in st.data["stages"][first - 1:]:

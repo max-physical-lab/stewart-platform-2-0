@@ -158,7 +158,7 @@ def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, pat
     """Write `keys` of `calib` (validated first) through the store: every other section of the file stays as it is. Conflict if another writer
     changed one of the host keys since `calib` was loaded (calib.rev); a file that is not there yet is created whole. `geom`: the rig's
     geometry (host/calgeom.py geom_of) the numbers are made for; the store stamps it on a host write. -> calib at its new rev."""
-    from .calstore import HOST_KEYS, CalStore  # noqa: PLC0415 (calstore imports this module lazily too)
+    from .calstore import HOST_KEYS, CalStore  # calstore imports this module lazily too
     validate(calib.to_json())
     path = Path(path) if path else default_path()
     mine = calib.to_json()
@@ -173,6 +173,6 @@ def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, pat
 
 def save(calib: Calib, path: str | Path | None = None) -> Path:
     """Write the host's keys of `calib` (for tests and tools; the host's own writers name their keys: write_host)."""
-    from .calstore import HOST_KEYS  # noqa: PLC0415
+    from .calstore import HOST_KEYS
     write_host(calib, (*HOST_KEYS, "meta"), "host:save", "save", path)
     return Path(path) if path else default_path()

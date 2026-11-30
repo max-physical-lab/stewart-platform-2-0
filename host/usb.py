@@ -108,7 +108,7 @@ class Link:
     def bind(self, machine) -> None:
         """Its pipes as the kernel's arrays, for a banked SimMachine whose `send` is its own (a test's
         spy keeps the Python pipes); SP2_KLINK=0: Python pumps them (the reference)."""
-        from .usbring import Rings, bindable  # noqa: PLC0415
+        from .usbring import Rings, bindable
 
         if self.ring is None and self.klink and bindable(self, machine):
             self.ring = Rings(self, machine)

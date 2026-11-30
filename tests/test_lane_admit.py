@@ -52,7 +52,7 @@ def test_where_lists_every_stopped_job(tmp_path):
         (tmp_path / f"job{i}.sh").write_text(f"lockf -k -s -t 1 {lane}/{i}.lock sleep 20.5\n:\n")
     shells = [subprocess.Popen(["sh", str(tmp_path / f"job{i}.sh")], env=e) for i in range(2)]
     try:
-        for s, why in zip(shells, ("available 1.0 GB under the 2 GB floor", "the machine pages")):
+        for s, why in zip(shells, ("available 1.0 GB under the 2 GB floor", "the machine pages"), strict=True):
             (lane / "paused" / str(s.pid)).write_text(f"1 1048576 {why}\n{s.pid} x\n")
         out: list[str] = []
         end = time.monotonic() + 20

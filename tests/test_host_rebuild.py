@@ -30,6 +30,6 @@ def test_a_rebuilt_machine_falls_calibrates_and_plans_anew(rig_json, monkeypatch
         monkeypatch.setattr(host.live, "lag", broken)
         with pytest.raises(RuntimeError, match="fit failed"):
             s._build("golf", False)  # all or nothing: the machine of build b stays whole
-        assert all(a is b for a, b in zip((s.built, s.landed, s.cal, s.motion, s.plant, s.safety), kept))
+        assert all(a is b for a, b in zip((s.built, s.landed, s.cal, s.motion, s.plant, s.safety), kept, strict=True))
     finally:
         s.stop()

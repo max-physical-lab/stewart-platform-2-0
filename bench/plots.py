@@ -63,7 +63,7 @@ def f_step_sizes(docs, out):
         return
     fig, ax = fig_ax()
     sizes = d["meta"]["sizes_deg"]
-    for c, size in zip(viridis(len(sizes)), sizes):
+    for c, size in zip(viridis(len(sizes)), sizes, strict=False):
         tr = step_trace(d, size)
         if tr:
             ax.plot(tr[0], tr[1] / size, color=c, lw=1.5, label=rf"$\Delta\theta$={size:g}$^\circ$")
@@ -75,7 +75,7 @@ def f_step_sizes(docs, out):
 
 def _step_compare(docs, out, name, title, series, size=10.0, xlim=(-5, 200)):
     fig, ax = fig_ax()
-    for (block, test, lbl), c in zip(series, viridis(len(series)) if name.endswith(("kp", "current")) else TAB):
+    for (block, test, lbl), c in zip(series, viridis(len(series)) if name.endswith(("kp", "current")) else TAB, strict=False):
         d = docs.get((block, test))
         tr = step_trace(d, size) if d else None
         if tr:
@@ -114,7 +114,7 @@ def f_overshoot(summary, out):
     fig, ax = fig_ax()
     blocks = [(BASE, "steps_3000_acc0", "vFOC 3 A"), ("vfoc_3000_P220-100-270-320", "steps", "vFOC factory"),
               ("close_2000", "steps", "CLOSE 2 A"), ("open_1500", "steps", "OPEN 1.5 A")]
-    for (b, t, lbl), c in zip(blocks, TAB):
+    for (b, t, lbl), c in zip(blocks, TAB, strict=False):
         r = summary.get(b, {}).get(t)
         if not r or not isinstance(r["result"], list):
             continue
@@ -148,7 +148,7 @@ def f_track(summary, out):
         ("f10_track_delay", "delay_ms", r"Equivalent delay $\tau$ (ms)", "F5 tracking: delay", lambda p: p),
     ]:
         fig, ax = fig_ax()
-        for (b, lbl), c in zip(TRACK_SERIES, TAB):
+        for (b, lbl), c in zip(TRACK_SERIES, TAB, strict=False):
             rows = _track_rows(summary, b)
             if rows:
                 ax.semilogx([x["freq_hz"] for x in rows], [tf(x[key]) for x in rows], "o-", color=c, mec="white",

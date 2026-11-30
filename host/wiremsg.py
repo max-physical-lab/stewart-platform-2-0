@@ -22,7 +22,7 @@ T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = 0x01, 0x02,
 NO_TURN = -(2 ** 15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1; host/fwpower.py has the first four
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
-from .currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: E402,F401 — the working current's bounds (host/currents.py: the one source)
+from .currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/currents.py: the one source)
 RESETS = ("power", "pin", "software", "watchdog", "lowpower")  # fw_reset (firmware/g474/core/fw_app.h): why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 QREF_MAX = 41 * 2 * math.pi / 16  # CONFIG q_ref: within (host/calib.py MAX_TURNS + 1) turns of 22.5 deg, what fw_config_ref accepts

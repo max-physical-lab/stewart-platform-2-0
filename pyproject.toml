@@ -58,8 +58,7 @@ target-version = "py313"
 extend-exclude = [".claude", "firmware", "web", "node_modules", "typings"]
 
 [tool.ruff.lint]
-select = ["E9", "F", "B"]
-ignore = ["B905"]  # zip 缺 strict：多處假設等長（`ruff check --select B905` 可數），另開 strict 任務逐一收
+select = ["E9", "F", "B", "RUF100"]
 
 [tool.ruff.lint.flake8-bugbear]
 # frozen dataclass 規格當預設引數是不可變值，B008 誤報

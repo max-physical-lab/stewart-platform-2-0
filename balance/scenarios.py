@@ -46,7 +46,7 @@ from .loop import Trial, fit_lag
 from .perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
 from .plant import Plant
 from .sensor import CameraSpec
-from .settle import SETTLE_MM  # noqa: F401 (re-exported: the landing band's one definition is balance/settle.py)
+from .settle import SETTLE_MM  # re-exported: the landing band's one definition is balance/settle.py
 from .whatif import set_j0
 
 ROOT = Path(__file__).resolve().parent.parent

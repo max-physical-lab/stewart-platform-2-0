@@ -57,7 +57,7 @@ def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print, se
         if not jobs:
             break
         found = run_seeded([(o, [g.pose(p) for p in r["path"]]) for _, o, r, g, _ in jobs])
-        for (n, o, r, g, _im), x in zip(jobs, found):
+        for (n, o, r, g, _im), x in zip(jobs, found, strict=True):
             x = {**x, "objective": o, "via": f"{name(r, label)} via {g.name}"}
             log(f"round {rnd} {label(o):<9} from {x['via']}:".ljust(46)
                 + f"{o[2] * worth(o, results[n]):9.3f} -> {o[2] * worth(o, x):9.3f} {x['ms'] / 1000:.1f} s")

@@ -83,9 +83,9 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
     _enable(s)  # the operator's: from the brake, holding where it stands
     assert s.wait("on", 30)
-    from types import SimpleNamespace  # noqa: PLC0415
+    from types import SimpleNamespace
 
-    from host import automodes, modectx  # noqa: PLC0415
+    from host import automodes, modectx
 
     # a certified way home, then Balance (no ball: it levels the plate about home); built as the trial's Balance is (realmodes.start)
     ctx = modectx.from_real(SimpleNamespace(session=s), 1.0)

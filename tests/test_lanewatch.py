@@ -27,7 +27,7 @@ class Legs:
         legs = self
 
         class H(BaseHTTPRequestHandler):
-            def do_GET(self):  # noqa: N802
+            def do_GET(self):
                 body = json.dumps(legs.status).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")

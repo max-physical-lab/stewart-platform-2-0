@@ -176,7 +176,7 @@ def _wiretap(fw):
     """Every frame each bus carries: (t queued, data bytes). A read as data (balance/fwread.py: its reply
     queued by the plant's kernel) logs its request and the answer its register gets."""
     seen = [[] for _ in fw.bus]
-    for b, log in zip(fw.bus, seen):
+    for b, log in zip(fw.bus, seen, strict=True):
         b.send = lambda t, n, fn, send=b.send, log=log: (log.append((t, n)), send(t, n, fn))[1]
         b.send_kind = lambda t, n, kind, leg, k, p1, p2, sk=b.send_kind, log=log: (
             log.extend([(t, n), (t, fwread.ANSWER[int(p2)])]), sk(t, n, kind, leg, k, p1, p2))[1]
@@ -220,7 +220,7 @@ def test_over_two_can_buses_it_boots_drives_and_loads_each_bus_35_percent():
     t0, used, rot0 = p.t, [b.bits for b in fw.bus], fw.rot.copy()
     fw.log(100_000)  # every frame the G474 sends, the kernel's gap reads too (host/fwkernel.py log)
     run.advance(p.t + 2.0)
-    load = [(b.bits - u) / (p.t - t0) for b, u in zip(fw.bus, used)]
+    load = [(b.bits - u) / (p.t - t0) for b, u in zip(fw.bus, used, strict=True)]
     assert np.allclose(load, 0.35, atol=0.02)  # F5 1 of 3 ticks (335 Hz) + reads 100 Hz, three drives (§3)
     asked = [0] * len(fw.bus)
     for i, _, n, *_ in fw.logged():

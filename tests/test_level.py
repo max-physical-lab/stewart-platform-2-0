@@ -19,7 +19,7 @@ def test_a_zero_error_moves_the_workspace_less_than_the_sent_bound(rig_json):
     """SENT's numbers: FK(IK(P) − Z(δ)) − P over random poses of the task box, |δ| ≤ LIMIT per axis."""
     ik = CrankIK(rig_json)
     q0 = ik.solve(ZERO, np.zeros(ik.n))
-    zero = lambda d: ik.solve([0.0, 0.0, 0.0, d[0], d[1], 0.0], q0) - q0  # noqa: E731 (the encoders' zeros of a tilt d at pose 0)
+    zero = lambda d: ik.solve([0.0, 0.0, 0.0, d[0], d[1], 0.0], q0) - q0  # the encoders' zeros of a tilt d at pose 0
     rng = np.random.default_rng(0)
     worst = np.zeros(2)
     for _ in range(150):

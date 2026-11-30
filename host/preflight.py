@@ -23,21 +23,21 @@ def check(spec, rig: str | None = None) -> dict:
     module = "host.live" if spec.kind == "sim" else "host.reallive"
     try:
         importlib.import_module(module)
-    except Exception as e:  # noqa: BLE001 — any import failure is the answer
+    except Exception as e:  # any import failure is the answer
         problems.append(f"{module} does not import: {type(e).__name__}: {e}")
     try:
-        from . import robotjson  # noqa: PLC0415
+        from . import robotjson
         facts["robot_hash"] = robotjson.robot_hash(json.loads(paths.rig_json().read_text()))
     except (OSError, ValueError) as e:
         problems.append(f"{paths.rig_json()} does not read ({e}): run `npm run assets`")
     try:
-        from source import provenance  # noqa: PLC0415
+        from source import provenance
         stale = stale_assets(provenance.report())
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         stale = [f"the provenance does not read: {type(e).__name__}: {e}"]
     problems += [f"stale asset: {ln.strip()} (deploy with --build-assets)" for ln in stale]
     if spec.kind == "real":
-        from . import machsel  # noqa: PLC0415
+        from . import machsel
         try:
             machsel.gate(spec, paths.calibration_path())
         except machsel.MachineRefused as e:

@@ -181,7 +181,7 @@ def test_a_failed_tick_of_the_crank_rig_ends_the_one_tick_and_brakes():
         raise RuntimeError("the status broke")
 
     m.status = boom  # every tick now raises
-    from host.linkio import Clock as LinkClock  # noqa: PLC0415 (the runner waits on wall time: the link's clock)
+    from host.linkio import Clock as LinkClock  # the runner waits on wall time: the link's clock
 
     runner = RealRunner(eng, m, LinkClock(), rate=500.0)  # pyright: ignore[reportArgumentType]: the crank rig's engine is the runner's host (the one tick's protocol)
     runner.start()

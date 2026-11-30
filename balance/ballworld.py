@@ -84,7 +84,7 @@ class BallWorld:
         bodies = np.unique(m.geom_bodyid[px])
         other = m.geom_contype & ~PARTS  # each body's bits but the ball's: its proxies' DYN, its other geoms'
         rest = [int(np.bitwise_or.reduce(other[m.geom_bodyid == b])) for b in bodies]
-        self._px = px.astype(np.int64), np.array([[b, r | PARTS, r] for b, r in zip(bodies, rest)], np.int64).reshape(-1, 3)
+        self._px = px.astype(np.int64), np.array([[b, r | PARTS, r] for b, r in zip(bodies, rest, strict=True)], np.int64).reshape(-1, 3)
         if not self.ball or self._drag is None:
             return
         b, g, plate = self.ball, m.geom("ball").id, m.body("plate").id

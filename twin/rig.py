@@ -138,11 +138,11 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
     seats = {tuple(np.round(b["triplet"], 3)) for b in bolts}
     if len(seats) != len(legs):
         raise ValueError(f"mounts share plate hole triangles: {sorted(seats)}")
-    lifts = [home_heave(info, b) for info, b in zip(legs, bolts)]
+    lifts = [home_heave(info, b) for info, b in zip(legs, bolts, strict=True)]
     if max(lifts) - min(lifts) > 1e-6:
         raise ValueError(f"legs disagree on the home height: {lifts}")
     lift = float(np.mean(lifts))
-    for g, b in zip(legs, bolts):
+    for g, b in zip(legs, bolts, strict=True):
         g["mount"] = {"R": b["R"], "t": b["t"] + [0, 0, lift]}
         g["check"]["hole_fit_mm"] = b["hole_fit_mm"]
         g["plate_holes"] = b["holes"]  # its bolt-hole triangle, plate at CAD height

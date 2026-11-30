@@ -65,7 +65,7 @@ def design_plate(plate: Part, design: dict, bolted: list[np.ndarray]) -> Part:
     used = np.concatenate(bolted)
     match = [int(np.argmin(np.linalg.norm(holes - u, axis=1))) for u in used]
     if (len(used) != len(holes) or sorted(match) != list(range(len(holes)))
-            or max(np.linalg.norm(holes[m] - u) for m, u in zip(match, used)) > 1e-6):
+            or max(np.linalg.norm(holes[m] - u) for m, u in zip(match, used, strict=True)) > 1e-6):
         raise ValueError("mount hole triangles must use every plate hole exactly once")
     bb = plate.solid.bounding_box()
     thick = bb.max.Z - bb.min.Z

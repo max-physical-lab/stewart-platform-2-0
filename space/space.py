@@ -150,8 +150,8 @@ class Space:
             raise ValueError(f"walk to {to.tolist()}: want 6 finite coordinates")
         frm = P.last()
         d = to - frm
-        at = lambda u: frm + u * d  # noqa: E731
-        per = lambda lim: float(np.min(np.where(np.abs(d) > 1e-12, lim / np.where(np.abs(d) > 1e-12, np.abs(d), 1), np.inf)))  # noqa: E731
+        at = lambda u: frm + u * d
+        per = lambda lim: float(np.min(np.where(np.abs(d) > 1e-12, lim / np.where(np.abs(d) > 1e-12, np.abs(d), 1), np.inf)))
         tol_u = per(TOL)
         if tol_u == np.inf:
             return {"pose": frm, "u": 1.0, "stop": None}

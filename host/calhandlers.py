@@ -11,7 +11,7 @@ from host import calreads, calwrites
 def read(live, page, msg: dict) -> None:
     """cal.* (the reads, free): the same file on every machine; the vision ones are the camera companion's (host/visioncal.py)."""
     if str(msg.get("action")).startswith("vision"):
-        from host import visioncal  # noqa: PLC0415 (the vision calibration: the served machine's companion, host/realrig.py)
+        from host import visioncal  # the vision calibration: the served machine's companion, host/realrig.py
         calreads.answer(live, page, msg, visioncal.verb(live, msg))
     else:
         calreads.answer(live, page, msg, calreads.read(msg))
@@ -29,32 +29,32 @@ def restore(live, page, msg: dict) -> None:
 
 
 def lens_record(live, page, msg: dict) -> None:
-    from host import caljobs  # noqa: PLC0415 (camd's calibration requests: the lens record)
+    from host import caljobs  # camd's calibration requests: the lens record
     calreads.answer(live, page, msg, caljobs.lens_record(msg))
 
 
 def fit(live, page, msg: dict) -> None:
-    from host import caljobs  # noqa: PLC0415
+    from host import caljobs
     calreads.answer(live, page, msg, caljobs.fit(str(msg["step"]), str(msg["recs"])))
 
 
 def step_run(live, page, msg: dict) -> None:
-    from host import caljobs  # noqa: PLC0415 (a bring-up step's analysis, as a job: caljobs.step_run)
+    from host import caljobs  # a bring-up step's analysis, as a job: caljobs.step_run
     calreads.answer(live, page, msg, caljobs.step_run(str(msg["step"]), str(msg["name"])))
 
 
 def board_record(live, page, msg: dict) -> None:
-    from host import boardrec  # noqa: PLC0415 (the board record: its own module, loaded when one is asked for)
+    from host import boardrec  # the board record: its own module, loaded when one is asked for
     calreads.answer(live, page, msg, boardrec.start(live, msg))
 
 
 def record(live, page, msg: dict) -> None:
-    from host import calrecord  # noqa: PLC0415 (the bring-up's recordings, 13 §A10: loaded when one is asked for)
+    from host import calrecord  # the bring-up's recordings, 13 §A10: loaded when one is asked for
     calreads.answer(live, page, msg, calrecord.start(live, page, msg))
 
 
 def skip_watch(live, page, msg: dict) -> None:
-    from host import skipmonitor  # noqa: PLC0415 (06 P3.7: the skip monitor's arming; the monitor is the rig's companion)
+    from host import skipmonitor  # 06 P3.7: the skip monitor's arming; the monitor is the rig's companion
     calreads.answer(live, page, msg, skipmonitor.verb(live, msg))
 
 

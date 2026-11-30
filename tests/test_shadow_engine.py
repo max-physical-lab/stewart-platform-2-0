@@ -79,7 +79,7 @@ def test_pull_converges():
 
 
 def test_identical_machine_residual_near_zero():
-    f = lambda t: np.radians(3) * np.sin(2 * np.pi * 1.5 * max(0.0, t - 0.5)) * np.ones(6)  # noqa: E731
+    f = lambda t: np.radians(3) * np.sin(2 * np.pi * 1.5 * max(0.0, t - 0.5)) * np.ones(6)
     recs, theta, _ = real_run(3.0, f)
     blocks = replay(shadow(mode="free"), recs, theta)
     res = [b["res"]["rms"] for b in blocks if b["res"]["rms"] is not None]
@@ -112,7 +112,7 @@ def test_zero_change_moves_nothing():
 
 def test_sign_of_zero():
     z = np.radians([1.0, -1.5, 2.0, -0.5, 1.2, -2.0])
-    f = lambda t: np.radians(2) * np.sin(2 * np.pi * max(0.0, t - 0.5)) * np.ones(6)  # noqa: E731
+    f = lambda t: np.radians(2) * np.sin(2 * np.pi * max(0.0, t - 0.5)) * np.ones(6)
     recs, theta, _ = real_run(2.6, f, cal=z)
     right = [b["res"]["rms"] for b in replay(shadow(cal=z, mode="free"), recs, theta, cal=z) if b["res"]["rms"]]
     wrong = [b["res"]["rms"] for b in replay(shadow(cal=-z, mode="free"), recs, theta, cal=-z) if b["res"]["rms"]]

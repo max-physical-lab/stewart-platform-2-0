@@ -75,7 +75,7 @@ def mesh_props(V: np.ndarray, F: np.ndarray) -> tuple[float, np.ndarray, np.ndar
 class Body:
     m: float  # kg
     c: np.ndarray  # mm (CAD frame)
-    I: np.ndarray  # kg·mm² 3×3 about c  # noqa: E741
+    I: np.ndarray  # kg·mm² 3×3 about c
 
 
 def combine(items) -> Body:

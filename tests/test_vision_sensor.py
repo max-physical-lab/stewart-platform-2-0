@@ -1,6 +1,7 @@
 """The real camera as the host's sensor: the Frame contract, replay of a recorded video, a dead camera, a host clock that
 restarts or pauses, the report read under load, and the `--camera` option (the USB capture: tests/test_vision_usb.py)."""
 
+from itertools import pairwise
 import argparse
 import dataclasses
 import threading
@@ -57,7 +58,7 @@ def test_replay_gives_frames_with_the_documented_fields_and_units(cam, clip):
     s.stop()
     assert len(frames) == 12
     assert [f.t for f in frames] == pytest.approx([k / 120 for k in range(12)], abs=1e-9)  # the file's clock
-    for f, (px, d) in zip(frames, truth):
+    for f, (px, d) in zip(frames, truth, strict=True):
         assert type(f) is Frame and dataclasses.fields(f) == dataclasses.fields(Frame)
         assert f.ready == pytest.approx(f.t + 0.020)  # the source's declared latency, virtual
         assert f.px is not None and f.px.shape == (2,) and f.d_px is not None
@@ -153,7 +154,7 @@ def test_a_host_clock_that_starts_over_is_followed_not_kept_on_the_old_anchor(ca
     host["shift"] = 3.0  # the new plant's t = 3 s while the camera's clock is far on
     after = pushed(s, src, 5)
     assert [f.ready - f.t for f in before + after] == pytest.approx([0.010] * 10)  # the driver stamp's age, either side
-    assert after[0].t < before[-1].t and all(b.t > a.t for a, b in zip(after, after[1:]))
+    assert after[0].t < before[-1].t and all(b.t > a.t for a, b in pairwise(after))
     assert s.report()["reanchored"] == 1
 
 

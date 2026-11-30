@@ -61,7 +61,7 @@ class BoardCal:
 
     def to_json(self) -> dict:
         t = asdict(self.target)
-        return {"params": dict(zip(NAMES, self.d.tolist())), "sd": dict(zip(NAMES, self.sd.tolist())), "rms_px": self.rms,
+        return {"params": dict(zip(NAMES, self.d.tolist(), strict=True)), "sd": dict(zip(NAMES, self.sd.tolist(), strict=True)), "rms_px": self.rms,
                 "views": self.views, "target": t, "through_cover": self.through_cover}
 
     @staticmethod
@@ -109,7 +109,7 @@ def fit(cam0: Camera, target: Target, obs: list, through_cover: bool = True, sd_
     J = np.zeros((len(y), 10))
     for _ in range(iters):
         r0 = f(d)
-        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(10), STEP)], 1)
+        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(10), STEP, strict=True)], 1)
         step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         d = d + step
         if np.abs(step / STEP).max() < 1e-2:

@@ -143,7 +143,7 @@ def test_close_and_the_operators_loss_stop_resync_too():
 
 
 def test_the_c_decoder_reads_the_stop_after_a_cut_frame():
-    from host.emu import applib as A  # noqa: PLC0415 — compiles the firmware's codec
+    from host.emu import applib as A  # compiles the firmware's codec
 
     stop = wire.encode(wire.PowerCmd(5, "stop"))
     cut = wire.encode(wire.Target(1.0, np.zeros(6)))[:20]

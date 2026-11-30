@@ -49,15 +49,15 @@ def from_real(live, scale: float) -> ModeContext:
     calibration's where it has fitted them (host/applied.py), the nominal model where not; the tilt cap is scale × the certified one
     (`tilt_cap`, the readiness gate's own reading). ValueError when the cap cannot be read: nothing is built. Starting the mode is
     host/realmodes.py's; the pieces are the sim's (automodes.build) read off this context."""
-    from dataclasses import replace  # noqa: PLC0415
+    from dataclasses import replace
 
-    from balance.ball import BALLS  # noqa: PLC0415
-    from balance.camera import Camera  # noqa: PLC0415
-    from balance.control import ControlSpec, pivot  # noqa: PLC0415
-    from balance.scenarios import lag  # noqa: PLC0415
+    from balance.ball import BALLS
+    from balance.camera import Camera
+    from balance.control import ControlSpec, pivot
+    from balance.scenarios import lag
 
-    from .motion import Motion  # noqa: PLC0415
-    from .rate import RATE  # noqa: PLC0415
+    from .motion import Motion
+    from .rate import RATE
 
     s = live.session
     plant, _ = s.ready()
@@ -78,8 +78,8 @@ def from_real(live, scale: float) -> ModeContext:
 
 def _applied():
     """The calibration's fitted parameters (host/applied.py), or None when there is no calibration file to apply."""
-    from host import paths  # noqa: PLC0415
-    from .applied import Applied  # noqa: PLC0415
+    from host import paths
+    from .applied import Applied
 
     path = paths.calibration_path()
     return Applied.load(path) if path.exists() else None

@@ -93,7 +93,7 @@ def load_collision(path: Path) -> dict:
     """part id -> Mesh with its slacks, every triangle facing out of its part (the
     reversed faces' turned), from collision.npz (twin/deflection.py write_collision);
     refused if another build or another generator made it (twin/tessellation.py collision_stamp)."""
-    from twin.tessellation import collision_stamp  # noqa: PLC0415
+    from twin.tessellation import collision_stamp
     try:
         z = np.load(path)
     except FileNotFoundError:
@@ -134,7 +134,7 @@ def _key(path: Path, mtime: int, size: int) -> str:
 
 def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
     """The scene read anew (meshes: MESHES by default)."""
-    read = lambda f: json.loads((assets / f).read_text())  # noqa: E731
+    read = lambda f: json.loads((assets / f).read_text())
     meshes = meshes or MESHES
     if meshes not in ("collision", "render"):
         raise ValueError(f"meshes: collision or render, not {meshes!r}")

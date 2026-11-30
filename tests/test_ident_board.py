@@ -70,7 +70,7 @@ def test_one_frame_rehomes_whole_turns_a_slip_and_a_fold(rig_json):
     rng = np.random.default_rng(7)
     pose, cov, rms = BH.plate_pose(cal, cam0, ids, pixels(SAG, cam, remounted[ids]) + rng.normal(0, 0.1, (len(ids), 2)))
     reads = BH.legs(ik, pose, q, cov)
-    err = np.degrees([r.truth - x for r, x in zip(reads, truth)])
+    err = np.degrees([r.truth - x for r, x in zip(reads, truth, strict=True)])
     assert np.abs(err).max() < 0.5, err  # deg: every crank's true angle (the fraction, not only the turn; leg 3 is the
     # sensitive one at SAG, sd ~0.09°: 0.37° here, 0.24° max over 6 worlds in the sweep)
     assert [r.turns for r in reads] == [0, 1, 0, -2, 0, 3]
@@ -88,7 +88,7 @@ def test_a_reading_on_the_pose0_branch_keeps_it(rig_json):
     reads = BH.legs(ik, SAG, q)
     assert not any(r.folded or r.slipped for r in reads)
     assert np.allclose([r.truth for r in reads], truth) and [r.turns for r in reads] == [0, -2, 0, 1, 0, 0]
-    for r, o, x in zip(reads, other, q):  # flagged where the other branch would explain the reading as well
+    for r, o, x in zip(reads, other, q, strict=True):  # flagged where the other branch would explain the reading as well
         f = (o - x) - BH.TURN * np.round((o - x) / BH.TURN)
         assert r.ambiguous == bool(abs(f) < BH.FRAC_OK)
 
