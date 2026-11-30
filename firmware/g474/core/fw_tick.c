@@ -53,7 +53,6 @@ void fw_tick_reset(fw_tick *t) {
     t->period = t->nominal;
     t->last = -INFINITY;
     t->good = t->locked = t->len = t->head = t->wild = 0;
-    t->low = 0.0;
     t->nref = t->tref = t->sn = t->sy = t->snn = t->sny = 0.0;
     t->v++;
 }
@@ -96,23 +95,16 @@ void fw_tick_sample(fw_tick *t, double tick) {
         double fit = ((double)L * t->sny - t->sn * t->sy) / ((double)L * t->snn - t->sn * t->sn);
         t->period = fit;
         t->phase = (t->tref + t->sy / (double)L) - fit * (t->nref + t->sn / (double)L);
-        /* the tick is the earliest a reply can come: every delay (the drive's reply jitter, a wait for the wire) only adds, so the line runs
-         * late by their mean (32-61 us on the rig's jitter) and F5s aimed at it reached the drive just past its tick: a 2/4 hold, the chatter's
-         * peak. The ticks are told at the window's lower envelope (NTP's minimum filter); the lock is still judged on the line (its spread) */
-        double lo = 0.0;
-        for (int j = 0; j < L; j++) {
-            int a = AT(t, j);
-            double r = t->x[a] - (t->phase + fit * t->n[a]);
-            if (r < lo) lo = r;
-        }
-        t->low = lo;
+        /* the ticks are told on the line, not its lower envelope: 52b161a4 told them at the window's minimum (the emulator's chatter 4-then-2
+         * holds), and on the board the slot deadlines moved with it: skips 2-4 -> 180-215/s a drive, slips 0.3 -> 5-11/s, tx refused
+         * 5.6 -> 372/s (12-01, bisected on the bench). The emulator has no dispatch latency, so it never saw the cost */
     }
     t->good = fabs(e) < FW_LOCK_ERR ? t->good + 1 : 0;
     if (t->good >= FW_LOCK_N) t->locked = 1;
 }
 
 int64_t fw_tick_index(const fw_tick *t, double local) {
-    return (int64_t)ceil((local - (t->phase + t->low)) / t->period - 1e-9); /* (phase + low: the fit's lower envelope) */
+    return (int64_t)ceil((local - t->phase) / t->period - 1e-9);
 }
 
 void fw_tick_confirm(fw_tick *t, double lo, double hi) {

@@ -48,7 +48,7 @@ class Board:
 
 def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = JITTER) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
-    port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (a mutant: tests/g474c/mutant.py); `jitter`: the drives' reply
+    port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (None: host/emu/lib.py's); `jitter`: the drives' reply
     lateness (host/emu/world.py `_late`; None: none)."""
     rng = np.random.default_rng(seed)
     clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []

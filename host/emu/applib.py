@@ -49,7 +49,7 @@ _SIG = {
 
 
 def bind(lib: C.CDLL) -> C.CDLL:
-    """`lib`'s app entry points with their types (the library of host/emu/lib.py, or a mutant build of it: tests/g474c/mutant.py)."""
+    """`lib`'s app entry points with their types (the library of host/emu/lib.py, or another build of the core)."""
     for name, (res, args) in _SIG.items():
         getattr(lib, name).restype, getattr(lib, name).argtypes = res, args
     return lib
