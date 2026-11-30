@@ -35,6 +35,17 @@ def vision_apply(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
 
 
+def vision_follow(live, page, msg: dict) -> None:
+    """calrun.vision.follow {on}: Live's rows corrected into the legs' zeros as they come (host/visiontrim.py); the answer is the snapshot."""
+    from host import visioncal
+
+    vc = getattr(live, "vision", None)
+    if vc is None:
+        raise ValueError("calrun.vision.follow: this machine has no vision calibration (no camera)")
+    vc.set_follow(bool(msg["on"]))
+    calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
+
+
 def restore(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, calwrites.restore(live, msg))
 
@@ -77,6 +88,7 @@ REAL = {
     "calrun.zero.apply": write("zero.apply"),
     "calrun.restore": restore,
     "calrun.vision.apply": vision_apply,
+    "calrun.vision.follow": vision_follow,
     "calrun.lens.record": lens_record,
     "calrun.fit": fit,
     "calrun.step.run": step_run,

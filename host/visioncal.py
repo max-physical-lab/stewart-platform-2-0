@@ -30,6 +30,7 @@ from host import visionzero
 from host.skipmonitor import FRAMES, _default_store, acquire
 from host.readhist import machine_feed
 from host.visionstream import VisionStream
+from host.visiontrim import VisionTrim
 from host.worker import Worker
 from ident.skiprule import LIMIT, TRUST_PX
 
@@ -53,6 +54,7 @@ class VisionCal:
         self.result: dict | None = None  # the last calibrate job's outcome (host/visionzero.py), {at, ok, msg, …}
         self._job = "measure"  # what the next ask runs: measure | calibrate
         self.rows: deque[dict] = deque(maxlen=ROWS)
+        self.follow = VisionTrim(live)  # Follow: Live's trusted rows corrected into the legs' zeros as they come (host/visiontrim.py)
         self._asked = threading.Event()
         self._stop = threading.Event()
         self._rig, self._worker = rig, worker  # the judge child: one for Measure and Live, started and warmed with the hub (start)
@@ -85,8 +87,15 @@ class VisionCal:
                                        tau_sd_s=self.tau[1], worker=self._judge())
             self.stream.start()
         elif not on:
+            self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
             self._end_stream()
         self.on = bool(on)
+
+    def set_follow(self, on: bool) -> None:
+        """Follow: Live on, and each estimate of its trusted rows trims the legs it sees off (host/visiontrim.py); off: Live stays as it is."""
+        if on:
+            self.set_live(True)
+        self.follow.set_on(on)
 
     def measure_tau(self) -> dict:
         """The camera's time offset from the motion Live has streamed (host/visiondelay.py); a measured one is used by the rows judged
@@ -127,7 +136,7 @@ class VisionCal:
     def snapshot(self, since: float | None = None) -> dict:
         rows = [r for r in list(self.rows) if since is None or r["at"] > since]
         return {"live": self.on, "busy": self.busy or self._asked.is_set(), "last": self.rows[-1] if self.rows else None, "rows": rows,
-                "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result,
+                "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result, "follow": self.follow.snapshot(),
                 "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
                         "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
                 "stream": None if (st := self.stream) is None else {"error": st.error or getattr(getattr(st, "reads", None), "error", None),
@@ -171,6 +180,7 @@ class VisionCal:
 
     def record(self, row: dict) -> None:
         self.rows.append(row)
+        self.follow.consume(row)
         try:
             self.log.parent.mkdir(parents=True, exist_ok=True)
             with self.log.open("a") as fh:

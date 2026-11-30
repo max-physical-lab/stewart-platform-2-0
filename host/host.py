@@ -42,7 +42,7 @@ from kin.crank import ZERO, CrankIK, pose_rotation
 
 from .clocksync import ClockSync
 from .hostfk import FkMixin
-from .level import SENT, ramp
+from .level import ramp
 from .machine import Status
 from .rate import RATE
 
@@ -178,15 +178,14 @@ class Host(FkMixin):
         sent = self.q - self.trim
         if self.lost is not None or self.power != "on":  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
             return sent  # against a setpoint that is not where the machine is (judged, it was dropped each time the ramp crossed the toggle: a sawtooth)
-        try:  # the angles sent, the calibrated zero put back (it is the frame's, however large: the encoders' constant offset), close on a pose near
-            # the setpoint: what is judged is the trim on top of it, not a move
-            dev = np.abs(self.ik.forward(sent + (0.0 if self.cal is None else self.cal), self.setpoint) - self.setpoint)
-            ok = dev[:3].max() <= SENT[0] and dev[3:].max() <= SENT[1]
-        except ValueError:
-            ok = False
-        if not ok:
-            self.trim, self.cal, self.trim_dropped = None, None, self.trim_dropped + 1  # (the calibrated zero too: it is no zero error, and
-            return self._rebase(sent)  # left, the ramp would take the machine to it again, by its whole size, at the ramp's speed)
+        try:  # the angles sent, the calibrated zero put back (the plate's model as it is, the ramp's remainder in it) must close on a pose.
+            # How far that pose is from the setpoint is not judged: a trim is a repair (user 11-30: in any mode, Follow's vision increments
+            # too), and while it ramps the plate is off by what is left of it, at RAMP's speed, coming back (judged, a knocked leg's
+            # correction dropped the whole calibration halfway).
+            self.ik.forward(sent + (0.0 if self.cal is None else self.cal), self.setpoint)
+        except ValueError:  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
+            self.trim, self.cal, self.trim_dropped = None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
+            return self._rebase(sent)
         return sent
 
     def _rebase(self, raw: np.ndarray) -> np.ndarray:

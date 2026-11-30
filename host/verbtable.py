@@ -109,6 +109,9 @@ _ROWS: tuple[Verb, ...] = (
     Verb("calrun", "vision.apply", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", cli="cal vision-apply",
          summary="calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked "
                  "(host/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision", owner="11-30"),
+    Verb("calrun", "vision.follow", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", args=args("on:bool"), cli="cal vision-follow --on|--no-on",
+         summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/visiontrim.py: "
+                 "the median of 6 rows past a 3-sigma deadband; off: Live stays); its increments in cal.vision follow", owner="11-30"),
     Verb("calrun", "step.run", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)",
          owner="P2.10"),
@@ -124,8 +127,9 @@ _ROWS: tuple[Verb, ...] = (
     Verb("calrun", "record", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease",
          args=args("step:str@ scale?:num collect?:bool"), cli="cal record STEP [--scale S] [--collect]",
          summary="one bring-up step recorded through the hub into runs/ (host/calrecord.py RECORDABLE; the others say why not)", owner="P3.5c"),
-    Verb("calrun", "trim", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, args=args("leg:leg[0,5]@ deg:num[-2,2]@"), cli="cal trim LEG DEG",
-         summary="move one leg's zero by DEG (|deg| <= 2, not 0) while it is on", owner="P1.7"),
+    Verb("calrun", "trim", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg[0,5]@ deg:num[-2,2]@"), cli="cal trim LEG DEG",
+         summary="move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/caltrim.py; the crank rig: while it is on)",
+         owner="P1.7"),
     Verb("calrun", "current", kinds=MACHINE, rigs=BOTH, drives=True, args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@"), cli="cal current MA",
          summary="the drives' working current (off only)", owner="P1.7"),
     Verb("calrun", "zero.apply", kinds=MACHINE, rigs=BOTH, drives=True,

@@ -38,8 +38,10 @@ test('the legs card shows the host’s per-leg values, and a dash where the host
   const card = legsCard({ send: () => {}, rev: () => 7 });
   card.update(STATUS);
   const text = card.root.textContent;
-  assert.match(text, /0\.10/);
-  assert.match(text, /4\.00/);
+  assert.match(text, /\+0\.10/); // the zero signed, to 0.01°
+  assert.match(text, /\+0\.60/);
+  assert.match(text, /800/); // the current, the map and the turns whole
+  assert.doesNotMatch(text, /800\.00|4\.00/);
   card.update(null);
   assert.doesNotMatch(card.root.textContent, /0\.10/);
 });
@@ -151,4 +153,18 @@ test('Vision says τ (measured, or not, and why a try failed) and each Live row\
   v.update({ live: true, busy: false, last: moving, rows: [moving], trust_px: 2, tau: { s: 0.0412, sd_s: 0.0008, lag: { ok: true, n: 180 } } });
   assert.match(v.root.textContent, /τ 41\.2 ± 0\.8 ms · from 180 rows/);
   assert.match(v.root.textContent, /12\.0 °\/s · σ 0\.400° · not trusted: σ 0\.400° > the limit/);
+});
+
+test('Vision Follow asks the host to trim from Live (calrun.vision.follow) and says its last correction', () => {
+  const sent = [];
+  const v = visionCal({ send: (m) => sent.push(m) });
+  const btn = [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'calrun.vision.follow');
+  btn.dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: true });
+  const follow = { on: true, counts: { applied: 2, used: 12 }, events: [{ at: 100, legs: [2, 4], deg: [3.97, -0.31] }] };
+  v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, follow });
+  assert.equal(btn.attrs['aria-pressed'], 'true');
+  assert.match(v.root.textContent, /Follow on · 2 corrections from 12 trusted rows · last: .* L2 \+3\.97° L4 −0\.31°/);
+  btn.dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: false });
 });

@@ -31,7 +31,7 @@
    "leg": "leg",
    "deg": "num"
   },
-  "summary": "move one leg's zero by DEG (|deg| <= 2, not 0) while it is on",
+  "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/caltrim.py; the crank rig: while it is on)",
   "bounds": {
    "leg": [
     0.0,

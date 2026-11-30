@@ -1,14 +1,47 @@
 /* The Calibrate tab's cards (web/control/calibrate/): token colours only, text on a card at ≥ 4.5:1 in both themes
    (--ink, --ink-muted on --card; the status words use the *-ink tokens). */
-.cal-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
-.cal-note { margin: 6px 0 0; color: var(--ink-muted); font-size: var(--text-ui-s); }
+/* sections: a small caps heading with its reload on the right; the cards stacked with air between (calibrate/legs.js heading) */
+.cal-manual { display: flex; flex-direction: column; gap: var(--space-5); }
+.cal-h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-2); }
+.cal-h h3 { margin: 0; font: var(--weight-strong) var(--text-label) var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-muted); }
+.cal-h .btn { --btn-h: 24px; }
+.cal-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-2) 0 0; }
+.cal-bar { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: var(--space-3); }
+.cal-inline { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: var(--text-ui-s); }
+.cal-unit { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font: var(--text-ui-s) var(--font-mono); }
+.cal-note { margin: var(--space-2) 0 0; color: var(--ink-muted); font-size: var(--text-ui-s); }
+.cal-note:empty { display: none; }
 .cal-field { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--card-line); border-radius: var(--radius-field);
-  padding: 3px 6px; min-width: 0; width: 6.5em; box-sizing: border-box; }
-.cal-legtable { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: var(--text-data); color: var(--ink); }
-.cal-legtable th, .cal-legtable td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--card-line); }
-.cal-legtable th { color: var(--ink-muted); font-weight: var(--weight-regular); }
-.cal-hist { list-style: none; margin: 6px 0; padding: 0; color: var(--ink); }
-.cal-hist li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 3px 0; border-bottom: 1px solid var(--card-line); }
+  height: 28px; padding: 0 6px; min-width: 0; width: 6.5em; box-sizing: border-box; }
+.cal-field.num { width: 5em; font-family: var(--font-mono); text-align: right; }
+.cal-field.grow { flex: 1 1 8em; width: auto; }
+/* the legs: numbers right-aligned in tabular figures, the leg a row header, the trim a compact − + pair */
+.cal-scroll { overflow-x: auto; }
+.cal-legtable { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: var(--text-data); color: var(--ink);
+  font-variant-numeric: tabular-nums; }
+.cal-legtable th, .cal-legtable td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--card-line); white-space: nowrap; }
+.cal-legtable thead th { color: var(--ink-muted); font: var(--weight-regular) var(--text-label) var(--font-mono); letter-spacing: 0.06em;
+  border-bottom-color: var(--ink-muted); }
+.cal-legtable tbody th { color: var(--ink-muted); font-weight: var(--weight-regular); }
+.cal-legtable .n { text-align: right; }
+.cal-legtable .trim { text-align: right; padding-right: 0; }
+.cal-legtable tbody tr:last-child > * { border-bottom: 0; }
+.cal-trim { display: inline-flex; gap: 2px; }
+.cal-trim .btn { --btn-h: 24px; --btn-pad: 0; width: 26px; font-family: var(--font-mono); }
+/* the history: rev | what (reason, then when · who · keys) | Restore; the newest first, scrolled past a dozen */
+.cal-hist { list-style: none; margin: 0; padding: 0; color: var(--ink); max-height: 300px; overflow-y: auto; }
+.cal-hist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center;
+  padding: var(--space-1) 0; border-bottom: 1px solid var(--card-line); }
+.cal-hist li:last-child { border-bottom: 0; }
+.cal-hist li.on { background: var(--hover); }
+.cal-hist .cal-rev { --btn-pad: 0 var(--space-2); width: 5.2em; justify-content: flex-start; font-family: var(--font-mono); }
+.cal-what { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.cal-what .why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-ui-s); }
+.cal-what .meta { color: var(--ink-muted); font: var(--text-label) var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-diff { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); background: var(--well); border-radius: var(--radius-field);
+  color: var(--ink); font: var(--text-label) var(--font-mono); white-space: pre-wrap; word-break: break-word; max-height: 160px; overflow: auto; }
+.cal-diff[hidden] { display: none; }
 /* the two modes (Manual | Vision: calibrate/panel.js) and Vision's parts (calibrate/vision.js) */
 .cal-modes { margin-bottom: 6px; }
 .cal-vision .cal-row .gap { flex: 1; }
@@ -19,4 +52,6 @@
 .cal-charts { display: grid; grid-template-rows: 150px 90px; gap: 4px; padding: 4px; background: var(--panel); border-radius: var(--radius-field); }
 .cal-legtable tr.hot td { color: var(--bad-ink); font-weight: var(--weight-strong); }
 .cal-vision > .cal-note[data-tone="ok"] { color: var(--ok-ink); }
+.cal-vision > .cal-note[data-tone="warn"] { color: var(--warn-ink); }
 .cal-vision > .cal-note[data-tone="bad"] { color: var(--bad-ink); }
+.cal-vision .cal-follow.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }

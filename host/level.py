@@ -1,7 +1,7 @@
 """The host's trim ramp (crank rad; mm, deg).
 
 The calibrated zero error (ident/, `Host.cal`) is the crank offset the host corrects by (host/host.py Host.trim: reads + trim,
-sends − trim, the angles sent closing on a pose within SENT of the setpoint); `ramp` moves the host's trim toward it at RAMP
+sends − trim, the angles sent closing on a pose); `ramp` moves the host's trim toward it at RAMP
 rad/s per crank while the machine is driven (host/host.py `_retrim`).
 """
 
@@ -10,8 +10,6 @@ from __future__ import annotations
 import numpy as np
 
 RAMP = 0.05  # rad/s per crank: the trim's change (a 1.5° tilt's ~0.03 rad in ~0.6 s)
-SENT = (6.0, 4.0)  # mm, deg: the angles sent (q − trim) may put the plate's model this far off the setpoint (a
-# ±1.5° zero error moves the workspace's extremes by ≤ 4.1 mm, 3.0°), else the trim is dropped
 
 
 def ramp(cur, want, dt: float):

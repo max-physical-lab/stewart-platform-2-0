@@ -8,6 +8,8 @@
 //   τ         the camera's time offset (cal.vision tau: the store's, kept across hub restarts): its value ± σ and the rows it came from,
 //             or that it is not measured (Live rows then trusted only near rest); Measure τ (Live, cal.vision.tau) estimates it from
 //             the motion Live saw; under the timeline the last row's speed, σ and why it is or is not trusted
+//   Follow    the host's (calrun.vision.follow, host/visiontrim.py): Live on and its trusted rows trim each leg the camera sees off, as
+//             increments in any state (a move, Stream, Balance, Auto); the line under it says its last increments
 //   Download  every row this page has seen, as JSON or CSV
 // The page computes nothing: the rows are the host's (cal.vision {since}), polled while the window shows this mode.
 import { timeChart, makeFeed } from '../chart/timechart.js';
@@ -36,6 +38,11 @@ export function visionCal({ send }) {
   const sw = liveSwitch({ titles: { live: 'measure back to back: the timeline', off: 'measure on a press' },
     onChange: (on) => send({ type: 'cal', action: 'vision.live', on }) });
   tag(sw.root, 'cal.vision.live', 'cal-vision-live');
+  let following = false;
+  const follow = tag(el('button', { class: 'btn sm cal-follow', type: 'button', 'aria-pressed': 'false',
+    title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
+    onclick: () => send({ type: 'calrun', action: 'vision.follow', on: !following }) }, 'Follow'), 'calrun.vision.follow', 'cal-vision-follow');
+  const followLine = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
   const measure = tag(el('button', { class: 'btn primary', type: 'button', onclick: () => send({ type: 'cal', action: 'vision.measure' }) },
     'Measure'), 'cal.vision.measure', 'cal-vision-measure');
   const save = (name, type, text) => {
@@ -67,8 +74,8 @@ export function visionCal({ send }) {
   const when = el('p', { class: 'cal-note' }, 'no measurement yet');
   const off = el('section', { class: 'cal-vision-off' }, table, when);
   const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
-  const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
-    board, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome, live, rowNote, off);
+  const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, follow, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
+    board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome, live, rowNote, off);
 
   const paintBoard = (r, busy) => {
     if (!r) { put(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
@@ -102,12 +109,24 @@ export function visionCal({ send }) {
     put(rowNote, `last row · ${r.corners} corners · ${num(r.speed_deg_s, 1)} °/s · σ ${num(r.sigma_deg, 3)}° · ${r.trusted ? 'trusted' : `not trusted: ${why}`}`);
     rowNote.dataset.tone = r.trusted ? 'ok' : 'warn';
   };
+  const sgn = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}°`;
+  const paintFollow = (f) => {
+    following = !!f?.on;
+    follow.classList.toggle('on', following);
+    follow.setAttribute('aria-pressed', String(following));
+    followLine.hidden = !f || (!following && !f.events?.length);
+    if (followLine.hidden) return;
+    const ev = f.events?.[f.events.length - 1];
+    const last = !ev ? 'no leg off yet' : `${new Date(ev.at * 1000).toLocaleTimeString()} · ${ev.legs.map((l, k) => `L${l} ${sgn(ev.deg[k])}`).join(' ')}${ev.why ? ` · not applied: ${ev.why}` : ''}`;
+    put(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
+    followLine.dataset.tone = ev?.why ? 'warn' : following ? 'ok' : '';
+  };
   const read = () => send({ type: 'cal', action: 'vision', ...(since == null ? {} : { since }) });
   return {
     root,
     /** poll: the rows after the last one seen */
     read,
-    /** cal.vision* reply data: {live, busy, last, rows, trust_px, limit_deg, progress, result, tau} */
+    /** cal.vision* reply data: {live, busy, last, rows, trust_px, limit_deg, progress, result, tau, follow} */
     update(d) {
       if (!d) return;
       trustPx = d.trust_px ?? trustPx;
@@ -140,6 +159,7 @@ export function visionCal({ send }) {
       paintBoard(d.last, d.busy);
       paintLast(d.last);
       paintTau(d.tau);
+      paintFollow(d.follow);
       if (d.live) paintRow(d.last);
       if (d.live && d.stream?.error) { put(rowNote, `the stream: ${d.stream.error}`); rowNote.dataset.tone = 'bad'; }
     },

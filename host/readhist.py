@@ -143,10 +143,13 @@ class ReadFeed:
 
 def machine_feed(session: Callable[[], Any]) -> ReadFeed:
     """The served machine's reads (`session()`, read at each poll and ask: a reopened machine is a new session; host/realsession.py: its
-    machine's status, its calibration's zero error), asked at camera instants: the session's link time at the instant (its Clock) plus the
+    machine's status, the zero error its host drives to), asked at camera instants: the session's link time at the instant (its Clock) plus the
     G474's offset from it (its Host's ClockSync θ, read at each ask: it drifts)."""
     def machine_t(ts):
         s = session()
         return s.clock.at_monotonic(ts) + s.host.sync.theta
-    return ReadFeed(lambda: session().machine.status(), lambda: np.asarray(session().calib.zero_error, float), machine_t=machine_t,
+    def zero():  # the zero error the host drives to (its `cal`: a trim is in it at once, the file's view follows on its own thread);
+        s = session()  # none: the host's frame is the machine's
+        return np.zeros(len(s.calib.zero_error)) if s.host.cal is None else np.asarray(s.host.cal, float)
+    return ReadFeed(lambda: session().machine.status(), zero, machine_t=machine_t,
                     note=lambda: session().host.sync.note())
