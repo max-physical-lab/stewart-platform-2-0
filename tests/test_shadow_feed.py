@@ -164,8 +164,11 @@ def test_realcmd_shadow_refuses_without_a_shadow_and_toggles_with_one(monkeypatc
 def test_the_sim_refuses_the_verb_with_its_own_words():
     import host.commands as commands
 
-    with pytest.raises(ValueError, match="the sim has no shadow"):  # its own words, not "unknown command" (host/commands.py SIM_HANDLERS)
-        commands.apply(None, {"type": "shadow", "action": "on"})
+    from host import verbs  # the shadow is the real machine's (12 §3.1): admission refuses it on the sim, before any handler
+
+    row = verbs.find({"type": "shadow", "action": "on"})
+    assert row is not None and str(verbs.allowed(row, "sim", verbs.PLATFORM)).startswith("not_on_kind")
+    assert "shadow" not in commands.SIM_HANDLERS
 
 
 # ---- P2.6: the tick-lateness gate (pure) ----

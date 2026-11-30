@@ -141,11 +141,6 @@ def walked(live) -> None:
         live.emit(msg)
 
 
-def no_shadow(live, page, msg: dict) -> None:
-    """The shadow is the real machine's (12 §3.1): the sim has none."""
-    raise ValueError("the sim has no shadow")
-
-
 def go(live, page, points, speed: float) -> None:
     """Go, certified (`points`: start, a way out's waypoints, target): the move planned from
     the host's setpoint, its first tick the next."""
@@ -183,6 +178,5 @@ SIM_HANDLERS = {
     "power": lambda live, page, msg: powerverb.power(live, msg),
     "cal": cal,
     "sim": lambda live, page, msg: sim(live, msg, page),
-    "shadow": no_shadow,
     **{f"sim.{a}": lambda live, page, msg: disturb.command(live, msg) for a in disturb.ACTIONS},
 }
