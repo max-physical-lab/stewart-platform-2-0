@@ -145,7 +145,7 @@ def test_the_shadow_verb_is_a_free_row_on_the_machines_and_refused_elsewhere():
     rows = {(v.type, v.action): v for v in verbs.rows() if v.type == "shadow"}
     assert set(rows) == {("shadow", "on"), ("shadow", "off")}
     for v in rows.values():
-        assert v.lease == "free" and v.kinds == verbs.MACHINE and v.cli
+        assert v.lease == "free" and v.kinds == verbs.SERVED and v.cli
     assert "shadow" in verbs.with_action()
 
 

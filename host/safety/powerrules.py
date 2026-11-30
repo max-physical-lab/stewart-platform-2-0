@@ -23,7 +23,7 @@ STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
 PLATFORM, CRANK = "platform", "crank-level"
-MACHINE = ("emu", "real")
+SERVED = ("emu", "real")  # the machines over a link (host/verbs.py SERVED)
 HINT = "Go home first, or force it with a hand on the plate"
 # the release refusals `force` overrides (a person's, hand on the plate: U3): each says HINT; hello.powerForceable (web/control/power.js Force…)
 RELEASE_GUARD = frozenset({"pose_unknown", "qok_bad", "reads_none", "reads_stale", "tilted"})
@@ -87,7 +87,7 @@ def _bad_legs(qok: int) -> list[int]:
 
 
 def verdict(action: str, v: View, c: Ctx) -> Verdict:
-    machine, platform = c.kind in MACHINE, c.rig == PLATFORM
+    machine, platform = c.kind in SERVED, c.rig == PLATFORM
     if action not in ACTIONS:
         return _no("unknown_action", f"power {action!r}: one of {', '.join(ACTIONS)}")
     if c.force and action != "release":

@@ -21,7 +21,7 @@ from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
 
 SIM, EMU, REAL = "sim", "emu", "real"
-ALL, MACHINE = frozenset({SIM, EMU, REAL}), frozenset({EMU, REAL})
+ANY_KIND, SERVED = frozenset({SIM, EMU, REAL}), frozenset({EMU, REAL})  # SERVED: the machines over a link (host/served/)
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
 ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj")  # 12 §2
@@ -66,7 +66,7 @@ def args(spec: str) -> tuple[Arg, ...]:
 class Verb:
     type: str
     action: str | None = None
-    kinds: frozenset = ALL
+    kinds: frozenset = ANY_KIND
     rigs: frozenset = frozenset({PLATFORM})
     lease: str = "lease"  # "free": every page's; "lease": the holder's (or nobody's: the first command takes it)
     urgent: bool = False  # around the queue (hwc Inbox)

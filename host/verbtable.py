@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
-from .verbs import ALL, BOTH, CRANK, EMU, MACHINE, SIM, Verb, args
+from .verbs import BOTH, CRANK, EMU, SERVED, SIM, Verb, args
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand (host/world.py)
 SIMULATED = frozenset({SIM, EMU})  # the simulated machines: a time to stop (pause, timescale), a world to touch (the hand)
@@ -42,14 +42,14 @@ _ROWS: tuple[Verb, ...] = (
     _power("release", urgent=True, paused_ok=True, args=args("force?:bool hand_on_plate?:bool"), gui_only=("force", "hand_on_plate"), summary="the drives off: the platform is let go (guarded: level, known, at pose 0)"),
     _power("stop", lease="free", urgent=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
-    Verb("power", "recover", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, cli="power recover",
+    Verb("power", "recover", kinds=SERVED, rigs=frozenset({CRANK}), drives=True, cli="power recover",
          summary="the way out of a fault that needs no one at the machine (host/safety/recover.py)"),
-    Verb("power", "reboot", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG", summary="boot one leg's drive again (its crank angle unknown, its drive off)"),
+    Verb("power", "reboot", kinds=SERVED, rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG", summary="boot one leg's drive again (its crank angle unknown, its drive off)"),
     # ---- motion and modes (12 §3.3) ----
     Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str"), widget="bar.modes",
          cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K]",
          summary="switch the mode; balance on the real machine is a timed trial (08 §P5.5: secs, scale, record)"),
-    Verb("ladder", "status", kinds=MACHINE, rigs=BOTH, lease="free", paused_ok=True, cli="ladder",
+    Verb("ladder", "status", kinds=SERVED, rigs=BOTH, lease="free", paused_ok=True, cli="ladder",
          summary="the ladder's evidence on this machine: each stage's done scale, allowance and passed (08 §4.4)"),
     Verb("stream", None, drives=True, coalesced=True, rigs=BOTH, args=args("target:pose|deg6|num"), widget="target.sliders",
          cli_why=GESTURE, summary="the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet)"),
@@ -59,9 +59,9 @@ _ROWS: tuple[Verb, ...] = (
     Verb("script", None, drives=True, rigs=BOTH, args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str params?:params record?:slug"),
          widget="script.run", cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID]",
          summary="run a script: a registry script (its params), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it)"),
-    Verb("script", "pause", drives=True, rigs=BOTH, kinds=MACHINE, cli="script pause",
+    Verb("script", "pause", drives=True, rigs=BOTH, kinds=SERVED, cli="script pause",
          summary="pause the run (holds where it stands; the one script clock on both rigs)"),
-    Verb("script", "resume", drives=True, rigs=BOTH, kinds=MACHINE, cli="script resume",
+    Verb("script", "resume", drives=True, rigs=BOTH, kinds=SERVED, cli="script resume",
          summary="resume the run (the one script clock on both rigs)"),
     Verb("stopScript", None, lease="free", paused_ok=True, widget="script.stop", cli="stop-script", summary="end the running script"),
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
@@ -79,61 +79,60 @@ _ROWS: tuple[Verb, ...] = (
     _sim("disturb", kinds=SIMULATED, widget="disturb.add"),
     _sim("stream", kinds=SIMULATED, widget="disturb.stream"),
     # ---- the crank-level rig (12 §3.6, P1.7): the legs' verbs, and the calibration verbs that act on the running machine ----
-    Verb("fw", "log", kinds=MACHINE, rigs=BOTH, args=args("wait?:num"), cli="fw log [--wait S]",
+    Verb("fw", "log", kinds=SERVED, rigs=BOTH, args=args("wait?:num"), cli="fw log [--wait S]",
          summary="the G474's console (LOG!: its last lines and counters), read with the drives off (13 §A4)"),
     # ---- calibration (12 §3.5, P3.5a): the reads are free; the writes and the drives are calrun's (lease, drives: dropped by Stop) ----
-    Verb("cal", "status", kinds=ALL, rigs=BOTH, lease="free", cli="cal status", summary="the calibration file: rev, zero, turns, trims"),
-    Verb("cal", "history", kinds=ALL, rigs=BOTH, lease="free", args=args("limit?:int"), cli="cal history [--limit N]",
+    Verb("cal", "status", rigs=BOTH, lease="free", cli="cal status", summary="the calibration file: rev, zero, turns, trims"),
+    Verb("cal", "history", rigs=BOTH, lease="free", args=args("limit?:int"), cli="cal history [--limit N]",
          summary="the file's revs, newest last (actor, reason, keys)"),
-    Verb("cal", "diff", kinds=ALL, rigs=BOTH, lease="free", args=args("a:int@ b:int@"), cli="cal diff A B",
+    Verb("cal", "diff", rigs=BOTH, lease="free", args=args("a:int@ b:int@"), cli="cal diff A B",
          summary="what changed between two revs (keys: the old and new values)"),
-    Verb("cal", "job", kinds=ALL, rigs=BOTH, lease="free", cli="cal job", summary="the current calibration job: its state and progress (06 P3.5b)"),
-    Verb("cal", "next", kinds=ALL, rigs=BOTH, lease="free", cli="cal next [--all]", args=args("all?:bool"),
+    Verb("cal", "job", rigs=BOTH, lease="free", cli="cal job", summary="the current calibration job: its state and progress (06 P3.5b)"),
+    Verb("cal", "next", rigs=BOTH, lease="free", cli="cal next [--all]", args=args("all?:bool"),
          summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (ident/steps: next_info, step_list; 06 P3.5a)"),
     # vision calibration (user 11-30, host/camera/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
-    Verb("cal", "vision", kinds=MACHINE, rigs=BOTH, lease="free", args=args("since?:num"), cli="cal vision [--since T]",
+    Verb("cal", "vision", kinds=SERVED, rigs=BOTH, lease="free", args=args("since?:num"), cli="cal vision [--since T]",
          summary="the vision calibration: Live or not, and its rows after `since` (per leg true − read deg, rms, rms_px, corners, why)"),
-    Verb("cal", "vision.live", kinds=MACHINE, rigs=BOTH, lease="free", args=args("on:bool"), cli="cal vision-live --on|--no-on",
+    Verb("cal", "vision.live", kinds=SERVED, rigs=BOTH, lease="free", args=args("on:bool"), cli="cal vision-live --on|--no-on",
          summary="vision calibration Live (measure back to back, a timeline) or Off"),
-    Verb("cal", "vision.measure", kinds=MACHINE, rigs=BOTH, lease="free", cli="cal vision-measure",
+    Verb("cal", "vision.measure", kinds=SERVED, rigs=BOTH, lease="free", cli="cal vision-measure",
          summary="one vision measurement now (its row comes in cal.vision)"),
-    Verb("cal", "vision.tau", kinds=MACHINE, rigs=BOTH, lease="free", cli="cal vision-tau",
+    Verb("cal", "vision.tau", kinds=SERVED, rigs=BOTH, lease="free", cli="cal vision-tau",
          summary="the camera's time offset τ from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating "
                  "motion; a measured τ is used by the rows from then on (cal.vision's tau: s, sd_s, lag)"),
-    Verb("calrun", "vision.apply", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", cli="cal vision-apply",
+    Verb("calrun", "vision.apply", kinds=SERVED, rigs=BOTH, drives=True, lease="lease", cli="cal vision-apply",
          summary="calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked "
                  "(host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision"),
-    Verb("calrun", "vision.follow", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", args=args("on:bool"), cli="cal vision-follow --on|--no-on",
+    Verb("calrun", "vision.follow", kinds=SERVED, rigs=BOTH, drives=True, lease="lease", args=args("on:bool"), cli="cal vision-follow --on|--no-on",
          summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "
                  "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow"),
-    Verb("calrun", "step.run", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:STEP_RUNS)@ name:slug@"),
+    Verb("calrun", "step.run", kinds=SERVED, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)"),
-    Verb("calrun", "fit", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:FIT_STEPS)@ recs:str@"),
+    Verb("calrun", "fit", kinds=SERVED, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:FIT_STEPS)@ recs:str@"),
          cli="cal fit STEP RECS", summary="a fit of recorded boards (ident.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)"),
-    Verb("calrun", "lens.record", kinds=MACHINE, rigs=BOTH, drives=True, args=args("name:slug@ seconds?:int"),
+    Verb("calrun", "lens.record", kinds=SERVED, rigs=BOTH, drives=True, args=args("name:slug@ seconds?:int"),
          cli="cal lens-record NAME [--seconds S]", summary="camd records a lens run for the hand-held board (no machine moves; 06 P3.5b)"),
-    Verb("calrun", "restore", kinds=MACHINE, rigs=BOTH, drives=True, args=args("rev:int@ expect_rev:int"), cli="cal restore REV --expect-rev N", summary="the file as it was at a rev, as a new rev (off only)"),
-    Verb("calrun", "board.record", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("name:slug@ scale?:num"),
+    Verb("calrun", "restore", kinds=SERVED, rigs=BOTH, drives=True, args=args("rev:int@ expect_rev:int"), cli="cal restore REV --expect-rev N", summary="the file as it was at a rev, as a new rev (off only)"),
+    Verb("calrun", "board.record", kinds=SERVED, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("name:slug@ scale?:num"),
          cli="cal board-record NAME [--scale K]",
          summary="the board calibration's still poses, driven by the hub (06 P3.6; the crank-level rig: the catalog's 'platform' is P3.6's own note)"),
-    Verb("calrun", "record", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease",
+    Verb("calrun", "record", kinds=SERVED, rigs=BOTH, drives=True, lease="lease",
          args=args("step:str@ scale?:num collect?:bool"), cli="cal record STEP [--scale S] [--collect]",
          summary="one bring-up step recorded through the hub into runs/ (host/cal/calrecord.py RECORDABLE; the others say why not)"),
-    Verb("calrun", "trim", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg[0,5]@ deg:num[-2,2]@"), cli="cal trim LEG DEG",
+    Verb("calrun", "trim", kinds=SERVED, rigs=BOTH, drives=True, args=args("leg:leg[0,5]@ deg:num[-2,2]@"), cli="cal trim LEG DEG",
          summary="move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/cal/caltrim.py; the crank rig: while it is on)"),
-    Verb("calrun", "current", kinds=MACHINE, rigs=BOTH, drives=True, args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@"), cli="cal current MA",
+    Verb("calrun", "current", kinds=SERVED, rigs=BOTH, drives=True, args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@"), cli="cal current MA",
          summary="the drives' working current (off only)"),
-    Verb("calrun", "zero.apply", kinds=MACHINE, rigs=BOTH, drives=True,
+    Verb("calrun", "zero.apply", kinds=SERVED, rigs=BOTH, drives=True,
          args=args("source:enum(host.cal.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"),
          cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
          summary="make legs read the given theta (host/cal/rezero.py: the only re-zero)"),
-    Verb("calrun", "skip.watch", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("on:bool apply?:bool"), cli="cal skip-watch --on|--no-on [--apply]",
+    Verb("calrun", "skip.watch", kinds=SERVED, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("on:bool apply?:bool"), cli="cal skip-watch --on|--no-on [--apply]",
          summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic; 06 P3.7)"),
     # ---- the shadow (12 §3.1, P2.4c): beside the real machine when SP2_SHADOW=1 at start; refused when the session has none ----
-    Verb("shadow", "on", kinds=MACHINE, lease="free", cli="shadow on", summary="the shadow beside this machine: on (tap and child)"),
-    Verb("shadow", "off", kinds=MACHINE, lease="free", cli="shadow off", summary="the shadow off: the tap comes off, the child idles"),
+    Verb("shadow", "on", kinds=SERVED, lease="free", cli="shadow on", summary="the shadow beside this machine: on (tap and child)"),
+    Verb("shadow", "off", kinds=SERVED, lease="free", cli="shadow off", summary="the shadow off: the tap comes off, the child idles"),
 )
-assert {v.type for v in _ROWS if v.type in ("claim", "power", "mode")} and ALL  # (ALL: the default kinds)
 
 # the rows that move or calibrate: an absent machine (no G474 plugged in, host/absent.py) refuses them (the real admit's device check)
 NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "script", "stopScript", "calrun", "stream"})

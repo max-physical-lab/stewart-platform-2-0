@@ -12,14 +12,14 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .verbs import ALL, SIM, Arg, args
+from .verbs import ANY_KIND, SIM, Arg, args
 
 
 @dataclass(frozen=True)
 class Route:
     path: str  # the URL path; `{name}` filled from the argument of that name
     methods: tuple[str, ...]
-    kinds: frozenset[str] = ALL
+    kinds: frozenset[str] = ANY_KIND
     cli: str | None = None
     cli_why: str = ""
     args: tuple[Arg, ...] = ()
