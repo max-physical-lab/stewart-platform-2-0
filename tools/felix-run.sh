@@ -66,12 +66,15 @@ main() {
   # then the commit: from oscar
   # by its sha (git's v2 protocol serves any sha), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
   # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
+  # Never FETCH_HEAD (X81, 11-30): runs share it, and one run's fetch of an oscar snapshot landed between another's fetch of main and its
+  # merge of FETCH_HEAD: felix main fast-forwarded onto a working-tree snapshot. Main merges origin's ref by name; no fetch writes FETCH_HEAD.
   if [ "$target_name" = felix ]; then
     ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
-      && git fetch -q origin main 2>/dev/null && git merge -q --ff-only FETCH_HEAD 2>/dev/null; then :; \
+      && git fetch -q --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null \
+      && git merge -q --ff-only refs/remotes/origin/main 2>/dev/null; then :; \
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
-    fetch="git fetch -q oscar $ref:refs/runs/$id/ref || git fetch -q origin $ref:refs/runs/$id/ref"
-  else fetch="git fetch -q origin $ref:refs/runs/$id/ref"; fi
+    fetch="git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
+  else fetch="git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"; fi
   # Run worktrees a killed run left behind (its cleanup never ran): idle (no process names the path) and over a day old go first.
   ssh_ "$target" "cd $repo && { for d in /tmp/sp2-run-*; do [ -d \"\$d\" ] && [ -n \"\$(find \"\$d\" -maxdepth 0 -mmin +1440)\" ] \
     && ! pgrep -f \"\$d\" >/dev/null && { git worktree remove --force \"\$d\" 2>/dev/null || rm -rf \"\$d\"; }; done; git worktree prune; } 2>/dev/null || :"
