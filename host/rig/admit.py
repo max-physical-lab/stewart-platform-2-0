@@ -71,8 +71,8 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         if v > min(peak, RUN_PEAK) * 1.0001:
             raise Refused(f"traj peak speed {v:.1f} deg/s > {min(peak, RUN_PEAK):g}")
         a, k, leg = accel.peak_accel(traj, dt, rest=False)
-        if not accel.within(a):
-            raise Refused(f"traj: acceleration {a:.0f} deg/s² at sample {k} leg {leg} > the cap {accel.A_LIM:g}")
+        if not accel.plannable(a):
+            raise Refused(f"traj: acceleration {a:.0f} deg/s² at sample {k} leg {leg} > a plan's room {accel.A_PLAN:.0f}")
         to = traj[-1]
     label = args.get("cmd_sha1")
     if label is not None and not (isinstance(label, str) and re.fullmatch("[0-9a-f]{40}", label)):
@@ -97,6 +97,6 @@ def size_run(st: Start, th_now: np.ndarray) -> float:
         raise Refused("already there: no move")
     dur = far * np.pi / st.peak / (2 if st.mode == "arrive" else 1)
     a = accel.cosine_peak_accel(far, dur, 0.5 if st.mode == "arrive" else 1.0)
-    if not accel.within(a):
-        raise Refused(f"{st.mode}: peak acceleration {a:.0f} deg/s² > the cap {accel.A_LIM:g}: slower")
+    if not accel.plannable(a):
+        raise Refused(f"{st.mode}: peak acceleration {a:.0f} deg/s² > a plan's room {accel.A_PLAN:.0f}: slower")
     return dur

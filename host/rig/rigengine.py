@@ -155,7 +155,7 @@ class Engine:
             raise Refused("the machine is not on: enable it first")
         target = np.radians(to_crank("crank", np.broadcast_to(np.asarray(th, float), (6,))) - self.zero)  # (the command's frame, rad)
         if self.stream is None:
-            self.stream = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_LIM), start=np.radians(self.c))
+            self.stream = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_PLAN), start=np.radians(self.c))
             self.stream.reset(np.radians(self.c))
         self.stream.set(target)
 

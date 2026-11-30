@@ -32,9 +32,9 @@ def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_
     poses = _ticks(realscripts.excite(1.0, 6.0, 1.0), HOME, RATE)
     th = accel.crank_path(_ik(), poses, RATE)
     acc, k, leg = accel.peak_accel(th, 1 / RATE)
-    assert not accel.within(acc)
+    assert not accel.plannable(acc)
     assert A_LIM == 5000.0
-    with pytest.raises(ValueError, match=rf"{acc:,.0f} deg/s² at t = {k / RATE:.4f} s \(leg {leg}\) > 5,000") as e:
+    with pytest.raises(ValueError, match=rf"{acc:,.0f} deg/s² at t = {k / RATE:.4f} s \(leg {leg}\) > {accel.A_PLAN:,.0f}") as e:
         accel.check_poses(_rig(), poses, RATE, "excite")
     assert "refused, not smoothed (X68)" in str(e.value)
 
@@ -43,7 +43,7 @@ def test_excite_at_the_default_scale_is_inside_the_cap():
     poses = _ticks(realscripts.excite(**realscripts.DEFAULTS), HOME, RATE)
     th = accel.crank_path(_ik(), poses, RATE)
     acc, _, _ = accel.peak_accel(th, 1 / RATE)
-    assert accel.within(acc), acc
+    assert accel.plannable(acc), acc
     accel.check_poses(_rig(), poses, RATE, "excite")  # no raise
 
 

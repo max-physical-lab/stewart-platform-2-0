@@ -59,7 +59,7 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
 
     fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
     got = scriptgen.speed(fast, HOME, RATE, None)
-    assert got["accel"] > accel.A_LIM and got["k"] == pytest.approx(np.sqrt(got["accel"] / accel.A_LIM))  # acceleration binds
+    assert got["accel"] > accel.A_PLAN and got["k"] == pytest.approx(np.sqrt(got["accel"] / accel.A_PLAN))  # acceleration binds
     slow, crank_q = scriptgen.stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
     for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
         g, t = accel.AccelGuard(), 0.0

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.safety.accel import A_LIM
+from host.safety.accel import A_PLAN
 from host.planning import Budget
 from host.rig.rigdata import MAP_OFFSET, MAP_SIGN, MOVE_PEAK_MAX
 
@@ -23,7 +23,7 @@ class CrankRig:
     """The crank-level rig as the one planner's rig (host/plan.py PlanRig): its pose is the crank angles themselves (rad; the affine map of
     to_crank is a sign and an offset, so a straight line in theta is a straight line in crank angles and the planner's magnitudes are the
     same), one inertia (M = I), no gravity or coupling terms, and the budget of host/streamparts.py CrankBudget: the speed W (MOVE_PEAK_MAX,
-    deg/s → rad/s) and the room A_LIM (deg/s² → rad/s²), with no chatter and no power ceiling (p_max inf)."""
+    deg/s → rad/s) and the room A_PLAN (deg/s² → rad/s²), with no chatter and no power ceiling (p_max inf)."""
 
     def place(self, pose) -> None:
         return None
@@ -35,7 +35,7 @@ class CrankRig:
         return {"M": np.eye(6), "g": np.zeros(6), "h": np.zeros(6)}
 
     def budget(self, rate: float) -> Budget:
-        return Budget(per_torque=1.0, chatter=0.0, a_max=float(np.radians(A_LIM)), p_max=float("inf"), ratio=1.0,
+        return Budget(per_torque=1.0, chatter=0.0, a_max=float(np.radians(A_PLAN)), p_max=float("inf"), ratio=1.0,
                       w_max=float(np.radians(MOVE_PEAK_MAX)))
 
 

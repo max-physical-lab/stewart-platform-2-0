@@ -16,7 +16,7 @@ import numpy as np
 from scipy import signal
 
 
-from .safety.accel import A_LIM
+from .safety.accel import A_PLAN
 from .safety.accel import peak_accel
 from .scripts import Script
 from core.profile import smoothstep
@@ -129,7 +129,7 @@ def speed(script: Script, home, rate: float, vmax: float | None) -> dict:
     peak, acc = crank_motion(script, home, rate, dyn.crank_q)
     # 11-30: the speed rule alone certified scripts (X77): the acceleration cap (X68) is the script's too. Slowing by k divides the
     # continuous peaks by k and k² exactly (the same path in k times the time)
-    return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_LIM))), "accel": acc}
+    return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_PLAN))), "accel": acc}
 
 
 def stretched(script: Script, k: float) -> Script:

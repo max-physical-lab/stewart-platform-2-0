@@ -1,5 +1,5 @@
 """The stream filter's pure parts (P1.14b2: one stream filter for both rigs; the real path imports it, so no simulator here): the budget's
-answer at one pose (Local), the gravity limit (GravityLimit), and the crank rig's budget (CrankBudget: host/safety/accel.A_LIM is the room).
+answer at one pose (Local), the gravity limit (GravityLimit), and the crank rig's budget (CrankBudget: host/safety/accel.A_PLAN is the room).
 The platform's StreamBudget (dynamics, mujoco) stays in host/streambudget.py and imports these."""
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ class Local:
 
 class CrankBudget:
     """The stream filter's budget on the crank-level rig (P1.14b2: one stream filter for both rigs). The crank rates are the joint rates (J = I);
-    each leg's acceleration is its own (A = I, no catch-up: V = I, y = 1); each leg's room is the one safety layer's cap (host/safety/accel.A_LIM,
+    each leg's acceleration is its own (A = I, no catch-up: V = I, y = 1); each leg's room is the one safety layer's plan room (host/safety/accel.A_PLAN,
     deg/s² → rad/s²); W is the rig's speed ceiling (`w_deg`, deg/s → rad/s). No gravity: the crank rig has no pose to hold against, and no chatter
     budget of its own (C = 0): the ceiling is the rig's, not the platform's drives'."""
 

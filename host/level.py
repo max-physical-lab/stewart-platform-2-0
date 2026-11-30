@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import numpy as np
 
+from host.safety.accel import A_TRIM
+
 RAMP = 0.05  # rad/s per crank: the trim's speed (a 1.5° tilt's ~0.03 rad in ~0.6 s; a knocked leg's 18° in ~6 s)
-RAMP_ACC = 1.0  # rad/s² per crank (57 deg/s²): the trim's acceleration, ~1 % of the commanded crank's cap (host/safety/accel.py A_LIM)
-# so a trim under any mode's motion leaves that motion's budget (11-30, real machine: a trim that started at full speed
+RAMP_ACC = float(np.radians(A_TRIM))  # rad/s² per crank (1, 57 deg/s²): the trim's acceleration, its share of the cap (host/safety/accel.py
+# A_TRIM; plans get A_PLAN, the rest), so a trim under any mode's motion stays within the guard (11-30, real machine: a trim that started at full speed
 # in one tick, stepped per tick rather than per second, read 8,015 deg/s² through the ticks' jitter and the host stopped)
 
 
