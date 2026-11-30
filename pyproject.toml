@@ -32,6 +32,7 @@ bench = [
 dev = [
     "basedpyright==1.31.0",
     "cadquery-ocp-stubs==8.0.1.1.0",
+    "import-linter>=2.1",
     "pypdf>=5.0",
     "pytest>=9.1.1",
     "pytest-timeout>=2.4.0",
@@ -93,3 +94,51 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a private repo): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
 hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "29292e0b64f3ee604cd586f818e685ea705649a6" }
+
+[tool.importlinter]
+# The package layers (npm run lint: `lint-imports`). Low to high: core, kin -> twin -> space -> plant -> control -> vision -> host ->
+# ident -> evals. A lower package never imports a higher one; the two ignores are host's lazy calls into the bring-up step registry.
+root_packages = ["core", "kin", "twin", "space", "plant", "control", "vision", "host", "ident", "evals", "mech", "source", "bench"]
+
+[[tool.importlinter.contracts]]
+name = "twin is below space and the simulation"
+type = "forbidden"
+source_modules = ["twin"]
+forbidden_modules = ["space", "plant", "control", "vision", "host", "ident", "evals", "mech"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "space is below the simulation"
+type = "forbidden"
+source_modules = ["space"]
+forbidden_modules = ["plant", "control", "vision", "host", "ident", "evals", "mech"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "plant (the simulated world) is below control and the host"
+type = "forbidden"
+source_modules = ["plant"]
+forbidden_modules = ["control", "vision", "host", "ident", "evals", "mech"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "control is below the host"
+type = "forbidden"
+source_modules = ["control"]
+forbidden_modules = ["vision", "host", "ident", "evals", "mech"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "vision is below ident and evals"
+type = "forbidden"
+source_modules = ["vision"]
+forbidden_modules = ["ident", "evals"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "host is below ident and evals"
+type = "forbidden"
+source_modules = ["host"]
+forbidden_modules = ["ident", "evals"]
+allow_indirect_imports = true
+ignore_imports = ["host.cal.calreads -> ident.steps", "host.cal.calrecord -> ident.step_can"]
