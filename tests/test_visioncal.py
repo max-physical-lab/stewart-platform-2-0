@@ -3,6 +3,7 @@ board model, the board not detected, the plate moved, camd down). Live measures 
 the snapshot (the rows after `since`). camd and the judge child are faked (no camera, no mujoco here)."""
 
 import json
+import threading
 import time
 from types import SimpleNamespace
 
@@ -80,8 +81,30 @@ def until(cond, s=5.0):
         time.sleep(0.01)
 
 
-def test_live_measure_and_the_verb(tmp_path, store, monkeypatch):
+class FakeStream:
+    """host/visionstream.py's stand-in: a row every 20 ms while started (its own thread), as the stream would emit."""
+
+    instances: list = []
+
+    def __init__(self, *, on_row, **kw):
+        self.on_row, self.stopped = on_row, False
+        self._stop = threading.Event()
+        FakeStream.instances.append(self)
+
+    def start(self):
+        def run():
+            while not self._stop.wait(0.02):
+                self.on_row({"at": time.time(), "ok": True, "e_deg": [0.0] * 6, "trusted": True, "rms_px": 0.3})
+        threading.Thread(target=run, daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+        self.stopped = True
+
+
+def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
+    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     j = Judge()
     vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=j)
     live = SimpleNamespace(vision=vc)
@@ -96,6 +119,7 @@ def test_live_measure_and_the_verb(tmp_path, store, monkeypatch):
         until(lambda: len(vc.rows) >= 4)
         since = vc.rows[1]["at"]
         visioncal.verb(live, {"type": "cal", "action": "vision.live", "on": False})
+        assert FakeStream.instances[-1].stopped and vc.stream is None
         snap = visioncal.verb(live, {"type": "cal", "action": "vision", "since": since})
         assert snap["live"] is False and all(r["at"] > since for r in snap["rows"]) and snap["last"] == vc.rows[-1]
     finally:

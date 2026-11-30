@@ -6,7 +6,8 @@ monitor). Its row: per leg e_deg = true − read (deg), their rms, the still's r
 trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too, with `why`: the board is not in view (no corner in any frame),
 the plate moved (corners, but no still), camd is down, no board model in the store, or the judge failed.
 
-Live: the thread measures back to back (each takes a still's FRAMES frames at 10 Hz and one judge) and the page draws the rows as a timeline.
+Live: the camera's rows stream (host/visionstream.py: every detection paired with the crank at its exposure, judged, with its uncertainty), and
+the page draws the rows as a timeline. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
 Off: a measure() asks for one; a calibrate() runs host/visionzero.py's job (two stills, the re-zero, a check) on the same thread. What the
 thread is doing now is `progress` ({job, step, k, n}: a still's frame k of n, the judge, the re-zero), the last job's outcome `result`. Rows are kept in memory for the page (ROWS) and appended to visionlog.jsonl (the board's dir) for good. Reading
 the camera never drives a motor: the verbs are free (host/verbtable.py cal.vision*).
@@ -26,10 +27,11 @@ from host import paths
 from host.calstore import CalStore
 from host import visionzero
 from host.skipmonitor import FRAMES, _default_store, acquire
+from host.visionstream import VisionStream
 from host.worker import Worker
 from ident.skiprule import LIMIT, TRUST_PX
 
-ROWS = 4500  # rows kept for the page: an hour of Live at the ≥ 0.8 s a still takes (FRAMES at 10 Hz); every row is also in the log
+ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (~6 Hz: ~55 min); every row is also in the log
 LOG = "visionlog.jsonl"
 IDLE = 0.2  # s: the thread's wait while nothing is asked
 
@@ -40,6 +42,7 @@ class VisionCal:
         self.store_path = store_path or str(_default_store())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
+        self.stream: VisionStream | None = None  # Live's rows (set_live)
         self.busy = False  # a measurement is being taken
         self.progress: dict | None = None  # {job, step, k, n} while the thread works (the page's bar), else None
         self.result: dict | None = None  # the last calibrate job's outcome (host/visionzero.py), {at, ok, msg, …}
@@ -56,13 +59,25 @@ class VisionCal:
     def stop(self) -> None:
         self._stop.set()
         self._asked.set()
+        self._end_stream()
         if self._worker is not None:
             self._worker.close()
 
     def set_live(self, on: bool) -> None:
+        """Live: the camera's rows stream (host/visionstream.py: each detection paired with the crank at its exposure) until it is off."""
+        if on and self.stream is None:
+            self.stream = VisionStream(status=lambda: self.live.session.machine.status(),
+                                       zero=lambda: np.asarray(self.live.session.calib.zero_error, float), store_path=self.store_path,
+                                       rig=self._rig, on_row=self.record)
+            self.stream.start()
+        elif not on:
+            self._end_stream()
         self.on = bool(on)
-        if self.on:
-            self._asked.set()
+
+    def _end_stream(self) -> None:
+        if self.stream is not None:
+            self.stream.stop()
+            self.stream = None
 
     def measure(self) -> None:
         """One measurement, taken on the thread (the page reads it with snapshot: busy and progress, then the row)."""
@@ -88,12 +103,12 @@ class VisionCal:
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            if not (self.on or self._asked.wait(IDLE)):
+            if not self._asked.wait(IDLE):
                 continue
             self._asked.clear()
             if self._stop.is_set():
                 return
-            job, self._job = self._job, "measure"  # (Live measures back to back; a calibrate asked meanwhile runs at its turn)
+            job, self._job = self._job, "measure"
             self.busy, self.progress = True, {"job": job, "step": "", "k": 0, "n": 1}
             try:
                 if job == "calibrate":

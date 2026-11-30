@@ -1,0 +1,136 @@
+"""The vision calibration's Live as a stream (replaces the back-to-back stills of host/visioncal.py): every detection camd makes is paired
+with the crank angles at ITS exposure, judged, and kept as one row carrying its own uncertainty.
+
+    t_exp   = t_recv − τ           τ: host/visiondelay.py's estimate (tau_s, tau_sd_s); until one is measured 0, and the row says so
+    q, v    = ReadHistory.at(t_exp) the G474's stamped reads around the exposure (host/readhist.py); NaN: no trusted pair → not ok
+    e       = judge(q, ids, px)     host/visionwork.py in its child: e = true − q (deg), rms_px (the board model's reprojection)
+    σ_row   = |v|max · sqrt(τ_sd² + (E/2)²)   the crank's speed times the time's uncertainty; E: the exposure (its bound: 1/fps)
+    trusted = rms_px ≤ TRUST_PX and σ_row ≤ ROW_SIGMA_DEG
+
+ROW_SIGMA_DEG (0.15°: the camera's own still noise, ident/camnoise.py) is the speed limit of a streamed row: at 30 °/s it holds with
+δt ≤ 5 ms. The judge runs in its child, one call after another, so rows come out in detection order; each is emitted through `on_row`.
+Camera frames come from camd over HTTP (host/camdfeed.py); crank angles from the machine's status (host/readhist.py feeds on it).
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+from collections import deque
+from collections.abc import Callable
+from concurrent.futures import Future
+
+import numpy as np
+
+from host import camdfeed
+from host.readhist import ReadHistory
+from host.worker import Worker
+from ident.skiprule import TRUST_PX
+
+ROW_SIGMA_DEG = 0.15  # deg: a streamed row's uncertainty limit (the camera's still noise; see the module doc)
+POLL_WAIT = 0.02  # s: a camd call waits this long for the next detection (the crank is read between calls)
+RETRY_S = 0.5  # s: after camd does not answer, the wait before the next try
+PENDING = 64  # judge calls waiting at most (a slow judge: the oldest waiting detection is dropped, counted)
+
+
+class VisionStream:
+    def __init__(self, *, status: Callable[[], object], zero: Callable[[], np.ndarray], store_path: str, rig: dict,
+                 on_row: Callable[[dict], None], tau_s: float = 0.0, tau_sd_s: float = math.nan, exposure_s: float = 1 / 30,
+                 fetch: Callable[[int | None, float], dict] | None = None, worker=None):
+        """status(): the machine's Status (host-time stamps); zero(): the calibration's zero error (rad, per leg); on_row(row): each row, in
+        detection order. tau_s, tau_sd_s: the camera's offset (host/visiondelay.py); exposure_s: the exposure's bound (s)."""
+        self.status, self.zero, self.store_path, self.rig, self.on_row = status, zero, store_path, rig, on_row
+        self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
+        self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
+        self.hist = ReadHistory()
+        self.error: str | None = None  # what stopped the last step (camd, the machine's link): the thread lives on
+        self.counts = {"detections": 0, "rows": 0, "gap": 0, "no_reads": 0, "dropped": 0}
+        self._worker, self._own_worker = worker, worker is None
+        self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="vision-stream", daemon=True)
+
+    def start(self) -> None:
+        if not self._thread.is_alive():
+            self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread.is_alive() and threading.current_thread() is not self._thread:
+            self._thread.join(2.0)
+        if self._own_worker and self._worker is not None:
+            self._worker.close()
+
+    # ---- the thread ----
+    def _run(self) -> None:
+        since: int | None = None
+        while not self._stop.is_set():
+            try:
+                if since is None:
+                    since = int(self.fetch(None, 0.0)["head"])  # from now on: nothing before the stream started
+                self.hist.feed(self.status(), self.zero())
+                got = self.fetch(since, POLL_WAIT)
+                self.error = None
+            except Exception as e:  # camd down, the machine's link: said in `error`; the stream carries on when they answer
+                self.error = f"{type(e).__name__}: {e}"
+                self._stop.wait(RETRY_S)
+                continue
+            self.counts["gap"] += int(got.get("gap", 0))
+            for d in got["dets"]:
+                self.counts["detections"] += 1
+                since = d["seq"]
+                self._submit(d)
+            self._collect()
+
+    def _submit(self, d: dict) -> None:
+        t_exp = d["mono"] - self.tau
+        q, v = self.hist.at([t_exp])
+        meta = {"seq": d["seq"], "mono": d["mono"], "t_exp": t_exp, "at": d["wall"], "corners": len(d["ids"]), "q": q[0], "v": v[0]}
+        if len(self._pending) >= PENDING:
+            self._pending.popleft()
+            self.counts["dropped"] += 1
+        if not np.isfinite(q).all():
+            self.counts["no_reads"] += 1
+            self._pending.append(({**meta, "why": "no trusted encoder reads around the exposure (a gap, or before the first read)"}, None))
+            return
+        fut = self._judge().call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]})
+        self._pending.append((meta, fut))
+
+    def _judge(self) -> Worker:
+        if self._worker is None:
+            self._worker = Worker("host.visionwork:VisionWork", self.rig)
+        return self._worker
+
+    def _collect(self) -> None:
+        while self._pending and (self._pending[0][1] is None or self._pending[0][1].done()):
+            meta, fut = self._pending.popleft()
+            if fut is None:
+                self._emit(self._not_judged(meta, meta["why"]))
+                continue
+            try:
+                judged = fut.result()
+            except Exception as e:  # the judge failed (the model, the FK): the row says so
+                self._emit(self._not_judged(meta, f"{type(e).__name__}: {e}"))
+                continue
+            self._emit(self._row(meta, judged))
+
+    def _not_judged(self, meta: dict, why: str) -> dict:
+        return {"at": meta["at"], "mono": meta["mono"], "t_exp": meta["t_exp"], "seq": meta["seq"], "ok": False, "why": why,
+                "tau_s": self.tau, "tau_sd_s": None if math.isnan(self.tau_sd) else self.tau_sd, "trusted": False,
+                "e_deg": None, "read_deg": None, "rms_deg": None, "rms_px": None, "corners": meta["corners"]}
+
+    def _row(self, meta: dict, j: dict) -> dict:
+        v_max = float(np.max(np.abs(meta["v"])))  # rad/s, the fastest leg at the exposure
+        sigma = math.degrees(v_max * math.sqrt(self.tau_sd**2 + (self.exposure / 2) ** 2)) if math.isfinite(self.tau_sd) else math.nan
+        e = [round(float(x), 4) for x in j["e_deg"]]
+        rms_px = float(j["rms_px"])
+        return {"at": meta["at"], "mono": meta["mono"], "t_exp": meta["t_exp"], "seq": meta["seq"], "ok": True, "why": None,
+                "e_deg": e, "read_deg": [round(math.degrees(x), 4) for x in meta["q"]],
+                "rms_deg": round(float(np.sqrt(np.mean(np.square(e)))), 4), "rms_px": round(rms_px, 3), "corners": int(j["corners"]),
+                "speed_deg_s": round(math.degrees(v_max), 3), "sigma_deg": None if math.isnan(sigma) else round(sigma, 4),
+                "tau_s": self.tau, "tau_sd_s": None if math.isnan(self.tau_sd) else self.tau_sd,
+                "trusted": bool(rms_px <= TRUST_PX and math.isfinite(sigma) and sigma <= ROW_SIGMA_DEG)}
+
+    def _emit(self, row: dict) -> None:
+        self.counts["rows"] += 1
+        self.on_row(row)

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host import camproxy, paths
+from host import camdfeed, paths
 from host.rigmap import to_target
 from host.worker import Worker
 from ident.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
@@ -71,15 +71,6 @@ def _busy(live, st) -> bool:
             or bool(getattr(st, "fault", "")))
 
 
-def _detections(since: int | None, wait: float = 0.0) -> dict:
-    """camd's detections after `since` (vision/camd.py detections): since None, the head only."""
-    q = "" if since is None else f"?since={since}&wait={wait:g}"
-    code, body, _ = camproxy._get("/detections" + q, timeout=wait + 2.0)
-    if code != 200:
-        raise RuntimeError(f"camd /detections: {code}")
-    return json.loads(body)
-
-
 def acquire(live, frames: int = FRAMES, on_frame=None) -> dict:
     """One still: the next `frames` detections camd makes from now (each paired by np.interp on the monotonic clock with the machine's
     crank angle, sampled between the calls).
@@ -87,13 +78,13 @@ def acquire(live, frames: int = FRAMES, on_frame=None) -> dict:
     any frame saw the board, and the most corners one saw (not seen: the board is not in view; seen: the plate moved). on_frame(k): after
 each frame (k of `frames`). The skip monitor's and the vision calibration's (host/visioncal.py)."""
     zero = np.asarray(live.session.calib.zero_error, float)
-    since = _detections(None)["head"]  # the frames from now on: nothing kept from before
+    since = camdfeed.head()  # the frames from now on: nothing kept from before
     ts, qs, rows = [], [], []
     end = time.monotonic() + ACQUIRE_S
     while len(rows) < frames and time.monotonic() < end:
         t0 = time.monotonic()
         q = np.asarray(live.session.machine.status().q, float) + zero
-        got = _detections(since, POLL_WAIT)
+        got = camdfeed.detections(since, POLL_WAIT)
         ts.append(t0)
         qs.append(q)
         for d in got["dets"][: frames - len(rows)]:

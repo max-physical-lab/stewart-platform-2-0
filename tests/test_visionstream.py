@@ -1,0 +1,130 @@
+"""host/visionstream.py: one row per detection, paired with the crank at its exposure (arrival − τ), judged, with its own uncertainty.
+The camera (camd), the machine's status and the judge child are faked; no hardware."""
+
+import math
+from concurrent.futures import Future
+from types import SimpleNamespace
+
+import numpy as np
+
+from host.visionstream import ROW_SIGMA_DEG, VisionStream
+
+LEGS = 6
+
+
+class FakeWorker:
+    """The judge child: every call answers with a settled future (or a pending one the test resolves), and is recorded."""
+
+    def __init__(self, e=(0.1, -0.2, 0.0, 0.3, 0.0, -0.1), rms_px=0.4, fail=None, hold=False):
+        self.e, self.rms_px, self.fail, self.hold = list(e), rms_px, fail, hold
+        self.calls, self.futures = [], []
+
+    def call(self, name, store, still):
+        self.calls.append(still)
+        f = Future()
+        self.futures.append(f)
+        if not self.hold:
+            self._settle(f)
+        return f
+
+    def _settle(self, f):
+        if self.fail:
+            f.set_exception(RuntimeError(self.fail))
+        else:
+            f.set_result({"e_deg": self.e, "rms_px": self.rms_px, "corners": 40, "bad": [], "q_rad": [0.0] * LEGS, "mono": 0.0})
+
+    def close(self):
+        pass
+
+
+def linear_reads(stream, v=1.0, t0=0.0, t1=3.0, hz=67.0):
+    """The encoders: every drive read at its own stamp along q = v·t (rad, all legs alike), zero offset 0."""
+    for k in range(int(t0 * hz), int(t1 * hz)):
+        t = k / hz
+        stamps = np.full(LEGS, t) + np.arange(LEGS) * 1e-4
+        stream.hist.feed(SimpleNamespace(t=stamps, q=v * stamps))
+
+
+def det(seq, mono, ids=range(40)):
+    return {"seq": seq, "mono": mono, "wall": 1_700_000_000.0 + mono, "ids": list(ids), "px": [[0.0, 0.0]] * len(list(ids))}
+
+
+def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30):
+    return VisionStream(status=lambda: None, zero=lambda: np.zeros(LEGS), store_path="calibration.json", rig={}, on_row=rows.append,
+                        tau_s=tau, tau_sd_s=tau_sd, exposure_s=exposure, fetch=lambda s, w: {"head": 0, "dets": []}, worker=worker or FakeWorker())
+
+
+def drain(s, n_pending=None):
+    s._collect()
+
+
+def test_a_row_pairs_the_crank_at_its_exposure_not_at_its_arrival():
+    rows, w = [], FakeWorker()
+    s = make(rows, w, tau=0.03)
+    linear_reads(s, v=1.0)
+    s._submit(det(1, mono=2.0))
+    drain(s)
+    assert len(rows) == 1 and rows[0]["ok"] and rows[0]["trusted"] is not None
+    assert abs(rows[0]["t_exp"] - 1.97) < 1e-12
+    # the still the judge got: the crank angle at the exposure, 1.97 rad (q = v·t)
+    assert abs(w.calls[0]["q"][0] - 1.97) < 1e-6
+    assert abs(rows[0]["read_deg"][0] - math.degrees(1.97)) < 1e-3
+    assert rows[0]["e_deg"] == [0.1, -0.2, 0.0, 0.3, 0.0, -0.1]
+
+
+def test_no_trusted_reads_around_the_exposure_is_a_row_that_is_not_judged():
+    rows, w = [], FakeWorker()
+    s = make(rows, w, tau=0.03)
+    linear_reads(s, v=1.0, t0=1.0, t1=2.0)
+    s._submit(det(1, mono=0.5))  # before the first read kept
+    drain(s)
+    assert len(rows) == 1 and rows[0]["ok"] is False and "no trusted encoder reads" in rows[0]["why"]
+    assert w.calls == []  # the judge is not asked for a crank it does not have
+
+
+def test_a_fast_crank_makes_an_untrusted_row_and_a_slow_one_a_trusted_row():
+    rows = []
+    s = make(rows, tau_sd=1e-3, tau=0.03)
+    linear_reads(s, v=10.0)  # 573 °/s: the time's uncertainty alone is ~10°
+    s._submit(det(1, mono=2.0))
+    drain(s)
+    assert rows[-1]["sigma_deg"] > ROW_SIGMA_DEG and rows[-1]["trusted"] is False
+    rows.clear()
+    s2 = make(rows, tau_sd=2e-4, tau=0.03)
+    linear_reads(s2, v=0.01)  # 0.57 °/s: sigma ~ 0.6·(0.2 ms, half exposure 17 ms) ≈ 0.01°
+    s2._submit(det(1, mono=2.0))
+    drain(s2)
+    assert rows[-1]["trusted"] is True and rows[-1]["sigma_deg"] < ROW_SIGMA_DEG
+
+
+def test_an_unknown_offset_leaves_every_row_untrusted():
+    rows = []
+    s = make(rows, tau_sd=math.nan)
+    linear_reads(s, v=0.01)
+    s._submit(det(1, mono=2.0))
+    drain(s)
+    assert rows[-1]["ok"] and rows[-1]["sigma_deg"] is None and rows[-1]["trusted"] is False and rows[-1]["tau_sd_s"] is None
+
+
+def test_a_failed_judge_is_a_row_that_says_why():
+    rows = []
+    s = make(rows, FakeWorker(fail="FK did not converge"))
+    linear_reads(s, v=1.0)
+    s._submit(det(1, mono=2.0))
+    drain(s)
+    assert rows[-1]["ok"] is False and "FK did not converge" in rows[-1]["why"]
+
+
+def test_rows_come_out_in_detection_order_behind_a_slow_judge():
+    rows = []
+    w = FakeWorker(hold=True)
+    s = make(rows, w)
+    linear_reads(s, v=0.01)
+    s._submit(det(1, mono=2.0))
+    s._submit(det(2, mono=2.05))
+    s._collect()
+    assert rows == []  # the first judge is still running: nothing passes it
+    for f in w.futures:
+        w._settle(f)
+    s._collect()
+    assert [r["seq"] for r in rows] == [1, 2]
