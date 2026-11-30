@@ -395,3 +395,6 @@
 | 439 | ![](439-console-compact-desktop.jpg) | console 由 7 列收成 5 列：End loads 併進 TOOL 列尾、狀態併進 foot（user 11-30：「空間利用率差、層次感死亡」）；Pose control 的錯誤訊息（bad tone）不再截斷，整段顯示。1600×1000。 |
 | 440 | ![](440-both-view-real.jpg) | Both 視圖（REAL hub `?view=both`，b1a94a77）：左＝shadow 雙生（琥珀，同一份實機指令位元組驅動的模擬機），右＝實機；兩台斷電垂下的姿態一致。之前雙生只有底座：頁面把判語 `off`（實機關機）當成不畫（f4046df8），且 P2.6 因 felix lane 負載的 overrun 讓 shadow 永遠暫停（X78，關機時不設閘）。 |
 | 441 | ![](441-real-acceptance-gui.jpg) | REAL 5 姿態驗收（11-30，main 4ee11ba9）——GUI：Playground Move 5 段（x −10；y +10、z −3；roll −2°／pitch +2°；yaw −10°、z +3；Rest），實測對 setpoint 誤差 ≤ 0.052 mm、≤ 0.033°，無 fault。CLI：`move --target … --speed 0.3` 6 段（home、x+10、y−10/z36、roll2/pitch−2、yaw10/z30、home）≤ 0.05 mm、≤ 0.026°（首輪第 3 段觸發 X79 → 修；第二輪 leg 1 靜默掛起 X80 → Release/Enable 後重跑全過）。 |
+| 442 | ![](442-vision-live-dark.jpg) | Vision Live（REAL，cc05f3d3，11-30 17:45 天黑）：每列說明為何不可判（「0 corners seen: ≥ 12 are needed」）、τ 狀態列、Measure τ；首列 0.10 s 出現（判官子行程隨 hub 預熱；先前每次 Live 冷啟動數秒無列）。 |
+| 443 | ![](443-board-camera-day-75-corners.jpg) | camd `/snap`（16:50，白天）：75/88 角點。**`/snap` 會畫綠圈在角點上**：在它上面量偵測抖動會被圈汙染（11-30 誤判一次），量測要用 `/record` 的原始幀。 |
+| 444 | ![](444-board-camera-dusk-default-9-corners.jpg) | 同一場景 17:10 黃昏（平均灰階 27）：OpenCV 預設偵測器 9 角點；改單一閾值窗 33 px、常數 2（`vision/target.py`）後 60 角點，白天 74.6 不變、每幀 56 → 19 ms。17:30 後平均灰階 17，任何參數都 ≤ 9 角點：板子要補光。 |
