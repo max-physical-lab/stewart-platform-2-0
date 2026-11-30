@@ -15,7 +15,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Callable
 
 from . import wire
-from .calib import Calib
+from .calib import TURN, Calib
 from .linkio import WRITE_STALL_S, Clock, EventLog, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
 from .rtt import Rtt
@@ -62,6 +62,8 @@ class LinkCore:
         self.lost: str | None = "not opened"
         self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
         self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
+        self.jumps = 0  # STATUS-to-STATUS steps of a leg of half a turn or more: a relabel (host/lastpose.py follows the reads while none comes)
+        self._turn_q: tuple | None = None  # the last STATUS's q with every leg known (what the next one is judged against)
         self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
         self.closing = False
@@ -220,9 +222,24 @@ class LinkCore:
             self.log.add("state", state=m.status.state, was=old_state, drives=list(m.status.drives), fault=m.status.fault)
             if m.status.state == "fault":
                 self.watch.snapshot("fault", was=old_state, drives=list(m.status.drives), fault=m.status.fault, qok=m.qok, ack=m.ack)
+        self._track_turns(m)
         if self.up:
             self._supervise_status(m, now)
         return True
+
+    def _track_turns(self, m: wire.StatusMsg) -> None:
+        """A leg that steps half a turn or more from one STATUS to the next was relabelled (a CONFIG, an ORIGIN, a drive's power cycle):
+        STATUS are 1.25 ms apart, and half a turn even in 10 ms is 1125 deg/s of crank (the F5 field's 3000 RPM, balance/servo.py
+        F5_RPM_MAX, over the ratio 16). Two STATUS further apart (a lost stretch) are judged the same, as the housekeeping
+        pass judged its own samples 0.1 s apart until 11-30 (a fast Stream moved past half a turn in that, and the reference stopped for
+        the session: the next Enable was held). A STATUS with a leg unknown is not judged and the next one is judged against the last known."""
+        q = m.status.q
+        if m.qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
+            return
+        if self._turn_q is not None and (legs := [i for i, (a, b) in enumerate(zip(self._turn_q, q, strict=True)) if abs(b - a) >= TURN / 2]):
+            self.jumps += 1
+            self.log.add("turn_jump", legs=legs, was=[round(self._turn_q[i], 4) for i in legs], q=[round(float(q[i]), 4) for i in legs])
+        self._turn_q = tuple(float(x) for x in q)
 
     def _on_reply(self, m: wire.Reply) -> None:
         with self.cond:

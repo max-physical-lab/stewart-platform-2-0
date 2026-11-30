@@ -3,8 +3,9 @@
     check()     at open and before every Enable: the G474's angles against the file, in the calibration's frame. A leg that is a whole
                 turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero.
     housekeep() on the housekeeping thread, never the control tick: the periodic writes (paced, <= 0.5 Hz) and the write at a clean stop.
-                A write follows the live reads: each sample must be continuous with the last one (a relabel is a whole turn), so a crank
-                that moves steadily keeps its reference current; the file is judged against the reads only before the first sample.
+                A write follows the live reads while no relabel came since the last sample (the link's `jumps`: every STATUS is judged
+                against the one before, 1.25 ms apart), so a crank that moves, however fast, keeps its reference current; the file is
+                judged against the reads only before the first sample.
     seed()      a rezero commit (host/rezero.py, host/realsession.py at open): the reference becomes the G474's angles in the frame that
                 commit made, and it is the only exit from a continuity hold.
 
@@ -26,11 +27,6 @@ from .linkio import LinkError
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 NO_REFERENCE = "cal_pending: no last_q — confirm landing"
-
-
-def _step_ok(prev: Sequence[float], q: Sequence[float]) -> bool:
-    """Two samples a housekeeping pass apart: a relabel moves a leg by about a turn, the crank by far less than half of one in 0.1 s."""
-    return all(math.isfinite(a) and math.isfinite(b) and abs(b - a) < TURN / 2 for a, b in zip(prev, q, strict=True))
 
 
 class Pacer:
@@ -67,6 +63,7 @@ class Keeper:
         self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
         self._owed = False  # a clean stop's write is due and not yet made
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
+        self._jumps = 0  # the link's relabel count at that sample (host/linkcore.py `jumps`)
         self._lk = threading.Lock()  # housekeep, check and seed: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
@@ -127,9 +124,10 @@ class Keeper:
             q, qok, now, frame = st.q, m.qok, self.clock.now(), self.frame()
             if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
                 return  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
-            ok = self._continuous(q, frame)
+            jumps = getattr(m, "jumps", 0)  # (after the sample: a relabel between the two is counted against it, never missed)
+            ok = self._continuous(q, frame, jumps)
             if ok:
-                self._trail = tuple(q)
+                self._trail, self._jumps = tuple(q), jumps
             if self.pacer.failed_last and now - self.pacer.t < c.MIN_PERIOD_S:
                 return  # (a failed write is not retried faster than the period, a stop's included)
             if not (force or self.pacer.due(now, q)):
@@ -137,13 +135,13 @@ class Keeper:
             if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
                 self._write(q, now, force, frame)
 
-    def _continuous(self, q, frame: dict) -> bool:
-        """The reference may follow q: no hold pending, and q is in the same whole turns as the last sample (before the first one, as the file)."""
+    def _continuous(self, q, frame: dict, jumps: int) -> bool:
+        """The reference may follow q: no hold pending, and no relabel since the last sample (before the first one, q as the file)."""
         if self.machine.hold_enable is not None:
             return False
         if self._trail is None:
             return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)
-        return _step_ok(self._trail, q)
+        return jumps == self._jumps
 
     def _write(self, q, now: float, force: bool, frame: dict) -> None:
         seq = self.seq + 1
@@ -171,7 +169,7 @@ class Keeper:
                 self._hold(f"cal_pending: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
                 return
             self.seq += 1
-            self._trail = tuple(st.q)
+            self._trail, self._jumps = tuple(st.q), getattr(m, "jumps", 0)
             self.pacer.wrote(self.clock.now(), st.q)
             if self.held is not None:
                 if m.hold_enable == self.held:

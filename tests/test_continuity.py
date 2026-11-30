@@ -277,3 +277,54 @@ def test_a_stop_write_is_owed_until_the_reads_are_good_again(tmp_path):
     clock.t = m.rx = 2.5
     k.housekeep()
     assert _file_q(p, k)[0] == pytest.approx(0.05)
+
+
+def test_a_fast_crank_keeps_its_reference_and_a_relabel_stops_it(tmp_path):
+    """A Stream at 2 Hz moved a crank past half a turn between two housekeeping passes (the bench, 11-30): judged sample to sample the
+    reference stopped there for the session and the next Enable was held. The link judges every STATUS (`jumps`); the reference follows
+    any speed while no relabel came, and stops at the first one."""
+    clock = _Clock()
+    m = _stub(clock)
+    m.jumps = 0
+    p = str(tmp_path / "last_pose.json")
+    k = Keeper(m, p)
+    c.seed_last_pose(p, m.q, k.frame(), 1, 0.0, qok=0x3F)
+    for i in range(1, 41):  # 4 s, a leg swinging 0.8 turn between passes
+        clock.t = m.rx = i * HOUSEKEEP
+        m.q = [0.8 * TURN * (i % 2)] + [0.0] * 5
+        k.housekeep()
+    m.state = "stopped"
+    clock.t = m.rx = 4.1
+    k.housekeep()  # the stop's write
+    assert _file_q(p, k)[0] == pytest.approx(m.q[0])
+    k.check()
+    assert k.held is None
+    m.state, m.jumps, m.q = "on", 1, [TURN] + [0.0] * 5  # a relabel: the reference stays where it was
+    clock.t = m.rx = 6.5
+    k.housekeep()
+    m.state = "stopped"
+    clock.t = m.rx = 9.0
+    k.housekeep()
+    assert _file_q(p, k)[0] == pytest.approx(0.0)
+
+
+def test_the_link_counts_a_step_of_half_a_turn_between_two_status_and_nothing_less():
+    from host import wire
+    from host.linkcore import LinkCore
+
+    core = object.__new__(LinkCore)
+    core.jumps, core._turn_q = 0, None
+    core.log = SimpleNamespace(add=lambda *a, **k: None)
+
+    def status(q, qok=0x3F):
+        return SimpleNamespace(qok=qok, status=SimpleNamespace(q=list(q)))
+
+    q = [0.0] * 6
+    for _ in range(100):  # 1.25 ms apart at the F5 field's top speed: 1.4 deg a STATUS
+        q = [q[0] + math.radians(1.4)] + [0.0] * 5
+        core._track_turns(status(q))
+    assert core.jumps == 0
+    core._track_turns(status([0.0] * 6, qok=0x3E))  # leg 0 unknown: not judged
+    core._track_turns(status([q[0] + TURN] + [0.0] * 5))  # judged against the last known: a whole turn
+    assert core.jumps == 1
+    assert wire.QOK_ALL == 0x3F
