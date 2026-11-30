@@ -30,7 +30,8 @@ def _wire(t=0.0):
 
 def test_a_push_ends_on_the_wires_schedule_and_the_world_stops_there():
     w = _wire(1.0)
-    w.plant.placed, w.plant.ball, w.plant.push = True, SimpleNamespace(mass=0.046, k=0.4), np.zeros(3)
+    w.plant.placed, w.plant.ball, w.plant.push = True, SimpleNamespace(mass=0.046, k=0.4, radius=0.02), np.zeros(3)
+    w.plant.hits, w.plant.table = np.full(3, np.inf), 0.0  # (the ball never reaches the table: host/world.py fell)
     assert world.ball(w.plant, w, np.random.default_rng(0), "push") is None
     assert np.linalg.norm(w.plant.push) > 0 and w.next_event() == pytest.approx(1.0 + world.PUSH_S)  # the world advances no further
     w.plant.t = 1.0 + world.PUSH_S - 1e-6

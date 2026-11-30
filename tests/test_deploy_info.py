@@ -30,7 +30,7 @@ def test_api_deploy_sim_has_no_power(monkeypatch, tmp_path):
             assert r.status == 200
             d = await r.json()
             assert d["schema"] == "sp2.deploy/1" and d["service"] == "sim" and "power" not in d
-            assert d["machine"] == {"kind": "sim", "device": None, "rig": "platform"} and d["calibration"] is None
+            assert d["machine"] == {"kind": "emu", "device": None, "rig": "platform"} and d["calibration"] is None
             assert d["state_dir"] == str(tmp_path) and d["uptime_s"] >= 0
             assert d["sha"] is None or (len(d["sha"]) == 12 and d["sha"] in d["git"])
             assert isinstance(d["assets"]["stale"], list)
