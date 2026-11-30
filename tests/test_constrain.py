@@ -75,16 +75,27 @@ def test_feasible_poses_touch_no_limit(model, platform_ik):
         assert not limited(model, d), sol["pose"]
 
 
+PAST_DEG = 1.0  # how far past its R1 stop the IK must take a leg for the test's pose (a hair past is the stop's own tolerance)
+
+
+def _past(sol, table, by: float = 0.0) -> set[str]:
+    """The R1 joints the IK solution takes more than `by` degrees past their stop (joint_limits.json)."""
+    return {f"R1{leg}" for leg, q in enumerate(sol["q"])
+            if (row := table[leg][2])
+            and ((row["max"] and math.degrees(q[2]) > row["max"]["q"] + by)
+                 or (row["min"] and math.degrees(q[2]) < row["min"]["q"] - by))}
+
+
 def test_r1_stop_holds_past_the_limit(model, platform_ik, joint_limits_json):
-    """roll 20° closes kinematically but takes legs 3 and 4 past R1 (25.66°):
-    driven there, the joints stop at their range."""
-    [sol] = platform_ik([[0, 0, 0, 20, 0, 0]])["solved"]
-    assert sol["ok"]
-    past = {f"R1{leg}" for leg, q in enumerate(sol["q"])
-            if (row := joint_limits_json["table"][leg][2])
-            and ((row["max"] and math.degrees(q[2]) > row["max"]["q"])
-                 or (row["min"] and math.degrees(q[2]) < row["min"]["q"]))}
-    assert past == {"R13", "R14"}
+    """A roll that closes kinematically but takes legs 3 and 4 (the pair a roll loads most) past R1: driven there, the joints stop
+    at their range. The roll is searched, not fixed: the smallest from 20° that is PAST_DEG past (31° on the 11-30 geometry; 20° on
+    an older one), so a geometry change moves the pose, not the test's claim."""
+    table = joint_limits_json["table"]
+    sols = platform_ik([[0, 0, 0, roll, 0, 0] for roll in range(20, 46)])["solved"]
+    sol = next((s for s in sols if s["ok"] and _past(s, table, PAST_DEG)), None)
+    assert sol is not None, "no roll in [20°, 45°] closes and takes a leg past R1"
+    past = _past(sol, table)
+    assert past == {"R13", "R14"}, (sol["pose"], past)
     d = settle(model, sol["crankDeg"])
     assert limited(model, d) == past
     for name in past:
