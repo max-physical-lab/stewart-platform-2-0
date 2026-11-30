@@ -14,6 +14,7 @@ import pytest
 
 from host import machsel
 from host.realsession import Session
+from tests.realws import enable_at_rest
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
@@ -32,17 +33,6 @@ def booted():
     s.close()
 
 
-def _enable(s, timeout=30.0):
-    """Enable once the platform has come to rest (the G474 refuses while it moves: a stop's braking and the plant's settling take a moment)."""
-    end = s.clock.now() + timeout
-    while True:
-        try:
-            return s.drive_power("enable")
-        except ValueError as e:
-            if "moving" not in str(e) or s.clock.now() > end:
-                raise
-            s.clock.sleep(0.2)
-
 
 def _pose(s):
     with s.runner.lock:
@@ -59,7 +49,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     with pytest.raises(ValueError, match="stop: not while off"):
         s.drive_power("stop")  # the G474's refusal, over the wire, as the simulator raises it
     before = _pose(s)
-    _enable(s)
+    enable_at_rest(s)
     assert s.wait("on", 30), s.status()
     s.clock.sleep(1.0)
     drift = np.abs(_pose(s) - before)
@@ -67,7 +57,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert s.host.resynced >= 1
     s.drive_power("stop")
     assert s.wait("stopped", 10)
-    _enable(s)  # resume from the brake
+    enable_at_rest(s)  # resume from the brake
     assert s.wait("on", 10)
     assert s.machine.stats["bad"] == 0 and s.machine.stats["losses"] == 0
     assert math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0  # the G474's clock mapped (host/clocksync.py)
@@ -81,7 +71,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
 def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted):
     s = booted
     assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
-    _enable(s)  # the operator's: from the brake, holding where it stands
+    enable_at_rest(s)  # the operator's: from the brake, holding where it stands
     assert s.wait("on", 30)
     from types import SimpleNamespace
 

@@ -29,7 +29,7 @@ def test_the_emulators_camera_sees_the_board_corners(monkeypatch):
         while time.monotonic() < end and not any(f.ids is not None and len(f.ids) >= 3 for f in seen):
             time.sleep(0.05)
         marks = [f for f in seen if f.marks is not None]
-        assert marks, "no frame with a corner in view"
+        assert marks, ("no frame with a corner in view", len(seen), s.runner.sensor.report(), s.runner.ticks, s.machine.status().state)
         ids = np.concatenate([f.ids for f in marks])
         assert ids.min() >= 0 and ids.max() < N_IDS
         assert all(np.isfinite(f.marks).all() and f.marks.shape == (len(f.ids), 2) for f in marks)

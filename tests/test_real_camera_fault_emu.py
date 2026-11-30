@@ -4,13 +4,15 @@ written to a pipe the host's tick reads, host/emucam.py), the camera's read fail
 again. The emulator loads the simulator (lane n = 2)."""
 
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from host import machsel
+from host import machsel, realmodes
 from host.host import Hold
 from host.realsession import Session
+from tests.realws import on_again
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 SETTLE = 0.5  # link s of frames before the fault is injected
@@ -62,6 +64,11 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
 
 
 def test_balance_is_refused_while_the_camera_is_down(cam):
-    with pytest.raises(ValueError, match="camera: OSError: camera unplugged"):
-        cam.set_mode("balance")
-    assert cam.status().state in ("off", "on") and cam.report()["failed"] is None  # the link answers: the session is alive
+    """Balance is a trial (host/realmodes.py start): the readiness gate refuses it with the camera dead (host/modegate.py), and so would
+    the start's own check (runner.sensor_fault)."""
+    if cam.status().state != "on":
+        on_again(cam)  # (braked at connect: on, so the refusal is the camera's, not power's)
+    live = SimpleNamespace(spec=machsel.parse("emu"), session=cam, rig_kind="platform")
+    with pytest.raises(ValueError, match="camera"):
+        realmodes.start(live, None, {"type": "mode", "mode": "balance", "secs": 1.0})
+    assert cam.status().state in ("off", "on", "stopped") and cam.report()["failed"] is None  # the link answers: the session is alive (braked at connect: stopped)

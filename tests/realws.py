@@ -166,3 +166,23 @@ class SlowEnable:
                 raise self.boom
             time.sleep(self.secs)
         return self.real(action, *args)
+
+
+
+def enable_at_rest(s, timeout: float = 30.0) -> None:
+    """Enable once the platform has come to rest (the G474 refuses while it moves, 'moving': a stop's braking and the plant's settling take
+    a moment). A booted emulator's session needs it: the host brakes a machine it finds on at connect and never resumes it (host/linksup.py)."""
+    end = s.clock.now() + timeout
+    while True:
+        try:
+            return s.drive_power("enable")
+        except ValueError as e:
+            if "moving" not in str(e) or s.clock.now() > end:
+                raise
+            s.clock.sleep(0.2)
+
+
+def on_again(s) -> None:
+    """A booted emulator's session on again (braked at connect): enable_at_rest, then on."""
+    enable_at_rest(s)
+    assert s.wait("on", 10.0), s.machine.status()

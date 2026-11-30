@@ -12,20 +12,11 @@ from host.realscripts import DEFAULTS
 from host.realsession import Session
 from ident import servo
 from ident.calibrate import HOME
+from tests.realws import enable_at_rest
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 LEG = 4
 
-
-def _enable(s, timeout=30.0):
-    end = s.clock.now() + timeout
-    while True:
-        try:
-            return s.drive_power("enable")
-        except ValueError as e:
-            if "moving" not in str(e) or s.clock.now() > end:
-                raise
-            s.clock.sleep(0.2)
 
 
 @pytest.mark.parametrize("seed", [5, 7])
@@ -35,7 +26,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
     assert emu is not None
     try:
         assert s.wait("stopped", 60), s.status()  # (found on at connect, stopped by the host)
-        _enable(s)
+        enable_at_rest(s)
         assert s.wait("on", 10), s.status()
         while s.host.power != "on":  # (the host's tick turns the mode into Hold(measured) on its transition into on: a Follow set before it is overwritten)
             s.clock.sleep(0.01)
@@ -78,7 +69,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
                 break
         assert s.status().state == "off" and set(s.status().drives) == {"off"}, s.status()
         s.clock.sleep(0.5)
-        _enable(s)
+        enable_at_rest(s)
         assert s.wait("on", 10), s.status()
         assert np.isfinite(q0).all()
     finally:

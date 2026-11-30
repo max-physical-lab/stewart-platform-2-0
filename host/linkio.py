@@ -221,6 +221,15 @@ class FdTransport:
             raise LinkClosed(f"fd {self.fd}: end of file")
         return data
 
+    def write_some(self, data) -> int:
+        """As much of `data` as the fd takes now (a non-blocking fd: 0 when full); LinkClosed on an error. The caller keeps the rest."""
+        try:
+            return os.write(self.fd, data)
+        except BlockingIOError:
+            return 0
+        except (OSError, ValueError) as e:
+            raise LinkClosed(f"fd {self.fd}: {e}") from e
+
     def write(self, data: bytes) -> None:
         """All of `data`, within `write_timeout`: a write that would block (EAGAIN, a full pipe) is waited for until then and is
         LinkClosed ("stuck") after it; with `drop_when_full` a write that does not all go is LinkClosed at once."""

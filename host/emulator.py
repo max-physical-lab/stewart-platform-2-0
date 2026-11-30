@@ -41,6 +41,8 @@ from .linkio import Clock, FdTransport, LinkClosed
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
 
 
+UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ring), held while a host reads
+
 class Emulator:
     def __init__(self, rig: R.Rig, clock: Clock, cam=None, world=None):
         self.rig, self.clock, self.cam = rig, clock, cam  # cam: a host/emu/camwire.py CamWire, or None
@@ -50,6 +52,7 @@ class Emulator:
         self.mute = self.deaf = False
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
+        self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
 
     def command(self, line: str) -> None:
         """`fault <leg> <kind> [off]` or `reboot <cause>`, applied by the serving thread."""
@@ -102,12 +105,24 @@ class Emulator:
             behind = self._advance()
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
             out = self.rig.app.up_bytes()
-            if out and not self.mute:
+            if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then a ring of UP_HELD, the rest refused
+                if self.rig.ghost is not None or len(self.pending) + len(out) > UP_HELD:
+                    try:
+                        n = 0 if self.pending else tp.write_some(out)
+                    except LinkClosed:
+                        n = 0
+                    self.stats["up"] += n
+                    self.stats["dropped_up"] += len(out) - n  # (nobody reads: a real G474 does not wait for the PC either)
+                else:
+                    self.pending += out
+            if self.pending:  # (a pty takes ~1 KB at a time: LOG!'s 2.8 KB was cut at 1022 bytes when the rest was dropped)
                 try:
-                    tp.write(out)
-                    self.stats["up"] += len(out)
+                    n = tp.write_some(self.pending)
+                    del self.pending[:n]
+                    self.stats["up"] += n
                 except LinkClosed:
-                    self.stats["dropped_up"] += len(out)  # (nobody reads: a real G474 does not wait for the PC either)
+                    self.stats["dropped_up"] += len(self.pending)
+                    self.pending.clear()
             data = tp.read(0.0 if behind > 0 else min(self.clock.wall(-behind), 0.005))  # behind: no waiting; ahead: until the clock catches up
             if data and not self.deaf:
                 self.rig.ghost = None  # a real host speaks: the stand-in stops
