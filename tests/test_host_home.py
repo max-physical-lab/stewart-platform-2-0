@@ -6,6 +6,7 @@ import pytest
 
 from host.live import Live
 from tests.session import drive
+from tests.built import SAG_TOL, held
 
 
 @pytest.fixture(scope="module")
@@ -61,4 +62,4 @@ def test_one_home_a_mode_change_moves_nothing(rig_json, motion_space_json):
         f = drive(s, 1.0)
         want = home if target is None else target
         assert np.allclose(f["host"]["setpoint"], want, atol=1e-6), (mode, f["host"]["setpoint"])
-        assert np.allclose(f["host"]["pose"], want, atol=0.05), (mode, f["host"]["pose"])  # sag 0.014 mm
+        assert np.allclose(f["host"]["pose"], held(want), atol=SAG_TOL), (mode, f["host"]["pose"])  # gravity's sag (0.0886 mm at home)

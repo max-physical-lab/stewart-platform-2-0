@@ -15,6 +15,7 @@ from host.host import Follow, Host
 from host.machine import SimMachine
 from host.runner import Runner
 from tests.conftest import cold_clocks
+from tests.built import SAG_TOL, held
 
 ABS0 = np.linspace(0.3, 5.9, 6)  # each drive's magnet at pose 0: the factory's 0x35 there (the calibration)
 
@@ -79,7 +80,7 @@ def test_enable_holds_where_it_lies_then_the_host_takes_it_home():
     start = host.setpoint.copy()
     host.mode = Follow(lambda s: start * max(0.0, 1 - s / 1.5), 1.5)
     run.advance(p.t + 2.0)
-    assert np.abs(p.pose()).max() < 0.05  # home, held up by the drives
+    assert np.abs(p.pose() - held(np.zeros(6))).max() < SAG_TOL  # pose 0, held up by the drives (less the sag)
 
 
 def test_release_lets_it_fall_back_onto_the_stops_and_is_refused_while_moving():
@@ -233,7 +234,7 @@ def test_over_two_can_buses_it_boots_drives_and_loads_each_bus_35_percent():
         assert asked[k] / (p.t - t0) == pytest.approx(283, rel=0.08) and flags[k] / (p.t - t0) == pytest.approx(100, rel=0.12)
     assert not any(dv.dropped for dv in p.drives)  # 435 frames/s against a tick of 1005: no backlog, no loss (C1)
     assert fw.locked().all() and fw.skips.sum() == 0  # each drive on its own tick, learned while off (host/fwsend.py)
-    assert np.abs(p.pose()).max() < 0.05 and np.isnan(fw.asked).sum() >= 4  # home; requests answered
+    assert np.abs(p.pose() - held(np.zeros(6))).max() < SAG_TOL and np.isnan(fw.asked).sum() >= 4  # pose 0; requests answered
     z = p.pose()[2]
     run.machine.power("release")
     run.advance(p.t + 1.0)

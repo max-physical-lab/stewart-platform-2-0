@@ -45,3 +45,20 @@ def servo() -> tuple[dict, dict]:
     if not (ASSETS / "servo.json").is_file():
         raise FileNotFoundError(f"{ASSETS / 'servo.json'} is not built: `npm run servo`")
     return load()
+
+
+@cache
+def _dynamics():
+    from host.dynamics import Dynamics
+
+    return Dynamics(rig())
+
+
+SAG_TOL = 0.01  # mm, deg: where the plant rests vs the model's static sag (host/dynamics.py sag: 1-2 % of it, 0.0886 mm z at home)
+
+
+def held(pose) -> np.ndarray:
+    """Where gravity holds the platform commanded to `pose` (mm, deg): the pose and the model's static sag (host/dynamics.py sag: each
+    crank off by g/K through Jq; 0.0886 mm down at home on the 108.6 mm crank). A held pose is compared with it to SAG_TOL."""
+    pose = np.asarray(pose, float)
+    return pose + _dynamics().sag(pose)

@@ -16,6 +16,7 @@ from host import robotjson
 from host.record import write_run
 from host.server import make_app
 from tests.session import Logged, drive
+from tests.built import SAG_TOL, held
 
 
 @pytest.fixture(scope="module")
@@ -30,9 +31,10 @@ def test_a_streamed_target_is_reached(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "target": [10, 0, 5, 0, 3, 0]})
     f = drive(live, 0.6)
-    assert set(f) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "host", "sim"}  # hwc/1 on top; w: sent at (web/control/playout.js)
+    assert set(f) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "driver", "lease", "power_can", "machine", "shadow", "host",
+                      "sim"}  # hwc/1 on top; w: sent at (web/control/playout.js); the rest: tests/test_wire_golden.py FRAME_ADDED
     assert np.allclose(f["host"]["setpoint"], [10, 0, 5, 0, 3, 0], atol=1e-3)
-    assert np.abs(np.subtract(f["base"]["pose"], f["host"]["setpoint"])).max() < 0.05
+    assert np.abs(np.subtract(f["base"]["pose"], held(f["host"]["setpoint"]))).max() < SAG_TOL
     assert np.abs(np.subtract(f["host"]["pose"], f["base"]["pose"])).max() < 0.05  # encoders + FK
 
 
@@ -90,8 +92,8 @@ def test_a_script_goes_home_first_then_runs(live):
     f = drive(live, live.host.mode.home.T + 0.6)  # its planned move home, then the 0.5 s rise
     assert f["host"]["script"]["name"] == "heave" and f["host"]["setpoint"][2] == pytest.approx(live.plant.home[2] + 20)
     live._apply({"type": "mode", "mode": "idle"})
-    with pytest.raises(ValueError, match="switch to Script"):
-        live._apply({"type": "script", "name": "sway"})
+    live._apply({"type": "script", "name": "sway"})  # modeless (04 P1.4): a Run from another mode enters Script
+    assert live.mode == "script"
 
 
 def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):
@@ -105,7 +107,7 @@ def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_
     assert f["host"]["power"] == {"state": "on", "drives": ["on"] * 6, "fault": None, "clearable": False} and f["host"]["mode"] == "idle"
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": [0] * 6, "speed": 1})
-    assert abs(drive(s, 1.5)["base"]["pose"][2]) < 0.05  # home
+    assert abs(drive(s, 1.5)["base"]["pose"][2] - held(np.zeros(6))[2]) < SAG_TOL  # pose 0, less the sag
     s._apply({"type": "power", "action": "stop"})
     f = drive(s, 0.2)
     assert f["host"]["power"]["state"] == "stopped" and f["host"]["mode"] == "idle"

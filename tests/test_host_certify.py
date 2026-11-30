@@ -11,6 +11,7 @@ import pytest
 from host.live import Live
 from tests import session
 from tests.session import drive
+from tests.built import SAG_TOL, held
 
 
 def _streamed(s: Live, pose, timeout: float = 60.0) -> None:
@@ -58,12 +59,16 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(fal
     stages = set()
     while s.certifier.busy:  # the walk's seconds, its progress in the frames
         stages.add((drive(s, 0.05)["host"]["certifying"] or {}).get("stage"))
-    assert "the straight line" in stages
+    # its stages (host/safety.py, host/escape.py): which a frame catches is the walk's timing (the straight line, tried first, is refused
+    # within a sample or two from this collapse on the built geometry); the frames carry the way out's progress
+    shown = stages - {None}
+    assert shown and shown <= {"the straight line", "down what it rests on", "toward the space"} | {
+        x for x in shown if x.startswith("in the space, to the target")}, stages
     planned = [m for m in out if m["type"] == "planned"]
     assert planned and planned[0]["to"] == 4 and s.target_by == 4
     f = drive(s, planned[0]["T"] + 0.3)
     assert f["host"]["certifying"] is None
-    assert np.abs(np.array(f["base"]["pose"]) - s.plant.home).max() < 0.05
+    assert np.abs(np.array(f["base"]["pose"]) - held(s.plant.home)).max() < SAG_TOL  # home, less gravity's sag
 
 
 def test_stop_acts_at_once_and_cancels_the_way_out(fallen):
