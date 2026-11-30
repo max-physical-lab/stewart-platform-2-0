@@ -138,10 +138,11 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
 /* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of web/assets/motion_space.json
  * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
- * It must be regenerated with `npm run space` (tests/test_g474c_admit.py compares). The slew is the host's own certified motor
- * ceiling (balance/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
-#define FW_Q_LO_EVEN (-2.63404)  /* legs 0 2 4: [-150.919, 93.745] deg */
-#define FW_Q_HI_EVEN (1.63620)
+ * Copied here by hand, rounded outward at 1e-5 rad, whenever `npm run space` changes that range (tests/test_g474c_admit.py
+ * compares; 12-01: the space of the 108.6 mm crank, X64). The slew is the host's own certified motor
+ * ceiling (plant/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
+#define FW_Q_LO_EVEN (-2.36990)  /* legs 0 2 4: [-135.785, 115.138] deg */
+#define FW_Q_HI_EVEN (2.00954)
 #define FW_SLEW (2500.0 * 2 * 3.14159265358979323846 / 60.0 / 16.0) /* crank rad/s */
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
 #define FW_PLAY_REBASE 1.0      /* an arrival - tag this far above the held offset is a new host clock (its session began later, tags from 0), not latency: the offset takes it (the leaky minimum would keep the old epoch for hours) */
