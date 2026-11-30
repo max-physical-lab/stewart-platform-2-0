@@ -24,7 +24,7 @@ from space.platform import Platform
 from space.scene import ASSETS, Mesh, Scene, load_scene
 from space.space import TOL, Space, run
 
-Y60, BASE2 = [0, -60, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8]
+Y100, BASE2 = [0, -100, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8]  # (−y: the rod_yoke clamps stop it at −72.9 mm on the 108.6 mm crank; −60 is inside)
 
 
 @pytest.fixture(scope="module")
@@ -148,9 +148,9 @@ def certify(S, frm, res, n):
 def test_segment_stops_at_a_mesh_boundary_with_no_violation_before_it(tw):
     sp = tw["space"]  # −y: the rod_yoke clamps
     P = sp.platform()
-    res = sp.segment(P, Y60)
+    res = sp.segment(P, Y100)
     assert res["stop"] and "rod_yoke" in res["stop"]["a"] + res["stop"]["b"], res["stop"]
-    assert -50 < res["pose"][1] < -40, res["pose"]
+    assert -76 < res["pose"][1] < -70, res["pose"]  # −72.9 (12-01)
     assert np.array_equal(P.last(), res["pose"])  # P is left at the last feasible pose
     certify(sp, ZERO, res, 180)
 
@@ -193,7 +193,7 @@ def test_slice_kinematic_contains_scan_contains_certify_where_a_segment_stops(tw
     ends = {y["pass"]: y for y in sp.slice(P, 3, +1) if "value" in y}
     assert np.array_equal(P.last(), ZERO)
     assert ends["kinematic"]["value"] >= ends["scan"]["value"] >= ends["certify"]["value"]
-    assert 15 < ends["certify"]["value"] < 20, ends
+    assert 25 < ends["certify"]["value"] < 30, ends  # 27.9°, L3's R1 (12-01; the 68.8 mm crank: 15-20)
     seg = sp.segment(sp.platform(), [0, 0, 0, ends["kinematic"]["value"] + 1, 0, 0])
     assert abs(seg["pose"][3] - ends["certify"]["value"]) <= 2 * TOL[3], (seg["pose"][3], ends["certify"]["value"])
     assert ends["certify"]["stop"]["type"] == seg["stop"]["type"]
@@ -238,7 +238,7 @@ def test_the_machine_space_is_the_design_space_shrunk_by_the_error(tw):
     """Clearance and joint stops come earlier: the clamps' gap closes ~0.06 mm
     per mm of −y, the error's share ~0.08 mm: ~1.5 mm earlier (the JS's numbers)."""
     sp, m = tw["space"], tw["machine"]
-    y, ym = sp.segment(sp.platform(), Y60), m.segment(m.platform(), Y60)
+    y, ym = sp.segment(sp.platform(), Y100), m.segment(m.platform(), Y100)  # −72.9 and −71.2 (12-01)
     assert ym["pose"][1] > y["pose"][1] + 0.5, (ym["pose"][1], y["pose"][1])
     assert ym["stop"].get("need", 0) > CLEAR and "rod_yoke" in ym["stop"]["a"], ym["stop"]
     assert sp.check(sp.platform(), ym["pose"])["stop"] is None  # inside the design space
