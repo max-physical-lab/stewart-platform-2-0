@@ -1,5 +1,6 @@
 """host/paths.py: today's paths by default, one env var moves them, and the endpoint table is well formed."""
 
+import ipaddress
 import json
 import subprocess
 import sys
@@ -73,7 +74,10 @@ def test_endpoints_schema():
         assert s["bind"] in ("loopback", "tailnet"), name
         assert not (s["host"] == "local" and s["bind"] == "tailnet"), name
         assert paths.port(name) == s["port"] and paths.url(name).endswith(f":{s['port']}")
-    assert set(t["allow"]) <= {h["ip"] for h in t["hosts"].values()}
+    # the clients the tailnet hubs take (a service host or not: the user's phone, dc0d4e63): tailnet addresses only (100.64.0.0/10),
+    # never a LAN or public one
+    tailnet = ipaddress.ip_network("100.64.0.0/10")
+    assert t["allow"] and all(ipaddress.ip_address(ip) in tailnet for ip in t["allow"]), t["allow"]
 
 
 def test_urls_follow_bind():
