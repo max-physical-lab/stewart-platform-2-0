@@ -203,3 +203,10 @@ def test_agent_page_loads_no_other_pages_module() -> None:
     assert {hwc / "agent.js", hwc / "shared/boot.js", ROOT / "web/main.js", ROOT / "web/shared/boot.js"} <= closure
     reached = {str(f): page for f in sorted(closure) if (page := input_taking_page(f, hwc))}
     assert not reached, f"the agent page loads another page's modules (move the shared part out of them): {reached}"
+
+
+def test_every_measured_test_file_exists() -> None:
+    """tools/test-gb.txt (the lane's per-file memory charge, tools/test-changed.sh) names only test files that exist: a
+    deleted file's row charges nothing and hides that its successor was never measured (12-01: 5 of its 6 rows were gone)."""
+    rows = [ln.split() for ln in (ROOT / "tools" / "test-gb.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    assert rows and not [r[0] for r in rows if not (ROOT / r[0]).is_file()]

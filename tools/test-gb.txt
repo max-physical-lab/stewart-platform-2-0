@@ -1,9 +1,5 @@
-# tests/<file> <GB>: the process-tree peak (pytest + its wall/worker children) of one pytest process on the file, measured 2026-10-19
-# (RSS sampled every 0.5 s on the AWS lane box; oscar: disturb 1.5, live 1.5, home 1.2, pause 0.6), rounded up.
-# tools/test-changed.sh passes the heaviest selected file as `tools/lane.sh -m`; the lane default charges 1 GB.
-tests/test_host_disturb.py 2.6
-tests/test_host_live.py 2.3
-tests/test_host_home.py 1.3
-tests/test_host_pause.py 1.9
-tests/test_host_certify.py 2.9
-tests/test_host_rest.py 2.3
+# tests/<file> <GB>: the process-tree peak (pytest + its wall/worker children) of one pytest process on the file, RSS sampled every
+# 0.5 s, rounded up; files not listed are charged the lane's default 1 GB. Measured on felix 2026-12-01 (2026-10-19's rows were Live's
+# tests, gone with the sim kind: certify 2.9, live 2.3, rest 2.3, pause 1.9, home 1.3).
+# tools/test-changed.sh passes the heaviest selected file as `tools/lane.sh -m`; tests/test_repo_rules.py: every row's file exists.
+tests/test_host_disturb.py 1.4
