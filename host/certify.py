@@ -123,9 +123,10 @@ class Walks:
             nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
         except Exception as e:  # a warm-up only: the walks go on, `inside` compiles on its first call
             warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
-        from .realtwin import planner, rig_of
+        from .dynamics import model_for
+        from .realtwin import rig_of
         try:
-            planner(rig_of())  # the plans' drive model (1.4 s on felix), built with the worker, not in the first Go
+            model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go
         except Exception as e:  # a warm-up only: plan_home builds it (and says why it cannot) when asked
             warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 

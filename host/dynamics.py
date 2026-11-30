@@ -31,6 +31,9 @@ every body moved through the IK, the yokes' and forks' own turns included).
 
 from __future__ import annotations
 
+import copy
+import functools
+import json
 from pathlib import Path
 
 import mujoco
@@ -56,6 +59,18 @@ def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
         return np.linalg.solve(A, B)
     except np.linalg.LinAlgError:
         return np.linalg.lstsq(A, B, rcond=RCOND)[0]
+
+
+def model_for(rig: dict) -> Dynamics:
+    """A Dynamics of its own for `rig` (its own MjData: the passive joints' branch, the scratch) on this process's one compiled model of
+    it: compiling is 1.4 s (felix), a copy ~ms. Every user that does not pass its own xml or rpm_max takes its model here (the planner, the
+    stream filter at each stream start, a mode's, the scripts' speed rule): one owner, built once (the hub's warm-up: host/realrig.py)."""
+    return _compiled(json.dumps(rig, sort_keys=True)).fresh()
+
+
+@functools.lru_cache(maxsize=2)
+def _compiled(rig: str) -> Dynamics:
+    return Dynamics(json.loads(rig))
 
 
 def _bodies_only(spec: mujoco.MjSpec) -> None:
@@ -127,6 +142,13 @@ class Dynamics:
             mujoco.mj_jacSite(m, d, pb, rb, b)
             J[6 * i:6 * i + 3], J[6 * i + 3:6 * i + 6] = pa - pb, ra - rb
         return r, J
+
+    def fresh(self) -> Dynamics:
+        """Another on this one's compiled model: its own MjData (the only state a Dynamics changes: its passive joints' branch and
+        scratch), the rest shared (the compiled model, the drive, the IK's reach are read only after __init__)."""
+        other = copy.copy(self)
+        other.d = mujoco.MjData(self.m)
+        return other
 
     def budget(self, rate: float):
         """The platform's budget for the one planner (host/plan.py PlanRig): the drives' ceilings at the host's `rate`."""

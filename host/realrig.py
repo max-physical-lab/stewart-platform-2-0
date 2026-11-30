@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from hwc.serve.gate import Gate
 
-from . import certify, machsel, owner, paths, verbs
+from . import machsel, owner, paths, progress, realwarm, verbs
 from .opening import Opening
+from .rate import RATE
 from .realsession import Session, rig_of
 from .shadow.attach import attach as shadow_attach
 
@@ -73,11 +74,15 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (13 §A7, host/relink.py)
         return absent(spec, opening, emit, lease, str(e))
+    progress.plan(progress.REAL)  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
+    rig = rig_of()
+    realwarm.models(rig, RATE)  # before the link opens: its tick starts with it
+    progress.step(progress.OPEN)
     s = Session.opened(spec, opening)
     try:
+        planned = realwarm.planner(s)  # its own process builds while the rest of this does
         if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (host/owner.py; the lock is the port's)
             owner.claim(spec.device, f"host.server {spec}")
-        rig = rig_of()
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/relink.py)
@@ -85,10 +90,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
             live.companions.append(Unplug(live))
         shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only, until P2.8)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
-        # the Go/script planner's process (host/certify.py Walks), started now and built in its own process, not by the first Go: felix
-        # 11-30, a cold one took 11.65 s before a Go's 0.1 s of planning (the simulated hub's server prewarms it too). One per process
-        # and motion space: a relink's session finds it built
-        certify.worker(s.ready()[0].signature)
+        planned()  # the planner's first plan (host/realwarm.py): the first Go plans as fast as the next
     except BaseException:
         s.close()
         owner.release()

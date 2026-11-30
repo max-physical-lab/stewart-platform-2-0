@@ -111,7 +111,6 @@ def crank_motion(script: Script, home, rate: float, crank_q) -> tuple[float, flo
     return v, peak_accel(path, dt)[0]
 
 
-_DYN: list = []  # the planner's Dynamics, built once per process (the certify worker's)
 FINE = 8  # samples per host tick for a script's continuous peaks: the central second difference reads a peak low by about (2πf·h)²/12;
 #   Excite ×0.25 (11-30): 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
 
@@ -121,12 +120,10 @@ def speed(script: Script, home, rate: float, vmax: float | None) -> dict:
     The ceiling is the planner's (host/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
     from balance.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
-    from .dynamics import Dynamics
+    from .dynamics import model_for
     from .realtwin import rig_of
 
-    if not _DYN:
-        _DYN.append(Dynamics(rig_of()))
-    dyn = _DYN[0]
+    dyn = model_for(rig_of())
     ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))
     cap = min(ceiling, vmax or ceiling)
     peak, acc = crank_motion(script, home, rate, dyn.crank_q)

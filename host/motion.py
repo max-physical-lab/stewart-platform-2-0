@@ -16,7 +16,7 @@ import numpy as np
 
 from kin.crank import ZERO
 
-from .dynamics import Dynamics
+from .dynamics import model_for
 from .plan import Path, Plan, plan_path
 from .poseio import as_pose  # noqa: F401 (re-exported: the page's pose check lives in poseio, light enough for the real path)
 from .streambudget import stream_filter
@@ -25,7 +25,7 @@ from .streambudget import stream_filter
 class Motion:
     def __init__(self, rig: dict, rate: float, start=ZERO):
         self.rate = rate
-        self.planner = Dynamics(rig)
+        self.planner = model_for(rig)
         self.filter = stream_filter(rig, rate, start)
         self.plan: Plan | Path | None = None
         self.t0 = 0.0  # host time the plan started

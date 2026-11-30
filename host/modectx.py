@@ -26,7 +26,7 @@ class ModeContext:
     kf: KFSpec
     lag: float  # s, the drives' lag Balance leads by
     spec: Any  # balance.control.ControlSpec (tilt_max under the certified cap)
-    planner: Any  # host/dynamics.py Dynamics: plan_path's (the mode's own: it plans on the tick, not shared with host/realtwin.py planner)
+    planner: Any  # host/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
     warm: Callable[[], None] | None  # what to compile before the mode runs (the sightline model), or None
 
@@ -56,7 +56,7 @@ def from_real(live, scale: float) -> ModeContext:
     from balance.control import ControlSpec, pivot
     from balance.scenarios import lag
 
-    from .dynamics import Dynamics
+    from .dynamics import model_for
 
     s = live.session
     plant, _ = s.ready()
@@ -72,7 +72,7 @@ def from_real(live, scale: float) -> ModeContext:
     tau = lag(ball_name) if applied is None else applied.lag(lag(ball_name))
     return ModeContext(
         kind="real", home=plant.home, rig=rig, ball_name=ball_name, ball=ball, pivot=pivot(plant), camera=cam, kf=KF, lag=tau,
-        spec=spec, planner=Dynamics(rig), next_tick=lambda: s.runner.next, warm=None)
+        spec=spec, planner=model_for(rig), next_tick=lambda: s.runner.next, warm=None)
 
 
 def _applied():

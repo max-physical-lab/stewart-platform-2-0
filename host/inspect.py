@@ -167,8 +167,20 @@ async def _close(app: web.Application) -> None:
     await asyncio.get_running_loop().run_in_executor(None, app[INSPECTOR].close)
 
 
+async def _warm(app: web.Application) -> None:
+    """The worker started with the server and its collision meshes built by one question, in the background (the server serves
+    meanwhile): on a cold hub the first target check took 5.80 s, the next ones 0.015 s (felix 11-30; host/realwarm.py)."""
+    def first() -> None:
+        try:
+            app[INSPECTOR].ask("report", {"pose": [0.0] * 6})
+        except Exception as e:  # a warm-up only: the first question builds it, and says why it cannot
+            print(f"warm-up: the inspect worker not built ({type(e).__name__}: {e}); the first question builds it", flush=True)
+    asyncio.get_running_loop().run_in_executor(None, first)
+
+
 def add_routes(app: web.Application) -> None:
     app[INSPECTOR] = Remote()
+    app.on_startup.append(_warm)
     app.on_cleanup.append(_close)
     ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)
     app.router.add_get("/api/inspect", handler("inspect", ask("inspect")))

@@ -21,14 +21,13 @@ own step) on the same τ.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
 from host.delivery import check_rate
-from host.dynamics import Dynamics
+from host.dynamics import Dynamics, model_for
 from host.host import Follow, Host
 from host.machine import SimMachine, machine_clocks, wired
 from host.modes import Balance, Policy
@@ -106,15 +105,9 @@ class Trial:
         return log
 
 
-_PLANNERS: dict = {}
-
-
 def _planner(rig: dict) -> Dynamics:
-    """The host's move planner for this rig (built once: ~1 s)."""
-    key = json.dumps(rig, sort_keys=True)
-    if key not in _PLANNERS:
-        _PLANNERS[key] = Dynamics(rig)
-    return _PLANNERS[key]
+    """The host's move planner for this rig (host/dynamics.py model_for: compiled once a process)."""
+    return model_for(rig)
 
 
 LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)

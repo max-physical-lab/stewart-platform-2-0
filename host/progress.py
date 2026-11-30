@@ -15,9 +15,12 @@ from hwc.serve.progress import told
 
 CHECK, RESTORE = "checking the snapshot", "restoring the snapshot"
 BUILD = ("plant", "falling onto the stops", "motion models", "ball delay fit", "motion space")  # host/live.py _build
-STEPS = (CHECK, *BUILD, RESTORE)
+# the served machine's (host/realrig.py build, host/realwarm.py): what a first use would otherwise build, then the machine
+DRIVE_MODELS, STREAM_FILTER, OPEN, PLANNER = "drive models", "stream filter", "opening the machine", "planner"
+REAL = (DRIVE_MODELS, STREAM_FILTER, OPEN, PLANNER)
+STEPS = (CHECK, *BUILD, RESTORE, *REAL)
 
-__all__ = ["BUILD", "CHECK", "RESTORE", "STEPS", "plan", "step", "told"]
+__all__ = ["BUILD", "CHECK", "DRIVE_MODELS", "OPEN", "PLANNER", "REAL", "RESTORE", "STEPS", "STREAM_FILTER", "plan", "step", "told"]
 
 
 def plan(steps: tuple[str, ...]) -> None:

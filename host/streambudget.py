@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .dynamics import SI, Dynamics, ReachBoundary
+from .dynamics import SI, Dynamics, ReachBoundary, model_for
 from .streamparts import CrankBudget, GravityLimit, Local  # noqa: F401 (the stream filter's parts: streamparts.py, re-exported)
 from .machine import ACC
 from .plan import budget
@@ -102,10 +102,10 @@ def stream_filter(rig: dict, rate: float, start=None):
     from .crankcap import CrankCap
     from .setpoint import StreamFilter
 
-    budget, check = StreamBudget(Dynamics(rig), rate), []
+    budget, check = StreamBudget(model_for(rig), rate), []
 
     def holds(pose) -> bool:
         if not check:
-            check.append(Dynamics(rig))
+            check.append(model_for(rig))
         return budget.holds(pose, check[0])
     return StreamFilter(budget, start, holds=holds, crank=CrankCap(CrankIK(rig).reach, budget.a_crank, rate))
