@@ -1,6 +1,7 @@
 // The Calibrate card's legs (docs/unify-plan/06 P3.8, 12 §3.5): one row per leg from cal.status (zero, turns, the current), and the
 // writes it may make: the current (calrun.current, drives off), zero apply (calrun.zero.apply, manual: the rev the page saw), a trim
-// per leg (calrun.trim, crank-level only). Calibration writes live here only (the Legs card owns motion). Each message is built by
+// per leg (calrun.trim: an increment taken in any state, a move, Stream, Balance or Auto too: host/caltrim.py; presses add up, each
+// one sent as it is pressed). Calibration writes live here only (the Legs card owns motion). Each message is built by
 // verbMsg from the host's verb row (its bounds and defaults, never copied here); a refusal comes back as the host's words (refusals.js).
 import { el, tag } from '../ui.js';
 import { rowOf, verbMsg } from '../verbmsg.js';
@@ -40,9 +41,9 @@ export function legsCard({ send, rev }) {
     'cal.status', 'cal-header');
   const rows = LEGS.map((i) => {
     const cells = { map: el('td', { class: 'n' }, '–'), zero: el('td', { class: 'n' }, '–'), turns: el('td', { class: 'n' }, '–'), current: el('td', { class: 'n' }, '–') };
-    const down = tag(el('button', { class: 'btn sm', type: 'button', title: `leg ${i}: −${TRIM}°`, 'aria-label': `leg ${i} trim −${TRIM}°`,
+    const down = tag(el('button', { class: 'btn sm', type: 'button', title: `leg ${i}: −${TRIM}° (any state: the leg moves by it)`, 'aria-label': `leg ${i} trim −${TRIM}°`,
       onclick: () => out('calrun', 'trim', { leg: i, deg: -TRIM }) }, '−'), 'calrun.trim', `cal-trim-${i}-`);
-    const up = tag(el('button', { class: 'btn sm', type: 'button', title: `leg ${i}: +${TRIM}°`, 'aria-label': `leg ${i} trim +${TRIM}°`,
+    const up = tag(el('button', { class: 'btn sm', type: 'button', title: `leg ${i}: +${TRIM}° (any state: the leg moves by it)`, 'aria-label': `leg ${i} trim +${TRIM}°`,
       onclick: () => out('calrun', 'trim', { leg: i, deg: TRIM }) }, '+'), 'calrun.trim', `cal-trim-${i}+`);
     const tr = el('tr', {}, el('th', { scope: 'row' }, String(i)), cells.map, cells.zero, cells.turns, cells.current,
       el('td', { class: 'trim' }, el('span', { class: 'cal-trim' }, down, up)));
@@ -50,7 +51,7 @@ export function legsCard({ send, rev }) {
   });
   rows.forEach((r) => body.append(r.tr));
   const head = el('tr', {}, ...[['leg', 'leg'], ['map', 'the drive (CAN id) on this leg'], ['zero °', 'the encoder zero error, crank deg'],
-    ['turns', 'whole motor turns of the homing'], ['mA', 'the drive\'s run current'], [`trim ±${TRIM}°`, 'nudge the zero']]
+    ['turns', 'whole motor turns of the homing'], ['mA', 'the drive\'s run current'], [`trim ±${TRIM}°`, 'move the leg by the step, in any state (an increment: presses add up)']]
     .map(([h, title], k) => el('th', { title, class: k > 0 && k < 5 ? 'n' : k === 5 ? 'trim' : '' }, h)));
   const root = el('section', { class: 'cal-legs' },
     heading('Legs', status),
