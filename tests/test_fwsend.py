@@ -13,6 +13,7 @@ from balance.drive import REPLY_PROC, TICK as DRIVE_TICK
 from balance.plant import Plant
 from host import fwsend
 from host.delivery import F5_RPM, RATE, quiet_usb
+from balance.tickfit import LOST_N
 from host.fwplay import HOLD, QUAD, Playout, Tick
 from host.host import Follow, Host
 from host.machine import READ_HZ, SimMachine, machine_clocks
@@ -46,7 +47,8 @@ def test_a_drives_tick_is_fitted_from_its_replies_and_a_slip_starts_it_again():
         tk.sample(phase + m * P + rng.normal(0, 1e-6))
     assert tk.locked and tk.period == pytest.approx(P, rel=1e-6)
     assert abs(tk.time(tk.index(phase + n[-1] * P + 5.5 * P)) - (phase + (n[-1] + 6) * P)) < 3e-6
-    tk.sample(phase + (n[-1] + 10.5) * P)  # half a tick off: not this clock
+    for k in range(LOST_N):  # half a tick off, LOST_N in a row: not this clock (one alone is a late reply, left out: test_tickfit)
+        tk.sample(phase + (n[-1] + 10.5 + 10 * k) * P)
     assert not tk.locked
 
 

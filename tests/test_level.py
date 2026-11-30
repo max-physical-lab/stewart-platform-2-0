@@ -17,7 +17,7 @@ def test_the_ramp_is_speed_and_acceleration_limited_and_stops_on_the_target():
     vs = []
     while t < 10:
         trim, v = ramp(trim, want, 1 / 800, v)
-        vs.append(v[0])
+        vs.append(float(np.asarray(v)[0]))
         t += 1 / 800
     vs = np.array(vs)
     assert trim is not None and v is not None and trim == pytest.approx(want) and v[0] == 0
