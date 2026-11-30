@@ -1,6 +1,6 @@
 """The simulated machine (host/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC, the hardened build) and
 its six drives on the CAN buses (host/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
-machine a Runner (host/runner.py) steps (the Python firmware it replaced was retired in E4, 12-01).
+machine a Runner (host/runner.py) steps.
 
 Booted (`booted`): the real firmware refuses drives found enabled at power-up (their crank angle unknown:
 "enabled at power-up … qok 0"), so a booted machine is made the way the bench makes one, CONFIG then Enable, with the platform held

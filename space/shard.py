@@ -2,8 +2,7 @@
 
 The convention of the heavy tools (evals/montecarlo.py), so a scheduler can split one
 into k runs on k boxes or fill the gaps of a box. A shard writes `<name>.<i>-of-<k>.json` next to where the whole run
-writes `<name>.json` (and no figure, no Markdown). No merge tool is kept: the shardmerge script was removed in 92f2ebd1, and it
-merged the k files (refusing an incomplete or mixed set) into what the whole run writes. Jobs are dealt round-robin
+writes `<name>.json` (and no figure, no Markdown). No merge tool is kept. Jobs are dealt round-robin
 (items[i::k]), so shards get a mix of the list's cheap and dear jobs; each tool's job list is deterministic and does not
 depend on k (Monte Carlo trials are drawn before the split): the k shards together are the whole run.
 

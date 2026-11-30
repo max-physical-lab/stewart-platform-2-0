@@ -5,7 +5,7 @@ None: a wrench on the platform
 (N, N·m about its center, world frame: it does not turn with the plate)
 from t0 to t1 s into the script). The host streams the trajectory as it is
 (no shaping, no gate: the scripts are written inside the drives' limits
-and the motion space: the same numbers the retired JS twin used (removed in f116335d), which
+and the motion space, which
 tests/test_space.py pins them to (frozen: tests/fixtures/js/scenarios.json); tests/test_space_assets.py walks them);
 a push is the simulated world's (plant/plant.py `wrench`), not the host's.
 push*: hold home and take a hand-sized push (10 N sideways / 0.5 N·m tilt)

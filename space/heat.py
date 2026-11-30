@@ -1,5 +1,4 @@
-"""The collision heat field at a pose (moved here from the retired browser field and refine code,
-which ran in the browser): every part in a collision or a near miss of the report
+"""The collision heat field at a pose: every part in a collision or a near miss of the report
 (space/report.py), its facets near what it meets refined to RES mm, and at
 each vertex the signed distance to the nearest partner (< 0 inside it). The
 page (web/control/heat.js) only colors and draws them.

@@ -1,10 +1,8 @@
 """The machine's response to one disturbance (host/disturb.py), from samples
-of it: live, every SAMPLE (2 ms) of simulated time; in the battery
-(the battery tool, removed in 92f2ebd1), every millisecond, its deviation taken from an undisturbed
-run of the same seed.
+of it, every SAMPLE (2 ms) of simulated time.
 
-A sample: t (s), the deviation (6: mm, deg; live the true pose less the
-host's setpoint, the battery's the pose less the reference run's), the
+A sample: t (s), the deviation (6: mm, deg; the true pose less the
+host's setpoint), the
 drives' peak torque share since the last sample (|α|/ceiling, 1 =
 saturated: plant/plant.py take_load), the firmware's fault (0x9D stall
 trips, 0x3E tripped legs: fw_power.c), the ball (plate frame mm, or

@@ -1,7 +1,7 @@
 """The crank-level rig's control state machine: one `Session`'s machine (the real G474 or the emulator), commanded one raw crank angle
 per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/cranklevel/rigmap.py to_crank), so the rig needs no platform.
 
-Ported from the legs daemon (removed in f893beb3), with the ctl file, the per-command ids and the release retry loop gone: a verb
+A verb
 (host/cranklevel/rigverbs.py, host/cal/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
 `legs` block). `tick()` is the one tick's host (host/served/realrun.py RealRunner, 800 Hz), under the runner's lock.
 

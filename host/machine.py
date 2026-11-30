@@ -17,8 +17,7 @@ each drive's, and the fault if any. The host sends crank angles every tick
 whatever the state; the firmware acts on them only while on.
 
 The firmware is the G474's C (firmware/g474/core): on the board, and over the
-MuJoCo plant in host/emu/cmachine.py CMachine (the simulated machine; the
-Python firmware that preceded it was retired in E4, 12-01). Its constants are
+MuJoCo plant in host/emu/cmachine.py CMachine (the simulated machine). Its constants are
 fw_cfg.h's (host/link/fwcfg.py const).
 """
 

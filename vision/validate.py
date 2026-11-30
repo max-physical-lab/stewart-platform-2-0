@@ -4,7 +4,7 @@
 
 Frames are drawn from the sim camera model (vision/synth.py) for a ball of known radius at known 3-D points, run through
 `Detector`, and judged against `Camera.project` / `Camera.diameter`: the pixel and apparent diameter the filters assume
-(the flight filter, removed in 3417ee79, read `px` as the center's projection and `d_px` as the outline's minor axis). Tables, each row an
+(`px` the center's projection, `d_px` the outline's minor axis). Tables, each row an
 imaging condition: miss rate (no detection), outliers (a pixel error over 3 px), the pixel error's bias (mean) and rms per
 axis, the same for d_px, and the rms against the pixel noise the filters assume (the retired flight filter's FlightSpec: 0.6 px for
 both; plant/sensor.py CameraSpec's sim camera: 0.3 px, 0.5 px). The bias is separated from the scatter because a
@@ -29,7 +29,7 @@ from plant.plant import ASSETS
 from . import markers, synth
 from .detect import Detector, DetectorSpec
 
-ASSUMED_PX, ASSUMED_D = 0.6, 0.6  # the retired flight filter's FlightSpec (removed in 3417ee79): what the filters take as the detector's noise
+ASSUMED_PX, ASSUMED_D = 0.6, 0.6  # what a filter takes as the detector's noise
 
 
 def camera() -> Camera:

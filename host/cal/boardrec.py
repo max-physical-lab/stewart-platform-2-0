@@ -1,4 +1,4 @@
-"""calrun.board.record (06 P3.6): the board calibration's still poses, driven by the hub instead of a script (host/cal/boardrun.py's `go`, retired).
+"""calrun.board.record (06 P3.6): the board calibration's still poses, driven by the hub.
 
 The poses and their segments are host/cal/boardrun.py's pure functions (design, segment). The preconditions are the old `go`'s, moved here:
 crank-level rig; the machine off, on or stopped, with no fault; every leg within REST_TOL of pose 0; camd healthy and on the board profile.

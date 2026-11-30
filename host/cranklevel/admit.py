@@ -1,5 +1,5 @@
 """The crank-level planner's checks (P1.14b2: the one planner's crank-level part): what a client asks, checked against the limits (pure:
-numbers in, numbers or `Refused` out). Moved here from the legs' safety module (00-R23).
+numbers in, numbers or `Refused` out).
 
 Theta is a leg's crank angle as the bench calls it (90 = vertical up, 0 = horizontal out); q is the G474's crank rad/deg. The limits:
   HOLD_ERR / RAMP_ERR  deg a leg may read from its command (held / ramped) before Stop: the one limit of a hold or a `move`
