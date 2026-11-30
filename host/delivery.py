@@ -72,6 +72,8 @@ PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
+REST = 2.0  # s held at rest after the boot before the sweep: each drive's tick fit locks first, as a machine enabled before it moves
+# (from a cold fit the first second's F5s are the unlocked timer's, which is the boot's transient, not the delivery's)
 F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
 FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
@@ -83,7 +85,7 @@ FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every
 def timing() -> dict:
     """The model terms the measurement depends on: a change makes it stale."""
     p, _ = load()
-    return {"rate": RATE, "firmware": provenance.digests(FIRMWARE, raw=True), "latency": list(usb.LATENCY),
+    return {"rate": RATE, "rest": REST, "firmware": provenance.digests(FIRMWARE, raw=True), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
             "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_rig.JITTER),
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
@@ -122,7 +124,8 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
     host = Host(p.rig, RATE)
     m.calibrate_host(host)
     run = Runner(host, m)
-    t0 = p.t  # (the boot's 0.1 s are not the sweep's: Follow's time is from its first tick)
+    run.advance(p.t + REST)
+    t0 = p.t  # (the boot's and the rest's are not the sweep's: Follow's time is from its first tick)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
     alphas, shafts, step = [], [], p.step
 
