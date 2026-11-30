@@ -51,7 +51,7 @@ def apply(live, eng, msg: dict) -> str:
     for i in legs:
         truth_q[i] = q_now[i] + np.radians(p.corrections[i])
     truth_theta = [float(x) for x in to_target("crank", np.degrees(truth_q))]  # calwrites.zero_apply takes θ (deg), as the page does
-    out = calwrites.zero_apply(eng, legs, truth_theta, int(msg["expect_rev"]), False)
+    out = calwrites.zero_apply(eng, legs, truth_theta, calwrites.expect_rev(msg), False)
     mon.pending = None
     mon.record({"at": time.time(), "state": st.state, "action": "applied", "reason": f"zero.apply skip legs {legs}: {out}", "legs": legs,
                 "e_deg": None, "rms_px": None, "verdicts": {}})

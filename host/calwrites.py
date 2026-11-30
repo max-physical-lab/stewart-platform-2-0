@@ -16,7 +16,7 @@ import numpy as np
 from host import calhist, rezero, wire
 from host import calib as _calib
 from host.calreads import store
-from host.calstore import CalStore, Conflict
+from host.calstore import Conflict
 from core.profile import min_jerk
 from host.refused import Refused
 from host.rigdata import TRIM_PEAK
@@ -27,22 +27,10 @@ MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/
 ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/skipapply.py); landing (the reads confirmed)
 
 
-def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, ...], geom: dict | None = None) -> dict:
-    """`put(doc)` changes the keys `actor` owns, under the store's lock (0.05 s: the tick must not wait). `base.rev` guards `guard` against
-    a writer that came since (Conflict). A file that is not there yet is created whole from `base`. -> the file as written."""
-    path = _calib.default_path()
-
-    def fn(doc: dict) -> None:
-        if not doc:
-            doc.update(base.to_json())
-        put(doc)
-
-    return CalStore(path, geom, lock_timeout=0.05).update(actor, reason, fn, expect_rev=base.rev, guard=guard, create=not path.exists())
-
-
 def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None = None) -> _calib.Calib:
     """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
-    return _calib.adopt(base, _write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), geom), zero)
+    doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=0.05, geom=geom)
+    return _calib.adopt(base, doc, zero)
 
 
 def _conflict(e: Conflict) -> Refused:
@@ -102,7 +90,8 @@ def current(eng: Engine, ma: list[float]) -> str:
     if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
         raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
     try:
-        doc = _write(s.calib, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",))
+        doc = _calib.store_write(s.calib, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",),
+                                 lock_timeout=0.05)
     except Conflict as e:
         raise _conflict(e) from e
     new = _calib.adopt(s.calib, doc, s.calib.zero)
@@ -134,10 +123,15 @@ def platform_zero(live, msg: dict) -> str:
     from host.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)
 
     legs = legs_of(msg["legs"])
-    rev = msg.get("expect_rev")
-    out = _zero(live.session, legs, msg.get("truth_deg"), None if rev is None else int(rev), msg.get("keep_fraction") is True,
+    out = _zero(live.session, legs, msg.get("truth_deg"), expect_rev(msg), msg.get("keep_fraction") is True,
                 msg["source"], 10.0)  # (the command thread: it may wait for the tick's lock)
     return f"zeroed {legs}: turns {out['turns']}, rev {out['rev']}"
+
+
+def expect_rev(msg: dict) -> int | None:
+    """The calibration rev the page saw (None: not sent; _zero refuses that unless the source is a landing)."""
+    rev = msg.get("expect_rev")
+    return None if rev is None else int(rev)
 
 
 def _zero(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float) -> dict:

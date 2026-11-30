@@ -176,21 +176,32 @@ def trim_put(zero, at: str):
     return put
 
 
-def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0,
-               geom: dict | None = None) -> Calib:
-    """Write `keys` of `calib` (validated first) through the store: every other section of the file stays as it is. Conflict if another writer
-    changed one of the host keys since `calib` was loaded (calib.rev); a file that is not there yet is created whole. `geom`: the rig's
-    geometry (host/calgeom.py geom_of) the numbers are made for; the store stamps it on a host write. -> calib at its new rev."""
-    from .calstore import HOST_KEYS, CalStore  # calstore imports this module lazily too
-    validate(calib.to_json())
+def store_write(base: Calib, actor: str, reason: str, put, guard: tuple[str, ...], path: str | Path | None = None, *,
+                lock_timeout: float = 10.0, geom: dict | None = None) -> dict:
+    """`put(doc)` changes the keys `actor` owns, under the store's lock. `base.rev` guards `guard` against a writer that came since
+    (Conflict); a file that is not there yet is created whole from `base`. `geom`: the rig's geometry (host/calgeom.py geom_of) the
+    numbers are made for; the store stamps it on a host write. -> the file as written."""
+    from .calstore import CalStore  # calstore imports this module lazily too
     path = Path(path) if path else default_path()
-    mine = calib.to_json()
 
     def fn(doc: dict) -> None:
-        doc.update({k: mine[k] for k in (mine if not doc else keys)})  # (no file yet: all of it, N2)
+        if not doc:
+            doc.update(base.to_json())
+        put(doc)
 
-    doc = CalStore(path, geom, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=calib.rev, create=not path.exists(),
-                                                          guard=tuple(k for k in keys if k in HOST_KEYS))
+    return CalStore(path, geom, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=base.rev, guard=guard,
+                                                                 create=not path.exists())
+
+
+def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0,
+               geom: dict | None = None) -> Calib:
+    """Write `keys` of `calib` (validated first) through the store (store_write): every other section of the file stays as it is.
+    -> calib at its new rev."""
+    from .calstore import HOST_KEYS
+    validate(calib.to_json())
+    mine = calib.to_json()
+    doc = store_write(calib, actor, reason, lambda d: d.update({k: mine[k] for k in keys}), tuple(k for k in keys if k in HOST_KEYS),
+                      path, lock_timeout=lock_timeout, geom=geom)
     return replace(calib, rev=doc["rev"])
 
 
