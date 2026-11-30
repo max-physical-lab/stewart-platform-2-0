@@ -6,7 +6,7 @@
 
 steps (in order): can h5 legmap homing level servo latency camera level-final ball rally validate. A step reads recorded runs (`runs/`:
 the files a `Recorder` leaves on the host, ident/log.py) with the existing estimator, checks its gate, and writes its result with its
-provenance into calibration.json (ident/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
+provenance into calibration.json (host/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
 simulated machine whose hidden truth (`truth.json`) the steps are not told; `--real` analyses what the human recorded and says what
 to record when a file is missing. One calibration.json never mixes the two (`--dir` defaults keep them apart).
 Exit status: 0 gate passed, 1 gate failed, 2 not runnable (a step before it is not done, bad usage), 3 a recording is missing.
@@ -24,8 +24,8 @@ from host.calstore import Conflict
 
 from host.refused import Refused  # the one refusal (host/refused.py)
 
-from .calfile import DEPENDS, CalFile, NeedsData, Outcome
-from .calfile import STEPS as ORDER
+from host.calfile import DEPENDS, CalFile, NeedsData, Outcome
+from host.calfile import STEPS as ORDER
 from .ctx import Ctx
 from .step_drive import DRY
 from .steps import BY_ID, STEPS, hooks, next_info, runbook_md

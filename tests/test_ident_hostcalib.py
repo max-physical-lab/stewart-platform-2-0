@@ -11,7 +11,7 @@ from host import calib, machsel
 from host.calstore import CalStore, Conflict
 from ident import bringup
 from host.refused import Refused
-from ident.calfile import STEPS, CalFile, Outcome
+from host.calfile import STEPS, CalFile, Outcome
 from ident.ctx import Ctx
 
 

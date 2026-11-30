@@ -9,7 +9,7 @@ import numpy as np
 
 from . import calibrate as C
 from . import extrinsics as X
-from .calfile import Outcome
+from host.calfile import Outcome
 from .camera import noise_px
 from .ctx import Ctx
 from .marker import MARKS

@@ -10,7 +10,7 @@ from host import machsel
 from host.host import Follow, Hold
 from host.realscripts import DEFAULTS
 from host.realsession import Session
-from ident import servo
+from host.excite import excite
 from ident.calibrate import HOME
 from tests.realws import enable_at_rest
 
@@ -38,7 +38,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
             last = [HOME.copy()]
 
             def stream(tau):  # the excitation about where the platform stands (no step at its start), at the real machine's default
-                q, _ = h.ik.reach(servo.excite(tau % 2.5, DEFAULTS["scale"]), qh)  # scale: inside the crank-acceleration cap (×0.6 peaks 10,134 deg/s²: X68 stopped it)
+                q, _ = h.ik.reach(excite(tau % 2.5, DEFAULTS["scale"]), qh)  # scale: inside the crank-acceleration cap (×0.6 peaks 10,134 deg/s²: X68 stopped it)
                 last[0] = h.ik.forward(q0 + (q - qh), last[0])
                 return last[0]
 

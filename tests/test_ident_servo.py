@@ -10,6 +10,7 @@ import pytest
 from balance.params import drive
 from balance.plant import ASSETS
 from balance.servo import load
+from host import excite as stream
 from ident import servo, sim
 
 WORKERS = max(1, min(int(os.environ.get("SP2_WORKERS", 2)), 4))
@@ -42,7 +43,7 @@ def one(name):
     if "td" in mod:
         sv["td"] = p["td"] + mod["td"]
     w = sim.World(servo=sv or None, j0=fixed["j0"] * mod["j0"] if "j0" in mod else None, seed=1)
-    run = sim.stream(w, servo.excite, servo.T_END + 0.5)
+    run = sim.stream(w, stream.excite, stream.T_END + 0.5)
     # the tap goes into the fit; the validation's second tap (ident/dossier.py HOLDOUT) stays out
     f = servo.fit_joint(run, drive(rig, fixed["j0"])["ratio"], sim.tap(w), model_of(p, fixed), rig)
     jr = servo.effective(rig, run)

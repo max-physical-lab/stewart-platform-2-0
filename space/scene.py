@@ -89,6 +89,11 @@ def stamp(assets: Path = ASSETS) -> tuple:
 MESHES = "collision"  # or "render" (the page's: the mass model's, tests/jsfixture.py)
 
 
+def home_pose(assets: Path = ASSETS) -> np.ndarray:
+    """The home pose (mm, deg) the built motion space defines: motion_space.json home.pose."""
+    return np.array(json.loads((Path(assets) / "motion_space.json").read_text())["home"]["pose"], float)
+
+
 def load_collision(path: Path) -> dict:
     """part id -> Mesh with its slacks, every triangle facing out of its part (the
     reversed faces' turned), from collision.npz (twin/deflection.py write_collision);

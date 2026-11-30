@@ -84,7 +84,7 @@ def runbook_md() -> str:
 
 def next_info(f) -> dict | None:
     """cal.next (06 P3.5a; `python -m ident.bringup next`): the first bring-up step not done, as {step, title, human, gate}; None when
-    every step is done. `f` is the bring-up's CalFile (ident/calfile.py: next_step()). Lives here, not in bringup.py: bringup imports the
+    every step is done. `f` is the bring-up's CalFile (host/calfile.py: next_step()). Lives here, not in bringup.py: bringup imports the
     sim stack (ctx, the step modules), and the host's real process reads this (host/calreads.py) without it."""
     n = f.next_step()
     if n is None:

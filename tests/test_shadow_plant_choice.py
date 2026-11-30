@@ -2,7 +2,7 @@
 hello carries it, and a floor measured on another plant is stale."""
 
 from host.shadow import plantver
-from ident.calfile import STEPS, CalFile, Outcome
+from host.calfile import STEPS, CalFile, Outcome
 
 FIT = {"rev": 7, "servo": {"kp": 100.0, "kv": 2.0, "td": 0.004}, "j0": 3e-5}
 OTHER = {"rev": 8, "servo": {"kp": 120.0, "kv": 2.0, "td": 0.004}, "j0": 3e-5}

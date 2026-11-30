@@ -4,7 +4,7 @@ read gives it over the calibration file. Pure: a missing file is a fresh bring-u
 import json
 
 from ident import steps
-from ident.calfile import CalFile
+from host.calfile import CalFile
 
 
 class Done:

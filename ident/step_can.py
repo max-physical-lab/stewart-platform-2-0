@@ -10,7 +10,7 @@ import json
 
 import numpy as np
 
-from .calfile import Outcome
+from host.calfile import Outcome
 from .ctx import Ctx
 
 ABS0 = np.linspace(0.3, 5.9, 6)  # the factory's 0x35 of each drive at pose 0 (a simulated machine's; tests/test_firmware.py)

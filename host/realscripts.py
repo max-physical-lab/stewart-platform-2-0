@@ -13,7 +13,7 @@ the one the real one is given. What a real run is held to, at its start (`start`
 - it is the lease holder's (host/realcmd.py), and ends in a Hold at home the moment it is over (`RealLive._watch`), or when its page is
   gone, a Stop comes, or the machine leaves `on`.
 
-Excite(scale, secs, taper) is ident/servo.py's stream (the multisine, then big squares, then small ones: docs/bringup.md §3) about
+Excite(scale, secs, taper) is host/excite.py's stream (the multisine, then big squares, then small ones: docs/bringup.md §3) about
 home, shrunk by `scale` (the dry-run ladder: 0.25, 0.4, then 1), cut at `secs` and faded out over the last `taper` s so that it ends at
 home. `{type: script, name: excite, scale, secs, taper}` runs it, `{type: record, script: excite, name, …}` runs it and records it."""
 
@@ -23,7 +23,7 @@ import threading
 
 import numpy as np
 
-from ident.calibrate import HOME
+from host.excite import home as stream_home
 
 from . import certify, scriptgen
 from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
@@ -138,8 +138,8 @@ def start(live, page, name, msg: dict, recording=None) -> None:
         raise ValueError(f"{name} scale {scale:g}: the ladder allows at most {max_scale(live.completed):.3g} now "
                          f"({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
     p = s.ready()[0]
-    if not np.allclose(p.home, HOME):
-        raise ValueError("the twin's home is not the stream's (ident/calibrate.py HOME): not run")
+    if not np.allclose(p.home, stream_home()):
+        raise ValueError("the twin's home is not the stream's (host/excite.py home): not run")
     epoch = live._stop_epoch  # (a Stop from now on voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)

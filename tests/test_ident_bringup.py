@@ -11,7 +11,7 @@ from ident import bringup, latency, steps
 from ident import calibrate as C
 from host.applied import Applied
 from ident.sim import world_of
-from ident.calfile import STEPS, CalFile, Check, NeedsData, Outcome
+from host.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from ident.ctx import Ctx
 from ident.log import Health, Run
 

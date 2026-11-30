@@ -13,13 +13,15 @@ from .sim import World
 
 def job(a):
     kind, name, w, cal = a
-    from . import level, servo, sim, suite
+    from host import excite as stream
+
+    from . import level, sim, suite
     from .marker import MARKS
     if kind == "hold":
         log = sim.balance_at(w, C.PLAN[name], C.HOLD_S + 0.2)
         return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
     if kind == "servo":
-        return sim.stream(w, servo.excite, servo.T_END + 0.5, cal)
+        return sim.stream(w, stream.excite, stream.T_END + 0.5, cal)
     if kind == "latency":
         return sim.shake(w, 5.0, None, cal)[0]
     if kind == "script":

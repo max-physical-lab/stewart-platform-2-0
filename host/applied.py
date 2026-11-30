@@ -6,7 +6,7 @@
     tau = ap.lag(default)              # the camera latency the balancer compensates for (s): the latency step's, else `default`
     kf = ap.kf_noise(cam)              # the measured noise as the ball's Kalman filter wants it, or None
 
-Only what a step has FITTED (status `done`, ident/calfile.py) is applied; the rest stays the nominal model and is named in
+Only what a step has FITTED (status `done`, host/calfile.py) is applied; the rest stays the nominal model and is named in
 `placeholders()` with why, so a sim that is refit and validated is never mistaken for one that is not. The sim's builders are in
 ident/sim.py (`world_of`, `plant_of_applied`). The leg table and signs (`legmap`, `sign`) are the firmware's: not applied here.
 Nothing here imports balance.camera at the top (it loads mujoco): the camera and lens models are imported where they are used.
@@ -57,7 +57,7 @@ class Applied:
     def load(cls, path, log=None) -> Applied:
         """From the calibration store's file (a missing file: nothing is applied, every value is a placeholder); `log` (an EventLog)
         gets what is applied, once."""
-        from ident.calfile import CalFile  # the bring-up's file reader: ident is not the server's import
+        from host.calfile import CalFile
         if isinstance(path, CalFile):
             f = path
         else:
@@ -72,7 +72,7 @@ class Applied:
 
     @classmethod
     def _from(cls, f) -> Applied:
-        from ident.calfile import STEPS
+        from host.calfile import STEPS
         d = f.data
         ok = {s for s in STEPS if f.status(s) == "done"}  # (the store's other steps, e.g. baseline, are not bring-up steps)
         pick = lambda step, key: d.get(key) if step in ok else None

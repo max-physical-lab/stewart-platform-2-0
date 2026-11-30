@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from host import calrecord, paths
-from ident.calfile import STEPS
+from host.calfile import STEPS
 from ident.ctx import Ctx
 from ident.step_can import analyse_h5, analyse_can
 

@@ -23,6 +23,7 @@ from typing import Callable
 
 import numpy as np
 
+from host import excite as stream
 from host.rigdata import EASE
 from core.profile import smoothstep
 
@@ -84,19 +85,16 @@ MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude i
 
 
 def excite(scale: float, secs: float, taper: float) -> Script:
-    """ident/servo.py's excite about home, `scale` of it, `secs` long, faded out over the last `taper` s (ValueError: out of range)."""
-    from ident import servo  # lazy: the sim's table loads no ident
-    from ident.calibrate import HOME
-
+    """host/excite.py's stream about home, `scale` of it, `secs` long, faded out over the last `taper` s (ValueError: out of range)."""
     if not 0 < scale <= 1:
         raise ValueError(f"excite scale {scale!r}: want 0 < scale ≤ 1")
-    if not 0 < secs <= servo.T_END:
-        raise ValueError(f"excite secs {secs!r}: want 0 < secs ≤ {servo.T_END:g} (the stream's length)")
+    if not 0 < secs <= stream.T_END:
+        raise ValueError(f"excite secs {secs!r}: want 0 < secs ≤ {stream.T_END:g} (the stream's length)")
     if not MIN_TAPER <= taper <= secs:
         raise ValueError(f"excite taper {taper!r}: want {MIN_TAPER:g} ≤ taper ≤ secs (it ends faded out, at home)")
 
     def trajectory(t: float) -> np.ndarray:
-        return (1.0 - smoothstep((t - (secs - taper)) / taper)) * (servo.excite(t, scale) - HOME)
+        return (1.0 - smoothstep((t - (secs - taper)) / taper)) * (stream.excite(t, scale) - stream.home())
     return Script(f"Excite ×{scale:g}, {secs:g} s, taper {taper:g} s", trajectory, secs)
 
 

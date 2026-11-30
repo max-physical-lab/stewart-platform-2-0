@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .project import ladder, ranges
-from .scene import ASSETS
+from .scene import home_pose
 from .space import FAST, run
 
 if TYPE_CHECKING:
@@ -72,7 +72,7 @@ def _audit(job):
 def main(workers: int, n: int, count: int) -> None:
     from twin.space import server
     sp = server().space
-    home = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+    home = home_pose()
     rng, P, poses = np.random.default_rng(0), sp.platform(), [home, np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])]
     while len(poses) < count:
         x = home + rng.uniform(-1, 1, 6) * SPREAD

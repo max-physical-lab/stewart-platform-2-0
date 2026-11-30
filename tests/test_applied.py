@@ -10,7 +10,7 @@ import numpy as np
 from balance.camera import Camera
 from host.applied import Applied
 from ident import skipwatch as SW
-from ident.calfile import STEPS, CalFile, Outcome
+from host.calfile import STEPS, CalFile, Outcome
 from vision.intrinsics import Intrinsics, to_model
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +30,7 @@ def ok(**kw) -> Outcome:
 
 
 def make(tmp_path, upto: str, name: str | None = None) -> Path:
-    """A calibration file whose steps up to `upto` passed, with their sections (ident/calfile.py: the run's order)."""
+    """A calibration file whose steps up to `upto` passed, with their sections (host/calfile.py: the run's order)."""
     path = tmp_path / f"{name or upto}.json"
     f = CalFile(path, "sim")
     for s in STEPS[: STEPS.index(upto) + 1]:

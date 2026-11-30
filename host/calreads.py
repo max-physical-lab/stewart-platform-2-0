@@ -53,7 +53,7 @@ def next_step(whole: bool = False) -> object:
     """cal.next (06 P3.5a): the bring-up's next step (ident/steps.next_info), or with `whole` the whole list (steps.step_list: the page's
     runbook reads it). Over the file the host reads, as the bring-up reads it (its own view; the kind is the file's). A file that is not a
     bring-up calibration is a refusal."""
-    from ident.calfile import CalFile  # the bring-up's view of the file: loaded when a page asks for it
+    from host.calfile import CalFile  # the bring-up's view of the file: loaded when a page asks for it
     from ident.steps import next_info, step_list
     doc = store().read() or {}
     f = CalFile(_calib.default_path(), kind=doc.get("kind", "real"))

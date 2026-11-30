@@ -138,7 +138,7 @@ def snapshot(live) -> Snapshot:
         doc = CalStore(paths.calibration_path()).read()
         steps = {}
         with contextlib.suppress(Exception):
-            from ident.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
+            from host.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
 
             cf = CalFile(paths.calibration_path(), kind=doc.get("kind", kind))
             steps = {st: cf.status(st) for st in STEPS}

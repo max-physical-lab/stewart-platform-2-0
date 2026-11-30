@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from . import bringup
-from .calfile import CalFile
+from host.calfile import CalFile
 
 LEVEL_SCALE = 0.0577  # the level error after bring-up (σ ×0.0577 = 0.09 deg; docs/bringup.md §2)
 BALANCE_MM = 3.0  # mm: the final ball radius Balance must hold under
