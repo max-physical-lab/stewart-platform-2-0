@@ -10,7 +10,7 @@ either way) and starts again from an arrival more than REBASE s above it
 (RFC 5905 §8): (off_down − off_up) / 2, exact when the two least latencies
 are equal (ASSUMED: one USB pipe each way, alike). Before the G474 has an
 offset (no host frame in yet; lumped drives: none ever), or one of another
-host clock (off_down + off_up past REBASE: a previous host's, kept until this
+host clock (off_down + off_up further than REBASE from 0: a previous host's, kept until this
 host's frames come) θ = −off_up, the uplink's least latency in it (lumped, at
 once: 0, the stamps as they are).
 """
@@ -43,9 +43,11 @@ class ClockSync:
         else:
             self.up = min(self.up + RISE * (t - self.seen), d)
         self.seen, self.now, self.off = t, st.now, st.off
-        # off + up is the round trip's least latency (ms): past REBASE the G474's offset is another host clock's (a host before this one, or
-        # the emulator's stand-in) that this host's frames have not replaced yet (none go while it is stopped): not this link's, unused
-        self.theta = -self.up if math.isnan(st.off) or st.off + self.up > REBASE else (st.off - self.up) / 2
+        # off + up is the round trip's least latency (ms): further than REBASE from 0, either way, the G474's offset is another host clock's
+        # (a host before this one, or the emulator's stand-in) that this host's frames have not replaced yet (none go while it is off or
+        # stopped): not this link's, unused. Either way: a previous hub's link time began earlier (larger tags: off + up below −REBASE;
+        # felix 11-30, −5241 s, θ 2620 s off: no vision frame found a read), the stand-in's tags from −1000 s (above).
+        self.theta = -self.up if math.isnan(st.off) or abs(st.off + self.up) > REBASE else (st.off - self.up) / 2
 
     def note(self) -> str:
         """θ and what it was made of, for a diagnosis."""

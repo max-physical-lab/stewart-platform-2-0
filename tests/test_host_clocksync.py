@@ -37,6 +37,15 @@ def test_an_offset_of_another_host_clock_is_not_this_links():
     s.status(7.75, _st(7.71, off=0.045))  # this host's frames in: its own least down latency, NTP's midpoint again
     assert s.theta == pytest.approx((0.045 - 0.04) / 2, abs=1e-3)
 
+
+def test_an_offset_of_an_earlier_host_clock_is_not_this_links_either():
+    """A hub restarted while the machine is off: the G474 keeps the previous hub's offset, whose link time began 5241 s before this one's
+    (its tags larger: off + up = −5241 s, felix 11-30). The guard was one-sided: θ came out the midpoint, 2620 s off, and no camera frame
+    found an encoder read near it. theta is the uplink's alone."""
+    s = ClockSync()
+    s.status(12.0, _st(20913.7, off=15660.7967))  # the G474 up 5.8 h; this hub's link time 12 s
+    assert s.theta == pytest.approx(20901.7, abs=1e-6) and s.local(12.0) == pytest.approx(20913.7)
+
 def test_a_read_is_carried_at_its_rate_only_a_little_way_and_never_back():
     r = Reading(np.array([5.0, 5.0]), np.array([1.0, 1.0]), np.array([2.0, 2.0]))
     assert r.at(5.01)[0] == pytest.approx(1.02)
