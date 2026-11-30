@@ -6,11 +6,10 @@ wire is the same shape as host/emu/camwire.py's ball rows, with the fixed id set
 
     MARK_ROW "<2d%dd": t, ready (plant s), then the N corners' (u, v) px in ChArUco id order (NaN: not seen)
 
-`MarkWire` is CamWire with the marker sensor: `next_exposure` and `ball` are CamWire's, so the emulator's serving loop is unchanged."""
+`MarkWire` is CamWire with the marker sensor: `next_event` and `ball` are CamWire's, so the emulator's serving loop is unchanged."""
 
 from __future__ import annotations
 
-import os
 import struct
 
 import numpy as np
@@ -28,24 +27,14 @@ def pack_row(t: float, ready: float, px_full: np.ndarray) -> bytes:
 
 
 class MarkWire(CamWire):
-    def __init__(self, plant, fd: int, seed: int):
-        """plant: the inner balance.plant.Plant (needs its mujoco model: as CamWire); fd: the pipe's write end; seed: the emulator's."""
+    """CamWire with the marker sensor (each frame's corners): plant needs its mujoco model, as CamWire's."""
+
+    FLAG = "--camera-marks"
+
+    def _sensor(self, plant, seed: int):
         from ident.marker import MarkerSensor  # noqa: PLC0415 — the simulator loads only with a camera
 
-        if not hasattr(plant, "m"):
-            raise ValueError("--camera-marks needs --plant mujoco: the crude plant has no world to look at")
-        self.plant, self.fd, self.truth = plant, fd, False
-        self.rng = np.random.default_rng([seed, 7])  # (as CamWire's: the camera's own stream)
-        self.sensor = MarkerSensor(plant, seed=seed)
-        self.rows = 0
+        return MarkerSensor(plant, seed=seed)
 
-    def pump(self) -> int:
-        """Expose if due and write every frame that is in, each with its corners; the number written."""
-        out = []
-        for f in self.sensor.update():
-            full = pad(getattr(f, "ids", None), getattr(f, "marks", None))  # (the marker sensor's frames: ids and marks)
-            out.append(pack_row(f.t, f.ready, full))
-        if out:
-            os.write(self.fd, b"".join(out))
-            self.rows += len(out)
-        return len(out)
+    def _row(self, f) -> bytes:
+        return pack_row(f.t, f.ready, pad(getattr(f, "ids", None), getattr(f, "marks", None)))  # (the marker sensor's: ids and marks)

@@ -1,0 +1,85 @@
+"""The hand's ball actions on the emulated machine (host/emuworld.py, host/emu/camwire.py): world.ball on the emulator's plant, the
+wire its runner (a push ends on its schedule), each command answered (what it let go, or why not). End to end: the emulator with
+its camera (lane n = 2) refuses a flick with no ball, sets one down, and a flick moves it as the SIM's does (FLICK sideways)."""
+
+import itertools
+import math
+import os
+import threading
+import time
+from types import SimpleNamespace
+from typing import Any, cast
+
+import numpy as np
+import pytest
+
+from host import emuworld, world
+from host.emu.camwire import TRUTH, CamWire
+from host.emulator import launch
+from host.linkio import Clock
+
+SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_emucam.py)
+
+
+def _wire(t=0.0):
+    w = CamWire.__new__(CamWire)  # (no camera: only the hand's schedule)
+    w.plant, w.due, w._n = SimpleNamespace(t=t), [], itertools.count()
+    w.sensor = cast(Any, SimpleNamespace(idle_until=lambda: (9.0, 9.0), update=lambda: []))  # (a sensor that never exposes)
+    return w
+
+
+def test_a_push_ends_on_the_wires_schedule_and_the_world_stops_there():
+    w = _wire(1.0)
+    w.plant.placed, w.plant.ball, w.plant.push = True, SimpleNamespace(mass=0.046, k=0.4), np.zeros(3)
+    assert world.ball(w.plant, w, np.random.default_rng(0), "push") is None
+    assert np.linalg.norm(w.plant.push) > 0 and w.next_event() == pytest.approx(1.0 + world.PUSH_S)  # the world advances no further
+    w.plant.t = 1.0 + world.PUSH_S - 1e-6
+    w.pump()
+    assert np.linalg.norm(w.plant.push) > 0
+    w.plant.t = 1.0 + world.PUSH_S
+    w.pump()
+    assert not w.plant.push.any() and w.due == []
+
+
+def test_a_drop_is_told_to_every_page_as_the_sims_and_a_refusal_is_the_handlers():
+    out = []
+    emu = SimpleNamespace(ball_kind="golf", ball=lambda act, **m: {"release": [0, 0, 0]} if act == "drop" else None)
+    live = SimpleNamespace(session=SimpleNamespace(emulator=emu, clock=Clock()), _out=out.append, throws=0, throw=None)
+    emuworld.ball(live, 3, {"type": "sim", "action": "place"})
+    assert out == []
+    emuworld.ball(live, 3, {"type": "sim", "action": "drop", "xy": [0, 0]})
+    assert out[0]["type"] == "throw" and out[0]["throw"]["id"] == 1 and out[0]["throw"]["kind"] == "golf"
+    live.session.emulator = None
+    with pytest.raises(ValueError, match="no emulator"):
+        emuworld.ball(live, 3, {"type": "sim", "action": "place"})
+
+
+def test_the_emulators_hand_refuses_sets_down_and_flicks():
+    r, w = os.pipe()
+    emu = launch(booted=True, seed=3, timescale=SCALE, camera_fd=w, camera_truth=True)
+    os.close(w)
+    rows, stop = [], threading.Event()
+
+    def drain():  # (the pipe blocks the emulator when full: read it all the time)
+        buf = b""
+        while not stop.is_set() and (b := os.read(r, 4096)):
+            buf += b
+            n = len(buf) // TRUTH.size
+            rows.extend(TRUTH.unpack(buf[i * TRUTH.size:(i + 1) * TRUTH.size]) for i in range(n))
+            buf = buf[n * TRUTH.size:]
+
+    threading.Thread(target=drain, daemon=True).start()
+    try:
+        with pytest.raises(ValueError, match="no ball on the plate"):
+            emu.ball("flick")
+        assert isinstance(emu.ball("drop", xy=[0, 0], height=0, v=[0, 0]), dict)  # (set down: what it let go)
+        time.sleep(0.5 / SCALE)  # 0.5 plant s: at rest
+        at = rows[-1][5:7]
+        assert emu.ball("flick") is None
+        time.sleep(0.3 / SCALE)
+        moved = math.dist(rows[-1][5:7], at)
+        assert moved > 0.5 * world.FLICK * 0.3, (at, rows[-1][5:7])  # 400 mm/s sideways for 0.3 s: well over half of its 120 mm
+    finally:
+        stop.set()
+        emu.close()
+        os.close(r)

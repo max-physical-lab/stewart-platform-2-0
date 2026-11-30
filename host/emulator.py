@@ -31,7 +31,7 @@ import subprocess
 import sys
 import threading
 import tty
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from host.calib import Calib
@@ -63,14 +63,17 @@ class Emulator:
             self.rig.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
         elif a[0] == "reboot":
             self.rig.reboot(int(a[1]))
-        elif a[0] == "ball" and self.cam is not None:
+        elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
             from .emu.camwire import parse_ball  # noqa: PLC0415
 
             act, msg = parse_ball(line)
             try:
-                self.cam.ball(act, msg)
-            except ValueError as e:  # (a throw that is not physical: said, the emulator goes on)
-                print(f"EMU_BALL_REFUSED {act}: {e}", file=sys.stderr, flush=True)
+                if self.cam is None:
+                    raise ValueError("the emulator runs without its camera, so it has no ball (--camera-fd)")
+                reply = {"info": self.cam.ball(act, msg)}
+            except ValueError as e:  # (a flick with no ball, a throw that is not physical: said, the emulator goes on)
+                reply = {"refused": f"{act}: {e}"}
+            print("EMU_BALL " + json.dumps(reply), flush=True)
         else:
             raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | reboot <cause> | ball <act> [json] (--camera-fd)")
 
@@ -80,7 +83,7 @@ class Emulator:
         want = self.base + self.clock.now() - self.c0
         if ghost:
             ghost.feed(w.p.t)
-        w.advance(min(want, w.p.t + CHUNK) if self.cam is None else min(want, w.p.t + CHUNK, self.cam.next_exposure()))
+        w.advance(min(want, w.p.t + CHUNK) if self.cam is None else min(want, w.p.t + CHUNK, self.cam.next_event()))
         w._emit()
         if self.cam is not None:
             self.cam.pump()
@@ -121,6 +124,18 @@ class EmuProcess:
     proc: subprocess.Popen
     device: str
     calib: Calib
+    ball_kind: str = "golf"  # its ball (balance/ball.py BALLS: launch's `ball`)
+    replies: queue.SimpleQueue = field(default_factory=queue.SimpleQueue)  # its stdout's EMU_BALL answers (dict), in order
+    lock: threading.Lock = field(default_factory=threading.Lock)  # one ball command and its answer at a time
+
+    def __post_init__(self) -> None:
+        threading.Thread(target=self._read, name="emu-stdout", daemon=True).start()
+
+    def _read(self) -> None:
+        assert self.proc.stdout is not None
+        for line in self.proc.stdout:  # (after the two launch lines: launch() read them)
+            if line.startswith("EMU_BALL "):
+                self.replies.put(json.loads(line[len("EMU_BALL "):]))
 
     def command(self, line: str) -> None:
         """A line for the emulator's stdin (Emulator.command): a drive's fault, a reboot."""
@@ -128,9 +143,18 @@ class EmuProcess:
         self.proc.stdin.write(line + "\n")
         self.proc.stdin.flush()
 
-    def ball(self, act: str, **msg) -> None:
-        """The world's hand (launched with a camera): `act` one of place, drop, throw, remove; msg as the page's."""
-        self.command(f"ball {act} {json.dumps(msg)}" if msg else f"ball {act}")
+    def ball(self, act: str, **msg) -> dict | None:
+        """The world's hand (host/verbtable.py BALL_ACTIONS; msg as the page's): what a drop or throw let go (pitch.describe), else None;
+        ValueError: refused (no ball to flick, a throw that is not physical, no camera). RuntimeError: the emulator did not answer."""
+        with self.lock:
+            self.command(f"ball {act} {json.dumps(msg)}" if msg else f"ball {act}")
+            try:
+                reply = self.replies.get(timeout=READY_TIMEOUT)  # (its serving loop applies it within one pass: this only finds a dead one)
+            except queue.Empty:
+                raise RuntimeError(f"the emulator did not answer `ball {act}` (exit {self.proc.poll()})") from None
+        if "refused" in reply:
+            raise ValueError(reply["refused"])
+        return reply["info"]
 
     def close(self) -> None:
         if self.proc.poll() is None:
@@ -167,7 +191,7 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
         raise RuntimeError(f"the emulator did not come up within {READY_TIMEOUT:.0f} s (it said {box!r}, exit {proc.poll()})")
     d = json.loads(box[1].split("=", 1)[1])
     calib = Calib(tuple(d["legmap"]), tuple(d["sign"]), tuple(d["turns"]), tuple(d["zero"]), {"note": "the emulator's wiring and landing"})
-    return EmuProcess(proc, box[0].split("=", 1)[1], calib)
+    return EmuProcess(proc, box[0].split("=", 1)[1], calib, ball)
 
 
 def main(argv=None) -> None:

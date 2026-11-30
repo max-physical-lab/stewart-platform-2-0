@@ -62,6 +62,7 @@ class RealLive(Stops, Drive):
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emutime.py)
         self.inbox = Inbox(self.policy)
+        self.throws, self.throw = 0, None  # an emulator's drops and throws (host/emuworld.py), as the SIM counts them
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
         self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock

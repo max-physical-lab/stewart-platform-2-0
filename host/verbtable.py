@@ -11,7 +11,7 @@ from .currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
 from .verbs import ALL, BOTH, CRANK, EMU, MACHINE, SIM, Verb, args
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand (host/world.py)
-SIM_TIME = frozenset({SIM, EMU})  # the machines whose time is simulated (a pause, a timescale)
+SIMULATED = frozenset({SIM, EMU})  # the simulated machines: a time to stop (pause, timescale), a world to touch (the hand)
 DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
 MODE_ENUM = "enum(host.modereg:MODES)"
 GESTURE = "a continuous gesture of the page's; an agent uses move or run"
@@ -71,12 +71,13 @@ _ROWS: tuple[Verb, ...] = (
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes", owner="existing"),
     # ---- the simulated world (12 §3.4) ----
-    # (pause and timescale on the emulated machine too: its link clock, shared by the host and the emulator's world: host/emutime.py)
-    _sim("pause", kinds=SIM_TIME, pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
-    _sim("timescale", kinds=SIM_TIME, paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
+    # (on the emulated machine too: pause and timescale act on its shared link clock (host/emutime.py); the hand's ball actions go to the
+    # emulator's world.ball (host/emuworld.py))
+    _sim("pause", kinds=SIMULATED, pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
+    _sim("timescale", kinds=SIMULATED, paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
     _sim("preview", lease="free", paused_ok=True, widget="pitcher.preview"),
     _sim("undisturb", lease="free", paused_ok=True, widget="disturb.off"),
-    *(_sim(a, widget=f"pitcher.{a}") for a in BALL_ACTIONS),
+    *(_sim(a, kinds=SIMULATED, widget=f"pitcher.{a}") for a in BALL_ACTIONS),
     _sim("reset", cli="sim reset"),  # no widget: the page has no Reset (a new ball, sim.kind, rebuilds)
     _sim("kind", args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),
     _sim("disturb", widget="disturb.add"),
