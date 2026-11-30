@@ -1,5 +1,4 @@
-"""Host motion (host/dynamics.py, plan.py, setpoint.py, motion.py) against
-the rigid model's dynamics (mech/dynamics.py, the deleted JS twin's dynamics in Python)
+"""Host motion (host/dynamics.py, plan.py, setpoint.py, motion.py) against the rigid model's dynamics (mech/dynamics.py)
 and the simulated machine."""
 
 import json
@@ -9,8 +8,7 @@ import pytest
 
 from balance.plant import Plant
 from balance.servo import Servo, load
-from host.delivery import OUT as DELIVERY
-from host.delivery import SEEDS, quiet_usb
+from host.delivery import OUT as DELIVERY, SEEDS, quiet_usb
 from host.firmware import TICK as FW_TICK
 from host.dynamics import Dynamics
 from host.host import Follow, Host

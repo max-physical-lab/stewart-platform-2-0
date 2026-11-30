@@ -63,8 +63,9 @@ def test_a_resume_from_a_stage_keeps_the_record_of_the_earlier_ones(tmp_path):
 
 
 def test_the_assets_pipeline_is_the_old_chain_stage_for_stage():
-    assert stages.PIPELINES["assets"][:2] == ["npm run build", "npm run servo"] and stages.PIPELINES["assets"][-1] == "npm run delivery"
-    assert stages.PIPELINES["assets"][2:-1] == stages.PIPELINES["space"] and len(stages.PIPELINES["space"]) == 10
+    """assets = build, servo, every space stage in order, delivery: one chain, the space stages written once (tools/stages.py SPACE)."""
+    assert stages.PIPELINES["assets"] == ["npm run build", "npm run servo", *stages.PIPELINES["space"], "npm run delivery"]
+    assert stages.PIPELINES["space"] and len(set(stages.PIPELINES["space"])) == len(stages.PIPELINES["space"])
 
 
 def test_the_same_job_already_running_at_the_same_commit_is_refused_and_listed(tmp_path, capsys):
