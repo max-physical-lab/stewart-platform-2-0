@@ -1,5 +1,5 @@
 #!/bin/sh
-# npm run test:changed [-- <base | a..b> [paths…] [--depth n]]: rule 8's merge gate.
+# npm run test:changed [-- <base | a..b> [paths…] [--depth n]]: rule 8's push gate.
 # Every node test (tools/node-test.sh: node --test with hwc's resolver, ~4 s, beside the rest) and the pytest files
 # within --depth (default 1: the changed test files and the ones that import or
 # name a changed file) of what changed since <base> (default: where HEAD left

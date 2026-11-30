@@ -1,6 +1,6 @@
 # 架構：CAD → 數位分身與主機
 
-本文件是系統結構與擁有權的真相（SoT）。細節各有擁有者：幾何與關節拓撲 → [`mechanism.md`](mechanism.md)；齒輪與伺服 → [`mechanics.md`](mechanics.md)；MuJoCo 模型 → [`simulation.md`](simulation.md)；指令與合併閘 → [`workflow.md`](workflow.md)；行程、頁面、埠 → [`entrypoints.md`](entrypoints.md)；實機 → [`bringup.md`](bringup.md)；算力 → [`compute.md`](compute.md)；坑 → [`pitfalls.md`](pitfalls.md)。
+本文件是系統結構與擁有權的真相（SoT）。細節各有擁有者：幾何與關節拓撲 → [`mechanism.md`](mechanism.md)；齒輪與伺服 → [`mechanics.md`](mechanics.md)；MuJoCo 模型 → [`simulation.md`](simulation.md)；指令與推送閘 → [`workflow.md`](workflow.md)；行程、頁面、埠 → [`entrypoints.md`](entrypoints.md)；實機 → [`bringup.md`](bringup.md)；算力 → [`compute.md`](compute.md)；坑 → [`pitfalls.md`](pitfalls.md)。
 
 ## 系統結構
 
@@ -251,6 +251,6 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 ## 生成物與測試
 
 - 指令全表與旗標見 [`workflow.md`](workflow.md)；`npm run build` 約 70 s，一律背景跑。
-- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需先 build）+ `sh tools/node-test.sh tests/*.test.mjs`（node --test 加 hwc 的 resolver hook）。kin 測試需要先 build 出 `rig.json`。合併閘規則見 `workflow.md`。
+- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需先 build）+ `sh tools/node-test.sh tests/*.test.mjs`（node --test 加 hwc 的 resolver hook）。kin 測試需要先 build 出 `rig.json`。推送閘規則見 `workflow.md`。
 - 驅動 live session 的測試共用 `tests/session.py` 的 `drive(live, s)`；控制頁與回放頁的 JS 測試用 `tests/fake_dom.mjs`。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`。

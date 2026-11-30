@@ -1,6 +1,6 @@
 """On demand: release the plant where nobody commands it and see whether any part passes another.
 
-Not a gate: nothing reads its result (plant, assetsfresh and the merge gate do not). Run it on felix
+Not a gate: nothing reads its result (plant, assetsfresh and the push gate do not). Run it on felix
 after a change to the contact proxies (twin/proxies.py) or the model:
 
     sh tools/run.sh 2 uv run python -m balance.contacts

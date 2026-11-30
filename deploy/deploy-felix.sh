@@ -9,7 +9,7 @@
 #   3 the worktree (reused if there), uv sync --frozen; it must be clean (a dirty one would serve a `-dirty` commit)
 #   4 assets: --assets-from (deploy/harvest-assets.sh), else an APFS clone of the running deploy's; stale -> exit 4 (rerun with
 #     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done). Stale is two checks:
-#     source.provenance.report() and the merge gate's own (source.assetsfresh: contacts, motion space, build hashes), the same ones a test would trip on
+#     source.provenance.report() and the push gate's own (source.assetsfresh: contacts, motion space, build hashes), the same ones a test would trip on
 #   5 host.server --check in the staged directory (no port, no session)
 #   6 a rollback target before the switch: the directory the symlink points at now (`prev_dir`), or none (a service's first
 #     deploy with no sp2-live either). A target that is gone is refused (exit 2): nothing is switched that cannot go back
@@ -132,7 +132,7 @@ else
   fi
 fi
 stale=$(cd "$staging" && uv run --frozen python -c "from host.deployinfo import stale_assets; from source import provenance; print('\n'.join(stale_assets(provenance.report())))")
-if ! x2=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1); then  # the merge gate's check (X2): contacts, motion space, build hashes
+if ! x2=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1); then  # the push gate's check (X2): contacts, motion space, build hashes
   stale=$(printf '%s\n%s' "$stale" "$x2" | sed '/^$/d')
 fi
 if [ -n "$stale" ]; then

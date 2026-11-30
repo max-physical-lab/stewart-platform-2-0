@@ -1,5 +1,5 @@
 #!/bin/sh
-# npm run lint [-- --all]: the merge gate (CLAUDE.md rule 8). Static checks only: none of them imports
+# npm run lint [-- --all]: the push gate (CLAUDE.md rule 8). Static checks only: none of them imports
 # the sim stack, so they run outside the lane (basedpyright peaks ~1.6 GB; the memory gate stops it if
 # the machine is short).
 #

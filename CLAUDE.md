@@ -18,7 +18,7 @@
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js` + hwc 的 `agent.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
 7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`arm`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
-8. **直接在 main 分階段 commit，每次 commit 立刻 `git push`**：不留其他分支或 worktree（本機與遠端都不留），oscar、felix、GitHub 保持同步。共用 checkout 時用 `git commit --only -- <paths>`。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#合併閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；不跑 `ruff format`）；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
+8. **直接在 main 分階段 commit，每次 commit 立刻 `git push`**：不留其他分支或 worktree（本機與遠端都不留），oscar、felix、GitHub 保持同步。共用 checkout 時用 `git commit --only -- <paths>`。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#推送閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；不跑 `ruff format`）；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 
 ## 日常流程
@@ -29,14 +29,14 @@
 |---|---|
 | `npm run assets` | 背：build → servo → space → delivery（乾淨 checkout 測試前必跑；`uv run python tools/stages.py status assets` 看進度） |
 | `npm run build`／`space`／`limits`／`clearance`／`reach`／`collide` | 資產與動作空間（[workflow](docs/workflow.md)） |
-| `npm run lint`、`npm run test:changed` | 合併閘（規則 8）；`npm test` 全套不跑 |
+| `npm run lint`、`npm run test:changed` | 推送閘（規則 8）；`npm test` 全套不跑 |
 | `npm run serve [-- --machine sim\|emu\|real:<dev>]` | `host.server`：唯一擁有機器的行程；非 sim 時頁面要先 `claim` 租約 |
 | `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>` | 腳本、代理與實機 bring-up 的客戶端（[bringup §1.2](docs/bringup.md)）；`verbs` 列出全部動詞（由 `host/verbtable.py` 產生） |
 
 其餘指令（servo、delivery、balance 驗證、錄製、頂板圖、單跑 node 測試）與旗標：[`docs/workflow.md`](docs/workflow.md)。
 
 - **Playground**＝使用者操作頁 `web/control.html`（使用者 2026-10-29 命名）。兩個 hub 只在 felix 跑：SIM `:8730`、REAL `:8731`（REAL 不得比 SIM 新）；頁面上方的切換只換本分頁連哪個 hub。launchd、部署、埠與 felix 現況：[`docs/entrypoints.md`](docs/entrypoints.md)。
-- **預覽**：agent 驗證才用 `preview_start` → `twin`（port 8710，oscar 本機，驗完就停）。worktree 的 session 別用 preview_start，背景跑 `uv run python -m host.server <port>`。截圖常落後一幀，等 ~1.5 s。
+- **預覽**：agent 驗證才用 `preview_start` → `twin`（port 8710，oscar 本機，驗完就停）。截圖常落後一幀，等 ~1.5 s。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` + `twin.view(az, el, dist, [x,y,z])`。
 - **CAD／相機更新、新零件類型**：流程在 [workflow](docs/workflow.md#伺服器預覽cad-更新)（使用者重匯 STEP → build → space；對位不過請使用者重匯，不在程式補偏移）。
 
@@ -118,7 +118,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型、驗證、**佔位值清單**、plant |
 | [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標、基準、試過沒進的、Monte Carlo 結果 |
 | [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 衝擊與 Type-2 奇異：條件邊際、stall、串流重力停止、扭擊上限 |
-| [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新、git 規則 |
+| [`docs/workflow.md`](docs/workflow.md) | 指令全說明、推送閘、預覽、CAD 更新、git 規則 |
 | [`docs/compute.md`](docs/compute.md) | lane、run.sh、rtf.sh、felix |
 | [`docs/entrypoints.md`](docs/entrypoints.md) | 行程、埠、launchd、部署與 felix 現況 |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |
