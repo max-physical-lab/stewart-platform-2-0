@@ -81,7 +81,8 @@ def fw_log(live, page, msg: dict) -> None:
         got = live.session.machine.diag(float(msg.get("wait", 1.0)))
     except realmachine.DiagRefused as e:
         raise ValueError(str(e)) from e
-    live._out({"type": "fw", "to": page, **got})
+    live._out({"type": "fw", "to": page, **got, "id": msg.get("id"), "ok": True, "data": got})  # (id/ok/data: the answer convention
+    # host.client ask waits on, host/cal/calreads.py answer; the page reads text/complete at the top level)
 
 
 def ladder(live, page, msg: dict) -> None:
