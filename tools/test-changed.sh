@@ -44,13 +44,15 @@ if [ "$n" -gt 3 ]; then
 elif [ "$n" -gt 0 ]; then
   $lane uv run pytest -q $files || py=$?
 fi
-# 5: nothing ran. Passes only when that is the truth here too (every selected test in the slow tier): a lane run that collected
-# nothing from files that do hold default-tier tests (11-30: 322 files, "no tests ran", exit 0) is a failed gate, not a pass.
+# 5: nothing ran. Passes only when that is the truth here too: collecting the same files exits 5 as well (every selected test in the
+# slow tier). 0 means there were tests to run; 4 (a selected file or id not found) or 2 (a collection error) under xdist also
+# reads "no tests ran", rc 5 (11-30: a file renamed mid-run took all 322 files' tests with it and the gate printed exit 0).
 if [ $py -eq 5 ]; then
-  if uv run pytest -q --co $files 2>/dev/null | grep -qE '^[0-9]+(/[0-9]+)? tests? collected'; then
-    echo "test:changed: pytest ran nothing, but $n files hold default-tier tests: failed" >&2
-  else
+  uv run pytest -q --co $files >/dev/null 2>&1 && co=0 || co=$?
+  if [ $co -eq 5 ]; then
     py=0
+  else
+    echo "test:changed: pytest ran nothing; collecting the $n files here exits $co (0: tests to run, 4: a path not found, 2: a collection error): failed" >&2
   fi
 fi
 nd=0
