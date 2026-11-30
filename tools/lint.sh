@@ -1,5 +1,5 @@
 #!/bin/sh
-# npm run lint [-- --all] [-- --stamp-day]: the merge gate (CLAUDE.md rule 8). Static checks only: none of them imports
+# npm run lint [-- --all]: the merge gate (CLAUDE.md rule 8). Static checks only: none of them imports
 # the sim stack, so they run outside the lane (basedpyright peaks ~1.6 GB; the memory gate stops it if
 # the machine is short).
 #
@@ -19,9 +19,9 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-all= stamp=
+all=
 for a in "$@"; do
-  case $a in --all) all=1 ;; --stamp-day) stamp=--stamp-day ;; *) echo "usage: sh tools/lint.sh [--all] [--stamp-day]" >&2; exit 2 ;; esac
+  case $a in --all) all=1 ;; *) echo "usage: sh tools/lint.sh [--all]" >&2; exit 2 ;; esac
 done
 
 failed=
@@ -37,7 +37,6 @@ step ruff uv run ruff check . --output-format concise
 ln -sfn "$(uv run hwc path web)" .hwc-web
 step tsc npx --no-install tsc -p tsconfig.json
 step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/baseline_guard.py)
-# shellcheck disable=SC2086 — $stamp is empty or one flag
 
 if [ -n "$all" ]; then
   step basedpyright uv run --group rl basedpyright
