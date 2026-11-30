@@ -101,7 +101,7 @@ def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restar
             self.f, self.cancelled, self.restarted = None, [], threading.Event()
             self.running = 1
 
-        def call(self, name, *args):
+        def call(self, name, *args, progress=None):
             self.f = CallFuture()
             self.f.id = 1
             return self.f

@@ -59,7 +59,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
 
     from balance import camera as camera_mod
     from balance import control, scenarios
-    from host import modectx, motion, realrecord  # noqa: F401  (realrecord: the record names are its)
+    from host import dynamics, modectx, realrecord  # noqa: F401  (realrecord: the record names are its)
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
     sess = SimpleNamespace(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=7.5))
@@ -67,7 +67,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     monkeypatch.setattr(control, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
     monkeypatch.setattr(scenarios, "lag", lambda name: 0.05)
-    monkeypatch.setattr(motion, "Motion", lambda rig, rate: SimpleNamespace(planner="planner"))
+    monkeypatch.setattr(dynamics, "Dynamics", lambda rig: "planner")
     monkeypatch.setattr(modectx, "_applied", lambda: None)
     ctx = modectx.from_real(live, 0.25)
     assert ctx.kind == "real" and ctx.warm is None
