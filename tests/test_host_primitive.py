@@ -1,8 +1,7 @@
 """The disturbance primitive (host/primitive.py): every recipe is one, lowering it gives the recipe's own event
 (the battery's numbers cannot move), and the live kinds the gestures use — a streamed hand, a held push, a kick
-and a push on the ball, the table's jolt — act, are capped and end."""
-
-from typing import Any
+and a push on the ball, the table's jolt — act, are capped and end, on the simulated machine as the emulator serves
+them (host/emu/worldwire.py, in this process: tests/simworld.py)."""
 
 import numpy as np
 import pytest
@@ -11,8 +10,8 @@ from host import disturb
 from plant.ball import BALLS
 from host.ballcaps import G, hit_cap, stream_cap
 from host.kinds import KINDS, resolve
-from host.live import Live
 from host.primitive import STREAM, TTL, expand, lower, phrase
+from tests.simworld import World
 
 RNG = np.random.default_rng(0)
 R = 80.0
@@ -42,16 +41,24 @@ def test_lowering_refuses_what_has_no_meaning():
 
 
 @pytest.fixture(scope="module")
-def live(rig_json):
-    s: Any = Live(rig_json, lambda m: None, powered=True, seed=5)
-    s.runner.advance(0.3)
-    return s
+def live():
+    w = World(seed=5)
+    w.advance(0.3)
+    return w
 
 
-def _go(live, seconds):
-    live.runner.advance(live.plant.t + seconds)
-    live._power()
-    return live._frame()["sim"]["disturb"]
+def _go(w, seconds):
+    """`seconds` on, then the next world report's disturbances."""
+    w.advance(seconds)
+    return w.report()["disturb"]
+
+
+def _apply(w, msg: dict) -> dict:
+    """A page's sim.disturb / stream / undisturb as the emulator takes it; refused: ValueError, as the page is told."""
+    r = w.wire.command({k: v for k, v in msg.items() if k != "type"})
+    if "refused" in r:
+        raise ValueError(r["refused"])
+    return r
 
 
 def _last(d):
@@ -60,30 +67,30 @@ def _last(d):
 
 def test_a_held_push_stays_until_stopped(live):
     _go(live, 0.05)
-    live._apply({"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "hold", "size": 5.0,
+    _apply(live, {"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "hold", "size": 5.0,
                  "dir": [1, 0, 0], "point": [0, 0], "rise": 0.05})
     d = _go(live, 3.0)  # far past any timed push
     e = _last(d)
     assert e["live"] and e["open"] and e["now"] == pytest.approx(5.0, abs=1e-3)
-    live._apply({"type": "sim", "action": "undisturb", "id": e["id"]})
+    _apply(live, {"type": "sim", "action": "undisturb", "id": e["id"]})
     assert not _last(_go(live, 0.05))["live"]
 
 
 def test_a_stream_follows_the_page_is_capped_and_ends_when_it_goes_quiet(live):
     _go(live, 0.05)
-    live._apply({"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "stream",
+    _apply(live, {"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "stream",
                  "dir": [1, 0, 0], "point": [20, 0]})
     e = _last(_go(live, 0.01))
     assert e["live"] and e["now"] == pytest.approx(0, abs=1e-6)
-    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 3.0, 0]})
+    _apply(live, {"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 3.0, 0]})
     d = _go(live, 0.02)
     assert _last(d)["now"] == pytest.approx(3.0, abs=1e-3) and np.array(d["applied"]["now"])[1] == pytest.approx(3.0, abs=1e-3)
-    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [1e4, 0, 0]})
+    _apply(live, {"type": "sim", "action": "stream", "id": e["id"], "vec": [1e4, 0, 0]})
     assert _last(_go(live, 0.02))["now"] == pytest.approx(STREAM["force"], abs=1e-3)  # a wild drag is held to the cap
     d = _go(live, TTL + 0.3)  # nobody feeds it
     assert not _last(d)["live"] and "Push" in _last(d)["say"]
     with pytest.raises(ValueError):
-        live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [1, 0, 0]})  # it ended
+        _apply(live, {"type": "sim", "action": "stream", "id": e["id"], "vec": [1, 0, 0]})  # it ended
 
 
 def test_the_ball_is_kicked_and_pushed(live):
@@ -91,34 +98,34 @@ def test_the_ball_is_kicked_and_pushed(live):
     p.place_ball((0.0, 0.0))
     _go(live, 0.05)
     v0 = p.ball_state()["vel"].copy()
-    live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse",
+    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse",
                  "size": 0.01, "dir": [1, 0, 0]})
     v1 = p.ball_state()["vel"]
     assert (v1 - v0)[0] > 100  # 0.01 N·s on 46 g: ~220 mm/s
-    live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
+    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
     e = _last(_go(live, 0.01))
-    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 0.02, 0]})
+    _apply(live, {"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 0.02, 0]})
     assert p.push[1] == pytest.approx(0.02)
-    live._apply({"type": "sim", "action": "undisturb"})
+    _apply(live, {"type": "sim", "action": "undisturb"})
     assert not p.push.any()
 
 
 def test_the_table_jolts(live):
     _go(live, 0.05)
-    live._apply({"type": "sim", "action": "disturb", "target": "base", "kind": "accel", "profile": "impulse", "size": 0.05,
+    _apply(live, {"type": "sim", "action": "disturb", "target": "base", "kind": "accel", "profile": "impulse", "size": 0.05,
                  "dir": [1, 0, 0]})
     d = _go(live, 0.05)
     assert _last(d)["on"] == "base" and _last(d)["say"].startswith("Tap")
 
 
 def test_gestures_are_held_to_their_caps(live):
-    n = len(disturb.of(live, space=False).events)
+    n = len(live.wire.d.events)
     for bad in ({"target": "plate", "kind": "force", "profile": "hold", "size": 1e3, "dir": [1, 0, 0]},
                 {"target": "plate", "kind": "force", "profile": "impulse", "size": 30.0, "dir": [0, 0, -1]},
                 {"target": "ball", "kind": "force", "profile": "hold", "size": 5.0, "dir": [1, 0, 0]}):
         with pytest.raises(ValueError):
-            live._apply({"type": "sim", "action": "disturb", **bad})
-    assert len(disturb.of(live, space=False).events) == n
+            _apply(live, {"type": "sim", "action": "disturb", **bad})
+    assert len(live.wire.d.events) == n
 
 
 def test_a_ball_takes_a_wind_and_a_kick_in_proportion_to_its_own_weight():
@@ -139,28 +146,28 @@ def test_the_ball_is_held_to_its_cap_and_the_frame_says_it(live):
     """The boundary on the live golf ball: the cap is accepted as a hold or a stream, 1 % over it is refused, a streamed
     level past it is held to it; the frames carry the ball's caps for the page."""
     live.plant.place_ball((0.0, 0.0))
-    d = disturb.of(live, space=False)
+    d = live.wire.d
     cap, hit = d.stream_cap("ball"), d.hit_cap("ball")
-    assert cap == pytest.approx(stream_cap(BALLS["golf"], live.spec.tilt_max)) and hit == pytest.approx(hit_cap(BALLS["golf"]))
+    assert cap == pytest.approx(stream_cap(BALLS["golf"], d.tilt)) and hit == pytest.approx(hit_cap(BALLS["golf"]))
     n = len(d.events)
     for profile in ("hold", "stream"):
-        live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
+        _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
                      "size": cap, "dir": [1, 0, 0]})
         with pytest.raises(ValueError):
-            live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
+            _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
                          "size": cap * 1.01, "dir": [1, 0, 0]})
-        live._apply({"type": "sim", "action": "undisturb"})  # one force on the ball at a time
+        _apply(live, {"type": "sim", "action": "undisturb"})  # one force on the ball at a time
     assert len(d.events) == n + 2  # the two at the cap, none past it
-    live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse", "size": hit,
+    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse", "size": hit,
                  "dir": [1, 0, 0]})
     with pytest.raises(ValueError):
-        live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse",
+        _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse",
                      "size": hit * 1.01, "dir": [1, 0, 0]})
-    live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
+    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
     e = _last(_go(live, 0.01))
-    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 10 * cap, 0]})
+    _apply(live, {"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 10 * cap, 0]})
     assert live.plant.push[1] == pytest.approx(cap)  # a wild drag is held
-    live._apply({"type": "sim", "action": "undisturb"})
+    _apply(live, {"type": "sim", "action": "undisturb"})
     assert _go(live, 0.01)["cap"] == {"stream": round(cap, 6), "hit": round(hit, 6)}
 
 
@@ -168,15 +175,15 @@ def test_a_stream_without_an_id_is_the_newest_and_end_ends_it(live):
     """The page does not know the event's id (it learns it a frame later): `stream` without one is the newest live
     stream, `end` ends it, and an end after it ended by itself is not an error."""
     _go(live, 0.05)
-    live._apply({"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "stream", "point": [0, 0]})
-    live._apply({"type": "sim", "action": "stream", "vec": [0, 2.0, 0]})
+    _apply(live, {"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "stream", "point": [0, 0]})
+    _apply(live, {"type": "sim", "action": "stream", "vec": [0, 2.0, 0]})
     e = _last(_go(live, 0.02))
     assert e["live"] and e["now"] == pytest.approx(2.0, abs=1e-3)
-    live._apply({"type": "sim", "action": "stream", "end": True})
+    _apply(live, {"type": "sim", "action": "stream", "end": True})
     assert not _last(_go(live, 0.02))["live"]
-    live._apply({"type": "sim", "action": "stream", "end": True})  # nothing live: quietly nothing
+    _apply(live, {"type": "sim", "action": "stream", "end": True})  # nothing live: quietly nothing
     with pytest.raises(ValueError):
-        live._apply({"type": "sim", "action": "stream", "vec": [1, 0, 0]})  # a level for nothing: refused
+        _apply(live, {"type": "sim", "action": "stream", "vec": [1, 0, 0]})  # a level for nothing: refused
 
 
 def _msg(**kw):
@@ -186,25 +193,25 @@ def _msg(**kw):
 def test_the_hands_other_targets_act_and_end(live):
     """What gesture.js sends for the rim (a twist stream), the table (a slide, a shake loop), a held torque, a loop
     on the plate and a dropped weight: each is accepted, acts as its words say, and `undisturb` takes it off."""
-    live._apply({"type": "sim", "action": "undisturb"})
+    _apply(live, {"type": "sim", "action": "undisturb"})
     _go(live, 0.05)
-    live._apply(_msg(target="plate", kind="torque", profile="stream", dir="yaw"))
-    live._apply({"type": "sim", "action": "stream", "vec": [0, 0, -1.5]})
+    _apply(live, _msg(target="plate", kind="torque", profile="stream", dir="yaw"))
+    _apply(live, {"type": "sim", "action": "stream", "vec": [0, 0, -1.5]})
     e = _last(_go(live, 0.01))
     assert e["on"] == "torque" and e["say"].startswith("Twist") and e["axis"] == pytest.approx([0, 0, -1])
-    live._apply({"type": "sim", "action": "stream", "end": True})
-    live._apply(_msg(target="base", kind="accel", profile="stream", dir=[1, 0, 0]))
-    live._apply({"type": "sim", "action": "stream", "vec": [4, 0, 0]})
+    _apply(live, {"type": "sim", "action": "stream", "end": True})
+    _apply(live, _msg(target="base", kind="accel", profile="stream", dir=[1, 0, 0]))
+    _apply(live, {"type": "sim", "action": "stream", "vec": [4, 0, 0]})
     assert _last(_go(live, 0.01))["say"].startswith("Shake")
-    live._apply({"type": "sim", "action": "stream", "end": True})
-    live._apply(_msg(target="plate", kind="torque", profile="hold", size=2.0, dir=[0, 0, -1]))
+    _apply(live, {"type": "sim", "action": "stream", "end": True})
+    _apply(live, _msg(target="plate", kind="torque", profile="hold", size=2.0, dir=[0, 0, -1]))
     assert _last(_go(live, 0.01))["say"].startswith("Twist")
-    live._apply(_msg(target="base", kind="accel", profile="periodic", size=3.0, f=1.0, f1=4.0, T=20, dir=[0.6, 0.8, 0]))
+    _apply(live, _msg(target="base", kind="accel", profile="periodic", size=3.0, f=1.0, f1=4.0, T=20, dir=[0.6, 0.8, 0]))
     assert _last(_go(live, 0.01))["say"].startswith("Shake chirp")
-    live._apply(_msg(target="plate", kind="force", profile="periodic", size=2.0, f=1.8, T=20, point=[10, 5], dir=[1, 0, 0]))
+    _apply(live, _msg(target="plate", kind="force", profile="periodic", size=2.0, f=1.8, T=20, point=[10, 5], dir=[1, 0, 0]))
     assert _last(_go(live, 0.01))["say"] == "Sine 2 N 1.8 Hz @ (10, 5)"
-    live._apply(_msg(target="plate", kind="mass", size=0.2, point=[-60, 50]))
+    _apply(live, _msg(target="plate", kind="mass", size=0.2, point=[-60, 50]))
     assert _go(live, 0.01)["weight"] is not None
-    live._apply({"type": "sim", "action": "undisturb"})
+    _apply(live, {"type": "sim", "action": "undisturb"})
     d = _go(live, 0.05)
     assert not [e for e in d["events"] if e["live"]] and d["weight"] is None
