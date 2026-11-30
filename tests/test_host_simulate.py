@@ -1,8 +1,7 @@
 """The agent page's simulated runs (host/simulate.py): a script on the
-simulated machine, sampled for playback; a wrong question is the page's (400)."""
+simulated machine, sampled for playback (in a child process); a wrong question is the page's (400)."""
 
 import asyncio
-from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -10,12 +9,14 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from host.scripts import SCRIPTS
 from host.server import make_app
-from host.simulate import FPS, TAIL, Simulator
+from host.simulate import FPS, TAIL, Simulator, run
 
 
 @pytest.fixture(scope="module")
 def sim():
-    return Simulator()
+    s = Simulator()
+    yield s
+    s.close()
 
 
 def test_a_run_is_the_script_sampled_from_its_start_and_kept(sim):
@@ -45,18 +46,17 @@ def test_the_route_lists_the_scripts_and_refuses_an_unknown_one():
 
 def test_a_run_does_not_depend_on_what_ran_before(sim):
     sim.run("heave")  # the kept session has run another script first
-    fresh = Simulator().run("tilt")
+    fresh = Simulator(run).run("tilt")  # in this process, nothing ran before
     assert sim.run("tilt")["frames"] == fresh["frames"]  # every field: the drives' clocks and the USB show in q, qd
 
 
 def test_the_runs_go_stale_with_the_build_products(monkeypatch):
     import space.scene
 
-    sim, made = Simulator(), []
-    monkeypatch.setattr(sim, "_run", lambda name, _assets: made.append(name) or {"name": name})
+    made: list = []
+    sim = Simulator(lambda name: made.append(name) or {"name": name})
     monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))
     first = sim.run("hold")
     assert sim.run("hold") is first and made == ["hold"]
-    sim._live = cast("Any", object())  # a session of the old assets
     monkeypatch.setattr(space.scene, "stamp", lambda: ("b",))  # npm run build meanwhile
-    assert sim.run("hold") is not first and made == ["hold", "hold"] and sim._live is None
+    assert sim.run("hold") is not first and made == ["hold", "hold"]

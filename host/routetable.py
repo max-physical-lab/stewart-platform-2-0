@@ -12,7 +12,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .verbs import ANY_KIND, SIM, Arg, args
+from .verbs import ANY_KIND, EMU, SIM, Arg, args
 
 
 @dataclass(frozen=True)
@@ -56,8 +56,8 @@ ROUTES: tuple[Route, ...] = (
     *(_geom(w) for w in ("report", "joint", "heat")),
     Route("/api/place", ("POST",), cli="place --pose x,y,z,r,p,w", args=args("pose:pose"), body=lambda a: {"pose": a["pose"]},
           owner="P1.3 (CLI)", mount="place"),
-    Route("/api/simulate", ("GET", "POST"), kinds=frozenset({SIM}), cli="simulate [SCENARIO]", args=args("scenario?:str@"),
-          body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]}, owner="P1.5b (sim only)", mount="simulate"),
+    Route("/api/simulate", ("GET", "POST"), kinds=frozenset({SIM, EMU}), cli="simulate [SCENARIO]", args=args("scenario?:str@"),
+          body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]}, owner="P1.5b (the simulated hubs)", mount="simulate"),
     Route("/runs/index.json", ("GET",), cli="runs ls", owner="P1.3 (CLI)", mount="runs"),
     Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), owner="P1.3 (CLI)", mount="runs"),
     *(Route(p, ("GET",), cli_why="camd, proxied by the hub (06 §6.5): a page's and the calibration's read, not a command",

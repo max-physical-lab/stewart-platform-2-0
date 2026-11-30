@@ -143,7 +143,7 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
     "hubs": lambda c: hubs.add_routes(c.app),  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
     "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/inspect.py)
     "place": lambda c: place.add_routes(c.app),  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
-    # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process); only the simulated server serves it (00-R9)
+    # /api/simulate: the agent page's runs (host/simulate.py: in a child process); the simulated hubs serve it, never the real one (00-R9)
     "simulate": lambda c: simulate.add_routes(c.app),
     "runs": lambda c: c.app.router.add_static("/runs/", c.runs),
     "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (06 §6.5; host/camera/camproxy.py)
