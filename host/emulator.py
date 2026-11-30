@@ -24,11 +24,14 @@ bus-off and error frames (the buses are balance/can.py's), a wiring other than t
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import queue
 import signal
+import struct
 import sys
+import termios
 import threading
 import time
 import tty
@@ -45,10 +48,16 @@ CHUNK = 0.004  # plant s the world advances between two looks at the pty
 GOVERN = 0.010  # plant s behind the clock past which the emulator slows the shared clock (Emulator._govern)
 SLOWEST = 1 / 16  # the most it slows it: this fraction of the scale it found
 UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ring), held while a host reads
+# bytes the pty's input queue (the host's side) is filled to at most, the rest held in `pending` (USB's NAK: a real G474's bytes wait in
+# its ring until the PC reads, none is lost on the way). macOS's pty takes 1022 before it refuses a write, but bytes are lost near that
+# (11-30, a session at scale 1, 40 power commands with the ring's per-frame refusals in: ungated 2 lost their REPLY, 3 bad frames, 2 links
+# lost; gated at 512, none)
+PTY_HELD = 512
 
 class Emulator:
-    def __init__(self, rig: R.Rig, clock: Clock, cam=None, world=None):
+    def __init__(self, rig: R.Rig, clock: Clock, cam=None, world=None, room=lambda: UP_HELD):
         self.rig, self.clock, self.cam = rig, clock, cam  # cam: a host/emu/camwire.py CamWire, or None
+        self.room = room  # bytes the host's side takes now without a loss (pty_room: what the pty's queue has left of PTY_HELD)
         self.world = world  # a host/emu/worldwire.py WorldWire (the disturbances, the world report), or None (the crude plant)
         self.wires = [x for x in (cam, world) if x is not None]  # each: next_event() (the world stops there), pump() after
         self.base, self.c0 = rig.world.p.t, clock.now()  # plant s at serving's start
@@ -60,6 +69,15 @@ class Emulator:
         self.window = [rig.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
         if world is not None:
             world.pace = self.pace
+
+    def _ring(self) -> None:
+        """The board's USB TX ring as the firmware's writes see it (usb_cdc.c hal_usb_write), from what it holds now (`pending`): a STATUS
+        (droppable) is refused while anything is in it, so STATUS never queues behind STATUS; anything else is taken while it fits, and a
+        REPLY that does not is the firmware's loss, counted (up_lost). Batches cut whole past the ring (until 11-30) took the REPLYs
+        written among the STATUS, and the STATUS that queued made a slow host read stale ones. No host yet (the stand-in): nothing held."""
+        if self.rig.ghost is None:
+            self.rig.app.set_busy(bool(self.pending))
+            self.rig.app.set_room(UP_HELD - len(self.pending))
 
     def pace(self) -> dict:
         """How fast it ran since the last call (the world report's, once a frame): rt, plant s per wall s; rtMax, plant s per wall s of the
@@ -122,28 +140,30 @@ class Emulator:
         while not stop.is_set():
             while not self.cmds.empty():
                 self._apply(self.cmds.get())
+            self._ring()
             behind = self._advance()
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
             self._govern(behind)
             out = self.rig.app.up_bytes()
-            if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then a ring of UP_HELD, the rest refused
-                if self.rig.ghost is not None or len(self.pending) + len(out) > UP_HELD:
+            if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then the ring (set_room above)
+                if self.rig.ghost is not None:
                     try:
-                        n = 0 if self.pending else tp.write_some(out)
+                        n = 0 if self.pending else tp.write_some(out[:self.room()])
                     except LinkClosed:
                         n = 0
                     self.stats["up"] += n
                     self.stats["dropped_up"] += len(out) - n  # (nobody reads: a real G474 does not wait for the PC either)
                 else:
                     self.pending += out
-            if self.pending:  # (a pty takes ~1 KB at a time: LOG!'s 2.8 KB was cut at 1022 bytes when the rest was dropped)
+            if self.pending and (room := self.room()) > 0:  # (a pty takes ~1 KB at a time: LOG!'s 2.8 KB was cut at 1022 bytes when the rest was dropped)
                 try:
-                    n = tp.write_some(self.pending)
+                    n = tp.write_some(self.pending[:room])
                     del self.pending[:n]
                     self.stats["up"] += n
                 except LinkClosed:
                     self.stats["dropped_up"] += len(self.pending)
                     self.pending.clear()
+            self._ring()  # (a command taken next is answered at once: its REPLY goes into the ring as it is now)
             t0 = time.perf_counter()
             got = self._take(rx, 0.0 if behind > 0 else min(self.clock.wall(-behind), 0.005))  # behind: no waiting; ahead: until the clock catches up
             if behind <= 0:
@@ -226,6 +246,13 @@ class Emulator:
         return got
 
 
+def pty_room(slave: int):
+    """What the pty's input queue has left of PTY_HELD, now (the host's unread bytes: FIONREAD on the slave)."""
+    def room() -> int:
+        return max(0, PTY_HELD - struct.unpack("i", fcntl.ioctl(slave, termios.FIONREAD, b"\0\0\0\0"))[0])
+    return room
+
+
 def open_pty() -> tuple[FdTransport, str, int]:
     """(the master as a transport, the slave's path, the slave fd to keep open: the pty never hangs up)."""
     master, slave = os.openpty()
@@ -261,8 +288,8 @@ def main(argv=None) -> None:
     world = None
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
         world = WorldWire(rig.world, inner, args.seed, rig_of(), rig.err)
-    emu = Emulator(rig, clock, cam, world)
     tp, device, slave = open_pty()
+    emu = Emulator(rig, clock, cam, world, pty_room(slave))
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())

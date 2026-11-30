@@ -61,6 +61,7 @@ typedef struct {
     bool busy;
     int last_seq; /* STATUS seq of the report whose write was last accepted: a droppable write in the same report is refused (hal_usb_write: the STATUS just queued is in flight) */
     uint32_t lost, up_lost;
+    size_t room;  /* bytes the port's TX ring has free (sa_set_room: the emulator's ring less what it holds; usb_cdc.c ring) */
     uint8_t ec[2][2];  /* per bus: TEC, REC as the HEALTH frame reads them (0: the mock's; sa_set_ec sets them) */
     int depth, fifo[2], refused;  /* the port's TX FIFO (0: no limit, none reported done: the Python mirror's world): frames queued, not yet on the wire, by bus */
 } sa;
@@ -78,7 +79,7 @@ static bool can_tx(void *ctx, int bus, const fw_frame *fr) {
 
 static bool usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
     sa *s = ctx;
-    if ((droppable && (s->busy || s->last_seq == s->app.seq)) || s->up_n + n > SA_UP) { s->up_lost += !droppable; return false; }
+    if ((droppable && (s->busy || s->last_seq == s->app.seq)) || s->up_n + n > s->room) { s->up_lost += !droppable; return false; }
     memcpy(s->up + s->up_n, p, n);
     s->up_n += n;
     s->last_seq = s->app.seq;
@@ -105,6 +106,7 @@ sa *sa_new(const double *c, double now, int reset) {
     s->log_w = (fw_word){"LOG!\n", 5, 0};
     s->ring = calloc(SA_RING, sizeof(sa_out));
     s->up = malloc(SA_UP);
+    s->room = SA_UP;
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
@@ -148,6 +150,7 @@ void sa_tx_done(sa *s, int bus, double t_end) {
     fw_tx_done(&s->app.core, bus, t_end);
 }
 void sa_set_busy(sa *s, int busy) { s->busy = busy != 0; }
+void sa_set_room(sa *s, int room) { s->room = room < 0 ? 0 : (size_t)room < SA_UP ? (size_t)room : SA_UP; }
 void sa_set_ec(sa *s, int bus, int tec, int rec) { s->ec[bus][0] = (uint8_t)tec; s->ec[bus][1] = (uint8_t)rec; }
 double sa_next_wake(sa *s) { return fw_next_wake(&s->app.core); }
 
