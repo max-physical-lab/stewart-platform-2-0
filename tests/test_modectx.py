@@ -67,7 +67,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     monkeypatch.setattr(control, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
     monkeypatch.setattr(scenarios, "lag", lambda name: 0.05)
-    monkeypatch.setattr(dynamics, "Dynamics", lambda rig: "planner")
+    monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
     monkeypatch.setattr(modectx, "_applied", lambda: None)
     ctx = modectx.from_real(live, 0.25)
     assert ctx.kind == "real" and ctx.warm is None

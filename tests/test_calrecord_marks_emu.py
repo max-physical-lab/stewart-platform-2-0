@@ -28,6 +28,8 @@ def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_iden
             cl = await off_loop(hc.Client, _url(c))
             try:
                 await off_loop(cl.claim)
+                # a booted emulator may still be coming to rest: Enable once the hub says it may (power_can), not before
+                await off_loop(lambda: cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, 60))
                 await off_loop(cl.power, "enable", 30.0)
                 await off_loop(lambda: cl.record("camera_still", "pose-hold", poses=[[0.0] * 6], dwell=3.0, move=1.5))
                 await off_loop(cl.wait_recorded, "camera_still", 180.0)
