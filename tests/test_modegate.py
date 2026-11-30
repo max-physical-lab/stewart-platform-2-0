@@ -42,7 +42,7 @@ def test_p1_rules():
     sim = modegate.report(_live())
     assert sim["kind"] == "sim" and ok(sim) == set(MODES)
     real = modegate.report(_live("real"))
-    assert ok(real) == {"idle", "move", "script"}
+    assert ok(real) == set(modegate.RUNS)  # what the real host runs today (Stream since dcc27381)
     assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
     assert ok(modegate.report(_live("emu", "crank-level"))) == {"idle"}
     assert modegate.report(_live("emu", "crank-level"))["modes"]["move"]["missing"][0]["code"] == "rig"
@@ -84,10 +84,13 @@ def test_stage_max_stops_a_stage_past_the_deploy(tmp_path):
 
 
 def test_stream_needs_power_and_a_pose_never_a_camera():
-    """Stream (sliders streamed live) does not use the camera: it was refused 'camera is none' on the real machine (11-30)."""
+    """Stream (sliders streamed live) does not use the camera: it was refused 'camera is none' on the real machine (11-30). It is
+    a mode the real host runs (modegate.RUNS), so like Move it is offered whatever the power: entering it refuses an
+    unpowered or lost machine (host/live.py _set_mode: "Enable it first")."""
     for cam in ("none", "stale", "dead", "live"):
         assert _codes(_ready(camera=cam), "stream") == []
-    assert _codes(_ready(power="off", lost="no encoder pose"), "stream") == ["power", "pose"]
+    off = _ready(power="off", lost="no encoder pose")
+    assert _codes(off, "stream") == _codes(off, "move") == []
 
 
 def test_a_lost_pose_power_off_and_busy_refuse_each_by_its_code():
