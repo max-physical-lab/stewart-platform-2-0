@@ -19,8 +19,11 @@ def normal_tilt(n) -> tuple[float, float]:
 
 
 def toward(theta: float, push: float) -> tuple[float, float]:
-    """(roll, pitch) deg whose plate normal leans θ deg toward azimuth `push` deg."""
-    return normal_tilt(math.sin(math.radians(theta)) * np.array([math.cos(math.radians(push)), math.sin(math.radians(push))]))
+    """(roll, pitch) deg whose plate normal leans θ deg toward azimuth `push` deg: normal_tilt's map in math.degrees rounding (not
+    / DEG), the rounding motion_space.json's certified home.balance caps were computed with (1 ulp apart on 22 % of the grid)."""
+    n = math.sin(math.radians(theta)) * np.array([math.cos(math.radians(push)), math.sin(math.radians(push))])
+    pitch = math.asin(n[0])
+    return math.degrees(math.asin(-n[1] / math.cos(pitch))), math.degrees(pitch)
 
 
 def about(c, roll: float, pitch: float) -> np.ndarray:

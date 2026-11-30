@@ -11,12 +11,12 @@ edit there fails this until one of:
 balance/envelope.py (home.balance, written after) imports the whole plant: not
 pinned here."""
 
-SELECTED_BY = ("space/*.py", "source/*.py", "twin/tessellation.py")  # space/pipeline.py's import closure: an edit there reaches this pin only through it, never at distance 1 (source/affected.py)
+SELECTED_BY = ("space/*.py", "source/*.py", "core/*.py", "kin/*.py", "twin/tessellation.py")  # space/pipeline.py's import closure: an edit there reaches this pin only through it, never at distance 1 (source/affected.py)
 
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (13, "74f76bf520e722d1")  # (SEARCH, the closure's hash) when SEARCH was last decided
+PIN = (13, "6fc8b265cdab06a8")  # (SEARCH, the closure's hash) when SEARCH was last decided (11-30: kin/ and core/ moves, rot_into rename, strict zips: the same definitions byte for byte, SEARCH unchanged)
 
 
 def test_search_is_decided_with_the_code_it_versions():

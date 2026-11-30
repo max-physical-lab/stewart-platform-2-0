@@ -49,7 +49,7 @@ def test_every_proxy_pair_collides_or_is_proven(model, rig_json, joint_limits_js
     """The pairs the model leaves out are exactly the designed ones, each with its proof."""
     why = apart(model, rig_json, joint_limits_json["table"])
     kin, n = rig_json["bodies"], len(rig_json["legs"])
-    one = {frozenset((f"{a}{i}", f"{b}{i}")) for i in range(n) for a, b in zip(["drive", *kin], kin, strict=True)}
+    one = {frozenset((f"{a}{i}", f"{b}{i}")) for i in range(n) for a, b in zip(["drive", *kin[:-1]], kin, strict=True)}
     rigid = {frozenset((f"mount{i}", "plate")) for i in range(n)} | {frozenset(("frame", f"drive{i}")) for i in range(n)}
     rigid |= {frozenset((f"{k}{a}", f"{k}{b}")) for k in ("mount", "drive") for a, b in itertools.combinations(range(n), 2)}
     assert {frozenset(k) for k in why} == one | rigid
