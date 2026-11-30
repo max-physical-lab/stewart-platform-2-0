@@ -17,9 +17,7 @@ def test_frozen_consumers_say_why(monkeypatch, main, argv, step):
 
 def test_no_consumer_reaches_the_legs_daemon():
     import vision.camd as camd
-    import json
-    from pathlib import Path
-    retired = json.loads((Path(__file__).parent.parent / "deploy" / "endpoints.json").read_text())["services"]["legsd"]["port"]
+    retired = 8740  # the legs daemon's port (retired 2026-11-30; its row left deploy/endpoints.json)
     for m in (boardrun, camd):
         src = open(m.__file__ or "").read()
         assert f":{retired}" not in src and "ctl/status.txt" not in src and "legs_status" not in src, m.__name__

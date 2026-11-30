@@ -195,31 +195,20 @@ def test_the_watchdog_never_stops_holds_or_signals_a_job_and_reads_no_python_or_
     assert "felix" in ENDPOINTS.read_text()
 
 
-def _endpoints(tmp: Path, legsd_live: bool) -> Path:
-    """A one-line-per-service table (the real file's shape) with legsd live or retired, the real hub on 8731."""
-    live = ', "live": true' if legsd_live else ""
-    f = tmp / ("ep-live.json" if legsd_live else "ep-retired.json")
-    f.write_text("\n".join([
+def test_the_status_source_is_the_real_hub(tmp_path):
+    """The URL comes from the table's real hub (/api/deploy); a stale legsd row, even marked live, is not read (legsd is retired)."""
+    ep = tmp_path / "ep.json"
+    ep.write_text("\n".join([
         '{"schema": "sp2.endpoints/1", "hosts": {"felix": {"ip": "100.118.39.104", "ssh": "x"}},',
         ' "services": {',
         '  "real": {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real"},',
-        f'  "legsd": {{"host": "felix", "port": 8749, "bind": "tailnet", "retire": "P1.8"{live}}}',
+        '  "legsd": {"host": "felix", "port": 8749, "bind": "tailnet", "live": true}',
         ' }}',
     ]))
-    return f
-
-
-def test_the_status_source_is_legsd_while_the_table_marks_it_live_and_the_real_hub_after(tmp_path):
-    def url(ep: Path) -> str:
-        r = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_ENDPOINTS": str(ep)},
-                           capture_output=True, text=True, timeout=20)
-        assert r.returncode == 0, r.stderr
-        return r.stdout.strip()
-    assert url(_endpoints(tmp_path, True)) == "http://100.118.39.104:8749/api/status"
-    assert url(_endpoints(tmp_path, False)) == "http://100.118.39.104:8731/api/deploy"
-    real = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_LANEWATCH_SOURCE": "real"},
-                          capture_output=True, text=True, timeout=20)
-    assert real.stdout.strip() == "http://100.118.39.104:8731/api/deploy"  # an override, without touching the table
+    r = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_ENDPOINTS": str(ep)},
+                       capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "http://100.118.39.104:8731/api/deploy"
 
 
 def _shape(tmp: Path, name: str, body: dict) -> str:
@@ -229,7 +218,7 @@ def _shape(tmp: Path, name: str, body: dict) -> str:
 
 
 def test_both_status_shapes_decide_the_same_way(tmp_path):
-    """legsd's /api/status (state and drives at the top, a run) and the real hub's /api/deploy (its power block, no run) are read alike:
+    """A top-level state (the retired legs daemon's shape, still accepted) and the real hub's /api/deploy (its power block, no run) are read alike:
     energized is unsafe, off is safe, and an answer with no state (no session yet) is unsafe."""
     _fake_taskpolicy(tmp_path)
     cases = {

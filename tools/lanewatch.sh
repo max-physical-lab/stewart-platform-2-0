@@ -11,7 +11,7 @@
 #                        install.sh --uninstall runs it after the watchdog has stopped, so no job is left throttled with nothing watching.
 #   --continue-stopped   once, at start: SIGCONT to the lane jobs (the retired SIGSTOP watcher may have left some stopped). Felix only: on oscar
 #                        it would continue real jobs of this Mac, so it is never the default.
-# Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_LANEWATCH_SOURCE, SP2_ENDPOINTS (the table; default deploy/endpoints.json),
+# Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_ENDPOINTS (the table; default deploy/endpoints.json),
 # SP2_LANEWATCH_PERIOD (1 s),
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
@@ -19,15 +19,15 @@
 #   sh tools/lanewatch.sh            (the persistent run: see deploy/launchd/com.stewart2.lanewatch.plist)
 #   sh tools/lanewatch.sh --print-url   (the status URL it would read, and nothing else)
 #
-# The source of the status: the legs daemon while deploy/endpoints.json marks legsd `"live": true` (GET /api/status: state, drives, run);
-# the real hub after P1.8 (GET /api/deploy: its `power` block, state and drives; the hub has no run phase over HTTP, so a run shows
-# only through the drives). An answer with no state is unknown, so unsafe. Overrides: SP2_LANEWATCH_SOURCE=legsd|real, SP2_LEGS_STATUS_URL.
+# The source of the status: the real hub (GET /api/deploy: its `power` block, state and drives; the hub has no run phase over HTTP, so a
+# run shows only through the drives; a top-level state, the retired legs daemon's shape, reads alike). An answer with no state is
+# unknown, so unsafe. Override: SP2_LEGS_STATUS_URL (any URL answering either shape).
 # A demotion leaves $dir/lanewatch.demoted: a watchdog that starts with one (the previous instance, or a retired ad hoc one) releases the
 # jobs at its first safe tick.
 
 set -u
 dir=${SP2_LANEWATCH_DIR:-$HOME/tmp/sp2}
-# The legs status URL: service legsd in deploy/endpoints.json (the one host table; one entry per line), read once with sed.
+# The status URL: service real in deploy/endpoints.json (the one host table; one entry per line), read once with sed.
 ep=${SP2_ENDPOINTS:-$(dirname "$0")/../deploy/endpoints.json}
 # service_url <name> <path>: http://<the service's address>:<its port><path>, both from the one host table (empty when it has none)
 service_url() {
@@ -37,16 +37,8 @@ service_url() {
   [ -n "$ip" ] && [ -n "$p" ] && echo "http://$ip:$p$2"
   return 0
 }
-if [ -n "${SP2_LANEWATCH_SOURCE:-}" ]; then src=$SP2_LANEWATCH_SOURCE
-elif sed -n 's/.*"legsd": *{[^}]*"live": *true.*/1/p' "$ep" | grep -q 1; then src=legsd
-else src=real; fi
-case $src in
-  legsd) default=$(service_url legsd /api/status) ;;
-  real) default=$(service_url real /api/deploy) ;;
-  *) echo "lanewatch: SP2_LANEWATCH_SOURCE $src: legsd or real" >&2; exit 2 ;;
-esac
-url=${SP2_LEGS_STATUS_URL:-$default}
-case "$url" in "" | http://:* | http://*:/*) echo "lanewatch: no status URL for $src in $ep" >&2; exit 2 ;; esac
+url=${SP2_LEGS_STATUS_URL:-$(service_url real /api/deploy)}
+case "$url" in "" | http://:* | http://*:/*) echo "lanewatch: no status URL for the real hub in $ep" >&2; exit 2 ;; esac
 if [ "${1:-}" = --print-url ]; then echo "$url"; exit 0; fi
 period=${SP2_LANEWATCH_PERIOD:-1}
 ticks=${SP2_LANEWATCH_TICKS:-}

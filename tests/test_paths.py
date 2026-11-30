@@ -77,7 +77,7 @@ def test_endpoints_schema():
 
 def test_urls_follow_bind():
     assert paths.url("sim") == "http://100.118.39.104:8730"
-    assert paths.bind_addr("camd") == "127.0.0.1" and paths.url("bench") == "http://127.0.0.1:8745"
+    assert paths.bind_addr("camd") == "127.0.0.1" and paths.url("dev") == "http://127.0.0.1:8710"
     assert paths.ssh("felix") == "chenliangyu@100.118.39.104"
     with pytest.raises(KeyError):
         paths.port("nope")
