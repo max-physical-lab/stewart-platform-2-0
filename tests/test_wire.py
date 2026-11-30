@@ -3,18 +3,14 @@ anywhere is back in step at the next frame, and the codec's constants are the fi
 
 import math
 import random
-import re
 import struct
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-from host.link import wire
+from host.link import fwcfg, wire
 from host.cal.calib import IDENTITY
 from host.machine import Status
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def _status(**kw):
@@ -132,10 +128,8 @@ def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
 
 
 def test_the_codecs_names_are_the_firmwares():
-    core = (ROOT / "firmware/g474/core/fw_core.h").read_text()
-    states = re.search(r"typedef enum \{ (FW_BOOTING[^}]*) \} fw_state;", core)
-    drives = re.search(r"typedef enum \{ (DV_OFF[^}]*) \} fw_dv;", core)
-    assert states and drives
-    assert wire.STATES == tuple(x.strip().removeprefix("FW_").lower() for x in states.group(1).split(","))  # in the enum's order
-    assert set(wire.DRIVES) == {x.strip().removeprefix("DV_").lower() for x in drives.group(1).split(",")}  # (the wire's own order)
-    assert "explode" not in wire.ACTIONS and set(wire.ACTIONS) == {"enable", "release", "stop", "clear", "reboot"}
+    """The states, actions, resets and types are read from the headers (host/link/fwcfg.py enum); the drives' names are written in the
+    wire's own order, so their set is pinned to fw_dv's."""
+    assert wire.STATES[:2] == ("booting", "off") and set(wire.ACTIONS) == {"enable", "release", "stop", "clear", "reboot"}
+    assert (wire.T_TARGET, wire.T_STATUS, wire.T_HEALTH) == (0x01, 0x81, 0x83) and wire.RESETS[3] == "watchdog"
+    assert set(wire.DRIVES) == {n for n, _ in fwcfg.enum("fw_core.h", "DV_OFF", "DV_")}

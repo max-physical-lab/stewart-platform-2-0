@@ -9,7 +9,7 @@ from host.emu import lib as c
 from host.safety.powerrules import Ctx, View
 from host.link.wiremsg import ACTIONS, QOK_ALL, STATES
 
-KINDS, RIGS = ("sim", "emu", "real"), (R.PLATFORM, R.CRANK)
+KINDS, RIGS = ("emu", "real"), (R.PLATFORM, R.CRANK)
 GOOD = View("on", ("on",) * 6, False, QOK_ALL, None, None, 0.01, 0.0, True, None)
 
 
@@ -33,7 +33,6 @@ def test_stop_is_never_refused_here():
 def test_each_rule_has_its_code():
     assert code("jump", GOOD) == "unknown_action"
     assert code("enable", v(state="off"), force=True) == "force_release_only"
-    assert code("reboot", v(state="off"), kind="sim", leg=1) == "not_on_kind"
     assert code("enable", v(state="off", host_dead="boom")) == "host_dead"
     assert code("enable", GOOD) == "state_not_allowed"
     assert code("enable", v(state="off", drives=("tripped",) + ("off",) * 5)) == "tripped"
@@ -69,15 +68,6 @@ def test_legs_rig_skips_pose_and_tilt_only():
         assert code("enable", v(state="off", host_dead="x"), kind, R.CRANK) == "host_dead"
 
 
-def test_one_view_one_code_on_sim_and_emu_but_the_kind_codes():
-    views = [GOOD, v(state="off"), v(tilt=9.0), v(reads_age=None), v(reads_age=1.0), v(pose_lost="p"), v(qok=1),
-             v(state="fault", clearable=True), v(state="stopped")]
-    kind_only = {"not_on_kind", "qok_bad"}
-    for view, a in itertools.product(views, ("enable", "release", "clear", "reboot", "stop")):
-        s, e = code(a, view, "sim", leg=0), code(a, view, "emu", leg=0)
-        assert s == e or kind_only & {s, e}, (a, view, s, e)
-
-
 def test_messages_keep_the_substrings_the_old_tests_match():
     def msg(a, view, **kw):
         return R.verdict(a, view, Ctx("real", **kw)).message
@@ -107,7 +97,6 @@ def test_reboot_legs_follow_the_c_rule():
     assert can["ok"] and can["legs"] == [2]
     can = R.can_all(v(state="off", drives=("off",) * 6), Ctx("real"))["reboot"]
     assert not can["ok"] and can["code"] == "nothing_to_reboot" and can["legs"] == []
-    assert R.can_all(view, Ctx("sim"))["reboot"]["code"] == "not_on_kind"
 
 
 def test_state_sets_match_the_firmware():
@@ -118,7 +107,7 @@ def test_state_sets_match_the_firmware():
         fw.force_state(STATES.index(state))
         said = None if fw.power(0.0, ACTIONS.index(action)) else fw.err
         fw_not_while = said is not None and "not while" in said
-        ours = R.verdict(action, v(state=state, clearable=True), Ctx("sim"))
+        ours = R.verdict(action, v(state=state, clearable=True), Ctx("emu"))
         assert (not ours.ok and ours.code == "state_not_allowed") == fw_not_while, (state, action, said, ours)
 
 
@@ -134,7 +123,7 @@ def test_power_can_matches_check():
                     tuple(rng.choice(["on", "off", "stopped"]) for _ in range(6)), rng.random() < 0.3, rng.choice([0x3F, 0x3E, 0x1F]),
                     rng.choice([None, "lost"]), rng.choice([None, "pose lost"]), rng.choice([None, 0.01, 0.4]), rng.choice([None, 1.0, 7.0]),
                     rng.random() < 0.8, None)
-        c = R.Ctx(rng.choice(["sim", "emu", "real"]), rng.choice(["platform", "crank-level"]))
+        c = R.Ctx(rng.choice(["emu", "real"]), rng.choice(["platform", "crank-level"]))
         enc = hostframe.power_can(R.can_all(v, c))
         for a in ("enable", "release", "clear"):
             r = R.verdict(a, v, c)

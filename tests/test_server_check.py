@@ -24,8 +24,8 @@ def state(monkeypatch, tmp_path):
     return tmp_path
 
 
-def test_check_sim_ok_without_serial():
-    r = preflight.check(machsel.parse("sim"))
+def test_check_emu_ok_without_serial():
+    r = preflight.check(machsel.parse("emu"))
     assert r["ok"], r["problems"]
     assert r["facts"]["robot_hash"] and "sim" in r["facts"]["services"]
 
@@ -37,14 +37,14 @@ def test_check_real_refuses_missing_calibration():
 
 def test_check_reports_stale_assets(monkeypatch):
     monkeypatch.setattr(provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"])
-    r = preflight.check(machsel.parse("sim"))
+    r = preflight.check(machsel.parse("emu"))
     assert not r["ok"] and r["problems"] == ["stale asset: motion_space.json  stale: rig.json abc (space; `npm run space`) (deploy with --build-assets)"]
 
 
 def test_check_reports_an_unwritable_state_dir(monkeypatch, tmp_path):
     (tmp_path / "file").write_text("")
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "file" / "state"))
-    r = preflight.check(machsel.parse("sim"))
+    r = preflight.check(machsel.parse("emu"))
     assert not r["ok"] and any("not writable" in p for p in r["problems"])
 
 

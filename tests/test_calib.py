@@ -56,11 +56,11 @@ def test_wrong_version_missing_field_and_not_an_object_are_refused():
             calib.validate(raw)
 
 
-def test_parse_takes_sim_emu_and_real_with_a_device_only():
-    assert machsel.parse(None).kind == "sim" and machsel.parse("emu").kind == "emu"
+def test_parse_takes_emu_and_real_with_a_device_only():
+    assert machsel.parse(None).kind == "emu" and machsel.parse("emu").kind == "emu"
     r = machsel.parse("real:/dev/cu.usbmodem1101")
     assert (r.kind, r.device) == ("real", "/dev/cu.usbmodem1101") and str(r) == "real:/dev/cu.usbmodem1101"
-    for bad in ("real", "real:", "sim:/dev/x", "emu:/dev/x", "usb", "sim,real"):
+    for bad in ("real", "real:", "sim", "emu:/dev/x", "usb", "emu,real"):
         with pytest.raises(ValueError, match="--machine"):
             machsel.parse(bad)
 
@@ -86,11 +86,11 @@ def test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_th
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     env = machsel.gate(machsel.parse("real:/dev/null"))
     assert env is not None and env.sign[1] == -1  # (the environment names the file)
-    assert machsel.gate(machsel.parse("emu")) is calib.IDENTITY and machsel.gate(machsel.parse("sim")) is None
+    assert machsel.gate(machsel.parse("emu")) is calib.IDENTITY
 
 
 def test_the_server_command_line_keeps_its_positional_port_and_addr(capsys):
-    assert machsel.server_args([]) == (8710, "127.0.0.1", machsel.MachineSpec("sim"))
+    assert machsel.server_args([]) == (8710, "127.0.0.1", machsel.MachineSpec("emu"))
     assert machsel.server_args(["9000", "100.1.2.3", "--machine", "emu"]) == (9000, "100.1.2.3", machsel.MachineSpec("emu"))
     with pytest.raises(SystemExit):
         machsel.server_args(["--machine", "real"])
@@ -135,10 +135,7 @@ def test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string():
 def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
     assert machsel.server_cli(["--machine", "emu", "--scale", "0.5", "--log", "x.jsonl", "--ball", "tennis", "--booted", "--camera", "emu"]) == (
         8710, "127.0.0.1", machsel.MachineSpec("emu"), Opening(0.5, "x.jsonl", "tennis", True, "emu"))
-    assert machsel.server_cli([])[3] == Opening(camera="sim") and machsel.server_cli(["--machine", "emu"])[3] == Opening()
-    with pytest.raises(SystemExit):
-        machsel.server_cli(["--log", "x.jsonl"])  # (the simulated machine has no link to log)
-    assert "--log, --scale" in capsys.readouterr().err
+    assert machsel.server_cli([])[3] == Opening() == machsel.server_cli(["--machine", "emu"])[3]
     with pytest.raises(SystemExit):
         machsel.server_cli(["--machine", "real:/dev/x", "--ball", "tennis"])  # (a real ball is what lies on the plate)
 

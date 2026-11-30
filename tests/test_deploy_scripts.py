@@ -64,7 +64,7 @@ UV_RECORD = 'env | grep "^SP2_" > "$(dirname "$0")/../uv-env"; for a in "$@"; do
 
 
 def test_sp2_host_waits_for_address(tmp_path):
-    env = host_env(tmp_path, "sim", "SP2_MACHINE=sim\n", ifconfig="echo 'inet 10.0.0.2 netmask 0xff'", uv=UV_RECORD)
+    env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\n", ifconfig="echo 'inet 10.0.0.2 netmask 0xff'", uv=UV_RECORD)
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 75 and "100.118.39.104 is not up" in r.stderr
     assert not (tmp_path / "uv-argv").exists()
@@ -84,13 +84,13 @@ def test_sp2_host_execs_with_env(tmp_path):
 
 
 def test_sp2_host_sim_has_no_log_and_rotates(tmp_path):
-    env = host_env(tmp_path, "sim", "SP2_MACHINE=sim\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
+    env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
     logs = tmp_path / "state" / "logs"
     logs.mkdir()
     (logs / "sim.err.log").write_bytes(b"x" * 2048)
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env={**env, "SP2_LOG_MAX_MB": "0"}, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert (tmp_path / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "sim"]
+    assert (tmp_path / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "emu"]
     assert (logs / "sim.err.log").stat().st_size == 0 and (logs / "sim.err.log.1").stat().st_size == 2048
     envs = (tmp_path / "uv-env").read_text()  # its own state, not the real machine's (12-01: SIM's trims wrote the real calibration.json)
     assert f"SP2_STATE_DIR={tmp_path / 'state' / 'sim'}\n" in envs and (tmp_path / "state" / "sim").is_dir()

@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .fwcfg import enum
+
 if TYPE_CHECKING:
     from ..machine import Status
 
@@ -18,17 +20,17 @@ if TYPE_CHECKING:
 N = 6
 NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
-T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = 0x01, 0x02, 0x03, 0x04, 0x81, 0x82, 0x83
+_WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
+T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (_WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health"))
 NO_TURN = -(2 ** 15)  # ORIGIN: this leg's turn is left as it is
-ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1 (fw_core.h FW_POWER_*: the index)
+ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))  # the code is the index + 1 (FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 from ..currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/currents.py: the one source)
-RESETS = ("power", "pin", "software", "watchdog", "lowpower")  # fw_reset (firmware/g474/core/fw_app.h): why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
+RESETS = tuple(n for n, _ in enum("fw_app.h", "FW_RESET_POWER", "FW_RESET_"))  # why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 QREF_MAX = 41 * 2 * math.pi / 16  # CONFIG q_ref: within (host/cal/calib.py MAX_TURNS + 1) turns of 22.5 deg, what fw_config_ref accepts
-# the firmware's states and the drives' (fw_core.h fw_state, fw_dv: tests/test_wire.py pins them)
-STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
-DRIVES = ("on", "off", "tripped", "clearing")
+STATES = tuple(n for n, _ in enum("fw_core.h", "FW_BOOTING", "FW_"))  # the firmware's states (fw_state), the code is the index
+DRIVES = ("on", "off", "tripped", "clearing")  # the drives' (fw_dv's names in the wire's own order: fw_wire.c; tests/test_wire.py pins the names)
 
 
 @dataclass(frozen=True)

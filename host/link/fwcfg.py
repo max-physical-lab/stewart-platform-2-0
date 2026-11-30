@@ -1,4 +1,4 @@
-"""The C firmware's numbers, read from the one place they are written (firmware/g474/core/fw_cfg.h), never copied: the host's link and
+"""The C firmware's numbers and names, read from the one place they are written (firmware/g474/core/fw_cfg.h; the wire's enums: `enum`), never copied: the host's link and
 modes (the G474's tick, its rest speed, how long a cleared drive waits …), host/link/reads.py's read thresholds.
 
 `const("TICK")` is `#define FW_TICK <value>`'s number. The value may be a constant arithmetic expression as C reads it: numbers
@@ -15,7 +15,8 @@ import operator
 import re
 from pathlib import Path
 
-CFG = Path(__file__).resolve().parents[2] / "firmware" / "g474" / "core" / "fw_cfg.h"
+CORE = Path(__file__).resolve().parents[2] / "firmware" / "g474" / "core"
+CFG = CORE / "fw_cfg.h"
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul}
 
 
@@ -30,6 +31,23 @@ def const(name: str, path: Path | None = None) -> float:
     """`FW_<name>`'s value in fw_cfg.h, evaluated (KeyError: not defined, or not a constant arithmetic expression)."""
     path = path or CFG
     return float(_eval(name, _defines(path), ()))
+
+
+@functools.cache
+def enum(header: str, first: str, prefix: str) -> tuple[tuple[str, int], ...]:
+    """The C enum of `header` (in firmware/g474/core) whose first member is `first`: (each name without `prefix`, lowercased; its value),
+    in order, each value as C gives it (written, or the last one plus one). KeyError: no such enum."""
+    text = re.sub(r"/\*.*?\*/", " ", (CORE / header).read_text(), flags=re.S)
+    for body in re.findall(r"\benum\s*\{([^}]*)\}", text):
+        items = [x.strip() for x in body.split(",") if x.strip()]
+        if items and items[0].partition("=")[0].strip() == first:
+            out, v = [], -1
+            for x in items:
+                name, _, val = (s.strip() for s in x.partition("="))
+                v = int(val, 0) if val else v + 1
+                out.append((name.removeprefix(prefix).lower(), v))
+            return tuple(out)
+    raise KeyError(f"no enum starting {first} in {header}")
 
 
 def _eval(name: str, defs: dict[str, str], seen: tuple[str, ...]) -> int | float:
