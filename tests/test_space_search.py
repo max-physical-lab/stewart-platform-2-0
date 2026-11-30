@@ -16,7 +16,7 @@ SELECTED_BY = ("space/*.py", "source/*.py", "core/*.py", "kin/*.py", "twin/tesse
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (13, "6fc8b265cdab06a8")  # (SEARCH, the closure's hash) when SEARCH was last decided (11-30: kin/ and core/ moves, rot_into rename, strict zips: the same definitions byte for byte, SEARCH unchanged)
+PIN = (13, "e2f0db59b09649e2")  # (SEARCH, the closure's hash) when SEARCH was last decided (12-01: the dedup moves (twin/space.py, twin/constrain.py -> space/runtime.py, space/constrain.py), closure.named, provenance c1:, docstrings: the same computation, SEARCH unchanged)
 
 
 def test_search_is_decided_with_the_code_it_versions():
