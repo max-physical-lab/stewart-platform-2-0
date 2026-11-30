@@ -44,11 +44,17 @@ def reap(tmp: Path) -> list[int]:
     import os
     import signal
 
-    rows = [ln.split(None, 2) for ln in subprocess.run(["ps", "-axo", "pid=,pgid=,command="], capture_output=True, text=True).stdout.splitlines()]
-    rows = [(int(p), int(g), c) for p, g, *rest in rows if p.isdigit() and g.isdigit() for c in [rest[0] if rest else ""]]
-    named = {p for p, _, c in rows if f"{tmp}/" in c}
-    leaders = {p for p, g, _ in rows if p in named and p == g}
-    victims = (named | {p for p, g, _ in rows if g in leaders}) - {os.getpid(), os.getppid()}
+    rows = [ln.split(None, 3) for ln in subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,command="], capture_output=True, text=True).stdout.splitlines()]
+    rows = [(int(p), int(pp), int(g), c) for p, pp, g, *rest in rows if p.isdigit() and pp.isdigit() and g.isdigit() for c in [rest[0] if rest else ""]]
+    named = {p for p, _, _, c in rows if f"{tmp}/" in c}
+    leaders = {p for p, _, g, _ in rows if p in named and p == g}
+    victims = named | {p for p, _, g, _ in rows if g in leaders}
+    while True:  # and every descendant: a job's `sleep 0.05` names no <tmp> and leads no group (11-30: 29 such, stopped, orphaned for an hour on felix)
+        more = {p for p, pp, _, _ in rows if pp in victims} - victims
+        if not more:
+            break
+        victims |= more
+    victims -= {os.getpid(), os.getppid()}
     for sig in (signal.SIGCONT, signal.SIGKILL):
         for v in victims:
             try:
