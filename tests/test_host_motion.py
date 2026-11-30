@@ -8,7 +8,7 @@ import pytest
 
 from plant.plant import Plant
 from plant.servo import Servo, load
-from host.delivery import FW_TICK, OUT as DELIVERY, SEEDS, STEADY, quiet_usb
+from host.delivery import FW_TICK, OUT as DELIVERY, REST, SEEDS, STEADY, quiet_usb
 from host.emu.cmachine import CMachine
 from host.dynamics import Dynamics
 from host.host import Follow, Host
@@ -126,7 +126,11 @@ def _live(rig: dict, seed: int = 4) -> tuple[Plant, Host, Runner]:
     plant = Plant(None, clocks=clocks)
     machine, host = CMachine(plant=plant, seed=seed, tim=tim, usb=True, jitter=STEADY).boot(), Host(rig, RATE)
     machine.calibrate_host(host)
-    return plant, host, Runner(host, machine)
+    run = Runner(host, machine)
+    run.advance(plant.t + REST)  # each drive's tick fit locked first, as the chatter was measured (host/delivery.py REST): a move in the
+    # G474's first ~0.3 s after boot, its drives still acquiring (an unlocked drive's F5 every FW_UNLOCKED_EVERY ticks), saturates
+    # (measured 12-01, seed 4: load 1.0 at rest 0, 0.90 at 0.1 s, 0.70 from 0.25 s on; the budget is for the locked delivery)
+    return plant, host, run
 
 
 def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json, quiet):
@@ -140,7 +144,8 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json,
     p = plan_move(dyn, RATE, FROM, TO, 1)
     plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
-    run.advance(p.T + 0.25)
+    plant.take_load()  # (the rest's are not the move's)
+    run.advance(plant.t + p.T + 0.25)
     assert plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move (the move binds at the crank acceleration cap,
     # X68, since 11-30: below the torque share; before the cap, 0.70 on this clock draw)
     assert np.abs(plant.pose()[:3] - held(TO)[:3]).max() < SAG_TOL  # settled (less gravity's sag: tests/built.py held)
@@ -239,7 +244,7 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     motion = host.mode = Motion(rig_json, RATE)
     run.step()
     plan = motion.move(host.setpoint, TO, 1, run.next)
-    t1 = plan.T + 0.3
+    t1 = plant.t + plan.T + 0.3
     cmd = TO.copy()
     for k, (axis, x) in enumerate(jumps):
         run.at(t1 + 0.25 * k, lambda _, axis=axis, x=x: (cmd.__setitem__(axis, x), motion.stream(cmd.copy())))
