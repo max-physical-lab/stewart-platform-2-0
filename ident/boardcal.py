@@ -211,7 +211,7 @@ def main(argv: list[str] | None = None) -> None:
                      lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt, step), expect_rev=basis["rev"])
     except Conflict as e:
         raise SystemExit(f"boardcal: the calibration changed since it was read (rev {basis['rev']}): run selfcal again ({e})") from None
-    print(f"zero proposal and board fit -> {store.path} rev {store.rev()} (apply the zeros with calrun.zero.apply source=board)")
+    print(f"zero proposal and board fit -> {store.path} rev {store.rev()} (a proposal: no zero source applies it)")
 
 
 if __name__ == "__main__":

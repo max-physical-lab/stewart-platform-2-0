@@ -18,7 +18,6 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from dataclasses import replace
 
 import numpy as np
 
@@ -77,16 +76,7 @@ def _save(s, reason: str) -> None:
     if cal is None:  # (the host dropped its calibration: no closed pose; nothing of it to keep)
         raise ValueError("no running zero: the host dropped its calibration")
     path, geom = _calib.default_path(), getattr(s, "geom", None)
-    at = calhist.now()
-    out = [j for j, z in enumerate(cal) if abs(z) > _calib.MAX_ZERO]
-
-    def put(doc: dict) -> None:
-        if out:
-            doc["trim_pending"] = {"zero": cal, "legs": out, "at": at, "base_rev": doc.get("rev")}
-        else:
-            doc["zero"] = cal
-            doc.pop("trim_pending", None)
-
+    put = _calib.trim_put(cal, calhist.now())
     for k in range(RETRIES):
         try:
             doc = CalStore(path, geom, lock_timeout=0.05).update("host:trim", reason, put)
@@ -96,8 +86,7 @@ def _save(s, reason: str) -> None:
                 raise
             time.sleep(RETRY_S)
     # memory's file view at the new rev: the running zero (the host's own trim is not touched: it holds this and maybe later presses)
-    s.calib = replace(s.calib, legmap=tuple(doc["legmap"]), sign=tuple(doc["sign"]), turns=tuple(doc["turns"]), zero=tuple(cal),
-                      current_ma=tuple(doc.get("current_ma", s.calib.current_ma)), rev=doc["rev"])
+    s.calib = _calib.adopt(s.calib, doc, cal)
     m = getattr(s, "machine", None)
     if m is not None and hasattr(m, "calib"):
         m.calib = s.calib

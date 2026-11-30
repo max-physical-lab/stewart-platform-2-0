@@ -10,7 +10,6 @@ The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the
 
 from __future__ import annotations
 
-from dataclasses import replace
 
 import numpy as np
 
@@ -25,7 +24,7 @@ from host.rigmap import to_crank
 from host.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
-ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual (P1.7); skip (06 P3.7: host/skipapply.py); landing (the reads confirmed); board: P3.2 (12 §3.5)
+ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/skipapply.py); landing (the reads confirmed)
 
 
 def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, ...], geom: dict | None = None) -> dict:
@@ -41,27 +40,9 @@ def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, .
     return CalStore(path, geom, lock_timeout=0.05).update(actor, reason, fn, expect_rev=base.rev, guard=guard, create=not path.exists())
 
 
-def _adopt(base: _calib.Calib, doc: dict, zero: tuple) -> _calib.Calib:
-    """Memory after a write: the file's host keys and rev (a writer the guard did not name may have moved turns). `zero` is given, not read:
-    a trim beyond MAX_ZERO runs the trimmed zero while the file keeps its last one in range."""
-    return replace(base, legmap=tuple(doc["legmap"]), sign=tuple(doc["sign"]), turns=tuple(doc["turns"]), zero=zero,
-                   current_ma=tuple(doc.get("current_ma", base.current_ma)), rev=doc["rev"])
-
-
 def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None = None) -> _calib.Calib:
-    """The trimmed zero (crank rad, all six legs). Within MAX_ZERO it is the file's zero. Beyond it the file keeps its last zero in range and
-    `trim_pending` holds all six: a restart only reports it (applying it would enable the machine), and the next re-zero clears it."""
-    out = [j for j, z in enumerate(zero) if abs(z) > _calib.MAX_ZERO]
-    at = calhist.now()
-
-    def put(doc: dict) -> None:
-        if out:
-            doc["trim_pending"] = {"zero": list(zero), "legs": out, "at": at, "base_rev": base.rev}
-        else:
-            doc["zero"] = list(zero)
-            doc.pop("trim_pending", None)
-
-    return _adopt(base, _write(base, "host:trim", reason, put, ("zero",), geom), zero)
+    """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
+    return _calib.adopt(base, _write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), geom), zero)
 
 
 def _conflict(e: Conflict) -> Refused:
@@ -124,7 +105,7 @@ def current(eng: Engine, ma: list[float]) -> str:
         doc = _write(s.calib, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",))
     except Conflict as e:
         raise _conflict(e) from e
-    new = _adopt(s.calib, doc, s.calib.zero)
+    new = _calib.adopt(s.calib, doc, s.calib.zero)
     s.calib = m.calib = new
     m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib)
     eng.task = f"current {vals}"

@@ -153,6 +153,29 @@ def load(path: str | Path | None = None, *, data: bytes | None = None) -> Calib:
     return c if c.rev is not None else replace(c, rev=0)  # (a file no store has written: rev 0)
 
 
+def adopt(base: Calib, doc: dict, zero) -> Calib:
+    """Memory after a write: the file's host keys and rev (a writer the guard did not name may have moved turns). `zero` is given, not read:
+    a trim beyond MAX_ZERO runs the trimmed zero while the file keeps its last one in range."""
+    return replace(base, legmap=tuple(doc["legmap"]), sign=tuple(doc["sign"]), turns=tuple(doc["turns"]), zero=tuple(zero),
+                   current_ma=tuple(doc.get("current_ma", base.current_ma)), rev=doc["rev"])
+
+
+def trim_put(zero, at: str):
+    """The store edit that saves a trimmed zero (crank rad, all six legs): within MAX_ZERO the file's zero; beyond it the file keeps its last
+    zero in range and `trim_pending` holds all six (a restart only reports it, applying it would enable the machine; a re-zero clears it)."""
+    zero = [float(z) for z in zero]
+    out = [j for j, z in enumerate(zero) if abs(z) > MAX_ZERO]
+
+    def put(doc: dict) -> None:
+        if out:
+            doc["trim_pending"] = {"zero": zero, "legs": out, "at": at, "base_rev": doc.get("rev")}
+        else:
+            doc["zero"] = zero
+            doc.pop("trim_pending", None)
+
+    return put
+
+
 def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0,
                geom: dict | None = None) -> Calib:
     """Write `keys` of `calib` (validated first) through the store: every other section of the file stays as it is. Conflict if another writer
