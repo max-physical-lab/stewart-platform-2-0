@@ -10,8 +10,7 @@ every 5 DTs where nothing fast is near (balance/multirate.py: a deliberate model
 `run` steps until a limit (the caller's: the next thing outside the plant
 that is due) or a drive's Python callback (a frame other than an F5): the
 step that ran one is finished and run returns, so the caller sees what the
-callback changed (a frame on a bus) before the next step. A locked
-firmware's slot frames on its routine steps go out here too (balance/f5slots.py).
+callback changed (a frame on a bus) before the next step.
 """
 
 from __future__ import annotations
@@ -26,39 +25,29 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from . import canbank as CB
-from . import external, f5slots, fwread, usblink
+from . import external
 from . import kernel as K
 from . import multirate as MR
 from .gate import Gate
 from .macro import Macro
 
-fresh(__file__)  # compiled in: kernel's, drive's, external's, f5slots', fwread's, usblink's, multirate's (gate's, hit's) code and constants
+fresh(__file__)  # compiled in: kernel's, drive's, external's, multirate's (gate's, hit's) code and constants
 
 # G (float constants)
 RATIO, J0, EFF, DETENT, DETENTS, FRICTION, OMEGA_C, DT, Q0 = range(9)
 # H (ints): has a ball (its air: B, HB), the plate body, then a_adr, a_dof
 BALL, PLATE, ADR = range(3)
 # B, HB: the ball's constants (balance/hit.py)
-# L (limits): run step s only if t_s < PRE, t_s <= END, t_{s+1} < POST, READY > t_{s+1} + 1e-12 and
-# t_s < WAKE (the firmware's); F5s due off the buses are delivered here when nothing else of the
-# firmware's is (no reply AMIN + NO_REPLY late, no host silent since USB_T for USB_FAULT: NaN none),
-# its wake then W_EXACT (what its _rewake gives: host/firmware.py idle_until), and REWOKE set (1: idled);
-# a read's reply answered here moves W_EXACT to REST0 (its wake but for the oldest request's term) and
-# that term, unless BOOTW (a booting firmware's wake is now: balance/fwread.py deliver)
-PRE, END, POST, READY, WAKE, W_EXACT, AMIN, NO_REPLY, USB_T, USB_FAULT, REWOKE, REST0, BOOTW = range(13)
-assert (f5slots.WAKE, f5slots.W_EXACT, f5slots.REWOKE) == (WAKE, W_EXACT, REWOKE)  # it writes them
-assert (fwread.WAKE, fwread.REWOKE, fwread.BOOTW) == (WAKE, REWOKE, BOOTW)
+# L (limits): run step s only if t_s < PRE, t_s <= END, t_{s+1} < POST and READY > t_{s+1} + 1e-12
+PRE, END, POST, READY = range(4)
 # C (ints): s, s_stop, s_post (run step s only if s < s_stop, s + 1 < s_post), resume (drive, or -1), callback id,
-# force (1: step s whatever the limits, its firmware run by the caller: Plant.step's step; 2: whatever the limits
-# but the firmware's wake, its firmware's work here as on any step: none done if it is not all the kernel's)
+# force (1: step s whatever the limits, the work before it done by the caller: Plant.step's step)
 S, S_STOP, S_POST, RESUME, CBID, FORCE = range(6)
 
 
 @numba.njit(nogil=True, cache=True)
 def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, G, H, B, HB, PXG, PXB, hits, fb, push,
-          wrench, X, T, E, F, I, rxf, rxi, qf, qi, P,
-          bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, TF, TI, TN, TX, TB, FB, LK, U, DR, UR, RI, alpha, load, LR, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
+          wrench, X, T, E, F, I, rxf, rxi, qf, qi, P, alpha, load, LR, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
           gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
     callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again).
@@ -82,17 +71,9 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim
         if start < 0:  # a new step: within the limits?
             t1 = (s + 1) * dt
             force, C[FORCE] = C[FORCE], 0
-            if force == 1:
-                pass
-            elif not ((force == 2 or s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END]
-                       and t1 < L[POST] and not L[READY] <= t1 + 1e-12) and t < L[WAKE]) \
-                    or not usblink.pump(t, LK, U, DR, UR, RI, DF, KF, PL, L, USB_T) \
-                    or not fwread.deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN, TX, TB, FB) \
-                    or not f5slots.ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, bf, bk, bi, bs):
-                break  # (frames delivered stay so: the firmware's _events goes on from them, its buses first)
-            elif f5slots.dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):  # then the drives, as _events
-                fwread.oldest(L, DF)  # (a gap's read asked: its term in the wake)
-                L[WAKE] = L[W_EXACT]
+            if force != 1 and not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST]
+                                   and not L[READY] <= t1 + 1e-12):
+                break
             if MI[MR.J] == 0:  # MuJoCo's state is now's
                 for i in range(n):  # the shafts (motor side) now
                     q = qpos[H[ADR + i]] - G[Q0 + i]
@@ -106,9 +87,6 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim
                 MR.shafts(F, MV, G[RATIO], G[Q0:Q0 + n], K.THETA, K.OMEGA)
             start = 0
         i = K.drives(F, I, rxf, rxi, qf, qi, P, t, start, alpha, out)
-        while i < n and out[1] == K.REPLY_DUE and BI.shape[0]:  # a read's reply leaves: onto its bus, on from i
-            fwread.ready(F, I, qf, qi, i, fwread.bank_index(BI, i), bf, bk, bi, bs)
-            i = K.drives(F, I, rxf, rxi, qf, qi, P, t, i, alpha, out)
         if i < n:
             C[RESUME], C[CBID] = i, out[1]
             return done
@@ -198,21 +176,10 @@ class Stepper:
         self.passive = np.zeros(n)
         self.lrec = np.zeros(LREC)  # step s's peak load over the drives, at s & (LREC − 1): `load_steps`
         self.mr = Macro(n, macro, float(m.actuator_gear[0, 0]), m.opt.timestep)  # balance/macro.py
-        self.L, self.C = np.full(13, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
-        self.L[[AMIN, USB_T]] = np.nan
-        self.no_buses = (np.zeros((0, CB.CAP, 4)), np.zeros((0, CB.CAP, 3), np.int64), np.zeros((0, 2), np.int64),
-                         np.zeros((0, 3)))
+        self.L, self.C = np.full(4, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
         # steps' compiled overload for the arguments last checked (`_call`): numba's dispatcher resolves
         # every argument's type on each call (12 vs 8 µs a call, oscar loaded; the same code)
         self._held: tuple | None = None  # (and `_entry`, set with it)
-        self.no_slots = (np.zeros((0, f5slots.NDF)), np.zeros((0, f5slots.NDI), np.int64),
-                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.NKF),
-                         np.zeros((0, 1, 2)), np.zeros((0, 5)), np.zeros((0, f5slots.NDF)),
-                         np.zeros((0, f5slots.NDI), np.int64), np.zeros((0, 3)),  # KF[ON] 0: none
-                         np.zeros((0, 4)), np.zeros((0, 4), np.int64), np.zeros((0, 1)), np.zeros((0, 1)), np.zeros((2, 1)),
-                         np.zeros((0, 3), np.bool_))  # (FB: the flags as read)
-        self.no_link = (np.zeros(usblink.NLK), np.zeros(4), np.zeros((1, 2)), np.zeros((1, usblink.UR_T)),
-                        np.zeros((2, 2), np.int64))  # LK[ON] 0: Python pumps the link (host/usbring.py)
 
     def _bind(self) -> None:
         """The kernel's handles on the plant's MjModel and MjData (addresses, views of their arrays):
@@ -256,33 +223,21 @@ class Stepper:
             self.gate.open_all()
 
     def run(self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf,
-            post: float = np.inf, ready: float = np.inf, fw=None, force: int = 0, link=None) -> int:
-        """Steps from s while within the limits (`steps`; `fw`: the firmware's, WAKE … USB_FAULT, and
-        its slots' arrays or None (balance/f5slots.py); none: no firmware; `link`: the USB link's arrays
-        the kernel pumps, balance/usblink.py), up to the end of a step a
-        callback ran in: -> the step reached (`wake`: the firmware's as it left it; None: as it was)."""
+            post: float = np.inf, ready: float = np.inf, force: int = 0) -> int:
+        """Steps from s while within the limits (`steps`), up to the end of a step a callback ran in: -> the step reached."""
         if self.md is None:
             self._bind()
         p, b, C, L = self.plant, self.bank, self.C, self.L
         C[S], C[S_STOP], C[S_POST], C[FORCE] = s, s_stop, s_post, force
         L[PRE], L[END], L[POST], L[READY] = pre, end, post, ready
-        if fw is None:
-            L[WAKE:] = np.inf, np.inf, np.nan, np.inf, np.nan, np.inf, 0.0, np.inf, 1.0
-        else:
-            L[WAKE:REWOKE], L[REWOKE], L[REST0], L[BOOTW] = fw[:6], 0.0, fw[7], fw[8]
-        w = getattr(b, "wires", None)
-        buses = self.no_buses if w is None or fw is None else (w.f, w.k, w.i, w.s)
-        slots = self.no_slots if fw is None or fw[6] is None else fw[6]
-        link = self.no_link if link is None or fw is None or fw[6] is None else link
         while True:
             x = p.ext
             args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
                     x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
-                    *buses, *slots, *link, p.alpha, p.load, self.lrec, self.passive, L, C, *self._gate, self._qacc, *self.mr.arrays)
+                    p.alpha, p.load, self.lrec, self.passive, L, C, *self._gate, self._qacc, *self.mr.arrays)
             self._call(args)
             i = int(C[RESUME])
             if i < 0:
-                self.wake = float(L[WAKE]) if L[REWOKE] else None
                 return int(C[S])
             p.s, p.synced = int(C[S]), False  # the plant as the callback's step finds it
             b.callback(i, int(C[CBID]))

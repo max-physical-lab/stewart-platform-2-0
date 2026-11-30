@@ -5,10 +5,12 @@ identical machine's residual, the reply barrier, a zero change, the zero's sign 
 from typing import Any, cast
 
 import numpy as np
+import pytest
 
 from host import wire
 from host.rate import RATE
 from host.runner import Runner
+from host.shadow import engine
 from host.shadow import machine as shm
 from host.shadow.engine import Shadow
 from host.shadow.wiretap import DOWN, UP
@@ -58,6 +60,13 @@ def replay(shadow, recs, theta, cal=None, every=0.05):
     for _ in range(40):  # let it catch up to the last record
         out.append(shadow.feed(None, [], {"theta": theta, "cal": cal, "recent": {}}))
     return out
+
+
+@pytest.fixture(autouse=True)
+def _unhurried(monkeypatch):
+    """A feed call simulates as far as its records reach: the live engine's wall budget (BUDGET, 35 ms a call) is for the hub's
+    thread, and the C machine (RTF ~1.7) on a loaded box falls behind it and masks the windows these tests score (12-01)."""
+    monkeypatch.setattr(engine, "BUDGET", 60.0)
 
 
 def shadow(seed=SEED, cal=None, **o):

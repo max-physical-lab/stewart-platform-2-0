@@ -215,15 +215,14 @@ class Plant(BallWorld, Reads):
         """One servo step: drives, air drag, physics."""
         self.step_py() if self._stepper is None else self.run(self.s + 1)
 
-    def run(self, s_stop: int = BIG, **limits) -> float | None:
+    def run(self, s_stop: int = BIG, **limits) -> None:
         """Steps up to s_stop, a limit (balance/stepper.py Stepper.run: the caller's next event; `force`:
-        the first step whatever they say) or the end of a step a drive's Python callback ran in (-> the
-        firmware's wake if the kernel rewoke it, else None); none for a Python plant."""
+        the first step whatever they say) or the end of a step a drive's Python callback ran in; none for
+        a Python plant."""
         if self._stepper is None:
-            return None
+            return
         if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
             self.s, self.synced = s, False
-        return self._stepper.wake
 
     def step_py(self) -> None:
         """Plant.step in Python: the reference balance/stepper.py is checked against (fast=False)."""

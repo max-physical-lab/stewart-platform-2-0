@@ -1,7 +1,7 @@
 """One SERVO42D as the bench found it (docs/hardware/servo42d-model.md; the
 protection study bench/results/2026-10-17-servo42d-protection, "prot"):
 the fitted vFOC cascade (balance/servo.py) inside the drive's own logic.
-What the firmware (host/firmware.py) and the physics (balance/plant.py) see.
+What the firmware (the G474's C, over the buses: host/emu/world.py) and the physics (balance/plant.py) see.
 Units: motor shaft rad, rad/s, s. Coordinates: physical shaft θ (the
 plant's, 0 at pose 0); 0x31 reads θ − zero; a command x means the physical
 target x + zero + Δ (Δ: §5, unreadable).

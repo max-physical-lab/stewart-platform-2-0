@@ -10,8 +10,7 @@ and it can be given the faults the real drives have shown. A fault is an attribu
     restart()  the drive restarted where its shaft stands: its 0x31 reads 0 there, the shaft does not move (a supply cut)
     turn(k)    its count is k whole turns off, the shaft does not move (the CONFIG window's whole-turn error, put on the counter)
 
-Everything else is forwarded to the drive, so the firmware's own code (host/firmware.py's, the parity tests) can use a link where it
-used the drive."""
+Everything else is forwarded to the drive, so code written for the drive can use a link in its place."""
 
 from __future__ import annotations
 

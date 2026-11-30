@@ -31,7 +31,7 @@ def _state(s: Live) -> dict:
     d = {k: getattr(p.d, k).tobytes() for k in ("qpos", "qvel", "act", "qacc_warmstart")}
     d["drives"] = [(dv.enabled, dv.tripped, dv.theta, dv.omega, dv.zero_at, dv.delta, dv.servo.r, dv.servo.target,
                     dv.heard, dv.dropped) for dv in p.drives]
-    d["fw"] = (st.state, st.drives, st.fault, st.q.tobytes(), st.t.tobytes(), st.now, s.runner.machine.idle_until()[0])  # the C firmware's
+    d["fw"] = (st.state, st.drives, st.fault, st.q.tobytes(), st.t.tobytes(), st.now, s.runner.machine.idle_until())  # the C firmware's
     d["s"], d["load"] = p.s, p.load.tobytes()
     return d
 

@@ -1,17 +1,17 @@
-"""SimMachine's interface (host/machine.py) over the C firmware: the G474's own code (host/emu/applib.py AppC, the hardened build) and
+"""The simulated machine (host/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC, the hardened build) and
 its six drives on the CAN buses (host/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
-machine a Runner (host/runner.py) steps, in place of the Python firmware (host/firmware.py) that is being retired (E4).
+machine a Runner (host/runner.py) steps (the Python firmware it replaced was retired in E4, 12-01).
 
-Booted (`booted`, SimMachine's powered plant): the real firmware refuses drives found enabled at power-up (their crank angle unknown:
+Booted (`booted`): the real firmware refuses drives found enabled at power-up (their crank angle unknown:
 "enabled at power-up … qok 0"), so a booted machine is made the way the bench makes one, CONFIG then Enable, with the platform held
 at pose 0 by a fixture while it boots (MuJoCo's gravity off: the unpowered plant starts at pose 0 and nothing falls) and let go once
 the drives hold it (0.1 s of plant time; measured 11-30). Until the first `send` a stand-in host holds pose 0 (host/emu/rig.py Ghost:
 the firmware faults a PC silent for 250 ms).
 
 What the host is told is the firmware's: `status` reads its core (sa_core_status), `power` is a POWER frame and a refusal is its REPLY's
-words (ValueError, as SimMachine's). The encoders' zero error is the magnets' (rig.build's `err`, known to the host: `calib`); a zero
-error hidden from the host (`set_zero`, `level`: SimMachine's, q = crank − zero) is the magnets moved by it before the machine boots
-(the boot waits for the first call that needs it, so a study sets it first, as with SimMachine).
+words (ValueError). The encoders' zero error is the magnets' (rig.build's `err`, known to the host: `calib`); a zero error hidden
+from the host (`set_zero`, `level`: q = crank − zero) is the magnets moved by it before the machine boots (the boot waits for the
+first call that needs it, so a study sets it first). Picklable (host/snapshot.py): the C state goes as bytes (applib.py AppC).
 """
 
 from __future__ import annotations
@@ -32,12 +32,11 @@ from .plants import MujocoPlant
 from .settings import SettingsWorld
 
 DRIVE_NAME = {v: k for k, v in A.DRIVE_C.items()}  # the firmware's fw_dv order -> the wire's names
-NO_SLOT = 2**62  # idle_until's step: no read slot of the Python firmware's to stop at (the C firmware's reads ride the buses)
 BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.1 s measured)
 
 
 class CMachine:
-    has_firmware = False  # (its HEALTH frames are not served yet: health() is empty, as SimMachine's)
+    has_firmware = False  # (its HEALTH frames are not served yet: health() is empty)
 
     def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=R.JITTER, plant=None, tim=None,
                  usb: bool = False, **plant_kw):
@@ -80,7 +79,7 @@ class CMachine:
         return Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in self.err))
 
     def set_zero(self, zero) -> None:
-        """A zero error hidden from the host (crank rad a leg; SimMachine's: q = crank − zero), before the machine boots."""
+        """A zero error hidden from the host (crank rad a leg: q = crank − zero), before the machine boots."""
         if self.configured:
             raise ValueError("CMachine.set_zero: only before the machine boots (the magnets move with it; a booted G474 would see a jump)")
         self.zero = np.asarray(zero, float)
@@ -89,7 +88,7 @@ class CMachine:
         self.calib = self._calib()
 
     def level(self, roll: float, pitch: float, extra=None, z: float = 0.0) -> None:
-        """SimMachine.level: pose 0 mis-levelled by (roll, pitch) deg and `z` mm, `extra` crank rad on top, as a hidden zero error."""
+        """Pose 0 mis-levelled by (roll, pitch) deg and `z` mm, `extra` crank rad on top, as a hidden zero error."""
         from kin.crank import CrankIK
 
         p = self.plant
@@ -152,7 +151,7 @@ class CMachine:
     def t(self) -> float:
         return self.plant.t
 
-    # ---- the host's side (SimMachine's interface) ----
+    # ---- the host's side (host/machine.py Machine) ----
     def send(self, q, t: float | None = None) -> None:
         """Crank angles for host time t (the TARGET's tag): a USB frame into the firmware now (`usb`: when the pipe brings it)."""
         self._up()
@@ -217,16 +216,13 @@ class CMachine:
         self.pre_step()
         self.plant.step()
 
-    def idle_until(self) -> tuple:
-        """(t, s, None): nothing before t (the firmware's wake, a bus frame due, the stand-in's next frame); no kernel firmware."""
+    def idle_until(self) -> float:
+        """Nothing before then: the firmware's wake, a bus frame due, a USB frame in, the stand-in's next frame."""
         self._up()
         due = [self.app.next_wake, *(b.next for b in self.world.buses), math.inf if self.down is None else self.down.next]
         if self.rig.ghost is not None:
             due.append(self.rig.ghost.next_due())
-        return min(due), NO_SLOT, None
-
-    def idled(self, wake: float) -> None:
-        pass
+        return min(due)
 
 
 def wired(plant, tim, rng: np.random.Generator, booted: bool = True) -> tuple[CMachine, Link]:

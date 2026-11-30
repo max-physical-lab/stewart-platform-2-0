@@ -21,12 +21,9 @@ due (`wake`).
 from __future__ import annotations
 
 import math
-import os
 from collections import deque
 
 import numpy as np
-
-from balance import usblink as L
 
 LATENCY = (0.125e-3, 1.0e-3)  # s: least, + up to one 1 ms USB frame (ASSUMED)
 LATE = (1e-3, 1e-3, 5e-3)  # per frame: probability, extra s from–to (ASSUMED: an OS hiccup)
@@ -37,24 +34,18 @@ BLOCK = 4096  # draws per refill
 
 
 class Draws:
-    """Uniform [0, 1) draws, a block at a time; the next block drawn ahead (U: two blocks, the
-    plant's kernel draws on from it: balance/usblink.py; `k`, the draws used: lk[K])."""
+    """Uniform [0, 1) draws, a block at a time (the generator's draws in their order); `k` the draws used of U."""
 
-    def __init__(self, rng: np.random.Generator, lk: np.ndarray | None = None):
-        self.rng, self.lk = rng, np.zeros(L.NLK) if lk is None else lk
+    def __init__(self, rng: np.random.Generator):
+        self.rng, self.k = rng, 0
         self.U = np.concatenate([rng.random(BLOCK), rng.random(BLOCK)])
 
-    def top_up(self) -> None:
-        """A block used: the next one on (the generator's draws in their order either way)."""
-        if self.lk[L.K] >= BLOCK:
+    def __call__(self) -> float:
+        if self.k >= BLOCK:  # a block used: the next one on
             self.U[:BLOCK] = self.U[BLOCK:]
             self.U[BLOCK:] = self.rng.random(BLOCK)
-            self.lk[L.K] -= BLOCK
-
-    def __call__(self) -> float:
-        self.top_up()
-        k = int(self.lk[L.K])
-        self.lk[L.K] = k + 1
+            self.k -= BLOCK
+        k, self.k = self.k, self.k + 1
         return float(self.U[k])
 
 
@@ -91,35 +82,15 @@ class Pipe:
 
 class Link:
     """The PC's tick and the two pipes. `report` (period, first t): when the
-    G474 sends its reads (its F5 timer); `status` the first it sent.
-    Bound to a banked machine (`bind`: host/runner.py), the pipes are rings of
-    arrays (host/usbring.py) the plant's kernel pumps while the firmware is on."""
+    G474 sends its reads (its F5 timer); `status` the first it sent. `wake`:
+    nothing of the link's is due before it."""
 
     def __init__(self, rng: np.random.Generator, report: tuple[float, float], status):
-        self.LK = np.zeros(L.NLK)
-        self.u = Draws(rng, self.LK)
+        self.u = Draws(rng)
         self.down, self.up = Pipe(self.u), Pipe(self.u)
         self.period, self.report_t = report
         self.status = status  # the newest the host has
-        self.ring = None  # bound: host/usbring.py Rings
-        self.klink = os.environ.get("SP2_KLINK", "1") != "0"  # (as it was made: tests/test_klink.py)
-        self._wake = min(self.report_t, self.down.next)
-
-    def bind(self, machine) -> None:
-        """Its pipes as the kernel's arrays, for a banked SimMachine whose `send` is its own (a test's
-        spy keeps the Python pipes); SP2_KLINK=0: Python pumps them (the reference)."""
-        from .usbring import Rings, bindable
-
-        if self.ring is None and self.klink and bindable(self, machine):
-            self.ring = Rings(self, machine)
-
-    @property
-    def wake(self) -> float:
-        return self._wake if self.ring is None else self.ring.wake()
-
-    @wake.setter
-    def wake(self, t: float) -> None:
-        self._wake = t
+        self.wake = min(self.report_t, self.down.next)
 
     def tick(self, scheduled: float, last: float) -> float:
         """When the PC's tick scheduled at `scheduled` runs (after the one at `last`)."""
@@ -131,28 +102,20 @@ class Link:
 
     def send(self, t: float, q, tag: float) -> None:
         """The host's frame (q for host time tag) onto the down pipe at t."""
-        if self.ring is not None:
-            self.ring.send(t, q, tag)
-            return
         self.down.put(t, (q, tag))
-        self._wake = min(self._wake, self.down.next)
+        self.wake = min(self.wake, self.down.next)
 
     def pump(self, t: float, machine) -> None:
         """At t: the PC's frames that are in go to the machine; its report, if due, onto the wire."""
-        if self.ring is not None:
-            self.ring.pump(t, machine)
-            return
         for q, tag in self.down.take(t):
             machine.send(q, tag)
         if t >= self.report_t:
             self.report_t += self.period
             self.up.put(t, machine.status())
-        self._wake = min(self.report_t, self.down.next)
+        self.wake = min(self.report_t, self.down.next)
 
     def read(self, t: float):
         """The newest status in by t (the host's view of the machine)."""
-        if self.ring is not None:
-            return self.ring.read(t)
         for st in self.up.take(t):
             self.status = st
         return self.status

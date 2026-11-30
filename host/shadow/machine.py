@@ -21,7 +21,7 @@ class ShadowMachine:
 
     def __init__(self, m: CMachine, cal=None):
         self.m, self.plant = m, m.plant
-        self.pre_step, self.post_step, self.idle_until, self.idled = m.pre_step, m.post_step, m.idle_until, m.idled
+        self.pre_step, self.post_step, self.idle_until = m.pre_step, m.post_step, m.idle_until
         self.power = m.power
         self.own = np.array(m.calib.zero, float)  # the C machine's frame: q = crank − own
         self.set_zero(np.zeros(6) if cal is None else cal)

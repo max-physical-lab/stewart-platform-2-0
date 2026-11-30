@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import math
 
-from balance.usblink import REBASE
 
 from .fwcfg import const
+
+REBASE = const("PLAY_REBASE")  # s: an arrival − tag this far above the offset is a new host clock (a session begun later: tags from 0), not latency
 
 RISE = const("RISE")  # s per s the clock offset may rise (the firmware's, fw_cfg.h)
 

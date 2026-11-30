@@ -26,7 +26,7 @@ from .currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 â€
 RESETS = ("power", "pin", "software", "watchdog", "lowpower")  # fw_reset (firmware/g474/core/fw_app.h): why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 QREF_MAX = 41 * 2 * math.pi / 16  # CONFIG q_ref: within (host/calib.py MAX_TURNS + 1) turns of 22.5 deg, what fw_config_ref accepts
-# host/firmware.py STATES and the drives' states (tests/test_wire.py pins them to the firmware's)
+# the firmware's states and the drives' (fw_core.h fw_state, fw_dv: tests/test_wire.py pins them)
 STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
 DRIVES = ("on", "off", "tripped", "clearing")
 

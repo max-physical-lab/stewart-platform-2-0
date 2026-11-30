@@ -1,9 +1,9 @@
 """A plant's drives as arrays: balance/drive.py's model, stepped by numba
 (balance/kernel.py). Pure performance: the same frames, the same state
 changes in the same order, the same bits (tests/test_bank.py: step by step
-against the Python Drive, the reference). An F5 and a read (balance/fwread.py)
-are data the kernel acts on; every other frame (rare: power, zero, clear,
-settings) a Python closure here, as in Drive, run when the kernel reaches it.
+against the Python Drive, the reference). An F5 is data the kernel acts on;
+every other frame (a read, power, zero, clear, settings) a Python closure
+here, as in Drive, run when the kernel reaches it.
 
 `DriveBank(p, td, abs0, clocks)` holds n drives; `bank[i]` (`views`) is drive i with
 Drive's interface (what Plant.drives hands out). `step(t, theta, omega)` steps them
@@ -13,11 +13,9 @@ all: α_cmd each (0: no torque), as [Drive.step(...) for each].
 from __future__ import annotations
 
 import math
-from typing import Any
 
 import numpy as np
 
-from . import fwread
 from . import kernel as K
 from .bankview import DriveView
 from .drive import RX_DEPTH, Drive
@@ -48,7 +46,6 @@ class DriveBank:
         self.P = K.pack(p)
         self.slew_scale = p["acc"]
         self.cbs: dict = {}  # id -> fn(θ): the frames the kernel hands back
-        self.wires: Any = None  # the CAN buses' wires (balance/canbank.py sets it): REPLY_DUE reads them
         self.k = 0
         self.alpha, self.out = np.zeros(n), np.zeros(2, np.int64)
         self.views = [DriveView(self, i, clocks[i]) for i in range(n)]
@@ -72,12 +69,9 @@ class DriveBank:
             self.callback(i, int(out[1]))
 
     def callback(self, i: int, cb: int) -> None:
-        """The kernel stopped at drive i for: a closure (cb ≥ 0), ROOM (grown, as push), REPLY_DUE (fwread.ready)."""
+        """The kernel stopped at drive i for: a closure (cb ≥ 0), ROOM (grown, as push)."""
         if cb == K.ROOM:
             self._room(i)
-        elif cb == K.REPLY_DUE:
-            w = self.wires
-            fwread.ready(self.F, self.I, self.qf, self.qi, i, int(w.bus_of[i]), w.f, w.k, w.i, w.s)
         else:
             self.cbs.pop(cb)(float(self.F[i, THETA]))
 

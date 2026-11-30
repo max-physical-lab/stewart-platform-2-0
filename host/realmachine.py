@@ -3,7 +3,7 @@
     send(q, t)     one TARGET frame (host/wire.py): six crank angles and the host's tick time t, written at once (not while
                    the link is down or its status stale: the host then extrapolates the last reads, which is not a pose to hold;
                    never a crank angle that is not a pose: non-finite or beyond Q_MAX; none at all while a leg's position is unknown)
-    status()       the newest STATUS the G474 sent, as the same `Status` SimMachine returns (its own clock's stamps;
+    status()       the newest STATUS the G474 sent, as the same `Status` the simulated machine returns (its own clock's stamps;
                    host/clocksync.py maps them; a leg the G474 reports as not valid, STATUS.qok, has NaN for q and t: unknown, not a
                    pose), or a fault one while the link is down
     power(action)  a POWER frame, answered by the G474's REPLY: a refusal is the ValueError the simulator raises. Everything but
