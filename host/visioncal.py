@@ -55,11 +55,20 @@ class VisionCal:
         self.rows: deque[dict] = deque(maxlen=ROWS)
         self._asked = threading.Event()
         self._stop = threading.Event()
-        self._rig, self._worker = rig, worker  # the judge child starts at the first still (its model build costs seconds)
+        self._rig, self._worker = rig, worker  # the judge child: one for Measure and Live, started and warmed with the hub (start)
         self._thread = threading.Thread(target=self._run, name="real-vision", daemon=True)
 
     def start(self) -> None:
         self._thread.start()
+        try:  # the child and its board model built now, in the background: a Live started later had no row for the build's seconds
+            self._judge().call("warm", self.store_path)
+        except Exception as e:  # (a warm-up only: the first still builds it)
+            print(f"vision: the judge not warmed ({type(e).__name__}: {e})", flush=True)
+
+    def _judge(self) -> Worker:
+        if self._worker is None:
+            self._worker = Worker("host.visionwork:VisionWork", self._rig)
+        return self._worker
 
     def stop(self) -> None:
         self._stop.set()
@@ -73,7 +82,7 @@ class VisionCal:
         if on and self.stream is None:
             reads = machine_feed(lambda: self.live.session)
             self.stream = VisionStream(reads=reads, store_path=self.store_path, rig=self._rig, on_row=self.record, tau_s=self.tau[0],
-                                       tau_sd_s=self.tau[1])
+                                       tau_sd_s=self.tau[1], worker=self._judge())
             self.stream.start()
         elif not on:
             self._end_stream()
@@ -121,7 +130,8 @@ class VisionCal:
                 "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result,
                 "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
                         "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
-                "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error, "counts": dict(st.counts)}}
+                "stream": None if (st := self.stream) is None else {"error": st.error or getattr(getattr(st, "reads", None), "error", None),
+                                                                  "counts": dict(getattr(st, "counts", {}))}}
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -150,10 +160,8 @@ class VisionCal:
             st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES), tau=self.tau[0])
             if "q" not in st:
                 return {**row, "corners": st["corners"], "why": no_still(st)}
-            if self._worker is None:
-                self._worker = Worker("host.visionwork:VisionWork", self._rig)
             self.step(f"{label}: judging", FRAMES, FRAMES)
-            v = self._worker.call("judge", self.store_path, st).result()
+            v = self._judge().call("judge", self.store_path, st).result()
         except Exception as e:  # camd down, the judge failed: a row that says so; the thread lives
             return {**row, "why": f"{type(e).__name__}: {e}"}
         e_deg = [round(float(x), 4) for x in v["e_deg"]]

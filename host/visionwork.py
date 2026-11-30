@@ -6,6 +6,7 @@ built once per store content (its board.model's hash), so a still costs one cran
 
     w = Worker("host.visionwork:VisionWork", rig, qos=BACKGROUND)
     w.call("judge", store_path, still).result()   -> {e_deg, rms_px, corners, bad, q_rad, mono}
+    w.call("warm", store_path)                    the model built ahead of the first still (host/visioncal.py: at the hub's start)
 """
 
 from __future__ import annotations
@@ -39,6 +40,13 @@ class VisionWork:
         if key != self._key or self._model is None:  # a new board model (a baseline run, a restore): rebuilt once
             self._model, self._key = _Model.from_store(doc, self.rig), key
         return self._model
+
+    def warm(self, call, store_path: str) -> bool:
+        """The board model built now (the first judge then costs a solve, not a build); False: the store has no board model."""
+        if not isinstance(CalStore(Path(store_path)).read().get("board", {}).get("model"), dict):
+            return False
+        self._model_of(store_path)
+        return True
 
     def judge(self, call, store_path: str, still: dict) -> dict:
         """One still (`q` rad (6,), `ids`, `px` (k, 2) raw pixels, `mono` s) -> its crank errors (deg, true − read) and its verdict's inputs.

@@ -89,7 +89,7 @@ class FakeStream:
     instances: list = []
 
     def __init__(self, *, on_row, **kw):
-        self.on_row, self.stopped = on_row, False
+        self.on_row, self.stopped, self.error, self.counts = on_row, False, None, {"rows": 0}
         self._stop = threading.Event()
         FakeStream.instances.append(self)
 
