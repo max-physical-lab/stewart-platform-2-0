@@ -9,8 +9,10 @@ either way) and starts again from an arrival more than REBASE s above it
 (the G474 restarted: a leak would keep the old clock for hours). The clock offset θ (G474 time = host time + θ) is then NTP's
 (RFC 5905 §8): (off_down − off_up) / 2, exact when the two least latencies
 are equal (ASSUMED: one USB pipe each way, alike). Before the G474 has an
-offset (no host frame in yet; lumped drives: none ever) θ = −off_up, the
-uplink's least latency in it (lumped, at once: 0, the stamps as they are).
+offset (no host frame in yet; lumped drives: none ever), or one of another
+host clock (off_down + off_up past REBASE: a previous host's, kept until this
+host's frames come) θ = −off_up, the uplink's least latency in it (lumped, at
+once: 0, the stamps as they are).
 """
 
 from __future__ import annotations
@@ -38,7 +40,9 @@ class ClockSync:
         else:
             self.up = min(self.up + RISE * (t - self.seen), d)
         self.seen, self.now = t, st.now
-        self.theta = -self.up if math.isnan(st.off) else (st.off - self.up) / 2
+        # off + up is the round trip's least latency (ms): past REBASE the G474's offset is another host clock's (a host before this one, or
+        # the emulator's stand-in) that this host's frames have not replaced yet (none go while it is stopped): not this link's, unused
+        self.theta = -self.up if math.isnan(st.off) or st.off + self.up > REBASE else (st.off - self.up) / 2
 
     def local(self, t: float) -> float:
         """The G474's time at host time t."""

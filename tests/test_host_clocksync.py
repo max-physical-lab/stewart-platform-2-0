@@ -27,6 +27,16 @@ def test_a_g474_that_restarts_moves_the_uplink_offset_but_a_latency_spike_does_n
     assert s.local(100.1) == pytest.approx(2.1)  # theta = -up while the G474 has no offset of its own
 
 
+
+def test_an_offset_of_another_host_clock_is_not_this_links():
+    """A G474 found on keeps the last host's offset (the emulator's stand-in tags from -1000 s) until this host's frames come, and none go
+    while it is stopped: a round trip (off + up) past REBASE is not a latency, so theta is the uplink's alone, not 500 s off."""
+    s = ClockSync()
+    s.status(7.50, _st(7.46, off=1002.04))  # up 0.04: the G474 and the host on one clock; off: the stand-in's epoch
+    assert s.theta == pytest.approx(-0.04) and s.local(7.5) == pytest.approx(7.46)
+    s.status(7.75, _st(7.71, off=0.045))  # this host's frames in: its own least down latency, NTP's midpoint again
+    assert s.theta == pytest.approx((0.045 - 0.04) / 2, abs=1e-3)
+
 def test_a_read_is_carried_at_its_rate_only_a_little_way_and_never_back():
     r = Reading(np.array([5.0, 5.0]), np.array([1.0, 1.0]), np.array([2.0, 2.0]))
     assert r.at(5.01)[0] == pytest.approx(1.02)
