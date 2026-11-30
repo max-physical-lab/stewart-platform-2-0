@@ -1,7 +1,7 @@
 """plant/gate.py: the bounds hold (no geom moves farther than D_g between two configurations, no
 point of a geom farther than `_moved` reads off its poses), and a plant whose pairs are gated is the
 ungated one bit for bit, through falls onto its own parts (the pairs in contact) and onto its stops,
-and through fast heaves (pairs shut, renewed from their poses and opened at pace).
+and through fast swings (pairs shut, renewed from their poses and opened at pace).
 
 The built model declares no pairs (every proxy a dynamic contact: twin/proxies.py), so the gate is off
 there; it gates a model with declared pairs (an MJX model needs its pairs listed): PAIRED, the built one
@@ -252,16 +252,18 @@ def test_a_gated_plant_is_the_ungated_one(how):
     assert st[2] / (st[0] * fast.m.npair) > 0.5, st
 
 
-def test_a_gated_plant_is_the_ungated_one_through_heaves():
-    """Powered, heaving ±30 mm at 4 Hz (pairs measured, shut and opened at pace): the gated plant is
-    the ungated one bit for bit."""
+def test_a_gated_plant_is_the_ungated_one_through_swings():
+    """Powered, swinging from zero to the tilted fall's pose and back at 2 Hz (pairs measured, shut and opened at
+    pace): the gated plant is the ungated one bit for bit. (A heave no longer comes near the declared pairs: ±30 and
+    ±45 mm at 4 Hz measured each pair once, at the start, on the 108.6 mm crank; this swing 241 times, felix 12-01.)"""
     gated, ref = Plant("golf", xml=PAIRED[0]), Plant("golf", xml=PAIRED[0])
     ref._stepper = Stepper(ref, ref.bank, (DETENT, DETENTS, FRICTION, OMEGA_C), gating=False)
     ik = CrankIK(gated.rig)
+    target = np.array(json.loads(CARRIED.read_text())["poses"][FALLS["tilted"]])
     for p in (gated, ref):
         p.step()
     while gated.s < 5000:
-        q = ik.solve([0, 0, 30 * math.sin(2 * math.pi * 4 * gated.t), 0, 0, 0])
+        q = ik.solve(0.5 * (1 - math.cos(2 * math.pi * 2 * gated.t)) * target)
         for p in (gated, ref):
             p.f5(p.ratio * q, 3000.0, 0)
             p.run(p.s + 12)
