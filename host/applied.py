@@ -8,7 +8,7 @@
 
 Only what a step has FITTED (status `done`, host/calfile.py) is applied; the rest stays the nominal model and is named in
 `placeholders()` with why, so a sim that is refit and validated is never mistaken for one that is not. The sim's builders are in
-ident/sim.py (`world_of`, `plant_of_applied`). The leg table and signs (`legmap`, `sign`) are the firmware's: not applied here.
+ident/sim.py (`world_of`). The leg table and signs (`legmap`, `sign`) are the firmware's: not applied here.
 Nothing here imports balance.camera at the top (it loads mujoco): the camera and lens models are imported where they are used.
 """
 
@@ -34,7 +34,7 @@ PLACEHOLDERS = {
     "back-drive friction, belt compliance, plate mass": (None, "0 / CAD [open] 8 #6: not extracted from the logs yet"),
     "lens distortion, acrylic index and thickness": (None, "a distortion-free pinhole + the rig's slabs [open] 8 #9"),
     "rim cameras: mounts (jig fit)": (None, "the CAD's [open] 8 #8, H1/H2: no rim cameras or jig on the machine"),
-    "tennis contact time, C_d; wall mu_w, e_x": (None, "literature (balance/ball.py, balance/wall.py) [open] bringup 5.2"),
+    "tennis contact time, C_d": (None, "literature (balance/ball.py) [open] bringup 5.2"),
     "camera ball-diameter noise": (None, "0.5 px / the 5/3 ratio: markers cannot measure the ball's apparent diameter"),
 }
 

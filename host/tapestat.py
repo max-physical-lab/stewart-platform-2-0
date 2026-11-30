@@ -173,14 +173,6 @@ def append_ledger(path: str, rows: list[dict]) -> list[dict]:
     return new
 
 
-def window_stat(w: dict) -> dict:
-    """A shadow window (host/shadow/metrics.py, radians) as a stat line in degrees: its delay, rms, max, bias (host/analysis/gap.py's
-    table reads it as the machine "shadow" rows)."""
-    deg = lambda x: None if x is None else np.degrees(x)  # (a shadow window is in rad)
-    return {"slow": w.get("delay_ms") is None, "peak": None, "delay_ms": w.get("delay_ms"), "delay_leg_ms": None,
-            "rms": deg(w.get("rms")), "max": deg(w.get("max")), "bias": deg(w.get("bias"))}
-
-
 def _cell(x: float | None, width: int, prec: int, sign: str = "") -> str:
     """One column: a number in `width` characters with `prec` decimals (`sign` "+" for a difference), `-` for a missing one."""
     return f"{'-':>{width}}" if x is None else f"{x:{sign}{width}.{prec}f}"

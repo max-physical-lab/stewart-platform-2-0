@@ -30,7 +30,6 @@ import numpy as np
 from . import extfish
 from .extfish import FISHEYES
 from .extvis import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
-from core.rot import rot
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
 LENSES = {"2.4mm/102°": 2.43, "2.8mm": 2.8, "3.6mm": 3.6, "6mm": 6.0, "8mm": 8.0}  # M12 focal lengths, mm
@@ -197,17 +196,6 @@ class ExtRig:
                     ok &= ~blocked_by_sphere(cam.pos, P, o.pos, CAM_R)
             out.append(ok)
         return np.array(out)
-
-    def perturbed(self, rng, pos_mm: float, ang_deg: float) -> "ExtRig":
-        """The same rig with each camera's position off by N(0, pos_mm) per axis and its aim by N(0, ang_deg):
-        a truth the host's calibration does not know."""
-        cams = []
-        for c in self.cams:
-            w = rng.normal(0, math.radians(ang_deg), 3)  # a small rotation vector
-            th = float(np.linalg.norm(w))
-            Q = rot(w / th, th) if th > 0 else np.eye(3)
-            cams.append(ExtCam(c.pos + rng.normal(0, pos_mm, 3), c.rot @ Q, c.spec))
-        return replace(self, cams=tuple(cams))
 
 
 def rim(spec: ExtSpec = EXT3, n: int = 3, az0: float = 30.0, radius: float = RIM, height: float = 10.0,

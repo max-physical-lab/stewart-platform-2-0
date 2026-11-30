@@ -26,16 +26,6 @@ from .linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .opening import Opening
 from .realmachine import RealMachine
 
-USB_MODEM_GLOB = "/dev/cu.usbmodem*"  # the G474's (or the bridge's) USB CDC port on macOS: the one place that names it (19 §13-D)
-
-
-def usb_modems() -> list[str]:
-    """The USB modem ports now, sorted (a bench tool picks its port from these; the host's real machine names its port itself)."""
-    import glob
-
-    return sorted(glob.glob(USB_MODEM_GLOB))
-
-
 EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
 EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
 # emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,

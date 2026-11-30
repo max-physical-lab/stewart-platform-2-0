@@ -15,7 +15,6 @@ import mujoco
 import numpy as np
 
 from . import hit, impact
-from . import wall as wall_
 from .ball import CONTACT_W, Ball, Drag, damping_ratio, park, unpark
 from .hit import PARTS
 
@@ -93,7 +92,7 @@ class BallWorld:
         self._ball_b = (np.array([self._drag.k, self._drag.km, b.mass, b.contact_w,
                                   damping_ratio(b.restitution), b.tau, b.tau_v, *box, rp + b.radius,
                                   self.plate_top * MM, rp - b.radius, b.restitution, b.mu, b.ex, b.k,
-                                  *m.body_ipos[plate], *np.zeros(impact.NB - 21)]),
+                                  *m.body_ipos[plate]]),
                         np.array([m.joint("ball").dofadr[0], m.joint("ball").qposadr[0], g, m.body("ball").id, plate,
                                   m.jnt_dofadr[m.body_jntadr[plate]], m.jnt_qposadr[m.body_jntadr[plate]]], np.int64))
         self._parts(False)  # it starts parked
@@ -102,12 +101,6 @@ class BallWorld:
         """The parts only the ball can hit in the world or out of it (balance/hit.py parts: the kernel
         keeps them in only where the ball can reach them; a parked ball's are out)."""
         hit.parts(self.hits, on, self.m.geom_contype, self.m.body_contype, *self._px)
-
-    def set_wall(self, wall, center_mm=None) -> None:
-        """A wall (balance/wall.py Wall; the plate's center at home, world mm) the ball bounces off, or none (None):
-        written into the ball's constants in place (the kernel holds the same array)."""
-        B = self._ball_b[0]
-        B[wall_.ON:wall_.EXW + 1] = 0.0 if wall is None else wall.slots(center_mm)
 
     def ball_consts(self) -> tuple[np.ndarray, np.ndarray]:
         return self._ball_b

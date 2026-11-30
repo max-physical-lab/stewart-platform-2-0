@@ -42,11 +42,6 @@ class EmuCam:
         if autostart:
             self.thread.start()
 
-    @classmethod
-    def of_host(cls, fd: int, cam, host, clock: Callable[[], float], truth: bool = False) -> EmuCam:
-        """For a host with a ClockSync at host.sync (host/clocksync.py): its theta, read at each row."""
-        return cls(fd, cam, lambda: host.sync.theta, clock, truth)
-
     # ---- the host's side (balance.sensor.Sensor's and VisionSensor's) ----
     def update(self) -> list[Frame]:
         """The frames in since the last call; once they are taken, a dead pipe raises (frames it sent are not lost)."""

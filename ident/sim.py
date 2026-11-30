@@ -213,6 +213,3 @@ def world_of(ap, ball: str = "golf", seed: int = 1) -> World:
     return World(ball=ball, servo=ap.servo, j0=ap.j0, camera=cam, cam=ap.cam_delta, seed=seed)
 
 
-def plant_of_applied(ap, ball: str | None = "golf") -> Plant:
-    """A Plant with the fitted drive (was Applied.plant)."""
-    return plant_of(world_of(ap, ball or "golf"))
