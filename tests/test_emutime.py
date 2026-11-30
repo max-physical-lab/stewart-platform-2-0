@@ -59,7 +59,7 @@ def test_the_emulators_world_stops_with_the_hosts_clock():
         s.clock.pause(False)
         s.clock.sleep(0.2)
         after = float(max(s.status().t))
-        assert 0.2 <= after - before < 0.45, (before, after)  # the drives' read times went on from where they stood
+        assert 0.15 < after - before < 0.45, (before, after)  # went on from where they stood (a running world: +0.5; a read lags a tick)
         assert s.status().state == "stopped" and s.runner.failed is None  # the link lived through it
     finally:
         s.close()

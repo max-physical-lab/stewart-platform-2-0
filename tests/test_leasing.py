@@ -7,6 +7,7 @@ import pytest
 from hwc.serve.lease import LEASE, Lease
 
 from host import leasing, policy, realcmd
+from host.linkio import Clock as LinkClock
 from host.verbs import policy_for
 
 
@@ -21,7 +22,8 @@ def _live(kind: str, paused: bool = False):
     out: list = []
     lease = Lease(policy_for(kind), clock=Clock())
     gate = SimpleNamespace(paused=paused, pause=lambda on: None)
-    return SimpleNamespace(_out=out.append, lease=lease, gate=gate, still=None, absent=False, spec=SimpleNamespace(kind=kind)), out
+    return SimpleNamespace(_out=out.append, lease=lease, gate=gate, still=None, absent=False, spec=SimpleNamespace(kind=kind),
+                           policy=policy_for(kind), session=SimpleNamespace(clock=LinkClock())), out
 
 
 def _admit(kind):
