@@ -33,8 +33,9 @@ BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/endpoints.jso
 OUT = paths.board_dir()
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
-MAX_FPS = 6.0  # frames detected per second while recording or watched (1 otherwise): a detection is 37 ms of an M4 core and
-# ~2× that on felix under load, where the host faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
+MAX_FPS = 15.0  # frames detected per second while recording or watched (1 otherwise): the CPU budget of 11-28 (6/s at 56 ms a frame,
+# ~0.34 of a felix core: the host faults if it is stalled > 250 ms; 10/s with OpenCV's threads held ~1 core) at vision/target.py's
+# one-window detector (19-23 ms a frame on felix loaded, 11-30)
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long

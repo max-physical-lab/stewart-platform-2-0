@@ -33,7 +33,7 @@ from host.visionstream import VisionStream
 from host.worker import Worker
 from ident.skiprule import LIMIT, TRUST_PX
 
-ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (~6 Hz: ~55 min); every row is also in the log
+ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log
 LOG = "visionlog.jsonl"
 IDLE = 0.2  # s: the thread's wait while nothing is asked
 

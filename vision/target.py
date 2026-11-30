@@ -78,6 +78,11 @@ def placed(base: np.ndarray, place) -> np.ndarray:
 def detector(target: Target) -> cv2.aruco.CharucoDetector:
     params = cv2.aruco.DetectorParameters()
     params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+    # one threshold window, at the markers' scale, a low constant: felix's camera at dusk (mean gray 27, 11-30) gave OpenCV's default
+    # (windows 3, 13, 23; constant 7) 4.7 corners of 88 and this 60.4; in daylight 74.5 against 74.6, 56 against 19 ms a frame (felix
+    # loaded); its corners within 0.024 px of the default's on average (max 0.14), frame-to-frame jitter 0.50 px against 0.48
+    params.adaptiveThreshWinSizeMin = params.adaptiveThreshWinSizeMax = 33
+    params.adaptiveThreshConstant = 2
     cp = cv2.aruco.CharucoParameters()
     cp.minMarkers = 2  # a corner is kept only between two seen markers: a hand or a leg over the board costs only its corners
     return cv2.aruco.CharucoDetector(target.board(), cp, params)

@@ -33,8 +33,8 @@ HOME_TOL = 0.5  # deg of θ: at pose 0 (θ 16), and the sag below it (the same a
 LEAVE = 2.0  # deg of θ: a crank this far from its last check's θ re-arms the check
 HELD = ("on", "stopped")
 POLL = 0.2  # s: the thread's period while it waits for the rig to land
-FRAMES = 8  # frames per still (ident/stills.py keeps a run of at least this many: at camd's detection rate, a still lasts ~1.3 s)
-ACQUIRE_S = 4.0  # s: the frames must come by then (camd detects at ≥ 6 Hz while asked): else no still
+FRAMES = 8  # frames per still (ident/stills.py keeps a run of at least this many: at camd's detection rate, 15 Hz, a still lasts ~0.55 s)
+ACQUIRE_S = 4.0  # s: the frames must come by then (camd detects at its MAX_FPS while asked, 15 Hz): else no still
 POLL_WAIT = 0.05  # s: one /detections call waits this long for a new detection; the crank is sampled between calls
 LOG = "skiplog.jsonl"
 
