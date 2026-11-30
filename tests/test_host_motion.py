@@ -14,7 +14,9 @@ from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import ACC, SimMachine, machine_clocks
 from host.motion import Motion
-from host.plan import RPM_MAX, TORQUE_SHARE, budget, min_jerk, plan_move
+from host.minjerk import min_jerk
+from tests.built import SAG_TOL, held
+from host.plan import RPM_MAX, TORQUE_SHARE, budget, plan_move
 from host.streambudget import StreamBudget, catch_up
 from host.runner import Runner
 from host.setpoint import StreamFilter
@@ -142,7 +144,7 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json,
     run.advance(p.T + 0.25)
     assert plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move (the move binds at the crank acceleration cap,
     # X68, since 11-30: below the torque share; before the cap, 0.70 on this clock draw)
-    assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
+    assert np.abs(plant.pose()[:3] - held(TO)[:3]).max() < SAG_TOL  # settled (less gravity's sag: tests/built.py held)
 
 
 def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:

@@ -42,7 +42,6 @@ def test_the_ladder_is_one_module():
     assert _defs("def", {"begin", "step"}) and all(p.startswith("host/recover.py") for p in _defs("def", {"_qok"}))
 
 
-@pytest.mark.xfail(strict=True, reason="open: host/minjerk.py and host/plan.py both define min_jerk (X69: the stamp-day move of plan.py)")
 def test_min_jerk_is_defined_once():
     assert len(_defs("def", {"min_jerk"})) == 1
 
