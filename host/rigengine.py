@@ -57,7 +57,7 @@ class Engine:
         self.ramp: dict | None = None  # a min-jerk move or trim: {c0, dq, T, t0, legs, th, trim}
         self.enabling: float | None = None  # link s the Enable was asked at
         self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/recover.py)
-        self.last_stat, self.rebased = 0.0, 0  # rebased: a count of the times the command let go (a stop, a release: realrun's guard)
+        self.last_stat, self.rebased, self.held = 0.0, 0, None  # rebased: the times the command let go (realrun's guard); held: below
         self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
         self.task = "idle"
         self.run: ScriptRun | None = None
@@ -136,7 +136,7 @@ class Engine:
     # ---- power (the machine's own actions: a crank-level rig has no platform guard) ----
     def begin_enable(self) -> None:
         self.m.power("enable")
-        self.enabling, self.task = self.clock.now(), "enabling"
+        self.enabling, self.task, self.held = self.clock.now(), "enabling", None
 
     def do_release(self) -> None:
         """Release the legs (limp). The G474 refuses a release over unknown legs; that refusal is raised to the verb's page."""
@@ -172,7 +172,7 @@ class Engine:
             self.m.power("stop")
         except Exception as e:
             self.log("stop refused:", e)
-        self.c, self.ramp, self.enabling, self.rebased = None, None, None, self.rebased + 1
+        self.held, self.c, self.ramp, self.enabling, self.rebased = self.c, None, None, None, self.rebased + 1
         self.task = "stopped: " + why
 
     # ---- moves (verb legs.move, calrun.trim) ----
@@ -221,14 +221,14 @@ class Engine:
     def _tick_on(self, t: float, st, r) -> np.ndarray | None:
         """One tick while on: the angles (rad) to send; None if it folded a zero (no status then)."""
         clock = self.clock
+        if self.c is None and self.held is not None:  # a stop pending, the drives on still: its command again, never the reads (one a turn off is a jump)
+            return np.radians(self.held)
         if self.c is None:
             self.c = r.copy()
             self.log("on: holding at theta", fmt(self.theta(r)))
             if self.enabling is not None:
                 self.enabling, self.task = None, "holding"
-        c = self.c
-        run = self.run
-        th_cmd = None
+        c, run, th_cmd = self.c, self.run, None
         if run and run.phase == "arming":
             self._begin_run()
         if run and run.active:
@@ -251,7 +251,7 @@ class Engine:
         ramp_legs = self.ramp["legs"] if self.ramp else ()
         phase = run.phase if run else None
         gate = run.start.gate if run else None
-        q = np.radians(r)  # a stop: the legs hold where they read
+        q = np.radians(c)  # a stop: the last command again (no step; the drives are told stop), whatever the legs read
         for i in range(6):
             lim = err_limit(ramp_legs, i, phase, gate)
             if lim is not None and err[i] > lim:
@@ -270,7 +270,7 @@ class Engine:
         if self.c is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
             if self.task != "releasing":
                 self.do_stop(f"state {st.state}: {st.fault}")
-        self.c = None
+        self.c = self.held = None  # (the drives not on: a pending stop's hold is over)
         if self.enabling is not None and (st.state == "fault" or t - self.enabling > ENABLE_TIMEOUT):
             self.note = f"enable failed: {st.state} {st.fault}"
             self.enabling, self.task = None, "idle"
