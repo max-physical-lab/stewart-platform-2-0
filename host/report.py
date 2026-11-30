@@ -101,6 +101,7 @@ from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from space.platform import Platform
 
+from .emuworld import KEEP_UP
 from .readout import ball_block
 from . import clock, disturb, hostframe, leasing, modegate, modereg, robotjson
 from .shadow import plantver
@@ -188,4 +189,4 @@ def frame(live) -> dict:
         power_can=can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), machine=None, shadow=None, host=out,
         sim={"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
              "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
-             "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k})
+             "rtMax": live.rt_max, "behind": live.rt < KEEP_UP * live.k})

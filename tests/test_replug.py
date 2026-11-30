@@ -11,6 +11,7 @@ from typing import Any, cast
 from host import machsel, realframe
 from host import relink as relink_mod
 from host.reallive import RealLive
+from host.realsession import Session
 
 
 class FakeMachine:
@@ -35,7 +36,7 @@ def link(live) -> str:
 def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_held(monkeypatch):
     closed: list = []
     live = connected_live(FakeMachine(), closed)
-    unplug = relink_mod.Unplug(live, 1.0, None)
+    unplug = relink_mod.Unplug(live)
     held: list = []
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: held.append(why))
     assert link(live) == "connected"
@@ -62,7 +63,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
     fresh = SimpleNamespace(machine=FakeMachine(), close=lambda stop=True: None)
-    monkeypatch.setattr(relink_mod.Session, "open", classmethod(lambda cls, spec, scale=1.0, log_path=None: fresh))
+    monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label: None)
     relinks[0]._run()
     assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"

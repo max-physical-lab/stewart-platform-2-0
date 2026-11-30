@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from . import calgeom, machsel, paths, powerrules, powerview, rezero
+from .opening import Opening
 from .absent import AbsentMachine
 from .applied import Applied
 from .calib import IDENTITY
@@ -123,6 +124,13 @@ class Session:
             s.keeper.check()
             s.keeper.start()
         return s
+
+    @classmethod
+    def opened(cls, spec: machsel.MachineSpec, o: Opening) -> Session:
+        """Session.open for `spec` as the hub's opening says (host/opening.py; MachineRefused / LinkError: why not)."""
+        emu = spec.kind == "emu"
+        return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera,
+                        emu={"ball": o.ball, "booted": o.booted} if emu else None)
 
     # ---- operator ----
     def status(self):

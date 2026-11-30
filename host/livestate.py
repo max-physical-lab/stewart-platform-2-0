@@ -37,17 +37,13 @@ class Built:
     camera = "sim"  # where frames come from: "sim" the simulated Sensor, else usb:<index> | video:<file> (vision/cli.py)
 
     @classmethod
-    def pick_camera(cls, argv: list[str]) -> None:
-        """`--camera <spec>` taken out of argv and kept; checked now (a typo stops the server here, not at the first frame)."""
-        if "--camera" in argv:
+    def use_camera(cls, spec: str) -> None:
+        """The server's `--camera` (host/machsel.py server_cli), kept; checked now (a typo stops the server here, not at the first frame)."""
+        if spec != "sim":
             from vision import cli
 
-            i = argv.index("--camera")
-            if i + 1 >= len(argv):
-                raise SystemExit("--camera needs a value: sim | usb:<i> | video:<f> | camd[:<sock>]")
-            cls.camera = argv[i + 1]
-            cli.parse(cls.camera)
-            del argv[i:i + 2]
+            cli.parse(spec)
+        cls.camera = spec
 
     ball: str
     keep: Path | None  # where it is kept across a server restart (host/snapshot.py; the server's), or not

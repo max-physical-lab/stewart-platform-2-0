@@ -80,10 +80,11 @@ class CamWire:
         return len(out)
 
     def ball(self, act: str, msg: dict) -> dict | None:
-        """The world's hand: host/world.py ball on the inner plant, this wire its runner (a push's end)."""
+        """The world's hand: host/world.py ball on the inner plant, this wire its runner (a push's end); `preview`: a throw's
+        release and predicted flight, nothing thrown (world.preview)."""
         from host import world
 
-        return world.ball(self.plant, self, self.rng, act, msg)
+        return world.preview(self.plant, msg) if act == "preview" else world.ball(self.plant, self, self.rng, act, msg)
 
 
 def parse_ball(line: str) -> tuple[str, dict]:

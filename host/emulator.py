@@ -30,6 +30,7 @@ import queue
 import signal
 import sys
 import threading
+import time
 import tty
 
 
@@ -53,6 +54,17 @@ class Emulator:
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
         self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
+        self.window = [rig.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
+        if world is not None:
+            world.pace = self.pace
+
+    def pace(self) -> dict:
+        """How fast it ran since the last call (the world report's, once a frame): rt, plant s per wall s; rtMax, plant s per wall s of the
+        serving loop's own work (its waits for the clock left out: what it would run at flat out, the timescale's ceiling here)."""
+        t, wall = self.rig.world.p.t, time.perf_counter()
+        sim, dt, waited = t - self.window[0], wall - self.window[1], self.window[2]
+        self.window = [t, wall, 0.0]
+        return {"rt": sim / dt if dt > 0 else 0.0, "rtMax": sim / (dt - waited) if dt - waited > 0 else None}
 
     def command(self, line: str) -> None:
         """`fault <leg> <kind> [off]` or `reboot <cause>`, applied by the serving thread."""
@@ -123,7 +135,10 @@ class Emulator:
                 except LinkClosed:
                     self.stats["dropped_up"] += len(self.pending)
                     self.pending.clear()
+            t0 = time.perf_counter()
             data = tp.read(0.0 if behind > 0 else min(self.clock.wall(-behind), 0.005))  # behind: no waiting; ahead: until the clock catches up
+            if behind <= 0:
+                self.window[2] += time.perf_counter() - t0  # (waiting for the clock: not the loop's work)
             if data and not self.deaf:
                 self.rig.ghost = None  # a real host speaks: the stand-in stops
                 self.rig.app.rx(w.p.t, data)

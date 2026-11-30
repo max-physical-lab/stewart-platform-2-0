@@ -13,6 +13,7 @@ import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
 from host import machsel, reallive
+from host.opening import Opening
 from host.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
@@ -89,7 +90,7 @@ async def until(pred, timeout=10.0):
 async def emu_server(booted: bool = False, camera: str | None = None):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
     on at home (host/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home."""
-    app = make_app(prewarm=True, machine=machsel.parse("emu"), scale=SCALE)
+    app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
     real = Session.open.__func__
     if booted or camera:
         extra: dict = {"emu": {"booted": True, "seed": 3}} if booted else {}

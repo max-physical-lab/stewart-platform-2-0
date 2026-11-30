@@ -72,14 +72,14 @@ _ROWS: tuple[Verb, ...] = (
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes", owner="existing"),
     # ---- the simulated world (12 §3.4) ----
     # (on the emulated machine too: pause and timescale act on its shared link clock (host/emutime.py); the hand's ball actions and the
-    # disturbances go to the emulator's world (host/emuworld.py))
+    # disturbances and a throw's preview go to the emulator's world (host/emuworld.py); reset and kind open a new emulator (host/emureset.py))
     _sim("pause", kinds=SIMULATED, pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
     _sim("timescale", kinds=SIMULATED, paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
-    _sim("preview", lease="free", paused_ok=True, widget="pitcher.preview"),
+    _sim("preview", kinds=SIMULATED, lease="free", paused_ok=True, widget="pitcher.preview"),
     _sim("undisturb", kinds=SIMULATED, lease="free", paused_ok=True, widget="disturb.off"),
     *(_sim(a, kinds=SIMULATED, widget=f"pitcher.{a}") for a in BALL_ACTIONS),
-    _sim("reset", cli="sim reset"),  # no widget: the page has no Reset (a new ball, sim.kind, rebuilds)
-    _sim("kind", args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),
+    _sim("reset", kinds=SIMULATED, cli="sim reset"),  # no widget: the page has no Reset (a new ball, sim.kind, rebuilds)
+    _sim("kind", kinds=SIMULATED, args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),
     _sim("disturb", kinds=SIMULATED, widget="disturb.add"),
     _sim("stream", kinds=SIMULATED, widget="disturb.stream"),
     # ---- the crank-level rig (12 §3.6, P1.7): the legs' verbs, and the calibration verbs that act on the running machine ----

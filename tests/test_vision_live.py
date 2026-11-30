@@ -6,6 +6,7 @@ from itertools import pairwise
 import pytest
 
 from balance.sensor import Frame, Sensor
+from host import machsel
 from host.live import Live
 from tests.session import drive
 from tests.test_vision_sensor import cam, clip  # noqa: F401  (fixtures)
@@ -52,13 +53,12 @@ def test_a_recorded_video_reaches_the_hosts_modes_as_frames(rig_json, clip):  # 
         live.stop()
 
 
-def test_the_servers_camera_option_is_taken_out_of_argv_and_checked(monkeypatch):
+def test_the_servers_camera_option_is_kept_and_checked(monkeypatch):
     monkeypatch.setattr(Live, "camera", "sim")
-    argv = ["server", "--camera", "usb:1", "8800"]
-    Live.pick_camera(argv)
-    assert Live.camera == "usb:1" and argv == ["server", "8800"]
+    Live.use_camera(machsel.server_cli(["--camera", "usb:1", "8800"])[3].camera)
+    assert Live.camera == "usb:1"
     with pytest.raises(ValueError, match="sim \\| usb"):
-        Live.pick_camera(["server", "--camera", "webcam"])
+        Live.use_camera("webcam")
 
 
 def test_camd_is_a_socket_and_a_bare_camera_option_needs_a_value(monkeypatch):
@@ -68,11 +68,10 @@ def test_camd_is_a_socket_and_a_bare_camera_option_needs_a_value(monkeypatch):
     with pytest.raises(ValueError, match="camd"):
         cli.parse("camx")
     monkeypatch.setattr(Live, "camera", "sim")
-    with pytest.raises(SystemExit, match="needs a value"):
-        Live.pick_camera(["server", "--camera"])
-    argv = ["server", "--camera", "camd:/tmp/x.sock", "8800"]
-    Live.pick_camera(argv)
-    assert Live.camera == "camd:/tmp/x.sock" and argv == ["server", "8800"]
+    with pytest.raises(SystemExit):
+        machsel.server_cli(["--camera"])
+    Live.use_camera("camd:/tmp/x.sock")
+    assert Live.camera == "camd:/tmp/x.sock"
 
 
 def test_a_session_on_a_real_camera_is_not_kept_across_restarts(rig_json, clip, tmp_path):  # noqa: F811

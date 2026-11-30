@@ -18,8 +18,9 @@ BACKOFF = (1.0, 5.0)  # s: the first wait, and the longest
 class Relink:
     """A companion of RealLive (start/stop; stopped before the drives are told stop, as the others)."""
 
-    def __init__(self, live, spec: machsel.MachineSpec, scale: float, log_path):
-        self.live, self.spec, self.scale, self.log_path = live, spec, scale, log_path
+    def __init__(self, live, spec: machsel.MachineSpec, first: float | None = None):
+        """Opens as the hub's first session was opened (live.opening, read at each try); `first`: s before the first try (BACKOFF's)."""
+        self.live, self.spec, self.first = live, spec, first
         self.tries = 0
         self._halt = threading.Event()
         self._thread = threading.Thread(target=self._run, name="real-relink", daemon=True)
@@ -33,15 +34,15 @@ class Relink:
             self._thread.join(2.0)
 
     def _run(self) -> None:
-        wait = BACKOFF[0]
+        wait = BACKOFF[0] if self.first is None else self.first
         while not self._halt.wait(wait):
             self.tries += 1
             try:
                 spec = machsel.resolve(self.spec)
-                session = Session.open(spec, self.scale if spec.kind == "emu" else 1.0, log_path=self.log_path)
+                session = Session.opened(spec, self.live.opening)
             except (machsel.MachineRefused, LinkError) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
                 self.live.session.machine.update(str(e))
-                wait = min(wait * 2, BACKOFF[1])
+                wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
                 continue
             if spec.device is not None:
                 owner.claim(spec.device, f"host.server {spec}")
@@ -58,8 +59,8 @@ class Unplug:
     no-reply fault, R38). The host commands nothing while the device is absent, and when it returns it adopts the session in hold: nothing
     resumes by itself (RealLive.demote, RealLive.adopt)."""
 
-    def __init__(self, live, scale: float, log_path, period: float = 0.5):
-        self.live, self.scale, self.log_path, self.period = live, scale, log_path, period
+    def __init__(self, live, period: float = 0.5):
+        self.live, self.period = live, period
         self._halt = threading.Event()
         self._thread = threading.Thread(target=self._run, name="real-unplug", daemon=True)
 
@@ -79,7 +80,7 @@ class Unplug:
         try:
             machsel.resolve(machsel.MachineSpec(live.spec.kind, None, live.spec.serial))
         except machsel.NoDevice as e:
-            live.demote(str(e), self.scale, self.log_path)
+            live.demote(str(e))
             return True
         return False  # (the port is there: the link's own reconnect goes on)
 

@@ -23,6 +23,7 @@ from . import calib as calibration
 from . import calgeom
 from .calib import Calib, CalibrationError
 from .linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from .opening import Opening
 from .realmachine import RealMachine
 
 USB_MODEM_GLOB = "/dev/cu.usbmodem*"  # the G474's (or the bridge's) USB CDC port on macOS: the one place that names it (19 §13-D)
@@ -111,24 +112,32 @@ def add_argument(ap) -> None:
 def add_real_arguments(ap) -> None:
     ap.add_argument("--scale", type=float, default=1.0, help="link seconds per wall second (emu only; real is 1)")
     ap.add_argument("--log", default=None, help="event log (JSON lines; the raw wire bytes go beside it as <log>.raw.<n>)")
+    ap.add_argument("--ball", default="golf", help="the emulator's ball, and Balance's (emu only: a real one is what lies on the plate)")
+    ap.add_argument("--booted", action="store_true", help="the emulator on at pose 0, not cold on its stops (emu only)")
 
 
-def server_cli(argv) -> tuple[int, str, MachineSpec, float, str | None]:
-    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] -> (port, addr, spec, scale, log);
-    SystemExit with usage on a bad one. --scale and --log are for the real/emu bring-up session only."""
+def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
+    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--camera C] ->
+    (port, addr, spec, how its session is opened: host/opening.py); SystemExit with usage on a bad one. --scale, --log, --ball and --booted
+    are for the real/emu session only. --camera: the simulated machine's (sim | usb:<i> | video:<f> | camd[:<sock>]: vision/cli.py,
+    default sim) or the machine's (host/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
     ap.add_argument("port", nargs="?", type=int, default=8710)
     ap.add_argument("addr", nargs="?", default="127.0.0.1", help="felix's deploy binds its Tailscale IP")
     add_argument(ap)
     add_real_arguments(ap)
+    ap.add_argument("--camera", default=None, help="where the ball is seen from (see above)")
     args = ap.parse_args(argv)
     try:
         spec = parse(args.machine)
     except ValueError as e:
         ap.error(str(e))
-    if spec.kind == "sim" and (args.log or args.scale != 1.0):
-        ap.error("--log and --scale are for --machine real:<device> or emu")
-    return args.port, args.addr, spec, args.scale, args.log
+    if spec.kind == "sim" and (args.log or args.scale != 1.0 or args.ball != "golf" or args.booted):
+        ap.error("--log, --scale, --ball and --booted are for --machine real:<device> or emu")
+    if spec.kind == "real" and (args.ball != "golf" or args.booted):
+        ap.error("--ball and --booted are the emulator's (--machine emu)")
+    camera = args.camera or ("sim" if spec.kind == "sim" else "none")
+    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, camera)
 
 
 def server_args(argv) -> tuple[int, str, MachineSpec]:

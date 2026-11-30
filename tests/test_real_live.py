@@ -12,6 +12,7 @@ from hwc import wire
 from hwc.serve.lease import Lease
 
 from host import leasing, machsel, modegate, modereg, reallive, realscripts, robotjson
+from host.opening import Opening
 from host.policy import REAL_POLICY
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -20,7 +21,7 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the
 @pytest.fixture(scope="module")
 def session():
     out, lease = [], Lease(REAL_POLICY)
-    live = reallive.build(machsel.parse("emu"), SCALE, None, out.append, lease)
+    live = reallive.build(machsel.parse("emu"), Opening(SCALE), out.append, lease)
     live.start()
     live.gate.watch(True)
     yield live, out, lease
@@ -101,7 +102,8 @@ def test_a_real_frame_says_what_the_simulated_one_says(rig_json, session):
     live, out, _ = session
     rf, rh = _wait(out, lambda m: m.get("type") == "frame" and "sim" in m), live.hello()  # (once the emulator has reported its world)
     assert set(rf) == set(sf)  # driver, lease, power_can on both (P1.3, P1.5); an emulator's world as the SIM's `sim` (host/emuworld.py)
-    assert set(sf["sim"]) - set(rf["sim"]) == {"rtMax", "behind"} and set(rf["sim"]) <= set(sf["sim"])  # (the SIM's own pace: not the emulator's yet)
+    assert set(sf["sim"]) == set(rf["sim"])  # (the emulator's pace as the SIM's: host/emulator.py Emulator.pace)
+    assert rf["sim"]["rtMax"] > 0 and rf["rt"] > 0 and isinstance(rf["sim"]["behind"], bool), (rf["rt"], rf["sim"])
     assert set(sf["host"]) <= set(rf["host"]) and set(rf["host"]) - set(sf["host"]) == {"link", "tick", "failed", "late_frames"}  # idle sim: the real frame says all of it
     assert set(rh) ^ set(sh) == {"sim"} and hostframe.MODE_KEYS <= set(sf["host"])
     assert set(rh["balance"]) == set(sh["balance"]) and rh["ratio"] == sh["ratio"] and rh["home"] == sh["home"]

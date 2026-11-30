@@ -6,7 +6,7 @@ settle band while it runs) are answered by one EMU_DISTURB line (the event's id,
 plant's clock (Disturber.tick, each SAMPLE s while one is open) against the pose the drives are told: forward kinematics of the
 firmware's target crank angles (the host's frame: the firmware applies the calibration), the firmware's fault beside it. Every
 FRAME s of plant time an EMU_WORLD line carries what only a simulation knows: the ball, the drives' peak load since the last, the
-disturbances' frame (the host keeps the latest: EmuProcess.world)."""
+disturbances' frame, how fast the emulator ran (rt, rtMax: host/emulator.py Emulator.pace) (the host keeps the latest: EmuProcess.world)."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ class WorldWire:
         self.d = Disturber(plant)
         self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
         self.told, self.next_frame = ZERO.copy(), plant.t
+        self.pace = lambda: {}  # the emulator's (host/emulator.py Emulator.pace: rt, rtMax), set when it serves
 
     def setpoint(self) -> np.ndarray | None:
         """The pose the drives are told now (None: a leg has no target yet)."""
@@ -78,6 +79,6 @@ class WorldWire:
         if (sp := self.setpoint()) is not None:  # the next event's baseline window (host/disturb.py observe)
             d.note(p.t, Readout(p).read()[0] - sp)
         d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0
-        report = {"t": p.t, "ball": ball_block(p), "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": d.frame()}
+        report = {"t": p.t, "ball": ball_block(p), "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": d.frame(), **self.pace()}
         print("EMU_WORLD " + json.dumps(report), flush=True)
 

@@ -11,7 +11,7 @@ REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are ho
 
 from __future__ import annotations
 
-from . import calhandlers, emutime, emuworld, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, rangeverb, scriptverb, streamverb, verbs
+from . import calhandlers, emureset, emutime, emuworld, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, rangeverb, scriptverb, streamverb, verbs
 from host import rigverbs
 from .policy import admit_common
 from .verbtable import BALL_ACTIONS, DISTURB_ACTIONS
@@ -142,6 +142,9 @@ REAL_HANDLERS = {
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw_log,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
+    "sim.preview": emuworld.preview,
+    "sim.reset": emureset.reopen,  # a new emulator: power-cycled, or a new ball (host/emureset.py)
+    "sim.kind": emureset.reopen,  # a throw's predicted flight, to the asking page (nothing thrown)
     **{f"sim.{a}": emuworld.ball for a in BALL_ACTIONS},  # the hand's, on the emulator's world (host/emuworld.py)
     **{f"sim.{a}": emuworld.disturb for a in DISTURB_ACTIONS},  # the world's disturbances, on the emulator's plant
     "shadow": lambda live, page, msg: shadow(live, msg),

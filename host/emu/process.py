@@ -60,7 +60,8 @@ class EmuProcess:
         self.proc.stdin.flush()
 
     def ball(self, act: str, **msg) -> dict | None:
-        """The world's hand (host/verbtable.py BALL_ACTIONS; msg as the page's): what a drop or throw let go (pitch.describe), else None;
+        """The world's hand (host/verbtable.py BALL_ACTIONS, or `preview`; msg as the page's): what a drop or throw let go or a preview
+        predicts (pitch.describe), else None;
         ValueError: refused (no ball to flick, a throw that is not physical, no camera). RuntimeError: the emulator did not answer."""
         return self.ask(f"ball {act} {json.dumps(msg)}" if msg else f"ball {act}")["info"]
 

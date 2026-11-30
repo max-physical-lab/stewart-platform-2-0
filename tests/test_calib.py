@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from host import calib, calstore, machsel
+from host.opening import Opening
 from host.realtwin import rig_of
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
@@ -131,10 +132,14 @@ def test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string():
 
 
 def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
-    assert machsel.server_cli(["--machine", "emu", "--scale", "0.5", "--log", "x.jsonl"]) == (8710, "127.0.0.1", machsel.MachineSpec("emu"), 0.5, "x.jsonl")
+    assert machsel.server_cli(["--machine", "emu", "--scale", "0.5", "--log", "x.jsonl", "--ball", "tennis", "--booted", "--camera", "emu"]) == (
+        8710, "127.0.0.1", machsel.MachineSpec("emu"), Opening(0.5, "x.jsonl", "tennis", True, "emu"))
+    assert machsel.server_cli([])[3] == Opening(camera="sim") and machsel.server_cli(["--machine", "emu"])[3] == Opening()
     with pytest.raises(SystemExit):
         machsel.server_cli(["--log", "x.jsonl"])  # (the simulated machine has no link to log)
-    assert "--log and --scale" in capsys.readouterr().err
+    assert "--log, --scale" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        machsel.server_cli(["--machine", "real:/dev/x", "--ball", "tennis"])  # (a real ball is what lies on the plate)
 
 
 def test_turn_single_source():

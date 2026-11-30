@@ -1,6 +1,6 @@
 """The hand's ball actions on the emulated machine (host/emuworld.py, host/emu/camwire.py): world.ball on the emulator's plant, the
 wire its runner (a push ends on its schedule), each command answered (what it let go, or why not). End to end: the emulator with
-its camera (lane n = 2) refuses a flick with no ball, sets one down, and a flick moves it as the SIM's does (FLICK sideways)."""
+its camera (lane n = 2) refuses a flick with no ball, previews a drop without letting it go, sets one down, and a flick moves it as the SIM's does (FLICK sideways)."""
 
 import itertools
 import math
@@ -54,6 +54,15 @@ def test_a_drop_is_told_to_every_page_as_the_sims_and_a_refusal_is_the_handlers(
         emuworld.ball(live, 3, {"type": "sim", "action": "place"})
 
 
+def test_a_preview_is_told_to_the_asking_page_only_and_throws_nothing():
+    out, asked = [], []
+    emu = SimpleNamespace(ball=lambda act, **m: asked.append((act, m)) or {"landing": None})
+    live = SimpleNamespace(session=SimpleNamespace(emulator=emu), _out=out.append, throws=0, throw=None)
+    emuworld.preview(live, 4, {"type": "sim", "action": "preview", "v": [0, 0, 1]})
+    assert asked == [("preview", {"v": [0, 0, 1]})] and out == [{"type": "preview", "to": 4, "throw": {"landing": None}}]
+    assert live.throws == 0 and live.throw is None
+
+
 def test_the_emulators_hand_refuses_sets_down_and_flicks():
     r, w = os.pipe()
     emu = launch(booted=True, seed=3, timescale=SCALE, camera_fd=w, camera_truth=True)
@@ -70,6 +79,10 @@ def test_the_emulators_hand_refuses_sets_down_and_flicks():
 
     threading.Thread(target=drain, daemon=True).start()
     try:
+        with pytest.raises(ValueError, match="no ball on the plate"):
+            emu.ball("flick")
+        pv = emu.ball("preview", xy=[0, 0], height=50, v=[0, 0])  # (a preview throws nothing: the flick below still has no ball)
+        assert pv is not None and pv["landing"]["onPlate"], pv
         with pytest.raises(ValueError, match="no ball on the plate"):
             emu.ball("flick")
         assert isinstance(emu.ball("drop", xy=[0, 0], height=0, v=[0, 0]), dict)  # (set down: what it let go)

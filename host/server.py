@@ -46,6 +46,7 @@ from balance.plant import ASSETS
 
 from . import camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, verbs, warming
 from .live import Live
+from .opening import Opening
 from .policy import POLICY
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,7 +71,7 @@ def _with_lease(live: Live, lease) -> Live:
     return live
 
 
-def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None) -> Config:
+def real_config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
     """The same hooks for the real (or emulated) machine (host/reallive.py): nothing is kept (the machine is the state), a page is
     read-only until it claims the lease (its kind's policy: verbs.policy_for), and a host that died is not rebuilt by the next page: the server restarts.
     No agent gate: an agent drives the real machine under the lease like a page (user 11-30: the user is told aloud, not asked by a button)."""
@@ -79,7 +80,7 @@ def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None =
     def build(emit):
         if last and last[0].fatal:
             raise RuntimeError("the host died: restart the server (its drives were told stop)")
-        last[:] = [reallive.build(spec, scale, log, emit, cfg.lease)]
+        last[:] = [reallive.build(spec, opening or Opening(), emit, cfg.lease)]
         return last[0]
 
     # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB) is past hwc's 64 KiB default
@@ -148,15 +149,14 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
 
 
 def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
-             allow: str | None = None, machine: machsel.MachineSpec | None = None, scale: float = 1.0,
-             log: str | None = None) -> web.Application:
+             allow: str | None = None, machine: machsel.MachineSpec | None = None, opening: Opening | None = None) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     keep: where the session is kept across restarts (the server's: host/snapshot.py PATH; tests: none);
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
-    machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, `scale` and `log` its link's."""
+    machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, opened as `opening` says (host/opening.py)."""
     real = machine is not None and machine.kind != "sim"
-    app = hwc_app(real_config(machine, scale, log) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
+    app = hwc_app(real_config(machine, opening) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
     if real:
         app.on_startup.append(_hangup)
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
@@ -171,9 +171,10 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 
 def main() -> None:
-    Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
     check = "--check" in sys.argv  # would this checkout serve? (host/preflight.py; the deploy's step 5) — then exit
-    port, host, spec, scale, log = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
+    port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
+    if spec.kind == "sim":
+        Live.use_camera(opening.camera)  # sim (default) | usb:<index> | video:<file> | camd (vision/cli.py)
     if check:
         from . import preflight
         result = preflight.check(spec)
@@ -185,7 +186,7 @@ def main() -> None:
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
     run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=None if real else snapshot.PATH, machine=spec,
-                     scale=scale, log=log), host=host, port=port, print=None)
+                     opening=opening), host=host, port=port, print=None)
 
 
 if __name__ == "__main__":

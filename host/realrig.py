@@ -6,6 +6,7 @@ from __future__ import annotations
 from hwc.serve.gate import Gate
 
 from . import machsel, owner, paths, verbs
+from .opening import Opening
 from .realsession import Session, rig_of
 from .shadow.attach import attach as shadow_attach
 
@@ -43,7 +44,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     live.companions.append(live.skip)
 
 
-def absent(spec: machsel.MachineSpec, scale: float, log_path, emit, lease, why: str):
+def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
     """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
     from balance.params import drive
@@ -53,12 +54,12 @@ def absent(spec: machsel.MachineSpec, scale: float, log_path, emit, lease, why: 
     from .relink import Relink
 
     rig = rig_of()
-    live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
-    live.companions.append(Relink(live, spec, scale, log_path))
+    live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
+    live.companions.append(Relink(live, spec))
     return live
 
 
-def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
+def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
@@ -71,17 +72,17 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (13 §A7, host/relink.py)
-        return absent(spec, scale, log_path, emit, lease, str(e))
-    s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
+        return absent(spec, opening, emit, lease, str(e))
+    s = Session.opened(spec, opening)
     try:
         if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (host/owner.py; the lock is the port's)
             owner.claim(spec.device, f"host.server {spec}")
         rig = rig_of()
-        live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
+        live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/relink.py)
             from .relink import Unplug
-            live.companions.append(Unplug(live, scale if spec.kind == "emu" else 1.0, log_path))
+            live.companions.append(Unplug(live))
         shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only, until P2.8)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
     except BaseException:

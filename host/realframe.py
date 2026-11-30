@@ -82,14 +82,14 @@ def frame(live) -> dict:
         live.joints = d.target([0, 0, 0, 0, 0, 0]) or []
     j = live.joints or []
     return hostframe.envelope(
-        t=round(t, 4), w=time.perf_counter(), q=[x for leg in j for x in leg], pose=drawn, mode=mode, **time_, rt=time_["k"],
+        t=round(t, 4), w=time.perf_counter(), q=[x for leg in j for x in leg], pose=drawn, mode=mode, **time_, rt=emuworld.rt(live, time_["k"]),
         driver=leasing.driver(live), lease=leasing.lease_frame(live), power_can=can,
         machine=machine(live.spec, lost, absent=live.absent), shadow=_shadow_block(live),
         host={"t": t, "mode": mode, **blk, "target": blk["setpoint"], "targetJoints": tj,
               **hostframe.no_mode(script=script, move=move, **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
               "late_frames": live.late_frames},
         **({"legs": live.crank.snap} if live.crank is not None else {}),
-        **({"sim": sim} if (sim := emuworld.sim_block(live)) is not None else {}),
+        **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
         **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}))
 
 

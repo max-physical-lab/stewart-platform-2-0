@@ -32,6 +32,7 @@ from .absent import AbsentMachine
 from .linkio import LinkError
 from .realdrive import Drive
 from .realrig import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
+from .opening import Opening
 from .realsession import Session
 from .realstops import Stops
 
@@ -45,8 +46,9 @@ FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py mai
 
 class RealLive(Stops, Drive):
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
-                 scripts: dict | None = None):
+                 scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
+        self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/opening.py): a relink's, a reset's
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.Recording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
@@ -93,16 +95,19 @@ class RealLive(Stops, Drive):
         """No device behind the session yet (host/absent.py): nothing drives, and the frames say `no_device`."""
         return isinstance(self.session.machine, AbsentMachine)
 
-    def demote(self, why: str, scale: float, log_path) -> None:
-        """The device's port is gone (host/relink.py Unplug): this session becomes an absent one, the old session is closed (its drives told
-        close attempts a stop, which cannot reach a device that is gone; the firmware's silence handling holds the drives (R38). The host commands
-        nothing while absent. The device is looked for again (a Relink, started now); the pages see `no_device` from the next frame."""
+    def demote(self, why: str, first: float | None = None) -> None:
+        """The device's port is gone (host/relink.py Unplug), or the emulated machine is opened again (host/emureset.py): this session becomes
+        an absent one, the old session is closed (its drives told stop; for a device that is gone the stop cannot reach it, and the firmware's
+        silence handling holds the drives, R38). The host commands nothing while absent. The device is looked for again, as live.opening says
+        (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""
         from .relink import Relink
         old = self.session
         self.session = Session.absent(why)
         old.close(stop=True)
-        relink = Relink(self, self.spec, scale, log_path)
-        self.companions.append(relink)
+        relink = Relink(self, self.spec, first)
+        for c in (done := [c for c in self.companions if isinstance(c, Relink)]):  # (an earlier one has adopted: connected now)
+            c.stop()
+        self.companions = [c for c in self.companions if c not in done] + [relink]
         if self.thread.is_alive():
             relink.start()
 
