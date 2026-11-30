@@ -66,9 +66,9 @@ export function visionCal({ send }) {
     el('tbody', {}, ...cells.map((c) => (c.tr = el('tr', {}, el('td', {}, `leg ${c.i}`), c.e)))));
   const when = el('p', { class: 'cal-note' }, 'no measurement yet');
   const off = el('section', { class: 'cal-vision-off' }, table, when);
-  const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, el('div', { class: 'cal-row' }, tauBtn), legs.box, px.box, rowNote);
+  const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
   const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
-    board, tauLine, el('div', { class: 'cal-row' }, measure, calib), busy.root, outcome, live, off);
+    board, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome, live, rowNote, off);
 
   const paintBoard = (r, busy) => {
     if (!r) { put(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
@@ -120,7 +120,7 @@ export function visionCal({ send }) {
       }
       if (rows.length) feed.setSpan(Math.max(MIN_SPAN, rows[rows.length - 1].at - rows[0].at));
       sw.show(d.live);
-      live.hidden = !d.live;
+      live.hidden = rowNote.hidden = tauBtn.hidden = !d.live;
       off.hidden = !!d.live;
       measure.disabled = calib.disabled = !!d.busy;
       const r = d.last, over = r?.ok && r.trusted ? LEGS.filter((i) => Math.abs(r.e_deg[i]) >= limit) : [];
