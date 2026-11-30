@@ -31,6 +31,7 @@ class ClockSync:
         self.up = math.nan  # s: the least arrival − now, leaking up
         self.seen = self.now = -math.inf  # host s of the last status taken, its `now`
         self.theta = 0.0  # s: G474 time − host time
+        self.off = math.nan  # s: the last status's downlink offset (the G474's Playout: G474 time − host tag)
 
     def status(self, t: float, st) -> None:
         """A status in by host time t (a new one: its `now` not seen before)."""
@@ -41,10 +42,14 @@ class ClockSync:
             self.up = d
         else:
             self.up = min(self.up + RISE * (t - self.seen), d)
-        self.seen, self.now = t, st.now
+        self.seen, self.now, self.off = t, st.now, st.off
         # off + up is the round trip's least latency (ms): past REBASE the G474's offset is another host clock's (a host before this one, or
         # the emulator's stand-in) that this host's frames have not replaced yet (none go while it is stopped): not this link's, unused
         self.theta = -self.up if math.isnan(st.off) or st.off + self.up > REBASE else (st.off - self.up) / 2
+
+    def note(self) -> str:
+        """θ and what it was made of, for a diagnosis."""
+        return f"θ {self.theta:+.4f} s (uplink least {self.up * 1e3:.2f} ms, the G474's downlink offset {self.off:+.4f} s)"
 
     def local(self, t: float) -> float:
         """The G474's time at host time t."""

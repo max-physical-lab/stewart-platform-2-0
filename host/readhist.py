@@ -95,8 +95,8 @@ class ReadFeed:
     feed carries on."""
 
     def __init__(self, status: Callable[[], object], zero: Callable[[], np.ndarray], period: float = PERIOD,
-                 machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts):
-        self.status, self.zero, self.period, self.machine_t = status, zero, period, machine_t
+                 machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts, note: Callable[[], str] = lambda: ""):
+        self.status, self.zero, self.period, self.machine_t, self.note = status, zero, period, machine_t, note
         self.hist = ReadHistory()
         self.lock = threading.Lock()
         self.error: str | None = None
@@ -128,7 +128,8 @@ class ReadFeed:
         """ReadHistory.why at a camera instant."""
         t = float(self.machine_t(np.asarray([ts], float))[0])
         with self.lock:
-            return self.hist.why(t) + (f"; the feed: {self.error}" if self.error else "")
+            why = self.hist.why(t) + (f"; the feed: {self.error}" if self.error else "")
+        return why + (f"; {n}" if (n := self.note()) else "")
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -147,4 +148,5 @@ def machine_feed(session: Callable[[], Any]) -> ReadFeed:
     def machine_t(ts):
         s = session()
         return s.clock.at_monotonic(ts) + s.host.sync.theta
-    return ReadFeed(lambda: session().machine.status(), lambda: np.asarray(session().calib.zero_error, float), machine_t=machine_t)
+    return ReadFeed(lambda: session().machine.status(), lambda: np.asarray(session().calib.zero_error, float), machine_t=machine_t,
+                    note=lambda: session().host.sync.note())
