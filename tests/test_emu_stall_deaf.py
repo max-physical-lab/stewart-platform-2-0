@@ -1,0 +1,88 @@
+"""A loaded computer holds the emulator (60–190 ms per step at load 80 on oscar, 11-30): neither side may read that as a deaf G474.
+
+- the host (host/linkcore.py `_check_heard`) times the applied-TARGET count's stall on the G474's clock (STATUS.now): STATUS sent late,
+  each with the count as it was then, is no stall; a count that stands while the G474's own time runs is one;
+- the emulator (host/emulator.py `_stamp`) stamps a TARGET at its tag (the host's link time on the shared clock) plus the wire's way,
+  not when the held process read it: a burst read late is applied at the times it was written, never later than it was read.
+"""
+
+import math
+from collections import deque
+from types import SimpleNamespace
+
+import numpy as np
+
+from host import wire
+from host.emulator import USB_ONE_WAY, Emulator
+from host.linkcore import DEAF_FRAMES, DEAF_STALL, LinkCore
+
+
+class Log:
+    def __init__(self):
+        self.ev = []
+
+    def add(self, kind, **kw):
+        self.ev.append(kind)
+
+
+def core(sent):
+    """A LinkCore's deaf check alone: the TARGETs written at link times `sent`."""
+    c = object.__new__(LinkCore)
+    c.tgt_last, c.tgt_changed, c.tgt_changed_g = -1, -math.inf, math.nan
+    c.deaf, c.trouble, c.log, c.sent_times = False, None, Log(), deque(sent, maxlen=512)
+    return c
+
+
+def status(tgt, g474_now):
+    return SimpleNamespace(tgt=tgt, status=SimpleNamespace(now=g474_now, state="on"))
+
+
+def test_status_that_arrives_late_with_the_count_of_its_own_time_is_no_stall():
+    """The emulator held 150 ms: its STATUS reach us at link 0.15+, stamped 1 ms after the last change on its clock, the count as then."""
+    sent = np.arange(0.0, 0.16, 1 / 800)  # the host wrote TARGETs all along
+    c = core(sent)
+    c._check_heard(status(10, 5.000), now=0.0)
+    for k in range(4):
+        c._check_heard(status(10, 5.001 + k * 0.00125), now=0.15 + k * 0.001)
+    assert not c.deaf and c.trouble is None
+
+
+def test_a_count_that_stands_on_the_g474s_own_clock_is_deaf():
+    sent = np.arange(0.0, 0.2, 1 / 800)
+    c = core(sent)
+    c._check_heard(status(10, 5.000), now=0.0)
+    t = 0.0
+    while t < DEAF_STALL + 0.03:
+        t += 0.00125
+        c._check_heard(status(10, 5.000 + t), now=t)
+    assert c.deaf and "applied none" in c.trouble and len(sent) > DEAF_FRAMES
+
+
+def emulator(base=10.0, c0=2.0):
+    e = object.__new__(Emulator)
+    e.clock, e.base, e.c0, e._rx_last = SimpleNamespace(path="/shared"), base, c0, -math.inf
+    return e
+
+
+def target(tag):
+    return wire.encode(wire.Target(tag, np.zeros(6)))[:-1]  # (the COBS body: the bytes before its 0x00)
+
+
+def test_a_target_read_late_is_stamped_when_it_was_written():
+    e = emulator()
+    # written at link 2.000, 2.00125, 2.0025; the held process read all three at plant 10.150
+    ats = [e._stamp(target(2.0 + k * 0.00125), got=10.150) for k in range(3)]
+    np.testing.assert_allclose(ats, [10.0 + k * 0.00125 + USB_ONE_WAY for k in range(3)], atol=2e-6)
+
+
+def test_a_stamp_is_never_later_than_the_read_nor_before_the_last():
+    e = emulator()
+    assert e._stamp(target(2.5), got=10.2) == 10.2  # (a tag ahead of the read: the read bounds it)
+    assert e._stamp(target(2.0), got=10.3) == 10.2  # (never before the last packet's)
+    assert e._stamp(b"\x01\x02", got=10.4) == 10.4  # (not a TARGET: when it was read)
+
+
+def test_without_a_shared_clock_the_read_is_the_stamp():
+    e = emulator()
+    e.clock = SimpleNamespace(path=None)
+    assert e._stamp(target(2.0), got=10.15) == 10.15

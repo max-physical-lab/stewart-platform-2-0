@@ -26,8 +26,10 @@ from __future__ import annotations
 import argparse
 import fcntl
 import json
+import math
 import os
 import queue
+import select
 import signal
 import struct
 import sys
@@ -40,6 +42,7 @@ import tty
 from .emu import rig as R
 from .emu.worldwire import WorldWire
 from .realtwin import rig_of
+from . import wire
 from .linkio import Clock, FdTransport, LinkClosed
 
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
@@ -47,6 +50,7 @@ CHUNK = 0.004  # plant s the world advances between two looks at the pty
 
 GOVERN = 0.010  # plant s behind the clock past which the emulator slows the shared clock (Emulator._govern)
 SLOWEST = 1 / 16  # the most it slows it: this fraction of the scale it found
+USB_ONE_WAY = 0.0005  # s: a host frame's way to the board (the real link's round trip, p50 1.06 ms on the REAL hub 11-30: half of it)
 UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ring), held while a host reads
 # bytes the pty's input queue (the host's side) is filled to at most, the rest held in `pending` (USB's NAK: a real G474's bytes wait in
 # its ring until the PC reads, none is lost on the way). macOS's pty takes 1022 before it refuses a write, but bytes are lost near that
@@ -65,6 +69,7 @@ class Emulator:
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0, "slowed": 0}  # behind_max: plant s the clock ran ahead
         self.gov: tuple[float, float] | None = None  # while it slows the shared clock: (the scale it found, the scale it set)
+        self._rx_lock, self._rx_buf, self._rx_last = threading.Lock(), bytearray(), -math.inf  # the receive (`_drain`)
         self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
         self.window = [rig.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
         if world is not None:
@@ -122,10 +127,11 @@ class Emulator:
         """The plant s the clock is at now (where the world should be)."""
         return self.base + self.clock.now() - self.c0
 
-    def _advance(self, until: float | None = None) -> float:
-        """The world on toward the clock's time (or `until`, earlier) by at most CHUNK; how far behind the clock it is, plant s."""
+    def _advance(self, until: float | None = None, want: float | None = None) -> float:
+        """The world on toward the clock's time (`want`: the caller's, else now; or `until`, earlier) by at most CHUNK; how far behind the
+        clock it is, plant s."""
         w, ghost = self.rig.world, self.rig.ghost
-        want = self._plant_now()
+        want = self._plant_now() if want is None else want
         if ghost:
             ghost.feed(w.p.t)
         w.advance(min([want if until is None else min(want, until), w.p.t + CHUNK, *(x.next_event() for x in self.wires)]))
@@ -135,13 +141,15 @@ class Emulator:
         return want - w.p.t
 
     def serve(self, tp: FdTransport, stop: threading.Event) -> None:
-        w = self.rig.world
         rx = self._usb_rx(tp, stop)
         while not stop.is_set():
             while not self.cmds.empty():
                 self._apply(self.cmds.get())
             self._ring()
-            behind = self._advance()
+            want = self._plant_now()  # (before the drain: whatever the host wrote by now is in the queue before the world passes it)
+            self._drain(tp, rx)
+            self._receive(self._take(rx, 0.0), stop)
+            behind = self._advance(want=want)
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
             self._govern(behind)
             out = self.rig.app.up_bytes()
@@ -168,17 +176,22 @@ class Emulator:
             got = self._take(rx, 0.0 if behind > 0 else min(self.clock.wall(-behind), 0.005))  # behind: no waiting; ahead: until the clock catches up
             if behind <= 0:
                 self.window[2] += time.perf_counter() - t0  # (waiting for the clock: not the loop's work)
-            for at, data in got:  # each at the plant s it came in: the world on to it first (the board stamps a packet in its interrupt)
-                while w.p.t < at - 1e-9 and not stop.is_set():
-                    was = w.p.t
-                    self._advance(at)
-                    if w.p.t <= was:  # (the world steps no finer than its own step: there, as near as it gets)
-                        break
-                if not self.deaf:
-                    self.rig.ghost = None  # a real host speaks: the stand-in stops
-                    self.rig.app.rx(w.p.t, data)
-                    w._emit()
-                    self.stats["down"] += len(data)
+            self._receive(got, stop)
+
+    def _receive(self, got: list, stop: threading.Event) -> None:
+        """Each packet at the plant s it came in: the world on to it first (the board stamps a packet in its interrupt)."""
+        w = self.rig.world
+        for at, data in got:
+            while w.p.t < at - 1e-9 and not stop.is_set():
+                was = w.p.t
+                self._advance(at)
+                if w.p.t <= was:  # (the world steps no finer than its own step: there, as near as it gets)
+                    break
+            if not self.deaf:
+                self.rig.ghost = None  # a real host speaks: the stand-in stops
+                self.rig.app.rx(w.p.t, data)
+                w._emit()
+                self.stats["down"] += len(data)
 
 
     def _govern(self, behind: float) -> None:
@@ -219,14 +232,45 @@ class Emulator:
         def run() -> None:
             while not stop.is_set():
                 try:
-                    data = tp.read(0.05)
-                except LinkClosed as e:  # (the serving loop raises it, as its own read did)
-                    rx.put(e)
+                    if select.select([tp.fd], [], [], 0.05)[0]:
+                        self._drain(tp, rx)
+                except (LinkClosed, OSError, ValueError) as e:  # (the serving loop raises it, as its own read did)
+                    rx.put(e if isinstance(e, LinkClosed) else LinkClosed(str(e)))
                     return
-                if data:
-                    rx.put((self._plant_now(), data))
         threading.Thread(target=run, name="emu-usb-rx", daemon=True).start()
         return rx
+
+    def _drain(self, tp: FdTransport, rx: queue.SimpleQueue) -> None:
+        """What the pty holds now, read and queued frame by frame, each stamped (`_stamp`). Both the receive thread and the serving loop
+        call it (one at a time: the lock), so the loop, draining before it moves the world, never passes a packet the host has written:
+        on a loaded computer the thread may run late, and a packet it read then was stamped then (a burst of 150 ms of TARGETs at once,
+        their count standing still on the G474's own clock: deaf, to the host, 11-30)."""
+        with self._rx_lock:
+            while data := tp.read(0.0):
+                got = self._plant_now()
+                self._rx_buf += data
+                while (i := self._rx_buf.find(0)) >= 0:
+                    frame = bytes(self._rx_buf[:i + 1])
+                    del self._rx_buf[:i + 1]
+                    rx.put((self._stamp(frame[:-1], got), frame))
+                if len(self._rx_buf) > 2 * wire.MAX_FRAME:  # (no delimiter in a frame's length: noise, passed on as it came)
+                    rx.put((self._stamp(b"", got), bytes(self._rx_buf)))
+                    self._rx_buf.clear()
+
+    def _stamp(self, raw: bytes, got: float) -> float:
+        """The plant s a host frame reached the board: a TARGET's at its tag (the host's link time, the clock this world shares) plus
+        the wire's way, never later than this process read it (`got`) and never before the last; anything else (or no shared clock)
+        when it was read. The board receives in an interrupt as the host writes; this process reads when the computer lets it."""
+        at = got
+        if self.clock.path is not None and raw:
+            try:
+                m = wire.decode(raw)
+            except wire.WireError:
+                m = None
+            if isinstance(m, wire.Target):
+                at = min(got, self.base + m.tag - self.c0 + USB_ONE_WAY)
+        self._rx_last = max(self._rx_last, at)
+        return self._rx_last
 
     @staticmethod
     def _take(rx: queue.SimpleQueue, wait: float) -> list:

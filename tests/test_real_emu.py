@@ -157,9 +157,9 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
         clock = Clock(SCALE)
         turned = dataclasses.replace(emu.calib, turns=(emu.calib.turns[0] + 1, *emu.calib.turns[1:]))
         with pytest.raises(LinkError, match="not changed under power"):
-            RealMachine(lambda: SerialTransport(emu.device), turned, clock, EventLog(clock=clock), link_timeout=machsel.EMU_LINK_TIMEOUT, lag=machsel.EMU_LAG).open()
+            RealMachine(lambda: SerialTransport(emu.device), turned, clock, EventLog(clock=clock), link_timeout=machsel.EMU_LINK_TIMEOUT).open()
         log = EventLog(clock=clock)
-        m = RealMachine(lambda: SerialTransport(emu.device), emu.calib, clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT, lag=machsel.EMU_LAG).open()
+        m = RealMachine(lambda: SerialTransport(emu.device), emu.calib, clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT).open()
         try:
             end = clock.now() + 20
             while m.status().state != "stopped" and clock.now() < end:

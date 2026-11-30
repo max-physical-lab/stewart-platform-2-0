@@ -40,14 +40,11 @@ SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), what
 
 
 class LinkCore:
-    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float,
-                 lag: float = 0.0):
-        """lag: link s more than the G474 this machine may take to apply a TARGET (0: the board's own; the emulator's: machsel EMU_LAG),
-        added to the deaf check's stall and window (`_check_heard`)."""
+    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
         self.connect, self.calib = connect, calib
         self.clock = clock or Clock()
         self.log = log or EventLog(clock=self.clock)
-        self.link_timeout, self.lag = link_timeout, lag
+        self.link_timeout = link_timeout
         self.expect = calib.config().crc  # the config CRC the G474 must report
         self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
         self.adoptable: frozenset[int] = frozenset()  # CRCs a calibration journal says the G474 may hold (host/rezero.py journal_crcs): taken as they are, reconcile decides
@@ -65,7 +62,7 @@ class LinkCore:
         self.lost: str | None = "not opened"
         self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
         self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
-        self.tgt_last, self.tgt_changed = -1, -math.inf  # the G474's applied-TARGET count, and when it last moved
+        self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
         self.closing = False
         self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
@@ -258,13 +255,16 @@ class LinkCore:
 
     def _check_heard(self, m: wire.StatusMsg, now: float) -> None:
         """The G474 counts the TARGETs it applies (STATUS.tgt, any state): while we write TARGETs and the count stands still it is
-        deaf (its USB receive hung), whatever else its STATUS says. Only a stall is looked at, so a frame the wire lost costs nothing."""
+        deaf (its USB receive hung), whatever else its STATUS says. Only a stall is looked at, so a frame the wire lost costs nothing.
+        The stall is timed on the G474's own clock (STATUS.now), not by when its STATUS reached us: an emulator a loaded computer held
+        for 150 ms sends its STATUS late, each with the count as it was then, and read by our clock that was a deaf G474 (11-30)."""
         if m.tgt != self.tgt_last:
-            self.tgt_last, self.tgt_changed = m.tgt, now
+            self.tgt_last, self.tgt_changed, self.tgt_changed_g = m.tgt, now, m.status.now
             return
-        if self.deaf or now - self.tgt_changed < DEAF_STALL + self.lag:
+        stood = m.status.now - self.tgt_changed_g
+        if self.deaf or (stood if math.isfinite(stood) else now - self.tgt_changed) < DEAF_STALL:
             return
-        lo, hi = self.tgt_changed, now - DEAF_WINDOW - self.lag
+        lo, hi = self.tgt_changed, now - DEAF_WINDOW
         n = sum(1 for ts in tuple(self.sent_times) if lo < ts < hi)
         if n >= DEAF_FRAMES:
             self.deaf = True
