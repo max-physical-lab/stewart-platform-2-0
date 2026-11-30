@@ -51,7 +51,7 @@ class Ctx:
     def rig(self) -> dict:
         rig = self._rig
         if rig is None:
-            from balance.plant import ASSETS
+            from plant.plant import ASSETS
             rig = self._rig = json.loads((ASSETS / "rig.json").read_text())
         return rig
 
@@ -62,7 +62,7 @@ class Ctx:
 
     @property
     def camera(self):
-        from balance.camera import Camera
+        from plant.camera import Camera
         return Camera(self.rig)
 
     @property

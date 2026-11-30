@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from balance import plant
+from plant import plant
 from source import assetsfresh, provenance
 
 

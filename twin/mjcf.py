@@ -14,11 +14,11 @@ Body frames are the CAD frame carried to home, so meshes stay in CAD
 coordinates and joint axes are rig.json's as they are. Units: m, kg.
 
 Physics placeholders (docs/simulation.md): masses (twin/mass.py), the
-actuator (an ideal joint-level position servo at the crank; balance/plant.py
+actuator (an ideal joint-level position servo at the crank; plant/plant.py
 swaps in the fitted SERVO42D and the drive inertia), no joint limits (twin/
 constrain.py adds them). Contacts: the plate cylinder (the ball's, and the
 moving plate's proxy), and the contact proxies (twin/proxies.py), each with
-every other but the pairs twin/proxies.py excludes (balance/contacts.py
+every other but the pairs twin/proxies.py excludes (evals/contacts.py
 verifies the collapses).
 """
 
@@ -92,7 +92,7 @@ def inertial(body: dict, catalog: dict) -> dict:
     """Mass props of a body from its solids, as mech/model.py weighs
     them: the gearbox output wheel and its inserts ride the crank and count.
     The rest of the drive (rotor, pulleys, belts) is not a body here: the
-    plant reflects it onto the crank joint (balance/params.py)."""
+    plant reflects it onto the crank joint (plant/params.py)."""
     items = [(*solid_props(p.solid.wrapped), density(catalog["parts"][p.id]["finish"]), rel)
              for p, _, rel in body["solids"]]
     return combine(items)
@@ -198,7 +198,7 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     pel = _el(world, "body", name="plate", pos=fmt_vec(plate["frame"][1]))
     _el(pel, "freejoint", name="plate")
     _inertial(pel, inertial(plate, catalog))
-    col = plate_collider(parts, catalog, rig)  # the exact disk: the ball's contact (balance/ballworld.py), ball bit only
+    col = plate_collider(parts, catalog, rig)  # the exact disk: the ball's contact (plant/ballworld.py), ball bit only
     _el(pel, "geom", name="plate", type="cylinder", pos=fmt_vec(col["pos"]), size=fmt_vec(col["size"]),
         contype=1, conaffinity=1, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
     # the legs' contact: the disk grown by PAD + TOL on the rim and the underside, as every proxy is grown

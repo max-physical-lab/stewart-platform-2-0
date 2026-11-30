@@ -14,7 +14,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from hwc import run as hwcrun
 from hwc.project import ConfigError
 
-from balance.plant import ASSETS
+from plant.plant import ASSETS
 from host import record as record_mod, robotjson
 from host.record import run_doc, write_doc
 from host.server import make_app

@@ -72,8 +72,8 @@ def _range_tables() -> set[str]:
 
 # §13-B constants: name -> the one module that defines it (None: the name must not be defined in production at all).
 OWNERS: dict[str, str | None] = {
-    "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "balance/can.py",
-    "TICK": None, "DRIVE_TICK": "balance/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
+    "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "plant/can.py",
+    "TICK": None, "DRIVE_TICK": "plant/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
     "HZ": "host/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
@@ -90,11 +90,11 @@ OWNERS: dict[str, str | None] = {
 }
 # a copy that a later row of the unify plan removes: the name's strict xfail, citing the row (the strict xfail fails once the copy is gone).
 LATER: dict[str, str] = {
-    "RATE": "X71: host/delivery.py RATE and balance/can.py RATE are two meanings of one name",
+    "RATE": "X71: host/delivery.py RATE and plant/can.py RATE are two meanings of one name",
     "RATE_INT": "X71: host/delivery.py RATE → RATE_INT (with its importers)",
-    "CAN_BIT_RATE": "X71: balance/can.py RATE → CAN_BIT_RATE",
-    "TICK": "X71: balance/drive.py TICK → DRIVE_TICK (the firmware's tick is fw_cfg.h FW_TICK, read by host/machine.py)",
-    "DRIVE_TICK": "X71: balance/drive.py TICK → DRIVE_TICK",
+    "CAN_BIT_RATE": "X71: plant/can.py RATE → CAN_BIT_RATE",
+    "TICK": "X71: plant/drive.py TICK → DRIVE_TICK (the firmware's tick is fw_cfg.h FW_TICK, read by host/machine.py)",
+    "DRIVE_TICK": "X71: plant/drive.py TICK → DRIVE_TICK",
 }
 
 

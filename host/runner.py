@@ -11,7 +11,7 @@ runs, validation) as above: at once, the machine's now.
 `advance` hands the plant the steps nothing outside it is due on (no
 disturbance, host tick, link frame, firmware wake, bus frame or camera
 frame: each `due` as `step` checks it), to step in its own loop
-(balance/stepper.py), and steps the others here.
+(plant/stepper.py), and steps the others here.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Protocol
 from .host import Host
 
 if TYPE_CHECKING:
-    from balance.plant import Plant
+    from plant.plant import Plant
 
     from .machine import Status
 

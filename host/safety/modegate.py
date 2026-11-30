@@ -158,7 +158,7 @@ def snapshot(live) -> Snapshot:
 def _cap(twin) -> tuple[float | None, str | None]:
     """The Balance tilt cap the readiness gate reads (host/modectx.py tilt_cap: the reason when it cannot be read; None: no twin yet)."""
     from ..modectx import tilt_cap
-    from balance.control import ControlSpec  # the spec's tilt limit is the cap's other half
+    from control.balancer import ControlSpec  # the spec's tilt limit is the cap's other half
 
     if twin is None:
         return None, None

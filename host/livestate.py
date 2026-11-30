@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from balance.camera import Camera
-from balance.control import ControlSpec
-from balance.plant import Plant
-from balance.sensor import Sensor
+from plant.camera import Camera
+from control.balancer import ControlSpec
+from plant.plant import Plant
+from plant.sensor import Sensor
 
 from .host import Host
 from .motion import Motion

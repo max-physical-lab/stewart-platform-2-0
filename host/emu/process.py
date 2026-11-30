@@ -23,7 +23,7 @@ class EmuProcess:
     proc: subprocess.Popen
     device: str
     calib: Calib
-    ball_kind: str = "golf"  # its ball (balance/ball.py BALLS: launch's `ball`)
+    ball_kind: str = "golf"  # its ball (plant/ball.py BALLS: launch's `ball`)
     replies: queue.SimpleQueue = field(default_factory=queue.SimpleQueue)  # its stdout's answers (EMU_BALL, EMU_DISTURB: dict), in order
     lock: threading.Lock = field(default_factory=threading.Lock)  # one asked command and its answer at a time
     world: dict | None = None  # its latest EMU_WORLD (host/emu/worldwire.py: the ball, the load, the disturbances); None: none yet

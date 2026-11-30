@@ -25,12 +25,12 @@ The pivot frame (pivot = c, mm in the pose's frame; None: the pose box above). T
 u = [x′, y′, z, roll, pitch, yaw] off home, the pose
     pose(u) = home + [u_xyz + (I − R(u_angle))·c, u_angle]   (R: kin/crank.py pose_rotation; home level),
 so a pure tilt u = [0, 0, 0, roll, pitch, 0] turns the plate about c (the ball's pivot: Balance's motion,
-balance/control.py pivot). The cover in u: for y and its nearest corner k in a cell (|Δu_i| ≤ h_i),
+control/balancer.py pivot). The cover in u: for y and its nearest corner k in a cell (|Δu_i| ≤ h_i),
     pose(y) − pose(k) = [Δu_xyz + (R_k − R_y)·c, Δu_angle],
     |(R_k − R_y)·c| ≤ |c|·‖R_k − R_y‖ ≤ |c|·Σ|Δangle| (rad): R is a product of axis rotations, so ‖R1 − R2‖
     ≤ Σ over the factors of ‖Rx(a1) − Rx(a2)‖ (the others orthogonal), and ‖Rx(a) − Rx(b)‖ = 2|sin((a − b)/2)|,
 so m(pose(y) − pose(k)) ≤ |h_xyz| + (ρ + |c|)·Σ h_angle·π/180: the cover above with ρ → ρ + |c| (`arm` = |c|;
-balance/cone.py's (|c| + ρ) rate, the same argument). tests/test_space_box.py checks it on sampled cells."""
+control/cone.py's (|c| + ρ) rate, the same argument). tests/test_space_box.py checks it on sampled cells."""
 
 from __future__ import annotations
 

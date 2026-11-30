@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 from hwc import wire
 
-from balance import joints
+from plant import joints
 from space.platform import Platform
 
 from .fwcfg import const

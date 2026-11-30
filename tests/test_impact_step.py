@@ -1,14 +1,14 @@
-"""balance/impact.py through the plant's two steppers and the multi-rate macro: the Python step and the kernel agree through
-an impact; the plate's reaction stays on the plate for the macro's bookkeeping (balance/multirate.py `after`: its A refresh
+"""plant/impact.py through the plant's two steppers and the multi-rate macro: the Python step and the kernel agree through
+an impact; the plate's reaction stays on the plate for the macro's bookkeeping (plant/multirate.py `after`: its A refresh
 within the ~1.6 ms impact window used to record a bogus MA); a re-hit inside the latch cannot fire the event twice; Balance's
 jolts with the ball rolling fire none; the law's stamp covers the files that call the event."""
 
 import numpy as np
 import pytest
 
-from balance import impact
-from balance import multirate as MR
-from balance.plant import Plant
+from plant import impact
+from plant import multirate as MR
+from plant.plant import Plant
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py); macro 5 is passed explicitly
@@ -47,7 +47,7 @@ def test_the_macro_keeps_the_reaction_on_the_plate_through_its_bookkeeping():
     before, ma = 0.0, []
     for _ in range(120):
         p.step()
-        p.flush()  # d at the clock, every macro closed there: the single-rate plant's bits (balance/macro.py)
+        p.flush()  # d at the clock, every macro closed there: the single-rate plant's bits (plant/macro.py)
         one.step()
         if p.hits[impact.LEFT] > 0.0:
             ma.append(np.abs(p.mr.MA).max())

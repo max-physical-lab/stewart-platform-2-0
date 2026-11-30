@@ -1,13 +1,13 @@
-"""balance/load.py in the loop it is for: the balancer (balance/control.py) on a ball the filter (balance/estimator.py) follows
+"""control/load.py in the loop it is for: the balancer (control/balancer.py) on a ball the filter (control/estimator.py) follows
 through the frames, with the load test beside the filter as host/modes.py Balance runs them; the plate is ideal (the pose asked
 for is the pose it has), so what differs from the host is the input model's error, set here."""
 
 import numpy as np
 import pytest
 
-from balance.control import Balancer, ControlSpec
-from balance.estimator import BallKF, KFSpec, ball_accel
-from balance.load import Load
+from control.balancer import Balancer, ControlSpec
+from control.estimator import BallKF, KFSpec, ball_accel
+from control.load import Load
 
 FPS, DT, SIGMA, K = 120.0, 1 / 800, 0.5, 0.4
 LATENCY = 0.025

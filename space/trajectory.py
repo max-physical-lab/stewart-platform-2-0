@@ -1,4 +1,4 @@
-"""What a MuJoCo trajectory meets (balance/contacts.py): where the model has
+"""What a MuJoCo trajectory meets (evals/contacts.py): where the model has
 the parts, through the exact-mesh collider.
 
 place(poses) is the IK placement of each pose walked from zero (pose 0, on

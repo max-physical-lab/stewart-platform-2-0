@@ -1,8 +1,8 @@
-"""balance/control.py PROFILES: a named bundle of ControlSpec fields that --ctl accepts next to k=v."""
+"""control/balancer.py PROFILES: a named bundle of ControlSpec fields that --ctl accepts next to k=v."""
 
 import pytest
 
-from balance.control import PROFILES, ControlSpec, overrides
+from control.balancer import PROFILES, ControlSpec, overrides
 
 
 def test_a_profile_expands_to_its_fields_and_explicit_fields_win_over_it():

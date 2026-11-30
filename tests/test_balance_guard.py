@@ -1,28 +1,29 @@
-"""balance/control.py `_guard`: the law brakes in time for a stop at the target, and leaves everything else alone."""
+"""control/ctlkernel.py `brake`: the law brakes in time for a stop at the target, and leaves everything else alone."""
 
 import numpy as np
 
-from balance.control import Balancer, ControlSpec
+from control.balancer import Balancer, ControlSpec
+from control.ctlkernel import brake
 
 K, PIV = 2 / 5, np.array([0.0, 0.0, 10.0])
 
 
-def _est(pos, vel):
-    return {"ok": True, "pos": np.array(pos, float), "vel": np.array(vel, float), "bias": np.zeros(2)}
+def _brake(b: Balancer, w, e, vel) -> np.ndarray:
+    """The guard on w at target offset e (mm) and ball velocity vel, the plate at rest (z = 0)."""
+    return np.array(brake(e[0], e[1], vel[0], vel[1], 0.0, 0.0, w[0], w[1], b.spec.guard * b.a_cap, b.w_cap, b.spec.allow))
 
 
 def test_brakes_when_a_stop_no_longer_fits():
     b = Balancer(K, PIV, ControlSpec())
-    est = _est((20, 0), (-300, 0))  # 300 mm/s toward the target with 20 mm left: needs ~2300 mm/s², more than the cap
-    w = b._guard(np.zeros(2), np.array([20.0, 0.0]), est)
+    w = _brake(b, (0.0, 0.0), (20.0, 0.0), (-300.0, 0.0))  # 300 mm/s toward the target with 20 mm left: needs ~2300 mm/s², over the cap
     assert w[0] > 0.9 * b.w_cap and w[1] == 0  # braking = jerk away from the target, as hard as allowed
 
 
 def test_leaves_alone_what_stops_in_time_or_leaves():
     b = Balancer(K, PIV, ControlSpec())
     w0 = np.array([-5e3, 0.0])
-    slow = b._guard(w0, np.array([40.0, 0.0]), _est((40, 0), (-50, 0)))  # stops within 2 mm
-    away = b._guard(w0, np.array([40.0, 0.0]), _est((40, 0), (+300, 0)))  # not closing
+    slow = _brake(b, w0, (40.0, 0.0), (-50.0, 0.0))  # stops within 2 mm
+    away = _brake(b, w0, (40.0, 0.0), (+300.0, 0.0))  # not closing
     off = Balancer(K, PIV, ControlSpec(guard=0.0))
     assert np.array_equal(slow, w0) and np.array_equal(away, w0)
     assert off.spec.guard == 0.0

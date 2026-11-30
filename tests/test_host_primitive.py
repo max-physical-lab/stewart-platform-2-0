@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host import disturb
-from balance.ball import BALLS
+from plant.ball import BALLS
 from host.ballcaps import G, hit_cap, stream_cap
 from host.kinds import KINDS, resolve
 from host.live import Live

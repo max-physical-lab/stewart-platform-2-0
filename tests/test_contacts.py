@@ -1,4 +1,4 @@
-"""Contact proxies (twin/proxies.py) and their check (balance/contacts.py).
+"""Contact proxies (twin/proxies.py) and their check (evals/contacts.py).
 
 Every proxy contains its parts: the viewer's meshes (model.glb) carried into
 MuJoCo's own body frames by the home transforms (twin/home),
@@ -18,10 +18,10 @@ import numpy as np
 import pytest
 from scipy.spatial import ConvexHull
 
-from balance import contacts
-from balance.collapse import fall, release
-from balance.contacts import MEET, enforced, survey
-from balance.plant import Plant
+from evals import contacts
+from evals.collapse import fall, release
+from evals.contacts import MEET, enforced, survey
+from plant.plant import Plant
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
 from tests.session import YAW

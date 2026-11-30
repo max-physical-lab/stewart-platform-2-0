@@ -1,14 +1,14 @@
-"""The balancer (balance/control.py) and its trials (balance/scenarios.py)."""
+"""The balancer (control/balancer.py) and its trials (evals/scenarios.py)."""
 
 import numpy as np
 import pytest
 
-from balance.control import Balancer, ControlSpec, gains, pivot, tilt_for
-from balance.estimator import ball_accel
+from control.balancer import Balancer, ControlSpec, gains, pivot, tilt_for
+from control.estimator import ball_accel
 from kin.crank import pose_rotation
-from balance.loop import Trial, fit_lag
-from balance.plant import Plant
-from balance.scenarios import NAMED, run
+from evals.loop import Trial, fit_lag
+from plant.plant import Plant
+from evals.scenarios import NAMED, run
 from host.host import Follow, Host
 from host.emu.cmachine import CMachine
 from host.runner import Runner
@@ -107,7 +107,7 @@ def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
 
 
 def test_the_fitted_lag_follows_the_build_products(monkeypatch):
-    import balance.scenarios as sc
+    import evals.scenarios as sc
 
     fits, built = [], ["a"]
     monkeypatch.setattr(sc, "_LAG", {})

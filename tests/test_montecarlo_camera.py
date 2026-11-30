@@ -1,11 +1,11 @@
-"""balance/montecarlo.py --latency / --noise: a shifted camera range is a paired comparison (the draws are the same)."""
+"""evals/montecarlo.py --latency / --noise: a shifted camera range is a paired comparison (the draws are the same)."""
 
 import argparse
 
 import numpy as np
 import pytest
 
-from balance.montecarlo import LATENCY_MS, NOISE_PX, draw, span
+from evals.montecarlo import LATENCY_MS, NOISE_PX, draw, span
 
 
 def test_the_default_ranges_draw_what_they_always_drew():
@@ -32,7 +32,7 @@ def test_span_parses_lo_colon_hi_and_refuses_the_rest():
 
 
 def test_belief_is_a_host_belief_and_the_report_carries_it():
-    from balance.montecarlo import result
+    from evals.montecarlo import result
     from host.host import BELIEFS
     assert "lagged" in BELIEFS
     assert result(0, 0, "", "", [], "command")["belief"] == "command" and result(0, 0, "", "", [])["belief"] == "lagged"

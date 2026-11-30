@@ -1,7 +1,7 @@
 """numba's on-disk cache (cache=True) stamps a kernel with the source of the
 file it is defined in only (numba caching.py, InTreeCacheLocator): a kernel
 that inlines another module's functions or constants (space/nbtree.py ←
-space/nbgeom.py, nbfall.py; balance/stepper.py ← kernel.py ← drive.py) went
+space/nbgeom.py, nbfall.py; plant/stepper.py ← kernel.py ← drive.py) went
 on loading the old code after those changed (11e5002 changed only nbfall
 and nbgeom: the trees and the fast wall kept the unfixed versions).
 

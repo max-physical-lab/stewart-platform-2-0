@@ -18,7 +18,7 @@ import json
 
 import numpy as np
 
-from balance.plant import ASSETS
+from plant.plant import ASSETS
 from host import clock
 from host.live import Live
 

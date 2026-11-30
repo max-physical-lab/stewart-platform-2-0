@@ -16,7 +16,7 @@ import { catchStatus } from './status.js';
 import { dropHeight, makeTracker, onPlate } from './track.js';
 import { makeTrail } from './trail.js';
 
-// What counts as caught, as balance/scenarios.py judges a run (SETTLE_MM,
+// What counts as caught, as evals/scenarios.py judges a run (SETTLE_MM,
 // LANDED_MM, DWELL); a host that says (hello.sim) is taken at its word.
 const JUDGE = { settle_mm: 5, landed_mm: 0.5, dwell: 0.5 };
 const FLYING = new Set(['falling', 'bouncing', 'catching', 'settling']);

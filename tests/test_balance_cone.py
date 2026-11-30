@@ -1,4 +1,4 @@
-"""The balancer's tilt cone certified as a region (balance/cone.py): its cover's rate bound holds on the
+"""The balancer's tilt cone certified as a region (control/cone.py): its cover's rate bound holds on the
 family itself, and a cone it certifies with each pose's own error ball holds up to the oracle (space/oracle.py:
 the real ball sampled, the full exact check) at poses between its corners."""
 
@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from balance import cone
+from control import cone
 from kin.tilt import tilt_pose
 from space.error import ERR
 from space.oracle import Oracle

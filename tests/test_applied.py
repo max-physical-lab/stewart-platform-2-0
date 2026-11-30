@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.camera import Camera
+from plant.camera import Camera
 from host.applied import Applied
 from ident import skipwatch as SW
 from host.calfile import STEPS, CalFile, Outcome

@@ -44,7 +44,7 @@ def cold(zero=None, ball=None):
     cmachine.py) booted cold by CONFIG, the homing turns of where it landed (`zero`: the encoders' zero error, crank rad, hidden
     from the host: the magnets moved by it; the rest of the magnets' error, known, is none here: the host's cal stays 0;
     `ball`: a plant with a ball in it, which a camera's sight line needs)."""
-    from balance.plant import Plant
+    from plant.plant import Plant
     from host.emu.cmachine import CMachine
     from host.host import Host
     from host.runner import Runner

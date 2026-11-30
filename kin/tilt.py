@@ -1,6 +1,6 @@
 """The plate tilted about a pivot: a plate normal's (roll, pitch), and the pose that turns the plate by them about a point
-c on its axis (mm, in the pose's frame) without moving c. The balancer's command (balance/control.py) and the certified tilt
-cone (balance/envelope.py, balance/cone.py, space/oracle.py) are both this map."""
+c on its axis (mm, in the pose's frame) without moving c. The balancer's command (control/balancer.py) and the certified tilt
+cone (control/envelope.py, control/cone.py, space/oracle.py) are both this map."""
 
 from __future__ import annotations
 

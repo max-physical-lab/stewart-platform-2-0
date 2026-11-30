@@ -90,10 +90,10 @@
 - 物理模型不含 visual meshes：group 2 幾何從 `plant.visual` 拿，別加回。
 - 模型要能批次（RL、MJX）就不准有逐步 Python。現行模型 rollout 可批次、MJX 不行（全動態接觸 31 248 對，MJX 沒有 broadphase）：已知的第 3 階段項目（可證明的修剪＋靜態 pair 清單），不是沒注意到的衝突。
 - 接觸代理自己長大 PAD、geom margin 0（`twin/proxies.py` `CONTACT`；沒有 `<pair>`），tol 用 Hausdorff 判。
-- 接觸一律動態（代理位元 DYN）；排除要有證明（剛性同體或單一關節的掃描表，`balance/through.py` `apart`），不宣告「見過才配對」的 pair（[#](docs/pitfalls.md#contact-proxy-dynamic)）。
+- 接觸一律動態（代理位元 DYN）；排除要有證明（剛性同體或單一關節的掃描表，`plant/through.py` `apart`），不宣告「見過才配對」的 pair（[#](docs/pitfalls.md#contact-proxy-dynamic)）。
 - 一個胖凸包當代理會在網格相距的姿態互穿：先量凸包／零件體積比，> 2 要切（`Rule.split`／`Rule.axis`）或以認證姿態的最小間隙驗後標 `fat_ok`，否則 build 拒絕（[#](docs/pitfalls.md#contact-proxy)）。
 - plant 是多速率：讀現在的走 `p.view()`，Python 寫狀態前先 `p.flush()`。
-- 球撞頂板的切向不用 MuJoCo 的軟接觸摩擦（它用 restitution 的阻尼，固定去掉一部分滑動）：走 `balance/impact.py` 的事件映射，別調 solreffriction（[#](docs/pitfalls.md#impact-friction)）。
+- 球撞頂板的切向不用 MuJoCo 的軟接觸摩擦（它用 restitution 的阻尼，固定去掉一部分滑動）：走 `plant/impact.py` 的事件映射，別調 solreffriction（[#](docs/pitfalls.md#impact-friction)）。
 - 轉矩統計不從 1 ms log 取（混疊），用 `mech/rigid.py` 逐步算。
 - 絕對轉矩數字 ∝ 假設的 J0；伺服 acc>0 只驗證到 5 Hz（[#](docs/pitfalls.md#servo-j0)）。
 

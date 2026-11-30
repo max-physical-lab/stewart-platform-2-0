@@ -2,7 +2,7 @@
 
 A sphere seen off the lens axis images to an ellipse whose center is NOT the image of the sphere's center (it lies
 farther from the image center, by ~tan θ·sec²θ·α² in focal lengths: 5 px at the plate's edge for a ping-pong ball
-near the plate, balance/camera.py's "up to ~1 mm"). The filters take the pixel as the center's projection and the
+near the plate, plant/camera.py's "up to ~1 mm"). The filters take the pixel as the center's projection and the
 minor axis as the apparent diameter (`Camera.diameter`), so the detector must report exactly those: the tangent cone
 of the sphere has the lens at its apex, its matrix Q (in focal-length units, the ellipse as the conic of the cone's
 section at z = 1) has two equal eigenvalues of one sign and one of the other, and the eigenvector of the odd one is

@@ -1,5 +1,5 @@
 """A launch that brings the ball from a hand to an aim point, with drag
-(balance/flight.py's model: gravity, quadratic drag, Magnus lift): the
+(plant/flight.py's model: gravity, quadratic drag, Magnus lift): the
 pitcher's solver (host/pitch.py). SI units (m, m/s, s), world Z up.
 
 The hand H and the aim T (the ball's center where it touches the plate)
@@ -31,8 +31,8 @@ import math
 
 import numpy as np
 
-from balance.ball import Ball
-from balance.flight import G, crossing, fly
+from plant.ball import Ball
+from plant.flight import G, crossing, fly
 
 TOL = 2e-4  # m: the largest miss a solved launch may have
 SOLVER_DT = 5e-3  # s: the solver's RK4 step (its error at 20 m: < 1 µm; the crossing's interpolation < 0.1 mm)

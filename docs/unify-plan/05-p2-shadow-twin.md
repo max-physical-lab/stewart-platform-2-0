@@ -30,9 +30,9 @@
 
 | 不做 | 理由 |
 |---|---|
-| 不改 `host/machine.py`、`runner.py`、`host.py`、`hostfk.py`、`firmware.py`、`fwplay.py`、`usb.py`、`clocksync.py`、`balance/plant.py`、`balance/kin.py`、`host/dynamics.py`（皆在 closure，實測） | 動它們會讓 `law.json`／`delivery.json`／`joint_limits.json` 失效（`tools/closure-guard.py` 開頭說明）。影子只呼叫公開 API。 |
-| 不新增「把 Plant 擺到指定曲柄向量」的 API | `Plant.restore()` 只適用驅動器停用（`balance/plant.py:276-283`），且 plant.py 在 closure。改用「servo pull」（P2.4b）。 |
-| 不把影子的速度預設改成 3000 | `wired()` 預設送 `RPM_MAX`＝2500（`host/machine.py:196-203`、`balance/servo.py:39`）；真韌體是 3000（`firmware/g474/core/fw_cfg.h:116`）。machine.py 在 closure，改它要等 stamp day。影子**自己**傳 `speed=F5_RPM_MAX`。 |
+| 不改 `host/machine.py`、`runner.py`、`host.py`、`hostfk.py`、`firmware.py`、`fwplay.py`、`usb.py`、`clocksync.py`、`plant/plant.py`、`balance/kin.py`、`host/dynamics.py`（皆在 closure，實測） | 動它們會讓 `law.json`／`delivery.json`／`joint_limits.json` 失效（`tools/closure-guard.py` 開頭說明）。影子只呼叫公開 API。 |
+| 不新增「把 Plant 擺到指定曲柄向量」的 API | `Plant.restore()` 只適用驅動器停用（`plant/plant.py:276-283`），且 plant.py 在 closure。改用「servo pull」（P2.4b）。 |
+| 不把影子的速度預設改成 3000 | `wired()` 預設送 `RPM_MAX`＝2500（`host/machine.py:196-203`、`plant/servo.py:39`）；真韌體是 3000（`firmware/g474/core/fw_cfg.h:116`）。machine.py 在 closure，改它要等 stamp day。影子**自己**傳 `speed=F5_RPM_MAX`。 |
 | 不修 C 核心 vs Python 鏡像的差異（`FW_SLEW` 夾限等） | 超出 P2；只量測、標示為 unmodelled，`separable` 不成立時回報使用者（§5.5）。 |
 | 不模擬球、手、線材 | 影子 plant 用 `Plant(None)`；球不在範圍。 |
 | 不讓影子寫任何東西到 link | tap 唯讀；子行程沒有 link 的 handle。 |
@@ -129,13 +129,13 @@ P2.1、P2.2、P2.3、P2.4a、P2.4b **只依賴 HEAD**，可立刻開工。
 
 | 事實 | 證據 |
 |---|---|
-| `Plant(ball=None, …, powered=True, abs0=…, clocks=…)` 可無球建構 | `balance/plant.py:87` |
+| `Plant(ball=None, …, powered=True, abs0=…, clocks=…)` 可無球建構 | `plant/plant.py:87` |
 | `wired(plant, tim, rng, **fw)`：`SimMachine(plant, **{"speed": RPM_MAX, **fw}, tim=tim)`＋`Link` | `host/machine.py:196-203`；`machine_clocks` 在 `:189-193` |
 | `SimMachine.__init__` 簽名；booted（驅動器已啟用）才可 `zero=`，cold 要 `cal=` | `host/machine.py:88-100` |
 | `Runner(host, machine, sensor=None, events=(), link=None)`；`on_tick` 鉤子；`link is None` 時 `m.send(host.tick(p.t, m.status()), p.t)` | `host/runner.py:25-36,56-76` |
 | `advance` 批次推進 idle plant | `host/runner.py:92-105` |
 | F5 速度：韌體 `FW_F5_RPM 3000`；C 核心 TARGET 轉速夾限 `FW_SLEW`＝2500 RPM 換成曲柄 rad/s；`fw_cfg_default` 設 `c->rpm = FW_F5_RPM` | `firmware/g474/core/fw_cfg.h:116,135-139`；`firmware/g474/core/fw_run.c:10` |
-| `F5_RPM_MAX = 3000`、`RPM_MAX = 2500` | `balance/servo.py:33,39` |
+| `F5_RPM_MAX = 3000`、`RPM_MAX = 2500` | `plant/servo.py:33,39` |
 | `SimMachine` 預設 `speed=SPEED_RPM=F5_RPM_MAX`（3000），`wired` 卻預設 2500 | `host/machine.py:52,88-90,196-203` |
 
 ### 5.6 今天 felix 上的機器是「腿台架」
@@ -517,7 +517,7 @@ P2.8（受 U-P2-1 決定，大綱）
 
 ### P2.8（受 U-P2-1 決定；只有大綱，使用者決定前不 commit）腿台架的影子 plant
 
-新增 `host/shadow/legsplant.py`（不在 closure）：實作 Plant 介面的物件：`DriveBank`＋`balance/servo.load` 的 `servo_p`；每條腿的曲柄慣量取自 MJCF 曲柄 body ＋ **實測**的懸掛質量；有重力；`batches = False`（Python 逐步，離線速度優先）。需要使用者描述並秤出每條曲柄上掛的東西。解鎖：重播 felix 上 102 個 `link-*.jsonl`，以及今日硬體上的即時影子。
+新增 `host/shadow/legsplant.py`（不在 closure）：實作 Plant 介面的物件：`DriveBank`＋`plant/servo.load` 的 `servo_p`；每條腿的曲柄慣量取自 MJCF 曲柄 body ＋ **實測**的懸掛質量；有重力；`batches = False`（Python 逐步，離線速度優先）。需要使用者描述並秤出每條曲柄上掛的東西。解鎖：重播 felix 上 102 個 `link-*.jsonl`，以及今日硬體上的即時影子。
 
 ### P2.9 第一次實機 session（硬體；使用者在場）
 
@@ -533,7 +533,7 @@ P2.8（受 U-P2-1 決定，大綱）
 
 | 約束 | 禁止什麼 | 本章作法 |
 |---|---|---|
-| closure（實測 159 檔，含 `machine.py`、`runner.py`、`host.py`、`hostfk.py`、`firmware.py`、`fwplay.py`、`usb.py`、`clocksync.py`、`balance/plant.py`、`balance/kin.py`、`dynamics.py`、`balance/servo.py`、`host/rate.py`；**不含** `linkcore.py`、`realrun.py`、`realframe.py`、`reallive.py`、`report.py`、`hostframe.py`、`worker.py`、`wire.py`、`calib.py`、`linkio.py`、`ident/log.py`、`host/legs/runstat.py`、`realrecord.py`、`certify.py`、`linklog.py`、`realmachine.py`、`host/emu/*`） | 動 closure 內任一檔 | 影子只 import／呼叫公開 API：`wired(speed=…)`、`set_zero`、`send`、`power`、`Runner.on_tick`；錨定用 servo pull；Live 的 2500 留到 stamp day（§13） |
+| closure（實測 159 檔，含 `machine.py`、`runner.py`、`host.py`、`hostfk.py`、`firmware.py`、`fwplay.py`、`usb.py`、`clocksync.py`、`plant/plant.py`、`balance/kin.py`、`dynamics.py`、`plant/servo.py`、`host/rate.py`；**不含** `linkcore.py`、`realrun.py`、`realframe.py`、`reallive.py`、`report.py`、`hostframe.py`、`worker.py`、`wire.py`、`calib.py`、`linkio.py`、`ident/log.py`、`host/legs/runstat.py`、`realrecord.py`、`certify.py`、`linklog.py`、`realmachine.py`、`host/emu/*`） | 動 closure 內任一檔 | 影子只 import／呼叫公開 API：`wired(speed=…)`、`set_zero`、`send`、`power`、`Runner.on_tick`；錨定用 servo pull；Live 的 2500 留到 stamp day（§13） |
 | hwc/1 凍結 | 改必填 key 或型別 | 新頂層 `shadow`（hello、frame）、`extra.shadow`、新 CSS token——token 先在 hw-console commit＋push 再升 pin |
 | 鐵律 6（頁面不跑 IK） | 頁面解影子的關節 | 子行程送 `q`（36 數字）與 `hidden.pose`，頁面只放網格 |
 | 300 行上限 | — | `host/shadow/` 拆 7 個小模組；`reallive.py` 只加 ≤ 4 行；`main.js` ≤ 3 行（依賴 P1.6） |

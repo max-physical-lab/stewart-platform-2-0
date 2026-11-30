@@ -3,7 +3,7 @@
 # a diagnostic, a suite) on this machine, in the lane: n = the processes it
 # runs that load the sim stack (exported as its SP2_WORKERS, space/cores.py;
 # pytest -n 2 is 2), GB = what each holds at its peak: -m, else SP2_LANE_GB,
-# else by the caller's checkout ($PWD): 1 if its HEAD has balance/visual.py,
+# else by the caller's checkout ($PWD): 1 if its HEAD has plant/visual.py,
 # else 3 (an older branch, or not a checkout). EVERY process that loads the
 # sim stack goes through the lane, single-file pytest included.
 #
@@ -21,7 +21,7 @@
 # allowance, and `--memguard`, a watchdog started like `--guard`, SIGSTOPs the newest job's tree when the machine
 # runs out of memory or pages and SIGCONTs it when there is room (docs/compute.md). A sim process held
 # 2.1–2.6 GB until the plant and the host's dynamics dropped the visual
-# meshes (balance/visual.py, host/dynamics.py: Plant('golf') 941 → 108 MB);
+# meshes (plant/visual.py, host/dynamics.py: Plant('golf') 941 → 108 MB);
 # a live session with the camera now peaks at 0.66–0.73 GB (1.5–1.6 GB with the
 # meshes; `footprint`). A branch cut before that (3d3dc1f) still holds 2.5 GB
 # a process: the default reads which one the caller runs.
@@ -144,7 +144,7 @@ room=; [ "${1:-}" != --room ] || { room=1; shift; }  # --room [-m GB] <n>: would
 
 if [ -n "${SP2_LANE_GB:-}" ]; then
   gb=$SP2_LANE_GB
-elif git -C "$PWD" cat-file -e HEAD:balance/visual.py 2>/dev/null; then
+elif git -C "$PWD" cat-file -e HEAD:plant/visual.py 2>/dev/null; then
   gb=1  # the caller's checkout has the plant without the visual meshes
 else
   gb=3  # a branch from before 3d3dc1f, or not a checkout: 2.5 GB a process

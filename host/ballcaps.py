@@ -1,7 +1,7 @@
 """What a hand may do to the ball, per ball (the gestures' caps, host/primitive.py, are the other targets').
 
 A force on the ball is a wind: the machine holds the ball against it by tilting the plate, so the largest wind it
-can hold is the plate's own: the rolling acceleration g·sin(tilt)/(1 + k) (balance/control.py a_cap), i.e. a force
+can hold is the plate's own: the rolling acceleration g·sin(tilt)/(1 + k) (control/balancer.py a_cap), i.e. a force
 m·(1 + k)·a = m·g·sin(tilt), a fraction of the ball's weight, whatever its k. The wind ladder's limit (the limits study, pruned 11-29;
 golf, default control, rolling m/s²: 0.476 = 36 % of that cap, 1.13 with the integral gate on) is below the plate's
 cap, so the hand's cap is WIND of it (0.3 → 0.4 m/s² on golf): a fixed force in newtons would be 18 m/s² on a 2.7 g
@@ -18,7 +18,7 @@ KICK = 0.5  # m/s: a tap's speed at its cap (the kick ladder's limit: 0.673)
 
 
 def stream_cap(ball, tilt_deg: float) -> float:
-    """N: the largest held or streamed force on `ball` (balance/ball.py Ball), the plate's cone `tilt_deg` wide."""
+    """N: the largest held or streamed force on `ball` (plant/ball.py Ball), the plate's cone `tilt_deg` wide."""
     return WIND * ball.mass * G * math.sin(math.radians(tilt_deg))
 
 

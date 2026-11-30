@@ -17,7 +17,7 @@ NO_TRUTH = np.full(2, np.nan)
 
 class EmuMarkCam(EmuCam):
     def __init__(self, fd: int, cam, theta, now, autostart: bool = True):
-        """As EmuCam (fd: the pipe's read end; cam: balance.camera.Camera; theta(): G474 − host s; now(): the host's clock)."""
+        """As EmuCam (fd: the pipe's read end; cam: plant.camera.Camera; theta(): G474 − host s; now(): the host's clock)."""
         super().__init__(fd, cam, theta, now, truth=False, autostart=False)
         self.row = MARK_ROW  # the wire is the marker row (EmuCam reads its ball row)
         if autostart:

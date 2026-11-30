@@ -265,7 +265,7 @@ def test_the_sampler_reads_the_plant_without_touching_it(live):
     xmat, xpos = p.d.xmat.copy(), p.d.xpos.copy()
     pose, ball = rd.read()
     assert not p.synced and np.array_equal(p.d.xmat, xmat) and np.array_equal(p.d.xpos, xpos)
-    assert np.array_equal(pose, p.pose())  # the plant's own read (balance/reads.py: a scratch copy, the same numbers)
+    assert np.array_equal(pose, p.pose())  # the plant's own read (plant/reads.py: a scratch copy, the same numbers)
     if p.placed:
         assert ball is not None
         assert np.array_equal(ball, p.ball_state()["pos"][:2])
@@ -273,7 +273,7 @@ def test_the_sampler_reads_the_plant_without_touching_it(live):
 
 def test_reading_the_plant_does_not_move_it(rig_json):
     """Page frames, the sampler, anyone's pose()/ball_state(): the trajectory under a plate-frame load is bit-equal
-    however often the plant is read (balance/reads.py: reads compute on a scratch MjData; before, a read refreshed
+    however often the plant is read (plant/reads.py: reads compute on a scratch MjData; before, a read refreshed
     d.xmat that the next step's load rotated by: ~1e-11 apart)."""
     out, stop = [], None
     for chunk in (None, 0.0005):

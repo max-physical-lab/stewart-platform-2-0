@@ -5,7 +5,7 @@ host/modereg.py MODES."""
 
 from __future__ import annotations
 
-from balance.control import Balancer
+from control.balancer import Balancer
 
 from .modectx import ModeContext
 from .modes import Balance
@@ -15,7 +15,7 @@ def build(ctx: ModeContext, mode: str, plan):
     """The host mode `mode`, its way home `plan` (host/plan.py plan_path from the waypoints) run first from the next tick."""
     if mode != "balance":
         raise ValueError(f"{mode!r} is not a control-model mode (host/modereg.py MODES)")
-    if ctx.warm is not None:  # the camera's sightline model (balance/visual.py), compiled now, not on the first sighting
+    if ctx.warm is not None:  # the camera's sightline model (plant/visual.py), compiled now, not on the first sighting
         ctx.warm()
     b = ctx.ball
     return Balance(Balancer(b.k, ctx.pivot, ctx.spec), b.k, b.radius * 1e3, ctx.camera, kf=ctx.kf, lag=ctx.lag,

@@ -14,7 +14,7 @@ import { runPlot } from './plot.js';
 import { loadRun, frameRun } from './kinds.js';
 import { vsName, sampleAt, compareWords, loadVs } from './compare.js';
 
-// the band a settled ball stays in: balance/scenarios.py's SETTLE_MM, the default for a run without its own settle_mm
+// the band a settled ball stays in: evals/scenarios.py's SETTLE_MM, the default for a run without its own settle_mm
 const SETTLE_MM = 5;
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const fetchJson = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });

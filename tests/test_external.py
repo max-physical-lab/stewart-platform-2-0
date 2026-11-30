@@ -1,4 +1,4 @@
-"""balance/external.py: the world's loads on the plant — the impulse a profile
+"""plant/external.py: the world's loads on the plant — the impulse a profile
 gives is its rows' (ZOH), a force at a point is that force plus its moment
 about the plate's origin, a plate-frame load turns with the plate, a base
 profile is gravity g − a and gives g back, the weight is a body whose weight
@@ -10,8 +10,8 @@ import mujoco
 import numpy as np
 import pytest
 
-from balance.external import NSLOT
-from balance.plant import Plant
+from plant.external import NSLOT
+from plant.plant import Plant
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
@@ -73,7 +73,7 @@ def test_plate_frame_turns_and_base_is_gravity(plant):
     assert not x.active(j) and bits(p.m.opt.gravity, g0)  # g back, exactly
     R = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])  # a quarter turn about z: x -> y
     E = np.zeros(29)
-    from balance.external import FRAME, W, total
+    from plant.external import FRAME, W, total
     X = np.zeros((NSLOT, 11))
     X[0, :4], X[0, FRAME] = (1, 0, 1, 1), 1
     T = _rows(F=(1.0, 0, 0), M=(0, 0, 0.5))
@@ -199,7 +199,7 @@ def test_a_ball_in_flight_is_not_touching_under_a_sideways_base_push():
             assert ref.hits[1] == 0.0, i
     assert fast.m.opt.gravity[0] == -5.0 and not any(seen)
     # the predicate itself: a velocity change of exactly gravity's (all axes) is no contact; gravity's z alone calls it one
-    from balance import hit
+    from plant import hit
     g, dt, f = np.array([-5.0, 0.0, -9.81]), 1e-4, np.zeros(6)
     qvel = np.concatenate([[0.0] * 3, g * dt])  # the ball's dofs at o = 3, v_before = f[3:6] = 0
     assert not hit.touched(np.zeros(3), qvel[3:], 0, f, 0.0459, g, dt)

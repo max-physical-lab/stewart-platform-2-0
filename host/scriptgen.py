@@ -118,7 +118,7 @@ FINE = 8  # samples per host tick for a script's continuous peaks: the central s
 def speed(script: Script, home, rate: float, vmax: float | None) -> dict:
     """{peak: `script`'s fastest crank (deg/s), cap: min(vmax, the host's ceiling) (vmax 0 or None: the ceiling), k: the slow-down to it (≥ 1)}.
     The ceiling is the planner's (host/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
-    from balance.servo import RPM  # the worker's: the session never builds a Dynamics for this
+    from plant.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
     from .dynamics import model_for
     from .realtwin import rig_of

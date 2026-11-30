@@ -10,7 +10,7 @@ firmware/g474/core fw_send.c / fw_slots.c, run by host/emu/cmachine.py:
 locked to each drive's tick, the reference holds one tick or, at the
 pattern's gap, two), the CAN buses (host/emu/world.py) and each drive's own
 tick (reads take ticks
-too, balance/drive.py). No closed form holds every term (a hand composition
+too, plant/drive.py). No closed form holds every term (a hand composition
 both double-counted and missed some), so it is measured: the live machine
 (clocked drives, the G474's C firmware, USB) runs a 1 Hz yaw sweep (~330 RPM peak) for
 SECONDS at each of PHASES G474 timer phases over a host period (the
@@ -46,12 +46,12 @@ from pathlib import Path
 
 import numpy as np
 
-from balance import can, drive
-from balance.drive import TICK as DRIVE_TICK
-from balance import multirate
-from balance import plant as P
-from balance.plant import ASSETS, Plant
-from balance.servo import MACHINE_VDC, load
+from plant import can, drive
+from plant.drive import TICK as DRIVE_TICK
+from plant import multirate
+from plant import plant as P
+from plant.plant import ASSETS, Plant
+from plant.servo import MACHINE_VDC, load
 from source import provenance
 from space.cores import workers
 from twin import materials

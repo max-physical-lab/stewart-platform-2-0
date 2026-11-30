@@ -11,7 +11,7 @@ import struct
 
 import numpy as np
 
-from balance.drive import ABS_AXIS
+from plant.drive import ABS_AXIS
 from host.emu import lib as c
 from host.fwcfg import const
 

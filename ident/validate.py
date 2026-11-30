@@ -32,10 +32,10 @@ POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§
 
 
 def _env():
-    from balance.camera import Camera
+    from plant.camera import Camera
     from kin.crank import CrankIK
-    from balance.params import drive
-    from balance.servo import load
+    from plant.params import drive
+    from plant.servo import load
     rig = json.loads(Path("web/assets/rig.json").read_text())
     j0 = load()[1]["j0"]
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
@@ -45,7 +45,7 @@ def analyse_servo(d: Dossier) -> dict:
     """Step 3 from its dossier files (servo.npz, tap.npz): the fitted drive and J0 (and the legs' td, the ceilings' scales)."""
     rig, _, _, ratio, j0n = _env()
     run = d.run("servo")
-    from balance.servo import load
+    from plant.servo import load
 
     from .sim import World, tap_trace
     p, fixed = load()
@@ -113,8 +113,8 @@ CASES = {"mix": (0.85, 1.0, 0.7e-3, 1.3), "kp1.25": (1.25, 1.0, 0.0, 1.0), "kv0.
 
 def hidden(case: str = "mix", seed: int = 0):
     """The stand-in for the real machine: a zero error, a drive off the fitted one, a late camera."""
-    from balance.sensor import CameraSpec
-    from balance.servo import load
+    from plant.sensor import CameraSpec
+    from plant.servo import load
 
     from .sim import World
     p, fixed = load()
@@ -127,7 +127,7 @@ def hidden(case: str = "mix", seed: int = 0):
 def refit_world(a: dict, perturb: dict | None = None):
     """The simulated machine the estimates describe: no zero error (the host trims it away), the fitted drive.
     `perturb`: scales on kp, kv, j0 (td: seconds added) off the fit, to see which metric each one moves."""
-    from balance.sensor import CameraSpec
+    from plant.sensor import CameraSpec
 
     from .sim import World
     k = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **(perturb or {})}

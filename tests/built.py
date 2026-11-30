@@ -39,8 +39,8 @@ def home() -> np.ndarray:
 
 @cache
 def servo() -> tuple[dict, dict]:
-    """balance/servo.py's load(): (fitted params, fixed bench values) from servo.json (`npm run servo`)."""
-    from balance.servo import load
+    """plant/servo.py's load(): (fitted params, fixed bench values) from servo.json (`npm run servo`)."""
+    from plant.servo import load
 
     if not (ASSETS / "servo.json").is_file():
         raise FileNotFoundError(f"{ASSETS / 'servo.json'} is not built: `npm run servo`")

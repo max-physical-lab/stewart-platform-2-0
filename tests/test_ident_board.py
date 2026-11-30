@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from balance.camera import Camera
+from plant.camera import Camera
 from kin.crank import CrankIK
 from ident import boardfit as BF
 from ident import boardhome as BH

@@ -16,9 +16,9 @@ def rig_of() -> dict:
 
 def twin_of(ball: str):
     """(Plant, Safety): the twin's facts only (the ball, home, the motion space; nothing is simulated), and the ball's lag fit
-    (balance/scenarios.py, kept): seconds of compute, done before the link is up or while the machine is not driven."""
-    from balance.plant import Plant
-    from balance.scenarios import lag
+    (evals/scenarios.py, kept): seconds of compute, done before the link is up or while the machine is not driven."""
+    from plant.plant import Plant
+    from evals.scenarios import lag
 
     from .safety.guard import Safety
 

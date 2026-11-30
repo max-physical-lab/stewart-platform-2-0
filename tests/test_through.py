@@ -1,4 +1,4 @@
-"""balance/through.py: `collidable` is MuJoCo's own contact filter, and every two proxy bodies the model does not
+"""plant/through.py: `collidable` is MuJoCo's own contact filter, and every two proxy bodies the model does not
 collide are proven unable to meet (`apart`): rigid together, or one joint the model limits where its sweep closes.
 Nothing is left out because no run met it (docs/pitfalls.md#contact-proxy-dynamic)."""
 
@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 
 from kin.crank import CrankIK
-from balance.plant import Plant
-from balance.through import apart, collidable
+from plant.plant import Plant
+from plant.through import apart, collidable
 
 TOY = """<mujoco><worldbody>
   <body name="s1"><geom name="s1" type="sphere" size="1" contype="4" conaffinity="4"/></body>

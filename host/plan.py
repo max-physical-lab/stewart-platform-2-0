@@ -8,7 +8,7 @@ Its duration is the shortest T keeping every motor, sampled along the path,
 within
   speed:  ω = N·|q̇| ≤ rpm_max                                (∝ 1/T)
   torque: |M q̈ + h + g|/(η·N·J0) + chatter(ω) ≤ TORQUE_SHARE·min(A_MAX, P_ACC/ω)
-in motor acceleration units (balance/servo.py ceiling: the voltage limit P/ω
+in motor acceleration units (plant/servo.py ceiling: the voltage limit P/ω
 at speed, the accelerating P everywhere; at the machine's 24 V the dq motor's
 ceiling, held as its constant-power envelope: _power), where M q̈ + h ∝ 1/T², g is fixed
 and chatter(ω) = KV·KP·ω·(1/rate + spread)/2: with F5 acc = 0 the servo
@@ -34,7 +34,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from balance.servo import RPM
+from plant.servo import RPM
 
 from .safety.accel import A_LIM
 from .planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/planning.py, pure; re-exported here for the platform's callers)
@@ -69,12 +69,12 @@ def budget(dyn: Dynamics, rate: float) -> Budget:
 
 def _power(servo: dict, w_max: float) -> float:
     """rad²/s³: the drive's voltage-limited ceiling as P/ω, at the machine's
-    supply (balance/servo.py with_vdc: the dq motor): the largest P with P/ω
+    supply (plant/servo.py with_vdc: the dq motor): the largest P with P/ω
     under the dq ceiling from where it leaves A_MAX up to w_max (motor rad/s);
     below there A_MAX binds anyway. A servo without the dq tables (the bench P)
     is refused: Dynamics always has them, and the bench supply is not the machine."""
     if "dq" not in servo:
-        raise ValueError("_power: the servo has no dq ceiling (balance/servo.py with_vdc)")
+        raise ValueError("_power: the servo has no dq ceiling (plant/servo.py with_vdc)")
     dw, acc, _ = servo["dq"]
     alpha = np.array(acc)
     w = dw * np.arange(len(alpha))

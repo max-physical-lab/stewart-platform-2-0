@@ -1,13 +1,13 @@
-"""One drive's F5 cascade on its shaft in numba, for fitting: balance/servo.py Servo.step with acc = 0 (the reference
+"""One drive's F5 cascade on its shaft in numba, for fitting: plant/servo.py Servo.step with acc = 0 (the reference
 jumps to each target) integrated the plant's way (semi-implicit Euler at the servo's DT), the commands delayed by td.
-The ceilings are balance/kernel.py's own (`ceiling`: the dq tables or P/ω). `gamma`: a constant acceleration (rad/s²),
+The ceilings are plant/kernel.py's own (`ceiling`: the dq tables or P/ω). `gamma`: a constant acceleration (rad/s²),
 what gravity, friction and the plate's pull add on that shaft."""
 
 from __future__ import annotations
 
 import numba
 
-from balance.kernel import DT, KP, KV, ceiling
+from plant.kernel import DT, KP, KV, ceiling
 from source.jitcache import fresh
 
 fresh(__file__)

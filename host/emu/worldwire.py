@@ -1,5 +1,5 @@
 """The emulated machine's world report and disturbances: the SIM's own (host/disturb.py Disturber, host/report.py's `sim` block) on
-the emulator's plant (the inner balance.plant.Plant: needs --plant mujoco).
+the emulator's plant (the inner plant.plant.Plant: needs --plant mujoco).
 
 `disturb <json>` lines on stdin (host/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's
 settle band while it runs) are answered by one EMU_DISTURB line (the event's id, or why not). The responses are sampled on the

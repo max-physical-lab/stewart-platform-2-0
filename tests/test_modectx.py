@@ -57,8 +57,9 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
 
     import numpy as np
 
-    from balance import camera as camera_mod
-    from balance import control, scenarios
+    from plant import camera as camera_mod
+    from control import balancer as control
+    from evals import scenarios
     from host import dynamics, modectx, realrecord  # noqa: F401  (realrecord: the record names are its)
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)

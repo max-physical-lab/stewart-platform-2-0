@@ -69,7 +69,7 @@
 | `host/realmachine.py` | 真機 `Machine`：`power`、`origin`（`:151-189`）、`_require_live`（`:190-199`） | **change** | P0.3（`hold_enable`、`adopt()`）、P1.4（`set_calib` 取代外部直接改 `m.expect`，見 legs/ops）、P1.1（powerview 取用） | rollback 失敗時需阻擋 enable；`current` 不得再從外部戳 `m.cfg_sent` |
 | `host/realsession.py` | 真機 Session：`MODES`（`:46`）、`power`（`:103-157`）、`_release_guard`、`release_retry(force=True)`（`:141`）、`set_mode`（`:159-170`）、`_balance`（`:195-211`）、`open` 洩漏（`:71-80`）、`serve/main`（`:231-269`） | **change**（大改） | P1.1（規則抽到 `powerrules`、`release_retry` 預設 `force=False`、`open` 失敗清理、拒絕 runner 死後 enable）、P0.3（open 時 `reconcile`）、P1.4（刪 `MODES`）、P1.8（刪 `serve/main`）、P3.9（載入 `Applied`）、P5.1（刪 `set_mode`/`_balance`） | 真機與 sim 規則只能有一份；`_balance` 用名目相機/濾波，沒套用校準 |
 | `host/realconsole.py` | stdin 無 lease 主控台（`:31-55`）；stdin EOF 即停機（`:33`） | **delete** | P1.8 | 被 `host.server --machine real`＋`host.client` 取代；`tests/test_realsession_safety.py:79-140` 的 serve 類測試一併刪 |
-| `host/reallive.py` | 真機 served session（288 行）：3 個 guarded thread、`drive`（`:135-149`）、`hold`、`_watch`；imports `realsession`（`:34`）、懶載入 `balance.params/servo`（`:277-278`） | **change** | P1.1（`drive(epoch=)`，Stop 作廢待啟動）、P1.7（一次拆成 `realrig`、`realstops`、`realdrive`〔搬 `_watch/drive/hold`〕，加 `companions`，降到 < 230 行；10-C9）、P2.4c（`ShadowFeed` 掛 `companions`）、P5.2（只改 `realdrive`） | 已 288 行，**任何新增都必須先拆檔**（300 行規則） |
+| `host/reallive.py` | 真機 served session（288 行）：3 個 guarded thread、`drive`（`:135-149`）、`hold`、`_watch`；imports `realsession`（`:34`）、懶載入 `plant.params/servo`（`:277-278`） | **change** | P1.1（`drive(epoch=)`，Stop 作廢待啟動）、P1.7（一次拆成 `realrig`、`realstops`、`realdrive`〔搬 `_watch/drive/hold`〕，加 `companions`，降到 < 230 行；10-C9）、P2.4c（`ShadowFeed` 掛 `companions`）、P5.2（只改 `realdrive`） | 已 288 行，**任何新增都必須先拆檔**（300 行規則） |
 | `host/realdrive.py` | 不存在 | **add** | P1.7（搬移，10-C9）；P5.2、P5.4 擴充（相機檢查、trial） | 承接 `drive/hold/_watch`、trial 邏輯；讓 `reallive.py` 留空間 |
 | `host/realrun.py` | 800 Hz 真機 tick：`sent_log`（`:41,100-101`）、`_tick`（`:84-101`）、`_die`（`:70-75,103-110`） | **change** | P2.2（刪 `sent_log`、加 `recent()`）、P5.2（`sensor.poll()`；相機故障轉 Hold，不 `_die`） | `sent_log` 與 `Recorder` 記同一份 `(t,q)`（P2 F2） |
 | `host/realframe.py` | 真機 hello/frame：`MODES`（`:25`）、`mode_of`（`:28-29`）、tilt cap 無 guard（`:36-39`）、`driver`（`:73`）、不含 est/cam/catch/ret | **change** | P1.4（hello 用 `modereg`＋readiness）、P1.5（`machineInfo`/`verbs`/`power_can`/`lease`）、P2.4c（`shadow`）、P5.4（`readiness`/`trial`/`mode_keys`） | 與 sim 同一套 hello/frame 詞彙；修 `tests/test_real_live.py:45` 已過期的 modes 斷言 |
@@ -183,7 +183,7 @@
 | `ident/boardrun.py` | 以 HTTP 驅動 legsd（`LEGSD/CAMD` 在 `:31`；`:90-181`）；`theta_of`（`:61-63`）；log 寫 CWD（`:181`） | **change**（只留規劃器） | P3.1（刪 `theta_of`）、P3.6（驅動搬 `host/boardrec.py`） | 驅動屬 host（鐵律 6 精神）；daemon 退場前必須先改指 hub（P1 DV4） |
 | `ident/skipwatch.py` | skip 判斷與 baseline；`LEGSD/CAMD/FELIX/LG`（`:51-52`）；`grab/_get/judge/lg/check`（`:166-236`）；`check --apply` 單一 still 即套用（`:219-236`） | **change** | P3.1（`Baseline.target`）、P3.4（baseline 寫 `board.model`）、P3.7（刪 `grab/check/lg`；純規則移 `skiprule`） | 單一 still 不得寫入；`skipwatch` 只保留 `Model`/`fit_baseline`/CLI `baseline` |
 | `ident/skiplanding.py` | 常駐行程（felix pid 93979）：`due`（`:35-43`）、`same_skip`（`:46-49`）、第二 still 規則（`:52-68`）、輪詢 legsd（`:71-91`）、log `skiplog.jsonl`（`:32`） | **delete** | P3.7（邏輯併入 `host/skipmonitor.py`＋`ident/skiprule.py`） | owner 內的 monitor 取代外部行程 |
-| `ident/skiprule.py`、`ident/stills.py` | 不存在 | **add** | P3.7 | 純規則（不 import mujoco）；`stills()` 從 `boardcal` 抽出（`boardcal` 會經 `balance.camera` 載入 mujoco） |
+| `ident/skiprule.py`、`ident/stills.py` | 不存在 | **add** | P3.7 | 純規則（不 import mujoco）；`stills()` 從 `boardcal` 抽出（`boardcal` 會經 `plant.camera` 載入 mujoco） |
 | `ident/live.py` | `record_can` 直接 `machsel.open_machine`（`:38-48`）；第 7 種序列埠進入點 | **change** | P0.6（`calibration_so_far` 不帶 rig）、P1.9（刪 `record_can`，00-R12、13 §A3）、P3.5c（`poll_can` 邏輯搬進 `host/calrecord.py`，`can` 改由 `calrun.record{step:"can"}` 錄製，13 §B） | 不再自己開序列埠 |
 | `ident/steps.py` | `importlib` 載入 `step_ball`/`step_validate`（`:80`） | **keep** | — | **不是**孤兒（T11 更正） |
 | `ident/step_ball.py`、`ident/step_validate.py` | 由 `steps.py` 動態載入 | **change**（僅 import 路徑） | P3.9 | `Applied` 搬家連帶 |
@@ -210,7 +210,7 @@
 |---|---|---|---|---|
 | `balance/sweep.py` | 有測試、`docs/simulation.md:58` 引用的證明工具 | **keep** | — | **推翻 T11**：不是孤兒（P4 F9） |
 | `balance/stepcost.py` | 無 importer，僅測試使用 | **keep** | — | 有測試 |
-| `balance/camera.py` 等 closure 內 balance 檔 | 在簽章 closure 內，且 `balance/camera.py:30` 頂層 import mujoco | **keep（禁止編輯）** | — | 視覺數學因此必須跑在 `host/worker.py` 子行程或 lane job（P3 F2） |
+| `plant/camera.py` 等 closure 內 balance 檔 | 在簽章 closure 內，且 `plant/camera.py:30` 頂層 import mujoco | **keep（禁止編輯）** | — | 視覺數學因此必須跑在 `host/worker.py` 子行程或 lane job（P3 F2） |
 | `rl/*`（`POLICY_HZ=100` ×5、`rl/catchres.py` smoothstep、`rl/impactfull.py` min-jerk） | 在 closure 內 | **keep** | — | D9/D13/D14 的 `rl/` 副本只在 stamp day 處理 |
 | `space/limits.py`、`tools/stages.py` | 300／299 行 | **keep（不增行）** | — | 見 §1 |
 | `rally/record.py` | rally 寫 hwc.run/1（`:22`） | **change** | P4.3f | 寫 `meta.kind="sim-ball"` |

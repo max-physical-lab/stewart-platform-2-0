@@ -1,4 +1,4 @@
-"""balance/visual.py: the plant without the visual meshes steps the same bits and sees and stands as
+"""plant/visual.py: the plant without the visual meshes steps the same bits and sees and stands as
 the full model does — the camera's occlusion on rays across random configurations (legs and mounts
 through the line of sight), the table's height."""
 
@@ -6,16 +6,16 @@ import mujoco
 import numpy as np
 import pytest
 
-import balance.plant as P
-from balance.ballworld import lowest
-from balance.sensor import Sensor
+import plant.plant as P
+from plant.ballworld import lowest
+from plant.sensor import Sensor
 
 
 @pytest.fixture(scope="module")
 def plants():
     split = P.split
     try:
-        P.split = lambda spec: None  # the full model, as before balance/visual.py
+        P.split = lambda spec: None  # the full model, as before plant/visual.py
         full = P.Plant("golf")
     finally:
         P.split = split

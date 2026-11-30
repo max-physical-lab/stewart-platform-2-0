@@ -91,7 +91,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("plan",))
     ap.add_argument("--scale", type=float, default=0.5)
-    from balance.plant import ASSETS  # the simulator's assets: main only; the poses and segments are pure, for the hub too
+    from plant.plant import ASSETS  # the simulator's assets: main only; the poses and segments are pure, for the hub too
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
     a = ap.parse_args()
     ik = CrankIK(json.loads(a.rig.read_text()))

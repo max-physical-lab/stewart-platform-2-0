@@ -6,7 +6,7 @@ run of the same seed.
 A sample: t (s), the deviation (6: mm, deg; live the true pose less the
 host's setpoint, the battery's the pose less the reference run's), the
 drives' peak torque share since the last sample (|α|/ceiling, 1 =
-saturated: balance/plant.py take_load), the firmware's fault (0x9D stall
+saturated: plant/plant.py take_load), the firmware's fault (0x9D stall
 trips, 0x3E tripped legs: fw_power.c), the ball (plate frame mm, or
 None off the plate), and the true pose with `check(pose) -> in the motion
 space`: the pose of the largest deviation so far is checked, at most every
@@ -20,7 +20,7 @@ Metrics: peak deviation (mm: the translation's norm, deg: the largest
 axis), the settle time (s from the disturbance's end to its last exit from
 the band: max(BAND, 1.5 × the baseline before it); in Balance, `ball` =
 (target, mm): the ball's band around its target instead, as
-balance/scenarios.py settles; a load left on (a weight: t1 None) about the
+evals/scenarios.py settles; a load left on (a weight: t1 None) about the
 deviation it comes to rest at, `offset`, its static sag; None until settled;
 lifted (end_at), settled again from the lift), the
 peak torque share and whether a drive saturated, the first fault, the

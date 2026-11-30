@@ -1,5 +1,5 @@
 """The plate's pose and the ball's place in the plate frame for the response's sampler: a pose and an xy, not
-`ball_state()`'s velocities (~160 µs a call, measured). Reads go through `Plant.view()` (balance/reads.py), which
+`ball_state()`'s velocities (~160 µs a call, measured). Reads go through `Plant.view()` (plant/reads.py), which
 leaves the plant's own arrays alone. view() caches a scratch MjData on the plant: call `read()` from the session
 thread only (the plant's owner), never from a page or another thread.
 """

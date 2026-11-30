@@ -120,7 +120,7 @@ class Legs:
         """The upper gimbals taking each rod, set by its lower joints low
         (6×3: A, Rc, R1), to the mount at Tt (R 6×3×3, t 6×3), nearest prev
         (6×6) -> (q 6×6, ok 6). A simulated leg's own low, closed within its
-        softness, is placed as it is (balance/contacts.py)."""
+        softness, is placed as it is (evals/contacts.py)."""
         q, ok = np.empty((6, 6)), np.empty(6, np.bool_)
         ik.gimbals(self.P, self.W, self.ref, np.ascontiguousarray(low, float), np.ascontiguousarray(Tt[0], float),
                    np.ascontiguousarray(prev, float), q, ok)

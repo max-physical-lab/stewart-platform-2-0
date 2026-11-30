@@ -1,4 +1,4 @@
-"""balance/multirate.py: the plant with MuJoCo at a macro step of K DTs.
+"""plant/multirate.py: the plant with MuJoCo at a macro step of K DTs.
 
 - macro 1 is the single-rate plant bit for bit, and so is a macro-5 plant whose every macro runs fine;
 - the trajectory does not depend on how the steps are handed to the kernel (one run, or one step a
@@ -9,8 +9,8 @@
 
 import numpy as np
 
-from balance import multirate as MR
-from balance.plant import Plant
+from plant import multirate as MR
+from plant.plant import Plant
 from tests.helpers import bits
 
 

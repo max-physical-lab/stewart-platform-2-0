@@ -24,7 +24,7 @@
 | 2D 間隙表 | 四分樹的 CLEAR／SHORT 葉，只對 base 判定 | `space/clearance.py` |
 | 閉包 | `space/limits.py` 是 `tools/closure-guard.py` 的 ROOT；`space/` 的改動須先查閉包 | `tools/closure-guard.py:19` |
 | M8 | `e_off ≈ k·box(J(θ_mid), c_v·v + c_A·A)`，`k = 0.718`（60–250 deg/s 擬合）；`c_v = 0.00450`，`c_A = 0.00401`；僅 v ≤ 250 有資料 | `16` §6.6；`m8/m8_off.py`（motion-m2a） |
-| 物理上限 | `K8_RPM = 1500`（bench，供電 12–14 V）；`RPM_MAX = 2500`（rpm_cap）；齒比 N = 16 → 曲柄 **562.5** 與 **937.5 deg/s** | `balance/servo.py:33–39`、`:115` |
+| 物理上限 | `K8_RPM = 1500`（bench，供電 12–14 V）；`RPM_MAX = 2500`（rpm_cap）；齒比 N = 16 → 曲柄 **562.5** 與 **937.5 deg/s** | `plant/servo.py:33–39`、`:115` |
 | 搜尋規模 | 整套 assets ~60 min（6 workers）；felix run 槽 ncpu/4 = 2 workers，約 3 倍 | `docs/workflow.md` 第 9、13 行 |
 
 ## 2. ① 匯出什麼、怎麼存
@@ -133,8 +133,8 @@ vmax_s(s) = min(K8_CEIL, V_MODEL_MAX, M8_inv(headroom(doc, pose(s))[0], pose(s),
 
 1. **餘量後處理**（`space/` 新模組＋`motion_headroom.npz`）。`space/limits.py` 是閉包 ROOT，新模組若被它 import 就進閉包，先跑 `tools/closure-guard.py`。pilot 在 stamp 之前量完。
 2. **M3 `vmax(s)`**：`host/plan.py` 在閉包內，只能 stamp day 改。`vmax` 從常數改成 `vmax(s)` 函式。
-3. **X59 常數抽出**：`TORQUE_SHARE = 0.8`（`host/plan.py:45`）與 `RPM_MAX`、`K8_RPM`、供電比例（`balance/servo.py`）抽成單一共用模組，`trajectory_report` 與 `K8_CEIL` 都 import 它。X59 的 `trajectory_report` 副本在 stamp 後刪除。
-4. **SINK_MM = 2.0**（`17-limits.md` 第 32 列，`balance/through.py:22`）：**缺資料**。需要 contacts 掃描的穿入深度（stamp 的 j26 探針輸出）才能導出。本設計不產生它；列為 stamp 的輸入。
+3. **X59 常數抽出**：`TORQUE_SHARE = 0.8`（`host/plan.py:45`）與 `RPM_MAX`、`K8_RPM`、供電比例（`plant/servo.py`）抽成單一共用模組，`trajectory_report` 與 `K8_CEIL` 都 import 它。X59 的 `trajectory_report` 副本在 stamp 後刪除。
+4. **SINK_MM = 2.0**（`17-limits.md` 第 32 列，`plant/through.py:22`）：**缺資料**。需要 contacts 掃描的穿入深度（stamp 的 j26 探針輸出）才能導出。本設計不產生它；列為 stamp 的輸入。
 5. **K8 的 L5 確認**：不擋 stamp，但決定 `K8_CEIL` 用 562.5 還是 937.5。在 L5 之前用 562.5。
 
 ## 7. 未解與限制

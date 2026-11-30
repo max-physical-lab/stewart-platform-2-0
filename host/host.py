@@ -8,7 +8,7 @@ for the machine (host/machine.py). Geometric safety is not checked per
 tick (a mesh query is 36 ms): a pose is certified before it is commanded,
 a stream's targets on the wall (host/safety/wallgate.py), a Go, a Script's way
 home and a way out (host/safety/guard.py, host/safety/certify.py), and Balance keeps
-its tilt under the cap certified at home (balance/control.py). It keeps the last HISTORY s of its setpoints, so a late
+its tilt under the cap certified at home (control/balancer.py). It keeps the last HISTORY s of its setpoints, so a late
 camera frame (and an external view) can be read against the plate pose of its exposure (`belief`):
 - "lagged" (the default): the setpoint in force LAG (4 ms) earlier, which is where the platform is (the drives follow
   their setpoint that far behind; an encoder zero error is invisible);
@@ -37,7 +37,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import ArrayLike
 
-from balance.estimator import HISTORY
+from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, pose_rotation
 
 from .clocksync import ClockSync
@@ -222,7 +222,7 @@ class Host(FkMixin):
             self._trim_v = None
 
     def frame(self, f) -> None:
-        """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (`external`) goes to the mode's `ext`, if it takes them."""
+        """A camera frame reached the host (plant/sensor.py Frame); an external camera's view (`external`) goes to the mode's `ext`, if it takes them."""
         if getattr(f, "external", False):
             if (ext := getattr(self.mode, "ext", None)) is not None:
                 ext(f, self)

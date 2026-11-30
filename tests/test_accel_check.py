@@ -1,5 +1,5 @@
 """The crank's acceleration against the cap (X68), at the host tick: a certification refuses a path past it (realscripts, realtwin) and the
-runtime guard (realrun's AccelGuard) stops a commanded crank past it. The rig is the assets' (balance/plant.py ASSETS)."""
+runtime guard (realrun's AccelGuard) stops a commanded crank past it. The rig is the assets' (plant/plant.py ASSETS)."""
 
 import json
 
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from kin.crank import CrankIK
-from balance.plant import ASSETS
+from plant.plant import ASSETS
 from host import realscripts
 from host.safety import accel
 from host.safety.accel import A_LIM

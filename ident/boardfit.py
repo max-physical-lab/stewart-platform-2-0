@@ -5,7 +5,7 @@ protocol). What ident/boardhome.py needs to read the plate's true pose from one 
 Unknowns (10): the camera's eye (3 mm) and turn (3, deg) about the rig's (ident/extrinsics.py `moved`, focal scale held at 1:
 the lens is OpenCV's, vision/intrinsics.py), and the board's placement in the plate's plane (x, y mm, yaw deg, scale − 1:
 vision/target.py `placed`; its height and tilt are the plate's surface). The pixels are the model's ideal ones
-(`vision.intrinsics.to_model`), projected through the rig's refracting model (balance/camera.py; the cover dropped when the
+(`vision.intrinsics.to_model`), projected through the rig's refracting model (plant/camera.py; the cover dropped when the
 intrinsics were taken through it, the plate dropped for a board stuck `under` it).
 
 Why several poses: at one pose the camera's pose and the board's placement trade (one frame fixes only their product: the
@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass
 import cv2
 import numpy as np
 
-from balance.camera import Camera
+from plant.camera import Camera
 from kin.crank import pose_of, pose_rotation
 from vision.target import Target, nominal, placed
 

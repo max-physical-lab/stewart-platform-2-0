@@ -55,9 +55,9 @@ DATA = ("twin/materials.json",)
 # Live's own attributes that are not state: the restarted session's
 EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal", "lease")
 SMALL = 200_000  # model arrays up to this many elements are fingerprinted by value (meshes: by the assets' hash)
-# model arrays the session changes as it runs (balance/ball.py park, unpark: the ball's weight and
-# contact; balance/gate.py: the pairs it shuts; balance/external.py: the weight's body and what
-# mj_setConst derives from it, the base's acceleration as gravity; balance/hit.py: the ball's contact spring): state,
+# model arrays the session changes as it runs (plant/ball.py park, unpark: the ball's weight and
+# contact; plant/gate.py: the pairs it shuts; plant/external.py: the weight's body and what
+# mj_setConst derives from it, the base's acceleration as gravity; plant/hit.py: the ball's contact spring): state,
 # written with the model's reference; any other change makes the fingerprint miss (cold)
 MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin",
            "body_mass", "body_ipos", "body_inertia", "body_subtreemass", "geom_pos", "geom_size", "geom_rbound",

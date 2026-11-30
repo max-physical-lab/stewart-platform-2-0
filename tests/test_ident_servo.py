@@ -7,9 +7,9 @@ from concurrent.futures import ProcessPoolExecutor
 
 import pytest
 
-from balance.params import drive
-from balance.plant import ASSETS
-from balance.servo import load
+from plant.params import drive
+from plant.plant import ASSETS
+from plant.servo import load
 from host import excite as stream
 from ident import servo, sim
 

@@ -223,7 +223,7 @@
 | C7 | `host/tapestat.py` 有兩個建立者（P2.4a 與 P4.3c） | 先到的建立它，做成對 `runstat` 的逐位元搬移；後到的只擴充。P4.3c 的 `ticks(which=…)` 與保留最後一筆樣本是加法。單一擁有檔 |
 | C8 | **Ghost API**：P2.1 是 `makeGhost(app,{token,opacity,name,order})`；P4.3f 是 `makeGhost(ctx,{tint})`；token 為 `--stage-simghost` 對 `--stage-compare` | 用 P2.1 的簽名；replay 傳 `{token:'--stage-compare'}`；兩個 token 在同一個 hw-console commit 加入 |
 | C9 | `reallive.py`（288 行，V17）被四個工作串拆：P1.7（`realrig`、`realstops`）、P2.4c（`companions`）、P3.7（skipmonitor）、P5.2（`realdrive`） | P1.7 一次完成整個拆分：`realrig.py`、`realstops.py`、`realdrive.py`（watch、drive、hold），加 `companions: list` 掛鉤。P2、P3、P5 只往這些檔案新增 |
-| C10 | **真機路徑 import 守衛**：P1.8 把 `realsession`、`reallive` 加進 `MODULES`，但它們今天經 `realrecord`→`record`→`balance.plant` 與 `hostframe` 載入 mujoco（[設計 07 F4]） | 把 P4.3d 的 `realrecord` import 瘦身加上 `hostframe` 瘦身提前到 P1.8；模組只在「讓它通過」的同一個 commit 加進 `MODULES` |
+| C10 | **真機路徑 import 守衛**：P1.8 把 `realsession`、`reallive` 加進 `MODULES`，但它們今天經 `realrecord`→`record`→`plant.plant` 與 `hostframe` 載入 mujoco（[設計 07 F4]） | 把 P4.3d 的 `realrecord` import 瘦身加上 `hostframe` 瘦身提前到 P1.8；模組只在「讓它通過」的同一個 commit 加進 `MODULES` |
 | C11 | **電源與身分建構器**：P4.2a 有 `Session.view()`、`machsel.describe()`；P1 有 `powerview.view()`、`hostframe.identity()` | 各只留一個：電源用 `powerview.view`；身分用 `machsel.describe`，由 `hostframe.identity` 與 `/api/deploy` 呼叫 |
 | C12 | **順序**：P4.1a（`host/paths.py`）必須在 P0.1 之前（[設計 07 deviation 7]）；架構原本是 P0 先 | M0 包含 P4.1a |
 | C13 | **camd 綁定**：`endpoints.json`（07）把 camd 放在 tailnet；P3 D3 綁 127.0.0.1 與 UDS，放在 hub proxy 後 | 用 loopback；P4.1a 修正 `endpoints.json` 那一列 |

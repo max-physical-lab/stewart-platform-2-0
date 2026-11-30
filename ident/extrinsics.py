@@ -17,8 +17,8 @@ import copy
 
 import numpy as np
 
-from balance.camera import Camera
-from balance.extcam import ExtCam
+from plant.camera import Camera
+from plant.extcam import ExtCam
 
 from .marker import pixels
 from core.rot import rotvec

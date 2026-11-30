@@ -39,7 +39,7 @@ def _inverse(legmap, sign):
 
 def recovered(cal: CalFile, truth) -> dict:
     """How close each recovered number is to the hidden truth."""
-    from balance.camera import Camera
+    from plant.camera import Camera
 
     from . import calibrate as C
     from . import extrinsics as X

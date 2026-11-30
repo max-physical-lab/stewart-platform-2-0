@@ -31,7 +31,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 | 標題數字 | 綁住它的 | 文檔 |
 |---|---|---|
-| 標稱 1000/1000 穩定；相機雜訊 2–4 px 991/1000（自適應濾波，逐幀截斷 4×；原 197）；延遲 80–145 ms 964/1000；延遲與雜訊皆 3× 948/1000；60 mm 擾動 0.46 s 回穩；風（持續負載）預設 1.23 m/s²（golf，物理 1.37；持續負載檢定 `balance/load.py`） | 2 Hz 桌面晃動 golf 雙峰 3.4／8 m/s²（球到盤緣，非能力） | [`balance-limits.md`](docs/balance-limits.md) |
+| 標稱 1000/1000 穩定；相機雜訊 2–4 px 991/1000（自適應濾波，逐幀截斷 4×；原 197）；延遲 80–145 ms 964/1000；延遲與雜訊皆 3× 948/1000；60 mm 擾動 0.46 s 回穩；風（持續負載）預設 1.23 m/s²（golf，物理 1.37；持續負載檢定 `control/load.py`） | 2 Hz 桌面晃動 golf 雙峰 3.4／8 m/s²（球到盤緣，非能力） | [`balance-limits.md`](docs/balance-limits.md) |
 
 | 已完成 | 數值 / 說明 |
 |---|---|
@@ -39,7 +39,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | 動作空間：一份可行定義（IK、關節範圍、精確網格碰撞、1.5 mm 間隙、操作誤差球 1.5 mm），主機每個指令姿態先認證 | `space/`、`host/safety/guard.py`；`motion_space.json` |
 | 頂板重新設計、1:16 皮帶齒輪箱、SERVO42D 擬合模型 | [`mechanics.md`](docs/mechanics.md) |
 | 馬達 → 平台完整模擬（主機 → USB → G474 → 伺服 → 齒輪箱 → MuJoCo） | 主機控制緒每 tick 上限 1.25 ms |
-| 物理接觸：每個接觸代理都和其他所有代理碰撞，只排除有證明的對（`balance/through.py`）；斷電拖動腿不再互穿 | 236 次放開＋12 次拖動，最深 1.44 mm；指令軌跡零代理互碰（守衛測試）；代價 RTF ≥ 2.17×；MJX 待 phase 3（31 248 對） |
+| 物理接觸：每個接觸代理都和其他所有代理碰撞，只排除有證明的對（`plant/through.py`）；斷電拖動腿不再互穿 | 236 次放開＋12 次拖動，最深 1.44 mm；指令軌跡零代理互碰（守衛測試）；代價 RTF ≥ 2.17×；MJX 待 phase 3（31 248 對） |
 | Bring-up 校準與系統鑑別流程（隱藏真值的模擬驗證） | 水平殘差 0.023°；曲柄零點 14 次保持 0.112° rms；J0 誤差 4 %、kv 7 %；延遲 ≤ 0.03 ms；`ident/`、[`bringup.md`](docs/bringup.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 

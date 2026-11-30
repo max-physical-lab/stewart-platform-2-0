@@ -7,7 +7,7 @@ Frames are drawn from the sim camera model (vision/synth.py) for a ball of known
 (the flight filter, removed in 3417ee79, read `px` as the center's projection and `d_px` as the outline's minor axis). Tables, each row an
 imaging condition: miss rate (no detection), outliers (a pixel error over 3 px), the pixel error's bias (mean) and rms per
 axis, the same for d_px, and the rms against the pixel noise the filters assume (the retired flight filter's FlightSpec: 0.6 px for
-both; balance/sensor.py CameraSpec's sim camera: 0.3 px, 0.5 px). The bias is separated from the scatter because a
+both; plant/sensor.py CameraSpec's sim camera: 0.3 px, 0.5 px). The bias is separated from the scatter because a
 filter treats a bias as a calibration error (≤ 1–2 px, docs/bringup.md §4), not as noise.
 """
 
@@ -21,10 +21,10 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.ball import BALLS
-from balance.camera import Camera
+from plant.ball import BALLS
+from plant.camera import Camera
 from kin.crank import pose_rotation
-from balance.plant import ASSETS
+from plant.plant import ASSETS
 
 from . import markers, synth
 from .detect import Detector, DetectorSpec

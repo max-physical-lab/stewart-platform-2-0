@@ -4,7 +4,7 @@ angles the host sent and the encoders read back.
 The stream is host/excite.py's `excite` (pose about home).
 `fit` runs the cascade (ident/cascade.py) over the sent targets from the first read and least-squares the end-to-end
 response of all six legs at once: kp, kv_eff = kv·J0/(J0 + Jr), the accelerating and braking ceilings' scales on the
-nominal 24 V tables (balance/servo.py with_vdc) shared; td (host tick → the shaft starts: the F5's delay, the
+nominal 24 V tables (plant/servo.py with_vdc) shared; td (host tick → the shaft starts: the F5's delay, the
 firmware's, the bus's) and gamma (gravity and friction) per leg. J0 = what the accelerating ceiling says: accel ceiling
 = τ/(J0 + Jr) with the torque curve τ(ω) the nominal's (the bench's Kt, the supply): J0 and Kt are not separable
 without a current read (servo42d-model.md §3), so J0 here is "the rotor inertia under the bench's torque", the quantity
@@ -20,15 +20,15 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import least_squares
 
-from balance.kernel import AMAX, KP, KV, NDQ, NP, pack
-from balance.servo import MACHINE_VDC, RPM, load, with_vdc
+from plant.kernel import AMAX, KP, KV, NDQ, NP, pack
+from plant.servo import MACHINE_VDC, RPM, load, with_vdc
 from host.excite import T_MULTI
 
 from .calibrate import HOME
 from .cascade import simulate
 
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
-RPM_CAP = 2500.0  # the F5 speed field the host sends (balance/servo.py RPM_MAX)
+RPM_CAP = 2500.0  # the F5 speed field the host sends (plant/servo.py RPM_MAX)
 
 
 @dataclass
@@ -67,7 +67,7 @@ def effective(rig: dict, run, pose=HOME) -> float:
     """The load inertia seen from the motor along the motion the stream actually made (kg·m²): the Rayleigh quotient of
     the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. What the ceilings
     meet is this, not a leg's own diagonal: six legs moving together share the plate."""
-    from balance.params import drive
+    from plant.params import drive
     from host.dynamics import Dynamics
     d = drive(rig, load()[1]["j0"])
     M = Dynamics(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)

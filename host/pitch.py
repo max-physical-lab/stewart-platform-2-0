@@ -2,7 +2,7 @@
 from any height, any direction, any distance, the way a person or a
 launcher would. A throw is a release: the ball's center p (world mm), its
 velocity v (mm/s) and spin (rad/s, world), and from there it flies
-(balance/flight.py's model in the plant: drag, Magnus) and lands where the
+(plant/flight.py's model in the plant: drag, Magnus) and lands where the
 physics puts it: on the plate, a leg, the base or the table. The world does
 not ask whether the host can catch it; only non-physical input is refused.
 
@@ -16,7 +16,7 @@ A command gives the release either way:
   above the plate top), spin?}: solved with drag (host/launch.py). With
   none of the four, a drop from rest (distance 0 only).
 - a drop {xy, height, v [vx, vy]} (plate mm, mm/s sideways): from rest at
-  that height, as Balance's drops are given (balance/scenarios.py DROP).
+  that height, as Balance's drops are given (evals/scenarios.py DROP).
 `verified`: the release is one of the drops Balance's Monte Carlo verified
 (DROP: from rest within r of the center, height, each sideways speed component within ±DROP_V): a label
 for the page, never a refusal. The aim is where the flight comes down
@@ -32,8 +32,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from balance.flight import crossing, fly, terminal
-from balance.scenarios import DROP, DROP_V
+from plant.flight import crossing, fly, terminal
+from evals.scenarios import DROP, DROP_V
 
 from . import launch
 from host.refused import is_number
@@ -155,7 +155,7 @@ def _aimed(plant, msg) -> tuple[Release, dict]:
 
 
 def verified(plant, rel: Release) -> bool:
-    """The release is one of the drops Balance's Monte Carlo verified (balance/scenarios.py DROP)."""
+    """The release is one of the drops Balance's Monte Carlo verified (evals/scenarios.py DROP)."""
     R, o, top, _, r = plate(plant)
     local = R.T @ (rel.p - o)  # where, in the plate's frame; how it moves, in the world's (as place_ball's)
     h = local[2] - top - r

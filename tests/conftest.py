@@ -28,7 +28,7 @@ def _uses_plant(args: list[str]) -> bool:
     files = [Path(a.split("::")[0]) for a in args]
     if not files or not all(f.suffix == ".py" and f.is_file() and f.resolve().is_relative_to(ROOT) for f in files):
         return True
-    return "balance/plant.py" in imports([relative(f) for f in files])
+    return "plant/plant.py" in imports([relative(f) for f in files])
 
 
 FDS = 1024  # the soft open-file limit a test process runs under (CPython's own suite: libregrtest adjust_rlimit_nofile, a common Linux default)
@@ -53,7 +53,7 @@ def pytest_configure(config) -> None:
     plant (13 s at load 40) on every pytest call."""
     _raise_fd_limit()
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
-        from balance.warm import ensure
+        from evals.warm import ensure
         if _uses_plant(config.args):
             ensure()
 
@@ -68,7 +68,7 @@ def js_meshes():
 
 @pytest.fixture(scope="module")
 def single_rate():
-    """Plants built with MuJoCo at every DT (SP2_MACRO=1, read by balance/plant.py macro_steps when a plant is made): a module comparing the kernel with
+    """Plants built with MuJoCo at every DT (SP2_MACRO=1, read by plant/plant.py macro_steps when a plant is made): a module comparing the kernel with
     the Python plant (fast=False) bit for bit, or pinned to such a trajectory's digest
     (`pytestmark = pytest.mark.usefixtures("single_rate")`); the multi-rate plant is tests/test_multirate.py's."""
     with pytest.MonkeyPatch.context() as mp:  # module scope: before the module's own plant fixtures

@@ -42,7 +42,7 @@ from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL
 from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 
-from balance.plant import ASSETS
+from plant.plant import ASSETS
 
 from . import camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, verbs, warming
 from .live import Live

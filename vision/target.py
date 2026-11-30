@@ -8,7 +8,7 @@ ceiling, the ball) and the markers' contrast would vary with it. What makes a re
 whole turns of a crank are sure (§ ident/boardhome.py).
 
 Two ways to put it on: `top` = lying on the plate's top, **printed face down**, seen through the 6 mm plate (the camera model,
-balance/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, so it is modeled, not ignored); `under` =
+plant/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, so it is modeled, not ignored); `under` =
 stuck below the plate, printed face down, seen through the cover only.
 
 Board coordinates are OpenCV's (x along the printed rows, y down the printed sheet, origin the board's corner); seen from the
@@ -60,7 +60,7 @@ class Target:
 
 def nominal(target: Target, plate_top: float, plate_t: float) -> np.ndarray:
     """(n, 3) plate-frame mm of the corners at the nominal placement: centered, board x along +X, on the surface the target
-    lies on (`plate_top`: the plate's top above its frame's origin, `plate_t` its thickness: balance/camera.Camera)."""
+    lies on (`plate_top`: the plate's top above its frame's origin, `plate_t` its thickness: plant/camera.Camera)."""
     xy = target.corners() - target.size() / 2
     z = plate_top if target.surface == "top" else plate_top - plate_t
     return np.column_stack([xy, np.full(len(xy), z)])

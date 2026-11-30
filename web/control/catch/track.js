@@ -1,7 +1,7 @@
 // What the page makes of the live session's frames in Balance mode (pure: no
 // DOM, no three): the ball on the plate, and how a catch is going. The host
 // does not judge a catch (the real one would not either); the page does, for
-// its words only, with the host's thresholds (hello.sim: balance/scenarios.py
+// its words only, with the host's thresholds (hello.sim: evals/scenarios.py
 // SETTLE_MM, LANDED_MM, DWELL).
 //
 // frame: {t, base: {pose: [x, y, z mm, roll, pitch, yaw deg] the plate's true

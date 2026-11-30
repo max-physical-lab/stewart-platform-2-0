@@ -42,7 +42,7 @@ def _ik(w):
     import json as _json
 
     from kin.crank import CrankIK
-    from balance.plant import ASSETS
+    from plant.plant import ASSETS
     return CrankIK(_json.loads((ASSETS / "rig.json").read_text()))
 
 
@@ -60,7 +60,7 @@ PROBE_RECIPE = ("Platform rig: marker camera on, plate at home, drives enabled. 
 def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     """The platform rig's legmap from one pose move (ident/legmap_pose.py): the commanded crank changes per index and the camera's
     physical ones, matched by assignment; the margin says whether the match is separated."""
-    from balance.camera import Camera
+    from plant.camera import Camera
 
     from . import legmap_pose as LP
     from .marker import pose_from_pixels
@@ -93,7 +93,7 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
 def analyse_legmap(ctx: Ctx) -> Outcome:
     if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (ident/legmap_pose.py), no per-leg move
         return analyse_legmap_probe(ctx, ctx.path("legmap_probe.npz"))
-    from balance.camera import Camera
+    from plant.camera import Camera
 
     from . import legmap
     from .marker import pose_from_pixels
@@ -130,7 +130,7 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
 
 
 def record_homing(ctx: Ctx) -> None:
-    from balance.sensor import CameraSpec
+    from plant.sensor import CameraSpec
 
     from .extrinsics import moved
     from .log import Recorder
@@ -151,7 +151,7 @@ def record_homing(ctx: Ctx) -> None:
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:
-    from balance.camera import Camera
+    from plant.camera import Camera
 
     from . import turns
     d = json.loads(ctx.need("homing.json", RECIPE_HOME).read_text())

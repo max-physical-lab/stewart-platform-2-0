@@ -1,5 +1,5 @@
 """The real lens: focal lengths, principal point and distortion from ChArUco frames (OpenCV's calibration), and the map from a
-raw pixel to the pixel the rig's distortion-free pinhole (balance/camera.Camera) would have shown.
+raw pixel to the pixel the rig's distortion-free pinhole (plant/camera.Camera) would have shown.
 
 The listing says "102° distortion-free"; a 102° lens is not, and the model has no distortion term (docs/bringup.md open item 9).
 So the board pipeline (ident/boardfit.py, ident/boardhome.py) works in the model's ideal pixels: a detected pixel is undistorted
@@ -80,7 +80,7 @@ def calibrate(target: Target, frames, through_cover: bool = True, rational: bool
 
 
 def to_model(intr: Intrinsics, px, cam) -> np.ndarray:
-    """(k, 2) raw OpenCV pixels -> the model's ideal pixels (balance/camera.py Camera.pixel_of: pixel i covers [i, i+1), center
+    """(k, 2) raw OpenCV pixels -> the model's ideal pixels (plant/camera.py Camera.pixel_of: pixel i covers [i, i+1), center
     w/2, h/2, focal cam.f): the same directions, without the lens's distortion."""
     px = np.asarray(px, np.float64).reshape(-1, 1, 2)
     if len(px) == 0:

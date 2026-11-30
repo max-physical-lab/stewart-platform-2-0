@@ -22,8 +22,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from balance.camera import Camera
-from balance.plant import ASSETS
+from plant.camera import Camera
+from plant.plant import ASSETS
 
 from . import cli
 from .detect import Detection

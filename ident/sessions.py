@@ -27,7 +27,7 @@ def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: flo
 def _rig_camera():
     import json
 
-    from balance.camera import Camera
-    from balance.plant import ASSETS
+    from plant.camera import Camera
+    from plant.plant import ASSETS
     return Camera(json.loads((ASSETS / "rig.json").read_text()))
 

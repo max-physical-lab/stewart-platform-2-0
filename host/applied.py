@@ -9,7 +9,7 @@
 Only what a step has FITTED (status `done`, host/calfile.py) is applied; the rest stays the nominal model and is named in
 `placeholders()` with why, so a sim that is refit and validated is never mistaken for one that is not. The sim's builders are in
 ident/sim.py (`world_of`). The leg table and signs (`legmap`, `sign`) are the firmware's: not applied here.
-Nothing here imports balance.camera at the top (it loads mujoco): the camera and lens models are imported where they are used.
+Nothing here imports plant.camera at the top (it loads mujoco): the camera and lens models are imported where they are used.
 """
 
 from __future__ import annotations
@@ -21,12 +21,12 @@ from pathlib import Path
 import numpy as np
 
 
-TAU_NOMINAL = 0.020  # s: the camera latency a host assumes before step 7 (balance/sensor.py CameraSpec)
+TAU_NOMINAL = 0.020  # s: the camera latency a host assumes before step 7 (plant/sensor.py CameraSpec)
 # placeholder -> (the step that replaces it, what it stands for). `None`: nothing built replaces it yet (an open item).
 PLACEHOLDERS = {
     "encoder zero error": ("level-final", "0 (an uncalibrated plate stands 0.5-1 deg off level)"),
-    "drive kp, kv, td, J0, ceilings": ("servo", "the bench-fitted SERVO42D (balance/servo.py)"),
-    "camera latency": ("latency", "20 ms (balance/sensor.py CameraSpec)"),
+    "drive kp, kv, td, J0, ceilings": ("servo", "the bench-fitted SERVO42D (plant/servo.py)"),
+    "camera latency": ("latency", "20 ms (plant/sensor.py CameraSpec)"),
     "camera pose, focal scale, principal point": ("camera", "the rig's pinhole (rig.json camera)"),
     "camera noise": ("camera", "0.3 px"),
     "leg table and signs signed off": ("legmap", "the CAD's order"),
@@ -34,7 +34,7 @@ PLACEHOLDERS = {
     "back-drive friction, belt compliance, plate mass": (None, "0 / CAD [open] 8 #6: not extracted from the logs yet"),
     "lens distortion, acrylic index and thickness": (None, "a distortion-free pinhole + the rig's slabs [open] 8 #9"),
     "rim cameras: mounts (jig fit)": (None, "the CAD's [open] 8 #8, H1/H2: no rim cameras or jig on the machine"),
-    "tennis contact time, C_d": (None, "literature (balance/ball.py) [open] bringup 5.2"),
+    "tennis contact time, C_d": (None, "literature (plant/ball.py) [open] bringup 5.2"),
     "camera ball-diameter noise": (None, "0.5 px / the 5/3 ratio: markers cannot measure the ball's apparent diameter"),
 }
 
@@ -98,7 +98,7 @@ class Applied:
     def camera(self, cam):
         """The camera the host reads frames with. The board's model (lens, then the pose the board's fit found, as skipwatch.Model
         builds it) when it is applied; else the camera step's delta; else the rig's own."""
-        from ident.boardfit import lens  # balance.camera: mujoco
+        from ident.boardfit import lens  # plant.camera: mujoco
         from ident.extrinsics import moved
         intr = self._board_lens()
         if self.model is not None and intr is not None:
@@ -128,9 +128,9 @@ class Applied:
         return default if self.tau is None else self.tau
 
     def kf_noise(self, cam):
-        """balance.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),
+        """control.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),
         or None when the camera step has not measured it (the caller keeps its defaults)."""
-        from balance.estimator import KFSpec  # balance: mujoco
+        from control.estimator import KFSpec  # balance: mujoco
         if self.noise_px is None:
             return None
         plate = cam.center + np.array([0.0, 0.0, cam.plate_top])

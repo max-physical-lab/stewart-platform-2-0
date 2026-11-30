@@ -7,7 +7,7 @@
 - `npm run assets` — 背景跑，管線 `tools/stages.py` 的 `assets`：`build` → `servo` → 〈space 段〉 → `delivery`，全部生成物（乾淨 checkout 跑測試前必跑）。每階段 log 與心跳在 `design/out/stages/`；`uv run python tools/stages.py status assets` 看進度；卡死（無輸出、無 CPU 30 分）自動殺。
 - `npm run build` — 背景跑：顯示網格 model.glb、MJCF、與 space/ 判定用的碰撞網格 collision.npz（只存參與碰撞的零件；每片三角形量過的 slack，一對以兩件各自的最大 slack 判；每件另帶 0.1 mm 的憑證網格與 eps，`twin/deflection.py`）。網格不變的產生器改動只需 `uv run python -m twin.restamp` 重蓋戳記，key 不變、動作空間不重算。規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產。
 - `npm run servo` — bench 數據 → SERVO42D 模型擬合（`mech/servo_fit.py`）→ web/assets/servo.json。
-- `npm run space` — 背景跑，管線 〈space 段〉：`limits` → `clearance` → `python -m space space`（動作空間極值與 home，傾斜錐最寬的 z0）→ web/assets/motion_space.json → `twin/constrain.py`（把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml）→ `balance/envelope.py`（平衡器在 home 每顆球的傾斜上限，繞球的樞軸，認證）寫進 motion_space.json 的 home.balance。build 之後必跑。接觸檢查 `balance/contacts.py` 是按需工具：`sh tools/run.sh 2 uv run python -m balance.contacts`。
+- `npm run space` — 背景跑，管線 〈space 段〉：`limits` → `clearance` → `python -m space space`（動作空間極值與 home，傾斜錐最寬的 z0）→ web/assets/motion_space.json → `twin/constrain.py`（把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml）→ `control/envelope.py`（平衡器在 home 每顆球的傾斜上限，繞球的樞軸，認證）寫進 motion_space.json 的 home.balance。build 之後必跑。接觸檢查 `evals/contacts.py` 是按需工具：`sh tools/run.sh 2 uv run python -m evals.contacts`。
 - `npm run limits` — ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（過期會被拒用）。
 - `npm run clearance` — 背景跑：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；主機的引擎與 space 搜尋要它，過期或沒有就拒絕）。
 - `npm run delivery` — 背景跑：模擬機器上量 F5 送達造成的抖動（3 組驅動器時脈 × 16 個 G474 相位）→ web/assets/delivery.json。主機的抖動預算讀它；時序、CAN、驅動器、G474 韌體核心（`firmware/g474/core`）、量測協定、伺服參數或 plant 的檔（stewart.xml、rig.json、servo.json、twin/materials.json）改了要重跑，過期會被拒用。
@@ -29,11 +29,11 @@
 
 ## 球平衡與錄製
 
-- `uv run python -m balance.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → design/out/balance/（數據與圖）。
-- `uv run python -m balance.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → `design/out/balance/`（sensing.json、png）。
-- `uv run python -m balance.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png。
-- `uv run python -m balance.montecarlo -n 200` — 背景跑（`sh tools/run.sh`）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png。
-- `uv run python -m balance.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `design/out/balance/`（impact.json）。
+- `uv run python -m evals.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → design/out/balance/（數據與圖）。
+- `uv run python -m evals.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → `design/out/balance/`（sensing.json、png）。
+- `uv run python -m evals.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/evals/scenarios.json、balance-scenarios.png。
+- `uv run python -m evals.montecarlo -n 200` — 背景跑（`sh tools/run.sh`）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png。
+- `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `design/out/balance/`（impact.json）。
 - `uv run python -m host.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）。
 
 ## 伺服器、預覽、CAD 更新

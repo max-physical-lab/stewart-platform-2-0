@@ -27,11 +27,11 @@ from dataclasses import replace
 
 import numpy as np
 
-from balance.ball import BALLS
-from balance.control import ControlSpec
+from plant.ball import BALLS
+from control.balancer import ControlSpec
 from .shadow.plantver import plant as make_plant  # the sim hub's plant: nominal, or calibrated (05 P2.10)
-from balance.scenarios import lag
-from balance.sensor import Sensor
+from evals.scenarios import lag
+from plant.sensor import Sensor
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import Inbox
 from space.scene import stamp
@@ -170,7 +170,7 @@ class Live(Built):
         progress.step("motion models")
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
         progress.step("ball delay fit")
-        tau = lag(ball)  # fitted once per ball and build on this machine (~5 s CPU; balance/scenarios.py)
+        tau = lag(ball)  # fitted once per ball and build on this machine (~5 s CPU; evals/scenarios.py)
         progress.step("motion space")
         cap = SPEC.tilt_max if p.tilt_cap is None else p.tilt_cap  # (None: a ball of the caller's own, not Live's)
         safety: Safety | None = getattr(self, "safety", None)  # the motion space (twin/space.py, in this process): built once

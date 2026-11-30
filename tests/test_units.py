@@ -14,7 +14,7 @@ def test_g_mm_is_g_m_in_mm():
     assert units.G_M == 9.81 and units.G_MM == 9810.0
 
 
-@pytest.mark.parametrize("rel", ["balance/estimator.py", "balance/ctlkernel.py", "balance/flight.py", "balance/validate.py", "mech/model.py",
+@pytest.mark.parametrize("rel", ["control/estimator.py", "control/ctlkernel.py", "plant/flight.py", "evals/validate.py", "mech/model.py",
                                  "mech/dynamics.py", "host/ballcaps.py"])
 def test_no_module_writes_its_own_gravity(rel):
     for node in ast.walk(ast.parse((ROOT / rel).read_text())):

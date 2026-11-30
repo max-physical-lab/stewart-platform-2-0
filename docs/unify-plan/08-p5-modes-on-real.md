@@ -65,7 +65,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 ### 0.4 完成定義（可量測）
 
 1. `uv run python -m host.client mode balance --secs 10 --record NAME` 在 emu 上：trial `ended: done`，`ladder.emu.json` 有一筆 S1 證據；同一則訊息 playground 的預飛卡送出的內容逐位元相同（`tests/preflight.test.mjs`）。
-2. emu + `--camera emu`：S2 Balance 在 30 s、scale 0.25 內把 (20, 0) mm 的球穩定在目標 `SETTLE_MM = 5.0` mm 內（`balance/scenarios.py:52`）；tick 逾時 < 1 %。
+2. emu + `--camera emu`：S2 Balance 在 30 s、scale 0.25 內把 (20, 0) mm 的球穩定在目標 `SETTLE_MM = 5.0` mm 內（`evals/scenarios.py:52`）；tick 逾時 < 1 %。
 3. 相機通道被殺：≤ 2 tick 內轉 Hold，`runner.failed is None`，machine state 仍是 `on`，trial `ended: camera`。
 4. `"wall"` 模式：`_call` 回傳 < 1 ms（stub worker 30 ms 後才回）；emu 的 Catch 5 次落球 ≥ 4 次接住且 3 s 內不掉（基準先在 sim 同樣落球量測，驗收為 emu ≥ sim − 1）。
 5. sim 軌跡雜湊不變：`vision.simhash --mode {balance,catch,return,rally}` 四個摘要在 P5.0 與 P5.1 的 felix 結果逐位元相同。
@@ -115,7 +115,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | 離 tick 規劃 | `catching/offtick.py:34`、`52-60`、`74-98` | `MODES = ("proc","model")`；`:77` 斷言只有一個執行緒呼叫規劃；`:95` `self._back(out, reply(o["conn"]))` 同步等 |
 | 接觸擬合 | `host/retlearn.py:80-104` | `:97` `call(learned, args)` 同步等 |
 | 模擬 emulator | `host/emulator.py:41`、`56-63`、`65-73`、`106-125` | `CHUNK = 0.004`；`_apply` 只認 `fault`／`reboot`；沒有相機或球通道 |
-| emulator 的 plant | `host/emu/plants.py:59-65`、`host/emu/rig.py:59` | `rig.world.p` 是 `MujocoPlant` 包裝；真正的 `balance.plant.Plant` 在 `.plant`（`:65`） |
+| emulator 的 plant | `host/emu/plants.py:59-65`、`host/emu/rig.py:59` | `rig.world.p` 是 `MujocoPlant` 包裝；真正的 `plant.plant.Plant` 在 `.plant`（`:65`） |
 | 球動作 | `host/world.py:17`、`49`、`81` | `BALL_ACTIONS`；`ball(plant, runner, rng, act, msg)`；只有 `push` 用 `runner.at`（`:81`） |
 | 腳本錄製 | `host/realrecord.py:45-75`、`144-156` | `Recording` 在 tick 鎖下 attach／detach，`detach` 彈掉 `host.tick`／`host.frame` 的實例屬性（`:73-74`）；`save_soon` 的 `told` 回呼（`:147-151`） |
 | 測試（真機） | `tests/test_real_emu.py:81-94` | `set_mode("balance")` 後斷言 \|xyz − home\| < 1.0 mm、tilt < 0.3°（`:94`） |
@@ -138,7 +138,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | `host/runner.py`（sim `Runner`） | 只讀；`_post` 的順序是參考（`:85-90`） |
 | `host/host.py`（`Host.frame`、`:226-229` 的時間夾） | 照呼叫 |
 | `host/plan.py`、`host/level.py` | 呼叫（Return 內部用 level） |
-| `balance/control.py`（`ControlSpec.tilt_max = 12.0`，`:81`）、`balance/sensor.py`、`balance/plant.py`（`tilt_cap` `:157-171`）、`balance/camera.py`、`balance/estimator.py`、`balance/ball.py` | 建構、呼叫 |
+| `control/balancer.py`（`ControlSpec.tilt_max = 12.0`，`:81`）、`plant/sensor.py`、`plant/plant.py`（`tilt_cap` `:157-171`）、`plant/camera.py`、`control/estimator.py`、`plant/ball.py` | 建構、呼叫 |
 
 可以改的（closure 外）：`host/automodes.py`、`modereg.py`、`returner.py`、`rallylive.py`、`rallier.py`、`catch.py`、`catchspec.py`、`returnbits.py`、`retlearn.py`、`host/real*.py`、`host/live.py`、`livestate.py`、`commands.py`、`report.py`、`hostframe.py`、`policy.py`、`server.py`、`certify.py`、`machsel.py`、`calib.py`、`client.py`、`world.py`、`motion.py`、`safety.py`、`host/emulator.py` 與 `host/emu/*`、`catching/offtick.py`、`offwire.py`、`filtered.py`、`vision/cli.py`、`sensor.py`、`simhash.py`、`ident/apply.py`、`calfile.py`、`log.py`（名單沿用設計稿與 02 章 D4；若某檔實際在 closure 內，lint 的閘會在該 commit 擋下，處理方式是把該改動搬到 closure 外的呼叫端，不是蓋章日）。
 
@@ -154,7 +154,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 
 | 規則 | P5 怎麼守 |
 |---|---|
-| 真機路徑不 import mujoco／coal（`tests/test_real_no_sim_imports.py:10`） | 新的真機路徑模組（`realsensor`、`realdrive`、`realmodes`、`modectx`、`modegate`、`ladder`、`aims`、`modeframe`、`trialmeter`）頂層不 import 重東西；重 import 放函式內，並加進該測試的 `MODULES`。真機行程本來就會在執行期載入 MuJoCo（`host/realtwin.py:20-25` 經 `twin_of` 建 `balance.plant.Plant`），那是允許的 |
+| 真機路徑不 import mujoco／coal（`tests/test_real_no_sim_imports.py:10`） | 新的真機路徑模組（`realsensor`、`realdrive`、`realmodes`、`modectx`、`modegate`、`ladder`、`aims`、`modeframe`、`trialmeter`）頂層不 import 重東西；重 import 放函式內，並加進該測試的 `MODULES`。真機行程本來就會在執行期載入 MuJoCo（`host/realtwin.py:20-25` 經 `twin_of` 建 `plant.plant.Plant`），那是允許的 |
 | 每檔 ≤ 300 行 | 目前 `host/reallive.py` 288、`host/live.py` 300、`host/returner.py` 296、`host/client.py` 293、`web/control/main.js` 300（`wc -l`）。每步都寫明新碼放哪；`reallive.py` 的 `drive`／`hold`／`_watch` 搬到 `host/realdrive.py` |
 | 安全不變式 | Stop 免費且不排隊（`host/reallive.py:90-130`）；Release 不由看門狗發出；非 enable 的電源動作一律收在 Hold（`host/realcmd.py:51-61`）；跳動守衛不動（`host/realrun.py:28-29`）；先認證再動作；校準被拒就擋 `real:`（`host/machsel.py:84-97`）；租約丟了就 Hold（`host/reallive.py:253-269`）。**P5 的每個新程式路徑都必須有一條測試證明沒有削弱上面任何一條** |
 | 重運算走 felix | 所有 pytest／emu／simhash 一律 `sh tools/run.sh [-m GB] <n> <cmd>`（CLAUDE.md〈運算資源〉）；oscar 只做 lint／tsc／小 node 測試 |
@@ -244,10 +244,10 @@ frame 新增 `host.readiness_rev`（頁面漏了廣播就發 `readiness.get`）�
 | `step:<id>` | `ident/calfile.py:32` 的 `STEPS` 之一未完成 |
 | `camera` | 沒設定、停滯 > 0.25 s、死了、太慢（ready−t p95 > 30 ms） |
 | `ball` | 球不對（例如 Rally 要 tennis，`host/rallylive.py:37`） |
-| `tilt_cap` | `web/assets/motion_space.json`（建置產物，gitignored）沒有該球的 `home.balance`（`balance/plant.py:165-168`） |
+| `tilt_cap` | `web/assets/motion_space.json`（建置產物，gitignored）沒有該球的 `home.balance`（`plant/plant.py:165-168`） |
 | `ladder`、`planner`、`stage_max`、`lag` | 前一階沒過；規劃行程沒活或沒暖；超過 `--stage-max`；球的 lag 擬合失敗（`host/realtwin.py:27-30`） |
 
-本表是 `missing[].code` 的**唯一**清單（04 P1.4 的 `needs` 只能用這些 code）。**沒有 `ext`**（00-R27）：外部三相機只存在於研究模型（`docs/hardware/extcam.md`、`balance/extcam.py`），沒有硬體、沒有擁有者（camd 只管一台）、沒有校準步驟。要上硬體時的閘：(1) 硬體存在；(2) camd 擴成多相機且每台寫 `camera.owner`；(3) 外參校準步驟加進 `ident/calfile.py:32` 的 `STEPS`；三者都成立才在本表加 `ext` code。每個 `hint` 必須能被 CLI parser 解析（`test_every_hint_parses`，12 §6）。
+本表是 `missing[].code` 的**唯一**清單（04 P1.4 的 `needs` 只能用這些 code）。**沒有 `ext`**（00-R27）：外部三相機只存在於研究模型（`docs/hardware/extcam.md`、`plant/extcam.py`），沒有硬體、沒有擁有者（camd 只管一台）、沒有校準步驟。要上硬體時的閘：(1) 硬體存在；(2) camd 擴成多相機且每台寫 `camera.owner`；(3) 外參校準步驟加進 `ident/calfile.py:32` 的 `STEPS`；三者都成立才在本表加 `ext` code。每個 `hint` 必須能被 CLI parser 解析（`test_every_hint_parses`，12 §6）。
 
 ### 4.4 `~/sp2-state/ladder.json`（`sp2.ladder/1`，原子取代 + flock）
 
@@ -318,7 +318,7 @@ class ModeContext:
     rig: dict
     ball_name: str
     ball: Ball                        # sim: p.ball；real: Applied.ball(BALLS[name])
-    pivot: np.ndarray                 # balance.control.pivot(plant)
+    pivot: np.ndarray                 # control.balancer.pivot(plant)
     camera: Camera                    # sim: live.sensor.cam；real: Applied.camera(Camera(rig))
     kf: KFSpec
     lag: float                        # sim: live.lag；real: lag(ball, servo, j0)，開啟時擬合
@@ -440,8 +440,8 @@ def open_sensor(spec: str, cam: Camera, clock, options: dict) -> RealSensor | No
 | 改 | `host/emulator.py`（180 → ≈ 215）、`host/machsel.py` 的 `open_machine`（emu 分支，`:105-110`）、`host/reallive.py` 的 `build`（傳 `emu={"ball": …}`） |
 
 **emulator 側（`camwire.py`）**
-- `CamWire(plant, fd, seed)`：`plant` 必須是**內層的** `balance.plant.Plant`，也就是 `rig.world.p.plant`（`host/emu/plants.py:65`）——`rig.world.p` 是 `MujocoPlant` 包裝（`:59`），**不是** `Plant`，沒有 `.m`／`.visual`／`.rig`；`--plant crude` 時根本沒有內層 plant，所以 `--camera emu` 只在 mujoco plant 下合法（§10 差異 2）。
-- 用 `balance.sensor.Sensor.drawn(plant, rng)`（`balance/sensor.py:68-72`，closure 內，照用）。`next_exposure()` = `sensor.idle_until()[0]`（`:90-93`）。`pump()` 呼叫 `sensor.update()`（`:95`），每幀寫一列 `struct "<5d"`：`(t_plant, ready_plant, u, v, d)`，沒偵測到用 NaN。
+- `CamWire(plant, fd, seed)`：`plant` 必須是**內層的** `plant.plant.Plant`，也就是 `rig.world.p.plant`（`host/emu/plants.py:65`）——`rig.world.p` 是 `MujocoPlant` 包裝（`:59`），**不是** `Plant`，沒有 `.m`／`.visual`／`.rig`；`--plant crude` 時根本沒有內層 plant，所以 `--camera emu` 只在 mujoco plant 下合法（§10 差異 2）。
+- 用 `plant.sensor.Sensor.drawn(plant, rng)`（`plant/sensor.py:68-72`，closure 內，照用）。`next_exposure()` = `sensor.idle_until()[0]`（`:90-93`）。`pump()` 呼叫 `sensor.update()`（`:95`），每幀寫一列 `struct "<5d"`：`(t_plant, ready_plant, u, v, d)`，沒偵測到用 NaN。
 - `emulator._advance`（`:65-73`）改成 `w.advance(min(want, w.p.t + CHUNK, camwire.next_exposure()))`，之後呼叫 `camwire.pump()`。不切分的話，4 ms 的 chunk 會讓球在曝光時間戳之外最多 4 ms 取樣（飛行 3 m/s 約 12 mm）。
 - `_apply`（`:56-63`）新增 `ball <act> [json]`：呼叫 `host.world.ball(plant, None, rng, act, msg)`（`host/world.py:49`），`plant` 同樣是內層。**只允許 `place`、`drop`、`throw`、`remove`**：`world.ball` 只有 `push` 動作用 `runner.at`（`host/world.py:81`），傳 `runner=None` 對這四個安全；`flick` 要先有球在板上（`:73-74`），也可用但不列入。**先查證**：`drop`／`throw` 經 `pitch.release(plant, msg)`、`_let_go`（`:26-46`）會呼叫 `plant.flush()` 與 `plant.release_ball`，確認這些在 emulator 的 plant（powered=False 的 `MujocoPlant`，`host/emu/plants.py:62-65`）上不依賴 sim 專屬屬性（`plant.placed`、`plant.table`）。查完把結果寫進 commit message。
 - 新旗標 `--camera-fd N`；`EmuProcess.ball(act, **msg)` 寫 stdin 一行（`:111-116` 的 `command` 同樣機制）。
@@ -565,7 +565,7 @@ def aim(live, msg: dict) -> None   # {type: return|rally}：aims.return_aim／ra
 
 **改 `host/reallive.py` 與 `host/realsession.Session.open`**
 - `RealLive` 新增 `applied`（P3.6 的 `load_applied(calib_path)`；扁平檔回空 `Applied` 且 `legacy=True`——**不得**走 `ident/apply.py:58-60` 的 `_kind(path)`，那會在扁平檔上丟 `KeyError`，§10 差異 1）、`ladder`、`return_aim`、`rally_aim`、`rally_cam`、`motion_planner`（`Motion(rig, RATE).planner`，在 `build()` 中、`start()` 之前建，仿 `host/realtwin.py:home_plan` 的做法）、`stage_max`。
-- `Session.open(prepare=True)` 在連線前擬合 `lag(ball, applied.servo, applied.j0)`（簽名 `balance/scenarios.py:84`）。
+- `Session.open(prepare=True)` 在連線前擬合 `lag(ball, applied.servo, applied.j0)`（簽名 `evals/scenarios.py:84`）。
 
 **client**（子命令由 12 的目錄自動產生，**不新增 `host/client/modes.py`**；00-R5）
 
@@ -640,7 +640,7 @@ uv run python -m host.client --hub real return --distance 1000 --azimuth 180 [--
 - 真機 Rally：`ctx.set_wall = None`（D9）；belief 用 `rallylive.setup(rally_aim)`（`host/rallylive.py:41-43`）＝使用者貼好的牆（rally 步驟的輸入）。
 - **測試**
   - `tests/test_real_return_emu.py`（emu，lane n=2，≈ 120 s）：`ball throw` 5 次（預設 throw）→ ≥ 3 次擊球且主機預測落點在 300 mm 內；先量 sim 基準，驗收為相對值。
-  - `tests/test_real_rally_emu.py`：**先查證**——emulator 的 plant 沒有牆，除非在 emulator 行程內呼叫 `plant.set_wall`（`balance/plant` 的方法，sim 用法見 `host/rallylive.py:49`）。做法：emulator stdin 新增 `ball wall <distance> <azimuth>`（只在 emulator 行程內設牆）；主機側 ctx 維持 `set_wall=None`。驗收：emu + tennis 的 streak ≥ 3。
+  - `tests/test_real_rally_emu.py`：**先查證**——emulator 的 plant 沒有牆，除非在 emulator 行程內呼叫 `plant.set_wall`（`plant/plant` 的方法，sim 用法見 `host/rallylive.py:49`）。做法：emulator stdin 新增 `ball wall <distance> <azimuth>`（只在 emulator 行程內設牆）；主機側 ctx 維持 `set_wall=None`。驗收：emu + tennis 的 streak ≥ 3。
 - **commit 邊界**：(a) Return；(b) Rally。
 - **回滾**：`git revert`，或降低階上限。
 
@@ -711,7 +711,7 @@ uv run python -m host.client --hub real return --distance 1000 --azimuth 180 [--
 ## 10. 與設計稿的差異（以程式為準）
 
 1. **扁平校準檔在 `Applied.load` 更早就炸**。設計稿說 `calfile.py:54-55` 在缺 `steps` 時丟例外；實際 `ident/calfile.py:54-55` 是 `Outcome` 的欄位定義（docstring 在 `:52-53`），與拒絕無關。實際：`ident/apply.py:146-148` 的 `_kind` 做 `json.loads(...)["kind"]`，扁平檔**先在這裡 `KeyError`**，到不了 `CalFile`；`CalFile` 自己的拒絕在 `ident/calfile.py:112-114`。結論不變（主機端載入器要把扁平檔對映成「沒有擬合」），但載入器不能重用 `Applied.load` 的前兩行。
-2. **emulator 的 `rig.world.p` 是 `MujocoPlant` 包裝，不是 `balance.plant.Plant`**（`host/emu/plants.py:59-65`，`host/emu/rig.py:59`）。`Sensor.drawn`（`balance/sensor.py:68`）與 `world.ball` 要的是內層 `.plant`；`--plant crude`（`host/emulator.py:152`）沒有內層。設計稿的 `CamWire(plant, …)` 沒說清楚。
+2. **emulator 的 `rig.world.p` 是 `MujocoPlant` 包裝，不是 `plant.plant.Plant`**（`host/emu/plants.py:59-65`，`host/emu/rig.py:59`）。`Sensor.drawn`（`plant/sensor.py:68`）與 `world.ball` 要的是內層 `.plant`；`--plant crude`（`host/emulator.py:152`）沒有內層。設計稿的 `CamWire(plant, …)` 沒說清楚。
 3. **幀的順序不是字面上的「與 sim 相同」**。sim：tick → plant 步進 → `_post` 的幀（`host/runner.py:85-90`）；真機設計：status → poll → `host.frame` → `host.tick`。對模式等價（幀都在下一次 `pose` 前處理，`Host.frame` 夾時間，`host/host.py:226-229`），但文字上不能寫成鏡射。
 4. **`host/realframe.py:25` 有三個模式（idle／move／script），`tests/test_real_live.py:45` 斷言兩個**——設計稿已指出；我多找到 `tests/test_real_live.py:89` 的 frame 差集斷言，P5.4 加 `host.readiness_rev`／`host.trial` 會讓它斷掉，要一起改。
 5. **曲柄不一致的解法是「重建」，不是「重匯 STEP」**。`twin/build.py:129-131` 在建置時用 `cad/hardware.json` 的 `crank_len` 加長曲柄（`twin/crank.py:3-15`），`web/assets/rig.json`（mtime 11-27 00:19）早於 `cad/hardware.json` 的最後一次 commit（11-27 13:01），所以是 stale 的建置產物；oscar 與 `felix:` `~/deploy/sp2-live` 都是 68.8。設計稿的 U4／U5「STEP 重匯或重建」中，**重建（`npm run build`，felix 用 `sh tools/run.sh`）就夠**，STEP 重匯是日後刪掉 `crank_len` 的事。另外 felix 的校準檔 `meta` 只有 `signed_off`／`measured`／`note`／`reference`，**沒有機器可讀的 `crank_mm`／`rig_sha`**（`felix:` 讀到的 key），P0.6 規定舊檔沒有戳記只發警告，所以 readiness 的 `rig` 列要直接比 `rig.json` 與 `cad/hardware.json`，不能只靠戳記。

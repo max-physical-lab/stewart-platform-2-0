@@ -24,7 +24,7 @@ def test_the_real_machines_modules_import_without_mujoco_or_coal():
 def test_the_ball_still_builds_its_mujoco_body_when_asked():
     import mujoco
 
-    from balance.ball import BALLS, add_ball
+    from plant.ball import BALLS, add_ball
 
     spec = mujoco.MjSpec()
     add_ball(spec, BALLS["golf"])

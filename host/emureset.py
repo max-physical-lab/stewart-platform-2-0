@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from balance.ball import BALLS
+from plant.ball import BALLS
 
 
 def reopen(live, page, msg: dict) -> None:

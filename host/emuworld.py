@@ -6,8 +6,8 @@ is told to every page as the SIM tells it (host/commands.py sim: {type: throw}),
 
 from __future__ import annotations
 
-from balance.control import ControlSpec
-from balance.settle import SETTLE_MM
+from control.balancer import ControlSpec
+from evals.settle import SETTLE_MM
 
 KEEP_UP = 0.95  # rt under this share of k is behind (host/report.py: the SIM's)
 PASSED = ("type", "action")  # the command's own; the rest is the hand's (xy, height, v, roll …), as the SIM's world.ball reads them

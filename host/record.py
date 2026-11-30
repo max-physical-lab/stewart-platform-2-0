@@ -1,5 +1,5 @@
 """Recorded runs for the replay page (web/replay.html): balance trials on
-the simulated machine (balance/scenarios.py), sampled for drawing.
+the simulated machine (evals/scenarios.py), sampled for drawing.
 
     uv run python -m host.record [golf/flick …] [-o <runs_dir>]   # default: every scenario × ball
 
@@ -12,7 +12,7 @@ Each run is <runs_dir>/<ball>-<scenario>.json (host/paths.py: design/out/runs un
     host (space/platform.py) along the run, one IK branch tracked from the last, unwrapped in time: what the page draws for the
     ghost, no IK there; the page interpolates them), ball_pos (world mm), ball_quat (w, x, y, z), truth, est (the ball and the
     host's estimate of it, plate frame mm; null before the filter has a frame),
-    meta: case, metrics (balance/scenarios.py), target (mm), ball: {kind, radius mm}, plate_top (mm above the platform center
+    meta: case, metrics (evals/scenarios.py), target (mm), ball: {kind, radius mm}, plate_top (mm above the platform center
     at home: where the ball sits), wall (a rally's), frames: [exposure t, ready t, x, y] the host's reading of each frame with
     the ball (plate frame mm)
 and index.json lists every run there: [{name, label}], newest first. Files recorded before hwc.run/1 are refused by the page
@@ -31,11 +31,11 @@ import numpy as np
 from hwc import run as hwcrun
 from hwc.project import ConfigError
 
-from balance import joints
-from balance.ball import BALLS
-from balance.control import ControlSpec
-from balance.plant import ASSETS, Plant
-from balance.scenarios import NAMED, run
+from plant import joints
+from plant.ball import BALLS
+from control.balancer import ControlSpec
+from plant.plant import ASSETS, Plant
+from evals.scenarios import NAMED, run
 from space.platform import Platform
 
 from . import paths, robotjson

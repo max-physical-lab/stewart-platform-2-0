@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from balance.servo import RPM, Servo, SERVO_JSON
+from plant.servo import RPM, Servo, SERVO_JSON
 from mech.dynamics import SI, Dynamics
 from mech.model import mech_model, mesh_props
 from space.platform import Platform

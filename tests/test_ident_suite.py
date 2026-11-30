@@ -6,8 +6,8 @@ import json
 import numpy as np
 import pytest
 
-from balance.params import drive
-from balance.servo import load
+from plant.params import drive
+from plant.servo import load
 from ident import sim, suite
 from ident.marker import MARKS
 

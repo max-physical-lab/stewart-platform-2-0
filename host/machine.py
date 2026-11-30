@@ -30,8 +30,8 @@ from typing import Protocol
 
 import numpy as np
 
-from balance.drive import TICK as DRIVE_TICK
-from balance.servo import RPM_MAX  # noqa: F401 — the host's default motor-speed cap (balance/servo.py), re-exported for host/
+from plant.drive import TICK as DRIVE_TICK
+from plant.servo import RPM_MAX  # noqa: F401 — the host's default motor-speed cap (plant/servo.py), re-exported for host/
 
 from .fwcfg import const
 
@@ -69,6 +69,6 @@ XTAL = 50e-6  # the G474's crystal: its F5 timer off 800 Hz by up to ±50 ppm (b
 
 def machine_clocks(rng, n: int = 6) -> tuple[list, tuple]:
     """A machine's clocks, drawn: each drive's (period, phase) (it serves frames off
-    its bus on its own tick, balance/drive.py) and the G474's F5 timer's."""
+    its bus on its own tick, plant/drive.py) and the G474's F5 timer's."""
     drives = [(DRIVE_TICK * (1 + rng.uniform(-DRIFT, DRIFT)), rng.uniform(0, DRIVE_TICK)) for _ in range(n)]
     return drives, (FW_TICK * (1 + rng.uniform(-XTAL, XTAL)), rng.uniform(0, FW_TICK))

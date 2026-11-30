@@ -1,19 +1,19 @@
 """Balance: the host keeps a ball on the plate (camera -> filter -> balancer).
 
-Each tick the estimator (balance/estimator.py) is advanced to now with the
-input it believed held since the last tick, the policy (balance/control.py
+Each tick the estimator (control/estimator.py) is advanced to now with the
+input it believed held since the last tick, the policy (control/balancer.py
 Balancer, or any (t, estimate) -> pose) picks the next pose from the
 estimate, and the estimator learns what that pose will do to the ball.
 Frames update the estimator whenever they reach the host: the ball's pixel
 read back onto the plate through the host's belief of the plate pose at the
-exposure (host/host.py belief; balance/camera.py backproject).
+exposure (host/host.py belief; plant/camera.py backproject).
 
 The input model: the ball's acceleration on a plate at the pose the host
 expects the platform to have, the setpoint through a first-order lag `lag`
 (s; 0: the setpoint itself). The policy sees only the estimate. A ball no
 frame has seen for LOST s is forgotten (taken away, fallen off, hidden):
 the estimate starts over at the next sighting, the policy has none until
-then (balance/control.py: it levels the plate). A ball seen in the air
+then (control/balancer.py: it levels the plate). A ball seen in the air
 (AIR_MM above the plate, from its apparent diameter) is not on the plate:
 its sighting is kept (the camera saw it) but not read onto the plate.
 """
@@ -25,9 +25,9 @@ from typing import Callable
 
 import numpy as np
 
-from balance.camera import Camera
-from balance.estimator import BallKF, KFSpec, ball_accel
-from balance.load import Load
+from plant.camera import Camera
+from control.estimator import BallKF, KFSpec, ball_accel
+from control.load import Load
 from host.modectx import KF
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
@@ -47,7 +47,7 @@ class Balance:
         self.approach = approach
         self.kf = kf
         self.est = BallKF(k, kf)
-        self.load = Load(kf) if kf.load_min > 0 else None  # a load that stays (balance/load.py)
+        self.load = Load(kf) if kf.load_min > 0 else None  # a load that stays (control/load.py)
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
@@ -76,7 +76,7 @@ class Balance:
             see(host.reads(t, self.base))
         est = self.est.state()
         if self.load is not None and est["ok"] and (L := self.load.held(t)) is not None:
-            est["load"] = L  # balance/control.py adds it to the bias
+            est["load"] = L  # control/balancer.py adds it to the bias
         return self.base + np.asarray(self.policy(t, est), float)  # a translation: tilts add as they are
 
     def _predict(self, t: float, a: np.ndarray) -> None:
@@ -86,7 +86,7 @@ class Balance:
             self.load.tick(t, a)
 
     def frame(self, f, host) -> None:
-        """A frame (balance/sensor.py Frame): read, filtered, kept with its reading.
+        """A frame (plant/sensor.py Frame): read, filtered, kept with its reading.
         A frame can be ahead of the filter: while the machine is not on (stopped,
         a fault, off) or the pose is lost the host asks for no pose, so nothing
         predicted; the filter goes on to it with the host's setpoint (not on:

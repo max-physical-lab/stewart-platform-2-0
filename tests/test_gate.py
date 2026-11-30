@@ -1,4 +1,4 @@
-"""balance/gate.py: the bounds hold (no geom moves farther than D_g between two configurations, no
+"""plant/gate.py: the bounds hold (no geom moves farther than D_g between two configurations, no
 point of a geom farther than `_moved` reads off its poses), and a plant whose pairs are gated is the
 ungated one bit for bit, through falls onto its own parts (the pairs in contact) and onto its stops,
 and through fast heaves (pairs shut, renewed from their poses and opened at pace).
@@ -16,13 +16,13 @@ import mujoco
 import numpy as np
 import pytest
 
-from balance.collapse import put
-from balance.contacts import CARRIED
-from balance.gate import Gate, _joints, _moved, _moved_rel, _rel, reach
+from evals.collapse import put
+from evals.contacts import CARRIED
+from plant.gate import Gate, _joints, _moved, _moved_rel, _rel, reach
 from kin.crank import CrankIK
-from balance.params import DETENT, DETENTS, FRICTION, OMEGA_C
-from balance.plant import ASSETS, Plant
-from balance.stepper import Stepper
+from plant.params import DETENT, DETENTS, FRICTION, OMEGA_C
+from plant.plant import ASSETS, Plant
+from plant.stepper import Stepper
 from space.trajectory import place
 from twin.proxies import CONTACT
 
@@ -46,7 +46,7 @@ def declare(xml: str, pairs) -> str:
 
 
 def _beside(tmp, xml: str):
-    """stewart.xml at tmp with the built assets beside it (balance/fresh.py reads them there)."""
+    """stewart.xml at tmp with the built assets beside it (plant/fresh.py reads them there)."""
     for f in ASSETS.iterdir():
         if f.name != "stewart.xml":
             (tmp / f.name).symlink_to(f)
@@ -208,7 +208,7 @@ def test_the_reaches_are_the_same_at_every_configuration():
 
 def _bound(g, qpos):
     """D_g from the kernel's own update (a pair-less call: only the motion part)."""
-    from balance.gate import update
+    from plant.gate import update
     f, i = np.zeros(0), np.zeros(0, np.int64)
     geoms = (g.geom, np.zeros((0, 3)), np.zeros((0, 9)), f)
     update(0, 0, qpos, 0, f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, g.gr, g.gj, g.gv, g.jt, g.ja,

@@ -106,7 +106,7 @@ RULES = {
     # proxy it collides with
     "end_plate_a": Rule(["rod/end_plate_a"], "hull", split=3),
     # hull 2.40× the part, kept: over zero, home and the 37 certified poses ≥ 0.212 mm from every proxy it collides
-    # with (leg 1's motor block, cert pose 14; split it if a space reaches closer; unpowered: balance/contacts.py)
+    # with (leg 1's motor block, cert pose 14; split it if a space reaches closer; unpowered: evals/contacts.py)
     "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; >= 0.212 mm from every proxy at the certified poses"),
     # each half an L along the rod: one hull filled the step its mount's flange passes (0.004 mm off, SEARCH 7)
     "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "planes"),
@@ -125,11 +125,11 @@ FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/c
          "wall": Rule(["frame/walls/*"], "slab")}
 # every proxy contact: as stiff as the R1 stop (twin/constrain.py LIMIT_SOLREF,
 # MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium). The ball's
-# geom has priority 1 (balance/ball.py): its own parameters win where it hits a proxy
+# geom has priority 1 (plant/ball.py): its own parameters win where it hits a proxy
 CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
            "friction": "0.3 0.005 0.0001"}
 DYN = 4  # the proxies' contype and conaffinity bit (the plate cylinder's too): the ball's is 1, the
-# parts' and table's for the ball PARTS 2 (balance/hit.py), so neither meets a proxy through it
+# parts' and table's for the ball PARTS 2 (plant/hit.py), so neither meets a proxy through it
 RGBA = "1 0.4 0.1 0.3"
 
 
@@ -242,7 +242,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         flag_fat(nm, rule, [pts], [grown], pts, faces, flagged)
         px["verts"] = grown
         out[nm] = px
-    if flagged:  # listed, not refused: the contact probe (balance/contacts.py) decides which overhang a neighbour reaches
+    if flagged:  # listed, not refused: the contact probe (evals/contacts.py) decides which overhang a neighbour reaches
         warnings.warn(fat_report(flagged), stacklevel=2)
     return out
 
@@ -278,7 +278,7 @@ def static(px: dict) -> str:
 
 
 def excludes(root: ET.Element, legs, proxies: dict) -> None:
-    """<contact><exclude>, each with its proof (balance/through.py `apart` checks every non-colliding pair):
+    """<contact><exclude>, each with its proof (plant/through.py `apart` checks every non-colliding pair):
     crank<i> × drive<i>: one joint (A) moves them; swept over ±180° (joint_limits.json) the crank's parts meet
     its drive's only in the bore, by design; mount<i> × plate, mount × mount: bolted, rigid together."""
     contact = root.find("contact")

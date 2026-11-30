@@ -1,4 +1,4 @@
-"""The camera on the real machine's tick: a sensor's frames (balance/sensor.py Frame) read by the host's tick loop, and a
+"""The camera on the real machine's tick: a sensor's frames (plant/sensor.py Frame) read by the host's tick loop, and a
 camera that fails or goes quiet turned into a fault the host can act on, never an exception in the tick.
 
 The sensor is any of: vision/sensor.py VisionSensor (usb:, video:), host/emucam.py EmuCam (emu), or whatever else has the
@@ -17,8 +17,8 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from balance.camera import Camera
-    from balance.sensor import Frame
+    from plant.camera import Camera
+    from plant.sensor import Frame
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
 
@@ -71,7 +71,7 @@ def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | N
         return None
     if spec in ("emu", "emu-marks") and (fd is None or theta is None):
         raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
-    from balance.camera import Camera  # the simulator's camera model (balance/camera.py), on the camera's own path only
+    from plant.camera import Camera  # the simulator's camera model (plant/camera.py), on the camera's own path only
 
     cam = Camera(rig)
     if spec == "emu-marks":

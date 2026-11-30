@@ -1,9 +1,9 @@
-"""balance/fidelity.py's contact reader: a trace without a full contact raises with a reason."""
+"""evals/fidelity.py's contact reader: a trace without a full contact raises with a reason."""
 
 import numpy as np
 import pytest
 
-from balance.fidelity import _crossings
+from evals.fidelity import _crossings
 
 
 def test_crossings_of_a_bounce():

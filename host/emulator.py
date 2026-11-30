@@ -19,7 +19,7 @@ frames to fd N: host/emu/camwire.py, read by host/emucam.py) and `disturb <json>
 line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/usb.py has those for the simulated link),
-bus-off and error frames (the buses are balance/can.py's), a wiring other than the identity one."""
+bus-off and error frames (the buses are plant/can.py's), a wiring other than the identity one."""
 
 from __future__ import annotations
 

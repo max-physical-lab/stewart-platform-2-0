@@ -1,4 +1,4 @@
-"""The plant (balance/plant.py) against independent references (balance/validate.py).
+"""The plant (plant/plant.py) against independent references (evals/validate.py).
 
 Platform: the rigid model (mech/rigid.py, the deleted JS twin's in Python) fed the same
 F5 stream moves the same way, to well under its own tracking error (~0.5 mm
@@ -13,10 +13,10 @@ import dataclasses
 import json
 import re
 
-from balance.ball import BALLS
-from balance.control import pivot
-from balance.plant import ASSETS, Plant
-from balance.validate import RIGID_SPEED, SCENARIOS, bounce, cross_check, rest, roll
+from plant.ball import BALLS
+from control.balancer import pivot
+from plant.plant import ASSETS, Plant
+from evals.validate import RIGID_SPEED, SCENARIOS, bounce, cross_check, rest, roll
 from kin.crank import CrankIK
 
 FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
@@ -53,7 +53,7 @@ def test_ball_stays_at_rest_on_the_level_plate(ball):
 
 def test_ball_state_follows_a_moving_plate():
     # plate rocking (roll ±8°, 3 Hz) with the ball rolling on it, off-center
-    # (the plate driven with an F5 to every drive each 800 Hz tick, no firmware between, as balance/validate.py replay: what is checked
+    # (the plate driven with an F5 to every drive each 800 Hz tick, no firmware between, as evals/validate.py replay: what is checked
     # is the plant's ball; the C firmware's F5 holds jerk the plate enough to hop the ball 37 % of the steps, the delivery's own story)
     p = Plant("golf")
     ik, q, every = CrankIK(p.rig), p.q0, round(1 / 800 / p.m.opt.timestep)
@@ -99,7 +99,7 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_j
     assert p._certified_cap(balls(c + 5e-7)) == 9.0
     with pytest.raises(RuntimeError, match="npm run space"):  # the ball changed since: its cap is not certified
         p._certified_cap(balls(c + 1e-3))
-    with pytest.raises(RuntimeError, match="balance.envelope"):  # sampled between azimuths only: over the cone it covers
+    with pytest.raises(RuntimeError, match="control.envelope"):  # sampled between azimuths only: over the cone it covers
         p._certified_cap({"balls": {"golf": {"pivot": c, "cap": 9.0}}})
     for bad in (balls(cone=8.9), balls(sampled=8.99), balls(cap=0.0, cone=0.0)):  # not the cone's cap, above the sampled, none
         with pytest.raises(RuntimeError, match="certified cap"):
@@ -115,7 +115,7 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_j
 
 def test_a_plant_builds_before_its_caps_are_certified(tmp_path):
     """npm run space: python -m space space rewrites motion_space.json without home.balance,
-    then balance/envelope.py builds plants to certify the caps."""
+    then control/envelope.py builds plants to certify the caps."""
     assets = ASSETS
     for name in ("stewart.xml", "rig.json", "catalog.json", "joint_limits.json", "meshes"):
         (tmp_path / name).symlink_to(assets / name)

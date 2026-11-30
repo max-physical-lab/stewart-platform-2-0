@@ -3,7 +3,7 @@
 
     CrudePlant   a unit inertia on each drive's shaft, held by stops (a jammed leg): fast (the plant's mechanics are not what a
                  firmware test compares), the Python Drive models
-    MujocoPlant  balance/plant.py's machine (the platform, the drives as the numba bank): the real mechanics, for the emulator
+    MujocoPlant  plant/plant.py's machine (the platform, the drives as the numba bank): the real mechanics, for the emulator
                  the host drives (Balance on it, the platform's weight on the legs)
 """
 
@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from balance.drive import Drive
-from balance.servo import MACHINE_VDC, load, with_vdc
+from plant.drive import Drive
+from plant.servo import MACHINE_VDC, load, with_vdc
 from host.wiremsg import N
 
 from .drivelink import DriveLink
@@ -57,16 +57,16 @@ class CrudePlant:
 
 
 class MujocoPlant:
-    """balance/plant.py's Plant, unpowered (a cold machine falls onto its stops), its drives wrapped as links."""
+    """plant/plant.py's Plant, unpowered (a cold machine falls onto its stops), its drives wrapped as links."""
 
     def __init__(self, abs0, clocks, log: list, ball: str | None = "golf", powered: bool = False, **plant_kw):
-        from balance.plant import Plant  # the simulator loads only here
+        from plant.plant import Plant  # the simulator loads only here
 
         self._wrap(Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw), log)  # (plant_kw: Plant's own, e.g. vdc)
 
     @classmethod
     def around(cls, plant, log: list) -> "MujocoPlant":
-        """A Plant the caller built (its ball placed, its drive refit: ident/sim.py, balance/scenarios.py), made cold (its drives
+        """A Plant the caller built (its ball placed, its drive refit: ident/sim.py, evals/scenarios.py), made cold (its drives
         off: the firmware boots them)."""
         for dv in plant.drives:
             dv.enabled = False

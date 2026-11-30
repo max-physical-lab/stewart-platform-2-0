@@ -3,7 +3,7 @@ a balancing session with the hook firing every tick is the one without it, bit f
 
 import numpy as np
 
-from balance.control import Balancer
+from control.balancer import Balancer
 from host.live import Live
 from tests.session import drive
 

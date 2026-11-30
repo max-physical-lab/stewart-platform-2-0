@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.sensor import CameraSpec
+from plant.sensor import CameraSpec
 
 from .sim import World
 

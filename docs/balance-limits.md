@@ -15,7 +15,7 @@ Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機�
 
 **風的診斷（精確）**：LQR 無積分的穩態誤差 e = K₃/K₁·d（K = [1667, 932, 185, 19.9]）；d = 0.476 m/s² → e = 10.16 mm = `i_band` 10。所以舊的預設風限**就是積分閘門**：負載把球推出 10 mm 後積分不跑，濾波器的 bias（`bias_walk` 50）幾秒才學得到。物理界改用認證上限：g/(1+k)·sin 11.27° = 1.37 m/s²（golf；舊表的 1.325 用 10.9°）。
 
-**機制：持續負載檢定（`balance/load.py`，`KFSpec.load_min` 300 mm/s²、`load_t` 1 s、`load_res` 0.3 mm）。** 負載持續時 push 與風在資料上無法區分；區分它們的是 push 會結束。y = xy − C₂（C₂ = 主機指令給球的加速度的二重積分，濾波器的輸入）在負載 d 不變時**正好**是 y = p₀ + v₀t + d·t²/2 + 雜訊，與平衡器做了什麼無關。對最近 `load_t` 的幀做二次最小平方：
+**機制：持續負載檢定（`control/load.py`，`KFSpec.load_min` 300 mm/s²、`load_t` 1 s、`load_res` 0.3 mm）。** 負載持續時 push 與風在資料上無法區分；區分它們的是 push 會結束。y = xy − C₂（C₂ = 主機指令給球的加速度的二重積分，濾波器的輸入）在負載 d 不變時**正好**是 y = p₀ + v₀t + d·t²/2 + 雜訊，與平衡器做了什麼無關。對最近 `load_t` 的幀做二次最小平方：
 1. 殘差均方 ≤ 1.5·r̂ + load_res²（r̂ = 濾波器自己估的幀雜訊，`_noise`）；
 2. 最新 0.1 s 的平均殘差不偏離擬合（3σ + load_res）：剛開始的變化；
 3. **要接手時**再加：窗內任一時刻 τ 都沒有負載階躍——在二次式之外加 hinge (t − τ)₊²/2 的 GLR，階躍 Δ 的 3σ 下界 > 0.2·|d| + 100 mm/s² 就算變化（Basseville & Nikiforov 1993, *Detection of Abrupt Changes*, ch. 2）。只靠 1、2 時，起點落在窗頭 ~0.1 s 內的 0.75–0.8 s push 會過（MC 10/1000，成對平均 +0.0013 s、最壞一個 +0.31 s）；加 3 後合成測試 0.85 s 的 push 不過、0.9 s 的才過；模擬裡 3 改成「3σ 下界」後（見 4），MC 仍有 2/1000 個 0.79 s 的 push 被接手（−0.04／+0.03 s）。
@@ -34,7 +34,7 @@ Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機�
 | 手勢上限（兩顆球，含 4 s 的球風、板推、桌面滑動） | 承諾 | **640/640 撐住** |
 
 ```bash
-sh tools/lane.sh -m 0.8 3 uv run python -m balance.montecarlo -n 1000 -j 3      # 成對於 --kf load_min=0
+sh tools/lane.sh -m 0.8 3 uv run python -m evals.montecarlo -n 1000 -j 3      # 成對於 --kf load_min=0
 uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py                                    # 合成與閉迴路：接手時刻、push 不接（起點×種子）、桌搖、放手、C₂ 偏移、離群幀／掉幀、放手後的過衝
 ```
 
@@ -116,7 +116,7 @@ uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py     
 
 **0.5–2 Hz 的桌面搖晃，任何控制器都無法把球留在 5 mm 內**：全傾角能撐的滾動加速度 g/(1+k)·sin 10.9° = 1.325 m/s²（高爾夫 k = 0.4），低頻的桌面加速度（≥ 1.5 m/s²）超過它，所以搖晃中球必然離開頻帶；梯子的「通過」看的是搖晃結束後回到靜止（0.5 Hz 1.68 m/s²），不是搖晃中留在頻帶。1.5 m/s² 的桌面搖晃 0.5／1／1.5／2 Hz：在頻帶內 0/32，搖晃中最壞球誤差 35／90／36／22 mm（高爾夫），但 32/32 在結束後回到靜止；存活（結束後靜止）才是承諾。
 
-## 蒙地卡羅（`balance.montecarlo`，種子 0：擾動 × 球 × 相機延遲 10–40 ms × 雜訊 0.2–1.0 px × 水平誤差 ±1.5°）
+## 蒙地卡羅（`evals.montecarlo`，種子 0：擾動 × 球 × 相機延遲 10–40 ms × 雜訊 0.2–1.0 px × 水平誤差 ±1.5°）
 
 同一組抽樣（相同 trial id），所以別的設定與基準逐一成對。基準：`292a0bd5`，`lagged` 預設，n = 1000，**1000/1000 收斂**，沉降中位 0.80 s、p90 1.21 s、穩態 rms 中位 1.62 mm。
 
@@ -128,14 +128,14 @@ uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py     
 | drop | 240 | 0.73 | 0.97 |
 
 ```bash
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12
+sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12
 ```
 
 基準不隨 weld／proxy 的改動而變：`53c8ead` 與 `d1726a9` 的 mc_base 逐 trial 相同。穩態 rms 由水平誤差決定（與 level 的相關 0.96）：編碼器零點的誤差讓主機以為的姿態與實際差 ~1.8°，球心在板座標裡偏 ~2 mm，積分與 KF 偏差都看不到它（要有傾角計或放球在中心的標定）；這是設計下限。
 
 ### 選用設定檔 `windy`（`--ctl windy`）：要風的餘裕才開
 
-`balance/control.py` `PROFILES["windy"]` = `i_band` 40、`i_speed` 60、`i_dwell` 0.15（積分只在離目標 40 mm 內、球慢於 60 mm/s、且兩者成立滿 0.15 s 後累積）。預設 `i_band` 10、不閘速度。成對 1000 trial（`292a0bd5` 基準）：
+`control/balancer.py` `PROFILES["windy"]` = `i_band` 40、`i_speed` 60、`i_dwell` 0.15（積分只在離目標 40 mm 內、球慢於 60 mm/s、且兩者成立滿 0.15 s 後累積）。預設 `i_band` 10、不閘速度。成對 1000 trial（`292a0bd5` 基準）：
 
 | 設定 | 風極限 m/s² | push 沉降中位（成對） | push p90 | 成功 | offset／flick／drop p90 |
 |---|---|---|---|---|---|
@@ -145,7 +145,7 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12
 選用的理由：一個有穿堂風的房間（持續負載）值得換。預設不是它的理由：p90 的 +0.58 s 來自大 push（450–780 mm/s² 持續 0.4–0.5 s），沉降 0.6 → 1.4 s。dwell 實驗的 `292a0bd5` 有 1/1000 在時間內不收斂；`cf1beb72` 的自適應雜訊下 1000/1000。
 
 ```bash
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --ctl windy
+sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --ctl windy
 ```
 
 ### 延遲與雜訊（成對於 mc_base2；之前＝固定 `meas_mm` 的 `53c8ead8`）
@@ -159,9 +159,9 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --ctl wind
 | 延遲 60–120 ms + 雜訊 0.6–3 px（3× × 3×） | — | 948/1000（球掉 2） | 1.20（+0.39） |
 
 ```bash
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 80:145
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --noise 2:4   # 991 是 f14934bd 的這列；cf1beb72 的 mc_f_n24 是 990
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 60:120 --noise 0.6:3.0
+sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 80:145
+sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --noise 2:4   # 991 是 f14934bd 的這列；cf1beb72 的 mc_f_n24 是 990
+sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60:120 --noise 0.6:3.0
 ```
 
 預設（無旗標）的標稱 MC：1000/1000，成對於 mc_base2 中位 0.000 s、p90 +0.00 s（`f14934bd`）。延遲與雜訊的行列在 `cf1beb72` 量（`f3e7795e` 只重量了標稱與 2–4 px）。
@@ -170,7 +170,7 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 
 
 ## 校準需求：Balance 對真機的哪些量敏感
 
-每次只把真值的**一個量**移離主機規劃用的名義值（`balance/perturb.py`），400 個 trial 與未擾動的同一組成對。容忍＝沒有新增不收斂、沉降成對中位數升 ≤ 0.05 s、p90 升 ≤ 0.10 s；辨識要做到容忍步階的**約一半**（掃描的階距粗）。基準沉降中位 0.79 s、p90 1.20 s、0 不收斂。
+每次只把真值的**一個量**移離主機規劃用的名義值（`evals/perturb.py`），400 個 trial 與未擾動的同一組成對。容忍＝沒有新增不收斂、沉降成對中位數升 ≤ 0.05 s、p90 升 ≤ 0.10 s；辨識要做到容忍步階的**約一半**（掃描的階距粗）。基準沉降中位 0.79 s、p90 1.20 s、0 不收斂。
 
 | 量 | 試過的步階（✓ 容忍／✗ 不） | 容忍 | 要辨識到 |
 |---|---|---|---|
@@ -209,7 +209,7 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 
 | 自適應 v2（相鄰三幀的二次差，scale 1） | 標稱不變；1–2 px 97.5 %，2–4 px 79.7 % | σ 讀得對，但迴路要比雜訊本身多 ~2× 的平滑 → `adapt_scale` |
 | `adapt_scale` 2／3（n=300，2–4 px） | 98.7 %（沉降中位 1.00 s）／100 %（0.89 s）；scale 2 標稱成對中位 0、p90 +0.015 s | 取 2（已 > 95 %，標稱已驗）；3 的標稱沒量 |
 | **加大增益**（Bryson 權重 ×1/1.4、×1/2；LQR 與 aug） | S(1 Hz) 0.74 → 0.60–0.66，但 S(2 Hz) 1.65 → 1.95–2.1、穩態 rms 0.06 → 0.08–0.10、沉降 0.70 → 0.77–0.79 | 迴路被延遲（相機 20 ms + 平台 5.5 ms）與量測雜訊卡住：交越 ≈ 20 rad/s、相位裕度 62° |
-| **aug LQR**（含平台一階遲滯 τ = 5.5 ms，5 狀態） | 沉降 −3 %、S(2 Hz) −7 %、穩態 rms +10 % | 增益 ≤ 5 %，不值一個狀態；延遲補償的本體是 KF 的歷史重播（`balance/estimator.py`） |
+| **aug LQR**（含平台一階遲滯 τ = 5.5 ms，5 狀態） | 沉降 −3 %、S(2 Hz) −7 %、穩態 rms +10 % | 增益 ≤ 5 %，不值一個狀態；延遲補償的本體是 KF 的歷史重播（`control/estimator.py`） |
 | **MPC**（OSQP，N 步，a/w/jerk 限制進 QP） | 無限制時第一步 = LQR；限制作用時沉降相同；穩態 rms 0.06 → 0.44、S(8 Hz) 0.64 → 1.5 | 負結果；限制該放在狀態（過衝），也就是煞車守衛 |
 | **KF `bias_walk`**（50 → 100…1000） | 風 0.48 → 0.53…1.23；但 2 Hz 搖晃 8 → 3.36（300 起）、MC 沉降 +0–5 %、600 起 MC 掉 2/200 | 偏差學得快 = 把真的外力（推 0.2–0.8 s）吸進偏差再吐回；`bias_walk` 留為 `KFSpec` 欄位（預設 50） |
 | `meas_mm` 0.5 → 0.15–0.3 | 穩態 rms 0.06 → 0.09–0.15 | 變小就追雜訊 |
@@ -218,9 +218,9 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 
 
 ## 目前在預設裡的三個機制
 
-1. **煞車守衛（`ControlSpec.guard` 0.8、`allow` 1 mm，`balance/ctlkernel.py` step）。** 線性律對傾角速率上限（slew 100°/s）是盲的：60 mm 偏置在 0.5 s 首次到達時速度已 150 mm/s，煞不住，過衝 6 mm。現在球以 vc 逼近目標時，以 b = 0.8·a_cap 煞車需要 vc²/2b 加上 jerk 上限把加速度帶到 −b 的斜坡 vc·t_r/2；超過剩下的 |e| + 1 mm 就把 jerk 設成允許的最大。60 mm 沉降 0.70 → 0.46 s。
+1. **煞車守衛（`ControlSpec.guard` 0.8、`allow` 1 mm，`control/ctlkernel.py` step）。** 線性律對傾角速率上限（slew 100°/s）是盲的：60 mm 偏置在 0.5 s 首次到達時速度已 150 mm/s，煞不住，過衝 6 mm。現在球以 vc 逼近目標時，以 b = 0.8·a_cap 煞車需要 vc²/2b 加上 jerk 上限把加速度帶到 −b 的斜坡 vc·t_r/2；超過剩下的 |e| + 1 mm 就把 jerk 設成允許的最大。60 mm 沉降 0.70 → 0.46 s。
 2. **Lagged 姿態信念。** 主機指令的姿態領先板 ~4 ms；信念取 `LAG`＝0.004 s 前的設定值。`Host.pose_at(t, kind)`／`belief(t, kind)`，`BELIEFS = ("command", "lagged")`。Return 的 A/B（720 對）：標稱相機 zone ≤ 300 mm Δ 0.000；fish180 level 0 的 ≤ 100 mm Δ +0.088；Catch（j276 對 j273，200／階段）損失相同、各項成對 CI 含 0。
-3. **持續負載檢定（`balance/load.py`，`KFSpec.load_min` 300）。** 幀上的二次擬合證明一個負載撐滿 1 s 窗、且是 bias 沒學到的 ≥ 300 mm/s²，就把 L = d − b 加到平衡器的 bias；見 Phase 2。
+3. **持續負載檢定（`control/load.py`，`KFSpec.load_min` 300）。** 幀上的二次擬合證明一個負載撐滿 1 s 窗、且是 bias 沒學到的 ≥ 300 mm/s²，就把 L = d − b 加到平衡器的 bias；見 Phase 2。
 
 ## 已知缺口
 

@@ -1,15 +1,15 @@
-"""Camera model, sightline and Kalman filter (balance/camera.py, sensor.py, estimator.py)."""
+"""Camera model, sightline and Kalman filter (plant/camera.py, sensor.py, estimator.py)."""
 
 import numpy as np
 import pytest
 
-from balance.camera import Camera, slab_shift
-from balance.estimator import BallKF, KFSpec
-from balance.loop import Trial
+from plant.camera import Camera, slab_shift
+from control.estimator import BallKF, KFSpec
+from evals.loop import Trial
 from kin.crank import pose_rotation
-from balance.plant import Plant
-from balance.sensing import check
-from balance.sensor import CameraSpec, Sensor
+from plant.plant import Plant
+from evals.sensing import check
+from plant.sensor import CameraSpec, Sensor
 
 
 @pytest.fixture(scope="module")
@@ -132,7 +132,7 @@ def test_a_weight_and_where_it_stood_hide_nothing_else():
 
 
 def test_diameter_given_its_pixel_is_the_diameter_projected_anew(cam):
-    # the sensor hands over the pixel it just projected (balance/sensor.py): no second projection, same bits
+    # the sensor hands over the pixel it just projected (plant/sensor.py): no second projection, same bits
     for R, x in ((np.eye(3), cam.center), (pose_rotation(10, -6, 15), cam.center + [5, -8, 12])):
         for q in ([60, -40, 21.3], [-110, 70, 20.0], [0, 0, 25.0], [0, 0, 80.0]):
             c = R @ (np.array(q, float) + [0, 0, cam.plate_top]) + x
@@ -141,7 +141,7 @@ def test_diameter_given_its_pixel_is_the_diameter_projected_anew(cam):
 
 
 def test_a_parked_ball_is_not_projected(monkeypatch):
-    # balance/sensor.py: not placed -> a frame without a pixel, and no projection (its fixed-point iteration) made for it
+    # plant/sensor.py: not placed -> a frame without a pixel, and no projection (its fixed-point iteration) made for it
     p = Plant("golf")
     s = Sensor(p)
     monkeypatch.setattr(s.cam, "project", lambda *a, **k: pytest.fail("projected a parked ball"))
@@ -194,7 +194,7 @@ def _still(kf, rng, sigma, n, t0=0.0, dt=0.01, at=(0.0, 0.0)):
 
 
 def test_the_adaptive_noise_is_the_default_at_scale_two():
-    from balance.estimator import KFSpec
+    from control.estimator import KFSpec
     assert KFSpec().adapt == 0.02 and KFSpec().adapt_scale == 2.0
 
 

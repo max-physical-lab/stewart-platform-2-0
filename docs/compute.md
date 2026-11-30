@@ -17,7 +17,7 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決：現在放不放得進�
 
 這台的重工作 lane（npm run space／assets、模擬、診斷腳本、pytest…）。n = 它跑幾個載入模擬堆疊的 process（匯出成它的 SP2_WORKERS；pytest -n 2 算 2）；**載入模擬堆疊的 process 一律走 lane，單檔 pytest 也是**（2026-10-19 七個 agent 各在 lane 外跑 pytest -n 2，16 GB 爆掉、連 Claude 一起被殺）。複合指令包 `sh -c '…'`。
 
-**槽數與容量**（由記憶體定）：lane 共 RAM − `SP2_LANE_RESERVE` GB（預設 4：系統與 session 留的），切成半 GB 的槽（SP2_LANE_SLOTS，預設 2·(RAM − reserve)，16 GB 的 Mac 是 24 槽；`SP2_LANE_CAP` 設了才封頂，測試用）；一個工作佔 ⌈2·n·GB⌉ 槽。GB = 每個 process 的峰值：`-m GB` 指定，否則 SP2_LANE_GB，否則看呼叫者的 checkout（$PWD）：HEAD 有 balance/visual.py 取 1（plant 不含 visual meshes；含相機的即時 session 峰值 0.66–0.73 GB，含 meshes 時 1.5–1.6 GB），否則取 3。槽 = /tmp/sp2-lane-gb/<i>.lock（lockf，崩潰或被殺即釋放），nice 10（oscar 上 19）。
+**槽數與容量**（由記憶體定）：lane 共 RAM − `SP2_LANE_RESERVE` GB（預設 4：系統與 session 留的），切成半 GB 的槽（SP2_LANE_SLOTS，預設 2·(RAM − reserve)，16 GB 的 Mac 是 24 槽；`SP2_LANE_CAP` 設了才封頂，測試用）；一個工作佔 ⌈2·n·GB⌉ 槽。GB = 每個 process 的峰值：`-m GB` 指定，否則 SP2_LANE_GB，否則看呼叫者的 checkout（$PWD）：HEAD 有 plant/visual.py 取 1（plant 不含 visual meshes；含相機的即時 session 峰值 0.66–0.73 GB，含 meshes 時 1.5–1.6 GB），否則取 3。槽 = /tmp/sp2-lane-gb/<i>.lock（lockf，崩潰或被殺即釋放），nice 10（oscar 上 19）。
 
 **真實記憶體閘**（槽之外再加一道）：槽只數 lane 自己的工作，但機器上還有 lane 外的東西吃記憶體。一個佔 n 槽（n/2 GB）的工作，要「可用記憶體 − n/2 GB ≥ `SP2_LANE_FLOOR_GB`（預設 2）」才放行；否則留在佇列等，並只印一次原因（`lane: waiting for memory: …`）。可用記憶體是 `plat_availgb`（`tools/plat.sh`）：macOS = `vm_stat` 的 (free + inactive + speculative + purgeable) 頁 × 頁大小，Linux = `/proc/meminfo` 的 MemAvailable；測試用 `SP2_PLAT_AVAIL_GB=<GB>` 或 `SP2_PLAT_AVAIL_FILE=<檔>` 覆蓋。閘只擋新放行的工作，不動已在跑的。
 
@@ -62,11 +62,11 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第�
 
 oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起一律送 felix（felix 滿了可用 `SP2_HEAVY_HERE=1` 或 `SP2_PLACE=local` 在 oscar 跑，使用者 2026-11-30；否則在 felix 排隊）；`tools/plat.sh` `plat_laneslots` 讓 oscar 的 lane 最多 `SP2_OSCAR_SLOTS`（4）槽，`SP2_OSCAR_UNCAPPED=1` 解除；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類也送 felix：felix 比較安靜；要量精確 RTF 用 `SP2_LOCAL=1 sh tools/rtf.sh`。即時 sim hub 常駐 felix，優先權高於批次（Interactive vs nice 10）。
 
-## 分片：`balance.montecarlo --shard i/k`（`space/shard.py`）
+## 分片：`evals.montecarlo --shard i/k`（`space/shard.py`）
 
-`balance.montecarlo --shard i/k`（0 ≤ i < k）只做工作清單的第 i、i+k、i+2k… 個試驗（試驗先抽完再分，k 個分片＝整個 run），寫 `montecarlo.i-of-k.json`（不畫圖、不寫 Markdown）。**合併步驟目前沒有對應工具**，分片結果要自己合。
+`evals.montecarlo --shard i/k`（0 ≤ i < k）只做工作清單的第 i、i+k、i+2k… 個試驗（試驗先抽完再分，k 個分片＝整個 run），寫 `montecarlo.i-of-k.json`（不畫圖、不寫 Markdown）。**合併步驟目前沒有對應工具**，分片結果要自己合。
 
 ## RTF／計時量測
 
-- `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m balance.fidelity`。
-- 計時指令（`balance.fidelity` 取時間、`host.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試、伺服器指令永遠本機。
+- `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
+- 計時指令（`evals.fidelity` 取時間、`host.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試、伺服器指令永遠本機。

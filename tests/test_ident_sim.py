@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from kin.crank import CrankIK
-from balance.sensor import CameraSpec
+from plant.sensor import CameraSpec
 from ident import calibrate as C
 from ident import latency, level, sim
 

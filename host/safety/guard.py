@@ -53,7 +53,7 @@ geometry is certified before execution and timing only chooses when:
   was refused there).
 Scripts are certified once (host/scripts.py walked through the machine's
 space about home in tests/test_space_assets.py);
-the balancer's tilt stays inside its cap (balance/control.py).
+the balancer's tilt stays inside its cap (control/balancer.py).
 The space must be the one the plant's MJCF was built for (signature).
 """
 

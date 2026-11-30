@@ -146,27 +146,27 @@
 | 127 | ![](127-fold-closed.jpg) | 同一視窗兩邊都收合：模型停在與 126 相同的畫面位置；底部 Pose 條高度 143 px 前後不變 |
 | 128 | ![](128-bearings-lower-joint.jpg) | 608ZZ 軸承（`cad/608zz.step`，`twin/bearings.py`）裝進 leg 0 下萬向節，其餘零件淡化：Rc 一對同軸（沿曲柄眼孔軸）、R1 一對垂直於它，各自落在 crank_yoke 的 Ø22.2 座孔裡（座深 7.0–7.2 mm、軸承寬 7 mm）。外環＋護蓋/滾珠歸座孔所在剛體，內環歸關節另一側（Rc→crank、R1→rod） |
 | 129 | ![](129-bearings-upper-joint.jpg) | 同一腿上萬向節：R3 一對疊在頂座兩片板裡（頂板下方），R2、Rr 各一對在 rod_yoke；淡化的其他腿可見同樣的 10 顆。每腿 10 顆 × 12 g = 120 g，運動部件總質量 746 → 1628 g（同時列印件改 50 % 填充） |
-| 130 | ![](130-plant-vs-js.png) | 球平衡用的 plant（`balance/plant.py`：MuJoCo + 擬合的 SERVO42D + 齒輪箱反射慣量）與 JS 模擬（`web/sim`，另一套閉鏈動力學）吃同一串 F5：sway 的 x、z 重合；四個情境的最大差 ≤ 0.015 mm、0.0032°，遠小於模擬自身的追蹤誤差（sway ~0.5 mm）。兩邊的質量來自同一份 `web/sim/materials.json`（含 608 軸承、列印件 50 % 填充） |
+| 130 | ![](130-plant-vs-js.png) | 球平衡用的 plant（`plant/plant.py`：MuJoCo + 擬合的 SERVO42D + 齒輪箱反射慣量）與 JS 模擬（`web/sim`，另一套閉鏈動力學）吃同一串 F5：sway 的 x、z 重合；四個情境的最大差 ≤ 0.015 mm、0.0032°，遠小於模擬自身的追蹤誤差（sway ~0.5 mm）。兩邊的質量來自同一份 `web/sim/materials.json`（含 608 軸承、列印件 50 % 填充） |
 | 131 | ![](131-ball-roll.png) | 頂板由伺服撐在 roll 5°，球從中心放開：模擬點落在 ½at² 上，a = g(sinθ − c_r cosθ)/(1+k)。乒乓球（薄殼 k≈0.66）0.512 vs 0.511 m/s²（+0.19 %）、高爾夫球（k=0.4）0.605 vs 0.604（+0.08 %） |
 | 132 | ![](132-ball-bounce.png) | 球從 30 mm 落到 home 的頂板：反彈頂點 ≈ e²h（虛線）。乒乓球 e 0.878（設 0.87），高爾夫球 0.783（設 0.80：46 g 的球讓伺服撐住的頂板退讓，吸走一點能量）。接觸用固定 2000 rad/s 的線性彈簧阻尼（solref 直接式），不用 (timeconst, dampratio)：那種寫法剛度 ∝ 1/ζ²，彈性好的球在 1e-4 s 步長下會越彈越高 |
 | 133 | ![](133-fold-midway.jpg) | 三個收合同時進行到 90 ms（`getAnimations()` 暫停後定格）：左側卡片往標題捲起、相機視窗高寬同時縮、Machine 往標題收，皆淡出。高度用 grid 列 1fr↔0fr（各瀏覽器），寬度用 `interpolate-size` 的 fit-content↔0（Chromium；0fr 欄在 shrink-to-fit 宿主裡 Chromium 會直接跳到最小，實測否決）。相機畫面全黑是隱藏窗格 rAF 停擺所致，展開後中心像素為天空灰 |
-| 134 | ![](134-sensing.png) | 主機看到的球（`balance/sensing.py`，頂板 ±1.5° 搖、高爾夫球）：幀晚 20 ms 到（橘點落在真值右側），Kalman 濾波器倒回曝光時刻更新再重播到現在（藍虛線貼著真值）。「現在」的位置 0.115 mm rms，直接用最新一幀 0.74–0.94 mm：延遲補償約 7× |
+| 134 | ![](134-sensing.png) | 主機看到的球（`evals/sensing.py`，頂板 ±1.5° 搖、高爾夫球）：幀晚 20 ms 到（橘點落在真值右側），Kalman 濾波器倒回曝光時刻更新再重播到現在（藍虛線貼著真值）。「現在」的位置 0.115 mm rms，直接用最新一幀 0.74–0.94 mm：延遲補償約 7× |
 | 135 | ![](135-method-plate-e5-q-vs-r.png) | plate-e5 改用逐條收緊的認證上界（`design/method/certify.mjs`，3d197f7；對照 103）：空心＝篩選，實心＝認證，灰實心三角＝點的上界 B* = max(B(β_k), B(β_k+1)) 在任何認證射線之前（β_k+1 多半只有 home 與 IK 停點可用，所以 1.15–1.41；r 112.5 的 β_k+1 篩選過，1.01），灰空心三角＝被剪掉時的 B*（r 105、112.5、122.5、132.5 各跑 9／36／18／9 條認證射線）。篩選 7 點、認證 3 點（舊版 11、6），選出的設計與數值與 103 相同（r117.5 β8.9 e5，Q 0.980）|
 | 136 | ![](136-cert-legs-6d-bound.png) | legs-6d 的 42 個篩選點，B*／剪枝門檻 (1 − tie)·Q_max 對該點跑過的認證射線數（對數軸，0 畫在 0.7）。灰＝被剪掉（× 是離開處；x = 0.7 的 8 點一條認證射線都沒跑），深紫＝認證（線尾是認證 Q）。認證點的 B*／門檻一直停在 ~1.45：它們的 B(β_k) 直到最後幾條射線都還在平手帶內，所以 β_k+1 從沒跑，B* 要等 β_k 證明有效後才變成認證 Q。紅三角＝839f60e 的篩選上界，那一版認證 26 點，上界是門檻的 0.98–1.08 倍（低於 1 的 3 點是在最佳值確定之前認證的） |
 | 137 | ![](137-cert-legs-6d-cost.png) | legs-6d 各階段牆鐘：839f60e（篩選上界）vs 3d197f7（certify.mjs 上界），各自冷快取、接在 plate-e5 之後依序跑。CPU 4933 → 2068 s，認證 26 → 5 點，認證射線 8632 → 1632 條（另沿用篩選射線 1437 條）。校準與代理兩層工作幾乎相同（射線數差 < 4 %），牆鐘卻差 1.6／2.1 倍：機器負載不同，所以認證的比較以射線數為準 |
-| 138 | ![](138-balance-scenarios.png) | 平衡器（`balance/scenarios.py`，高爾夫球）對五種擾動：偏置放開、彈 400 mm/s、推、30 mm 落下皆在 0.7–0.9 s 內收斂（5 mm 內且貼板）、最後 0.05–0.11 mm rms，θ̈ ≤ 0.5·g/s 的上限讓球不再離板（跳 ≤ 0.01 mm；落下的跳是球自己反彈）。水平誤差那條停在 2.1 mm：主機用指令姿態反投影，頂板實際偏 1.8°，相機看不出來 |
+| 138 | ![](138-balance-scenarios.png) | 平衡器（`evals/scenarios.py`，高爾夫球）對五種擾動：偏置放開、彈 400 mm/s、推、30 mm 落下皆在 0.7–0.9 s 內收斂（5 mm 內且貼板）、最後 0.05–0.11 mm rms，θ̈ ≤ 0.5·g/s 的上限讓球不再離板（跳 ≤ 0.01 mm；落下的跳是球自己反彈）。水平誤差那條停在 2.1 mm：主機用指令姿態反投影，頂板實際偏 1.8°，相機看不出來 |
 | 139 | ![](139-balance-montecarlo.png) | 200 次隨機試驗（擾動 × 球 × 延遲 10–40 ms × 雜訊 0.2–1 px × 水平誤差 ±1.5°）：全部收斂、無一掉落，中位 0.74–0.99 s、最慢 1.81 s（乒乓球落下的彈跳）；收斂時間與延遲、雜訊幾乎無關（r 0.01、0.03） |
 | 140 | ![](140-sim-sway-pose-feasible.png) | 情境改進動作空間後的 sway（1 Hz、x 9、z 5 mm、pitch 4°、yaw 6°；舊版 x 15、z 8、pitch 6°、yaw 10° 越過 R1），800 Hz、每腿延遲隨機：追蹤誤差 0.299 mm（舊 0.489） |
 | 141 | ![](141-sim-sway-torque-feasible.png) | 同上的馬達轉矩（每 1 ms 包絡）：峰值 0.110 N·m = 驅動上限的 29 %、381 RPM；仍是 acc=0 的抖動主導（KV·KP·ω·J0/(2·rate) 在 381 RPM 預測 0.101） |
 | 142 | ![](142-sim-fast-pose-feasible.png) | fast 改為 5 Hz、z 9 mm、roll 4.5°（舊 3 Hz、z 15、roll 8° 越過 R1），維持同級峰速：誤差 1.18 mm |
 | 143 | ![](143-sim-fast-torque-feasible.png) | 同上的轉矩：0.294 N·m、1315 RPM，碰到電壓上限（驅動負載 1.0）——仍是「在驅動極限」的情境。紅虛線是低速上限 0.38 N·m；碰到的是隨轉速下降的 P_ACC/ω（1315 RPM 時 0.105 N·m），圖上沒畫 |
 | 144 | ![](144-plant-vs-js-feasible.png) | 新情境下 plant（MuJoCo，已加 R1 range 與 ctrlrange；主機原樣串流 JS 的設定點）對 JS 模擬：四個情境最大差 ≤ 0.019 mm、0.0047°（fast 的 z、roll；其他 ≤ 0.0103 mm、0.0012°），沒有任何關節碰到 range |
-| 145 | ![](145-replay-golf-drop.jpg) | 回放頁（`/replay.html?run=golf-drop`，`host/record.py` 錄的平衡情境）播放中：t 0.35 s 高爾夫球落下後彈起（錄到的跳 7.8 mm），頂板以主機的設定點傾斜 4.3°；右側面板的距離曲線（天藍＝球、琥珀＝主機的估計值）在 0.7 s 進 5 mm 帶，與 `balance.scenarios` 的 0.71 s 一致 |
-| 146 | ![](146-replay-camera-sees-ball.jpg) | 同一個 run 的相機視窗：球（`userData.inShot`）出現在相機畫面中央、隔著頂板，與 `balance/sensor.py` 的成像條件一致；ghost、地台不入鏡 |
+| 145 | ![](145-replay-golf-drop.jpg) | 回放頁（`/replay.html?run=golf-drop`，`host/record.py` 錄的平衡情境）播放中：t 0.35 s 高爾夫球落下後彈起（錄到的跳 7.8 mm），頂板以主機的設定點傾斜 4.3°；右側面板的距離曲線（天藍＝球、琥珀＝主機的估計值）在 0.7 s 進 5 mm 帶，與 `evals.scenarios` 的 0.71 s 一致 |
+| 146 | ![](146-replay-camera-sees-ball.jpg) | 同一個 run 的相機視窗：球（`userData.inShot`）出現在相機畫面中央、隔著頂板，與 `plant/sensor.py` 的成像條件一致；ghost、地台不入鏡 |
 | 147 | ![](147-control-balance-host.jpg) | 控制頁 Balance 模式，經 `/ws` 由 Python 主機控制（頁面只送命令、畫回報）：按 Drop 後 1 s 內 balanced（球距目標 0.1 mm），Flick 後球被彈到 54 mm、主機拉回；右側 Drives 的負載來自 frame 的 `sim.load`（實機沒有這個讀數），Cranks 是編碼器讀數與主機估的速率 |
 | 148 | ![](148-control-ball-card-stream.jpg) | Ball 卡獨立於控制模式、每個模式都在（可收合）：Stream 模式 Place 一顆高爾夫球，滑桿手動傾斜（pitch 4°、roll −5°），球照物理滾下頂板，Ball 卡與狀態面板都報「the ball fell off the plate」；Slow-mo、模式在第二個頁面同步顯示，不再被舊 frame 蓋回 |
 | 150 | ![](150-control-balance-caught.jpg) | control 頁 Balance 模式接住瞄準投球（投球機：高爾夫球、落點 (30, 20) mm、高 25 mm、不帶側向速度）：狀態顯示 caught，落下後 0.61 s 收斂、停在離目標 0.18 mm 處；Ball 面板的距離曲線（天藍＝真值、琥珀＝主機估計值）在彈跳後一同收斂，傾角 0.2°（上限 12°），相機列為 seen (641, 480) px、24 ms 前；手動卡片（姿態、移動）都隱藏 |
-| 151 | ![](151-control-balance-random-drop.jpg) | Random 從驗證過的範圍（`balance/montecarlo.py` DROP）均勻抽一次投球：x −11.6、y 11.4、高 23.7 mm、側向 126 mm/s 朝 284°，0.45 s 接住；投球機的滑桿顯示抽到的值（以 0.1 截斷，仍在範圍內） |
+| 151 | ![](151-control-balance-random-drop.jpg) | Random 從驗證過的範圍（`evals/montecarlo.py` DROP）均勻抽一次投球：x −11.6、y 11.4、高 23.7 mm、側向 126 mm/s 朝 284°，0.45 s 接住；投球機的滑桿顯示抽到的值（以 0.1 截斷，仍在範圍內） |
 | 152 | ![](152-control-mode-groups-phone.jpg) | 手機寬度（375 px）：模式列分成兩組膠囊（AUTO：Balance；MANUAL：Script、Move、Stream），兩組都在第一列，切換按鈕在第二列，左側欄仍在兩列之下；Balance 模式下只剩投球機卡片 |
 | 153 | ![](153-control-pitcher-merged-random.jpg) | 投球機併入主線後（取代 Ball 卡，主機端瞄準投球 `host/world.py aimed` 與 frame `host.cam`）：Balance 模式 Random 抽到 x −34.3、y −47.2、高 26.8 mm、側向 198 mm/s，0.9 mm 內 settling；Ball 面板真值／估計曲線、傾角 3.5° 對上限 12°、相機 seen (638, 479) px 23 ms 前；頂板上方的半透明球是下一投的瞄準草圖（釋放點）。rt 0.49 是因背景同時跑 npm test |
 | 154 | ![](154-control-cold-start-off.jpg) | 冷啟動（虛擬 G474 開機、驅動器未致能）：Power 卡 off、六顆驅動器燈滅，平台靠重力癱在 R1 機械止擋上（z −20.31 mm），模式膠囊全部停用、不畫 ghost；開機時 G474 用 0x35 讀數 + 落地窗圈數定出每軸原點 |
@@ -342,7 +342,7 @@
 | 382 | ![](382-render-ao-only.jpg) | 只看 AO（`twin.look.uniforms.composite.debug.value = 1`）：half-res depth-only Alchemy AO，4×4 Bayer 旋轉＋4×4 深度感知模糊，無條紋；曾因半解析度像素落在深度圖像素邊上造成橫條，改 `texelFetch` 修掉。 |
 | 383 | ![](383-render-colorize-ghost.jpg) | `twin.colorize('legs/leg_0/**', 0.12)` 仍可用：識別色把金屬度壓到 ≤0.3，色相不被環境反射吃掉。 |
 | 384 | ![](384-proxy-motor-block-slot.jpg) | leg 0 在 roll −35° 極值（j13 動作空間）：motor_block（藍）兩端牆沿 A 伸出 ~12 mm，中段只到 x≈68，桿（紅）從兩牆之間的槽穿過；整塊一個 hull（虛線）填滿此槽，★ 處 px_rod0×px_motor_block0 重疊 1.26 mm，網格實距 2.0 mm（hull 面離 block 網格 6.6 mm）。修法：motor_block 沿 A 依台階切 10 片（同 4c93b06 的 rod_yoke）。 |
-| 385 | ![](385-legs-crossed-overview.jpg) | 使用者回報「兩隻腳在上面交叉」：即時分身（冷開機、斷電，使用者以 60 N 拖平台數秒）的 plant 關節（`twin.simFrame`，無 IK），leg 4 紅、leg 5 藍：兩腿的連桿交叉、上萬向節疊在一起。精確網格（`space/trajectory.py` Walker）：曲柄、曲柄叉、連桿、端板、rod_yoke clamp_a 全部 d = 0；這些代理對都沒宣告（`balance/contacts.py` 只宣告放開掃描見過的對）。 |
+| 385 | ![](385-legs-crossed-overview.jpg) | 使用者回報「兩隻腳在上面交叉」：即時分身（冷開機、斷電，使用者以 60 N 拖平台數秒）的 plant 關節（`twin.simFrame`，無 IK），leg 4 紅、leg 5 藍：兩腿的連桿交叉、上萬向節疊在一起。精確網格（`space/trajectory.py` Walker）：曲柄、曲柄叉、連桿、端板、rod_yoke clamp_a 全部 d = 0；這些代理對都沒宣告（`evals/contacts.py` 只宣告放開掃描見過的對）。 |
 | 386 | ![](386-legs-crossed-crank-yokes.jpg) | 同一狀態近看兩腿的曲柄叉：紅藍同佔一處（互穿），連桿從對方的叉中穿過。 |
 | 391 | ![](391-rally-ball-rising-to-wall.jpg) | Wall rally 回放（`rally/record.py` → `/replay.html?run=tennis-rally`，D 0.30 m、H 0.8 m、方位 270°，8 擊到上限）：網球剛被擊出、往牆上升；牆是半透明面（`run.wall`），右側的球高曲線每 0.77 s 一個週期。 |
 | 392 | ![](392-rally-ball-at-wall.jpg) | 同一回放，側視：球在牆面瞄準高度附近（擊出後 ~0.33 s 撞牆），板維持 9.3° 打擊傾角回 home。 |

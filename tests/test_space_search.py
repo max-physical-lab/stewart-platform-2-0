@@ -8,7 +8,7 @@ edit there fails this until one of:
     then pin the new pair here;
   - it does not (a comment, a refactor proven bit-identical on the same
     inputs): pin the new hash with SEARCH unchanged — that is the attestation.
-balance/envelope.py (home.balance, written after) imports the whole plant: not
+control/envelope.py (home.balance, written after) imports the whole plant: not
 pinned here."""
 
 SELECTED_BY = ("space/*.py", "source/*.py", "core/*.py", "kin/*.py", "twin/tessellation.py")  # space/pipeline.py's import closure: an edit there reaches this pin only through it, never at distance 1 (source/affected.py)

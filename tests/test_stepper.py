@@ -1,4 +1,4 @@
-"""balance/stepper.py (the plant step in numba) against Plant.step (Python):
+"""plant/stepper.py (the plant step in numba) against Plant.step (Python):
 the same commands, bit for bit — qpos, qvel, α, the load — through moves,
 a released drive (passive torque), a platform wrench, a ball with drag and a
 push, on lumped and clocked drives; the drives' ceiling the dq motor's at
@@ -7,9 +7,9 @@ the machine's 24 V (its tables) and the bench's fitted P/|ω| (vdc=None)."""
 import numpy as np
 import pytest
 
-from balance import plant as P
-from balance.plant import Plant
-from balance.stepper import LREC
+from plant import plant as P
+from plant.plant import Plant
+from plant.stepper import LREC
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)

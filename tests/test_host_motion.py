@@ -6,8 +6,8 @@ import json
 import numpy as np
 import pytest
 
-from balance.plant import Plant
-from balance.servo import Servo, load
+from plant.plant import Plant
+from plant.servo import Servo, load
 from host.delivery import FW_TICK, OUT as DELIVERY, SEEDS, STEADY, quiet_usb
 from host.emu.cmachine import CMachine
 from host.dynamics import Dynamics
@@ -195,7 +195,7 @@ def test_one_axis_alone_gets_the_whole_budget(rig_json):
 
 
 def test_the_catch_up_is_the_drives_own(dyn):
-    # six fitted drives (balance/servo.py, F5 at the host's acc) on the legs'
+    # six fitted drives (plant/servo.py, F5 at the host's acc) on the legs'
     # coupled inertia at an off-center pose, the reference stepping to a
     # constant acceleration: α_cmd over time is catch_up's H(t)·α_ss
     pose = [20, 20, 30, 10, -10, 15]

@@ -184,7 +184,7 @@ def main(argv: list[str]) -> None:
     print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, "
           f"certificates within {coll['eps']:.4f} mm")
     inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS]
-    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs)  # balance/plant.py checks it
+    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs)  # plant/plant.py checks it
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
 

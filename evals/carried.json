@@ -1,0 +1,16 @@
+{
+ "about": "Regression starts for the contact survey (evals/contacts.py): poses an earlier motion space certified (the JS search, motion_space.json signature ada3de0, its extents' poses), where the power is cut (one the current space refuses is said, and walked toward from home). A pair a collapse from one of them found stays found though the current search reaches elsewhere (the JS survey's crank_hub0 × end_plate_a1 and crank_hub4 × end_plate_a5, from the -roll pose).",
+ "poses": [
+  [-114.857, -33.536, -21.25, 0, 0, 0],
+  [109.771, -53.578, -15.778, 8.375, -4.571, 0.443],
+  [-0.003, -120.838, -39.395, -6.369, 0, 0],
+  [12.79, 124.181, -16.474, -0.108, -9.674, -1.047],
+  [0, 0, 92.993, 0, 0, 5],
+  [9.889, -25.988, 41.309, -36.513, 5.346, -7.957],
+  [0.24, -7.071, 20, 33.362, 0, 0],
+  [38.596, 34.551, 41.309, 13.401, -36.396, -10.167],
+  [2.071, -12.929, 32.919, 0, 30.186, 0],
+  [0, -0.012, 18.169, 0, 0, -57.905],
+  [0, 0, 20, 0, 0, 57.329]
+ ]
+}

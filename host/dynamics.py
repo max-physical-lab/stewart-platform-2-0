@@ -5,7 +5,7 @@
 The host plans motion within what the drives can do (host/plan.py) and
 needs these where the platform is. It reads them off its own copy of the
 MuJoCo model (web/assets/stewart.xml, the drive inertia as the cranks'
-armature as balance/plant.py builds it; no ball): the tree's mass matrix
+armature as plant/plant.py builds it; no ball): the tree's mass matrix
 and bias forces, reduced onto the cranks through the loop closures.
 
 The 36 weld rows (each leg's mount on its plate socket: position and
@@ -41,9 +41,9 @@ import numpy as np
 
 from kin.crank import CrankIK, euler_rates, pose_rotation
 from .planning import ReachBoundary  # (the one definition: host/planning.py, the planner's and the platform model's)
-from balance.params import drive
-from balance.plant import ASSETS
-from balance.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
+from plant.params import drive
+from plant.plant import ASSETS
+from plant.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
 
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
 ITERS = 20  # Gauss–Newton steps from one start
@@ -87,7 +87,7 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
 
 class Dynamics:
     def __init__(self, rig: dict, xml: Path = ASSETS / "stewart.xml", rpm_max: float | None = None):
-        """rpm_max: the host's motor-speed cap (RPM; default balance/servo.py rpm_cap
+        """rpm_max: the host's motor-speed cap (RPM; default plant/servo.py rpm_cap
         at the machine's supply), what its plans keep every motor under (host/plan.py)."""
         spec = mujoco.MjSpec.from_file(str(xml))
         servo, fixed = load()  # the fitted drive at the machine's supply (its budget: host/plan.py)

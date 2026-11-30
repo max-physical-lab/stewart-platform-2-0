@@ -45,7 +45,7 @@ def kernels(rel: str, key: str) -> Path:
 
 
 def stamp(name: str, key: str) -> Path:
-    """A marker that something keyed `key` was compiled (balance/warm.py's warm)."""
+    """A marker that something keyed `key` was compiled (evals/warm.py's warm)."""
     return ROOT_DIR / TOOLCHAIN / "stamps" / f"{name}-{key[:20]}"
 
 

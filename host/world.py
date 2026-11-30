@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from balance import scenarios
+from evals import scenarios
 
 from . import pitch
 
@@ -20,14 +20,14 @@ FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
 INSIDE_MM = 1.0  # a release this deep in a part (or the plate) is refused: no hand puts a ball there
 TABLE_M = 0.005  # m: a ball whose bottom came this close to the table has left the machine (nothing of the machine
-# holds a ball this low; its lowest since the last look, balance/hit.py hits[2]: a bounce between chunks is seen)
+# holds a ball this low; its lowest since the last look, plant/hit.py hits[2]: a bounce between chunks is seen)
 
 
 def _let_go(plant, rel: pitch.Release) -> None:
     """The ball released as `rel`; refused, the ball as it was, where that is inside the machine."""
     j = plant.m.joint("ball")
     qa, va = j.qposadr[0], j.dofadr[0]
-    plant.flush()  # d at the clock (balance/macro.py): what is kept is now's
+    plant.flush()  # d at the clock (plant/macro.py): what is kept is now's
     was = plant.placed, plant.d.qpos[qa:qa + 7].copy(), plant.d.qvel[va:va + 6].copy(), plant.contact()
     plant.release_ball(rel.p, rel.v, rel.spin)
     depth, part = plant.penetration()
@@ -53,7 +53,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
     a = rng.uniform(0, 2 * np.pi)
     u = np.array([np.cos(a), np.sin(a)])
     if act == "drop" and msg.get("roll") == "verified":  # the dice: one of the drops Balance's Monte Carlo
-        d = scenarios.drop_case(rng, u)  # verified, drawn as it draws them (balance/montecarlo.py)
+        d = scenarios.drop_case(rng, u)  # verified, drawn as it draws them (evals/montecarlo.py)
         rel, aim = pitch.release(plant, {"xy": d["xy"].tolist(), "height": d["height"], "v": d["v"].tolist()})
     elif act == "throw" or act == "drop" and any(k in msg for k in ("xy", "height", "v")):
         rel, aim = pitch.release(plant, msg)

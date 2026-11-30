@@ -1,5 +1,5 @@
 """The time shapes of the world's disturbances (host/disturb.py): a unit
-series s(t) sampled every K plant steps, held between (balance/external.py),
+series s(t) sampled every K plant steps, held between (plant/external.py),
 that a magnitude and a direction make a force, a torque or the base's
 acceleration. Each is deterministic in its parameters (and its seed).
 

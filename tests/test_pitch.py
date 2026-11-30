@@ -8,10 +8,10 @@ import math
 import numpy as np
 import pytest
 
-from balance.ball import BALLS
-from balance.hit import PARTS
-from balance.plant import Plant
-from balance.flight import crossing, fly, terminal
+from plant.ball import BALLS
+from plant.hit import PARTS
+from plant.plant import Plant
+from plant.flight import crossing, fly, terminal
 from host import launch, pitch, world
 
 
@@ -125,8 +125,8 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
     assert info is not None
     assert np.allclose(b["world"], [1000, 0, 800]) and np.allclose(b["world_vel"], [-2000, 0, 1000])
     assert np.allclose(b["spin"], [0, 10, 0], atol=1e-6) and info["speed"] == pytest.approx(math.hypot(2000, 1000), abs=0.1)
-    plant.run(plant.s + 20)  # in flight far out: the parts out of the world (balance/hit.py)
-    plant.flush()  # MuJoCo at the clock (a throw flushes before it keeps the state: balance/macro.py)
+    plant.run(plant.s + 20)  # in flight far out: the parts out of the world (plant/hit.py)
+    plant.flush()  # MuJoCo at the clock (a throw flushes before it keeps the state: plant/macro.py)
     was, contact = plant.ball_state()["world"], plant.contact()
     inside = pitch.touching(plant, (0, 0)) - [0, 0, 10]
     with pytest.raises(ValueError, match="inside the machine"):

@@ -5,7 +5,7 @@ and then, nothing changed for runs without it."""
 import numpy as np
 import pytest
 
-from balance.plant import Plant
+from plant.plant import Plant
 from host.host import Host
 from host.emu.cmachine import CMachine
 from host.machine import machine_clocks

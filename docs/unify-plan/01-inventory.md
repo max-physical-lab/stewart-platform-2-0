@@ -230,7 +230,7 @@
 | 序列裝置名 | `/dev/cu.usbmodem11301`（`lg`、daemon doc）、`usbmodem1101`（`tests/test_calib.py:54`、`realsession.py:4` doc）、7 個 bench 腳本各自 glob（`limits.py:125` 無後備） | `SP2_MACHINE` 單一 env；bench 共用 `bench/lab_connection.py` |
 | 800 Hz | `host/rate.py:5 RATE=800.0`（closure 內）；字面散在 `fwsend.py:52`、`catching/filtered.py:32`、`catching/steer.py:55`、`emu/rig.py:32`、`emu/applib.py:121`、`emu/lib.py:171`、`hostfk.py:18` | 非 closure 檔改 `from host.rate import RATE`（P5，逐檔判斷） |
 | `POLICY_HZ=100` | `rl/env.py:48`、`excite.py:20`、`rl/tilt.py:52`、`catchenv.py:50`、`overshoot.py:37`（rl 在 closure 內，**stamp day 才動**） | 暫列；不動 |
-| 相機 fps 120／延遲 0.02 | `twin/camera.py:25`→`rig.json`（`balance/sensor.py:31-39` 讀它，正確）；字面：`returning/prior.py:65`、`early.py:27`、`host/wallearn.py:150`、`vision/cli.py:23`、`ident/apply.py:24 TAU_NOMINAL` | 改讀 `balance.sensor.camera_fps()`（P4） |
+| 相機 fps 120／延遲 0.02 | `twin/camera.py:25`→`rig.json`（`plant/sensor.py:31-39` 讀它，正確）；字面：`returning/prior.py:65`、`early.py:27`、`host/wallearn.py:150`、`vision/cli.py:23`、`ident/apply.py:24 TAU_NOMINAL` | 改讀 `plant.sensor.camera_fps()`（P4） |
 | LEASE=5.0 / RENEW=1.0 / CLAIM_MS=1000 | hw-console `lease.py:17`；`client.py:28`；`web/zmove/main.js:13` | `hello.lease={ttl,renew}` 公告，client/page 讀它（P2/P3） |
 | `SILENT_MS=4000` | `web/control/link.js:26`、`hwc/web/operator/link.js:8` | 見 DUP-05 |
 | `Q_MAX=3.0`、`MAX_TURNS=40`、`MAX_ZERO=0.2`、`JUMP 2°`、`ENABLE_GAP 3°` | `linkcore.py:23`、`calib.py:41-42`、`realrun.py:28-29` ✔（部分） | 單一模組 `host/limits_real.py`（P2）彙整並加交叉測試 |

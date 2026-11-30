@@ -1,0 +1,85 @@
+"""The truth off what the host believes: the quantities the real machine will be identified for, one at a time.
+
+Each field moves the TRUTH (or the host's calibration) off the nominal the host plans with, so a sweep of one field is the
+balancer's sensitivity to knowing it wrong (evals/montecarlo.py `--perturb`, the calibration list in docs/balance-limits.md):
+
+  kp kv td j0    × the servo's gains, delay and rotor inertia (the plant; the host's lag and model keep the nominal)
+  ball_k         × the ball's inertia ratio k (the host's balancer keeps the nominal), ball_mass × its mass, roll × its rolling resistance
+  cam_mm cam_deg the host's camera calibration: its eye shifted along the plate's x (mm), its axis tilted about its right axis (deg)
+  stamp_ms       the camera's exposure stamps off by this much (the host's clock against the camera's)
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from dataclasses import dataclass, fields, replace
+
+import numpy as np
+
+from plant.ball import Ball
+from plant.camera import Camera
+
+
+@dataclass(frozen=True)
+class Perturb:
+    kp: float = 1.0
+    kv: float = 1.0
+    td: float = 1.0
+    j0: float = 1.0
+    ball_k: float = 1.0
+    ball_mass: float = 1.0
+    roll: float = 1.0
+    cam_mm: float = 0.0
+    cam_deg: float = 0.0
+    stamp_ms: float = 0.0
+
+
+def parse(text: str) -> Perturb:
+    """'kp=1.2,td=1.5' -> Perturb (an unknown field is refused)."""
+    out = {}
+    for kv in (x for x in text.split(",") if x):
+        k, v = kv.split("=")
+        if k not in {f.name for f in fields(Perturb)}:
+            raise ValueError(f"{k!r}: not a Perturb field ({', '.join(f.name for f in fields(Perturb))})")
+        out[k] = float(v)
+    return Perturb(**out)
+
+
+def truth_ball(ball: Ball, pt: Perturb) -> Ball:
+    """The ball the plant has (the nominal itself when nothing moved: the plant certifies caps for a ball of BALLS)."""
+    if (pt.ball_k, pt.ball_mass, pt.roll) == (1.0, 1.0, 1.0):
+        return ball
+    return replace(ball, k=ball.k * pt.ball_k, mass=ball.mass * pt.ball_mass, roll=ball.roll * pt.roll)
+
+
+def apply_plant(plant, pt: Perturb) -> None:
+    """The drives the plant has (at rest at pose 0)."""
+    from evals.whatif import set_servo
+    if (pt.kp, pt.kv, pt.td) != (1.0, 1.0, 1.0):
+        set_servo(plant, pt.kp, pt.kv, pt.td)
+    if pt.j0 != 1.0:
+        plant.set_j0(plant.j0 * pt.j0)
+
+
+def host_camera(cam: Camera, pt: Perturb) -> Camera:
+    """The camera the host believes it has: `cam` (the truth's) off by the calibration error."""
+    if not (pt.cam_mm or pt.cam_deg):
+        return cam
+    c = copy.copy(cam)
+    c.eye = cam.eye + np.array([pt.cam_mm, 0.0, 0.0])
+    a = math.radians(pt.cam_deg)
+    c.dir = math.cos(a) * cam.dir + math.sin(a) * cam.up
+    c.up = math.cos(a) * cam.up - math.sin(a) * cam.dir
+    return c
+
+
+def tilt_cap(plant, nominal: Ball) -> float | None:
+    """The plant's certified tilt cap (deg) for the nominal ball: a perturbed ball is not one of BALLS, so the cap
+    the host plans with is the nominal's (certified about its pivot, control/envelope.py)."""
+    truth = plant.ball
+    plant.ball = nominal
+    try:
+        return plant.tilt_cap
+    finally:
+        plant.ball = truth

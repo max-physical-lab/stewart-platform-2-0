@@ -1,5 +1,5 @@
 """The scenarios' machine (tests/test_g474c_scenarios.py): the C core (host/emu/world.py World) over six SERVO42D models
-(balance/drive.py Drive, clocked) on the buses, with a crude shaft under each drive (a unit inertia: the plant's mechanics are not
+(plant/drive.py Drive, clocked) on the buses, with a crude shaft under each drive (a unit inertia: the plant's mechanics are not
 what is tested), and its factory calibration.
 
 The drives' reads are whole encoder counts (the sim does not quantize them; the real 0x31/0x35 do, and the C core can only see

@@ -52,7 +52,7 @@ P3 做完之後：
 
 | 不做的事 | 原因 | 歸屬 |
 |---|---|---|
-| 修改 `balance/camera.py`、`balance/kin.py`、`balance/sensor.py`（在 155 檔簽章 closure 內） | `tools/closure-guard.py` 會擋，改了會讓 `law.json` 等失效 | 用 `px_map` 掛鉤與 `moved()`／`lens()` 包裝（皆在 closure 外）繞過 |
+| 修改 `plant/camera.py`、`balance/kin.py`、`plant/sensor.py`（在 155 檔簽章 closure 內） | `tools/closure-guard.py` 會擋，改了會讓 `law.json` 等失效 | 用 `px_map` 掛鉤與 `moved()`／`lens()` 包裝（皆在 closure 外）繞過 |
 | 暗色球／decoys 的支援（`polarity != "bright"`） | decoys 需要 host 相信的板子姿態（`vision/sensor.py:166-168`），那是 host 狀態；我們選「傳偵測結果不傳影格」 | P5（登記為 R7） |
 | `host/` 的 mode 開放（Balance 等） | P5 的範圍；P3 只提供 `Applied` 與 `RemoteSensor` | P5.1、P5.2 |
 | 修改 hw-console | `cal` 訊息型別、frame 的 `cal` 區塊都是消費端自訂（F10），不需 schema 變動，所以不升 pin | — |
@@ -143,7 +143,7 @@ P3 整體完成，必須同時成立：
 ### 5.4 板子校準流程
 
 - **`ident/boardcal.py`（242 行）**：`th_q`（`:48-50`）重複 `host/legs/safety.py:36-37`；`Still` 帶 legsd 的 `theta` 再導出 `q`（`:53-63`）；`ticks`（`:70-80`）、`retime`（`:83-96`）、`stills`（`:99-129`）；`lens` 寫 `intrinsics.json`（`:210`）；`selfcal` 寫 `boardcal.json`（`:236`，10 個參數、**不含 z**）、`zero.json`（`:237`），並印 `lg zero` 文字（`:238`；`zero_commands` `:191-194`）；沒有影格時 `sts[0]` 會 `IndexError`（`:221-224` 與 `first_guess` `:140`）；`Target(... marker=0.75 * a.square)`（`:207`）。
-- **`ident/boardfit.py`**：`BoardCal`（10 個 `NAMES`）、`to_json`／`from_json`（`:64-74`）、`save`／`load`（`:76-81`）；`from balance.camera import Camera`（`:27`）。
+- **`ident/boardfit.py`**：`BoardCal`（10 個 `NAMES`）、`to_json`／`from_json`（`:64-74`）、`save`／`load`（`:76-81`）；`from plant.camera import Camera`（`:27`）。
 - **`ident/boardhome.py`**：`TURN` 又一份重複（`:43`）；CLI 把 `ASSETS/rig.json` 寫死；`legs()` 回傳 `LegRead.truth`（crank 弧度，host q 座標系，`:77-100`），剛好是 `rezero` 要的輸入（`host/rezero.py:61-63`）。
 - **`ident/boardrun.py`（202 行）**：`LEGSD, CAMD` 是 tailnet 字面量（`:31`）；`theta_of` 是 theta↔q 對映的第三份（`:61-63`）；用 HTTP 驅動 legsd：`/api/start`（`:109`）、`/api/enable`（`:145`）、`/api/release`（`:170`）；前置檢查（腿離 pose 0 不超過 3°、相機看到至少 12 角）在 `go`（`:128-174`，`:135`、`:137`）；log 寫成目前目錄的 `boardrun-NAME.json`（`:173`）；`HOME_TOL = 0.5`（`:37`）。
 - **`ident/skipwatch.py`（263 行）**：`Baseline` 沒有 target（`:55-69`）；`Model` 預設 `Target()`（marker 14.6，`vision/target.py:36`）而錄製檔是 14.625（`0.75 * 19.5`）；`fit_baseline` 也用 `Target()`（`:131`）；`grab` 用 HTTP 輪詢 camd `/frame` 與 legsd `/api/status`（`:171-182`）；`check --apply` 對**一張**照片的每條 bad 腿跑 `lg zero`，包括不是整齒的 "MOVED"（`:219-236`、`correction` `:113-116`）；`lg()` 用 ssh（`:211-216`）。
@@ -167,8 +167,8 @@ P3 整體完成，必須同時成立：
 
 ### 5.7 關鍵架構事實（設計稿 F2、F3、F10，皆已對程式碼核對）
 
-- **F2**：`balance/camera.py:30` 是 `import mujoco`；`ident/boardfit.py:27`、`ident/skipwatch.py:36` 都 import `balance.camera`。→ 視覺數學不能在真機 hub 的位址空間跑（D6：真機路徑不載入 mujoco；`tests/test_real_no_sim_imports.py:10` 的 `MODULES` 守這件事），首次呼叫的 numba JIT 也會卡住 tick。
-- **F3**：`balance/camera.py`、`balance/kin.py`、`balance/sensor.py` 在 155 檔簽章 closure 內，P3 動到的其他檔案都在 closure 外（`tools/closure-guard.py:19`：ROOTS 為 `rl/fit.py`、`host/delivery.py`、`space/limits.py`、`twin/build.py`）。→ 不在 `Camera`、`Frame` 加欄位；鏡頭映射做成 `RemoteSensor` 的 `px_map` 掛鉤。
+- **F2**：`plant/camera.py:30` 是 `import mujoco`；`ident/boardfit.py:27`、`ident/skipwatch.py:36` 都 import `plant.camera`。→ 視覺數學不能在真機 hub 的位址空間跑（D6：真機路徑不載入 mujoco；`tests/test_real_no_sim_imports.py:10` 的 `MODULES` 守這件事），首次呼叫的 numba JIT 也會卡住 tick。
+- **F3**：`plant/camera.py`、`balance/kin.py`、`plant/sensor.py` 在 155 檔簽章 closure 內，P3 動到的其他檔案都在 closure 外（`tools/closure-guard.py:19`：ROOTS 為 `rl/fit.py`、`host/delivery.py`、`space/limits.py`、`twin/build.py`）。→ 不在 `Camera`、`Frame` 加欄位；鏡頭映射做成 `RemoteSensor` 的 `px_map` 掛鉤。
 - **F10**：hwc/1 對未知訊息型別與頂層 key 一律放行（`hw-console/hwc/schema/wire.schema.json:5` 的 description）；free 指令不取租約（`hw-console/hwc/serve/lease.py` 的 `_free`）。→ `cal` 型別、frame 的 `cal` 區塊、讀取動詞都**不需要改 hw-console**。
 
 ### 5.8 felix 資料（唯讀）
@@ -488,7 +488,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 **`RemoteSensor` 行為**
 
-- 讀取執行緒把每一行解析成 `balance.sensor.Frame(t, ready, px, NO_TRUTH, d_px=…)`。
+- 讀取執行緒把每一行解析成 `plant.sensor.Frame(t, ready, px, NO_TRUTH, d_px=…)`。
 - `t = t_camd + offset`，其中 `offset = clock() - time.monotonic()` 每幀取一次，`JUMP_S` 重錨邏輯走 `Anchor`。`ready = clock()`（到達時，也就是 host 拿到影格的時間）。有鏡頭時 `px = px_map(px)`（見 P3.9）。
 - 心跳或影格停了 `dead_after` s、或 socket EOF → 設 `self.error`，下一次 `update()` 拋 `RuntimeError("camera stopped: …")`（與 `vision/sensor.py:75-76` 相同契約）。
 - `polarity != "bright"` → `ValueError("decoys need the host pose: dark/either is a P5 item (docs/unify-plan P3 R7)")`。
@@ -714,7 +714,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 | 動作 | 檔案 | 內容 |
 |---|---|---|
-| 新增 | `ident/stills.py`（≤ 120） | 純 numpy：`Still`、`stills()`、`rows_q()`、`STILL_*`、`MIN_IDS`，由 `ident/boardcal.py:43-63,99-129` 搬出。因為 `boardcal` import `balance.camera`（mujoco），要讓 `skipmonitor` 能 import 它就得拆出純的部分 |
+| 新增 | `ident/stills.py`（≤ 120） | 純 numpy：`Still`、`stills()`、`rows_q()`、`STILL_*`、`MIN_IDS`，由 `ident/boardcal.py:43-63,99-129` 搬出。因為 `boardcal` import `plant.camera`（mujoco），要讓 `skipmonitor` 能 import 它就得拆出純的部分 |
 | 新增 | `ident/skiprule.py`（≤ 120） | 純 numpy，**不 import `balance`**。從 `skipwatch.py` 搬來：`TOOTH`、`LIMIT`、`TRUST_PX`（`:47-49`）、`teeth`、`correction`、`verdict`（`:107-126`）、`Judgement`（刪 `cmds`，加 `q_rad`、`mono`）；從 `skiplanding.py` 搬來 `same_skip`（`:46-49`）；新增 `decide(j1, j2) -> Decision(action: "ok"\|"no still"\|"not judged"\|"flagged"\|"apply", legs, correction_deg, why)` |
 | 新增 | `host/visionwork.py`（≤ 120） | `host/worker.py` 的狀態類別：`Worker("host.visionwork:VisionWork", rig_path, qos=BACKGROUND)`。`VisionWork(rig_path)` **只在子行程**內 import `ident.skipwatch`（mujoco 與 numba）。方法 `judge(call, model_json, still_json) -> dict`（一張 still 的 `crank_error`，`ident/skipwatch.py:90-104`）與 `rehome(call, board_json, lens_json, ids, px, q) -> list[LegRead]`（`boardhome` 路徑，給 P5 與 GUI 的「各 crank 在哪」讀數） |
 | 新增 | `host/skipmonitor.py`（≤ 220） | `class SkipMonitor(live)` |
@@ -828,7 +828,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 | 檔案 | 內容 |
 |---|---|
-| `host/applied.py`（≤ 200） | 純資料加 host 側視圖：`Applied.load(doc_or_path)`（讀 `CalStore.read()` 或 dict，用 `ident.calfile.step_status`）、`trim(host)`、`camera(cam)`、`pixel_map(cam)`、`lag(default)`、`kf_noise()`、`ball`、`law`、`wall_of`、`placeholders()`、`describe()`。**只用延遲 import**；模組頂層**不得 import `balance`**（`balance.camera` 會載入 mujoco，F2） |
+| `host/applied.py`（≤ 200） | 純資料加 host 側視圖：`Applied.load(doc_or_path)`（讀 `CalStore.read()` 或 dict，用 `ident.calfile.step_status`）、`trim(host)`、`camera(cam)`、`pixel_map(cam)`、`lag(default)`、`kf_noise()`、`ball`、`law`、`wall_of`、`placeholders()`、`describe()`。**只用延遲 import**；模組頂層**不得 import `balance`**（`plant.camera` 會載入 mujoco，F2） |
 | `ident/sim.py` | 新增 `world_of(ap, ball, seed)` 與 `plant_of_applied(ap, ball)`，即舊 `Applied.world/plant`（`ident/apply.py:114-127`）。模擬建構器留在 ident。`ident/step_validate.py:66` 與 `tests/test_ident_bringup.py:156` 改呼叫 `world_of(ap)` |
 
 **`Applied` 內的修正**
@@ -973,12 +973,12 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 ## 11. 限制：closure、hwc、300 行
 
-- **closure**（AST `closure()` 實測 159 個檔案）：`balance/camera.py`、`balance/kin.py`、`balance/sensor.py` 在內；`vision/*`、`ident/{boardcal,boardfit,boardhome,boardrun,skipwatch,skiplanding,apply,latency,calfile,extrinsics,marker,step_camera,step_drive,sessions}.py`、`host/{calib,rezero,realsession,reallive,livestate,realcmd,policy,realframe,server,client,wire,wiremsg}.py` 在外。
+- **closure**（AST `closure()` 實測 159 個檔案）：`plant/camera.py`、`balance/kin.py`、`plant/sensor.py` 在內；`vision/*`、`ident/{boardcal,boardfit,boardhome,boardrun,skipwatch,skiplanding,apply,latency,calfile,extrinsics,marker,step_camera,step_drive,sessions}.py`、`host/{calib,rezero,realsession,reallive,livestate,realcmd,policy,realframe,server,client,wire,wiremsg}.py` 在外。
   - **禁止**：在 `Camera` 加鏡頭欄位、在 `Frame` 加欄位、改 `CrankIK`。
   - **繞法**：`RemoteSensor` 的 `px_map`、`moved()`／`lens()` 包裝（本來就在 closure 外）、`Applied` 的視圖。
   - 每個 commit 前跑 `uv run python tools/closure-guard.py`，必須 `0 in it`。
 - **hwc/1 凍結、只加不改**：新的訊息型別 `cal`、frame 的 `cal` key、status 文件都是消費端 payload（F10）。**沒有 hw-console 變動，所以沒有升 pin。**
-- **D6：真機路徑不載入 mujoco**：由 `tests/test_real_no_sim_imports.py` 的 `MODULES` 新條目強制：`host.calverbs`、`host.calstore`、`host.skipmonitor`、`host.applied`、`ident.skiprule`、`ident.stills`、`host.realsession`、`host.reallive`。所有碰到 `balance.camera` 的數學都在 `host/worker.py` 子行程或 lane 工作內。
+- **D6：真機路徑不載入 mujoco**：由 `tests/test_real_no_sim_imports.py` 的 `MODULES` 新條目強制：`host.calverbs`、`host.calstore`、`host.skipmonitor`、`host.applied`、`ident.skiprule`、`ident.stills`、`host.realsession`、`host.reallive`。所有碰到 `plant.camera` 的數學都在 `host/worker.py` 子行程或 lane 工作內。
 - **300 行規則**：
   - `vision/camd.py`（217）拆成 4 個檔。
   - `ident/boardcal.py`（242）加 store 寫入後預期超過，**必須**拆出 `ident/boardstore.py`（P3.4）。

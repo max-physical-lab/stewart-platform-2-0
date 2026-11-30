@@ -28,9 +28,9 @@
 - 沒有建模的部分：每個表面約 4–5% 的反射（4 個面，斜射時更多），以及燈光經 cover 反射造成的鬼影或眩光。cover 距鏡頭只有 3.5 mm，鏡頭本身的倒影也可能出現在畫面裡。
 - 畫面四角被頂座擋住（`docs/process/113`）。
 
-## 視覺管線（`vision/`，實機相機 → `balance.sensor.Frame`）
+## 視覺管線（`vision/`，實機相機 → `plant.sensor.Frame`）
 
-實機要的是把 USB 相機的畫面變成濾波器吃的那個東西：`Frame(t, ready, px, truth, d_px)`（單位同 `balance/sensor.py`：`t` 曝光時刻、`ready` 主機拿到的時刻、`px` 球心像素〔模型座標：像素 i 涵蓋 [i, i+1)〕、`d_px` 外框短軸）。`truth` 是 NaN（實機沒有真值），`xy` 留給主機（`host/modes.py`）。**全部沒有碰過實機**：以下精度是對模型畫出來的合成影像量的，真實光學、打光與球的外觀要在實機上重量（`vision.snap`、`vision.validate`、`vision.latency`）。
+實機要的是把 USB 相機的畫面變成濾波器吃的那個東西：`Frame(t, ready, px, truth, d_px)`（單位同 `plant/sensor.py`：`t` 曝光時刻、`ready` 主機拿到的時刻、`px` 球心像素〔模型座標：像素 i 涵蓋 [i, i+1)〕、`d_px` 外框短軸）。`truth` 是 NaN（實機沒有真值），`xy` 留給主機（`host/modes.py`）。**全部沒有碰過實機**：以下精度是對模型畫出來的合成影像量的，真實光學、打光與球的外觀要在實機上重量（`vision.snap`、`vision.validate`、`vision.latency`）。
 
 | 檔 | 做什麼 |
 |---|---|

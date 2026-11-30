@@ -1,7 +1,7 @@
-"""The real camera as the host's `Sensor`: frames out of a thread, as `balance.sensor.Frame`.
+"""The real camera as the host's `Sensor`: frames out of a thread, as `plant.sensor.Frame`.
 
 `VisionSensor` reads a `Source` (vision/source.py: USB or a video) on its own thread, runs the `Detector` on each
-frame, and queues `Frame(t, ready, px, truth, d_px=…)` in the units balance/sensor.py documents: `t` the exposure
+frame, and queues `Frame(t, ready, px, truth, d_px=…)` in the units plant/sensor.py documents: `t` the exposure
 (host clock, s), `ready` when the host has it (after detection), `px` the ball center's pixel (the model's convention,
 None: not seen or below the confidence floor), `d_px` the apparent diameter. `truth` is NaN (the real machine has no truth)
 and `xy` stays for the host's own reading (host/modes.py Balance). The host polls `update()` each tick exactly as it does
@@ -24,8 +24,8 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from balance.camera import Camera
-from balance.sensor import Frame
+from plant.camera import Camera
+from plant.sensor import Frame
 
 from .clockmap import Anchor
 from .detect import Detection, Detector, DetectorSpec
@@ -65,7 +65,7 @@ class VisionSensor:
         if autostart:
             self.start()
 
-    # ---- the host's side (the same as balance.sensor.Sensor's) ----
+    # ---- the host's side (the same as plant.sensor.Sensor's) ----
     def start(self) -> None:
         if not self.thread.is_alive() and not self.ended.is_set():
             self.thread.start()

@@ -1,4 +1,4 @@
-"""The balancer's tilt cap at home (balance/envelope.py -> motion_space.json
+"""The balancer's tilt cap at home (control/envelope.py -> motion_space.json
 home.balance): its poses are the balancer's, the sampled cap is where the
 binding direction stops, and the cap consumers read is the cone certified below it. Needs the built assets
 (`npm run space`)."""
@@ -9,12 +9,12 @@ import math
 import numpy as np
 import pytest
 
-from balance.ball import BALLS
-from balance.control import Balancer, ControlSpec, pivot
-from balance.envelope import ASSET, floor2, lean, reach
+from plant.ball import BALLS
+from control.balancer import Balancer, ControlSpec, pivot
+from control.envelope import ASSET, floor2, lean, reach
 from kin.tilt import tilt_pose, toward as tilt
 from core.units import G_MM
-from balance.plant import Plant
+from plant.plant import Plant
 from twin.space import Space
 
 
@@ -42,7 +42,7 @@ def recorded():
         s.close()
     assert "balance" in data["home"], "motion_space.json has no home.balance: run `npm run space`"
     assert data["home"]["balance"].get("wall") == "fast", \
-        "home.balance was certified on the meshes, not the fast wall: run `uv run python -m balance.envelope`"
+        "home.balance was certified on the meshes, not the fast wall: run `uv run python -m control.envelope`"
     return data["home"]["pose"], data["home"]["balance"]
 
 
@@ -61,7 +61,7 @@ def test_the_cap_is_certified_and_binds_where_recorded(name, recorded):
             assert reach(s, home, c, push, r["sampled"]) == (r["sampled"], None), push
     finally:
         s.close()
-    # what consumers run: the cone below the sampled cap, certified as a region (balance/cone.py; 41–74 s a ball, not rerun here)
+    # what consumers run: the cone below the sampled cap, certified as a region (control/cone.py; 41–74 s a ball, not rerun here)
     assert r["cap"] == r["cone"]["cap_certified"] <= r["sampled"], r
     assert Plant(name).tilt_cap == r["cap"]
 

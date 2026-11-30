@@ -28,7 +28,7 @@ def test_the_backing_locates_on_one_head_orients_on_another_and_clears_the_rest(
 
 
 def test_the_seats_hide_the_ten_corners_the_home_view_shows_hidden(rig_json):
-    from balance.camera import Camera
+    from plant.camera import Camera
     cam = Camera(rig_json)
     local = nominal(Target(), cam.plate_top, cam.plate_t)
     hid = B.hidden(rig_json, local)

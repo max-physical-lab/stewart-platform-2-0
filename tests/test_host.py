@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from kin.crank import CrankIK
-from balance.plant import Plant
+from plant.plant import Plant
 from host.host import Follow, Hold, Host
 from host.emu.cmachine import CMachine
 from host.runner import Runner

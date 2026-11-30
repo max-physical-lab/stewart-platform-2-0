@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.plant import ASSETS
+from plant.plant import ASSETS
 
 from .target import Target
 

@@ -21,7 +21,7 @@ from typing import Callable
 
 import numpy as np
 
-from balance.sensor import Frame
+from plant.sensor import Frame
 
 from .clockmap import Anchor
 from .detect import DetectorSpec
@@ -155,7 +155,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="camd's ball head as the host sees it: the latency report over SECONDS.")
     ap.add_argument("--probe", type=float, required=True, help="s to listen")
     ap.add_argument("--sock", default=str(paths.run_dir() / "camd.sock"))
-    ap.add_argument("--f", type=float, default=650.0, help="the lens' focal length, px (balance/camera.py)")
+    ap.add_argument("--f", type=float, default=650.0, help="the lens' focal length, px (plant/camera.py)")
     ap.add_argument("--size", default="1280x960", help="the camera's size, WxH")
     a = ap.parse_args()
     w, h = (int(x) for x in a.size.split("x"))

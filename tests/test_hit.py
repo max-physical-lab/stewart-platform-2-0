@@ -1,8 +1,8 @@
-"""The ball at speed (balance/hit.py, balance/fidelity.py): fast impacts
+"""The ball at speed (plant/hit.py, evals/fidelity.py): fast impacts
 keep their restitution and take the Hertzian contact time, nothing tunnels,
 the parts besides the plate are hit (in the world only where the ball can
 reach them), Balance's slow contacts are as they were, the plant flies a
-spinning ball as balance/flight.py does, a bounce off the table between
+spinning ball as plant/flight.py does, a bounce off the table between
 looks is seen, and the numba step agrees with the Python one through
 sub-stepped impacts and the parts coming and going."""
 
@@ -10,11 +10,12 @@ import mujoco
 import numpy as np
 import pytest
 
-from balance import fidelity, hit
+from evals import fidelity
+from plant import hit
 from twin.proxies import DYN
-from balance.ball import BALLS, CONTACT_W, damping_ratio
-from balance.plant import Plant
-from balance.flight import fly
+from plant.ball import BALLS, CONTACT_W, damping_ratio
+from plant.plant import Plant
+from plant.flight import fly
 from host import world
 from tests.helpers import bits
 

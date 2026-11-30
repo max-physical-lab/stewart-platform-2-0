@@ -22,7 +22,7 @@ stales nothing (7685960b reworded cad/plate_design.json's and staled every build
 the bytes still match (the same content, re-expressed), so the note can then change freely.
 
     build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
-                       balance/plant.py Plant refuses it stale (masses built from other materials)
+                       plant/plant.py Plant refuses it stale (masses built from other materials)
     joint_limits.json  space/__main__.py limits: terms space/limits.py terms (ZONE, SLACK, CLEAR,
                        STEP, TOL); Limits refuses it swept under others (the geometry: its signatures)
     delivery.json      host/delivery.py: its timing() (files and constants), checked by spread()

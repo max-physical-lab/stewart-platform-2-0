@@ -1,9 +1,9 @@
-"""Synthetic frames of the under-plate camera: the sim's own camera model (balance/camera.py) drawn as an image.
+"""Synthetic frames of the under-plate camera: the sim's own camera model (plant/camera.py) drawn as an image.
 
 The ball is a sphere of known radius at a known 3-D point, ray-traced through the same pinhole and the same two acrylic
 slabs the filters assume (`Camera.ray_of`, `_shift`), so what the detector is judged against, `Camera.project` and
 `Camera.diameter`, is the model's, and any difference is the detector's or the model's "outline center = projected
-center" simplification (balance/camera.py), not a drawing shortcut. Around it, what the real image will have and the
+center" simplification (plant/camera.py), not a drawing shortcut. Around it, what the real image will have and the
 detector must survive: the plate's printed markers are drawn ON TOP of the ball (the plate is between the lens and
 the ball, the ink is opaque), a bright glare blob (the lens' reflection in the cover), a lamp-lit ceiling gradient with texture, the
 lens' PSF, motion blur over the exposure, shot and read noise, 8-bit quantisation. Pixel convention: pixel i covers
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from balance.camera import Camera
+from plant.camera import Camera
 
 from . import markers
 
@@ -100,7 +100,7 @@ def _markers(cam: Camera, R: np.ndarray, x_mm: np.ndarray, img: np.ndarray, leve
 def render(cam: Camera, R: np.ndarray, x_mm: np.ndarray, centers, radius: float, im: Imaging = Imaging(),
            rng: np.random.Generator | None = None, velocity: np.ndarray | None = None) -> np.ndarray:
     """An 8-bit gray frame (h, w) of a ball of `radius` mm at `centers` (world mm, a point or a list of points) with
-    the plate at rotation R and origin x_mm (world mm; the plate frame of balance/camera.py). `velocity` (mm/s, world):
+    the plate at rotation R and origin x_mm (world mm; the plate frame of plant/camera.py). `velocity` (mm/s, world):
     the ball moves over the exposure (its centre at mid-exposure is `centers`). rng None: noiseless."""
     dark = im.polarity == "dark"
     img = _ceiling(cam.w, cam.h, im.seed, 0.8 if dark else 0.2).copy() * min(im.exposure / 0.002, 1.6)

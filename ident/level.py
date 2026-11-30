@@ -1,7 +1,7 @@
 """Level from a ball held at rest: the setpoint at which the plate stands level.
 
 The Balance mode (host/modes.py) holds the ball still by tilting the plate, and its integral takes out whatever
-the filter's bias has not learned yet (balance/control.py): a ball at rest on a plate means the plate is level
+the filter's bias has not learned yet (control/balancer.py): a ball at rest on a plate means the plate is level
 (to the rolling friction's dead band), whatever the encoders' zero error made of the setpoint. So the mean setpoint
 of a hold, once the ball is held, IS a pose at which the true tilt is 0: one `tilt` row of ident/homing.py, read
 from the host's own log (t from the ball's release, setpoint, the filter's ball estimate): the same on the sim's

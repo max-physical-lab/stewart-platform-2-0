@@ -16,7 +16,7 @@ web/assets/（生成物）：model.glb · rig.json · stewart.xml · catalog.jso
 host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* · /runs/
    │ verbs → modes → safety（運動空間認證）→ Host（IK、分支、曲柄角 800 Hz）
    │ --machine（host/machsel.py）
-   ├─ sim    Live + CMachine ─── firmware/g474 C 核心（行程內）＋ balance/plant.py（MuJoCo + 擬合伺服）
+   ├─ sim    Live + CMachine ─── firmware/g474 C 核心（行程內）＋ plant/plant.py（MuJoCo + 擬合伺服）
    ├─ emu    RealLive + RealMachine ─── host/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RealMachine ─── serial/CDC ─── 實機 G474（firmware/g474/）
 介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· host.client（腳本、代理）
@@ -38,12 +38,12 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 校正：`host/calstore.py` 是校正檔唯一寫入者；`host/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
   - 時鐘：`host/clock.py`（sim，可縮放）、`host/realrun.py`（real／emu，牆鐘 800 Hz，`host/rate.py`）。
 - **機器**（`host/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）
-  - `sim`：`host/live.py` 的 `Live` 與 `host/emu/cmachine.py` 的 `CMachine`（實機同一份 C 韌體，經 `host/usb.py` 的模擬 USB）。plant 是 `balance/plant.py`（MuJoCo `stewart.xml`，伺服換成擬合模型）。
+  - `sim`：`host/live.py` 的 `Live` 與 `host/emu/cmachine.py` 的 `CMachine`（實機同一份 C 韌體，經 `host/usb.py` 的模擬 USB）。plant 是 `plant/plant.py`（MuJoCo `stewart.xml`，伺服換成擬合模型）。
   - `emu`：與 real 同一條路（`host/reallive.py` 的 `RealLive` 包 `host/realsession.py` 的 `Session` + `host/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant 與六顆驅動器模型（`host/emu/`）。
   - `real`：`host/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
   - **現況**：sim 與 emu/real 目前是兩個 session 類別（`Live`、`RealLive`），共用 `host/host.py`、`host/hostframe.py`、`host/policy.py`，但 session 層尚未合一。協調者 session 正在合併；這裡只寫現況。
 - **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera sim|usb:<n>|video:<file>` 選（`vision/cli.py`）；sim 的相機是模擬 sensor，沒有 camd。
-- **控制模型**：`balance/control.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`balance/estimator.py` + `balance/camera.py` + `balance/loop.py`（觀測與濾波）、`balance/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`kin/crank.py`（姿態 ↔ 曲柄）、`balance/servo.py`（擬合伺服）。
+- **控制模型**：`control/balancer.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`control/estimator.py` + `plant/camera.py` + `evals/loop.py`（觀測與濾波）、`control/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`kin/crank.py`（姿態 ↔ 曲柄）、`plant/servo.py`（擬合伺服）。
 - **模型建造**：`twin/`（STEP → 資產與 MJCF）、`space/`（資產 → 動作空間與碰撞）、`mech/`（傳動與剛體模型；伺服擬合 `mech/servo_fit.py` → `web/assets/servo.json`）、`design/motion/`（軌跡研究，唯一留下的 `design/` 內容）。
 - **仍待使用者決定**：操作誤差 `ERR`（`space/error.py` e 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）、任務工作空間大小、CAN 位址與腿的對應（校正流程，見 bringup）。
 
@@ -62,7 +62,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 實作零件 | `cad/arm.step`（hub `主體 125 (2)`、外殼 `主體 206 (1)`）；`twin/arm.py` 依重疊體積判定取代哪個零件 | hub 以旋轉複製到 6 腿；外殼取代 `drive/motor_block`（奇數腿鏡像） |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者設計圖） | 齒數、比、軸、軸承由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
 | 軸承 | `cad/608zz.step`（供應商模型）、`twin/bearings.py` | 座孔由 CAD 量；質量以規格 12 g 核對 |
-| 伺服 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | `balance/servo.py` 與 `mech/servo_fit.py` 同一組方程（1e-9 測試）；JS 軌跡對照讀凍結檔 `tests/fixtures/js/` |
+| 伺服 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | `plant/servo.py` 與 `mech/servo_fit.py` 同一組方程（1e-9 測試）；JS 軌跡對照讀凍結檔 `tests/fixtures/js/` |
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`） | 列印件填充 0.5 是假設值；換量測值見 [`mechanics.md`](mechanics.md) |
 | 轉子慣量 J0 | `servo.json` `fixed.j0` = `mech/model.py` `ASSUMED.rotor_inertia`（測試核對） | 實測範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | `table` 依腿部 CAD（`legSignature`）；`partners` 依頂板、頂座與參與碰撞零件的簽章；不符即拒用 |
@@ -86,7 +86,7 @@ cad/simplified.step ─ twin/step_parts.py  OCAF 直讀（不用 import_step：�
   → twin/build.py（全部算完才寫檔；MJCF 在暫存目錄編譯並驗閉合）
 ```
 
-`npm run space` 接在 build 之後：`space limits` → `joint_limits.json`；`space clearance` → `clearance.npz`；`space space` → `motion_space.json`（含 `home`、`home.balance`）；`twin/constrain.py` 寫回 `stewart.xml` 的 range；`balance/contacts.py` 加接觸代理對（放開測試選出）。
+`npm run space` 接在 build 之後：`space limits` → `joint_limits.json`；`space clearance` → `clearance.npz`；`space space` → `motion_space.json`（含 `home`、`home.balance`）；`twin/constrain.py` 寫回 `stewart.xml` 的 range；`evals/contacts.py` 加接觸代理對（放開測試選出）。
 
 ## 頁面不跑 IK（主機給關節向量）
 
@@ -94,7 +94,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 | 來源 | 關節 | 實作 |
 |---|---|---|
-| 即時 frame（`q`，hwc/1 頂層，36 個 leg-major） | MuJoCo qpos 直讀（`twin/mjcf.py` 的 `ref` 讓 qpos 就是 rig 的 q）；迴路柔性與塌陷照實畫 | `balance/joints.py`、`host/report.py` |
+| 即時 frame（`q`，hwc/1 頂層，36 個 leg-major） | MuJoCo qpos 直讀（`twin/mjcf.py` 的 `ref` 讓 qpos 就是 rig 的 q）；迴路柔性與塌陷照實畫 | `plant/joints.py`、`host/report.py` |
 | ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支；不進 snapshot | `host/report.py` `Drawn` |
 | agent 頁 `twin.setPose` | `POST /api/place` | `host/place.py` |
 | agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/simulate.py` |
@@ -152,7 +152,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 - `ranges(P, pose, box)`：每軸在其他五軸固定時包含 pose 的連通區間（兩方向各走一次，永不跳牆）；`climb` 由粗到細，球半徑依 `LADDER` 加倍（`space/project.py`），對 walk 的每點 e 球覆蓋論證同一條。
 - **停止原因** `stop`：`reach | branch {legs} | joint {leg, joint, qDeg, limitDeg, slackDeg, a, b} | collision | clearance {kind, a, b, need} | singular {moved}`；`space/kinematic.py` `stop_text` 給一行文字。
 - **極值**（`space/extent.py`、`pipeline.py`、`reseed.py`）：最大化某軸或某腿曲柄角，沿梯度推到邊界，對每座標 ± 滑動再推，取最好；卡住就橫移同時往目標反方向退；h 減半。每步都是 walk，所以極值從零位連續可達。區域最佳 → 再以隨機樹（`explore.py`）與對稱像（`symmetry.py`，至多 6 個）當種子重爬，得到全域的下界。
-- **home**（`space/home.py`）：(0, 0, z0) 中傾斜錐最寬的那個（沿 24 個 (roll, pitch) 方向走，取錐最寬、0.1° 內面積最大）。`home.balance`（`balance/envelope.py`）是球在 home 繞樞軸平衡時的傾斜上限。
+- **home**（`space/home.py`）：(0, 0, z0) 中傾斜錐最寬的那個（沿 24 個 (roll, pitch) 方向走，取錐最寬、0.1° 內面積最大）。`home.balance`（`control/envelope.py`）是球在 home 繞樞軸平衡時的傾斜上限。
 - **版本**：`space/space.py` 的 `SEARCH` 只要對相同輸入的結果改變就加一，然後重跑 `npm run space`。
 
 ### 曲柄包絡與 `motion_space.json` 的意義
@@ -195,8 +195,8 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
   - **Script**：選主機的腳本，Run 後主機 min-jerk 回 home 再照軌跡串流；Stop 停在原處。
   - **Stream**：滑桿即時串流目標（`{type: stream, pose}`）；主機在運動空間裡從上一個認證點走向它，被牆擋時沿牆滑（`space/project.py` `slide`）；每段是認證點；走不動就停在可達處，frame `host.limit` 說原因，狀態顯示 at the limit。`host/setpoint.py` 臨界阻尼濾波，`StreamBudget` 約束關節空間加速度與速度；800 Hz 曲柄角送給機器。
   - **拖曳頂板**（`web/control/drag.js`、`dragmath.js`，Stream 與 Move）：水平面上滑，Shift 升降，Alt 繞中心轉 yaw；指標下的姿態成為目標。Stream 裡即時串流，放開後等主機走完（`host.walking` false）再接手主機停的那一點。Move 裡放開是 `set`（設目標、檢查碰撞、問牆）。
-  - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `{type: move, target, speed}`，主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min / T；T_min 由轉速 `balance/servo.py` `RPM_MAX` 2500 與轉矩求得）。
-  - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`catch/track.js`，與 `balance/scenarios.py` 同門檻；主機不判定接球）。
+  - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `{type: move, target, speed}`，主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min / T；T_min 由轉速 `plant/servo.py` `RPM_MAX` 2500 與轉矩求得）。
+  - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`catch/track.js`，與 `evals/scenarios.py` 同門檻；主機不判定接球）。
 - **球**（`catch/pitcher.js`、`catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
 - **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/disturb.py`）：Tap、Push、Step、Weight、Sine、Chirp、Wind、Twist、Shake 等預設，3D 內畫力箭頭與底座加速度，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在下方。
 - **碰撞**（Stream／Move）：檢查目標姿態（`POST /api/report`）；放開滑桿後自動檢查，姿態一動就丟掉還在路上的答案。
@@ -227,7 +227,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
   - **qok**：STATUS 的 `qok`（bit i = 第 i 腿的 q 有效）不全為 1 時，無效腿的 q 是 NaN，不寫任何 TARGET；`power enable` 被拒，點名哪幾腿；`power reboot <leg>`（只在 off／fault）重啟那顆驅動器。
   - **記錄**：`EventLog`（環 + JSONL）；有 `--log` 時另寫原始位元組環形檔 `<log>.raw.<n>`（`host/linklog.py` 讀回）。
 - **校正閘**（`host/calib.py`、`host/machsel.py`、`host/calstore.py`）：`real:` 沒有合法的 `calibration.json`（預設 `design/out/calibration.json`，`SP2_CALIBRATION` 可改）就拒絕啟動；幾何戳記與 rig.json 不符也拒絕（`host/calgeom.py`）。檔案欄位：`legmap`（每腿 CAN 位址）、`sign`（±1）、`turns`（整圈數）、`zero`（編碼器零位誤差，曲柄 rad）；前三者在連線時以 CONFIG 送 G474（它回報持有的 CRC，不符不驅動），`zero` 進 `Host.cal`。`emu` 不需檔案（identity）。寫入一律經 `host/calstore.py`（flock、新 rev、gzip 快照）。
-- **emulator**（`host/emulator.py`）：子行程，pty 上說 wire；`host/emu/world.py` 的 `World` 是 C 核心 + plant 轉接（`MujocoPlant`／`CrudePlant`）+ 驅動器故障轉接 + CAN 匯流排（`balance/can.py`）。故障注入：SIGUSR1 靜音上行、SIGUSR2 聾掉下行；stdin 指令 `fault <leg> mute|frozen_f5|trip|lose_enable`、`reboot <cause>`。不建模 USB 匯流排的延遲或掉幀。
+- **emulator**（`host/emulator.py`）：子行程，pty 上說 wire；`host/emu/world.py` 的 `World` 是 C 核心 + plant 轉接（`MujocoPlant`／`CrudePlant`）+ 驅動器故障轉接 + CAN 匯流排（`plant/can.py`）。故障注入：SIGUSR1 靜音上行、SIGUSR2 聾掉下行；stdin 指令 `fault <leg> mute|frozen_f5|trip|lose_enable`、`reboot <cause>`。不建模 USB 匯流排的延遲或掉幀。
   - 已知韌體缺口（未修，`fw_reads.c` follow_check；改韌體會換 binary，列 controller-g474 §10）：靜止的驅動器遇到一步跳 > 2° 的目標，可能被判「does not follow F5」。主機的 Follow 從現在位置連續起步時不發生。
 - **入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev> [--scale S] [--log PATH]`。一個行程擁有機器，所有人都能看，lease 決定誰能下指令。`RealLive` 不 park（G474 對靜默 250 ms 會 fault，`RealGate` 恆開）。Stop 永遠可送且不排隊；Release 與其他驅動指令只收 lease 持有者的。看門狗（20 Hz）：沒有 lease 的非 Hold 頁 → 換成 `Hold(setpoint)`，絕不 Release。每條執行緒有兜底：任一條死亡、連續 12 個 frame 失敗 → 對頁面發 fatal error、立刻 `close(stop=True)`，不自動重建。
 - **腳本與認證**（`host/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/safety/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/safety/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。`{type: record, …}` 同時錄到 `design/out/runs/<name>.json`（hwc.run/1）。

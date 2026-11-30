@@ -1,13 +1,13 @@
-"""balance/perturb.py: the truth off the nominal (the calibration sweeps' knobs)."""
+"""evals/perturb.py: the truth off the nominal (the calibration sweeps' knobs)."""
 
 from dataclasses import fields
 
 import numpy as np
 import pytest
 
-from balance.ball import BALLS
-from balance.camera import Camera
-from balance.perturb import Perturb, host_camera, parse, truth_ball
+from plant.ball import BALLS
+from plant.camera import Camera
+from evals.perturb import Perturb, host_camera, parse, truth_ball
 
 
 def test_parse_reads_known_fields_and_refuses_the_rest():

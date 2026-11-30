@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 
-from balance.estimator import KFSpec
+from control.estimator import KFSpec
 
 KF = KFSpec()  # the Balance filter's, the one definition (host/live.py Live.kf)
 
@@ -20,12 +20,12 @@ class ModeContext:
     home: np.ndarray  # the plant's home pose (mm, rad)
     rig: dict
     ball_name: str
-    ball: Any  # balance.ball.Ball: its k, radius
-    pivot: np.ndarray  # balance.control.pivot(plant): the point a tilt turns about
-    camera: Any  # balance.camera.Camera
+    ball: Any  # plant.ball.Ball: its k, radius
+    pivot: np.ndarray  # control.balancer.pivot(plant): the point a tilt turns about
+    camera: Any  # plant.camera.Camera
     kf: KFSpec
     lag: float  # s, the drives' lag Balance leads by
-    spec: Any  # balance.control.ControlSpec (tilt_max under the certified cap)
+    spec: Any  # control.balancer.ControlSpec (tilt_max under the certified cap)
     planner: Any  # host/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
     warm: Callable[[], None] | None  # what to compile before the mode runs (the sightline model), or None
@@ -34,7 +34,7 @@ class ModeContext:
 
 def from_live(live) -> ModeContext:
     """The sim session's context: the fields automodes reads off `live` (host/live.py)."""
-    from balance.control import pivot
+    from control.balancer import pivot
 
     p = live.plant
     visual = p.visual
@@ -51,10 +51,10 @@ def from_real(live, scale: float) -> ModeContext:
     host/realmodes.py's; the pieces are the sim's (automodes.build) read off this context."""
     from dataclasses import replace
 
-    from balance.ball import BALLS
-    from balance.camera import Camera
-    from balance.control import ControlSpec, pivot
-    from balance.scenarios import lag
+    from plant.ball import BALLS
+    from plant.camera import Camera
+    from control.balancer import ControlSpec, pivot
+    from evals.scenarios import lag
 
     from .dynamics import model_for
 

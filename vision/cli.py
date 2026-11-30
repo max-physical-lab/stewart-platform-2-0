@@ -1,6 +1,6 @@
 """`--camera sim | usb:<index> | video:<file>`: which camera a host takes frames from.
 
-    sim            the simulated `balance.sensor.Sensor` (the default; the host's code path is unchanged by this module)
+    sim            the simulated `plant.sensor.Sensor` (the default; the host's code path is unchanged by this module)
     usb:<index>    the real UVC camera (vision/source.py UsbSource), through `VisionSensor`
     video:<file>   a recorded video played on its own clock (VideoSource), the same interface as the live camera
     camd[:<sock>]  camd's ball head over its socket (vision/remote.py RemoteSensor): detections, not frames; bright balls only
@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 from typing import Callable
 
-from balance.camera import Camera
+from plant.camera import Camera
 
 from .detect import Detector, DetectorSpec
 from . import camowner
@@ -67,7 +67,7 @@ def open_source(spec: str, clock: Callable[[], float] | None = None, **o) -> Sou
         return UsbSource(int(arg), o["width"], o["height"], o["fps"], o["fourcc"], o["exposure_ms"])
     if kind == "video":
         return VideoSource(arg, o["fps"] if o["fps"] != DEFAULTS["fps"] else None, pace="clock" if clock else "virtual", clock=clock)
-    raise ValueError("sim has no source (balance.sensor.Sensor); camd is a socket (sensor() builds its RemoteSensor)")
+    raise ValueError("sim has no source (plant.sensor.Sensor); camd is a socket (sensor() builds its RemoteSensor)")
 
 
 def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, decoys=None, **o) -> VisionSensor | RemoteSensor:

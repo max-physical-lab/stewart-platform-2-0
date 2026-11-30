@@ -11,8 +11,8 @@ import time
 
 import numpy as np
 
-from balance.control import ControlSpec
-from balance.settle import SETTLE_MM
+from control.balancer import ControlSpec
+from evals.settle import SETTLE_MM
 
 from . import emutime, emuworld, leasing, modereg, robotjson
 from .safety import modegate

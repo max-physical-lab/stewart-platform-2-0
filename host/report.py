@@ -11,7 +11,7 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/safety/wallgate.py). Modes: idle (hold), stream
   and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
-  (host/modes.py with balance/control.py);
+  (host/modes.py with control/balancer.py);
 - sim actions, {type: sim, action, ...}: what a hand or the simulator does
   on the real machine's side (host/world.py): place, drop, throw, flick,
   push, remove the ball (in any mode; only balance keeps it there; a drop
@@ -79,7 +79,7 @@ frame host: the machine's power {state, drives, fault, clearable} (fw_power.c),
   host/place.py). The pages run no IK: they draw a pose from its joints.
 frame top level: t (sim s), w, mode, paused (the user's Pause: the last frame until Resume says so), k (the timescale), rt
   (simulated s per wall s), base.pose (the plate's true pose, x y z mm, roll pitch yaw deg) and q (the machine's 36 joint
-  angles flat in hello.joints order, read off the MuJoCo state, 1e-5 rad: balance/joints.py), what the page draws: the page
+  angles flat in hello.joints order, read off the MuJoCo state, 1e-5 rad: plant/joints.py), what the page draws: the page
   draws `q` at `base.pose` and runs no IK. The real machine's `q` is its own solve at the measured pose (hostframe.drawn).
 frame sim: the ball (world mm,
   quaternion wxyz), the last throw's id (`throw`; its arc came once, above), the drives' peak load since the last frame (the real
@@ -96,9 +96,9 @@ import time
 import warnings
 
 
-from balance import joints
-from balance.ball import BALLS
-from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
+from plant import joints
+from plant.ball import BALLS
+from evals.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from space.platform import Platform
 
 from .emuworld import KEEP_UP
@@ -112,7 +112,7 @@ from .modes import Balance
 from .scriptrun import ScriptRun
 from .world import FLICK, PUSH_S
 
-# the drops the Monte Carlo verified (balance/scenarios.py DROP): the pitcher's bounds
+# the drops the Monte Carlo verified (evals/scenarios.py DROP): the pitcher's bounds
 ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
 
 
@@ -127,9 +127,9 @@ def warm(rig: dict) -> None:
 
 
 def warm_tick(rig: dict) -> None:
-    """Balance's filter, controller and camera kernels (balance/*kernel.py: first frame 14-60 ms, first pose 6-8 ms against the tick's
+    """Balance's filter, controller and camera kernels (plant/, control/ *kernel.py: first frame 14-60 ms, first pose 6-8 ms against the tick's
     1.25 ms), loaded from the cache here."""
-    from balance.warm import warm_balance_kernels
+    from evals.warm import warm_balance_kernels
 
     warm_balance_kernels(rig)
 

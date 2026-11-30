@@ -149,7 +149,7 @@ def test_gb_per_process_sets_the_slots(tmp_path, args, slots, label):
 
 
 def test_the_callers_checkout_sets_the_default(tmp_path):
-    """1 GB a process where HEAD has balance/visual.py (the plant without the visual meshes), else 3:
+    """1 GB a process where HEAD has plant/visual.py (the plant without the visual meshes), else 3:
     an older branch, or not a checkout at all."""
     old = tmp_path / "old"
     old.mkdir()
@@ -160,7 +160,7 @@ def test_the_callers_checkout_sets_the_default(tmp_path):
     subprocess.run([*git, "commit", "-qm", "a"], check=True)
     bare = tmp_path / "bare"
     bare.mkdir()
-    has = subprocess.run(["git", "cat-file", "-e", "HEAD:balance/visual.py"], cwd=ROOT).returncode == 0
+    has = subprocess.run(["git", "cat-file", "-e", "HEAD:plant/visual.py"], cwd=ROOT).returncode == 0
     for cwd, gb in ((ROOT, 1 if has else 3), (old, 3), (bare, 3)):
         r = subprocess.run(["sh", str(LANE), "2", "true"], env=env(tmp_path, 20, None), cwd=cwd,
                            capture_output=True, text=True)

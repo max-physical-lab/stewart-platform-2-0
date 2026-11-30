@@ -53,7 +53,7 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
 
 
 def test_a_session_whose_camera_has_cast_a_ray_is_kept_and_goes_on_bit_for_bit(rig_json, tmp_path):
-    """balance/visual.py is a spec until the camera's first ray and a compiled model after it (neither is the plate's
+    """plant/visual.py is a spec until the camera's first ray and a compiled model after it (neither is the plate's
     state, both pickle through Visual.__getstate__): saved before and after the first ray, restored, it goes on."""
     path = tmp_path / "snap.pkl"
     a = Live(rig_json, lambda m: None, powered=True, seed=6)

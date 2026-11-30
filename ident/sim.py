@@ -3,7 +3,7 @@ touches the sim stack: the estimators take logs).
 
 `World` is the truth the host is not told: the encoders' zero error per leg (`zero`, crank rad: host/emu/cmachine.py
 CMachine.set_zero) and the ball. `balance_at` runs the host's Balance mode about a base pose and returns the log
-(balance/loop.py Trial.run: truth beside the host's own records); `hold_at` streams a smooth move to a setpoint and
+(evals/loop.py Trial.run: truth beside the host's own records); `hold_at` streams a smooth move to a setpoint and
 reads the pose the plate stands at: the end-to-end check that a calibration took (residual = stands − setpoint).
 Both take the calibration the host would be given (`cal`: Host.cal, the zero error it trims by).
 """
@@ -14,12 +14,12 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from balance.control import Balancer, ControlSpec, pivot
-from balance.loop import Trial
-from balance.plant import Plant
-from balance.scenarios import WARMUP, lag
-from balance.sensor import CameraSpec
-from balance.whatif import set_j0
+from control.balancer import Balancer, ControlSpec, pivot
+from evals.loop import Trial
+from plant.plant import Plant
+from evals.scenarios import WARMUP, lag
+from plant.sensor import CameraSpec
+from evals.whatif import set_j0
 from host.applied import TAU_NOMINAL
 from host.host import Follow
 from core.profile import smoothstep
@@ -35,8 +35,8 @@ class World:
     zero: np.ndarray = field(default_factory=lambda: np.zeros(6))  # rad per crank: the hidden encoder zero error
     seed: int = 0
     camera: CameraSpec = field(default_factory=CameraSpec)
-    servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (balance/plant.py `servo`)
-    j0: float | None = None  # the rotor inertia, kg·m² (balance/whatif.py set_j0); None: the bench's
+    servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (plant/plant.py `servo`)
+    j0: float | None = None  # the rotor inertia, kg·m² (evals/whatif.py set_j0); None: the bench's
     cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (ident/extrinsics.py `moved`: mm, deg, f scale)
 
 
@@ -61,7 +61,7 @@ def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=Non
 
 def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
     """Balance the ball about `base` (mm, deg; the plate moved there first) for `seconds` from the ball's release
-    at xy: the log of balance/loop.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
+    at xy: the log of evals/loop.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
     ctl = ControlSpec()
     p = plant_of(w)
     cap = p.tilt_cap

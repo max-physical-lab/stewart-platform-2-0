@@ -17,7 +17,7 @@ processes:
                  with the widest certified tilt cone, z0 on a 5 mm grid,
                  then ±1.25, ±2.5 mm around the best
   certified      [{by, pose}]: every task's certified pose (the extents are the
-                 farthest of these), where balance/contacts.py cuts the power
+                 farthest of these), where evals/contacts.py cuts the power
   signature, margin, err: what it was computed for (space_signature)
 Each extreme in three passes: the kinematic climb (IK and tables); with the
 meshes at the scan step, its path walked again and the climb continued from
@@ -27,7 +27,7 @@ oracle — re-walks to check the extreme). Beyond the climbs, random
 trees (space/explore.py) and the symmetric images of every result seed them
 again (space/reseed.py); a seed takes the kinematic climb's place.
 home.balance (the balancer's tilt cap per ball) is a later step's
-(balance/envelope.py): it walks home through this file's space and adds the
+(control/envelope.py): it walks home through this file's space and adds the
 key; this module writes home without it.
 """
 

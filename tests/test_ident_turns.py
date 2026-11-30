@@ -4,7 +4,7 @@ them back from the markers' pixels, with the encoders' zero error and the camera
 import numpy as np
 import pytest
 
-from balance.camera import Camera
+from plant.camera import Camera
 from kin.crank import CrankIK
 from ident import marker, turns
 from ident.calibrate import BASES, HOME, TESTS

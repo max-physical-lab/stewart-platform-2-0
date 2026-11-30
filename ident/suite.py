@@ -5,7 +5,7 @@ logs, compared.
 marker camera on (ident/marker.py): per leg the crank tracking error against the targets sent (after the drives' own
 delay: the fitted td, so what is left is the response, not the delay), the encoders' peak speed, and the plate's
 pose against the setpoint from the markers (ident/marker.py `pose_from_pixels`: the camera's frame, where the ball
-is). `balance_metrics` is balance/scenarios.py `metrics` of a Balance trial's log (the real machine's: the host's own
+is). `balance_metrics` is evals/scenarios.py `metrics` of a Balance trial's log (the real machine's: the host's own
 estimate stands for the truth, as `pos`). `compare` lines two metric dicts up with the tolerance each has."""
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, late
 
 
 def balance_metrics(log: dict, start: float = 0.0) -> dict:
-    """balance/scenarios.py metrics of a Balance log (t from the disturbance's start, pos mm, cmd, gap)."""
+    """evals/scenarios.py metrics of a Balance log (t from the disturbance's start, pos mm, cmd, gap)."""
     t = log["t"]
     r = np.hypot(*log["pos"].T)
     after = t >= start

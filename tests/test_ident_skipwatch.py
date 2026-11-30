@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from balance.camera import Camera
+from plant.camera import Camera
 from ident import skiprule as R
 from ident import skipwatch as SW
 from ident.marker import pixels

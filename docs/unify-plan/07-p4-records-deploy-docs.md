@@ -67,7 +67,7 @@
 
 | 規則 | 在 P4 怎麼落實 |
 |---|---|
-| closure 不可動（`tools/closure-guard.py`） | 〔✔〕本次實算 closure = **159**；`host/{calib,machsel,server,realrecord,record,hostframe,snapshot,client,realcmd,legs/*}.py`、`ident/{log,boardrun,skipwatch}.py`、`vision/camd.py`、`bench/jog.py`、`web/replay/main.js` 皆**不在**其中；`host/rate.py`、`source/provenance.py`、`balance/joints.py` 在其中，**只 import 不編輯**。每個 P4 commit 前跑 `uv run python tools/closure-guard.py`，輸出須為 `0 in it` |
+| closure 不可動（`tools/closure-guard.py`） | 〔✔〕本次實算 closure = **159**；`host/{calib,machsel,server,realrecord,record,hostframe,snapshot,client,realcmd,legs/*}.py`、`ident/{log,boardrun,skipwatch}.py`、`vision/camd.py`、`bench/jog.py`、`web/replay/main.js` 皆**不在**其中；`host/rate.py`、`source/provenance.py`、`plant/joints.py` 在其中，**只 import 不編輯**。每個 P4 commit 前跑 `uv run python tools/closure-guard.py`，輸出須為 `0 in it` |
 | hwc schema 凍結；共用層先改 hw-console 再升 pin | 只有 P4.3a 動 hw-console（行為，不動 schema）；升 pin：`uv lock --upgrade-package hwc`（`pyproject.toml:100`；程序見 `docs/workflow.md:28`）；lock 只動 hwc 時 `test:changed` 只選 `SELECTED_BY = ("hwc-dependency",)` 的測試 |
 | 真機路徑不 import mujoco／coal（`tests/test_real_no_sim_imports.py:10` 的 `MODULES`） | 新模組只 import stdlib＋numpy；`host/realrecord.py` 的重 import 移進 `make()`／`document()`（P4.3d） |
 | 每檔 ≤ 300 行（`tests/test_repo_rules.py:18-51`，`OVER = {}`） | 每個新檔／被改檔列「行數預算」；`host/tape.py` 與 `host/tapeout.py` 分開以免逼近上限 |
@@ -90,8 +90,8 @@
 | F1c | 其他計數：136／163 有 `mode`；65 份 `to` 為 list、98 份為純量；29 份有 stat 行；`end` 無 `dropped`（0／163）；最新檔 `theta_cmd` 取到 2 位小數 | 設計稿的 felix `for f in run-*.jsonl …` 計數 | 〔◇〕動工前重跑 §P4.3b 的計數腳本 |
 | F2 | `~/tmp/sp2/runs` 共 266 項；runs 2.0 G、board 231 M、data 3.1 G；felix 剩 50 GiB | `ls`、`du -sh`；`df -h ~` → 50Gi 可用 | 〔✔〕剩餘空間；〔◇〕大小 |
 | F3 | `stewart2-twin.err.log` 最後一個 traceback 是「could not bind on any address out of [('100.118.39.104', 8730)]」：開機時 Tailscale 位址尚未存在，`ThrottleInterval 10` 每 10 s 重試一次寫出 traceback，所以 log 長到 52 MB；現行行程 pid 52436 健康 | felix `tail ~/Library/Logs/stewart2-twin.err.log`；`launchctl list` → `52436 1 com.stewart2.twin`（last-exit 1 即歷史啟動失敗） | 〔✔〕pid 與 last-exit；〔◇〕log 內容 |
-| F4 | 真機行程已經 import MuJoCo／coal：`host/realrecord.py:35 from .record import …` → `host/record.py:38 from balance.plant import …` → `balance/plant.py:41 import mujoco`；另 `host/realrecord.py:33 from . import certify, hostframe, robotjson`，`host/reallive.py` 也 import `hostframe`；`tests/test_real_no_sim_imports.py:10` 的 `MODULES` 只有 `host.realrun, host.realmachine, host.host, host.legs.daemon`，不含這些 | 讀碼（三處 import 行逐行對過） | 〔✔〕靜態；實際 `sys.modules` 結果沿用設計稿的 import probe |
-| F5 | closure = 159；P4 要改的檔都不在其中 | 本次 `closure()`（`tools/closure-guard.py:26`）實算 → 159；逐檔 `in c` 皆 False（`host/rate.py`、`source/provenance.py`、`balance/joints.py` 為 True） | 〔✔〕 |
+| F4 | 真機行程已經 import MuJoCo／coal：`host/realrecord.py:35 from .record import …` → `host/record.py:38 from plant.plant import …` → `plant/plant.py:41 import mujoco`；另 `host/realrecord.py:33 from . import certify, hostframe, robotjson`，`host/reallive.py` 也 import `hostframe`；`tests/test_real_no_sim_imports.py:10` 的 `MODULES` 只有 `host.realrun, host.realmachine, host.host, host.legs.daemon`，不含這些 | 讀碼（三處 import 行逐行對過） | 〔✔〕靜態；實際 `sys.modules` 結果沿用設計稿的 import probe |
+| F5 | closure = 159；P4 要改的檔都不在其中 | 本次 `closure()`（`tools/closure-guard.py:26`）實算 → 159；逐檔 `in c` 皆 False（`host/rate.py`、`source/provenance.py`、`plant/joints.py` 為 True） | 〔✔〕 |
 | F6 | `calibration_sha()` 在 `host/legs/run.py:30` 與 `host/realrecord.py:138` 各定義一次 | 讀碼 | 〔✔〕 |
 | F7 | hw-console `write_index` 用固定暫存名 `index.json.tmp`（`hwc/run.py:165`）；sim（8730）與 real（8731）共用 `runs/` 後兩個寫入者會互踩；`write`（`hwc/run.py:129-141`，寫入在 `:139 path.write_text(text)`）不是原子寫 | 讀碼（`/Users/chenliangyu/project/max-physical-lab/hw-console/hwc/run.py`） | 〔✔〕 |
 | F8 | 回放頁在 `onLoad` 後 `history.replaceState(null,'',`?run=…`)` 洗掉其他參數 | `hwc/web/replay/page.js:133`（設計稿寫 :138，**行號有誤**，見 §7） | 〔✔〕 |
@@ -122,7 +122,7 @@
 | N11 | 「155 檔」出現在：`CLAUDE.md:41`、`docs/workflow.md:26`、`tools/closure-guard.py:2`、`tools/lint.sh:18`、`tests/test_closure_guard.py:125`（訊息）、`tests/test_units.py:3`（docstring） | `git grep -n "155"` |
 | N12 | 「68.8」的真正曲柄引用：`CLAUDE.md:8`、`README.md:41`（68.80）、`docs/mechanism.md:31`（68.80）、`docs/process/README.md:137`（歷史，不動）；其餘 `68.8` 命中是別的數字（`docs/rl.md:102` 的 planner 數字、`docs/simulation.md`、`docs/mechanics.md` 等），**不能**用裸 `68.8` 當「過時字串」檢查 | `git grep -n "68\.8"` |
 | N13 | `cad/hardware.json:2 "crank_len": 108.6`，`:4` 註明 CAD 是 68.8、STEP 重匯後刪除此鍵 | 讀 `cad/hardware.json` |
-| N14 | `ident/skiplanding.py:97` 的 `--rig` 預設 `ASSETS / "rig.json"` 已經是**這份 checkout 自己的** build；改成 `paths.rig_json()` 不改行為，只在該模組不再需要 `ASSETS` 時才能省掉 `balance.plant` import | `ident/skiplanding.py:97,101` |
+| N14 | `ident/skiplanding.py:97` 的 `--rig` 預設 `ASSETS / "rig.json"` 已經是**這份 checkout 自己的** build；改成 `paths.rig_json()` 不改行為，只在該模組不再需要 `ASSETS` 時才能省掉 `plant.plant` import | `ident/skiplanding.py:97,101` |
 | N15 | felix `~/deploy` 內只有 `sp2-live`（`56a18328`）；oscar 沒有 `~/deploy`；`deploy/`、`host/paths.py`、`host/crankrig/`、`host/shadow/`、`tests/test_paths.py`、`tests/test_entrypoints.py` 目前都**不存在** | `ls`（兩台） |
 | N16 | `web/replay/main.js` 100 行；`kind === 'script'` 分支在 `:52`（onLoad）與 `:77`（onFrame）；sim-ball 本體 `:61-72`、`:83-93`；`m.hits` 直接讀（`:68`）所以非 sim-ball 的 meta 會丟例外 | 讀 `web/replay/main.js` |
 | N17 | `host/realrecord.py` 現況：156 行；`Recording.__init__`（`:48-56`）只擋 `OUT/<name>.json` 存在；`unique()`（`:114-120`）卻會悄悄改名 `-2`、`-3`；`make()`（`:123-135`）；`meta["rate"]`（`:68`）與 `host/realcmd.py:94 meta["hz"]` 重複同一個值 | 讀碼 |

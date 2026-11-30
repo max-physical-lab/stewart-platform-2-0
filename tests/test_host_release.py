@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from balance.drive import ABS_AXIS
+from plant.drive import ABS_AXIS
 from host.dynamics import SI, Dynamics
 from host.live import Live
 from tests.session import YAW, drive, move_time

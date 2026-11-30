@@ -1,7 +1,7 @@
 """The world's disturbances on the machine: what pushes, taps, loads and
 shakes it from outside to test its stability. Not the host's: on the real
 machine these come from outside and the host only sees their effect; the
-plant applies them (balance/external.py), the pages draw them from frames.
+plant applies them (plant/external.py), the pages draw them from frames.
 The kinds and their fields: host/kinds.py.
 
     {type: sim, action: disturb, kind, ...fields, seed?}   -> an event, its response tracked
@@ -30,8 +30,8 @@ from collections import deque
 
 import numpy as np
 
-from balance.external import puck_radius
-from balance.scenarios import SETTLE_MM
+from plant.external import puck_radius
+from evals.scenarios import SETTLE_MM
 
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .safety.nominal import nominal
@@ -120,7 +120,7 @@ class Disturber:
             clear = 1e3 * (p.ball.radius + puck_radius(ev["mass"])) + 2.0
             if math.hypot(b[0] - at[0], b[1] - at[1]) < clear:
                 raise Refused(f"weight: the ball is within {clear:.0f} mm of there: set it down elsewhere")
-        p.flush()  # the model changes now: MuJoCo at the clock first (balance/macro.py)
+        p.flush()  # the model changes now: MuJoCo at the clock first (plant/macro.py)
         try:
             p.ext.weight(p.m, ev["mass"], (at[0] * 1e-3, at[1] * 1e-3))  # raises before anything changed
         except ValueError as e:
@@ -270,7 +270,7 @@ def command(live, msg: dict) -> None:
     """A page's disturb or undisturb (host/commands.py)."""
     if msg["action"] == "stream":
         of(live).stream(msg.get("id"), msg.get("vec"), msg.get("end") is True)
-    elif msg["action"] == "disturb":  # in Balance it has settled when the ball has (balance/scenarios.py)
+    elif msg["action"] == "disturb":  # in Balance it has settled when the ball has (evals/scenarios.py)
         band = (tuple(live.spec.target), SETTLE_MM) if live.mode == "balance" else None
         d = of(live)
         d.note(live.plant.t, live.plant.pose() - live.host.setpoint)  # the baseline has now in it

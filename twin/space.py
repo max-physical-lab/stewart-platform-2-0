@@ -12,7 +12,7 @@ are serialized. Its probe's memory is shared by every Space on it and only
 skips work: a verdict is a function of the pose (or chord) and the
 operational error alone (space/probe.py; tests/test_space_history.py), so
 no query depends on what was asked before. Parallel walks take a process
-each (balance/envelope.py): coal holds the GIL.
+each (control/envelope.py): coal holds the GIL.
 
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})

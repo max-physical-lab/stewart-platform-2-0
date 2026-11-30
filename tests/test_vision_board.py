@@ -48,7 +48,7 @@ def test_the_lens_is_recovered_and_its_distortion_mapped_out():
     intr = calibrate(t, frames)
     assert intr.rms < 0.2 and intr.views == len(views)
     assert np.allclose(np.diag(intr.K)[:2], np.diag(K)[:2], rtol=3e-3) and np.allclose(intr.K[:2, 2], K[:2, 2], atol=1.5)
-    cam = SimpleNamespace(w=1280, h=960, f=640.0, cx=640.0, cy=480.0)  # (balance/camera.py Camera: the principal point w/2, h/2)
+    cam = SimpleNamespace(w=1280, h=960, f=640.0, cx=640.0, cy=480.0)  # (plant/camera.py Camera: the principal point w/2, h/2)
     grid = np.array([[u, v] for u in np.linspace(340, 940, 7) for v in np.linspace(180, 780, 7)])  # where the views covered well
     truth = to_model(Intrinsics(K, DIST, (1280, 960), 0.0, 0), grid, cam)
     e = np.linalg.norm(to_model(intr, grid, cam) - truth, axis=1)

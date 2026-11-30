@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance import joints
+from plant import joints
 from host import paths, tape
 from host.tapeout import SCRIPT_CHANNELS, write_run
 from ident.log import Recorder, Run
@@ -93,7 +93,7 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent:
     """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together.
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
-    from host.record import FPS, run_doc, setpoint_joints  # MuJoCo: host/record.py -> balance/plant.py
+    from host.record import FPS, run_doc, setpoint_joints  # MuJoCo: host/record.py -> plant/plant.py
 
     from .hostframe import Aim  # MuJoCo: host/hostframe.py -> host/plan.py
 

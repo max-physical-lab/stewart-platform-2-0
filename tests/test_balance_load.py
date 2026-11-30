@@ -1,4 +1,4 @@
-"""balance/load.py: a load held over the window is found and taken; a push that ends inside it, a shake, a load
+"""control/load.py: a load held over the window is found and taken; a push that ends inside it, a shake, a load
 already in the bias are not; the tests do not depend on how large C2 (a double integral since the Load began) has grown."""
 
 import math
@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from balance.ball import BALLS
-from balance.camera import Camera
-from balance.estimator import KFSpec
-from balance.load import FRAMES, LOAD_CHI, STALE, Load, fit
-from balance.sensor import Frame
+from plant.ball import BALLS
+from plant.camera import Camera
+from control.estimator import KFSpec
+from control.load import FRAMES, LOAD_CHI, STALE, Load, fit
+from plant.sensor import Frame
 from host.modes import Balance
 
 FPS, TICK, SIGMA = 120.0, 1 / 800, 0.5  # frames/s, host tick s, frame noise mm

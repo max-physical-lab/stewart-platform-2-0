@@ -1,4 +1,4 @@
-"""balance/ballworld.py ball_state (one view, rows by address, the cross product written out) against the
+"""plant/ballworld.py ball_state (one view, rows by address, the cross product written out) against the
 lookups by name and np.cross it replaced: the same bits, the plate driven and the ball rolling and
 spinning on it, at instants inside the multirate plant's coarse macros too (its view carried to now). The
 same numpy operations in the same order on either side: exact on any platform."""
@@ -6,8 +6,8 @@ same numpy operations in the same order on either side: exact on any platform.""
 import mujoco
 import numpy as np
 
-from balance.ballworld import MM
-from balance.plant import Plant
+from plant.ballworld import MM
+from plant.plant import Plant
 
 
 def _by_name(p) -> dict:

@@ -5,7 +5,7 @@ video: feeds the host a recorded clip through the same Runner/Host path, the fil
 from itertools import pairwise
 import pytest
 
-from balance.sensor import Frame, Sensor
+from plant.sensor import Frame, Sensor
 from host import machsel
 from host.live import Live
 from tests.session import drive

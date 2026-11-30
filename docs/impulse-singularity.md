@@ -19,7 +19,7 @@
 
 ## 2. Stall 保護（0x9D）
 
-- 飽和時位置誤差累積。馬達端誤差超過 `stall_err`（`balance/servo.py`：`STALL_MARGIN` 3 × 上限轉速 2500 RPM 穩態落後）持續 `STALL_TIME` 後驅動器 trip，該腿失去轉矩、以現位保持，G474 進 fault（`firmware/g474/core/fw_power.c`）。
+- 飽和時位置誤差累積。馬達端誤差超過 `stall_err`（`plant/servo.py`：`STALL_MARGIN` 3 × 上限轉速 2500 RPM 穩態落後）持續 `STALL_TIME` 後驅動器 trip，該腿失去轉矩、以現位保持，G474 進 fault（`firmware/g474/core/fw_power.c`）。
 - trip 取決於飽和的持續時間，撞上硬止擋反而縮短飽和。所以失效對衝量大小不單調。
 - 最脆弱的標準姿態是離牆近的，失效多為離開空間，不是驅動器。
 

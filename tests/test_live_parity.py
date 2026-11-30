@@ -1,4 +1,4 @@
-"""The live machine on the fast plant (balance/stepper.py, batched by
+"""The live machine on the fast plant (plant/stepper.py, batched by
 host/runner.py advance) against the same machine on the Python plant
 (Plant(fast=False), every step from Python): one seed, the same commands,
 bit for bit — MuJoCo's state, the drives', the C firmware's, every frame the

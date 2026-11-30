@@ -1,4 +1,4 @@
-"""space/trajectory.py: a model's run through the collider (balance/contacts.py)."""
+"""space/trajectory.py: a model's run through the collider (evals/contacts.py)."""
 
 import numpy as np
 import pytest

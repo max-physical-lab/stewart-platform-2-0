@@ -1,8 +1,8 @@
-"""balance/control.py Balancer: the integral's dwell gate and the anti-windup (the law itself: balance/ctlkernel.py)."""
+"""control/balancer.py Balancer: the integral's dwell gate and the anti-windup (the law itself: control/ctlkernel.py)."""
 
 import numpy as np
 
-from balance.control import Balancer, ControlSpec
+from control.balancer import Balancer, ControlSpec
 
 PIVOT = (0.0, 0.0, 60.0)
 
@@ -31,7 +31,7 @@ def test_antiwindup_follows_the_executed_tilt_and_stops_pushing_into_the_clip():
     along the cut (commanded − executed) when it pushes into it; the tilt asked for changes nothing; off: a no-op."""
     from dataclasses import replace
 
-    from balance.control import tilt_for
+    from control.balancer import tilt_for
 
     k, c, a0, w0 = 0.4, np.array([0.0, 0.0, 72.87]), np.array([1200.0, 300.0]), np.array([5000.0, -2000.0])
     bal = Balancer(k, c, replace(ControlSpec(), antiwindup=True))

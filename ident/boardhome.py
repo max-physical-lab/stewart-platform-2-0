@@ -32,9 +32,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from balance.camera import Camera
+from plant.camera import Camera
 from kin.crank import CrankIK
-from balance.plant import ASSETS
+from plant.plant import ASSETS
 from host.calib import TURN  # one crank turn of the motor (host/calib.py has the one definition)
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, detect

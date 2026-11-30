@@ -21,7 +21,7 @@ def ball(self, ev: dict) -> float | None:
     u = np.array(ev["dir"])
     if ev["shape"] == "tap":
         R, _ = p.plate_frame()
-        p.flush()  # the ball's velocity is MuJoCo's: at the clock first (balance/macro.py)
+        p.flush()  # the ball's velocity is MuJoCo's: at the clock first (plant/macro.py)
         p.kick((R.T @ u) * ev["size"] / p.ball.mass * 1e3)  # N·s / kg = m/s -> mm/s
         ev["last"] = ev["size"]
         return p.t

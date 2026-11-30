@@ -9,7 +9,7 @@ render (docs/architecture.md).
   tritri    triangle–triangle contact segments
   collide   check(): contacts and clearances on coal (exact BVH meshes)
 
-MuJoCo (balance/) is the dynamics, with convex contact proxies; this is
+MuJoCo (plant/) is the dynamics, with convex contact proxies; this is
 the certification geometry: the motion space, the host's gate, the joint
 tables, and the truth the proxies are checked against.
 """

@@ -23,7 +23,7 @@ from collections import deque
 
 import numpy as np
 
-from balance import joints
+from plant import joints
 from host.host import Host
 from host.hostframe import drawn
 from host.rate import RATE
