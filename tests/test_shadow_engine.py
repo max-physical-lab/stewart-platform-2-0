@@ -88,11 +88,16 @@ def test_pull_converges():
 
 
 def test_identical_machine_residual_near_zero():
-    f = lambda t: np.radians(3) * np.sin(2 * np.pi * 1.5 * max(0.0, t - 0.5)) * np.ones(6)
+    """What is left on an identical machine is the readings' timing: no bias, and an rms under the motion's rms speed over half a
+    host tick (12-01: 1.04e-4 rad, bias 2e-6, the bound 2.2e-4; the fixed 1e-4 it had failed by 4 %)."""
+    amp, hz = np.radians(3), 1.5
+    f = lambda t: amp * np.sin(2 * np.pi * hz * max(0.0, t - 0.5)) * np.ones(6)
     recs, theta, _ = real_run(3.0, f)
     blocks = replay(shadow(mode="free"), recs, theta)
-    res = [b["res"]["rms"] for b in blocks if b["res"]["rms"] is not None]
-    assert res and max(res[1:] or res) < 1e-4, res
+    res = [b["res"] for b in blocks if b["res"]["rms"] is not None]
+    timing = amp * 2 * np.pi * hz / np.sqrt(2) * 0.5 / RATE
+    assert res and max(r["rms"] for r in res[1:] or res) < timing, (res[-1], timing)
+    assert max(abs(r["bias"]) for r in res) < 0.1 * timing, res[-1]
 
 
 def test_reply_barrier():
