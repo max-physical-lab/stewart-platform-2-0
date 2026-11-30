@@ -18,6 +18,7 @@ from . import emutime, emuworld, leasing, modegate, modereg, robotjson
 from .shadow import plantver
 from .host import Hold
 from .realmove import Go
+from .realstream import Stream
 from .scriptrun import ScriptRun
 from .buildid import BUILD
 
@@ -25,12 +26,16 @@ FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host'
 
 
 def mode_of(s) -> str:
-    """The mode the frame says: a running Go or ScriptRun is move or script; a Hold keeps the label the last one left (D9: a finished move
-    is still Move), the session's own `hold` is idle (its rename: P1.4b)."""
+    """The mode the frame says: a running Go, ScriptRun or Stream is move, script or stream; any other running mode is the one the session
+    started (Balance: host/realmodes.py); a Hold keeps the label the last one left (D9: a finished move is still Move), the session's own
+    `hold` is idle (its rename: P1.4b). (Every mode not a Go was once called a script: a Stream showed the page Script, 11-30.)"""
     m = s.host.mode
     if isinstance(m, Hold):
         return {"hold": "idle"}.get(s.mode, s.mode) if s.mode in ("hold", *modegate.RUNS) else "idle"
-    return "move" if isinstance(m, Go) else "script"
+    for kind, label in ((Go, "move"), (ScriptRun, "script"), (Stream, "stream")):
+        if isinstance(m, kind):
+            return label
+    return s.mode
 
 
 def hello(live) -> dict:
