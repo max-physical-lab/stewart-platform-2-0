@@ -918,7 +918,7 @@ wheels = [
 [[package]]
 name = "hwc"
 version = "0.1.0"
-source = { git = "https://github.com/max-physical-lab/hw-console?rev=b50f01194162a89894448a6a0e9329fc8a59aaf1#b50f01194162a89894448a6a0e9329fc8a59aaf1" }
+source = { git = "https://github.com/max-physical-lab/hw-console?rev=d365166bd740797ba036ca64c5760ae12f7c5c49#d365166bd740797ba036ca64c5760ae12f7c5c49" }
 dependencies = [
     { name = "aiohttp" },
     { name = "jsonschema" },
@@ -2466,7 +2466,7 @@ requires-dist = [
     { name = "cloudpickle", specifier = ">=3.1.2" },
     { name = "coacd", specifier = "==1.0.14" },
     { name = "coal", specifier = ">=3.0.3" },
-    { name = "hwc", git = "https://github.com/max-physical-lab/hw-console?rev=b50f01194162a89894448a6a0e9329fc8a59aaf1" },
+    { name = "hwc", git = "https://github.com/max-physical-lab/hw-console?rev=d365166bd740797ba036ca64c5760ae12f7c5c49" },
     { name = "manifold3d", specifier = ">=3.5.5" },
     { name = "mapbox-earcut", specifier = ">=2.1.0" },
     { name = "mujoco", specifier = "==3.16.0" },

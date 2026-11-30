@@ -101,7 +101,6 @@
 /* Camera */
 .cam canvas { width: 100%; display: block; border-radius: var(--radius-chip); }
 .cam .muted { color: var(--panel-muted); }
-.cam .eyecam-fov .btn { height: 22px; color: var(--panel-ink); border-color: var(--panel-line); background: none; }
 
 /* Collision (inspect.js's card on the desk) */
 .win .heat-legend { margin-top: var(--space-3); }

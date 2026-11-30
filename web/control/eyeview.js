@@ -1,7 +1,7 @@
 // What the camera under the cover (rig.json `camera`, twin/camera.py) sees,
 // redrawn whenever the model moves: the picture of the user's pages' camera
 // windows (the replay page's floating one, replay/eyecam.js; the control page's
-// Camera panel, panels/camera.js). A pinhole at the spec FOV on the 4:3
+// Camera panel, panels/camera.js). A pinhole at the lens's FOV (rig.json fov_v_deg) on the 4:3
 // sensor; the acrylic's refraction is not rendered (rig.json
 // camera.home_plate_top has its effect). Only the machine itself is in the
 // shot, and what it would see on it (a ball: userData.inShot): no ghost,
@@ -16,19 +16,12 @@ import { el } from './ui.js';
 import { token } from 'hwc/shared/tokens.js';
 
 const SHOT_MS = 29; // a moving model is shot at most this often: every other frame at 60 Hz
-const FOV_RANGE = [30, 150]; // deg across the spec's axis: a pinhole past ~150 is all stretched corners
 
-// -> {canvas, fov (the FOV row: label, slider, value, spec), setFov(deg),
-//     show(on) (drawn only while shown), fit() (after its box changed), mark(px)}
-// onFov(deg): the FOV chosen (to remember it).
-export function eyeView(app, { onFov = (..._a) => {} } = {}) {
+// -> {canvas, show(on) (drawn only while shown), fit() (after its box changed), mark(px), spec (rig.json camera)}
+export function eyeView(app) {
   const { v, rig, parts } = app, { THREE, renderer, scene } = v;
   const cam = rig.camera;
   const [rw, rh] = cam.resolution;
-  // the lens is specified across one axis of the sensor; three wants the vertical FOV
-  const span = { diagonal: Math.hypot(rw / rh, 1), horizontal: rw / rh, vertical: 1 }[cam.fov_axis];
-  if (!span) throw new Error(`rig.json camera.fov_axis '${cam.fov_axis}': expected diagonal, horizontal or vertical`);
-  const vfov = (deg) => (360 / Math.PI) * Math.atan(Math.tan((deg * Math.PI) / 360) / span);
   const eye = new THREE.PerspectiveCamera(cam.fov_v_deg, rw / rh, 0.5, 5000);
   eye.position.set(...cam.position);
   eye.up.set(...cam.up);
@@ -37,13 +30,8 @@ export function eyeView(app, { onFov = (..._a) => {} } = {}) {
 
   const canvas = el('canvas', { style: `aspect-ratio: ${rw} / ${rh}` });
   const ctx = canvas.getContext('2d', { alpha: false });
-  const slider = el('input', { type: 'range', min: FOV_RANGE[0], max: FOV_RANGE[1], step: 1,
-    title: `field of view across the sensor ${cam.fov_axis} (lens spec ${cam.fov_deg}°)` });
-  const out = el('output');
-  const spec = el('button', { class: 'btn', title: `back to the lens spec, ${cam.fov_deg}°` }, 'spec');
-  const fov = el('label', { class: 'eyecam-fov' }, el('span', {}, `FOV ${cam.fov_axis.slice(0, 4)}`), slider, out, spec);
 
-  // dirty: draw at the next main draw (shown, resized, theme, FOV); stale: the
+  // dirty: draw at the next main draw (shown, resized, theme); stale: the
   // mark changed, or the last shot was over a shadow map not yet redrawn
   let dirty = true, stale = false, on = true, sky, ink, font, size; // the theme's: the picture's sky, the mark's color, font and size (px)
   const theme = () => {
@@ -55,20 +43,6 @@ export function eyeView(app, { onFov = (..._a) => {} } = {}) {
   theme();
   const redraw = () => { dirty = true; v.render(); };
   v.stage.watchTheme(() => { theme(); redraw(); });
-
-  function setFov(deg) {
-    const d = Number.isFinite(deg) ? Math.min(FOV_RANGE[1], Math.max(FOV_RANGE[0], deg)) : cam.fov_deg;
-    eye.fov = vfov(d);
-    eye.updateProjectionMatrix();
-    slider.value = d;
-    out.textContent = `${d}°`;
-    out.className = d === cam.fov_deg ? '' : 'hot'; // not the lens we have
-    spec.disabled = d === cam.fov_deg;
-    onFov(d);
-    redraw();
-  }
-  slider.addEventListener('input', () => setFov(+slider.value));
-  spec.addEventListener('click', () => setFov(cam.fov_deg));
 
   // The canvas holds device pixels at its CSS width. Resizing a canvas
   // clears it, so only on a real change, and drawn at once: an observer runs
@@ -147,7 +121,7 @@ export function eyeView(app, { onFov = (..._a) => {} } = {}) {
 
   // The host's detection (Balance mode): the pixel of the last frame it got,
   // on the real lens (rig.json fov_v_deg) and through the acrylic, drawn
-  // along its ray, so it lands right whatever FOV this view shows; the
+  // along its ray and projected by the view's camera; the
   // picture is a pinhole without refraction, so the two differ by the slabs'
   // shift (< ~1 mm on the plate). seen: [u, v] px | null (not seen) |
   // undefined (no overlay).
@@ -175,7 +149,7 @@ export function eyeView(app, { onFov = (..._a) => {} } = {}) {
   }
 
   return {
-    canvas, fov, setFov, fit, spec: cam,
+    canvas, fit, spec: cam,
     show(o) { on = o; if (o) redraw(); },
     mark(m) {
       if (m === seen || (m && seen && m[0] === seen[0] && m[1] === seen[1])) return;

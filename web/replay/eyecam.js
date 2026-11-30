@@ -1,8 +1,7 @@
 // The replay page's live camera window: the camera's picture (eyeview.js)
 // in a floating dark panel (look/kinds.css .floating: a grip in its title, a
 // higher lift than the docked ones): drag it by its title, collapse it to
-// the title, widen it from its corner, try another lens with the FOV slider
-// ("spec" goes back to the lens). Where it is, its width, FOV and whether it
+// the title, widen it from its corner. Where it is, its width and whether it
 // is open are remembered in this browser (a convenience: it works without).
 // The control page puts the same picture in a window of its desk instead
 // (panels/camera.js).
@@ -38,13 +37,13 @@ export function eyeCam(app) {
   // its width: the dock's (--dock-w, look/tokens.css) or the default; the user's own (recalled) wins below
   const dock = getComputedStyle(document.documentElement).getPropertyValue('--dock-w');
   const saved = recall();
-  const state = { x: 288, y: 56, w: dockWidth(dock), open: true, fov: cam.fov_deg,
+  const state = { x: 288, y: 56, w: dockWidth(dock), open: true,
     ...firstPlace(saved, window.innerHeight), ...saved };
-  const eye = eyeView(app, { onFov: (d) => { state.fov = d; remember(state); } });
+  const eye = eyeView(app);
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' }, '−');
   const title = el('h2', { title: 'drag to move' }, el('span', {}, 'Camera ', el('small', {}, cam.model)),
     el('span', { class: 'grip', 'aria-hidden': 'true' }), toggle);
-  const view = el('div', { class: 'eyecam-view', title: 'drag the corner to resize' }, eye.canvas, eye.fov,
+  const view = el('div', { class: 'eyecam-view', title: 'drag the corner to resize' }, eye.canvas,
     el('p', {}, `${rw}×${rh} · lens ${cam.fov_deg}° ${cam.fov_axis} · pinhole, no refraction`));
   // folds both ways to its title (look/components.css .fold.x); the view keeps its size meanwhile
   const body = el('div', { class: 'fold x' }, el('div', {}, view));
@@ -100,7 +99,6 @@ export function eyeCam(app) {
   });
   corner.observe(view);
 
-  eye.setFov(+state.fov);
   settled(() => open(state.open)); // the remembered state, without its animation
   return { root, open, setFov: eye.setFov, mark: eye.mark,
     dispose() { // its observers and the window's listener go, and the window with them
