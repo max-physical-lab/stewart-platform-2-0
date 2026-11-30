@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 spec = importlib.util.spec_from_file_location("stages", Path(__file__).resolve().parent.parent / "tools" / "stages.py")
+assert spec is not None and spec.loader is not None
 stages = importlib.util.module_from_spec(spec)
 sys.modules["stages"] = stages
 spec.loader.exec_module(stages)
@@ -108,7 +109,7 @@ def test_the_job_s_output_reaches_the_caller_as_it_is_and_its_exit_code_too(tmp_
 
 
 def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):
-    root = Path(stages.__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parent.parent
     r = subprocess.run(["uv", "run", "--no-project", "python", str(root / "tools" / "stages.py"), "exec", "--", "echo", "hi there"],
                        capture_output=True, text=True, env={**os.environ, "SP2_STAGED": "1"}, cwd=root)
     assert r.returncode == 0 and r.stdout == "hi there\n" and r.stderr == ""
