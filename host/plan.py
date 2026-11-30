@@ -36,7 +36,7 @@ import numpy as np
 
 from balance.servo import RPM
 
-from .accel_bound import A_LIM
+from .safety.accel import A_LIM
 from .planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/planning.py, pure; re-exported here for the platform's callers)
 from .dynamics import Dynamics
 from .delivery import check_rate, spread
@@ -84,7 +84,7 @@ def _power(servo: dict, w_max: float) -> float:
 
 class Path:
     """Plans through waypoints, one after another, at rest at each (a way out from a rest
-    outside the motion space: host/safety.py, host/escape.py): a Plan's interface."""
+    outside the motion space: host/safety/guard.py, host/safety/escape.py): a Plan's interface."""
 
     def __init__(self, plans: list[Plan]):
         self.plans = plans

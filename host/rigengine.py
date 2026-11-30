@@ -18,7 +18,7 @@ from host import calib as _calib
 from host import tape as record, tapestat as runstat
 from source import provenance
 
-from host import accel_bound
+from host.safety import accel
 from core.profile import min_jerk
 from host.rate import RATE
 from host.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
@@ -28,7 +28,7 @@ from host.streamparts import CrankBudget
 from host.rigmap import CrankRig, to_crank, to_target
 from host.planning import plan_move
 
-from host import recover
+from host.safety import recover
 from host.admit import err_limit, parse_start, size_run
 from host import tape
 from host.refused import Refused
@@ -56,7 +56,7 @@ class Engine:
         self.c: np.ndarray | None = None  # the raw command (deg) while enabled
         self.ramp: dict | None = None  # a min-jerk move or trim: {c0, dq, T, t0, legs, th, trim}
         self.enabling: float | None = None  # link s the Enable was asked at
-        self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/recover.py)
+        self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/safety/recover.py)
         self.last_stat, self.rebased, self.held = 0.0, 0, None  # rebased: the times the command let go (realrun's guard); held: below
         self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
         self.task = "idle"
@@ -155,7 +155,7 @@ class Engine:
             raise Refused("the machine is not on: enable it first")
         target = np.radians(to_crank("crank", np.broadcast_to(np.asarray(th, float), (6,))) - self.zero)  # (the command's frame, rad)
         if self.stream is None:
-            self.stream = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel_bound.A_LIM), start=np.radians(self.c))
+            self.stream = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_LIM), start=np.radians(self.c))
             self.stream.reset(np.radians(self.c))
         self.stream.set(target)
 

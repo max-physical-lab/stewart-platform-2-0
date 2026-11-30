@@ -404,7 +404,7 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 
 ### P4.3d — 服務中機器的 run 寫 tape；`Run.from_tape`；`realrecord` 瘦身
 
-**檔案**：改 `host/realrecord.py`（156→≤220）、`ident/log.py`（151→≤230）、`host/realcmd.py:94`、`host/certify.py:122-124`（`save_run` 呼叫處，行為不變）、`tests/test_real_scripts.py`、`tests/test_real_no_sim_imports.py`；增 `tests/test_ident_from_tape.py`。
+**檔案**：改 `host/realrecord.py`（156→≤220）、`ident/log.py`（151→≤230）、`host/realcmd.py:94`、`host/safety/certify.py:122-124`（`save_run` 呼叫處，行為不變）、`tests/test_real_scripts.py`、`tests/test_real_no_sim_imports.py`；增 `tests/test_ident_from_tape.py`。
 
 - **`host/realrecord.py`**：
   - 頂層只留 `re`、`time`、`pathlib`、`numpy`、`ident.log.Recorder`、`host.tape`、`host.paths`；把 `from . import certify, hostframe, robotjson`（`:33`）、`from .host import ZERO, Host`（`:34`）、`from .record import FPS, OUT, run_doc, setpoint_joints`（`:35`）、`from balance import joints`（`:26`）、`from hwc import run`（`:24`）移進 `document()` 與 `make()`（F4）。`host.reallive` 經 `hostframe` 的 import 仍屬 P1.8 的問題，不在此修。
@@ -412,7 +412,7 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
   - `make()`（`:123-135`）：(1) `tapeout.write_run(tapes_dir/…, tape.header("script", channels=SCRIPT_CHANNELS, machine=…, rig=…, scale=…, hz=meta.get("rate"), fw=…, cfg=…, name=…, label=…, script=…, params=…), run, trim=…, loop=meta.get("loop"), ended=…, sent=sent)`，`O_EXCL`，撞名大聲失敗並回報頁面；(2) `doc = document(...)`，`meta |= {"kind": "script", "tape": {"file", "sha256"}, "machine": …}`；(3) `hwcrun.write`（P4.3a 後原子）→ `write_index`。
   - **刪** `unique()`（`:114-120`；建構子的拒絕已涵蓋）；**刪** `host/realcmd.py:94 meta["hz"]`，只留 `meta.rate`（`realrecord.py:68`）；`calibration_sha()`（`:138-141`）→ `tape.calibration_identity()`。
   - `SCRIPT_CHANNELS`（`host/tapeout.py`）：tick `t`（host s）、`sent`[6] rad（曲柄）、`setpoint`[6] mm/deg、`stamp`[6] G474 s、`theta` s、`read_q`[6] rad（編碼器原值）；事件 `frame` `{t_ready, t_exp, px: [[x,y],…] | null}`（`t_exp` 對應 `Run.frame_truth_t`，real 為空）、`health` `{t, core:{FIELDS+BUS_FIELDS: int}, leg:{LEG_FIELDS: [6 ints]}}`。
-- **批次寫入、零 tick 成本**：`write_run` 在 certify worker 內執行（`host/certify.py:122-124 save_run → realrecord.make`），與目前產生衍生檔同一處；`Recorder` 本來就把整份 run 留在記憶體（`ident/log.py:125-151`），沒有串流 sink（捨棄 T6 的 `Recorder.sink`）。NaN → `null`。
+- **批次寫入、零 tick 成本**：`write_run` 在 certify worker 內執行（`host/safety/certify.py:122-124 save_run → realrecord.make`），與目前產生衍生檔同一處；`Recorder` 本來就把整份 run 留在記憶體（`ident/log.py:125-151`），沒有串流 sink（捨棄 T6 的 `Recorder.sink`）。NaN → `null`。
 - **`ident/log.py`**：`@classmethod Run.from_tape(path) -> Run`：從 tick 行重建 `tick_t, sent, setpoint, stamp, theta, read_q`；從 `event.frame` 重建 `frame_t`、`frame_px`（`px` 為 list → `(k,2)` 陣列或 `None`）、`frame_truth_t`；從 `event.health` 直接組 `Health(True, t, core, leg)`（欄位式陣列，N18，dtype `uint32`，無 health 事件則 `Health.absent()`）；`meta` = header 去掉行鍵；`exact = True`。`Run.load`（npz）留作舊格式與 sim dossier 的讀取。**順手修** `ident/log.py:97`：`frame_truth_t` 缺檔時 `np.zeros(0)`（`d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0)`）。
 - **測試**：新 `tests/test_ident_from_tape.py`：`test_run_roundtrips_like_npz`（含 NaN、`px` 為 `None` 的幀、有 health 的合成 Run → `write_run` → `from_tape`，與 `Run.save`→`Run.load` 逐陣列 `np.array_equal(equal_nan=True)`，`frame_px` 逐幀相等，meta 鍵相符；D12）、`test_health_absent_roundtrip`、`test_npz_without_frame_truth_loads`。`tests/test_tape.py::test_write_run_is_exclusive_and_atomic`（`.part` 後 `os.replace`；已存在最終名 → `FileExistsError`）。`tests/test_real_scripts.py:97-123` 的錄製路徑：改用 `monkeypatch.setenv("SP2_STATE_DIR", tmp_path)`（取代 `:98` 的 `setattr(realrecord, "OUT", …)`），斷言 tape 與 doc 兩個檔都在、`doc.meta.tape.sha256` 等於 tape 的 sha；新增 `test_record_name_refused_if_either_exists`（只有 tape 沒有 doc 也拒）。`tests/test_real_no_sim_imports.py:10` 加 `"host.realrecord"`。
 - **emu 先行驗證**（felix lane：`sh tools/run.sh 2 …`）：`host.server --machine emu 8711` ＋ `host.client --hub emu:8711 run excite --record emu-p4-check`（`--hub` 取代舊 `--url`，12 §5）。驗收：兩個檔都寫出；`test_emu_record_tape_matches_run`（標 `slow`；用 `certify.worker` in-process 並以 hook 留下 Run）：`Run.from_tape(tape)` 對照記憶體 Run（D12 的標準）；`document(Run.from_tape(tape))` 與已存的 doc **位元組相同**；錄製路徑在 3 次 run 內，tick p99 遲到相對 `meta.loop` 改前基準增加 ≤ 1 %（寫入在 worker，預期 ≈ 0）。G-T1：記錄 60 s run 的 tape 大小（估 ≈ 4 MB gz）。
@@ -598,7 +598,7 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 | tape/0 有 F1c 以外的變體 | `read` 容忍；P4.4 驗收讀完 163 份數例外；G-F1 動工前重算 |
 | `command()` 保留最後樣本改變雜湊 | felix 上沒有已存 `cmd_sha1`（F1b）；commit message 載明；`test_legs_pure.py` 為關係式斷言 |
 | 兩個行程同寫 `runs/index.json` | P4.3a 的 per-pid 暫存名＋測試 |
-| `realrecord` 重 import 延後使首次 `make()` 變慢 | 在 certify worker（`host/certify.py:122-124`），不在 tick 上 |
+| `realrecord` 重 import 延後使首次 `make()` 變慢 | 在 certify worker（`host/safety/certify.py:122-124`），不在 tick 上 |
 | legs 曲柄角繪製可能畫錯 | G-E1 數值閘；通過前頁面標「unverified」 |
 | `provenance.commit()` 整串與純 sha 混淆造成「部署沒生效」誤判 | `/api/deploy.sha` 專供比對（D1）；`test_sha_parsed_from_describe` |
 | 工作樹 dirty 使 `git` 字串帶 `-dirty`、輪詢逾時 | 部署步驟 3 先要求 `git status --porcelain` 為空，否則 exit 7 |

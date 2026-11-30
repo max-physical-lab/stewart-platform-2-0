@@ -11,7 +11,8 @@ import pytest
 from hwc import wire
 from hwc.serve.lease import Lease
 
-from host import leasing, machsel, modegate, modereg, reallive, realscripts, robotjson
+from host import leasing, machsel, modereg, reallive, realscripts, robotjson
+from host.safety import modegate
 from host.opening import Opening
 from host.policy import REAL_POLICY
 

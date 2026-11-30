@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.accel_bound import A_LIM
+from host.safety.accel import A_LIM
 from host.planning import Budget
 from host.rigdata import MAP_OFFSET, MAP_SIGN, MOVE_PEAK_MAX
 

@@ -17,9 +17,9 @@ before the tick sets its setpoint, as the event it replaced did: a Python entry 
 tick makes anyway, on the plant's clock, so the metrics are the same at any timescale
 or wall speed, and a function of the time alone, not of when the response opened): the true pose less the host's setpoint, the drives'
 peak torque share, the firmware's fault, the ball; the motion space is the
-nominal one (host/nominal.py: joints and the meshes' margin, without the
+nominal one (host/safety/nominal.py: joints and the meshes' margin, without the
 operational error ball: where the machine is, not where a command may go),
-asked of the certify worker (host/certify.py `inside`) so the session thread
+asked of the certify worker (host/safety/certify.py `inside`) so the session thread
 never runs a mesh query (the first alone is 219 ms, the rest 12 ms each).
 """
 
@@ -34,7 +34,7 @@ from balance.external import puck_radius
 from balance.scenarios import SETTLE_MM
 
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
-from .nominal import nominal
+from .safety.nominal import nominal
 from . import dstream
 from .ballcaps import gesture_caps
 from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
@@ -61,7 +61,7 @@ class Disturber:
         self.rd = None  # the sampler's read of the plate and the ball (host/readout.py; not state)
         self.hook, self.grid = None, -1  # the sampler on the runner (not state), the SAMPLE multiple it last sampled in
         self.carry = 0.0  # peak load a frame took since the last sample (the plant resets it then)
-        self.certifier = None  # the session's (host/certify.py): where the space is asked (not state)
+        self.certifier = None  # the session's (host/safety/certify.py): where the space is asked (not state)
         self.recent: deque = deque()  # (t, deviation) over WINDOW: the next event's baseline
         self.radius = float(plant.m.geom("plate").size[0] * 1e3)
         self.tilt = 12.0  # deg: the balancer's cone (the session's spec: of(live)); the ball's wind cap follows it

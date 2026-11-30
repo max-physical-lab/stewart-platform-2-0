@@ -7,6 +7,7 @@ simulated one does. `record_*` are the `--sim` recordings; `analyse_*` read the 
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import numpy as np
 
@@ -91,24 +92,25 @@ def analyse_can(ctx: Ctx) -> Outcome:
 
 
 def record_h5(ctx: Ctx) -> None:
-    from host.powerrules import REST
+    from host.safety.powerrules import REST
     from host.host import Follow
     from core.profile import smoothstep
 
     from .calibrate import HOME
     p, host, run, _ = cold(ctx.world.zero)
+    machine: Any = run.machine  # the C machine (power), not only Runner's Stepped
     run.advance(p.t + 0.1)
     rng = np.random.default_rng([ctx.truth.seed if ctx.truth else 0, 51])
     home, landed = [], []
     for _ in range(H5_REPEATS):
-        run.machine.power("enable")
+        machine.power("enable")
         run.advance(p.t + 0.2)
         start = host.setpoint.copy()
         target = HOME + np.r_[rng.uniform(-3, 3, 2), rng.uniform(-2, 2), rng.uniform(-0.5, 0.5, 2), 0.0]  # a repeat of "home" to a few mm
         host.mode = Follow(lambda s, a=start, b=target: a + (b - a) * smoothstep(s / 1.5), 1.5)  # pyright: ignore[reportAttributeAccessIssue]
         run.advance(p.t + 2.2)
         home.append(np.degrees(run.machine.status().q))
-        run.machine.power("release")
+        machine.power("release")
         run.advance(p.t + 1.8)
         for _ in range(40):  # until it has come to rest on the blocks (an enable is refused while it moves)
             if np.abs(p.cranks()[1]).max() < 0.5 * REST:  # (the plant's: the --sim recording waits as a person would)

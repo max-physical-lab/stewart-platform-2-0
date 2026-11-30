@@ -1,7 +1,7 @@
 """Acceptance (contact proxies, twin/proxies.py): the live machine let go at a large yaw
 falls onto its stops; the host knows where it is all the way down (FK from the encoders,
 never lost, at any tick), and Enable then a move home bring it back: resting outside the
-motion space, the move home is certified as a way out (host/safety.py)."""
+motion space, the move home is certified as a way out (host/safety/guard.py)."""
 
 import math
 

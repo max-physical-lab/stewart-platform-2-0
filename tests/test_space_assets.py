@@ -85,7 +85,7 @@ def _routes(script) -> list:
 def test_every_host_script_stays_in_the_machines_motion_space_about_home(machine, current):
     """host/scripts.py streams them ungated as offsets from motion_space.json's
     home, where its move home ends; MuJoCo's R1 range is the last stop. On the fast wall, the one
-    every commanded pose keeps to (host/safety.py): a script between the walls planned a way out
+    every commanded pose keeps to (host/safety/guard.py): a script between the walls planned a way out
     inline when another was picked."""
     base = np.array(current["home"]["pose"], float)
     for name, script in SCRIPTS.items():

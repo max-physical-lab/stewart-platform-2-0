@@ -1,4 +1,4 @@
-"""How deep two parts are into each other (Space.report's signed d, host/wayout.py).
+"""How deep two parts are into each other (Space.report's signed d, host/safety/wayout.py).
 
 The deepest vertex of either part that lies inside the other (winding number,
 space/nbgeom.py) and outside the bearing zone of their joint, to the other's
@@ -8,7 +8,7 @@ monotone only while it is shallow: the distance to the other's surface tops
 out at half a thin part's thickness and falls past it (clamp_a × end_plate_a
 pressed down: 1.47 mm at z −24, 2.33 at −26, 1.16 at −36), and two faces
 crossing with no vertex inside read 0 (motor_block × rod: 0.38 mm at z −28,
-0 from −30). host/wayout.py therefore ratchets it only within SEPARATE
+0 from −30). host/safety/wayout.py therefore ratchets it only within SEPARATE
 samples of a start's contact. Not coal's contact depth: its EPA on two
 crossing flat triangles is ill-conditioned (16.8 mm for parts 0.3 mm into
 each other). ~15 ms a pair (oscar, idle) to ~100 ms (loaded, long

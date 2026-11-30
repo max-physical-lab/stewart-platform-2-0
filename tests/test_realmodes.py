@@ -2,9 +2,9 @@
 
 import pytest
 
-from host.ladder import FIRST_SCALE
+from host.safety.ladder import FIRST_SCALE
 from host.realmodes import parse
-from host.trialmeter import TRIAL_MAX_S
+from host.safety.trialmeter import TRIAL_MAX_S
 
 
 def test_a_mode_request_has_its_limits():

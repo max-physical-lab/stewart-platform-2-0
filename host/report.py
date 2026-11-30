@@ -5,10 +5,10 @@ simulation has is kept apart, so the real machine drops it and nothing else:
 - host commands: {type: power, action: enable|release|stop|clear} (the
   firmware's rules), {type: mode, mode: idle|stream|move|script|balance}
   (only while the machine is on; it falls back to idle when it is not),
-  {type: stream, pose} (clamped to the motion space: host/safety.py),
+  {type: stream, pose} (clamped to the motion space: host/safety/guard.py),
   {type: move, target, speed} (refused if it leaves the space), {type: script, name},
   {type: stopScript} (only while a script runs), {type: ranges, pose, box?} (the
-  sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/wallgate.py). Modes: idle (hold), stream
+  sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/safety/wallgate.py). Modes: idle (hold), stream
   and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
   (host/modes.py with balance/control.py);
@@ -64,14 +64,14 @@ frame host: the machine's power {state, drives, fault, clearable} (fw_power.c),
   Enable is refused), its setpoint and crank targets, the target (where it will drive: a stream's held one while its
   way into the space runs) and whose it is, a
   move's or script's progress, why the stream stops short (`limit`: the
-  motion space, host/safety.py) and whether its latest target is still being
+  motion space, host/safety/guard.py) and whether its latest target is still being
   walked (`walking`: its corners not all handed on; a page waits for it), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first), and `tiltMax` (deg: the
   balancer's cap, per ball: hello's is the ball's at connect), and what a way out
   being certified off the session thread is for (`certifying`: {move: target, mode: move} |
   {mode} | {script}, with the walk's `stage` and its `percent` once it reports
-  one, null: none; host/certify.py);
+  one, null: none; host/safety/certify.py);
   outside Stream and Move, `targetJoints`:
   the target's joint vector (6×6 rad [leg][A, Rc, R1, Rr, R2, R3], solved on
   the host: Drawn below; null if it does not close),
@@ -103,7 +103,8 @@ from space.platform import Platform
 
 from .emuworld import KEEP_UP
 from .readout import ball_block
-from . import clock, disturb, hostframe, leasing, modegate, modereg, robotjson
+from . import clock, disturb, hostframe, leasing, modereg, robotjson
+from .safety import modegate
 from .shadow import plantver
 from .hostframe import Drawn, block, can, drawn, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401

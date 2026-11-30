@@ -1,4 +1,4 @@
-"""The owner's side of the whole-turn continuity check (host/continuity.py is the pure half): the last-pose file, its writes, and the hold on Enable.
+"""The owner's side of the whole-turn continuity check (host/safety/continuity.py is the pure half): the last-pose file, its writes, and the hold on Enable.
 
     check()     at open and before every Enable: the G474's angles against the file, in the calibration's frame. A leg that is a whole
                 turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero.
@@ -21,9 +21,9 @@ import time
 from collections.abc import Sequence
 
 from . import continuity as c
-from . import wire
-from .calib import TURN, Calib
-from .linkio import LinkError
+from .. import wire
+from ..calib import TURN, Calib
+from ..linkio import LinkError
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 NO_REFERENCE = "cal_pending: no last_q — confirm landing"

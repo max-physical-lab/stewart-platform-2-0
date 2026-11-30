@@ -25,7 +25,7 @@ class Drive:
     lease: Any
     started_by: Any
     recording: realrecord.Recording | None
-    trial: Any  # the running trial (host/trialmeter.py Trial) or None; meter: its Meter; trial_sig/trial_mark: the ladder signature and the runner's mark
+    trial: Any  # the running trial (host/safety/trialmeter.py Trial) or None; meter: its Meter; trial_sig/trial_mark: the ladder signature and the runner's mark
     meter: Any
     trial_sig: str
     trial_mark: Any
@@ -60,7 +60,7 @@ class Drive:
         its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick."""
         from . import realmodes  # realmodes calls this: loaded after it
         from .holdtap import HoldTap
-        from .trialmeter import Meter, Trial
+        from .safety.trialmeter import Meter, Trial
 
         s = self.session
         req = p.request

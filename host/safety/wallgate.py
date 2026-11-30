@@ -1,4 +1,4 @@
-"""The one wall's walks off the session's thread (host/safety.py): the stream's
+"""The one wall's walks off the session's thread (host/safety/guard.py): the stream's
 walks and the pages' slider ranges on the fast mesh wall (space/project.py)
 cost 1–20 ms a stream target and up to seconds a ranges request, so in the
 live server (`background`) a child process does them, its own engine and
@@ -14,7 +14,7 @@ work runs where it is asked and its replies are there at the next poll:
 deterministic.
 
 To the child: ("start", gen, pose) the stream's platform at pose (already
-certified by the session: host/safety.py start); ("stream", gen, target, seq)
+certified by the session: host/safety/guard.py start); ("stream", gen, target, seq)
 (walked from where the last walk ended: the session hands the host every
 streamed pose in order, so the chain is the host's);
 ("ranges", key, pose, box); ("close",). From it: ("streamed", gen, pose, limit, seq)

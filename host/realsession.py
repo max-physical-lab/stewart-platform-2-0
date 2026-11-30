@@ -11,7 +11,7 @@ RELEASE_TILT deg of roll or pitch off level, and when the link is lost, the enco
 lessons-from-1.0 D; `force` overrides, for the operator who has a hand on the plate). There is no "landing pose" to check
 the height against yet (the blocks the plate rests on are the user's open call: docs/bringup.md §1.1): z is not guarded. Enable is
 refused while the pose is unknown (host/commands.py's rule); a way to home is certified in the motion space
-(host/safety.py) before it is driven; a crashed tick loop stops the drives (host/realrun.py).
+(host/safety/guard.py) before it is driven; a crashed tick loop stops the drives (host/realrun.py).
 The bring-up console is retired (P1.8): the served machine's commands are host/realcmd.py's, and the session closes through `close()`:
 the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.
 """
@@ -24,14 +24,15 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import calgeom, machsel, paths, powerrules, powerview, rezero
+from . import calgeom, machsel, paths, rezero
+from .safety import powerrules, powerview
 from .opening import Opening
 from .absent import AbsentMachine
 from .applied import Applied
 from .calib import IDENTITY
 from .calstore import CalStore
 from .host import Hold, Host
-from .lastpose import Keeper
+from .safety.lastpose import Keeper
 from .linkio import Clock, EventLog, shared_clock
 from .rate import RATE
 from .ready import await_ready
@@ -58,7 +59,7 @@ class Session:
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calgeom.py geom_of): the real machine's only
         self.mode, self.applied = "hold", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
-        self.keeper: Keeper | None = None  # the whole-turn continuity (host/lastpose.py): on for the real machine, opt-in for emu
+        self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
@@ -152,7 +153,7 @@ class Session:
         return False
 
     def drive_power(self, action: str, force: bool = False, leg: int | None = None) -> None:
-        """The power verb on the platform: the one rule set (host/powerrules.py) on the View the reads give (host/powerview.py), then the
+        """The power verb on the platform: the one rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py), then the
         machine's action. `force` overrides the release guard only (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
         powerrules.check(action, powerview.view(self.host, self.machine, failed=getattr(self.runner, "failed", None), lock=self.runner.lock),
                          powerrules.Ctx("real", force=force, leg=leg))

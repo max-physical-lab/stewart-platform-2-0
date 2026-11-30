@@ -1,5 +1,5 @@
 """The sliders' feasible intervals (`ranges`, lease free, coalesced): the one handler both machines register (host/commands.py sim,
-host/realcmd.py real): the wall the page's pose is walked on (host/wallgate.py), answered to the asking page later. The real rig with
+host/realcmd.py real): the wall the page's pose is walked on (host/safety/wallgate.py), answered to the asking page later. The real rig with
 no motion space (the crank-level rig: its wall is None) refuses it."""
 
 from __future__ import annotations

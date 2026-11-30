@@ -1,10 +1,10 @@
-"""The stream's slide along the wall (space/project.py slide; host/wallgate.py Work.stream):
+"""The stream's slide along the wall (space/project.py slide; host/safety/wallgate.py Work.stream):
 past the wall the rest goes one axis at a time, each corner walked from the last, never away
 from the target, and on the real wall each corner is certified."""
 
 import numpy as np
 
-from host.wallgate import WallGate
+from host.safety.wallgate import WallGate
 from space.project import slide
 from tests.built import home
 
@@ -92,7 +92,7 @@ def test_each_segment_between_corners_is_certified():
 
 
 def test_a_failed_stream_walk_ends_the_stream():
-    from host.safety import Safety
+    from host.safety.guard import Safety
     s = Safety()
     try:
         s.start(home())

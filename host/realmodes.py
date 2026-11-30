@@ -1,7 +1,7 @@
 """The real machine's mode request, checked before anything moves (08 §P5.5, `{type: mode, mode, secs, scale?, record?, base?}`).
 
 Pure: `plan` joins the request's own limits (secs, record name, base: balance only, host/realmodes.py `parse`) with the readiness
-gate (host/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
+gate (host/safety/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
 the mode (the way home, the drive, the trial's recording) is host/realdrive.py's and host/realcmd.py's, which call `plan` first and
 refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."""
 
@@ -13,11 +13,11 @@ from pathlib import Path
 
 from . import paths
 
-from . import modegate
-from .ladder import FIRST_SCALE, Evidence, max_scale
+from .safety import modegate
+from .safety.ladder import FIRST_SCALE, Evidence, max_scale
 from .modereg import MODES
 from .realrecord import NAME
-from .trialmeter import TRIAL_MAX_S
+from .safety.trialmeter import TRIAL_MAX_S
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ class Plan:
 
 
 def parse(msg: dict, *, done: float = 0.0) -> Request:
-    """A mode request's fields, checked: `done` is the largest scale this session's runs have passed (host/ladder.py max_scale)."""
+    """A mode request's fields, checked: `done` is the largest scale this session's runs have passed (host/safety/ladder.py max_scale)."""
     mode = msg.get("mode")
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
@@ -82,10 +82,10 @@ def plate_radius_mm(plant) -> float:
 
 
 def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float) -> Evidence | None:
-    """A finished trial's evidence (host/trialmeter.py judge), kept in the ladder only when it ended done (a stopped or lost trial is no
+    """A finished trial's evidence (host/safety/trialmeter.py judge), kept in the ladder only when it ended done (a stopped or lost trial is no
     evidence). Returns the Evidence (kept or not) or None when there is nothing to judge."""
-    from .ladder import Ladder
-    from .trialmeter import judge
+    from .safety.ladder import Ladder
+    from .safety.trialmeter import judge
 
     if tr is None or meter is None:
         return None
@@ -123,13 +123,13 @@ def start(live, page, msg: dict) -> None:
 
 
 def store_path(kind: str) -> Path:
-    """The ladder's file for this machine: the real machine's, or the emulator's (which never opens a real stage, host/ladder.py)."""
+    """The ladder's file for this machine: the real machine's, or the emulator's (which never opens a real stage, host/safety/ladder.py)."""
     return paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json")
 
 
 def ladder_status(live) -> dict:
     """ladder.status (08 §P5.5): the evidence this machine has, under the calibration's signature now."""
-    from .ladder import status
+    from .safety.ladder import status
 
     snap = modegate.snapshot(live)
     return status(snap.ladder, snap.sig) if snap.ladder is not None else {"sig": snap.sig, "machine": snap.kind, "stages": {}}

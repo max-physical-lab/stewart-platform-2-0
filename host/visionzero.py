@@ -10,7 +10,7 @@ the camera sees off by LIMIT or more are re-zeroed to where it sees them (host/r
     verify             one more still: every leg within LIMIT, or the job says which are not.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
-is; and an Enable is refused exactly when this is needed (a whole turn in doubt: host/lastpose.py). Each step is the job's `progress`
+is; and an Enable is refused exactly when this is needed (a whole turn in doubt: host/safety/lastpose.py). Each step is the job's `progress`
 (host/visioncal.py snapshot): the page draws it."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""host/recover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
+"""host/safety/recover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
 known, refuses a drive that holds torque, and says why when a leg stays silent (the drive supply is absent)."""
 
 from types import SimpleNamespace
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from host import wire
-from host import recover
+from host.safety import recover
 from host.refused import Refused
 from host.rigengine import Engine
 

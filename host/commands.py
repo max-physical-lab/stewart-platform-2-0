@@ -2,7 +2,7 @@
 applied on the session thread: each is refused (ValueError, answered to its
 page) with nothing changed, or done. Go, a Script run and the ways into
 Stream and Balance are certified first (Live._certified: a way out of a rest
-outside the motion space possibly off the thread, host/certify.py). Split
+outside the motion space possibly off the thread, host/safety/certify.py). Split
 from live.py for length: it uses Live's private state on purpose."""
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .rigdata import MOVE_SPEED
-from . import calreads, disturb, modegate, powerverb, rangeverb, scriptverb, streamverb, verbs, world
+from . import calreads, disturb, powerverb, rangeverb, scriptverb, streamverb, verbs, world
+from .safety import modegate
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -49,7 +50,7 @@ def move(live, page, msg: dict) -> None:
 
 
 def readiness(live, page, msg: dict) -> None:
-    live.emit({"type": "readiness", "to": page, **modegate.report(live)})  # every page's, paused too (host/modegate.py)
+    live.emit({"type": "readiness", "to": page, **modegate.report(live)})  # every page's, paused too (host/safety/modegate.py)
 
 
 def ranges(live, page, msg: dict) -> None:

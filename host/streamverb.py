@@ -89,6 +89,6 @@ def rest(live):
 
 
 def streamed(live, pose) -> None:
-    """A certified stream pose (None: not back yet, host/wallgate.py) to the host, while it streams."""
+    """A certified stream pose (None: not back yet, host/safety/wallgate.py) to the host, while it streams."""
     if pose is not None and live.mode == "stream" and live.entering is None:
         live.motion.stream(pose)

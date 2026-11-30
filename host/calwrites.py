@@ -3,7 +3,7 @@ through host/calstore.py (CalStore.update: under its lock, guarded by the rev th
 Split from the former calverbs module (#7, 33c92382): the reads are host/calreads.py, the other calrun actions host/calhandlers.py, the dispatch the verb
 registry (host/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/rigengine.py) and act on it; `crank_write` is the
 crank-level rig's door (its lock, its own checks; the skip source is host/skipapply.py's); on the platform rig zero.apply alone goes through,
-to the same rezero (`platform_zero`: the exit from a continuity hold, host/lastpose.py).
+to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
 
 A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
 The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/verbs.py `check`), not repeated here."""
@@ -119,7 +119,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     machine is off or stopped and the file's rev is `expect_rev`. The only route to host/rezero.py's rezero.
     source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
     as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
-    one, or one lost; host/lastpose.py seed)."""
+    one, or one lost; host/safety/lastpose.py seed)."""
     out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05)
     eng.zero = np.degrees(eng.s.calib.zero_error)
     eng.log(f"zero.apply source={source}: legs {legs}")

@@ -21,7 +21,7 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 
 
 def build(keep: Path | None, emit) -> Live:
-    """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
+    """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/safety/certify.py)."""
     rig = json.loads((WEB / "assets" / "rig.json").read_text())
     report.warm(rig)  # the frames' IK kernels load here, off the session thread
     fit = plantver.fit_from_calibration(os.environ.get("SP2_SIM_PLANT", plantver.NOMINAL))  # the sim's plant (05 P2.10): nominal unless asked

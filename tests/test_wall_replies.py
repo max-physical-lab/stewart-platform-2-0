@@ -1,4 +1,4 @@
-"""The wall's replies are decoded once (host/safety.py wire_of, Safety.drain): the simulated session (host/commands.py walked) and the real
+"""The wall's replies are decoded once (host/safety/guard.py wire_of, Safety.drain): the simulated session (host/commands.py walked) and the real
 one (host/realwall.py) emit what drain gives, in the same words, and neither decodes the tuples itself (refactor C, finding #8)."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
-from host.safety import Safety, wire_of
+from host.safety.guard import Safety, wire_of
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,6 +32,6 @@ def test_drain_empties_the_replies_in_wire_form():
 def test_no_second_decoder_of_the_wall_tuples():
     for rel in ("host/commands.py", "host/realwall.py"):
         src = (ROOT / rel).read_text()
-        assert "the wall (" not in src, f"{rel} words the wall's error itself: use host/safety.py wire_of"
+        assert "the wall (" not in src, f"{rel} words the wall's error itself: use host/safety/guard.py wire_of"
         assert not re.search(r"msg\[0\]\s*==\s*\"(ranges|error)\"", src), f"{rel} decodes the wall's tuples: use Safety.drain"
         assert ".drain()" in src

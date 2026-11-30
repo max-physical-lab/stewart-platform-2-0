@@ -267,7 +267,7 @@
 | DUP-23 | 相機擁有者 | camd | camsrv | 兩個 VideoCapture 無協調 | P4 刪 camsrv |
 | DUP-24 | 目標標記尺寸 | `Target()` 14.6 | `0.75*square`=14.625（`boardcal.py:207`、`camd.py:211`、`backing.py:118`）；`skipwatch.py:85,131` 忽略 `--square` | 0.025 mm | P4 `Baseline` 存 target |
 | DUP-25 | 校準姿態表 | `ident.calibrate.CAM_POSES`（24，sim） | `boardrun.design`（21，實機） | `boardfit.py:13-14` 文件指錯 | P4 修文件 |
-| DUP-26 | 其餘小重複 | `TURN`（4 處）、`host/safety.py` vs `host/legs/safety.py` 同名、`MAX_ZERO` 註解 11.25° vs 0.2 rad=11.46°、測試 helper（`until` ×3、fake_g474 ×2） | — | — | P4/P5 |
+| DUP-26 | 其餘小重複 | `TURN`（4 處）、`host/safety/guard.py` vs `host/legs/safety.py` 同名、`MAX_ZERO` 註解 11.25° vs 0.2 rad=11.46°、測試 helper（`until` ×3、fake_g474 ×2） | — | — | P4/P5 |
 
 ## 13. 孤兒（ORP）
 
@@ -422,7 +422,7 @@
 
 ### P2 單一指令層與安全權威
 
-**P2-1 `host/powerrules.py`（純函式權威）**
+**P2-1 `host/safety/powerrules.py`（純函式權威）**
 - 新增：`Verdict(ok, code, message, hint)`、`verdict(action, status, ctx, *, force=False, leg=None)`、`can_all(status, ctx)->dict`、`TABLE`（狀態集合資料）；code：`pose_unknown, qok_bad, reads_stale, tilted, host_dead, state_not_allowed, needs_lease, needs_confirm`。涵蓋 R1–R9、R28。
 - 改：`host/realsession.py:power()` 委派；`host/commands.py:69-72` sim power 委派（模擬輸入守衛參數，使 sim 拒絕實機會拒絕的 release）；`host/realframe.py`/`hostframe.py`：hello 加 `power_rules`，每幀 `host.power.can`（加欄位，不改既有鍵）。**不改 `fwpower.py`/`machine.py`（closure）**；reboot/qok/release-confirm 的 sim 模型對齊與 `Machine` Protocol 補 `leg`/`origin` 列為 stamp-day 項（§19 H-6）。
 - 測試：`tests/test_powerrules.py`（表驅動：同一批案例對 `Session`、`commands`、legs 呼叫）、`tests/test_fw_constants_pin.py`（把 `REST/SETTLE/USB_FAULT/RELEASE_AFTER/RECHECK/CHECK_FOR/CLEAR_QUIET/ENABLE_TRIES/CLEAR_WAIT` 對 `fw_cfg.h` 釘住；記錄 `SILENCE` 0.3026 vs `FW_SILENCE_MS 300`）。
@@ -439,7 +439,7 @@
 - 驗收：頁面不再收到會被拒的模式；`test_page_contract.py` 綠。commit：2。回滾：revert。
 
 **P2-4 legs 變成同一擁有者的 profile**（先 spike S-2：確認 `Host` 能否直接給曲柄角；不行則 profile 內保留 200 Hz 自有路徑）
-- 新增：`host/legs_mode.py`（或 `RealLive` 的 profile）：verbs `legs.start/pause/resume/stop`、`cal.trim`、`cal.zero`、`cal.current`、`legs.move`，皆經 `powerrules` 與 lease；`--profile legs`（env `SP2_PROFILE`）= 平台未裝：只放寬傾角守衛並在 run header 記錄 `profile`，其餘守衛不變；從 `host/legs/{safety,run,record,engine}.py` 搬入並改名 `host/legs/safety.py`→`limits.py`（消除與 `host/safety.py` 同名，DUP-26）。emu 校準取自 machine（BUG-22）。
+- 新增：`host/legs_mode.py`（或 `RealLive` 的 profile）：verbs `legs.start/pause/resume/stop`、`cal.trim`、`cal.zero`、`cal.current`、`legs.move`，皆經 `powerrules` 與 lease；`--profile legs`（env `SP2_PROFILE`）= 平台未裝：只放寬傾角守衛並在 run header 記錄 `profile`，其餘守衛不變；從 `host/legs/{safety,run,record,engine}.py` 搬入並改名 `host/legs/safety.py`→`limits.py`（消除與 `host/safety/guard.py` 同名，DUP-26）。emu 校準取自 machine（BUG-22）。
 - 刪除（延到 P5-4，待 parity）：`daemon.py`、`ops.py` 兩扇門、`page.py`。
 - 測試：`tests/test_legs_profile.py`（emu：run/trim/current/zero 經 hub；非 leader 被拒；sim 無此 verb）、`test_legs_pure.py` 搬遷、`test_legs_emu.py` 對應。
 - 驗收：原 legs 全部動詞在 hub 上有對應；run 檔格式仍可被 `gap/frf/runstat` 讀。commit：3。回滾：revert（daemon 尚在）。
@@ -483,7 +483,7 @@
 
 **P4-4 camd 唯一相機擁有者（BUG-30）**：`vision/camd_core.py`（≤300 行，建在 `UsbSource`；兩個 head：ChArUco、球）、`vision/remote.py:RemoteSource`（實作 `Source` 經 HTTP）、`vision/cli.py` 加 `--camera camd:<url>`；supervision：抓取例外記入 `/status{camera:"dead"}` 並非零退出；`rec` 加鎖；`seconds` 有限；HTTP 真狀態碼；`NICE`/`MAX_FPS` 保留；改讀 real hub `/ws` 取代 `ctl/status.txt`；`host/livestate.py:42-46` 修 IndexError；刪 camsrv。**人工**（H-3）：camera TCC 授權與 launchd GUI domain／app bundle spike；失敗退守 Terminal login item。測試 `tests/test_camd_core.py`（假 Source）、`test_remote_source.py`。commit：3。
 
-**P4-5 實機模式（BUG-05、DUP-14/15）**：`host/modectx.py`（`ModeContext`；`from_live`／`from_real`）、`host/applied.py`（host 端載入 `Applied`，`Session.open` 載一次）、`host/modegate.py`（`readiness(live, mode)->{ok,missing[]}`，檢：校準簽核、機器 on、姿態已知、lease、`Applied` 步驟 done、相機 0.25 s 內有幀、球、牆、offtick 規劃器）、`host/realsensor.py`（包 `vision.cli.sensor`；相機錯誤→Hold＋事件，**不** `_die`）、`host/realrun.py`（可選 sensor 輪詢，鏡射 `runner.py:88-90`）、`host/automodes.py`（`build(ctx,…)`）、`host/ladder.py`（自 `realscripts.max_scale` 抽出的 scale 階梯）。階段：S0=P3；S1 Balance 無球（`needs={}`、降傾角）；S2 有球 bring-up（level/servo/latency/camera/level-final）；S3 Catch；S4 Return；S5 Rally；每階段以前階段「一次 done 的記錄 run」晉級。測試 `test_modectx.py`、`test_readiness.py`、`test_real_modes_emu.py`（假 Source）、`test_real_camera_fault_holds.py`。**人工**：每一階段首次實機執行由使用者決定（§19 H-4）。commit：5+。注意 `host/modes.py`、`level.py` 在 closure：只加 hook、不改。
+**P4-5 實機模式（BUG-05、DUP-14/15）**：`host/modectx.py`（`ModeContext`；`from_live`／`from_real`）、`host/applied.py`（host 端載入 `Applied`，`Session.open` 載一次）、`host/safety/modegate.py`（`readiness(live, mode)->{ok,missing[]}`，檢：校準簽核、機器 on、姿態已知、lease、`Applied` 步驟 done、相機 0.25 s 內有幀、球、牆、offtick 規劃器）、`host/realsensor.py`（包 `vision.cli.sensor`；相機錯誤→Hold＋事件，**不** `_die`）、`host/realrun.py`（可選 sensor 輪詢，鏡射 `runner.py:88-90`）、`host/automodes.py`（`build(ctx,…)`）、`host/safety/ladder.py`（自 `realscripts.max_scale` 抽出的 scale 階梯）。階段：S0=P3；S1 Balance 無球（`needs={}`、降傾角）；S2 有球 bring-up（level/servo/latency/camera/level-final）；S3 Catch；S4 Return；S5 Rally；每階段以前階段「一次 done 的記錄 run」晉級。測試 `test_modectx.py`、`test_readiness.py`、`test_real_modes_emu.py`（假 Source）、`test_real_camera_fault_holds.py`。**人工**：每一階段首次實機執行由使用者決定（§19 H-4）。commit：5+。注意 `host/modes.py`、`level.py` 在 closure：只加 hook、不改。
 
 **P4-6 ident 修正**：`dry_step` 經 `record`；`--scale` 以 `choices=DRY` exit 2；`DEPENDS(validate)` 加 `camera`；`boardhome --rig`；`latency.track` 套 zero/trim 或記錄偏差上限（先實測量級）；`TURN` 單一；`docs/bringup.md`/`apply.py:3` 路徑更正；`bringup --real` 寫暫存 rev，signoff 後升格。測試對應各檔。commit：2。
 

@@ -13,7 +13,7 @@ plate frame: n = sin θ·(cos push, sin push) = (sin pitch, −sin roll·cos
 pitch); not home.js's (roll, pitch) azimuth) are each walked from home
 through the machine's motion space (twin/space.py on space/: certified, with
 the operational error, on the fast wall: the one every commanded pose keeps
-to, host/safety.py; a cap certified on the meshes alone set Balance's poses
+to, host/safety/guard.py; a cap certified on the meshes alone set Balance's poses
 between the walls, where a way out was then planned inline; one Space per
 worker process) along the balancer's own poses for
 θ = 0…REACH in STEP increments: a polyline, whose chords leave the arc by

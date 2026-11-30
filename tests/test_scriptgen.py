@@ -51,17 +51,17 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
 def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_it_at_the_tick():
     """11-30 (X77): a script is certified at the acceleration cap too, on its continuous peak (scriptgen.FINE), so the runtime guard
     (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
-    from host import accel_check, accel_bound
+    from host.safety import accel
     from host.dynamics import Dynamics
     from host.rate import RATE
     from host.realtwin import rig_of
 
     fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
     got = scriptgen.speed(fast, HOME, RATE, None)
-    assert got["accel"] > accel_bound.A_LIM and got["k"] == pytest.approx(np.sqrt(got["accel"] / accel_bound.A_LIM))  # acceleration binds
+    assert got["accel"] > accel.A_LIM and got["k"] == pytest.approx(np.sqrt(got["accel"] / accel.A_LIM))  # acceleration binds
     slow, crank_q = scriptgen.stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
     for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
-        g, t = accel_check.AccelGuard(), 0.0
+        g, t = accel.AccelGuard(), 0.0
         for _ in range(3):  # at rest at home before
             g.push(t, crank_q(np.asarray(HOME, float)))
             t += 1 / RATE

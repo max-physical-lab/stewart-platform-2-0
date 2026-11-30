@@ -15,7 +15,7 @@ from balance.sensor import Sensor
 from .host import Host
 from .motion import Motion
 from .runner import Runner
-from .safety import Safety
+from .safety.guard import Safety
 
 if TYPE_CHECKING:
     from .disturb import Disturber

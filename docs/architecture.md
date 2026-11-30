@@ -33,7 +33,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.lease`）決定誰能下指令。指令分類見 `host/policy.py`。
   - 動詞：`host/verbtable.py` 是唯一的表（一列一動詞）；`host/verbs.py` 由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
   - 模式：`host/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/host.py`（Hold／Follow、`Host`）、`host/modes.py`（Balance）、`host/plan.py`（Move 規劃）、`host/scripts.py`。
-  - 安全：`host/safety.py`（目標先在運動空間內認證才執行；串流的牆由 `host/wallgate.py` 子行程算）、`host/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/powerrules.py`（電源規則，三種機器共用）、`host/accel_bound.py`（實機加速度界）。
+  - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）。
   - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/realrig.py` 掛上。
   - 校正：`host/calstore.py` 是校正檔唯一寫入者；`host/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
   - 時鐘：`host/clock.py`（sim，可縮放）、`host/realrun.py`（real／emu，牆鐘 800 Hz，`host/rate.py`）。
@@ -121,7 +121,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 ## 動作空間的 Python 實作（`space/`）
 
-主機的安全閘（`host/safety.py`，經 `twin/space.py`）、資產（`npm run limits`、`space`）、`npm run reach`／`collide` 與設計研究（`design/motion/`）都走這一份。Python 是唯一判定；頁面只畫結果。
+主機的安全閘（`host/safety/guard.py`，經 `twin/space.py`）、資產（`npm run limits`、`space`）、`npm run reach`／`collide` 與設計研究（`design/motion/`）都走這一份。Python 是唯一判定；頁面只畫結果。
 
 ### 定義
 
@@ -138,7 +138,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 - **二維間隙表**：格子中心兩件相距 ≥ base + 損失就整格 CLEAR（網格距離對移動 1-Lipschitz）。四分樹蓋 [−π, π)²：可達盒內細到 `DEPTH` 12（0.088°），盒外 `OUTER` 5。建表 3507 張、約 1.07 M 節點（felix 6 workers，約 5 min）。主機與設計搜尋沒有表或表過期就拒絕（`cleartables.require`）。
 - **網格判定**：每個零件各自細分的三角網格（`COLLIDE` 0.08 mm 起），每片三角形的 slack（離真實曲面的距離）是量出來的並以證明涵蓋細三角形內部（`twin/deflection.py`、`nbcover.py`、`nbpieces.py`）；跨件對以 CLEAR 加兩件 slack 之和判（上限 `SLACK` 0.08 mm）。coal（外部套件，hpp-fcl 的後繼）用 OBBRSS BVH；接觸段在 `space/tritri.py`。
-- **為何需要網格牆**：只靠運動學表會放行連桿穿入馬達座 2.7 mm（`host/safety.py`）。FAST 牆（`space/project.py`、`space/nbprobe.py`）只用下界判（整件包圍球加位移、沿 Gilbert 軸的 slab、凸包與三角形樹），不讀記憶，判定只依姿態；它放行的姿態網格測試必放行（`tests/test_wall.py`）。
+- **為何需要網格牆**：只靠運動學表會放行連桿穿入馬達座 2.7 mm（`host/safety/guard.py`）。FAST 牆（`space/project.py`、`space/nbprobe.py`）只用下界判（整件包圍球加位移、沿 Gilbert 軸的 slab、凸包與三角形樹），不讀記憶，判定只依姿態；它放行的姿態網格測試必放行（`tests/test_wall.py`）。
 
 ### 操作誤差
 
@@ -190,7 +190,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 - **時間圖表**（`chart/timechart.js`）：Pose、Cranks、Drives、Tracking、Ball 共用同一份歷史（每主機 frame 一筆，保留 60 s）、同一時鐘與時間窗（WINDOW 滑桿，log 1–60 s）。
 - **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`host/clock.py` `ceiling`）。
 - **Now / Pose · Cranks**：Now 是一個字＋一圈，顏色依狀態類別（`status.js` `stateOf`）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
-- **電源**（`power.js`，Power 視窗）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
+- **電源**（`power.js`，Power 視窗）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/safety/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
 - **模式**（頂部列 MODE；Auto = Balance ┆ Manual = Script、Move、Stream）。只有一個 home（`hello.home`）。**換模式本身不動機器**：Balance、Script 先由主機認證並規劃回 home；Stream／Move 不送目標，滑桿採用主機的 `host.target`（`sync.js`）。
   - **Script**：選主機的腳本，Run 後主機 min-jerk 回 home 再照軌跡串流；Stop 停在原處。
   - **Stream**：滑桿即時串流目標（`{type: stream, pose}`）；主機在運動空間裡從上一個認證點走向它，被牆擋時沿牆滑（`space/project.py` `slide`）；每段是認證點；走不動就停在可達處，frame `host.limit` 說原因，狀態顯示 at the limit。`host/setpoint.py` 臨界阻尼濾波，`StreamBudget` 約束關節空間加速度與速度；800 Hz 曲柄角送給機器。
@@ -230,7 +230,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 - **emulator**（`host/emulator.py`）：子行程，pty 上說 wire；`host/emu/world.py` 的 `World` 是 C 核心 + plant 轉接（`MujocoPlant`／`CrudePlant`）+ 驅動器故障轉接 + CAN 匯流排（`balance/can.py`）。故障注入：SIGUSR1 靜音上行、SIGUSR2 聾掉下行；stdin 指令 `fault <leg> mute|frozen_f5|trip|lose_enable`、`reboot <cause>`。不建模 USB 匯流排的延遲或掉幀。
   - 已知韌體缺口（未修，`fw_reads.c` follow_check；改韌體會換 binary，列 controller-g474 §10）：靜止的驅動器遇到一步跳 > 2° 的目標，可能被判「does not follow F5」。主機的 Follow 從現在位置連續起步時不發生。
 - **入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev> [--scale S] [--log PATH]`。一個行程擁有機器，所有人都能看，lease 決定誰能下指令。`RealLive` 不 park（G474 對靜默 250 ms 會 fault，`RealGate` 恆開）。Stop 永遠可送且不排隊；Release 與其他驅動指令只收 lease 持有者的。看門狗（20 Hz）：沒有 lease 的非 Hold 頁 → 換成 `Hold(setpoint)`，絕不 Release。每條執行緒有兜底：任一條死亡、連續 12 個 frame 失敗 → 對頁面發 fatal error、立刻 `close(stop=True)`，不自動重建。
-- **腳本與認證**（`host/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。`{type: record, …}` 同時錄到 `design/out/runs/<name>.json`（hwc.run/1）。
+- **腳本與認證**（`host/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/safety/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/safety/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。`{type: record, …}` 同時錄到 `design/out/runs/<name>.json`（hwc.run/1）。
 - **headless 主控台**：`uv run python -m host.realsession --machine …`（`status`、`power …`、`mode hold|balance`、`wait`、`quit`）。`release` 在位姿未知或傾斜 > 5° 時拒絕，`force` 才放行。主機沒有「降落位」的概念（待使用者決定，bringup §1.1）。實機沒有球與相機，Balance 只是繞 home 的調平。
 
 ## 主機的存取

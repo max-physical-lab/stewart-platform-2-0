@@ -1,18 +1,18 @@
 """A persistent child process for work the live session must not do on its own
-threads (host/certify.py: a way out's walk, 10–20 s of coal queries).
+threads (host/safety/certify.py: a way out's walk, 10–20 s of coal queries).
 
 coal holds the GIL through every query, so a walk on a thread of the server
 slowed the live plant to ~40 % of its speed (0.285 vs 0.679 sim s per wall s
 on felix) for as long as it ran. In a process of its own it shares nothing
 with the session but a core. The child is spawned (no fork of the server's
 threads), builds its state once (`factory(*args)`, e.g. its own Safety and
-collider, the numba kernels compiled: host/safety.py), and serves calls one
+collider, the numba kernels compiled: host/safety/guard.py), and serves calls one
 at a time, in order, at a QoS class below the live threads' (hwc.serve.qos),
 so on a loaded machine the live twin keeps its share. A second busy process
 still costs the plant some speed (cores, clocks, memory shared), so `qos` is
-the caller's to choose: host/certify.py measured it.
+the caller's to choose: host/safety/certify.py measured it.
 
-    w = Worker("host.certify:Walks", signature)
+    w = Worker("host.safety.certify:Walks", signature)
     f = w.call("move", start, target, progress=lambda stage, fraction: ...)
     f.result()       # concurrent.futures.Future: the method's return, or its
                      # ValueError (a refusal), or RuntimeError (anything else)

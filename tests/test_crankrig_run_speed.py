@@ -10,7 +10,7 @@ from host.admit import parse_start, size_run
 from host.scriptrun import ScriptRun
 
 TH0 = np.full(6, 16.0)
-PEAK = 200.0  # deg/s: 2·peak²/far under the 5,000 deg/s² cap at this duration (accel_bound)  # deg/s
+PEAK = 200.0  # deg/s: 2·peak²/far under the 5,000 deg/s² cap at this duration (host/safety/accel.py)  # deg/s
 DUR = 0.302  # s: the run's duration at that peak (a roundtrip covers A = peak·dur/π, and its peak is A·π/dur)
 
 

@@ -1,4 +1,4 @@
-"""The stream's chain (host/safety.py, host/wallgate.py, host/commands.py): every
+"""The stream's chain (host/safety/guard.py, host/safety/wallgate.py, host/commands.py): every
 certified pose handed to the host in order, each walked from the last; a
 stream anchored where the host comes to rest, restarted after a refused start;
 a move under the stream holding its targets until its end; one wall for a
@@ -7,9 +7,9 @@ Go, a stream and the sliders' ranges."""
 import numpy as np
 import pytest
 
-from host.wallgate import WallGate
+from host.safety.wallgate import WallGate
 from host.live import Live
-from host.safety import Safety
+from host.safety.guard import Safety
 from tests.rays import rays
 from twin.space import Space
 from tests.built import home

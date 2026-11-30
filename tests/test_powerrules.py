@@ -1,12 +1,12 @@
-"""host/powerrules.py: one rule set for power on sim, emu and real, both rigs (04 §7.2). Pure and fast."""
+"""host/safety/powerrules.py: one rule set for power on sim, emu and real, both rigs (04 §7.2). Pure and fast."""
 
 import itertools
 
 import pytest
 
-from host import powerrules as R
+from host.safety import powerrules as R
 from host.emu import lib as c
-from host.powerrules import Ctx, View
+from host.safety.powerrules import Ctx, View
 from host.wiremsg import ACTIONS, QOK_ALL, STATES
 
 KINDS, RIGS = ("sim", "emu", "real"), (R.PLATFORM, R.CRANK)
@@ -163,7 +163,7 @@ def test_release_guard_is_the_forceable_set():
 
 
 def test_a_continuity_hold_is_drawn_before_enable_is_pressed():
-    from host.powerrules import Ctx, View, can_all
+    from host.safety.powerrules import Ctx, View, can_all
 
     v = View("off", ("off",) * 6, held="cal_pending: continuity leg 4 k=+1 Δ=22.5°")
     got = can_all(v, Ctx("real"))["enable"]

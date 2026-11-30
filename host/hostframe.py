@@ -22,7 +22,8 @@ from balance import joints
 from space.platform import Platform
 
 from .fwcfg import const
-from . import calib, powerrules, powerview, verbs
+from . import calib, verbs
+from .safety import powerrules, powerview
 from .leasing import LEASE_RENEW_S
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS

@@ -14,7 +14,8 @@ import numpy as np
 from balance.control import ControlSpec
 from balance.settle import SETTLE_MM
 
-from . import emutime, emuworld, leasing, modegate, modereg, robotjson
+from . import emutime, emuworld, leasing, modereg, robotjson
+from .safety import modegate
 from .shadow import plantver
 from .host import Hold
 from .realmove import Go

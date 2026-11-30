@@ -7,7 +7,7 @@ the one the real one is given. What a real run is held to, at its start (`start`
 
 - the machine is on and its pose known (Session.require_on); no script is already running;
 - the whole trajectory, sampled at the host's tick, is asked of the motion space (the stream's FAST wall; a pose it refuses is a refusal naming
-  the time) and its way home (Session.way_home) is certified too, both in the certify worker's process (host/certify.py: on this process's
+  the time) and its way home (Session.way_home) is certified too, both in the certify worker's process (host/safety/certify.py: on this process's
   GIL they made the tick 1-5 ms late for seconds);
 - its scale is within the ladder (`max_scale`: at most RUNG × the largest scale this server session has run to its end, from FIRST_SCALE, up to 1);
 - it is the lease holder's (host/realcmd.py), and ends in a Hold at home the moment it is over (`RealLive._watch`), or when its page is
@@ -25,8 +25,9 @@ import numpy as np
 
 from host.excite import home as stream_home
 
-from . import certify, scriptgen
-from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
+from . import scriptgen
+from .safety import certify
+from .safety.ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from .policy import CERTIFY_S
 from .posehold import pose_hold
 from .scriptrun import ScriptRun
@@ -95,7 +96,7 @@ def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
 
 def _ask(walks, name: str, *args, watch: certify.Watch | None = None):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
-    still running after certify.GRACE, its child is restarted (host/certify.py Certifier does the same): the next start does not queue behind it.
+    still running after certify.GRACE, its child is restarted (host/safety/certify.py Certifier does the same): the next start does not queue behind it.
     `watch`: told the call and its progress (what the frames say while it runs)."""
     f = walks.call(name, *args, progress=None if watch is None else watch.progress)
     if watch is not None:
@@ -113,7 +114,7 @@ def _ask(walks, name: str, *args, watch: certify.Watch | None = None):
 
 
 def certified(walks, name: str, params: dict, home, rate: float):
-    """The script's whole trajectory in the motion space and its fastest crank, settled in the certify worker (host/certify.py: its own process,
+    """The script's whole trajectory in the motion space and its fastest crank, settled in the certify worker (host/safety/certify.py: its own process,
     so the host's tick keeps its time) or ValueError. -> (what `Session.way_home` plans the way home with (also in the worker), the check:
     {peak, cap} deg/s, k the slow-down the cap needs (1: none))."""
     try:

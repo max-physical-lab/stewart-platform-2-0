@@ -82,7 +82,7 @@
 - **對齊座標軸的 BVH 包圍盒，零件歪著放就會失效**：斜放的細長面包圍盒遠大於面本身（連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間），CAD 座標裡歪著的平行面剪不掉（fork 在頂板下 2.0 mm，佔 37 ms 中的 20 ms）。舊 JS 版（three-mesh-bvh）為此把每個零件轉到自己的座標再切開長斜面；`space/bvh.py` 用 coal 的有向盒（`BVHModelOBBRSS`），沒有這個問題——換 BVH 類型前先想到這條。效能問題先逐對量測（`space/collide.py` `check` 的 `subset`），不要用猜的。
 
 <a id="penetration-depth"></a>
-- **coal 的接觸深度（`Contact.penetration_depth`）在網格上不能用**：BVH 對 BVH 是逐三角面的 EPA，兩片交叉的扁三角面病態，零件只互穿 0.3 mm 卻回 16.8 mm（R1 擋塊，z −20.6）。互穿深度改用 `space/depth.py`：交線附近 10 mm 內、在對方裡面（winding number）的頂點到對方表面的最遠距離（下界；同一條線 z −20.6 → −23：0.07 → 1.05 mm），一對 15–100 ms。**它只在淺時單調**：到對方表面的距離最多半個薄件厚度，壓過去反而變小（clamp_a × end_plate_a：z −26 2.33 mm、−36 1.16 mm），沒有頂點在裡面的面交叉讀 0（motor_block × rod：z −30 起）——拿來當棘輪時一定要另有上界（`host/wayout.py` 的 SEPARATE）。
+- **coal 的接觸深度（`Contact.penetration_depth`）在網格上不能用**：BVH 對 BVH 是逐三角面的 EPA，兩片交叉的扁三角面病態，零件只互穿 0.3 mm 卻回 16.8 mm（R1 擋塊，z −20.6）。互穿深度改用 `space/depth.py`：交線附近 10 mm 內、在對方裡面（winding number）的頂點到對方表面的最遠距離（下界；同一條線 z −20.6 → −23：0.07 → 1.05 mm），一對 15–100 ms。**它只在淺時單調**：到對方表面的距離最多半個薄件厚度，壓過去反而變小（clamp_a × end_plate_a：z −26 2.33 mm、−36 1.16 mm），沒有頂點在裡面的面交叉讀 0（motor_block × rod：z −30 起）——拿來當棘輪時一定要另有上界（`host/safety/wayout.py` 的 SEPARATE）。
 
 <a id="certificate-eps"></a>
 - **憑證網格只能連同 eps 一起用**：`collision.npz` 的 `cV`、`cF` 比碰撞網格粗，碰撞網格上的點最多離它 eps（`twin/deflection.py` `certificate`：碰撞網格的最大 slack + 憑證自己的 slack；現況中位數 0.066、最大 0.145 mm），所以 `nbprobe.first` 與 `Drift.least_later` 在它上面比的是 base + eps_i + eps_k（較緊、但 sound），放行才代表碰撞網格也放行。`nbscreen` 與誤差球下的網格精算必須用碰撞網格：拿憑證去精算，動作空間會縮（每對多吃 ~0.3 mm）；拿憑證但不加 eps，判定就不再 sound。
@@ -91,7 +91,7 @@
 - **一對的 slack 是兩件各自最大 slack 的和，不是兩者取大**（`space/collide.py` `Collider.pslack` = min(s_i + s_k, SLACK)）：兩件的網格可以各自往對方偏，所以網格距離與真實曲面距離最多差兩件之和；取 max 會讓兩個都凸出的面以真實間隙不到 CLEAR 的距離通過。同腿 self 對不加（設計接觸）。
 
 <a id="on-meshes"></a>
-- **網格距離比 margin 一律經 `on_meshes(margin, slack)`**：報告的每一對帶自己的 `slack`，消費端（`host/wayout.py` `rims`）拿它換算，不准直接拿網格距離比 CLEAR，也不准統一加 SLACK（沒給 slack 時 `on_meshes(margin)` 才是最寬的 margin + SLACK，只給寬相用）。改了這條規則，`SLACK_RULE` 加一（進 `space/limits.py` `slacked` 與動作空間簽章）。
+- **網格距離比 margin 一律經 `on_meshes(margin, slack)`**：報告的每一對帶自己的 `slack`，消費端（`host/safety/wayout.py` `rims`）拿它換算，不准直接拿網格距離比 CLEAR，也不准統一加 SLACK（沒給 slack 時 `on_meshes(margin)` 才是最寬的 margin + SLACK，只給寬相用）。改了這條規則，`SLACK_RULE` 加一（進 `space/limits.py` `slacked` 與動作空間簽章）。
 
 <a id="numba"></a>
 ## numba 與位元重現

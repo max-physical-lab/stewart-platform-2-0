@@ -1,9 +1,9 @@
 """Go on the served machine (host/reallive.py): {type: move, target, speed}, the minimum-jerk move of host/plan.py.
 
 The same planning the simulated Go uses (host/commands.py go): the certified way from the setpoint to `target` in the motion space (a rest
-outside it is left by its way out: host/safety.py move), planned at `speed` (0 < speed <= 1: the share of the fastest move the drives allow,
+outside it is left by its way out: host/safety/guard.py move), planned at `speed` (0 < speed <= 1: the share of the fastest move the drives allow,
 host/plan.py: T = Tmin / speed) and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
-process (host/certify.py: on this process's GIL the tick would be made late by seconds), under what host/realscripts.py asks of a start: the
+process (host/safety/certify.py: on this process's GIL the tick would be made late by seconds), under what host/realscripts.py asks of a start: the
 machine on and its pose known, nothing already running, the lease the page's. The move ends in a Hold at its target the moment its time
 is up (`RealLive._watch`), or when its page is gone, a Stop comes, or the machine leaves `on`. While it is certified and planned the frames
 say where that is (`certifying`: {move, mode, stage, percent}, as the simulated way out's): ~0.1 s on felix, seconds for a way out or a
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import certify
+from .safety import certify
 from .poseio import as_pose
 from .rigdata import MOVE_SPEED
 from .realscripts import _ask

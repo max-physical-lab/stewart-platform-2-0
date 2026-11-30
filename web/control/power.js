@@ -1,9 +1,9 @@
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
-// host/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
+// host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
 // E-stop is never disabled (DV8). Release takes two presses within ARM_MS; while the host's guard holds it (a code of
-// hello.powerForceable, host/powerrules.py RELEASE_GUARD: the platform may be tilted or its pose unknown) "Force…" offers a
+// hello.powerForceable, host/safety/powerrules.py RELEASE_GUARD: the platform may be tilted or its pose unknown) "Force…" offers a
 // forced release: a person's only (U3), behind "my hand is on the plate" and two presses again. While the machine is not on, no mode drives it: the mode pills wait.
 import { words } from './hostwords.js';
 import { ARM_MS, arming, button, checkbox, el, note, tag } from './ui.js';
@@ -54,7 +54,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const forceLink = el('button', { class: 'x', title: 'release although the host guards it (your hand on the plate)',
     onclick: () => { forceRow.hidden = !forceRow.hidden; paint(); } }, 'Force…');
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
-  // Enable held for want of a reference (host/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
+  // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
   const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
     send({ type: 'calrun', action: 'zero.apply', source: 'landing', legs: 'all' }); }));

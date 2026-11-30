@@ -6,8 +6,8 @@ setpoint and flags `unreachable`), turns it into crank angles
 (kin/crank.py CrankIK, each leg on its pose-0 branch) and returns them
 for the machine (host/machine.py). Geometric safety is not checked per
 tick (a mesh query is 36 ms): a pose is certified before it is commanded,
-a stream's targets on the wall (host/wallgate.py), a Go, a Script's way
-home and a way out (host/safety.py, host/certify.py), and Balance keeps
+a stream's targets on the wall (host/safety/wallgate.py), a Go, a Script's way
+home and a way out (host/safety/guard.py, host/safety/certify.py), and Balance keeps
 its tilt under the cap certified at home (balance/control.py). It keeps the last HISTORY s of its setpoints, so a late
 camera frame (and an external view) can be read against the plate pose of its exposure (`belief`):
 - "lagged" (the default): the setpoint in force LAG (4 ms) earlier, which is where the platform is (the drives follow

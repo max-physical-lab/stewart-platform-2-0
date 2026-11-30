@@ -1,5 +1,5 @@
 """A way out of a rest outside the motion space, certified in a process of
-its own (host/live.py, host/safety.py, host/worker.py).
+its own (host/live.py, host/safety/guard.py, host/worker.py).
 
 A way out walks its line sample by sample on the meshes: 4–16 s on felix
 (the first in a region of the space has no probe memory: 16.2 s, 46 reports,
@@ -51,8 +51,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .policy import DRIVES, refusal
-from .worker import DEFAULT, CallFuture, Worker
+from ..policy import DRIVES, refusal
+from ..worker import DEFAULT, CallFuture, Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
 DEFERRED = {"move", "script", "mode", "stream"}
@@ -116,15 +116,15 @@ class Walks:
         from twin.space import Space  # in the worker only
         from .nominal import nominal
 
-        from .safety import Safety  # in the worker only: its collider, its kernels compiled
+        from .guard import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
         self.probe = Space(self.safety.srv)  # `inside`'s platform: the walks' stay where they are
         try:
             nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
         except Exception as e:  # a warm-up only: the walks go on, `inside` compiles on its first call
             warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
-        from .dynamics import model_for
-        from .realtwin import rig_of
+        from ..dynamics import model_for
+        from ..realtwin import rig_of
         try:
             model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go
         except Exception as e:  # a warm-up only: plan_home builds it (and says why it cannot) when asked
@@ -138,7 +138,7 @@ class Walks:
         """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptgen.speed}."""
         from space.space import FAST  # in the worker only
 
-        from . import realscripts, scriptgen
+        from .. import realscripts, scriptgen
         script = realscripts.build(name, params)
         times, poses = realscripts.trajectory(script, home, rate)
         m = self.safety.mover
@@ -149,11 +149,11 @@ class Walks:
         return {"bad": None, **scriptgen.speed(script, home, rate, params.get("vmax"))}
 
     def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
-        from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
+        from ..realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
         return home_plan(self.safety, rig_of(), rate, start, home, speed, call.cancelled, call.progress)
 
     def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
-        from . import realrecord  # a recorded run's file, made here (host/realrecord.py make), in the session's folders
+        from .. import realrecord  # a recorded run's file, made here (host/realrecord.py make), in the session's folders
         return realrecord.make(run, trim, name, label, meta, out, sent, tapes)
 
     def move(self, call, start, target, enter: bool = False) -> list:
@@ -169,7 +169,7 @@ def worker(signature: str) -> Worker:
         for old in _workers.values():  # npm run space since: the old space's is moot
             old.close()
         _workers.clear()
-        _workers[signature] = Worker("host.certify:Walks", signature, qos=DEFAULT)
+        _workers[signature] = Worker("host.safety.certify:Walks", signature, qos=DEFAULT)
     return _workers[signature]
 
 
@@ -208,7 +208,7 @@ class Certifier:
 
     def run(self, live, re: str, about: dict, start, target, commit, enter: bool = False) -> None:
         """The way from `start` to `target` walked on the worker (`enter`: only into the space,
-        host/safety.py move); commit(waypoints) when it is in."""
+        host/safety/guard.py move); commit(waypoints) when it is in."""
         assert self.worker is not None  # prepare() started it
         job = Job(commit, re, about, guard(live), worker=self.worker)
         job.future = self.worker.call("move", np.asarray(start, float), np.asarray(target, float), enter,

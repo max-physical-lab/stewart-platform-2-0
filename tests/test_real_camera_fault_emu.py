@@ -68,7 +68,7 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
 
 
 def test_balance_is_refused_while_the_camera_is_down(cam):
-    """Balance is a trial (host/realmodes.py start): the readiness gate refuses it with the camera dead (host/modegate.py), and so would
+    """Balance is a trial (host/realmodes.py start): the readiness gate refuses it with the camera dead (host/safety/modegate.py), and so would
     the start's own check (runner.sensor_fault)."""
     _unplug(cam)
     if cam.status().state != "on":

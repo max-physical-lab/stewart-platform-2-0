@@ -93,7 +93,7 @@ P2.1、P2.2、P2.3、P2.4a、P2.4b **只依賴 HEAD**，可立刻開工。
 | tick thread 啟動時 `sys.setswitchinterval(5e-4)`——讀取執行緒要在 0.5 ms 內拿到 GIL | `host/realrun.py:46` |
 | `Recorder.tick_` 存的 `(t, q, setpoint, status.t, theta, status.q)` 與 `host.tick` 回傳的 q 相同 | `ident/log.py:134-136`；`Run.sent` 欄位 `:54` |
 | `Recording.sent` 與 `runner.sent_log` 綁定；`document(..., sent=)` 與 `sent_mismatch` 分支 | `host/realrecord.py:55,67,77,84-111,123-135,154` |
-| `certify.Walks.save_run(..., sent)` 轉手 | `host/certify.py:123-125` |
+| `certify.Walks.save_run(..., sent)` 轉手 | `host/safety/certify.py:123-125` |
 | `Run.read_t = stamp − theta`（讀取時刻的唯一定義） | `ident/log.py:66-69` |
 
 ### 5.3 Session／frame／hello
@@ -351,7 +351,7 @@ P2.8（受 U-P2-1 決定，大綱）
 | 改 | `host/linkcore.py` | `__init__` 加 `self.tap = None`（`:48` 旁）。`_write`：在 `self.log.raw.down(data)`（`:110-111`）之後 `if (tp := self.tap) is not None: tp.down(data)`；`_pump`：在 `self.log.raw.up(data)`（`:153-154`）之後同樣處理。兩處都在 `wlock`／`cond` 之外、與 raw log 同位置。約 4 行。 |
 | 改 | `host/realrun.py` | 刪 `sent_log`（`:41`）與 `:100-101`；新增 `recent(n=800) -> {"p99_ms","max_ms","overruns"}`（對 `late` 環取最後 n 個，與 `jitter()` 同一環，`:125-132`）。 |
 | 改 | `host/realrecord.py` | 刪 `Recording.sent`（`:55`）、`runner.sent_log` 的設定與重設（`:67,77`）、`document(..., sent=)` 參數與 `sent_mismatch` 分支（`:84-111`）、`make(..., sent)`（`:123-135`）、`save_soon` 傳 `rec.sent`（`:154`）。`extra.sent = round(run.sent[idx], 6)`（同樣的數字：F2）。`attach` 取 `machine.stats` 快照；`detach` 寫 `meta.wire = {"sent": Δ, "dropped": Δ, "dropped_qok": Δ, "bad_q": Δ}`（實際到達線路的紀錄）。 |
-| 改 | `host/certify.py:123-125` | `save_run(self, call, run, trim, name, label, meta, out)`（去掉 `sent`；certify.py 不在 closure；注意它已是 **300 行**，只減不增）。 |
+| 改 | `host/safety/certify.py:123-125` | `save_run(self, call, run, trim, name, label, meta, out)`（去掉 `sent`；certify.py 不在 closure；注意它已是 **300 行**，只減不增）。 |
 
 **測試**
 

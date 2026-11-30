@@ -20,7 +20,7 @@ import traceback
 
 import numpy as np
 
-from .accel_check import AccelGuard
+from .safety.accel import AccelGuard
 from .host import Hold, Host
 from .linkio import PAUSED_POLL, Clock, LinkError
 from .rate import RATE
@@ -45,7 +45,7 @@ class RealRunner:
         self.failed: str | None = None
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
         self._rebased = 0  # the host's `rebased` (host/rigengine.py) the guard last saw
-        self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/accel_check.py)
+        self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
         self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/realrecord.py Recording)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None

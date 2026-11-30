@@ -94,7 +94,7 @@ def test_hello_verbs_filtered_by_kind_and_rig():
 
 def test_verbs_imports_nothing_heavy():
     code = ("import sys; sys.path.insert(0, %r)\nimport host.verbs, host.verbtable\nhost.verbs.rows()\n"
-            "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.powerrules\n"
+            "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.safety.powerrules\n"
             "print(a, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))") % str(ROOT)
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]

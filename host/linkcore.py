@@ -62,7 +62,7 @@ class LinkCore:
         self.lost: str | None = "not opened"
         self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
         self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
-        self.jumps = 0  # STATUS-to-STATUS steps of a leg of half a turn or more: a relabel (host/lastpose.py follows the reads while none comes)
+        self.jumps = 0  # STATUS-to-STATUS steps of a leg of half a turn or more: a relabel (host/safety/lastpose.py follows the reads while none comes)
         self._turn_q: tuple | None = None  # the last STATUS's q with every leg known (what the next one is judged against)
         self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)

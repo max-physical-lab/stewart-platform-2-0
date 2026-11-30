@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from aiohttp import WSCloseCode
 
-import host.certify
+import host.safety.certify
 from host.clock import RETRY
 from host.live import LANDING, Live
 from host.runner import Runner
@@ -48,11 +48,11 @@ def test_a_fault_once_and_another_after_retry_restart_it_in_its_mode(rig_json, m
     live = Live(rig_json, (out := []).append, powered=True, seed=0)
     live._apply({"type": "mode", "mode": "move"})
     live.k = live.max_k
-    commands, advance, offsets = host.certify.commands, Runner.advance, [RETRY + 0.2]
+    commands, advance, offsets = host.safety.certify.commands, Runner.advance, [RETRY + 0.2]
     due: list[float | None] = [None]
 
     def pass_fails_once(lv):  # the commands' pass itself, not one command (that is its page's)
-        monkeypatch.setattr(host.certify, "commands", commands)
+        monkeypatch.setattr(host.safety.certify, "commands", commands)
         raise RuntimeError("the commands' pass failed")
 
     def flaky(self, t):  # then a step, once the restart has survived RETRY
@@ -62,7 +62,7 @@ def test_a_fault_once_and_another_after_retry_restart_it_in_its_mode(rig_json, m
             due[0] = None
             raise RuntimeError("a step failed")
         return advance(self, t)
-    monkeypatch.setattr(host.certify, "commands", pass_fails_once)
+    monkeypatch.setattr(host.safety.certify, "commands", pass_fails_once)
     monkeypatch.setattr(Runner, "advance", flaky)
     try:
         live.start()

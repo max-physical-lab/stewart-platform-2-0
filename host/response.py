@@ -12,7 +12,7 @@ None off the plate), and the true pose with `check(pose) -> in the motion
 space`: the pose of the largest deviation so far is checked, at most every
 CHECK_S and before the response is done (so the peak itself is). `check`
 answers a bool, or a Future (the live session's: asked of its certify worker
-(host/certify.py), answered meanwhile): the response is done once settled and
+(host/safety/certify.py), answered meanwhile): the response is done once settled and
 every question is answered; one not answered in CHECK_WAIT_S of wall time (or failed) leaves `inSpace`
 as far as it was told and `survived` None: unknown is not survived.
 

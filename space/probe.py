@@ -28,7 +28,7 @@ clears its base). Its Gilbert runs longer (REFINE) than the screen's, so it
 can clear a pair the screen cannot (phase 2 on felix: 23 of 300 ray stops);
 the mesh test tries it on every pair the screen leaves, from the same broad
 phase (nbbroad.boxed), so a pose the fast test passes the mesh test passes
-by construction (the one wall's inner side: host/safety.py). It reads
+by construction (the one wall's inner side: host/safety/guard.py). It reads
 nothing remembered, so its verdict is the pose's by construction.
 """
 

@@ -1,5 +1,5 @@
-"""Every mode from a rest outside the motion space (host/safety.py way out,
-host/escape.py, host/plan.py plan_path): the machine let go at a large yaw
+"""Every mode from a rest outside the motion space (host/safety/guard.py way out,
+host/safety/escape.py, host/plan.py plan_path): the machine let go at a large yaw
 collapses onto its parts; enabled there, Move, Balance and Script each take a
 certified way out home and get there, Stream one into the space (it needs
 only to be in: its first point in, no route). And the way out of felix's
@@ -47,7 +47,7 @@ def test_every_mode_takes_its_way_out(fallen, mode):
 
 
 def test_the_deploy_collapse_comes_off_its_stop_then_home(rig_json):
-    from host.safety import Safety
+    from host.safety.guard import Safety
     s = Safety()
     try:
         points = s.move(DEPLOY, HOME)

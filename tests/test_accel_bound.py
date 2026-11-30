@@ -1,8 +1,8 @@
-"""X68: the real machine's crank acceleration cap, one rule (host/accel_bound.py) for host.server's safety layer (unify-plan P1.14a)."""
+"""X68: the real machine's crank acceleration cap, one rule (host/safety/accel.py) for host.server's safety layer (unify-plan P1.14a)."""
 
 from __future__ import annotations
 
-from host.accel_bound import A_CLEAN_OBS, A_LIM, A_MOTOR_BOUND, A_SLIP_OBS, within
+from host.safety.accel import A_CLEAN_OBS, A_LIM, A_MOTOR_BOUND, A_SLIP_OBS, within
 
 
 def test_the_cap_is_the_clean_level_under_the_lowest_slip():

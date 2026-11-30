@@ -1,4 +1,4 @@
-"""host/ladder.py: the scale ladder (the values realscripts had), the stage of a mode, the signature, and the evidence store (flock,
+"""host/safety/ladder.py: the scale ladder (the values realscripts had), the stage of a mode, the signature, and the evidence store (flock,
 atomic rewrite, one machine's runs only). Pure: tmp files, no simulator."""
 
 import json
@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from host import ladder
-from host.ladder import STAGES, Evidence, Ladder, max_scale, signature, stage_of
+from host.safety import ladder
+from host.safety.ladder import STAGES, Evidence, Ladder, max_scale, signature, stage_of
 
 AT = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
 

@@ -1,6 +1,6 @@
 # 08 P5：真機上的模式（Balance 先，再 Catch／Return／Rally）
 
-> **整合勘誤（2026-11-28，優先於本章其餘內容；見 [00-README](00-README.md)）**：readiness 格式（§4.3）從 P1.4 起就用，模組名 `host/modegate.py`，重送動詞 `readiness.get`（00-R3、00-R23）；`ladder.status` 是 ws 動詞（00-R5）；所有列在 12 §3，硬依賴 P1.2（00-R4）；不寫 `host/client/modes.py`，CLI 自動產生（00-R5）；P5.8 的錄製動詞是 `calrun.record{step:"level"…}` 並已補可量測驗收（00-R13、00-R31）。
+> **整合勘誤（2026-11-28，優先於本章其餘內容；見 [00-README](00-README.md)）**：readiness 格式（§4.3）從 P1.4 起就用，模組名 `host/safety/modegate.py`，重送動詞 `readiness.get`（00-R3、00-R23）；`ladder.status` 是 ws 動詞（00-R5）；所有列在 12 §3，硬依賴 P1.2（00-R4）；不寫 `host/client/modes.py`，CLI 自動產生（00-R5）；P5.8 的錄製動詞是 `calrun.record{step:"level"…}` 並已補可量測驗收（00-R13、00-R31）。
 
 > 範圍：讓 Balance、Catch、Return、Rally 在真機（`--machine real:<dev>`）與 emu（`--machine emu`）上，經由**同一個擁有者（`RealLive`）、同一張動詞表、同一個就緒函式、同一個梯度（ladder）**啟動；真機上每個模式都是「有上限、有錄製的試驗（trial）」，通過的試驗是開啟下一階的證據。
 > 基準：oscar `main` = `3ba6e417`（本章作者以 `git log --oneline -1` 確認）。本階段**代碼唯讀**：本章只描述要做什麼，除這份檔案外沒有改任何檔、沒有跑測試／建置／伺服器、沒有改 git 狀態；felix 只下了唯讀指令（`ls`、`head`、`python3 -c` 讀 JSON、`launchctl list`、`grep`）。
@@ -32,7 +32,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | 一個建構器 | `host/modectx.py` 的 `ModeContext` + `automodes.build(ctx, mode, plan)`（P5.1） |
 | 感測器進 tick | `host/realsensor.py`、`host/realrun.py` 輪詢，相機故障 → Hold 不 `_die`（P5.2） |
 | emu 相機與球 | `host/emu/camwire.py`、`host/emucam.py`、emulator 的 `ball` 指令（P5.3） |
-| 就緒／梯度／trial | `host/modegate.py`、`host/ladder.py`、`host/trialmeter.py`、`host/realdrive.py`、`host/modeframe.py`（P5.4） |
+| 就緒／梯度／trial | `host/safety/modegate.py`、`host/safety/ladder.py`、`host/safety/trialmeter.py`、`host/realdrive.py`、`host/modeframe.py`（P5.4） |
 | 真機 S1／S2 | `host/realmodes.py`、`host/aims.py`、`mode`／`return`／`rally`／`readiness.get`／`ladder.status` 動詞（12 §3）、`host.client` 子命令、playground 預飛卡（P5.5） |
 | 非同步規劃 | `catching/offtick.py` 的 `"wall"` 模式、`offwire.call_async`、真機啟動規劃行程（P5.6） |
 | 真機 S3–S5 | Catch、Return、Rally（P5.7） |
@@ -54,11 +54,11 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 |---|---|---|---|
 | P1.2 動詞表 `host/verbs.py`（目前不存在，由 04 章 P1.2 新增） | 04 章 P1.2 | `mode{secs,scale,record,base}`、`return`、`rally`、`readiness.get`、`ladder.status`、`script{record}` 的列（12 §3） | **無：硬依賴**（00-R4）；不直接改 `host/policy.py` |
 | P1.3 租約與 `host/client/` 套件 | 04 章 P1.3 | CLI 子命令（由目錄自動產生，**沒有** `host/client/modes.py`，00-R5） | 硬依賴 |
-| P1.4 模式登記單一化 + readiness 文件（本章 §4.3 的格式從 P1.4 起就用，10-C3） | 04 P1.4 | `modereg` 是 hello 的唯一模式清單；`host/modegate.py` 已產出 `hello.readiness` | 硬依賴；P5.4 只填 `stage`、`tier`、`scale`、`tiltCapDeg` 等 P1 留 `null` 的欄位 |
+| P1.4 模式登記單一化 + readiness 文件（本章 §4.3 的格式從 P1.4 起就用，10-C3） | 04 P1.4 | `modereg` 是 hello 的唯一模式清單；`host/safety/modegate.py` 已產出 `hello.readiness` | 硬依賴；P5.4 只填 `stage`、`tier`、`scale`、`tiltCapDeg` 等 P1 留 `null` 的欄位 |
 | P1.8 刪 `realconsole` | 04 章 P1.8 | `Session.set_mode` 可以刪（`host/realconsole.py` 是它的呼叫者，`host/realsession.py:35`） | 未刪就保留 5 行轉接 |
 | P1.10 單一擁有者切換 | 04 章 P1.10 | 任何 H-S 實機門檻之前必須完成 | 硬前置 |
 | P0.4 sign-off 紀錄、P0.6 `rig_sha`／`crank_mm` 戳記 | 03 章 P0 | readiness 的 `signoff`、`rig` 列 | 舊扁平檔沒有戳記：readiness 直接比 `rig.json` 與 `cad/hardware.json`（§10 差異 5） |
-| P0.1 `calstore` 的 `atomic_write` | 03 章 P0.1 | `ladder.json` 的原子寫入 | 沒有就在 `host/ladder.py` 內先寫 8 行 `os.replace`，P0.1 落地後換成匯入 |
+| P0.1 `calstore` 的 `atomic_write` | 03 章 P0.1 | `ladder.json` 的原子寫入 | 沒有就在 `host/safety/ladder.py` 內先寫 8 行 `os.replace`，P0.1 落地後換成匯入 |
 | P3.2 `camd:` 來源、P3.9 `host/applied.py`（目前不存在）、P3.5 `cal`／`calrun` 動詞（含 P3.5c `calrun.record`） | 06 章 P3 | 真機相機、`Applied` 載入、level hold 驅動 | P5.2 以 `video:`／`emu` 起步（`vision/cli.py:27-35` 現有的 spec）；真機一律 `camd:`，`usb:` 在 camd 活著時被 `camera.owner` 拒絕（00-R11），P5.5 以 `load_applied` 的空殼起步 |
 | P4.1 `host/paths.py`（目前不存在）、P4.2 部署樣板、P4.3 tape | 07 章 P4 | `ladder.json` 路徑、`--stage-max` 部署旗標、trial 錄製檔 | 沒有就先用 `design/out/`（`host/realrecord.py:51` 使用的 `OUT`，自 `.record` 匯入，`host/realrecord.py:35`） |
 
@@ -235,7 +235,7 @@ frame 新增 `host.readiness_rev`（頁面漏了廣播就發 `readiness.get`）�
 {"mode":"balance","stage":"S2","t0":123.4,"secs":20,"elapsed":7.1,"scale":0.25,"record":"name|null"}
 ```
 
-**`missing[].code` 一覽（全部來自 `host/modegate.py` 的一張表）**
+**`missing[].code` 一覽（全部來自 `host/safety/modegate.py` 的一張表）**
 
 | code | 意義 |
 |---|---|
@@ -262,7 +262,7 @@ frame 新增 `host.readiness_rev`（頁面漏了廣播就發 `readiness.get`）�
 
 ---
 
-## 5. 階梯（`host/ladder.py` 的 `STAGES` 一張表；門檻是**提案**，由 U8 確認，程式只從這一處讀）
+## 5. 階梯（`host/safety/ladder.py` 的 `STAGES` 一張表；門檻是**提案**，由 U8 確認，程式只從這一處讀）
 
 | 階 | 模式 | 開啟條件 | tilt cap | scale 梯度 | trial 通過條件 |
 |---|---|---|---|---|---|
@@ -485,19 +485,19 @@ MODES = {..., "balance": ModeSpec("Balance", True, "S1"),   # S1／S2 由有沒�
 
 測試斷言 `needs ⊆ calfile.STEPS`，不留第二份清單。
 
-**新增 `host/ladder.py`（≈ 200 行）**
+**新增 `host/safety/ladder.py`（≈ 200 行）**
 - `FIRST`、`RUNG`、`max_scale(done)` 從 `host/realscripts.py:36-37`、`55-57` 搬來；`realscripts` 改 import（`:136-138` 的訊息一起改）。`tests/test_real_scripts.py:38` 的 `ms = realscripts.max_scale` 要繼續可用，所以 `realscripts.max_scale` 保留為 re-export。
 - `Stage` dataclass 與 `STAGES`（§5）；`Stage.checks(summary) -> list[Check]`，`Check` 重用 `ident/calfile.py:39-47` 的型別。
 - `Ladder(store: Path | None, machine: str)`：`done(stage, sig) -> float`、`allowed(stage, sig) -> float`、`passed(stage, sig) -> bool`（在 top scale 過，或不分級的階 ≥ 1 次）、`add(Evidence)`；`fcntl.flock` + 原子取代（匯入 P0.1 的 `atomic_write`，不複製）。
 - `signature(calib, applied, rig) -> str`（D7）：欄位的 canonical JSON 的 sha256 前 16 hex。
 
-**新增 `host/modegate.py`（≈ 220 行，純函式，無 I/O）**
+**新增 `host/safety/modegate.py`（≈ 220 行，純函式，無 I/O）**
 - `Snapshot` dataclass（kind、rig_kind、rig_ok／why、signed_off、power、lost、lease_holder、page、busy、camera report、ball、applied.done、applied placeholders、tilt_cap、lag_ok、planner_ok、stage_max、ladder 視圖、sig）。
 - `snapshot(live) -> Snapshot`（真機版與 sim 版）：sim 回 kind `"sim"`，只檢查 `ball`、`power`、`pose`、`busy`、`tilt_cap`、`planner`，跳過所有校準與梯度規則——**一張規則表，列依 kind 啟用**。
 - `report(snap) -> dict`（§4.3）；`require(snap, mode, msg) -> (stage, tier, scale)`：丟 `ValueError`，文字列出**每一個**缺的東西（一行一項）與 hint。
 - `rig` 列：比對 `rig.json` 的 `crank_len` 與 `cad/hardware.json:2`；有戳記時再比校準戳記（§10 差異 5）。
 
-**新增 `host/trialmeter.py`（≈ 120 行）**：在看門狗執行緒、`runner.lock` 下以 20 Hz 取樣（姿態、Balance est ok／pos、已看到的幀數、Catch `handed`、Return 擊球與預測落點、Rally 計數），**不在每個 tick 取樣**；`summary() -> dict` 餵 `Stage.checks`。**注意**：取樣只讀欄位，**不得呼叫會規劃的方法**——`catching/offtick.py:76-77` 斷言只有一個執行緒呼叫規劃，看門狗執行緒碰到就會斷言失敗。
+**新增 `host/safety/trialmeter.py`（≈ 120 行）**：在看門狗執行緒、`runner.lock` 下以 20 Hz 取樣（姿態、Balance est ok／pos、已看到的幀數、Catch `handed`、Return 擊球與預測落點、Rally 計數），**不在每個 tick 取樣**；`summary() -> dict` 餵 `Stage.checks`。**注意**：取樣只讀欄位，**不得呼叫會規劃的方法**——`catching/offtick.py:76-77` 斷言只有一個執行緒呼叫規劃，看門狗執行緒碰到就會斷言失敗。
 
 **改 `host/realdrive.py`（P1.7 搬出來的）**
 - `RealLive.trial: Trial | None`；`Trial(mode, stage, tier, scale, t0, secs, record, meter)`。

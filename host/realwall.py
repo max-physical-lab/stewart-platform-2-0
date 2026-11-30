@@ -1,4 +1,4 @@
-"""The served machine's wall (emu and real): the simulation's own (host/safety.py Safety: its stream walks and the sliders' ranges on
+"""The served machine's wall (emu and real): the simulation's own (host/safety/guard.py Safety: its stream walks and the sliders' ranges on
 the fast mesh wall, in the wallgate's child process), so every kind certifies a stream and answers ranges the same way (user 11-30:
 MIL, SIL and HIL share one format and one state).
 
@@ -72,7 +72,7 @@ class RealWall:
                 got = []
                 while (p := self.safety.poll()) is not None:
                     got.append(p)
-                replies = self.safety.drain()  # the wire's messages (host/safety.py drain): the same words as the simulated session's
+                replies = self.safety.drain()  # the wire's messages (host/safety/guard.py drain): the same words as the simulated session's
             for p in got:
                 self._hand(p)
             for msg in replies:

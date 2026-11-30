@@ -126,7 +126,7 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent:
 
 
 def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
-    """The recording's files, made in the certify worker (host/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
+    """The recording's files, made in the certify worker (host/safety/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
     taken is a FileExistsError) and the hwc.run/1 document the replay page plays, from the same Run (hwc.run.write checks it against the
     rig's robot document; the run list, index.json, made again) -> {name, path, samples}. meta.git and meta.calibration_sha (the source's
     commit, the calibration file as it is now) come from the tape's provenance builder, the same as a legs run's header. `out` and `tapes`
@@ -153,7 +153,7 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
 def save_soon(live, rec: Recording, ended: str) -> None:
     """The file is made in the certify worker (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
     told, not the session's end). Here only the run's arrays are taken from the tap."""
-    from . import certify
+    from .safety import certify
 
     def told(f) -> None:
         try:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host import powerrules, powerview, recover
+from host.safety import powerrules, powerview, recover
 from host.rigengine import Engine
 from host.refused import Refused
 from host.rigdata import MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
@@ -112,8 +112,8 @@ def run(eng: Engine, action: str | None, args: dict) -> str:
 
 
 def crank_power(eng: Engine, action: str, leg: int | None = None, force: bool = False) -> None:
-    """A power verb on the crank-level rig: the one rule set (host/powerrules.py, rig CRANK) on the View of this rig's machine
-    (host/powerview.py; the caller holds the engine's lock), then the engine's own enable / release / stop or the machine's reboot / clear."""
+    """A power verb on the crank-level rig: the one rule set (host/safety/powerrules.py, rig CRANK) on the View of this rig's machine
+    (host/safety/powerview.py; the caller holds the engine's lock), then the engine's own enable / release / stop or the machine's reboot / clear."""
     kind = "emu" if eng.machine.startswith("emu") else "real"
     powerrules.check(action, powerview.crank(eng, eng.clock.now()), powerrules.Ctx(kind, powerrules.CRANK, force=force, leg=leg))
     if action == "enable":

@@ -7,7 +7,7 @@ A pending command the ack moves past without naming it was skipped: dropped and 
 
 During a TARGET-only run (drives on) there is no acked frame the host's own safety rules allow: a CONFIG is refused under power by the
 safety test (tests/test_link_safety.py: "CONFIG never reaches a powered G474"), and POWER clear/enable/release are refused by the host's
-power rules (host/powerrules.py). A probe would bypass a rule, so there is none: no samples in a TARGET-only run until a firmware ping
+power rules (host/safety/powerrules.py). A probe would bypass a rule, so there is none: no samples in a TARGET-only run until a firmware ping
 frame exists (a proposal in docs/unify-plan/14-deviations.md, X58).
 
 Removed (X58, the coordinator's ruling): the count-based TARGET source. STATUS.tgt cannot tell a lost TARGET from one in flight while the

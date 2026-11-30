@@ -36,7 +36,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | 已完成 | 數值 / 說明 |
 |---|---|
 | STEP → 218 個零件、關節量測、closed-form IK（只在主機） | 軸線交會 < 0.01 mm；曲柄 68.80 mm、連桿 165.02 mm；六腿閉合 1e-6 mm |
-| 動作空間：一份可行定義（IK、關節範圍、精確網格碰撞、1.5 mm 間隙、操作誤差球 1.5 mm），主機每個指令姿態先認證 | `space/`、`host/safety.py`；`motion_space.json` |
+| 動作空間：一份可行定義（IK、關節範圍、精確網格碰撞、1.5 mm 間隙、操作誤差球 1.5 mm），主機每個指令姿態先認證 | `space/`、`host/safety/guard.py`；`motion_space.json` |
 | 頂板重新設計、1:16 皮帶齒輪箱、SERVO42D 擬合模型 | [`mechanics.md`](docs/mechanics.md) |
 | 馬達 → 平台完整模擬（主機 → USB → G474 → 伺服 → 齒輪箱 → MuJoCo） | 主機控制緒每 tick 上限 1.25 ms |
 | 物理接觸：每個接觸代理都和其他所有代理碰撞，只排除有證明的對（`balance/through.py`）；斷電拖動腿不再互穿 | 236 次放開＋12 次拖動，最深 1.44 mm；指令軌跡零代理互碰（守衛測試）；代價 RTF ≥ 2.17×；MJX 待 phase 3（31 248 對） |

@@ -1,11 +1,11 @@
 """The way out of a rest outside the motion space, when the straight line does
-not leave what the platform rests on (host/safety.py; the rule: host/wayout.py).
+not leave what the platform rests on (host/safety/guard.py; the rule: host/safety/wayout.py).
 
 A machine that fell (released, or powered up cold) rests on its stops and on
 its own parts; the straight line from there to where it is sent may press
 them harder (a leg on its R1 stop, felix's deploy after a restart: the line
 home held L1's crank yoke on its rod past SEPARATE samples). The way out is
-then a descent: from the rest, each deficit (host/wayout.py `deficits`: mm
+then a descent: from the rest, each deficit (host/safety/wayout.py `deficits`: mm
 short of the margin per pair, deg past a joint's range) is differentiated
 along the six pose axes (central differences of the nominal report, H apart),
 and the platform steps along the direction that shrinks the worst of them
@@ -13,7 +13,7 @@ fastest (a linear program over the sample box: no coordinate more than
 WAY_STEP per sample), slightly toward the target among equals; every sample
 is fed to the same rule as the straight line's, the direction taken anew
 every CHUNK samples, until a sample is in the space with the error ball (then
-the rest is a move: host/safety.py). The waypoints (each chunk's end) are
+the rest is a move: host/safety/guard.py). The waypoints (each chunk's end) are
 what the host drives through (host/plan.py plan_path), at rest at each.
 Refused when no direction shrinks every deficit (a local minimum: the reason
 names the deficits that bind), when the rule refuses a sample, or past
@@ -105,7 +105,7 @@ def descend(mover, start, target, margin: float, cancelled, progress=lambda stag
     """(waypoints [start, …, w], c): down the deficits while it
     rests on something (a pair held, a joint past its range), then straight toward the target,
     every sample fed to one rule, until a sample c (on the line from w) is in the space with
-    the error ball (from there on the caller's: host/safety.py routes it). ValueError:
+    the error ball (from there on the caller's: host/safety/guard.py routes it). ValueError:
     refused (why), or cancelled. `progress(stage, fraction)`: down, how much of the worst
     deficit at the rest is gone; then the line's share walked."""
     m, rule = mover, Exit(margin)

@@ -11,7 +11,7 @@ import pytest
 
 from host.host import Hold
 from host.realwall import RealWall
-from host.safety import wire_of
+from host.safety.guard import wire_of
 
 
 class FakeSafety:
@@ -31,7 +31,7 @@ class FakeSafety:
     def poll(self):
         return self.chain.popleft() if self.chain else None
 
-    def drain(self):  # the real Safety's: the replies in their wire form (host/safety.py wire_of)
+    def drain(self):  # the real Safety's: the replies in their wire form (host/safety/guard.py wire_of)
         out = [wire_of(m) for m in self.replies]
         self.replies.clear()
         return out

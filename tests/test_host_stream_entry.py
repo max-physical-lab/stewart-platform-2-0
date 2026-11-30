@@ -1,5 +1,5 @@
 """Stream from outside the motion space (host/live.py): a machine enabled where it fell rests on
-its parts; Stream takes the certified way out only into the space first (host/safety.py enter:
+its parts; Stream takes the certified way out only into the space first (host/safety/guard.py enter:
 to its first point in, no route), the slider targets streamed meanwhile wait, and the latest is
 streamed once in."""
 
@@ -78,7 +78,7 @@ def test_the_chunk_is_half_a_frame_of_advancing_at_most_max_chunk():
 def test_a_sag_past_a_streams_limit_enters_where_it_is_not_home(rig_json, monkeypatch):
     """Stop at a stream's limit, then Enable: the measured pose may sag ~0.01–0.02 mm past the fast
     wall. Stream then takes one sample of way in, not the whole way home through the route."""
-    import host.safety as safety
+    import host.safety.guard as safety
     from host.host import Hold
     s = Live(rig_json, lambda m: None, powered=True, seed=0)
     home, m = s.plant.home, s.safety.mover

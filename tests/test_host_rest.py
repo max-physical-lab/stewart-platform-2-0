@@ -6,7 +6,7 @@ the sliders' ranges refuse it and Stream takes the way out into the space,
 which ends in a stream anchored there. No Go reached it (tests/test_stream_chain.py:
 one wall for a Go, a stream and the ranges). On felix the way out crawled at
 the utility QoS class (Stream at "planning way out… 8 %" for minutes): it is
-bounded in wall time (host/certify.py WAY_OUT_S), refused past it, and the
+bounded in wall time (host/safety/certify.py WAY_OUT_S), refused past it, and the
 stream's targets meanwhile coalesce to the latest."""
 
 import time
@@ -58,7 +58,7 @@ def test_a_fallen_rest_is_outside_and_stream_takes_the_way_into_the_space(rig_js
 
 
 def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(rig_json, monkeypatch, stopping):
-    import host.certify as certify
+    import host.safety.certify as certify
     s = stopping(Live(rig_json, (out := []).append, powered=True, seed=0, background=True))
     rest = _fallen(s)
     w = s.certifier.worker

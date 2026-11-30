@@ -2,7 +2,7 @@
 
 `verdict(action, view, ctx)` answers whether the host lets `action` go to the machine, with a stable code and the message the
 old guards said (tests match their substrings); `check` raises `Refused` (a ValueError: every `except ValueError` stays);
-`can_all` is what the pages draw (frame.power_can). The View is built by host/powerview.py alone. Stop is never refused
+`can_all` is what the pages draw (frame.power_can). The View is built by host/safety/powerview.py alone. Stop is never refused
 here (the firmware may answer "not while off"). The state sets are fw_power.c's (pinned by
 tests/test_powerrules.py::test_state_sets_match_the_firmware); reboot's legs mirror firmware/g474/core/fw_power.c
 fw_reboot. Order matters: the first rule that fails is the answer.
@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .fwcfg import const
-from .wiremsg import ACTIONS, N, QOK_ALL
+from ..fwcfg import const
+from ..wiremsg import ACTIONS, N, QOK_ALL
 from host.refused import Refused  # the one refusal (host/refused.py)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
@@ -31,7 +31,7 @@ RELEASE_GUARD = frozenset({"pose_unknown", "qok_bad", "reads_none", "reads_stale
 
 @dataclass(frozen=True)
 class View:
-    """One instant of what the rules read (host/powerview.py builds it)."""
+    """One instant of what the rules read (host/safety/powerview.py builds it)."""
     state: str
     drives: tuple = ()
     clearable: bool = False

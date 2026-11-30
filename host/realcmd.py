@@ -11,7 +11,8 @@ REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are ho
 
 from __future__ import annotations
 
-from . import calhandlers, emureset, emutime, emuworld, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, rangeverb, scriptverb, streamverb, verbs
+from . import calhandlers, emureset, emutime, emuworld, leasing, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, rangeverb, scriptverb, streamverb, verbs
+from .safety import modegate
 from host import rigverbs
 from .policy import admit_common
 from .verbtable import BALL_ACTIONS, DISTURB_ACTIONS
@@ -42,7 +43,7 @@ def refused(msg, why: str, page) -> dict:
 
 
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
-    """A mode (host/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
+    """A mode (host/safety/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
     switch: modeless, 04 P1.4); balance is a real trial (host/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
     if name in realmodes.TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})

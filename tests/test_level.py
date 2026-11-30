@@ -5,7 +5,7 @@ stopped)."""
 import numpy as np
 import pytest
 
-from host.accel_check import AccelGuard
+from host.safety.accel import AccelGuard
 from host.host import Hold, Host
 from host.level import RAMP, RAMP_ACC, ramp
 from host.machine import Status

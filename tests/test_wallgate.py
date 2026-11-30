@@ -1,4 +1,4 @@
-"""The wall's child process (host/wallgate.py): the stream's walks and the slider
+"""The wall's child process (host/safety/wallgate.py): the stream's walks and the slider
 ranges answered off the session's thread; a dead child said and replaced
 (stale replies: tests/test_stream_chain.py)."""
 
@@ -8,7 +8,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.wallgate import WallGate
+from host.safety.wallgate import WallGate
 from tests.built import home
 
 

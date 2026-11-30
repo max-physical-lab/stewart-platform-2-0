@@ -5,7 +5,7 @@ ladder (ladder.emu.json, never the real one). The emulator loads the simulator (
 import json
 
 from host import realmodes
-from host.ladder import Ladder
+from host.safety.ladder import Ladder
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
 

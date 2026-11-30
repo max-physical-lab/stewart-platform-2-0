@@ -96,9 +96,9 @@ def test_the_pages_enumerations_are_the_hosts(session):
 
 
 def test_the_force_codes_are_the_hosts_release_guard(session):
-    """hello.powerForceable is host/powerrules.py RELEASE_GUARD (web/control/power.js keeps no list of its own; reads_none among them),
+    """hello.powerForceable is host/safety/powerrules.py RELEASE_GUARD (web/control/power.js keeps no list of its own; reads_none among them),
     and tests/control_power.test.mjs's hello sends that same list."""
-    from host.powerrules import RELEASE_GUARD
+    from host.safety.powerrules import RELEASE_GUARD
 
     hello, _ = session
     assert hello["powerForceable"] == sorted(RELEASE_GUARD) and "reads_none" in hello["powerForceable"]

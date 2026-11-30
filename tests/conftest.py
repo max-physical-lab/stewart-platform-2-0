@@ -132,7 +132,7 @@ def _no_session_left_running(monkeypatch):
 
 
 def _walls() -> list:
-    """The wall's child processes (host/wallgate.py: a background session's, one per Safety) still alive."""
+    """The wall's child processes (host/safety/wallgate.py: a background session's, one per Safety) still alive."""
     import multiprocessing
     return [p for p in multiprocessing.active_children() if p.name == "wall"]
 

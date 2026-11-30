@@ -37,7 +37,7 @@ class RealMachine(ConsoleRead, Supervisor):
                  log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         super().__init__(connect, calib, clock, log, link_timeout)
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/rezero.py)
-        self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/lastpose.py: the whole-turn check)
+        self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
 
     def adopt(self, calib: Calib) -> bool:
         """Take `calib` as this machine's calibration, if and only if the G474 reports its CRC (ORIGIN applied, the host died before the file

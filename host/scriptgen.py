@@ -16,8 +16,8 @@ import numpy as np
 from scipy import signal
 
 
-from .accel_bound import A_LIM
-from .accel_check import peak_accel
+from .safety.accel import A_LIM
+from .safety.accel import peak_accel
 from .scripts import Script
 from core.profile import smoothstep
 
@@ -95,9 +95,9 @@ def chirp(amp, f0: float, f1: float, secs: float, ramp: float = 2.0) -> Script:
 
 def crank_motion(script: Script, home, rate: float, crank_q) -> tuple[float, float]:
     """(the fastest crank turn deg/s, the largest crank acceleration deg/s²) of `script` about `home`: its continuous peaks, sampled FINE times
-    the host's `rate` (the rest before and after counted: accel_check.peak_accel; the way home arrives at rest, the script fades to it).
+    the host's `rate` (the rest before and after counted: safety/accel.peak_accel; the way home arrives at rest, the script fades to it).
     Continuous, not at the tick: a tick's reading is a weighted mean of the acceleration around it (the guard's three-point formula,
-    host/accel_check.py), at most this peak whatever the ticks' phase or a late tick; one tick phase measured is not. `crank_q(pose)`: the
+    host/safety/accel.py), at most this peak whatever the ticks' phase or a late tick; one tick phase measured is not. `crank_q(pose)`: the
     cranks (rad) or None."""
     home, dt = np.asarray(home, float), 1.0 / (rate * FINE)
     th = []

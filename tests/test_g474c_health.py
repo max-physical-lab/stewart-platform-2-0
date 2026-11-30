@@ -26,7 +26,7 @@ def test_the_uptime_counts_from_boot_in_ms_and_only_grows():
 
 def test_health_reports_the_turns_each_origin_took_and_their_crc():
     """After a boot by the CONFIG window the turns are the CONFIG's and their CRC is STATUS's; a continuity pick that differs from the window
-    (firmware/g474/test/ut_turnpick.c) is reported here for the host to journal (host/continuity.py, P0.8)."""
+    (firmware/g474/test/ut_turnpick.c) is reported here for the host to journal (host/safety/continuity.py, P0.8)."""
     w, ad, calib, _ = machine(seed=3, hardened=True)
     ad.config(w.p.t, calib)
     go(w, 1.0)

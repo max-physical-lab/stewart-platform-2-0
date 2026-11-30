@@ -8,7 +8,7 @@ import pytest
 from host.calib import IDENTITY
 from host.linkio import Clock, EventLog
 from host.machine import Status
-from host.powerrules import RELEASE_TILT
+from host.safety.powerrules import RELEASE_TILT
 from host.realsession import Session
 
 
@@ -76,7 +76,7 @@ def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session
     m.powered.clear()
     with pytest.raises(ValueError, match="force overrides the release guard only"):
         s.drive_power("enable", force=True)  # (it used to be silently ignored)
-    m.state = "fault"  # a reboot is for a fault or off machine (host/powerrules.py STATES)
+    m.state = "fault"  # a reboot is for a fault or off machine (host/safety/powerrules.py STATES)
     s.drive_power("reboot", leg=3)
     assert m.powered == [("reboot", 3)]
 

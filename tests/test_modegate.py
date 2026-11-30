@@ -1,10 +1,10 @@
-"""host/modegate.py: the readiness document (08 §4.3) and its one table of codes."""
+"""host/safety/modegate.py: the readiness document (08 §4.3) and its one table of codes."""
 
 import re
 from pathlib import Path
 from types import SimpleNamespace
 
-from host import modegate
+from host.safety import modegate
 from host.modereg import MODES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,7 +51,7 @@ def test_p1_rules():
 
 
 # ---- P5.4: the rules over a snapshot (pure) ----
-from host.ladder import Evidence, Ladder
+from host.safety.ladder import Evidence, Ladder
 
 
 def _ready(**kw):

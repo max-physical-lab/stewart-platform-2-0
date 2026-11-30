@@ -1,10 +1,10 @@
-"""The host's geometric safety (host/safety.py) over the motion space."""
+"""The host's geometric safety (host/safety/guard.py) over the motion space."""
 
 import numpy as np
 import pytest
 
-from host.safety import Safety
-from host.wayout import SEPARATE, Exit, closing, deficits
+from host.safety.guard import Safety
+from host.safety.wayout import SEPARATE, Exit, closing, deficits
 from space.collide import on_meshes
 
 
@@ -132,7 +132,7 @@ def test_a_shallow_rest_comes_off_measured_a_deep_or_stalling_one_does_not():
 
 
 def test_a_route_reports_its_pieces_and_stops_when_cancelled(safety):
-    from host.escape import PIECES, route
+    from host.safety.escape import PIECES, route
     heard = []
     home, there = [0, 0, 30, 0, 0, 0], [5, 0, 30, 0, 0, 5]
     assert np.allclose(route(safety.mover, home, there, lambda s, f: heard.append(f))[-1], there)

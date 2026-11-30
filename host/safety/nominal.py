@@ -2,7 +2,7 @@
 operational error ball (twin/space.py Space's engine: where the machine is, not where a command may
 go) — it closes, every joint and partner range holds, and no two parts come closer than the space's
 margin (the meshes). ~10–25 ms a check (130 ms the first, compiling), so a live session asks its
-certify worker (host/certify.py `Walks.inside`), never its own thread."""
+certify worker (host/safety/certify.py `Walks.inside`), never its own thread."""
 
 from __future__ import annotations
 

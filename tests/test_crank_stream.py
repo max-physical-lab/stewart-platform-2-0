@@ -1,11 +1,11 @@
 """The crank-level rig's stream (P1.14b2): the legs follow a streamed target theta through the one stream filter (host/setpoint.py) on the rig's
-budget (host/streamparts.py CrankBudget: the speed ceiling is MOVE_PEAK_MAX, the room is accel_bound.A_LIM): no leg's commanded speed is above
+budget (host/streamparts.py CrankBudget: the speed ceiling is MOVE_PEAK_MAX, the room is accel.A_LIM): no leg's commanded speed is above
 the ceiling, no acceleration above the cap, and a re-target replaces the last one. A move or a run takes the legs: a stream is refused then."""
 
 import numpy as np
 import pytest
 
-from host import accel_bound
+from host.safety import accel
 from host import rigverbs as crank
 from host.refused import Refused
 from host.rigdata import MOVE_PEAK_MAX
@@ -35,7 +35,7 @@ def test_a_stream_reaches_its_target_within_the_follow_limits():
     acc = np.diff(vel, axis=0) / dt
     print("\nSTREAM max speed", np.abs(vel).max(), "max acc", np.abs(acc).max())  # measured: the filter's ceiling and room
     assert np.abs(vel).max() <= MOVE_PEAK_MAX * (1 + 0.02)  # the rig's speed ceiling (the filter's W)
-    assert np.abs(acc).max() <= accel_bound.A_LIM * (1 + 0.02)  # the certified cap (the filter's room)
+    assert np.abs(acc).max() <= accel.A_LIM * (1 + 0.02)  # the certified cap (the filter's room)
     expect = to_crank("crank", np.full(6, 30.0)) - eng.zero  # (deg: the crank angles of θ = 30, the zero taken out, as the engine sends them)
     assert np.allclose(sent[-1], expect, atol=0.5), (sent[-1], expect)
 

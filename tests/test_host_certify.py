@@ -1,4 +1,4 @@
-"""A way out certified in the worker process (host/certify.py, host/worker.py, the live server's
+"""A way out certified in the worker process (host/safety/certify.py, host/worker.py, the live server's
 Live(background=True)): the host goes on ticking while it is walked, commands needing the motion
 space wait for it in order, Stop acts at once and cancels it, and a machine that changed meanwhile
 refuses it. The worker is the process's, shared by these sessions; its gate holds each walk."""
@@ -15,7 +15,7 @@ from tests.built import SAG_TOL, held
 
 
 def _streamed(s: Live, pose, timeout: float = 60.0) -> None:
-    """Until the wall's child (host/wallgate.py) has answered the stream and the session handed `pose` on:
+    """Until the wall's child (host/safety/wallgate.py) has answered the stream and the session handed `pose` on:
     the live loop polls it every chunk in wall time; driven by hand, simulated time does not wait. Waits
     for the pose itself, not for a change: the answer may already be in by the time the caller looks."""
     t0 = time.time()
@@ -59,7 +59,7 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(fal
     stages = set()
     while s.certifier.busy:  # the walk's seconds, its progress in the frames
         stages.add((drive(s, 0.05)["host"]["certifying"] or {}).get("stage"))
-    # its stages (host/safety.py, host/escape.py): which a frame catches is the walk's timing (the straight line, tried first, is refused
+    # its stages (host/safety/guard.py, host/safety/escape.py): which a frame catches is the walk's timing (the straight line, tried first, is refused
     # within a sample or two from this collapse on the built geometry); the frames carry the way out's progress
     shown = stages - {None}
     assert shown and shown <= {"the straight line", "down what it rests on", "toward the space"} | {
@@ -185,7 +185,7 @@ def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_sta
 
 @pytest.mark.parametrize("park", ["pause", "watch"])
 def test_time_parked_is_not_counted_against_the_limit(fallen, monkeypatch, park):
-    import host.certify as certify
+    import host.safety.certify as certify
     s, gate = fallen(out := [])  # the worker's gate shut: the walk waits
     monkeypatch.setattr(certify, "WAY_OUT_S", 2.0)
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)

@@ -38,7 +38,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import setpoint_kernel as kern
-from .crankcap import CrankCap
+from .safety.accel import CrankCap
 from .streamparts import Budget, GravityLimit, Local
 
 from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
@@ -59,7 +59,7 @@ class StreamFilter:
     def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None, crank: CrankCap | None = None):
         """holds(pose) -> bool: gravity leaves the drives room there (StreamBudget.holds on a model of its
         own): after a refusal a new target is taken only where it holds (None: every one). crank: each step read as
-        the runtime guard reads the commanded crank, and scaled back within the cap (host/crankcap.py; None: J = I, the kernel's is exact)."""
+        the runtime guard reads the commanded crank, and scaled back within the cap (host/safety/accel.py; None: J = I, the kernel's is exact)."""
         self.budget, self.omega, self.holds, self.crank = budget, omega, holds, crank
         self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
         self.target = self.x.copy()

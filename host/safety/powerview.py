@@ -1,4 +1,4 @@
-"""The one builder of host/powerrules.py's View: what the machine and the host say at one instant.
+"""The one builder of host/safety/powerrules.py's View: what the machine and the host say at one instant.
 
 Read by the real Session, the sim's commands, the frames (power_can) and the crank-level rig. `lock` is the tick's (the real
 runner's: Host.reads reads the tick's state, as host/realsession.py has always taken it); the sim's session thread needs none.
@@ -13,7 +13,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from .powerrules import View
-from .wiremsg import QOK_ALL
+from ..wiremsg import QOK_ALL
 
 class RealMachineLike(Protocol):  # (qok and lost are real-link facts the simulated machine lacks: read with getattr)
     def status(self) -> Any: ...

@@ -1,23 +1,23 @@
-"""P1.14b2: every rig's move, script and stream is certified against host/accel_bound.py (the one rule, `within`). The crank-level admission
+"""P1.14b2: every rig's move, script and stream is certified against host/safety/accel.py (the one rule, `within`). The crank-level admission
 refuses what is over the cap and says where (the sample, the leg), and admits what is under it."""
 
 import numpy as np
 import pytest
 
-from host import accel_bound
+from host.safety import accel
 from host.refused import Refused
 from host.admit import parse_start, size_run
 
 
 def test_the_formulas_are_the_profiles_peaks():
-    assert accel_bound.MIN_JERK_PEAK == pytest.approx(5.7735, abs=1e-4)
+    assert accel.MIN_JERK_PEAK == pytest.approx(5.7735, abs=1e-4)
     t = np.linspace(0, 1, 200001)
     u2 = np.abs(60 * t * (1 - t) * (1 - 2 * t))  # host/plan.py's u'' over τ
-    assert accel_bound.MIN_JERK_PEAK == pytest.approx(u2.max(), rel=1e-5)
-    assert accel_bound.move_peak_accel(10.0, 1.0) == pytest.approx(accel_bound.MIN_JERK_PEAK * 10.0)
+    assert accel.MIN_JERK_PEAK == pytest.approx(u2.max(), rel=1e-5)
+    assert accel.move_peak_accel(10.0, 1.0) == pytest.approx(accel.MIN_JERK_PEAK * 10.0)
     # a cosine arrive of 90 deg at 600 deg/s: its duration is far·π/(2·peak) (crankmap.size_run), its peak acceleration 2·peak²/far
     dur = 90 * np.pi / (2 * 600)
-    assert accel_bound.cosine_peak_accel(90, dur, 0.5) == pytest.approx(2 * 600**2 / 90, rel=1e-9)
+    assert accel.cosine_peak_accel(90, dur, 0.5) == pytest.approx(2 * 600**2 / 90, rel=1e-9)
 
 
 def test_a_short_arrive_at_a_high_speed_is_refused_and_a_slow_one_admitted():

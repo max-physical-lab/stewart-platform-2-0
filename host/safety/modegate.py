@@ -1,9 +1,9 @@
-"""host/modegate.py: the readiness document (08 §4.3) and its one table of codes.
+"""host/safety/modegate.py: the readiness document (08 §4.3) and its one table of codes.
 
 `report(live)` is hello.readiness and the `{type: readiness}` message. `snapshot(live)` reads what the rules need off the live
 session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
 pure, one list per mode. The simulation runs every mode (no rules); the real machine and its emulator run the rules: idle, move
-and script (the S0 modes) at once, the rest through the ladder (host/ladder.py: a stage opens after the one before has passed on
+and script (the S0 modes) at once, the rest through the ladder (host/safety/ladder.py: a stage opens after the one before has passed on
 this machine, under this calibration's signature, and within `--stage-max`). Every `missing[].code` is a key of CODES.
 """
 
@@ -13,10 +13,10 @@ import contextlib
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import paths
-from .calstore import CalStore
+from .. import paths
+from ..calstore import CalStore
 from .ladder import FIRST_SCALE, Ladder, signature, stage_of
-from .modereg import MODES
+from ..modereg import MODES
 
 # 08 §4.3: code -> what it means (the `why` a missing entry carries unless it says more). No `ext` (00-R27).
 CODES = {
@@ -57,7 +57,7 @@ class Snapshot:
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built
-    sig: str = "none"  # the calibration signature the ladder's evidence must match (host/ladder.py signature)
+    sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
 
 
@@ -157,7 +157,7 @@ def snapshot(live) -> Snapshot:
 
 def _cap(twin) -> tuple[float | None, str | None]:
     """The Balance tilt cap the readiness gate reads (host/modectx.py tilt_cap: the reason when it cannot be read; None: no twin yet)."""
-    from .modectx import tilt_cap
+    from ..modectx import tilt_cap
     from balance.control import ControlSpec  # the spec's tilt limit is the cap's other half
 
     if twin is None:
@@ -167,7 +167,7 @@ def _cap(twin) -> tuple[float | None, str | None]:
 
 
 def _busy(s) -> bool:
-    from .scriptrun import ScriptRun
+    from ..scriptrun import ScriptRun
 
     return isinstance(s.host.mode, ScriptRun)
 

@@ -1,4 +1,4 @@
-"""The machine's motion space for the host (host/safety.py), the plant and
+"""The machine's motion space for the host (host/safety/guard.py), the plant and
 the tests: space/ in this process (exact-mesh collision on coal, the IK
 and joint tables, the operational error ball), a platform per Space.
 
@@ -157,7 +157,7 @@ class Space:
         how deep: space/depth.py — a lower bound, monotone only while shallow:
         a thin part's peaks at half its thickness and then falls, faces crossing
         with no vertex inside read 0; never ratchet it without a bound, as
-        host/wayout.py's SEPARATE), 'joints':
+        host/safety/wayout.py's SEPARATE), 'joints':
         [{leg, joint, past deg}] past their swept range}; or {'reach': legs}
         when it does not close (the platform stays). The platform moves there."""
         pose, P = _pose(pose), self._platform()

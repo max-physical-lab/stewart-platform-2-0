@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host import accel_bound
+from host.safety import accel
 
 from host.refused import Refused
 from host.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/rigdata.py)
@@ -70,9 +70,9 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
             raise Refused(f"traj starts {np.abs(traj[0] - th_now).max():.2f} deg from where the legs are: arrive at its start first")
         if v > min(peak, RUN_PEAK) * 1.0001:
             raise Refused(f"traj peak speed {v:.1f} deg/s > {min(peak, RUN_PEAK):g}")
-        a, k, leg = accel_bound.sampled_peak_accel(traj, dt)
-        if not accel_bound.within(a):
-            raise Refused(f"traj: acceleration {a:.0f} deg/s² at sample {k} leg {leg} > the cap {accel_bound.A_LIM:g}")
+        a, k, leg = accel.peak_accel(traj, dt, rest=False)
+        if not accel.within(a):
+            raise Refused(f"traj: acceleration {a:.0f} deg/s² at sample {k} leg {leg} > the cap {accel.A_LIM:g}")
         to = traj[-1]
     label = args.get("cmd_sha1")
     if label is not None and not (isinstance(label, str) and re.fullmatch("[0-9a-f]{40}", label)):
@@ -96,7 +96,7 @@ def size_run(st: Start, th_now: np.ndarray) -> float:
     if far < 0.05:
         raise Refused("already there: no move")
     dur = far * np.pi / st.peak / (2 if st.mode == "arrive" else 1)
-    a = accel_bound.cosine_peak_accel(far, dur, 0.5 if st.mode == "arrive" else 1.0)
-    if not accel_bound.within(a):
-        raise Refused(f"{st.mode}: peak acceleration {a:.0f} deg/s² > the cap {accel_bound.A_LIM:g}: slower")
+    a = accel.cosine_peak_accel(far, dur, 0.5 if st.mode == "arrive" else 1.0)
+    if not accel.within(a):
+        raise Refused(f"{st.mode}: peak acceleration {a:.0f} deg/s² > the cap {accel.A_LIM:g}: slower")
     return dur

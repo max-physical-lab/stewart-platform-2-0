@@ -43,7 +43,7 @@ class Client:
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
-        self.ready_doc: dict | None = None  # the latest `readiness` message (host/modegate.py)
+        self.ready_doc: dict | None = None  # the latest `readiness` message (host/safety/modegate.py)
         self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calreads.py answer)
         self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)

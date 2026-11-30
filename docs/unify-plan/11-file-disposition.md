@@ -44,7 +44,7 @@
 | 規則 | 內容 | 驗證方式 |
 |---|---|---|
 | 簽章 closure（實數 159，非文件所寫 155） | 以下檔案**不可編輯**：`host/{__init__,clocksync,delivery,dynamics,firmware,fwbase,fwboot,fwkernel,fwplay,fwpower,fwreads,fwsend,fwslots,host,hostfk,level,machine,modes,plan,rate,runner,usb,usbring}.py`、`balance/{camera,kin,sensor,plant,control,estimator,ball,joints}.py`、`space/limits.py`、`rl/fit.py`、`twin/build.py`、`source/closure.py`、`source/provenance.py` | 每個 commit 跑 `uv run python tools/closure-guard.py`，必須 `0 in it`（`tools/closure-guard.py:19`；`tests/test_closure_guard.py:124-126` 只斷言 `len > 100`，故改成比對 `--count`，見 §5 E14） |
-| 300 行 | `.py .js .mjs .c .h` 每檔 ≤ 300（`tests/test_repo_rules.py:18,23,41-51`，`OVER={}` 且精確）。已貼線：`host/live.py`(300)、`host/certify.py`(300)、`web/control/main.js`(300)、`space/limits.py`(300)、`tools/stages.py`(299)、`tests/test_lane_place.py`(299)。**這些檔案不可增行** | `tests/test_repo_rules.py` |
+| 300 行 | `.py .js .mjs .c .h` 每檔 ≤ 300（`tests/test_repo_rules.py:18,23,41-51`，`OVER={}` 且精確）。已貼線：`host/live.py`(300)、`host/safety/certify.py`(300)、`web/control/main.js`(300)、`space/limits.py`(300)、`tools/stages.py`(299)、`tests/test_lane_place.py`(299)。**這些檔案不可增行** | `tests/test_repo_rules.py` |
 | hwc/1 凍結 | 只加不改；新 wire 欄位走 consumer 自有的 `**extra`（hello／frame 頂層鍵）。若真要動 hw-console：先在 hw-console commit＋push，再 `uv lock --upgrade-package hwc` | P4.3a 是唯一的 hw-console 改動（行為，不是 schema） |
 | 每個 commit 立刻 push | 新 worktree 從 origin/main 切 | — |
 | 重運算只在 felix | `sh tools/run.sh …`；oscar 只跑幾秒內的輕檢查 | `tools/run.sh:125` |
@@ -75,13 +75,13 @@
 | `host/realframe.py` | 真機 hello/frame：`MODES`（`:25`）、`mode_of`（`:28-29`）、tilt cap 無 guard（`:36-39`）、`driver`（`:73`）、不含 est/cam/catch/ret | **change** | P1.4（hello 用 `modereg`＋readiness）、P1.5（`machineInfo`/`verbs`/`power_can`/`lease`）、P2.4c（`shadow`）、P5.4（`readiness`/`trial`/`mode_keys`） | 與 sim 同一套 hello/frame 詞彙；修 `tests/test_real_live.py:45` 已過期的 modes 斷言 |
 | `host/realcmd.py` | 真機命令閘：`ACTIONS`（`:18`，與 `wiremsg.py:22` 完全相同）、`claim`/`leads`（`:29-38`）、`mode` 只收 idle（`:72-76`）、`:85-86` 拒絕其餘、`record` verb（`:89-97`）、`meta.hz`（`:94`） | **change** | P1.2（刪 `ACTIONS`；用 `verbs`）、P1.3（`leasing`）、P1.7/P3.5（加 `legs`/`cal` 分支）、P5.5（`mode`→`realmodes.start`；刪 `record` kind，改為 `script.record` 欄位） | 動作名單只能一份；GUI 目前永遠送不出 `claim`，真機無法操作（T1 Critical） |
 | `host/policy.py` | `POLICY`/`REAL_POLICY`/`TAKEN`/`KINDS`；`REAL_POLICY.free` 只有 `power stop`（`:35`） | **change** | P1.2（改為 `verbs.policy_for(kind)` 導出） | 兩張政策表（D3）合為一張 verb 表；`stopScript` 在真機改為 free |
-| `host/verbs.py`／`host/powerrules.py`／`host/powerview.py`／`host/leasing.py` | 不存在 | **add** | P1.1（powerrules＋powerview）、P1.2（verbs）、P1.3（leasing） | 單一 verb 表、單一電源規則、單一 lease 規則（sim 與 real 共用） |
+| `host/verbs.py`／`host/safety/powerrules.py`／`host/safety/powerview.py`／`host/leasing.py` | 不存在 | **add** | P1.1（powerrules＋powerview）、P1.2（verbs）、P1.3（leasing） | 單一 verb 表、單一電源規則、單一 lease 規則（sim 與 real 共用） |
 | `host/commands.py` | sim 命令分派；power 分支只擋 `h.lost` 後直送（`:69-72`）；`AIM_RANGE`/`aim()`（`:81-97`） | **change** | P1.1（power 走 `powerrules`）、P1.4（move/script modeless、`dry`）、P5.5（aim 範圍移到 `aims.py`） | sim 也要有 release guard；aim 範圍三處定義合一 |
 | `host/report.py` | sim hello/frame（`:197-246`） | **change** | P1.3/P1.5（`driver`/`lease`/`power_can`/`machineInfo`）、P2.4c（`shadow: null`）、P5.4（mode keys 搬 `modeframe`） | 詞彙對齊 |
 | `host/live.py` | sim Live（**300 行，不可增**）；`KF = KFSpec()`（`:54`） | **change**（淨行數 ≤ 0） | P1.3（`self.lease`）、P5.1（`KF` 改從 `modectx` 匯入、`_enter` 改呼叫新 builder） | `KFSpec()` 在 `host/live.py:54` 與 `host/realsession.py:210` 重複定義 |
 | `host/livestate.py` | `pick_camera`（`:40-48`）；`--camera` 為最後一個 argv 時 `IndexError`（`:45-46`） | **change** | P3.3 | 改為 `SystemExit` 並加入 `camd[:sock]` 規格 |
 | `host/modereg.py` | 8 個 mode 的註冊（21 行） | **change** | P1.4（`ModeSpec` 加 `group/summary/needs`）、P5.4（`stage/camera/needs/balls`） | 三套 mode 詞彙（`modereg.MODES`、`realframe.MODES`、`Session.MODES`）合一 |
-| `host/modegate.py`／`host/ladder.py`／`host/trialmeter.py`／`host/modeframe.py`／`host/modectx.py`／`host/aims.py`／`host/realmodes.py` | 不存在 | **add** | P1.4（readiness 骨架）→ P5.1（modectx）、P5.4（readiness 全、ladder、trialmeter、modeframe）、P5.5（realmodes、aims） | 真機啟動 Balance/Catch/Return/Rally 的階梯、同一份 readiness 供 GUI 與 CLI |
+| `host/safety/modegate.py`／`host/safety/ladder.py`／`host/safety/trialmeter.py`／`host/modeframe.py`／`host/modectx.py`／`host/aims.py`／`host/realmodes.py` | 不存在 | **add** | P1.4（readiness 骨架）→ P5.1（modectx）、P5.4（readiness 全、ladder、trialmeter、modeframe）、P5.5（realmodes、aims） | 真機啟動 Balance/Catch/Return/Rally 的階梯、同一份 readiness 供 GUI 與 CLI |
 | `host/automodes.py` | sim mode builder，直接讀 `live.*`（51 行） | **change** | P5.1 | 改為 `build(ctx, mode, plan)`，讀 `ModeContext`；sim 與 real 共用 |
 | `host/returner.py` | Return（296 行）；glide lambda（`:66`）、`AIM`（`:58`） | **change** | P5.1、P5.5 | glide lambda 與 `rallylive.py:81` 逐字重複→`ModeContext.glide()`；`AIM` 移 `aims.py`；已貼線，只准淨減 |
 | `host/rallylive.py` | Rally（183 行）；`AIM/RANGE`（`:33-34`）、`wall`（`:46-50`）、`of`（`:75-84`）、`configure`（`:53-72`） | **change** | P5.1、P5.5、P5.7 | 同上；真機 `set_wall=None`（牆是實體） |
@@ -99,7 +99,7 @@
 | `host/linksup.py` | 連線監督；CONFIG 閘（`:108-113`） | **change（條件式）** | P1.1 Q2 | 僅當 `test_config_not_sent_to_booting_g474_with_drive_on` 失敗才改 |
 | `host/linkio.py` | `SerialTransport(exclusive=True)`（`:72`）；busy 錯誤訊息（`:74-76`） | **change** | P1.9 | 錯誤訊息附上 `serial.owner` 描述 |
 | `host/linklog.py` | 原始 link log（`RawLog`、`read_raw`） | **keep** | — | 作為 P2.7 離線 replay 的輸入；tap 與它並行，不取代 |
-| `host/certify.py` | 認證 worker；`save_run`（`:123-125`）；**300 行** | **change（淨行數 ≤ 0）** | P2.2 | `save_run` 簽名改為不帶 `sent`；已貼線 |
+| `host/safety/certify.py` | 認證 worker；`save_run`（`:123-125`）；**300 行** | **change（淨行數 ≤ 0）** | P2.2 | `save_run` 簽名改為不帶 `sent`；已貼線 |
 | `host/realmove.py`／`host/realscripts.py` | 真機 Move／Script；`FIRST_SCALE`/`RUNG`（`realscripts.py:36-37,55-57`）；`:133-138` | **change** | P1.1（`epoch`）、P5.4（`FIRST/RUNG/max_scale` 搬 `ladder.py`，realscripts 改 import） | 單一階梯定義 |
 | `host/world.py`／`host/disturb.py` | sim 動作名單（`world.py:17`、`disturb.py:46`）；`disturb.py` 295 行 | **change** | P1.2 | 動作 tuple 改由 `verbs` 匯入；`disturb.py` 只准淨減 |
 | `host/trial.py`／`host/launch.py` | `MODES` 子集（`trial.py:29`、`launch.py:40`） | **change** | P1.4 | 改名 `TRIAL_MODES`/`LAUNCH_MODES`，並加斷言為 `modereg` 子集 |
@@ -396,7 +396,7 @@
 | # | 重複項目 | 現況（證據） | 統一後只剩 | 步驟 |
 |---|---|---|---|---|
 | D1 | 校準寫入者 | `host/calib.py:162-176 save()`（7 鍵）與 `ident/calfile.py:118 CalFile.save()`（全部區段）寫同一預設路徑 | `host/calstore.py` `CalStore.update`；`calib.save` 為 3 行 shim；`CalFile.save` 刪除 | P0.1、P0.2 |
-| D2 | 電源轉換表 | `host/fwpower.py`（closure）、`host/realmachine.py:143-159`、`host/legs/engine.py:81`、`web/zmove/main.js:11`、`web/control/status.js:153-160` | `host/powerrules.py`（Python 單一）；JS 只看 `frame.power_can`。fwpower 保持原狀，以測試釘住 | P1.1、P1.6 |
+| D2 | 電源轉換表 | `host/fwpower.py`（closure）、`host/realmachine.py:143-159`、`host/legs/engine.py:81`、`web/zmove/main.js:11`、`web/control/status.js:153-160` | `host/safety/powerrules.py`（Python 單一）；JS 只看 `frame.power_can`。fwpower 保持原狀，以測試釘住 | P1.1、P1.6 |
 | D3 | 政策表 | `hwc/serve/policy.py:36-44` 與 `host/policy.py` | `host/verbs.py` 導出 | P1.2 |
 | D4 | operator 層 | `web/control/{link,bar,playout}.js` 與 `hwc/web/operator/*` | **延後**（兩邊 pin 要一起動） | — |
 | D5 | 租約續租 | `web/zmove/main.js:13`（1 s）、`host/client.py:28`（`RENEW=1.0`）、`host/realcmd.py:29-30` | `hello.leaseRenewS`（= `LEASE/5`），由 `host/leasing.py` 提供 | P1.3 |

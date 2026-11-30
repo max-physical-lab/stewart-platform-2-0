@@ -96,10 +96,10 @@ def stream_filter(rig: dict, rate: float, start=None):
     """The platform's one stream filter (host/setpoint.py): StreamBudget at the setpoint's own pose (a dynamics model each REFRESH, as the
     simulation's), and the refused stream's own model for `holds`, built when first asked. The simulation's Motion and the real machine's
     Stream both take it from here (X76: the real machine had a 6-D table instead, every cell of which held an unreachable corner). Its
-    steps are held to the crank's cap as the runtime guard reads it, on the platform's IK (host/crankcap.py)."""
+    steps are held to the crank's cap as the runtime guard reads it, on the platform's IK (host/safety/accel.py)."""
     from kin.crank import CrankIK
 
-    from .crankcap import CrankCap
+    from .safety.accel import CrankCap
     from .setpoint import StreamFilter
 
     budget, check = StreamBudget(model_for(rig), rate), []

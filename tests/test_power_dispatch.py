@@ -1,5 +1,5 @@
 """The power verb's backends on the real machine: the platform (host/realsession.py Session.drive_power) and the crank-level rig (host/rigverbs.py
-power) both take the one rule set (host/powerrules.py) before any action, so a refusal never reaches the machine, and an accepted action
+power) both take the one rule set (host/safety/powerrules.py) before any action, so a refusal never reaches the machine, and an accepted action
 reaches its backend. Stubs only: no link, no emulator."""
 
 from __future__ import annotations

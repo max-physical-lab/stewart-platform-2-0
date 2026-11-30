@@ -204,7 +204,7 @@ function build(app, link, first) {
   bus.add('modes', { hello: [P, (m) => { modes = modeNames(m); ready = m.readiness; }] }); // hello.modes: the host's registry (host/modereg.py MODES)
   bus.add('verbs', { hello: [P, (m) => setVerbs(m.verbs)] }); // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
   bus.add('lease', { hello: [P, (m) => { lease.hello(m); pill.hello(m); }], frame: [F.lease, (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); }] });
-  bus.add('power', { hello: [P, (m) => power.hello(m)], frame: [F.power, (f) => power.frame(f.host.power, f.power_can)] }); // host/powerrules.py
+  bus.add('power', { hello: [P, (m) => power.hello(m)], frame: [F.power, (f) => power.frame(f.host.power, f.power_can)] }); // host/safety/powerrules.py
   bus.add('pitcher', { hello: [P, (m) => catcher.card.win.show(!!has(m, 'sim', 'drop'))] }); // the Pitcher only where the hub has a simulated world
   bus.add('tabs', { hello: [P, (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow })] }); // Components
   bus.add('forget', { hello: [P, () => { built.forget(); refusals.forget(); modeAsked.clear(); now.alert(''); }] }); // a stopped session's alarm ends with the new one
@@ -222,7 +222,7 @@ function build(app, link, first) {
     mode = null; // the host may hold another mode than this page last chose: set it again
     setMode(want, false);
   }] });
-  bus.add('mode', { frame: [F.mode, (f) => { // a mode whose way in is being certified (host/certify.py) is the one asked, not refused yet
+  bus.add('mode', { frame: [F.mode, (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
     const m = modeAsked.see(f.host.certifying?.mode ?? f.host.mode), on = isOn(f);
     if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
     if (modes.includes(m) && m !== mode) { sw.show(m); setMode(m, false); }

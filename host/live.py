@@ -10,7 +10,7 @@ of skipping steps. Commands from the pages are applied between chunks, on the se
 thread (a bad one is answered with an error and changes nothing else; a
 way out of a rest outside the motion space takes seconds to certify: with
 `background` (the server) off this thread, the host ticking meanwhile, else
-inline, the simulated clock and the frames waiting: host/certify.py);
+inline, the simulated clock and the frames waiting: host/safety/certify.py);
 frames (~60 Hz) go out through `emit`. The machine powers up cold: off,
 lying on its stops, configured (host/emu/cmachine.py); a failing step or frame rebuilds it
 as it was (on at pose 0, or cold), an error; failing again within RETRY s of
@@ -41,13 +41,14 @@ from .emu.cmachine import wired
 from .machine import machine_clocks
 from .motion import Motion
 from .plan import plan_path
-from . import automodes, certify, clock, commands, modectx, progress, report, streamverb
+from . import automodes, clock, commands, modectx, progress, report, streamverb
+from .safety import certify
 from .policy import POLICY, admit
 from .verbs import refusal
 from .livestate import Built, camera_sensor
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
-from .safety import Safety
+from .safety.guard import Safety
 
 from .linkio import MAX_K  # the fastest timescale (one number for the SIM and the emulator)
 from .modereg import MODES  # the one registry of modes (host/modereg.py), published by hello
@@ -64,7 +65,7 @@ class Live(Built):
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,
                  background: bool = False, fit: dict | None = None):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
-        `background`: ways out certified off the session thread (host/certify.py)."""
+        `background`: ways out certified off the session thread (host/safety/certify.py)."""
         self.rig, self._out, self.ball, self.fit = rig, emit, ball, fit  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
         self.inbox = Inbox(POLICY)  # the pages' commands: Stop and Release ahead, a page's stream target coalesced
         self.k = 1.0
@@ -80,7 +81,7 @@ class Live(Built):
         self.throws = 0  # throws and drops let go so far: the next one's id
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.certifier = certify.Certifier(background, self.gate)
-        self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
+        self.later: deque = deque()  # commands waiting for a way out being certified (host/safety/certify.py)
         self._stop = threading.Event()
         self.thread = clock.thread(self)  # holds it weakly: a Thread with `self` in its args is a cycle only gc breaks
         self._build(ball, powered)  # here, not on the thread: hello() needs it
@@ -101,7 +102,7 @@ class Live(Built):
         self.certifier.close()
         getattr(self.sensor, "stop", lambda: None)()  # a real camera's thread (vision/sensor.py); the simulated one has none
         if self.safety is not None:
-            self.safety.wall.close()  # the wall's child process (host/wallgate.py)
+            self.safety.wall.close()  # the wall's child process (host/safety/wallgate.py)
 
     def command(self, msg, page=None) -> bool:
         """A command from `page` (its answers go to it alone): Pause and Resume act at once, and while paused
@@ -190,7 +191,7 @@ class Live(Built):
         self.__dict__.update(new)
         self.motion.plan = None
         self.motion.filter.reset(np.zeros(6))
-        self.certifier.prepare(self.plant.signature)  # its worker builds meanwhile (host/certify.py)
+        self.certifier.prepare(self.plant.signature)  # its worker builds meanwhile (host/safety/certify.py)
         return old if old is not None and old is not self.safety else None
 
     def _set_mode(self, mode: str, page=None) -> None:
@@ -257,10 +258,10 @@ class Live(Built):
         return isinstance(m, Hold) or m is self.motion and self.motion.plan is None and not self.motion.filter.moving()
 
     def _certified(self, page, re: str, about: dict, target, then, enter: bool = False) -> None:
-        """The straight move from the host's setpoint to `target` certified (host/safety.py),
+        """The straight move from the host's setpoint to `target` certified (host/safety/guard.py),
         then `then(waypoints)` (`enter`: from outside, only into the space). With a background
         certifier a way out (the host resting outside the space) is walked in the worker process,
-        `then` once it is in (host/certify.py); never on this thread (seconds with no frames, Stop
+        `then` once it is in (host/safety/certify.py); never on this thread (seconds with no frames, Stop
         behind it): from a setpoint still moving outside (a way out under way) it is refused until in."""
         start = self.host.setpoint.copy()
         if self.certifier.background and self.safety.outside(start):
@@ -276,8 +277,8 @@ class Live(Built):
 
     def _commands(self) -> None:
         """Every queued command, in order; those needing the motion space wait for a way out
-        being certified (host/certify.py). Their own time is not simulated (host/clock.py).
-        Then what the gate certified meanwhile (host/wallgate.py)."""
+        being certified (host/safety/certify.py). Their own time is not simulated (host/clock.py).
+        Then what the gate certified meanwhile (host/safety/wallgate.py)."""
         certify.commands(self)
         commands.walked(self)
 

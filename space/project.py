@@ -1,4 +1,4 @@
-"""The one wall (host/safety.py): every input is projected onto the motion
+"""The one wall (host/safety/guard.py): every input is projected onto the motion
 space the fast mesh test certifies (space/probe.py fast: a pose it passes,
 the mesh test passes), walked from where the platform is, never jumping a
 wall.

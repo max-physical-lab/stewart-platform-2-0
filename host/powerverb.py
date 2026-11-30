@@ -1,5 +1,5 @@
 """The power verb's one handler (P1.14b2; docs/unify-plan/12 §3.2): enable, release, stop, clear, reboot, and recover (the crank-level rig's
-ladder). The backend is the machine and rig (host/backends.py where): the sim (its machine, the one rule set of host/powerrules.py on the
+ladder). The backend is the machine and rig (host/backends.py where): the sim (its machine, the one rule set of host/safety/powerrules.py on the
 sim's view), the crank-level rig (host/rigverbs.py power, under the engine's lock), and the real platform (host/realsession.py Session.power,
 which runs the same rules before the machine). Every verb but Enable ends what drove the machine, whether or not the G474 took it (the host
 holds where it is): the platform's hold after the action, never a mode still running toward a target.
@@ -7,7 +7,8 @@ holds where it is): the platform's hold after the action, never a mode still run
 
 from __future__ import annotations
 
-from . import powerrules, powerview, rigverbs, wire
+from . import rigverbs, wire
+from .safety import powerrules, powerview
 from .backends import SIM, where
 
 
@@ -21,7 +22,7 @@ def power(live, msg: dict) -> None:
             live.crank.note = rigverbs.run(live.crank, "recover", msg)
         return
     force, leg = msg.get("force") is True, msg.get("leg")
-    if machine == SIM:  # the one rule set (host/powerrules.py): the sim refuses what the real machine's host refuses
+    if machine == SIM:  # the one rule set (host/safety/powerrules.py): the sim refuses what the real machine's host refuses
         m = live.runner.machine
         act = str(action)
         powerrules.check(act, powerview.view(live.host, m, failed=getattr(live.runner, "failed", None)),

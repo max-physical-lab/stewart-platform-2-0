@@ -4,10 +4,10 @@ one rig that does, and plan.py keeps the platform's budget and delivery terms.
 
 A rig is a PlanRig (place, crank_q, model, budget): plan_move times the straight line from start to end in its pose space so that every
 leg's crank rate stays within the budget's speed W and its acceleration within the room (the torque and power shares of the drive; on the
-crank rig, the CrankBudget ceilings) and within the crank's own acceleration cap (`a_crank`: the transmission's X68 cap, host/accel_bound.py;
+crank rig, the CrankBudget ceilings) and within the crank's own acceleration cap (`a_crank`: the transmission's X68 cap, host/safety/accel.py;
 a plan past it would only be refused by the certification or stopped by the runtime guard, so the planner times the move to it: binding
 `accel`). The cap holds the continuous peak of each leg's q̈ (the τ samples' largest, refined between its neighbours: _peak_qdd1), so the
-tick's second difference, a triangle-weighted mean of q̈ over two ticks, never reads past it (host/accel_check.py). The move's duration is the shortest T that holds, scaled by the speed share: T = Tmin / speed.
+tick's second difference, a triangle-weighted mean of q̈ over two ticks, never reads past it (host/safety/accel.py). The move's duration is the shortest T that holds, scaled by the speed share: T = Tmin / speed.
 """
 
 from __future__ import annotations

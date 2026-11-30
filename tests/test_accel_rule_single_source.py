@@ -1,4 +1,4 @@
-"""The acceleration cap is ONE rule: host/accel_bound.py defines it and nothing else under host/ does (unify-plan P1.14a: legsd keeps no
+"""The acceleration cap is ONE rule: host/safety/accel.py defines it and nothing else under host/ does (unify-plan P1.14a: legsd keeps no
 copy, the user's one-owner diagram). A grep, so a second copy fails here, not on the machine."""
 
 import pathlib
@@ -13,14 +13,14 @@ def _sources():
     return sorted((ROOT / "host").rglob("*.py"))
 
 
-def test_the_cap_names_are_assigned_only_in_accel_bound():
-    own = ROOT / "host" / "accel_bound.py"
+def test_the_cap_names_are_assigned_only_in_safety_accel():
+    own = ROOT / "host" / "safety" / "accel.py"
     hits = [f"{f.relative_to(ROOT)}: {m.group(0).strip()}" for f in _sources() if f != own for m in DEFINED.finditer(f.read_text())]
     assert hits == []
 
 
 def test_no_module_writes_the_5000_literal_next_to_an_acceleration():
-    own = ROOT / "host" / "accel_bound.py"
+    own = ROOT / "host" / "safety" / "accel.py"
     hits = []
     for f in _sources():
         if f == own:

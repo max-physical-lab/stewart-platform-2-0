@@ -1,5 +1,5 @@
 """A trial (08 §P5.4): one bounded run of a mode on a real or emulated machine, sampled while it runs and judged by its stage's
-checks (host/ladder.py STAGES). The meter reads only what the caller hands it: a watchdog samples it at 20 Hz under the runner's
+checks (host/safety/ladder.py STAGES). The meter reads only what the caller hands it: a watchdog samples it at 20 Hz under the runner's
 lock, and nothing here plans. Pure: no I/O, no clock of its own.
 
 Samples are kept as summaries, not as a series: a trial is at most TRIAL_MAX_S long and the checks need a few numbers.
@@ -116,7 +116,7 @@ def verdict(stage: str, summary: dict[str, Any]) -> tuple[bool, list[Check]]:
 
 def judge(trial: Trial, summary: dict[str, Any], *, machine: str, sig: str, run: str | None = None, rig_sha: str | None = None,
           git: str | None = None, at: datetime | None = None) -> Evidence:
-    """The evidence of a finished trial: what the ladder keeps (host/ladder.py Ladder.add), passed or not."""
+    """The evidence of a finished trial: what the ladder keeps (host/safety/ladder.py Ladder.add), passed or not."""
     ok, checks = verdict(trial.stage, summary)
     when = (at or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     return Evidence(stage=trial.stage, mode=trial.mode, machine=machine, scale=trial.scale, secs=trial.secs,

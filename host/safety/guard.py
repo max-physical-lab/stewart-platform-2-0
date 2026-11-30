@@ -12,7 +12,7 @@ geometry is certified before execution and timing only chooses when:
   it passes the mesh test passes; the kinematic tables alone admitted the
   rod 2.7 mm into its motor block, docs/architecture.md); the host streams
   to where the walk stopped, and reports why (`limit`). The walks run off
-  the session's thread in the server (host/wallgate.py: 1–20 ms a target), so a
+  the session's thread in the server (host/safety/wallgate.py: 1–20 ms a target), so a
   certified pose comes back a few ms after its target (poll), and every one
   is handed to the host in order, one a poll: the chain the walks certified
   is the host's, each walked from the last. A stream is anchored where the
@@ -30,18 +30,18 @@ geometry is certified before execution and timing only chooses when:
   the stream's chain and limit as they were.
 - a way out: a platform resting outside the space (a cold machine on its R1
   stops, a released one collapsed onto its parts) can only move by leaving
-  what it rests on (host/wayout.py): the line to the target (in the space) is
+  what it rests on (host/safety/wayout.py): the line to the target (in the space) is
   sampled from the setpoint on the nominal geometry until a sample is in the
   space with the error ball too; where that line presses it harder, down what
-  it rests on first (host/escape.py); toward the space's home (`refuge`) if
+  it rests on first (host/safety/escape.py); toward the space's home (`refuge`) if
   neither leaves it toward the target (from the cold stops, a yawed target
   drives three legs back onto R1). Up to there only the nominal geometry must
   improve: inside the error band, a deeper error-ball violation is not
   ratcheted. From there on it is routed to the target as any move, on the
-  meshes (host/escape.py route), its waypoints driven at rest at each
+  meshes (host/safety/escape.py route), its waypoints driven at rest at each
   (host/plan.py plan_path). A way out costs seconds (10–16 s on felix from its
   deploy's collapse), so the live session walks it off its thread while the
-  host holds (host/certify.py; `outside` tells it is one; `cancelled` stops it
+  host holds (host/safety/certify.py; `outside` tells it is one; `cancelled` stops it
   between samples, `progress` hears each stage).
   Outside is outside the fast wall: a rest Enable holds where the platform
   fell (host/host.py) is outside it or not, whatever the mesh test says.
@@ -78,7 +78,7 @@ _WARM: set = set()  # what this process has compiled of the space's queries (Saf
 
 
 def wire_of(msg: tuple) -> dict:
-    """One of the wall's replies (host/wallgate.py: ("ranges", page, reply) | ("error", what, text, …)) as the wire says it."""
+    """One of the wall's replies (host/safety/wallgate.py: ("ranges", page, reply) | ("error", what, text, …)) as the wire says it."""
     if msg[0] == "ranges":
         return {"type": "ranges", "to": msg[1], **msg[2]}
     if msg[0] == "error":
@@ -90,9 +90,9 @@ class Safety:
     def __init__(self, signature: str | None = None, srv: Engine | None = None, walks: bool = False,
                  background: bool = False):
         """`srv`: the engine (twin/space.py; default this process's); `walks`: this one walks ways out
-        (the certify worker's: host/certify.py), warmed for them; `background`: the stream's walks and
+        (the certify worker's: host/safety/certify.py), warmed for them; `background`: the stream's walks and
         slider ranges in their own process (the server's). The stream's platform is the wall's
-        (host/wallgate.py), not one here."""
+        (host/safety/wallgate.py), not one here."""
         self.srv = srv or server()
         if signature is not None and self.srv.signature != signature:
             raise RuntimeError(f"motion space {self.srv.signature} is not the plant's {signature}: npm run space")
@@ -101,7 +101,7 @@ class Safety:
         self.limit: str | None = None  # why the last stream target was cut short
         self.anchored = False  # a stream started (start) and not ended since: its targets walk on
         self.chain: deque = deque()  # certified stream poses back from the gate, not yet handed on
-        self.wall = WallGate(background, signature)  # the stream's walks and the slider ranges (host/wallgate.py)
+        self.wall = WallGate(background, signature)  # the stream's walks and the slider ranges (host/safety/wallgate.py)
         self.replies: list = []  # the gate's other replies since the last poll (ranges, errors)
         space = json.loads((ASSETS / "motion_space.json").read_text())
         self.refuge = np.array(space["home"]["pose"], float)
@@ -111,7 +111,7 @@ class Safety:
 
     def _warm(self, walks: bool) -> None:
         """Once a process: every query a move makes (and a way out's walk: `walks`, the worker
-        that walks them, host/certify.py), asked once. The space's kernels
+        that walks them, host/safety/certify.py), asked once. The space's kernels
         are numba, compiled on first use and cached beside the code: a fresh checkout (a deploy,
         felix-serve) compiled them in its first way out, measured on felix 7.9 s of it on the
         session thread (its frames frozen) and ~13 s more before the walk's first sample.
@@ -159,7 +159,7 @@ class Safety:
         self.chain.clear()
 
     def stream(self, target) -> np.ndarray | None:
-        """Walk toward `target` (host/wallgate.py): the next certified pose to hand on
+        """Walk toward `target` (host/safety/wallgate.py): the next certified pose to hand on
         (the target if reachable, else where the walk stopped); None if none is back yet."""
         if not self.anchored:
             raise ValueError("the stream has no start: start it where the host rests")
@@ -196,7 +196,7 @@ class Safety:
         return self.wall.walking or bool(self.chain)
 
     def outside(self, start) -> bool:
-        """Resting outside the space: a move from `start` is a way out (seconds: host/certify.py)."""
+        """Resting outside the space: a move from `start` is a way out (seconds: host/safety/certify.py)."""
         self.mover.reset()
         return self.mover.check(start, FAST) is not None
 
@@ -221,7 +221,7 @@ class Safety:
 
     def _way_out(self, start, target, cancelled, progress, enter: bool = False) -> list[np.ndarray]:
         """A move from outside the space that only leaves what it rests on (ValueError if none):
-        the straight line, else down the deficits first (host/escape.py); from where it is in
+        the straight line, else down the deficits first (host/safety/escape.py); from where it is in
         the space, routed to the target (`enter`: it ends there)."""
         m = self.mover
         stop = m.check(target, FAST)

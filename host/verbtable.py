@@ -43,7 +43,7 @@ _ROWS: tuple[Verb, ...] = (
     _power("stop", lease="free", urgent=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
     Verb("power", "recover", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, cli="power recover",
-         summary="the way out of a fault that needs no one at the machine (host/recover.py)"),
+         summary="the way out of a fault that needs no one at the machine (host/safety/recover.py)"),
     Verb("power", "reboot", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG", summary="boot one leg's drive again (its crank angle unknown, its drive off)"),
     # ---- motion and modes (12 §3.3) ----
     Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str"), widget="bar.modes",

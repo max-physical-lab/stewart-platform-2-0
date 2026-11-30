@@ -6,7 +6,7 @@ a process or a model built on first use; each is built here instead:
     drive models    host/dynamics.py model_for: the one compiled model every planner, stream filter and mode copies (1.4 s)
     stream filter   host/streambudget.py stream_filter, stepped once: its budget and its kernels (a stream start then builds its own
                     in milliseconds)
-    planner         host/certify.py Walks: its own process (collider, kernels, drive model: 11.65 s cold), and one plan_home through it
+    planner         host/safety/certify.py Walks: its own process (collider, kernels, drive model: 11.65 s cold), and one plan_home through it
 
 The first two run in this process before the link opens: the tick starts with the link, and compute here would starve it (the twin is
 built there for the same reason). The planner builds in its own process meanwhile; the build waits for its first plan at the end. The
@@ -19,7 +19,8 @@ import traceback
 
 import numpy as np
 
-from . import certify, progress
+from . import progress
+from .safety import certify
 
 PLAN_S = 120.0  # s the build waits for the planner's first plan (felix loaded: a cold one 11.7 s; past it the first Go waits the rest)
 

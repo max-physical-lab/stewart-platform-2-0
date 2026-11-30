@@ -1,12 +1,12 @@
-"""host/trialmeter.py: a trial's samples summarised and judged by its stage's checks (08 §5). Pure: synthetic samples, no clock."""
+"""host/safety/trialmeter.py: a trial's samples summarised and judged by its stage's checks (08 §5). Pure: synthetic samples, no clock."""
 
 import math
 
 import numpy as np
 import pytest
 
-from host.ladder import Ladder
-from host.trialmeter import TRIAL_MAX_S, Meter, Trial, judge, verdict
+from host.safety.ladder import Ladder
+from host.safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge, verdict
 
 
 def trial(stage="S1", mode="balance", secs=12.0, tier="bring-up", scale=0.25):

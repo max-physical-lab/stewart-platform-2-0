@@ -47,7 +47,7 @@
 | V16 | 動詞白名單目前有兩份手抄：`ACTIONS` 在 `realcmd.py:18` 與 `wiremsg.py:22`，內容相同。 | `host/realcmd.py:18`；`host/wiremsg.py:22` |
 | V17 | 300 行貼線的檔：`web/control/main.js` 300、`host/live.py` 300、`host/reallive.py` 288、`host/realsession.py` 269。`tests/test_repo_rules.py:23` 的 `OVER` 是空字典，意思是任何超線都是新違規。 | `wc -l`；`tests/test_repo_rules.py:23` |
 | V18 | `cad/hardware.json:2` 寫 `crank_len: 108.6`；CLAUDE.md 的 68.8 mm 是舊值。 | `cad/hardware.json:2` |
-| V19 | `host/calstore.py`、`host/powerrules.py`、`host/verbs.py`、`deploy/` 今天都不存在（`ls` 回 No such file）；本計畫所有步驟皆從零建立。 | `ls host/calstore.py host/powerrules.py host/verbs.py deploy` |
+| V19 | `host/calstore.py`、`host/safety/powerrules.py`、`host/verbs.py`、`deploy/` 今天都不存在（`ls` 回 No such file）；本計畫所有步驟皆從零建立。 | `ls host/calstore.py host/safety/powerrules.py host/verbs.py deploy` |
 
 **推論（未驗證，標記為假設）**：V9 顯示六條腿都沒回應且 `drives=off`，驅動器的 24 V 很可能是關的。若是，依 V7，切換後第一次上電的順序必須是：你打開 24 V，**然後**在 G474 為 `off` 時 reset 或重送 CONFIG，之後才允許 Enable（見 §3 H1a）。切換 runbook 的第 3 步會要求你現場確認。
 
@@ -424,6 +424,6 @@ Lane D 與 F 不在關鍵路徑上，應在 M3 之前就把純邏輯與 emu 部�
 
 **本檔沒有驗證的事（需由對應步驟的查證閘處理）**
 - 24 V 目前是否關閉（§1 推論）；步驟 3 由你當場確認。
-- `deploy/endpoints.json`、`host/powerrules.py` 等今天不存在，所有對它們的引用都是 [設計]，不是現況。
+- `deploy/endpoints.json`、`host/safety/powerrules.py` 等今天不存在，所有對它們的引用都是 [設計]，不是現況。
 - ORIGIN 是否揮發（P0.3 動工前要先查證，[設計 03]）。
 - 各測試檔的確切行數與案例數是設計數字，實作時以實際為準，但「新增檔名與案例名」是驗收清單，不可省。

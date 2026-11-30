@@ -1,6 +1,6 @@
 # 04 P1：一個擁有者行程、一張動詞表
 
-> **整合勘誤（2026-11-28，優先於本章其餘內容；見 [00-README](00-README.md)）**：本章已就地修正：動詞目錄移到 12（00-R4）；`cal.*` 改為最終 schema `calrun.{zero.apply,trim,current}`、`calrun.zero.apply` 是唯一呼叫 `rezero` 的入口（00-R2）；P1.4 直接產出 08 §4.3 的 `hello.readiness`、`needs` 只用 08 的 code、刪 `ext`、刪 `record` 動詞（00-R3、00-R27）；CLI 由目錄自動產生、`--hub` 預設 `dev`（00-R5、00-R8）；P1.6 要求 `data-verb`（00-R7）；P1.5 禁止重錄 golden（00-R29）；P1.8 停用而非移植 8740 消費者（00-R19）；P1.10 用 `~/deploy/real`、`env/real.env`、`SP2_MACHINE=real:sn:…`（00-R18、00-R21）；rig 名 `crank-level`、`host/crankrig/crankmap.py`、`host/modegate.py`、`verbs.message_types()`（00-R22、00-R23）。新增卡 P1.0、P1.5b、P1.9b、P1.11、P1.12、P1.13 在 13 §A。
+> **整合勘誤（2026-11-28，優先於本章其餘內容；見 [00-README](00-README.md)）**：本章已就地修正：動詞目錄移到 12（00-R4）；`cal.*` 改為最終 schema `calrun.{zero.apply,trim,current}`、`calrun.zero.apply` 是唯一呼叫 `rezero` 的入口（00-R2）；P1.4 直接產出 08 §4.3 的 `hello.readiness`、`needs` 只用 08 的 code、刪 `ext`、刪 `record` 動詞（00-R3、00-R27）；CLI 由目錄自動產生、`--hub` 預設 `dev`（00-R5、00-R8）；P1.6 要求 `data-verb`（00-R7）；P1.5 禁止重錄 golden（00-R29）；P1.8 停用而非移植 8740 消費者（00-R19）；P1.10 用 `~/deploy/real`、`env/real.env`、`SP2_MACHINE=real:sn:…`（00-R18、00-R21）；rig 名 `crank-level`、`host/crankrig/crankmap.py`、`host/safety/modegate.py`、`verbs.message_types()`（00-R22、00-R23）。新增卡 P1.0、P1.5b、P1.9b、P1.11、P1.12、P1.13 在 13 §A。
 
 > 工作流 P1：把 `host.legs.daemon`、`lg`、legs 頁、zmove、`realconsole` 全部折進 `host.server`；`host.client` 與頁面同權；felix 實機從舊的 legs daemon 切到新的擁有者。
 > 基準：oscar `main` = `3ba6e417`。證據寫成 `路徑:行`；felix 上的事實寫成當時跑的唯讀指令。`hwc/` 指 `.venv/lib/python3.13/site-packages/hwc/`。
@@ -15,7 +15,7 @@
 |---|---|---|
 | G1 | **一個擁有者**：`/dev/cu.usbmodem*` 只由 `host.server --machine real:<dev>`（`RealLive`）持有 | felix 上 `lsof /dev/cu.usbmodem11301` 只列出 `host.server`；`git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs' ':!tests/test_frozen_consumers*' ':!tests/test_bench_jog_guard.py'`（兩個排除檔只為斷言「不存在」或當拒絕樣本，2026-11-29） 為空 |
 | G2 | **一張動詞表**：`host/verbs.py` 派生 `POLICY`、`REAL_POLICY`、`KINDS`、`hello.verbs`、`host.client` 子命令、頁面按鈕的存在條件 | `tests/test_verbs.py` 全綠；`git grep -n 'ACTIONS = ("enable"' host` 只剩 `wiremsg.py` |
-| G3 | **一套安全規則**：`host/powerrules.py`（純函式）被 sim、emu、real 與腿台架共用；頁面只畫主機算好的 `power_can` | `git grep -n '_release_guard\|"not while the pose is unknown' host` 只剩 `powerrules.py`；`const CAN` 從 `web/` 消失 |
+| G3 | **一套安全規則**：`host/safety/powerrules.py`（純函式）被 sim、emu、real 與腿台架共用；頁面只畫主機算好的 `power_can` | `git grep -n '_release_guard\|"not while the pose is unknown' host` 只剩 `powerrules.py`；`const CAN` 從 `web/` 消失 |
 | G4 | **一套租約模型**：`host/leasing.py`，sim 與 real 共用 | 在 emu 上：第一個頁面的指令被收下；第二頁在 5 s 內被拒且訊息點名第一頁；5.0 s 無聲後第二頁 `claim` 成功（端到端 < 6 s） |
 | G5 | **`host.client` 與頁面同權**：頁面有的動詞 client 都有，且 `power stop` 永不先 claim | `tests/test_real_client.py` 10/10 連跑全綠；`--hub dev\|sim\|real` 可用、預設 `dev`（12 §5）；`tests/test_verbs_parity.py` 綠 |
 | G6 | **felix 切換**：舊 daemon（pid 18708）停掉，`com.stewart2.real` 接手，消費者（camd、boardrun、skipwatch、skiplanding）改指新擁有者 | §16 的 H1–H5 全部通過；舊 `lg`／`z-wt` 保留到 P4.5（7 天穩定後） |
@@ -150,7 +150,7 @@
 - agent：`uv run python -m host.client --hub real|sim <動詞…>`。使用者：`http://100.118.39.104:8731/control.html`（sim 是 `:8730`）。
 - `bench.jog` 只限 LAB：`127.0.0.1:8745`，`serial.owner` 指向活著的行程時拒絕啟動。
 
-### 7.2 `host/powerrules.py`（新增，純函式，≤ 200 行）
+### 7.2 `host/safety/powerrules.py`（新增，純函式，≤ 200 行）
 
 ```python
 STATES = {"enable": ("off","stopped"), "release": ("on","stopped","fault"),
@@ -158,7 +158,7 @@ STATES = {"enable": ("off","stopped"), "release": ("on","stopped","fault"),
 READS_MAX_AGE, RELEASE_TILT = 0.25, 5.0          # 自 realsession.py:43,45 搬來（DV5 的 RELEASE_POSE0_DEG 已撤銷）
 
 @dataclass(frozen=True)
-class View:                       # 一個瞬間，由 host/powerview.py 建
+class View:                       # 一個瞬間，由 host/safety/powerview.py 建
     state: str; drives: tuple[str, ...]; clearable: bool; qok: int
     link_lost: str | None; pose_lost: str | None
     reads_age: float | None       # s，各腿最大；None＝讀值給不出姿態
@@ -206,7 +206,7 @@ def can_all(view, ctx) -> dict[str, dict]     # 供 frame.power_can（含訊息�
 
 `can_all(view, ctx)` 回 `{enable, release, clear, reboot: {ok, code, message, legs?: [i…]}, stop: {ok: True}}`。`reboot.legs` 是「現在可 reboot 的腿」，規則鏡像 `firmware/g474/core/fw_power.c:156-169`：**state ∈ {off, fault}、該腿 `qok` 位元為 0（角度未知）、該腿驅動 `off` 且未 enabled**。（V2 閘：寫入前重讀該 C 檔，若不同以 C 為準。）
 
-`host/powerview.py`（新增，≤ 80 行）是唯一的 View 建構器，Session、sim `commands`、`realframe`、`crankrig` 都呼叫：
+`host/safety/powerview.py`（新增，≤ 80 行）是唯一的 View 建構器，Session、sim `commands`、`realframe`、`crankrig` 都呼叫：
 
 ```python
 def view(host, machine, *, failed=None, lock=None, rig="platform") -> View
@@ -329,7 +329,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 | 檔 | 預算 | 備註 |
 |---|---|---|
-| `host/powerrules.py`／`powerview.py` | 200／80 | 新 |
+| `host/safety/powerrules.py`／`powerview.py` | 200／80 | 新 |
 | `host/verbs.py`／`verbtable.py` | 150／200 | D11 |
 | `host/leasing.py`／`modegate.py`／`owner.py` | 100／80／100 | 新 |
 | `host/client/api.py`／`cli.py` | 280／250 | 原 `client.py` 293 行，拆開 |
@@ -355,7 +355,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **新增**
 
-- `host/powerrules.py`、`host/powerview.py`（§7.2）。
+- `host/safety/powerrules.py`、`host/safety/powerview.py`（§7.2）。
 
 **修改**
 
@@ -410,7 +410,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 - `test_type_level_flags_are_uniform`（D1）。
 - `test_every_dispatched_kind_is_a_verb_and_back`：把 `tests/test_gate_kinds.py:11-19` 的 AST 走訪擴到 `realcmd.run`（`:64-86` 的 `kind == …`）與 legs／cal 派發。
 - `test_hello_verbs_filtered_by_kind_and_rig`。
-- `test_verbs_imports_nothing_heavy`：子行程 import `host.verbs`、`host.verbtable`、`host.powerrules`，不得載入 mujoco、coal、numpy（`tests/test_real_no_sim_imports.py:14-18` 的樣式）。
+- `test_verbs_imports_nothing_heavy`：子行程 import `host.verbs`、`host.verbtable`、`host.safety.powerrules`，不得載入 mujoco、coal、numpy（`tests/test_real_no_sim_imports.py:14-18` 的樣式）。
 - `tests/test_gate_kinds.py` 保留斷言，改自 `verbs.message_types()` import。
 
 **驗收**：派生集合等於舊集合減去列出的差異；`git grep -n 'ACTIONS = ("enable"' host` 只剩 `wiremsg.py`。
@@ -463,7 +463,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 **修改**
 
 - `host/modereg.py`：`ModeSpec(label, group, summary, homing=False, needs=())`；群組與摘要從 `web/control/main.js:173-179` 搬進來；`needs` 只用 08 §4.3 `missing[].code` 表的 code（00-R3）：balance `("camera","ball","tilt_cap")`、catch 與 return `("camera","ball","planner")`、rally `("camera","ball","planner")`（tennis 由 `ball` code 檢查）、其餘 `()`。**沒有 `ext`**：外部三相機只存在於研究模型（`docs/hardware/extcam.md`、`balance/extcam.py`），沒有硬體與擁有者，屬未來工作（00-R27）。
-- 新 `host/modegate.py`（≤ 120 行；名稱避開既有的 `host/ready.py`〔Session.open 的 await_ready〕，00-R23）：`report(live) -> dict` 產出 **08 §4.3 的 `readiness` 文件**（`rev`、`kind`、`modes:{name:{ok,stage,tier,scale,tiltCapDeg,missing:[{code,why,hint}]}}`），P1 只填 `ok`、`missing`，其餘欄位為 `null`（P5.4 填）；變動時廣播 `{type:"readiness", …}`，`readiness.get` 動詞重送（12 §3.1）。P1 規則：sim 每個模式 ready；emu／real 的 platform rig：idle、move、script ready，其餘 `missing = [{code:"stage_max", why:"P5: not on the real machine yet"}, *needs]`；crank-level：只有 idle ready，其餘 `[{code:"rig", why:"rig crank-level: no platform"}]`（`code` 只用 08 §4.3 的表，00-R3）。
+- 新 `host/safety/modegate.py`（≤ 120 行；名稱避開既有的 `host/ready.py`〔Session.open 的 await_ready〕，00-R23）：`report(live) -> dict` 產出 **08 §4.3 的 `readiness` 文件**（`rev`、`kind`、`modes:{name:{ok,stage,tier,scale,tiltCapDeg,missing:[{code,why,hint}]}}`），P1 只填 `ok`、`missing`，其餘欄位為 `null`（P5.4 填）；變動時廣播 `{type:"readiness", …}`，`readiness.get` 動詞重送（12 §3.1）。P1 規則：sim 每個模式 ready；emu／real 的 platform rig：idle、move、script ready，其餘 `missing = [{code:"stage_max", why:"P5: not on the real machine yet"}, *needs]`；crank-level：只有 idle ready，其餘 `[{code:"rig", why:"rig crank-level: no platform"}]`（`code` 只用 08 §4.3 的表，00-R3）。
 - `host/realframe.py:25`：刪 `MODES`；`hello.modes` 來自 modereg 全八個，只帶 `{name,label,group,summary}`；`hello.readiness = modegate.report(live)`（10-C3）；`mode_of()`（`:28-29`）在 Hold 時回 `s.mode`（idle、move 或 script 標籤），Go／Run 在跑時回 move／script。
 - `host/realsession.py:46`：刪 `MODES = ("hold","balance")`；`set_mode(name)`：idle 在任何狀態都收（同 sim `live.py:205-212`）；move／script 在 `require_on` 之後給「Hold＋標籤」；`"balance"` 維持原路徑（D4：不受 readiness 影響）；標籤 `hold` → `idle`（`:56,116,146,168`；`reallive.py:163`）。
 - `host/reallive.py hold()`（`:151-168`）：新增 `keep_label` 參數（D9）；`_watch` 的 `over` 分支（`:265-266`）與 `realscripts.stop`（`:150-154`）傳 `keep_label=True`。
@@ -609,7 +609,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **修改**
 
-- `tests/test_real_no_sim_imports.py:10`：`MODULES = ("host.realrun","host.realmachine","host.host","host.realsession","host.reallive","host.crankrig.engine","host.verbs","host.powerrules")`。若 `realsession` 或 `reallive` 經 `balance.*` 載入 mujoco（`reallive.py:277-278` 與 `realsession.py:197-204` 都是函式內 lazy import），維持 lazy（Q10）。
+- `tests/test_real_no_sim_imports.py:10`：`MODULES = ("host.realrun","host.realmachine","host.host","host.realsession","host.reallive","host.crankrig.engine","host.verbs","host.safety.powerrules")`。若 `realsession` 或 `reallive` 經 `balance.*` 載入 mujoco（`reallive.py:277-278` 與 `realsession.py:197-204` 都是函式內 lazy import），維持 lazy（Q10）。
 - 文件：只修指到已刪入口的列——`CLAUDE.md:44`（realsession console 列）與 `docs/entrypoints.md:15,32,37` 中的 zmove／legs／realsession 列；整份改寫屬 P4.6。
 
 **驗收**：`git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs' ':!tests/test_frozen_consumers*' ':!tests/test_bench_jog_guard.py'`（兩個排除檔只為斷言「不存在」或當拒絕樣本，2026-11-29） 為空（停用而非移植，所以可達成）；合併閘綠；closure-guard 報 0。
@@ -687,7 +687,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 
 | 步 | 內容 | lane | 依賴 | 通過標準 |
 |---|---|---|---|---|
-| P1.14a | 加速度上限 5,000 deg/s²（曲柄，實機；17-limits 第 37 列）**只**在 host.server 的安全層寫一次：`host/accel_bound.py` 是唯一來源（main d723dfd2 撤回了 legsd 的副本）；腳本認證（`realscripts` 的 script_check／home_plan 算每個取樣的曲柄 \|Δv/Δt\|）與 crankrig 的 arrive／roundtrip／traj 認證都呼叫它；real／emu 的 frame 路徑每 tick 偵測，超過就 Stop＋記錄（偵測器，不平滑） | Lane E | 列車分支 train-step6（crankrig 在列車上） | 超過上限的 excite／traj／cosine 被拒並指出時間與腿；全 repo 只有 `accel_bound.py` 定義這個數字（grep 測試） |
+| P1.14a | 加速度上限 5,000 deg/s²（曲柄，實機；17-limits 第 37 列）**只**在 host.server 的安全層寫一次：`host/safety/accel.py` 是唯一來源（main d723dfd2 撤回了 legsd 的副本）；腳本認證（`realscripts` 的 script_check／home_plan 算每個取樣的曲柄 \|Δv/Δt\|）與 crankrig 的 arrive／roundtrip／traj 認證都呼叫它；real／emu 的 frame 路徑每 tick 偵測，超過就 Stop＋記錄（偵測器，不平滑） | Lane E | 列車分支 train-step6（crankrig 在列車上） | 超過上限的 excite／traj／cosine 被拒並指出時間與腿；全 repo 只有 `accel_bound.py` 定義這個數字（grep 測試） |
 | P1.14b | legsd 的運動模型併入 host.server（即 P1.7 的 `host/crankrig/` 與 P1.8 的刪除，在此改為**驗收硬條件**）：`host/legs` 只留 host.server 實機後端需要的模組（link I/O、stall／fault 恢復、迴圈計時），不再是有自己動詞的 daemon；:8740 沒有動詞 | Lane A | P1.7、P1.8 | `host/legs` 沒有 arrive／roundtrip／traj／EASE／RUN_PEAK／TH／gate；`rg -n 8740` 只剩退役註記；動詞表測試只有一份 |
 | P1.14b2 | **crank-level 台架不是第二個運動堆疊**（協調者 2026-11-29 驗 096eed4f 時發現）：`host/crankrig` 有自己的 Engine 與 200 Hz loop、自己的 `legs.*` 動詞（move／start／pause／resume）、自己的限制（TH_MIN／TH_MAX、MOVE_PEAK_MAX、RUN_PEAK、TRAJ_TH_MAX、HOLD_ERR／RAMP_ERR）、自己的 minjerk／cosine／EASE；`host/shadow/anchor.py` 又有一份 `min_jerk`。架構圖：「實機 G474 含拆腿台架」是同一台機器的一種 rig，**只差運動學映射**（platform：pose → IK → 曲柄；crank-level：曲柄空間恆等）。做法：同一組 move／script／stream 動詞（目標用該 rig 的座標）、同一個規劃器（`host/plan.py`）、同一個安全層（rig 相依的限制是資料：platform＝認證空間，crank-level＝θ 範圍；加速度上限共用 `accel_bound`）、同一個 tick（`realrun`）、同一個錄製（tape）；`crankrig` 只剩 rig 的映射與它的資料 | Lane A | P1.14b（096eed4f） | **結構驗收（取代原本以 `host/crankrig` 定義數為準的代理指標：4f50adbc 只是把它搬成 `host/crank*.py`）**：全 repo 各只有一份——一個 Host／引擎（rig 只靠 `rigmap`／`rigdata` 不同）、一個腳本執行器（含 pause／resume，兩個 rig 共用；arrive／roundtrip／traj 是 REGISTRY 的腳本形狀）、一個 move 規劃器、一個 stream 濾波器（限制來自安全層與 `accel_bound`，不另立 FOLLOW_V／FOLLOW_A）、一個 power 處理器（release 的守衛依 rig 資料）、一個恢復階梯、一個 `Refused`、一個 ENABLE_TIMEOUT；沒有 `crank*` 模組；守衛測試逐項釘住（以類別／函式角色計，不以檔名計）；平台的實機 stream 也要建好（P1.14 完成定義 1） |
 | P1.14f | 控制與硬體入口一份：`bench/*` 與 `vision/latency.py` 不開序列埠、沒有自己的 HTTP 路由（經 host.client 或退役）；`serial.Serial(` 只在 `host/linkio.py`；`real*` 收斂為一個 `RealMachine`（19 §10.2） | Lane C | P1.2、P1.8 | 19 §13-A、§13-D 綠 |

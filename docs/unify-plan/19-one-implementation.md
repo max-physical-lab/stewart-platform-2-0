@@ -34,12 +34,12 @@
 | 2.2 | 限位 `TH_MIN`／`TH_MAX`（0, 95）、`TRAJ_TH_MAX` | M：`host/legs/safety.py:18, :22`；T：`host/crankrig/crankmap.py`（同名，搬移） | 安全規則 | 同 2.1 | P1.14b | §13-B |
 | 2.3 | `MOVE_PEAK_MAX`（15）、`RUN_PEAK`（600）、`TRIM_PEAK`（60） | M：`host/legs/safety.py:19–21`；T：`host/crankrig/crankmap.py:19–21` | 安全規則 | 同 2.1 | P1.14b | §13-B |
 | 2.4 | 預設 move 速度 `PEAK`（7） | M：`host/legs/ops.py:26`；T：`host/crankrig/verbs.py:15`；另 `host/boardrec.py:30` `PEAK = 40.0`（T，「block traj 最快」）— 同名不同值 | 安全規則 | 一個 `DEFAULT_MOVE_PEAK` 於安全規則；boardrec 的上限讀它 | **P1.14g** | §13-B（名稱＋值） |
-| 2.5 | 加速度上限 5000 deg/s² | 唯一：`host/accel_bound.py:15–17`（`A_CLEAN_OBS`、`A_LIM`）；`bench/load.py:26`、`bench/lab_drive.py:72`（伺服台架，不同概念） | host.server 安全規則 | `host/accel_bound.py` | P1.14a（已列） | 把 `A_LIM` 的引用限於 `host/accel_bound.py` 與 `host.server` |
+| 2.5 | 加速度上限 5000 deg/s² | 唯一：`host/safety/accel.py:15–17`（`A_CLEAN_OBS`、`A_LIM`）；`bench/load.py:26`、`bench/lab_drive.py:72`（伺服台架，不同概念） | host.server 安全規則 | `host/safety/accel.py` | P1.14a（已列） | 把 `A_LIM` 的引用限於 `host/safety/accel.py` 與 `host.server` |
 | 2.6 | `RUN_PEAK` 與 `TRAJ_DT`、`TRAJ_START_TOL` | 同 2.3 | 安全規則 | 同 2.1 | P1.14b | §13-B |
 | 2.7 | 速度最低可辨識值 `MIN_PEAK = 10` | M：`host/tapestat.py:9`；`host/shadow/metrics.py:24`（註解寫 「(tapestat)」卻自己定義）；T：`host/tapestat.py:21`、`host/shadow/metrics.py:24` | 機器 real／影子 | `host/tapestat.py:9`（或 T 的 `:21`） | P4.3c（已列：metrics 改 import） | §13-B |
 | 2.8 | `MAX_DELAY`、`FINE_STEP`、`COUNT_DEG`、`MIN_PEAK_LEG` | 唯一：`host/tapestat.py:10–`（M）／`:22–`（T）；無重複 | 介面（replay） | `host/tapestat.py` | — | — |
-| 2.9 | 釋放傾角 `RELEASE_TILT = 5` | `host/powerrules.py:20`；`host/realsession.py:45`（M）／`:44`（T），註解逐字相同 | host.server 安全規則 | `host/powerrules.py:20` | **P1.14g** | §13-B |
-| 2.10 | 認證逾時 `LIMIT = 60` | `host/certify.py:60`（wall 秒）；`host/realscripts.py:34`（M）／`:36`（T）`LIMIT = CERTIFY_S`（同概念，兩名） | host.server | `CERTIFY_S` 單一來源（`certify.py`） | **P1.14g** | §11 名稱守衛 |
+| 2.9 | 釋放傾角 `RELEASE_TILT = 5` | `host/safety/powerrules.py:20`；`host/realsession.py:45`（M）／`:44`（T），註解逐字相同 | host.server 安全規則 | `host/safety/powerrules.py:20` | **P1.14g** | §13-B |
+| 2.10 | 認證逾時 `LIMIT = 60` | `host/safety/certify.py:60`（wall 秒）；`host/realscripts.py:34`（M）／`:36`（T）`LIMIT = CERTIFY_S`（同概念，兩名） | host.server | `CERTIFY_S` 單一來源（`certify.py`） | **P1.14g** | §11 名稱守衛 |
 | 2.11 | 停止 gate（χ²、σ）| `host/tiltlearn.py:45`、`host/level.py:41`、`host/wallrest.py:46` | 離線分析 | 各自（統計門檻，非安全） | — | 不列為重複（§11 說明） |
 | 2.12 | 誤差閘的另一來源（尚未合併） | `limits-envelope` 分支 `host/crankrig/errgate.py` 的 `CURRENT = {"hold": 4.0, "ramp": 4.0}` 與 `crankmap.py:17` 同值 | host.server 安全規則 | `crankmap.py:17` 讀 `errgate` 的導出值，`CURRENT` 只留一處 | P1.14a 收尾時 | 併入 §13-B 的註冊表 |
 

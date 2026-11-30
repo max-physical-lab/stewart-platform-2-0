@@ -1,4 +1,4 @@
-"""host/lastpose.py on the emulated G474 (the C firmware on the crude plant, the drive models): the whole-turn check, the hold, its lift by a rezero.
+"""host/safety/lastpose.py on the emulated G474 (the C firmware on the crude plant, the drive models): the whole-turn check, the hold, its lift by a rezero.
 
 The emulator's faults used here (host/emulator.py `fault <leg> ...`, `reboot <cause>`): `mute` (a drive that does not answer), `restart` (a
 drive whose supply was cut: its 0x31 reads 0 where its shaft stands), `turn <k>` (its count k whole turns off: the bench's CONFIG-window
@@ -11,7 +11,7 @@ import os
 import numpy as np
 import pytest
 
-from host import continuity as c
+from host.safety import continuity as c
 from host import machsel, rezero
 from host.realsession import Session
 from host.rezero import TURN
@@ -90,7 +90,7 @@ def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
         s.emulator.command(f"fault {leg} mute")
     s.clock.sleep(1.5)
     assert s.machine.qok == 0  # the firmware forgot every angle a silent drive hid
-    # refused: a silence latches the fault, and the one rule set (host/powerrules.py) says the state before the pose (no valid angles)
+    # refused: a silence latches the fault, and the one rule set (host/safety/powerrules.py) says the state before the pose (no valid angles)
     with pytest.raises(ValueError, match="not while fault|unknown|position"):
         s.drive_power("enable")
     with pytest.raises(ValueError, match="not while fault|unknown"):

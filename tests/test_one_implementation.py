@@ -82,11 +82,11 @@ OWNERS: dict[str, str | None] = {
     "TH_MAX": "host/rigdata.py", "MOVE_PEAK_MAX": "host/rigdata.py", "RUN_PEAK": "host/rigdata.py",
     "TRIM_PEAK": "host/rigdata.py", "TRAJ_TH_MAX": "host/rigdata.py",
     "EASE": "host/rigdata.py", "READ_HZ": None,
-    "RELEASE_TILT": "host/powerrules.py", "MIN_PEAK": "host/tapestat.py", "CERTIFY_S": "host/policy.py",
-    "WAY_OUT_S": "host/certify.py",
+    "RELEASE_TILT": "host/safety/powerrules.py", "MIN_PEAK": "host/tapestat.py", "CERTIFY_S": "host/policy.py",
+    "WAY_OUT_S": "host/safety/certify.py",
     "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapestat.py", "FINE_STEP": "host/tapestat.py",
     "ENABLE_TIMEOUT": "host/rigdata.py", "TRAJ_START_TOL": "host/rigdata.py", "TRAJ_DT": "host/rigdata.py", "TRAJ_MIN_N": "host/rigdata.py",
-    "FIRST_SCALE": "host/ladder.py", "RUNG": "host/ladder.py",
+    "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",
 }
 # a copy that a later row of the unify plan removes: the name's strict xfail, citing the row (the strict xfail fails once the copy is gone).
 LATER: dict[str, str] = {
@@ -154,12 +154,12 @@ def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> Non
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
     """P1.14b2 step 5: host/crankrig is gone; its parts are the one stack's modules."""
     assert not (ROOT / "host" / "crankrig").exists()
-    for f in ("rigengine", "admit", "scriptrun", "recover", "rigverbs", "refused", "rigmap", "rigdata"):
+    for f in ("rigengine", "admit", "scriptrun", "safety/recover", "rigverbs", "refused", "rigmap", "rigdata"):
         assert (ROOT / "host" / f"{f}.py").exists(), f
 
 
 def test_the_ladder_is_one_module():
-    assert _defs("begin", "step") and all(p.startswith("host/recover.py") for p in _defs("_qok"))
+    assert _defs("begin", "step") and all(p.startswith("host/safety/recover.py") for p in _defs("_qok"))
 
 
 def test_one_power_handler():

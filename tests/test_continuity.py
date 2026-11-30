@@ -1,16 +1,16 @@
-"""host/continuity.py: the whole-turn check and the last-pose file (pure; the wiring and the emu scenarios are P0.8's, not here)."""
+"""host/safety/continuity.py: the whole-turn check and the last-pose file (pure; the wiring and the emu scenarios are P0.8's, not here)."""
 
 from itertools import pairwise
 import json
 import math
 import os
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from host import continuity as c
-from host.lastpose import HOUSEKEEP, Keeper, Pacer
+from host.safety import continuity as c
+from host.safety.lastpose import HOUSEKEEP, Keeper, Pacer
 
 from host.rezero import TURN  # one crank turn (the single definition, host/rezero.py)
 FRAME = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
@@ -314,9 +314,9 @@ def test_the_link_counts_a_step_of_half_a_turn_between_two_status_and_nothing_le
 
     core = object.__new__(LinkCore)
     core.jumps, core._turn_q = 0, None
-    core.log = SimpleNamespace(add=lambda *a, **k: None)
+    core.log = cast(Any, SimpleNamespace(add=lambda *a, **k: None))
 
-    def status(q, qok=0x3F):
+    def status(q, qok=0x3F) -> Any:
         return SimpleNamespace(qok=qok, status=SimpleNamespace(q=list(q)))
 
     q = [0.0] * 6
