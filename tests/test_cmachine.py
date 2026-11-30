@@ -68,3 +68,17 @@ def test_a_refused_power_command_is_the_firmwares_words():
     m = CMachine(None, seed=2)
     with pytest.raises(ValueError):
         m.power("clear")  # (nothing to clear on a machine that is on)
+
+
+def test_a_hidden_zero_error_reads_as_the_python_firmwares():
+    """SimMachine.set_zero: q = crank − zero, unknown to the host; on the C machine the magnets move by it before the boot."""
+    z = np.radians([1.0, -2.0, 0.5, 0.0, 0.0, 3.0])
+    m = CMachine(None, seed=3)
+    m.set_zero(z)
+    st = m.status()  # (boots now)
+    seen = st.q + np.array(m.calib.zero)  # what a host with the known (magnets') calibration reads
+    crank = m.plant.cranks()[0] - m.plant.q0
+    assert st.state == "on"
+    np.testing.assert_allclose(seen - crank, -z, atol=np.radians(0.02))  # (the encoders' counts, and the hold's sag)
+    with pytest.raises(ValueError):
+        m.set_zero(np.zeros(6))  # booted: refused

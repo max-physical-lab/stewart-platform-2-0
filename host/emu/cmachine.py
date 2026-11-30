@@ -9,7 +9,9 @@ the drives hold it (0.1 s of plant time; measured 11-30). Until the first `send`
 the firmware faults a PC silent for 250 ms).
 
 What the host is told is the firmware's: `status` reads its core (sa_core_status), `power` is a POWER frame and a refusal is its REPLY's
-words (ValueError, as SimMachine's). The encoders' zero error is the magnets' (rig.build's `err`): `set_zero`/`level` are not here yet.
+words (ValueError, as SimMachine's). The encoders' zero error is the magnets' (rig.build's `err`, known to the host: `calib`); a zero
+error hidden from the host (`set_zero`, `level`: SimMachine's, q = crank − zero) is the magnets moved by it before the machine boots
+(the boot waits for the first call that needs it, so a study sets it first, as with SimMachine).
 """
 
 from __future__ import annotations
@@ -39,17 +41,44 @@ class CMachine:
         rng = np.random.default_rng(seed)
         clocks, abs0, self.log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
         mp = MujocoPlant(abs0, clocks, self.log, ball, powered=False, **plant_kw)
-        self.plant = mp.plant  # balance/plant.py Plant: what a Runner steps and reads
-        land = mp.cranks()
-        frac = ((16 * land + abs0) % (2 * math.pi)) / 16
-        self.err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error: q = crank + err (rig.build's)
-        turns = np.round((land + self.err - frac) / TURN).astype(int)
-        self.calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in self.err))
+        self.plant, self.abs0 = mp.plant, abs0  # balance/plant.py Plant: what a Runner steps and reads
+        self.err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error the host knows: q = crank + err (rig.build's)
+        self.zero = np.zeros(6)  # the one it does not (set_zero)
+        self.calib = self._calib()
         self.app = A.AppC(mp.t, 0, fw_id=R.FW_ID, hardened=True, fifo=R.FIFO, lib=None)
         self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed)
         self.rig = R.Rig(self.world, self.app, self.calib, self.err, None, {"fifo": R.FIFO, "lib": None})
         self.seq = 0
-        if booted:
+        self.unbooted = booted  # (booted on the first call that needs the firmware: `_up`)
+
+    def _calib(self) -> Calib:
+        """The CONFIG: the homing turns of the magnets as they are (a hidden zero error moved them), the zero error the host knows."""
+        abs0 = np.array([dv.abs0 for dv in self.plant.drives])
+        land = self.plant.cranks()[0] - self.plant.q0
+        frac = ((16 * land + abs0) % (2 * math.pi)) / 16
+        turns = np.round((land + (abs0 / 16 + TURN / 2) % TURN - TURN / 2 - frac) / TURN).astype(int)
+        return Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in self.err))
+
+    def set_zero(self, zero) -> None:
+        """A zero error hidden from the host (crank rad a leg; SimMachine's: q = crank − zero), before the machine boots."""
+        if not self.unbooted:
+            raise ValueError("CMachine.set_zero: only before the machine boots (the magnets move with it; a booted G474 would see a jump)")
+        self.zero = np.asarray(zero, float)
+        for dv, a, z in zip(self.plant.drives, self.abs0, self.zero, strict=True):
+            dv.abs0 = (a - self.plant.ratio * z) % (2 * math.pi)
+        self.calib = self._calib()
+
+    def level(self, roll: float, pitch: float, extra=None, z: float = 0.0) -> None:
+        """SimMachine.level: pose 0 mis-levelled by (roll, pitch) deg and `z` mm, `extra` crank rad on top, as a hidden zero error."""
+        from kin.crank import CrankIK
+
+        p = self.plant
+        zero = CrankIK(p.rig).solve([0, 0, z, roll, pitch, 0], p.q0) - p.q0
+        self.set_zero(zero if extra is None else zero + np.asarray(extra, float))
+
+    def _up(self) -> None:
+        if self.unbooted:
+            self.unbooted = False
             self._boot()
 
     def _boot(self) -> None:
@@ -79,12 +108,14 @@ class CMachine:
     # ---- the host's side (SimMachine's interface) ----
     def send(self, q, t: float | None = None) -> None:
         """Crank angles for host time t (the TARGET's tag): a USB frame into the firmware now."""
+        self._up()
         self.rig.ghost = None  # a real host speaks: the stand-in stops
         self.app.rx(self.plant.t, wire.encode(wire.Target(self.plant.t if t is None else t, np.asarray(q, float))))
         self.world._emit()
 
     def power(self, action: str) -> None:
         """A POWER frame; its REPLY refused -> ValueError with the firmware's words."""
+        self._up()
         self.app.up_bytes()  # (what was there is no answer to this)
         seq = self._seq()
         self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, None)))
@@ -94,10 +125,12 @@ class CMachine:
                 raise ValueError(m.text)
 
     def fields(self) -> tuple:
+        self._up()
         st = self.app.status(self.plant.t)
         return wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), st["fault"] or None, st["clearable"]
 
     def status(self) -> Status:
+        self._up()
         st = self.app.status(self.plant.t)
         return Status(st["t"], st["q"], wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), st["fault"] or None,
                       st["clearable"], st["now"], st["off"])
@@ -111,6 +144,7 @@ class CMachine:
     # ---- the Runner's side ----
     def pre_step(self) -> None:
         """A plant step's work before it (host/emu/world.py World.step without the plant step: the buses due, the firmware)."""
+        self._up()
         w = self.world
         t = w.now = self.plant.t
         if self.rig.ghost is not None:
@@ -130,6 +164,7 @@ class CMachine:
 
     def idle_until(self) -> tuple:
         """(t, s, None): nothing before t (the firmware's wake, a bus frame due, the stand-in's next frame); no kernel firmware."""
+        self._up()
         due = [self.app.next_wake, *(b.next for b in self.world.buses)]
         if self.rig.ghost is not None:
             due.append(self.rig.ghost.next_due())
