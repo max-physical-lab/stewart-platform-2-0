@@ -16,7 +16,7 @@ web/assets/（生成物）：model.glb · rig.json · stewart.xml · catalog.jso
 host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* · /runs/
    │ verbs → modes → safety（運動空間認證）→ Host（IK、分支、曲柄角 800 Hz）
    │ --machine（host/machsel.py）
-   ├─ sim    Live + SimMachine ─── balance/plant.py（MuJoCo + 擬合伺服）
+   ├─ sim    Live + CMachine ─── firmware/g474 C 核心（行程內）＋ balance/plant.py（MuJoCo + 擬合伺服）
    ├─ emu    RealLive + RealMachine ─── host/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RealMachine ─── serial/CDC ─── 實機 G474（firmware/g474/）
 介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· host.client（腳本、代理）
@@ -38,7 +38,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 校正：`host/calstore.py` 是校正檔唯一寫入者；`host/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
   - 時鐘：`host/clock.py`（sim，可縮放）、`host/realrun.py`（real／emu，牆鐘 800 Hz，`host/rate.py`）。
 - **機器**（`host/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）
-  - `sim`：`host/live.py` 的 `Live` 與 `host/machine.py` 的 `SimMachine`（經 `host/usb.py` 的模擬 USB）。plant 是 `balance/plant.py`（MuJoCo `stewart.xml`，伺服換成擬合模型）。
+  - `sim`：`host/live.py` 的 `Live` 與 `host/emu/cmachine.py` 的 `CMachine`（實機同一份 C 韌體，經 `host/usb.py` 的模擬 USB）。plant 是 `balance/plant.py`（MuJoCo `stewart.xml`，伺服換成擬合模型）。
   - `emu`：與 real 同一條路（`host/reallive.py` 的 `RealLive` 包 `host/realsession.py` 的 `Session` + `host/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant 與六顆驅動器模型（`host/emu/`）。
   - `real`：`host/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
   - **現況**：sim 與 emu/real 目前是兩個 session 類別（`Live`、`RealLive`），共用 `host/host.py`、`host/hostframe.py`、`host/policy.py`，但 session 層尚未合一。協調者 session 正在合併；這裡只寫現況。
@@ -212,12 +212,12 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 | `--machine` | 實作 | 用途 |
 |---|---|---|
-| `sim`（預設） | `SimMachine`：Python 韌體 + MuJoCo plant，經 `host/usb.py` 的模擬 USB（延遲、遲到、掉幀、tick 抖動） | 研究、RL、playground |
+| `sim`（預設） | `CMachine`：實機同一份 C 韌體（強化版）＋六顆驅動器與 CAN 匯流排 + MuJoCo plant，同一行程、自己的時間，經 `host/usb.py` 的模擬 USB（延遲、遲到、掉幀、tick 抖動） | 研究、RL、playground |
 | `emu` | `RealMachine` 接 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | 沒有硬體時把實機路徑從頭測到尾 |
 | `real:<device>` | `RealMachine`（`host/realmachine.py`）寫到真的串列／CDC（pyserial，`exclusive=True`），讀 G474 的 STATUS | 實機 |
 
-- **`sim` 與 `emu` 的差別**：`sim` 跑 Python 韌體（快、不含 CAN 匯流排）；`emu` 跑將燒進 STM32 的 C 韌體（CAN 匯流排、TX FIFO 深度 3、驅動器回覆延遲、可注入驅動器故障），約 3.6–4 倍即時。Python 韌體只留給 `--machine sim`／RL 與位元對照測試（`tests/test_g474c_cosim.py`）。
-- **線上格式只有一份**：`host/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。`host/usb.py` 的模擬連線傳 Python 物件，與 wire 是同樣兩個內容，`tests/test_wire_sim.py` 證明經 wire 的軌跡與物件相差 < 0.1 個編碼器計數。
+- **`sim` 與 `emu` 的差別**：兩者跑同一份 C 韌體（E4，12-01 起；Python 韌體已退役）。`sim` 在主機行程內、用自己的時間（不經 pty、不看牆鐘），批次與研究用；`emu` 是另一個行程、經 pty 說 G474 的 USB 協定、跟牆鐘跑（約 3.6–4 倍即時），可注入驅動器故障，用來把實機路徑從頭測到尾。
+- **線上格式只有一份**：`host/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。`sim` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/usb.py` 只排時間），上行直接讀核心的狀態。
 - **主機端時間**：`host/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `RATE`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
 - **連線監督與安全停機**（`host/realmachine.py`、`host/linkcore.py` 幀層、`host/linksup.py` 握手與看門狗；對照 [`hardware/controller-g474.md`](hardware/controller-g474.md) §5–6）：
   - **握手**：先等第一個 STATUS 才決定送什麼，絕不對狀態未知的機器送東西。韌體 hash 不符校正檔 `meta.fw` → 拒絕。`cfg` 不符且機器 off／booting → 送 CONFIG；已通電（on／enabling／stopped／fault）→ `LinkError` 拒絕連線（通電時改腿↔位址、方向、圈數，下一個 TARGET 會讓曲柄跳 22.5°；G474 端對非 off／booting 的 CONFIG 也回 ok=0）。連上時若機器是 on／enabling，送 `stop`，絕不接手續跑。

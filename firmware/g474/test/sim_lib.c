@@ -38,6 +38,7 @@ sl_fw *sl_fw_new(const double *c, double now) {
 }
 void sl_fw_free(sl_fw *s) { free(s->ring); free(s); }
 void sl_fw_set_cal(sl_fw *s, const double *a, const double *l) { fw_set_cal(&s->fw, a, l); }
+void sl_fw_force_state(sl_fw *s, int state) { s->fw.state = (fw_state)state; } /* tests only: the state a command meets (tests/test_powerrules.py) */
 void sl_fw_run(sl_fw *s, double now) { fw_run(&s->fw, now); }
 void sl_fw_usb(sl_fw *s, double now, const double *q, double tag, int tagged) { fw_usb(&s->fw, now, q, tag, tagged != 0); }
 int sl_fw_power(sl_fw *s, double now, int action) { return fw_power(&s->fw, now, action); }

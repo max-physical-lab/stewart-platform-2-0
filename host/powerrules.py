@@ -3,8 +3,8 @@
 `verdict(action, view, ctx)` answers whether the host lets `action` go to the machine, with a stable code and the message the
 old guards said (tests match their substrings); `check` raises `Refused` (a ValueError: every `except ValueError` stays);
 `can_all` is what the pages draw (frame.power_can). The View is built by host/powerview.py alone. Stop is never refused
-here (the firmware may answer "not while off"). The state sets copy host/fwpower.py's (closure: pinned by
-tests/test_powerrules.py::test_state_sets_match_the_python_firmware_model); reboot's legs mirror firmware/g474/core/fw_power.c
+here (the firmware may answer "not while off"). The state sets are fw_power.c's (pinned by
+tests/test_powerrules.py::test_state_sets_match_the_firmware); reboot's legs mirror firmware/g474/core/fw_power.c
 fw_reboot. Order matters: the first rule that fails is the answer.
 """
 
@@ -101,7 +101,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
     if v.state not in STATES[action]:
         return _no("state_not_allowed", f"{action}: not while {v.state}")
     if action in ("enable", "release") and v.state != "fault" and v.crank_speed is not None and v.crank_speed > REST:
-        # the firmware's own refusal (fw_power.c at_rest, host/fwpower.py _at_rest; force or not), drawn before it is pressed: the page
+        # the firmware's own refusal (fw_power.c at_rest; force or not), drawn before it is pressed: the page
         # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
     if action == "enable":

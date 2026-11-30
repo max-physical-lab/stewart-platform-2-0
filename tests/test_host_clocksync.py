@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.clocksync import ClockSync
+from host.clocksync import RISE, ClockSync
 from host.host import AGE_MAX, Reading
-from host.fwplay import RISE
+
 
 
 def _st(now, off=float("nan")):

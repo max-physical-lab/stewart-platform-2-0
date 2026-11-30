@@ -4,8 +4,8 @@ a silent host, a mute drive, a drive that restarts or loses its enable, commands
 states it passes, its faults and refusals in its own words) and is pinned bit for bit: every frame put on a bus, every command a
 drive was sent and the firmware's state every `every` steps, hashed, against this platform's golden (tests/goldens.py).
 
-The goldens were recorded 12-01 from the C core while it matched the retired Python firmware (host/firmware.py, the spec until E4)
-bit for bit on every one of these scenarios (tests/test_g474c_cosim.py, deleted with it), the known C-only divergences (SD9: the C core
+The goldens were recorded 12-01 from the C core while it matched the retired Python firmware (the spec until E4)
+bit for bit on every one of these scenarios (a co-simulation, deleted with it), the known C-only divergences (SD9: the C core
 forgets a leg's angle that may have restarted) apart. A change of what the firmware sends re-records them (--force-regen, reviewed)."""
 
 from __future__ import annotations

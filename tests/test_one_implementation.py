@@ -73,7 +73,7 @@ def _range_tables() -> set[str]:
 # §13-B constants: name -> the one module that defines it (None: the name must not be defined in production at all).
 OWNERS: dict[str, str | None] = {
     "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "balance/can.py",
-    "TICK": "host/fwsend.py", "DRIVE_TICK": "balance/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
+    "TICK": None, "DRIVE_TICK": "balance/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
     "HZ": "host/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
@@ -81,7 +81,7 @@ OWNERS: dict[str, str | None] = {
     "HOLD_ERR": "host/rigdata.py", "RAMP_ERR": "host/rigdata.py", "TH_MIN": "host/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
     "TH_MAX": "host/rigdata.py", "MOVE_PEAK_MAX": "host/rigdata.py", "RUN_PEAK": "host/rigdata.py",
     "TRIM_PEAK": "host/rigdata.py", "TRAJ_TH_MAX": "host/rigdata.py",
-    "EASE": "host/rigdata.py", "READ_HZ": "host/machine.py",
+    "EASE": "host/rigdata.py", "READ_HZ": None,
     "RELEASE_TILT": "host/powerrules.py", "MIN_PEAK": "host/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": "host/certify.py",
     "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapestat.py", "FINE_STEP": "host/tapestat.py",
@@ -93,7 +93,7 @@ LATER: dict[str, str] = {
     "RATE": "X71: host/delivery.py RATE and balance/can.py RATE are two meanings of one name",
     "RATE_INT": "X71: host/delivery.py RATE → RATE_INT (with its importers)",
     "CAN_BIT_RATE": "X71: balance/can.py RATE → CAN_BIT_RATE",
-    "TICK": "X71: balance/drive.py TICK → DRIVE_TICK; fwsend's TICK stays",
+    "TICK": "X71: balance/drive.py TICK → DRIVE_TICK (the firmware's tick is fw_cfg.h FW_TICK, read by host/machine.py)",
     "DRIVE_TICK": "X71: balance/drive.py TICK → DRIVE_TICK",
 }
 

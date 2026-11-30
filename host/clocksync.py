@@ -2,7 +2,7 @@
 docs/hardware/controller-g474.md §5: the G474 stamps its encoder reads with
 its own TIM time, not the PC's). Each status carries the G474's time when
 it went out (`now`) and the G474's own least offset of the host's frames
-(`off`: host/fwplay.py Playout's, G474 time − host tag, the downlink's least
+(`off`: the G474's playout's, fw_play.c: G474 time − host tag, the downlink's least
 latency in it). The host keeps the uplink's, a leaky minimum of its arrival
 − `now` that rises RISE s per s as the G474's does (the crystals drift
 either way) and starts again from an arrival more than REBASE s above it

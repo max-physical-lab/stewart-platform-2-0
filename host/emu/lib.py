@@ -43,7 +43,7 @@ def _load() -> C.CDLL:
     lib = C.CDLL(str(_build()))
     dp, vp = C.POINTER(C.c_double), C.c_void_p
     sig = {
-        "sl_fw_new": (vp, [dp, C.c_double]), "sl_fw_free": (None, [vp]), "sl_fw_set_cal": (None, [vp, dp, dp]),
+        "sl_fw_new": (vp, [dp, C.c_double]), "sl_fw_free": (None, [vp]), "sl_fw_set_cal": (None, [vp, dp, dp]), "sl_fw_force_state": (None, [vp, C.c_int]),
         "sl_fw_run": (None, [vp, C.c_double]), "sl_fw_usb": (None, [vp, C.c_double, dp, C.c_double, C.c_int]),
         "sl_fw_power": (C.c_int, [vp, C.c_double, C.c_int]),
         "sl_fw_can_rx": (None, [vp, C.c_double, C.c_int, C.c_char_p, C.c_int, C.c_double]),
@@ -109,7 +109,7 @@ def quant(x: float) -> int:
 
 
 class Play:
-    """firmware/g474/core/fw_play.c: host/fwplay.py Playout."""
+    """firmware/g474/core/fw_play.c: the playout."""
 
     def __init__(self):
         self.h = L.sl_play_new()
@@ -183,6 +183,10 @@ class FwC:
 
     def set_cal(self, abs_zero, land) -> None:
         L.sl_fw_set_cal(self.h, _d(abs_zero), _d(land))
+
+    def force_state(self, state: int) -> None:
+        """Tests only: put the core in `state` (fw_state) and nothing else (what a command meets there)."""
+        L.sl_fw_force_state(self.h, state)
 
     def run(self, t: float) -> None:
         L.sl_fw_run(self.h, t)

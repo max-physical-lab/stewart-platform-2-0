@@ -11,7 +11,7 @@
 | Record everything: `Recorder().attach(host, machine)` (works on `Host` for both machines), `Run.save("<step>.npz")`; the analysis reads files. A read is a new G474 stamp (`Run` keeps `stamp` and the clock fit's `theta`; `read_t = stamp − theta` moves with every STATUS and is not an identity: 74 % of a real run's ticks looked like reads, 59.5 Hz were); `Run.reads` / `intervals_ms` / `stale` / `follow_stalls` and `ident/reads.py` are the one definition (old files without `stamp`: a jump of 2 ms) | lessons-from-1.0 E: no thinking from memory, no filtered logs |
 | Order matters (§0.1); step `level` runs **twice**: coarse at first power-on, final after `servo` and `latency` | level needs a held ball; servo and latency need a trim |
 | Power-down only from home → landing pose (never at tilt) | 1.0 fell 65 mm from pitch 23° |
-| Speed: motor ≤ 1500 RPM until `servo` clears it (K8 limit cycle), 0x9D set (129° motor, `host/fwboot.py`) before any F5 stream | servo42d-model §6, §8 |
+| Speed: motor ≤ 1500 RPM until `servo` clears it (K8 limit cycle), 0x9D set (129° motor, `FW_STALL_ERR` in `fw_cfg.h`) before any F5 stream | servo42d-model §6, §8 |
 | First moves are small (±2° crank, 1 s) and the plate is within reach of a hand on the supply | no data yet on back-drive (`simulation.md` placeholder list) |
 
 Output of the whole sequence: `calibration.json` (`host/calib.py` file: `legmap`, `sign`, `turns`, `zero`), the drive per leg, the camera latency/noise/extrinsics; then `ident/suite.py` compares sim and real. The ball's restitution and friction are not measured by any step (§5).
@@ -97,7 +97,7 @@ Findings the dry run produced: (1) the dry ladder 0.25 then 0.5 violated its own
 
 Code: `host/realmachine.py` (the `Machine` over a serial/CDC device), `host/wire.py` (the byte format, one codec for the host, the emulator and the firmware; `wire.ACTIONS` are the power actions), `host/realrun.py` (the 800 Hz tick on the wall clock), `host/realsession.py` (the real-link `Session` the server owns: connect, power, the safety rules; a library, it has no CLI), `host/realcmd.py` and `host/powerverb.py` (the served machine's commands), `host/calib.py` (the file below). The served machine is `host/server.py`; its commands are the verb table, driven by `host/client` (sync API + CLI). Design: [architecture.md](architecture.md) "實機與模擬機".
 
-**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the C firmware, the one the board runs, on the plant and six drive models; the difference from `--machine sim`, which runs the Python firmware, is in architecture.md "實機與模擬機"):
+**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the C firmware, the one the board runs, on the plant and six drive models; the difference from `--machine sim`, which runs the same C firmware in-process on its own clock, is in architecture.md "實機與模擬機"):
 
 ```
 uv run python -m host.server 8731 --machine emu            # the server owns the emulated link; --scale < 1 runs it slower than the wall clock
@@ -258,7 +258,7 @@ What RL may assume it does not know after steps 1–6, per parameter: the **1σ 
 
 | Parameter (sim name) | Centre | 1σ after calibration | Source of the σ | Matters to |
 |---|---|---|---|---|
-| Encoder zero error z, 6 cranks (`SimMachine.zero`) | `Cal.zero` | per crank **0.057° rms in the sim driver (max 0.14°) with the 14-hold plan; plan 0.14° rms** for the real machine (model with a 0.03° dead-band bias per base; 0.099° without; 7 holds 0.23°, 5 holds 0.36°); plate pose then ≤ 0.13 mm / 0.025° over the test poses (driver, max), `Cal.cov` is 2–3× conservative on that: sample from `Cal.cov` | §2 | `zero`, `z`, level: the largest single loss to Balance's standing error |
+| Encoder zero error z, 6 cranks (`CMachine.zero`) | `Cal.zero` | per crank **0.057° rms in the sim driver (max 0.14°) with the 14-hold plan; plan 0.14° rms** for the real machine (model with a 0.03° dead-band bias per base; 0.099° without; 7 holds 0.23°, 5 holds 0.36°); plate pose then ≤ 0.13 mm / 0.025° over the test poses (driver, max), `Cal.cov` is 2–3× conservative on that: sample from `Cal.cov` | §2 | `zero`, `z`, level: the largest single loss to Balance's standing error |
 | Home tilt after calibration | 0 | ≤ 0.015° (measured, golf, 4 draws) | §2 | Balance |
 | Dead band of the rolling friction (`level.FLOOR`) | 0.03° **[assumed]** | ±0.03° until a tilt ladder on the real plate | §2 | the level's floor |
 | Camera latency (`CameraSpec.latency`) | fitted | sim **0.03 ms**; real ±0.5 ms (3 repeats) | §4 | `t_ms`, `lat` |

@@ -45,7 +45,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_ASK_TX FW_FT(2)
 #define FW_F5_TX FW_FT(8)
 
-/* host/fwsend.py */
+/* delivery (g474-delivery) */
 #define FW_TICK (1.0 / 800)           /* the F5 timer */
 #define FW_LAG 2.5e-3                 /* from a target's host time to the middle of the hold it acts in */
 #define FW_DRIVE_TICK 0.995e-3        /* balance/drive.py TICK: the drive's nominal command tick */
@@ -56,29 +56,29 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_ZERO_REPLY 40e-3         /* s after a 0x92: the drive writes its flash first, 13.8-33.7 ms to its reply (26 bench measurements, 2026-11-25) */
 #define FW_HOLD_TIMER (FW_TICK / 2)
 #define FW_WIRES 12                   /* frames of a bus remembered (spans) */
-#define FW_UNLOCKED_EVERY 3 /* host/fwsend.py UNLOCKED_EVERY: a drive not locked to its tick gets a timer F5 every this many ticks (bench 2026-11-24: 800 Hz of F5 off the drive's tick hangs the drive until a 24 V cycle) */
-#define FW_PATTERN 3                  /* drive ticks per pattern (host/fwsend.py PATTERN) */
+#define FW_UNLOCKED_EVERY 3 /* a drive not locked to its tick gets a timer F5 every this many ticks (bench 2026-11-24: 800 Hz of F5 off the drive's tick hangs the drive until a 24 V cycle) */
+#define FW_PATTERN 3                  /* drive ticks per pattern */
 #define FW_F5N 1                      /* of them with an F5, the first ones: the rest are gaps (F5N) */
-/* host/fwslots.py */
+/* the locked slots (g474-delivery §4) */
 #define FW_AIM 0.75
 #define FW_REPLY_GUARD 0.11e-3
 #define FW_LATE_GUARD 30e-6
 #define FW_STAGGER 2.5
-/* host/fwplay.py */
+/* the playout (g474-delivery §2) */
 #define FW_RISE 200e-6
 #define FW_QUAD 2.5e-3
 #define FW_HOLD 25e-3
-/* balance/tickfit.py */
+/* the tick fit (fw_tick.c) */
 #define FW_WINDOW 128
 #define FW_SPAN 20
 #define FW_LOCK_N 6
-#ifndef FW_LOCK_ERR /* the Python mirror: balance/tickfit.py LOCK_ERR (50 us since the stamp day 2026-11-26) */
+#ifndef FW_LOCK_ERR /* 50 us since the stamp day 2026-11-26 */
 #define FW_LOCK_ERR 50e-6
 #endif
 #define FW_LOST 0.2
-#define FW_LOST_N 3 /* off-lock samples in a row before the fit starts again: one late reply (a 0.2-1 ms tail, 1.5 % of replies) is no slip (balance/tickfit.py LOST_N) */
+#define FW_LOST_N 3 /* off-lock samples in a row before the fit starts again: one late reply (a 0.2-1 ms tail, 1.5 % of replies) is no slip */
 #define FW_STALE 0.5
-/* host/firmware.py */
+/* the host link and the power steps */
 #define FW_USB_FAULT 0.25
 #define FW_REST 0.02
 #define FW_SETTLE 0.05
@@ -88,17 +88,17 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_QUIET_GIVE_UP 3e-3
 #define FW_REENABLE 1.32              /* balance/drive.py REENABLE */
 #define FW_CLEAR_WAIT (FW_REENABLE + 0.08)
-/* host/fwreads.py */
+/* the reads */
 #define FW_NO_REPLY 0.15
-/* host/fwpower.py */
+/* the power commands */
 #define FW_RELEASE_AFTER 0.01
 #define FW_RECHECK 0.01
 #define FW_CHECK_FOR 0.5
 #define FW_CLEAR_QUIET 0.32
 #define FW_READ_MAX 0.030 /* s: the oldest a position read of a drive that is ON may get before the timer's own slot asks (fw_slots.c) */
 #define FW_STALL_READ 0.045 /* s: a position-read gap this long while ON is counted per leg and its worst split into the scheduler's wait and the bus's round trip (LOG!, controller-g474.md §5) */
-#ifndef FW_FLAG_EVERY /* hardened reads: 0 = the flags (0x3E, 0x3A) take every 3rd/6th of a drive's read slots (host/fwreads.py ROTATION: the position then arrives 12 / 24 ms in turn, measured 2026-11-25); n > 0 = every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
-#define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the default (hardened path only; the unhardened core and the Python mirror are untouched). 0 = the old 12/24 ms rotation, for an A/B arm */
+#ifndef FW_FLAG_EVERY /* hardened reads: 0 = the flags (0x3E, 0x3A) take every 3rd/6th of a drive's read slots (the position then arrives 12 / 24 ms in turn, measured 2026-11-25); n > 0 = every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
+#define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the default (hardened path only; the unhardened core is untouched). 0 = the old 12/24 ms rotation, for an A/B arm */
 #endif
 #ifndef FW_STAGGER_BEAT
 #define FW_STAGGER_BEAT 1.2 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat (FW_FLAG_EVERY; FW_STAGGER, 2.5, is for reads that wait their turn in gap counts) */
@@ -117,7 +117,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_JUMP_TOL 0.0087 /* crank rad (0.5 deg): a read's jump is no restart while within the physical bound plus this. A guess pending the bench's measured read noise (before P1.10) */
 #define FW_JUMP_MARGIN 2.0 /* x FW_SLEW: the ceiling for a driven crank's overshoot (the drive's lag and its transients are not measured; a guess pending the bench, before P1.10) */
 #define FW_RELEASE_CONFIRM 10.0 /* s a refused Release (a leg with no crank angle) stays open for its confirmation */
-/* host/fwboot.py, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
+/* the boot's provisioning, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
  * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
 #define FW_STALL_ERR 12900
 #define FW_F5_RPM 3000 /* the F5 speed field (the bench hunt for the silent F5 hang tried 2500: no change) */

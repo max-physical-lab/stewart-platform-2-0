@@ -1,4 +1,4 @@
-/* The fault text: which legs, and the causes added to it (host/fwpower.py's messages). */
+/* The fault text: which legs, and the causes added to it. */
 #include <stdio.h>
 #include <string.h>
 

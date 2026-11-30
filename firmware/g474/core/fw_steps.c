@@ -1,4 +1,4 @@
-/* The timed steps of the power commands (host/fwpower.py): the enable check, the release check, the end of a clear. */
+/* The timed steps of the power commands: the enable check, the release check, the end of a clear. */
 #include <stdio.h>
 
 #include "fw_core.h"

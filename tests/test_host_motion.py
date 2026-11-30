@@ -135,7 +135,7 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json,
     # trajectory needed 3 % of the ceiling, the budgeted chatter 77 %: the worst of
     # 48 held sweeps).
     # Measured 0.70 on this held-out clock draw, T 0.156 s (the G474 locked to
-    # each drive's tick, host/fwsend.py; on the timer's budget T was 0.400 s
+    # each drive's tick, fw_send.c; on the timer's budget T was 0.400 s
     # and the load 0.603: a min-jerk move holds its peak speed only briefly)
     p = plan_move(dyn, RATE, FROM, TO, 1)
     plant, host, run = _live(rig_json)

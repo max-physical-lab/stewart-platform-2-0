@@ -1,4 +1,4 @@
-/* The G474's power states and what it does when a drive fails: host/fwpower.py (controller-g474 §6).
+/* The G474's power states and what it does when a drive fails (controller-g474 §6).
  *   booting  power-up: configure, find each origin, then off
  *   off      drives disabled, the platform where it fell (reads go on)
  *   enabling F3 1 per drive, then (once all are enabled) 0x92 -> F5 here per drive; on

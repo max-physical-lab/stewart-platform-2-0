@@ -1,5 +1,5 @@
-/* How the G474 delivers the host's crank angles as F5 frames: host/fwsend.py (Send) and the frames
- * it puts on a bus (host/fwsend.py _tx, _f5, _stream, _reply, _lock, _sends). */
+/* How the G474 delivers the host's crank angles as F5 frames, and the frames
+ * it puts on a bus. */
 #include <stdio.h>
 #include <string.h>
 
@@ -10,7 +10,7 @@ int fw_bus_of(const fw_t *f, int leg) { return f->bus_of[leg]; }
 double fw_motor(const fw_t *f, int i, double q) { return f->cfg.sign[i] * (f->cfg.ratio * (q - f->leg[i].c)); }
 #define motor fw_motor
 
-static void span(fw_bus *b, double a, double e) { /* host/fwkernel.py _span: the last WIRES frames' (start, end) */
+static void span(fw_bus *b, double a, double e) { /* the last WIRES frames' (start, end) */
     int h = b->span_h, m = b->span_len;
     if (m == FW_WIRES) {
         h = (h + 1) % FW_WIRES;
@@ -22,7 +22,7 @@ static void span(fw_bus *b, double a, double e) { /* host/fwkernel.py _span: the
     b->span_len = m + 1;
 }
 
-/* a frame to drive `leg` over its bus (host/fwsend.py _tx + balance/can.py Bus.send): the wire time is
+/* a frame to drive `leg` over its bus (balance/can.py Bus.send's timing): the wire time is
  * predicted here; the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
 bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
     fw_bus *b = &f->bus[fw_bus_of(f, leg)];
@@ -126,7 +126,7 @@ void fw_stream(fw_t *f, int leg, double mid) {
 
 /* a read's reply from drive i in at tr, n bytes: its first bit gives the drive's tick, unless it waited
  * for the bus (it began where another frame ended: an interval). Not `current`: the tick only
- * (balance/fwread.py tick_reply) */
+ */
 void fw_reply_tick(fw_t *f, int i, double tr, int nbytes, bool current) {
     fw_bus *b = &f->bus[fw_bus_of(f, i)];
     fw_leg *l = &f->leg[i];
@@ -201,7 +201,7 @@ double fw_send_wake(const fw_t *f) {
 bool fw_locked(const fw_t *f, int leg) { return isfinite(f->leg[leg].slot_t); }
 
 /* the F5 timer's tick (sending): each drive on its own tick if that is known and fresh, else it gets
- * this tick's F5 (host/fwsend.py _lock) */
+ * this tick's F5 */
 static void lock(fw_t *f, double t) {
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];

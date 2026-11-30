@@ -20,7 +20,7 @@ void can42d_cfg_read(fw_frame *f, uint8_t id, uint8_t code, int sub); /* 0x00 co
 void can42d_stall(fw_frame *f, uint8_t id, bool on, uint16_t time_units, uint16_t err_counts); /* 0x9D */
 void can42d_silence(fw_frame *f, uint8_t id, uint32_t ms); /* 0x98 heartbeat protection */
 
-/* the F5 target of motor angle x (rad): whole counts, nearest, halves up (balance/f5slots.py quant) */
+/* the F5 target of motor angle x (rad): whole counts, nearest, halves up */
 int64_t can42d_quant(double x);
 
 typedef struct {

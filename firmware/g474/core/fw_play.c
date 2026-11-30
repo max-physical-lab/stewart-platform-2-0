@@ -8,7 +8,7 @@ void fw_play_init(fw_play *p) {
 
 void fw_play_reset(fw_play *p) { p->count = 0; }
 
-/* balance/usblink.py play_put: the offset leaks up RISE s per s, down to the least arrival - tag */
+/* the offset leaks up RISE s per s, down to the least arrival - tag */
 void fw_play_put(fw_play *p, double local, double tag, const double *q) {
     double d = local - tag;
     if (isnan(p->off) || d > p->off + FW_PLAY_REBASE) {

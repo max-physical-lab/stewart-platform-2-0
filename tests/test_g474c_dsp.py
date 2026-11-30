@@ -1,5 +1,5 @@
 """The G474 firmware core's arithmetic (firmware/g474/core): the F5 target's whole counts (the nearest, halves up), the playout
-(fw_play.c: pinned per platform, recorded 12-01 while it matched the retired Python one, host/fwplay.py, bit for bit) and the
+(fw_play.c: pinned per platform, recorded 12-01 while it matched the retired Python one bit for bit) and the
 SERVO42D frames (the MKS spec: payload + (id + Σpayload) & 0xFF, pinned by a frame captured on the real drive). Each drive's tick
 fit: tests/test_tickfit.py."""
 

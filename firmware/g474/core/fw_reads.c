@@ -1,4 +1,4 @@
-/* The G474's reads of its drives and the replies to every request: host/fwreads.py (controller-g474 §3,
+/* The G474's reads of its drives and the replies to every request (controller-g474 §3,
  * §5). Over a bus each read is its own request frame served on a drive tick and answered over the
  * bus: one outstanding per drive (C2), given up on after NO_REPLY (fw_run), a reply asked before a
  * 0x92 or 0x3D (an epoch) dropped. A drive's read slot asks one register by ROTATION (0x31 mostly, the
@@ -147,7 +147,7 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
 
 /* a drive the core holds (driven or held, ON, STOPPED or FAULT) reads 0x3A = 0 and is not tripped: its supply was cut, so it restarted, its
  * 0x31 is 0 where the shaft stands and the crank angle is gone (fw_turn.c): the angle is forgotten and the machine faults. The ON words are
- * the Python spec's (host/firmware.py): kept, so the parity compares the same fault; the angle forgetting is C-only (SD9). */
+ * the retired Python firmware's (the scenario goldens pin them); the angle forgetting came with the C core (SD9). */
 static void disabled(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     if (l->enabled || !l->en_seen || l->drive != DV_ON || !(f->state == FW_ON || f->state == FW_STOPPED || f->state == FW_FAULT)) return;

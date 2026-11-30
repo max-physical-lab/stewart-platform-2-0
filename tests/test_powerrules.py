@@ -2,13 +2,12 @@
 
 import itertools
 
-import numpy as np
 import pytest
 
 from host import powerrules as R
-from host.fwpower import Power
+from host.emu import lib as c
 from host.powerrules import Ctx, View
-from host.wiremsg import QOK_ALL, STATES
+from host.wiremsg import ACTIONS, QOK_ALL, STATES
 
 KINDS, RIGS = ("sim", "emu", "real"), (R.PLATFORM, R.CRANK)
 GOOD = View("on", ("on",) * 6, False, QOK_ALL, None, None, 0.01, 0.0, True, None)
@@ -111,27 +110,13 @@ def test_reboot_legs_follow_the_c_rule():
     assert R.can_all(view, Ctx("sim"))["reboot"]["code"] == "not_on_kind"
 
 
-class _Fw(Power):  # host/fwpower.py's power(), every condition but the state favourable: at rest, none tripped, all enabled, booted
-    def __init__(self, state):  # (no FwBase.__init__: only what _power reads)
-        self.state, self.REST, self.SETTLE, self.CLEAR_WAIT = state, 1.0, 0.0, 0.0
-        self.p = type("P", (), {"t": 0.0, "drives": [None] * 6, "n": 6})()  # pyright: ignore[reportAttributeAccessIssue]  (a stub of the plant: _power reads t, drives, n)
-        self.drives, self.qd, self.enabled, self.booted = ["on"] * 6, np.zeros(6), np.ones(6, bool), set(range(6))
-        self.q, self.c, self.N, self.braked, self.fault, self.trip_only = np.zeros(6), np.zeros(6), 1.0, False, None, False
-
-    def _tx(self, *a): pass
-    def _expect(self, *a): pass
-    def _at(self, *a): pass
-    def _f5_all(self): pass
-    def _rewake(self): pass
-
-
-def test_state_sets_match_the_python_firmware_model():
+def test_state_sets_match_the_firmware():
+    """fw_power.c answers "not while <state>" exactly where STATES refuse: the C core (the hardened build), forced into each state,
+    every other condition left as a fresh core has it (those refuse in other words, never "not while")."""
     for state, action in itertools.product(STATES, ("enable", "release", "clear")):
-        try:
-            _Fw(state)._power(action)
-            said = None
-        except ValueError as e:
-            said = str(e)
+        fw = c.FwC(0.0, hardened=True)
+        fw.force_state(STATES.index(state))
+        said = None if fw.power(0.0, ACTIONS.index(action)) else fw.err
         fw_not_while = said is not None and "not while" in said
         ours = R.verdict(action, v(state=state, clearable=True), Ctx("sim"))
         assert (not ours.ok and ours.code == "state_not_allowed") == fw_not_while, (state, action, said, ours)

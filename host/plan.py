@@ -17,7 +17,7 @@ loop's bandwidth, sits mid-band; α_cmd = KV·(KP·(r − θ) − θ̇) answers 
 reference's distance from it. Evenly applied steps make a band of ω/rate;
 on the machine the band runs `spread` wider (delivery_spread: measured on
 the model, host/delivery.py): each drive's reference steps on its own tick
-(the G474 locked to it, host/fwsend.py), held one tick or, at the
+(the G474 locked to it, fw_send.c), held one tick or, at the
 pattern's gap, two about the trajectory (docs/hardware/g474-delivery.md).
 Bounding |g + c/T²| by |g| + |c|/T² makes the torque bound a quadratic in
 1/T (closed form) and the voltage bound, times ω ∝ 1/T, a cubic

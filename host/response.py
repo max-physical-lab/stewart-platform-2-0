@@ -7,7 +7,7 @@ A sample: t (s), the deviation (6: mm, deg; live the true pose less the
 host's setpoint, the battery's the pose less the reference run's), the
 drives' peak torque share since the last sample (|α|/ceiling, 1 =
 saturated: balance/plant.py take_load), the firmware's fault (0x9D stall
-trips, 0x3E tripped legs: host/fwpower.py), the ball (plate frame mm, or
+trips, 0x3E tripped legs: fw_power.c), the ball (plate frame mm, or
 None off the plate), and the true pose with `check(pose) -> in the motion
 space`: the pose of the largest deviation so far is checked, at most every
 CHECK_S and before the response is done (so the peak itself is). `check`

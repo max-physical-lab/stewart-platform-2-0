@@ -1,5 +1,5 @@
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
-// the firmware's state, each drive's, the fault; host/firmware.py) and its commands — Enable, Clear (stall trips), Release,
+// the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
 // host/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
 // E-stop is never disabled (DV8). Release takes two presses within ARM_MS; while the host's guard holds it (a code of

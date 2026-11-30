@@ -1,4 +1,4 @@
-/* The core's setup and its one entry for time: host/firmware.py G474.__init__, _events, _next_wake. */
+/* The core's setup and its one entry for time. */
 #include <stdio.h>
 #include <string.h>
 

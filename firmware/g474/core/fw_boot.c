@@ -1,4 +1,4 @@
-/* The G474's boot (controller-g474 §6 steps 2-3; host/fwboot.py): each drive, side by side, one request out
+/* The G474's boot (controller-g474 §6 steps 2-3): each drive, side by side, one request out
  * at a time (C2), each step on the last one's reply:
  *   stall?   read back what 0x9D holds (its answer 7 bytes);
  *   stall    0x9D written only if it differs (C4: a flash write, ~5.4 ms, the drive deaf meanwhile);

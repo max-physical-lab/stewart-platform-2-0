@@ -1,5 +1,5 @@
 """host/emu/cmachine.py CMachine: the G474's C firmware over the plant, stepped by a Runner (the simulated machine since E4 retired
-the Python one, host/firmware.py: on 11-30 a full-speed move on the two ended 0.0014 mm apart, at most 0.47 mm / 0.15 deg during it)."""
+the retired Python one: on 11-30 a full-speed move on the two ended 0.0014 mm apart, at most 0.47 mm / 0.15 deg during it)."""
 
 import json
 

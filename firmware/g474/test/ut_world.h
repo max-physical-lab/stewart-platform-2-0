@@ -1,5 +1,5 @@
 /* A core with the frames it sends collected, for the C unit tests that need no drive at all (the drives'
- * behaviour is the Python co-simulation's job, tests/test_g474c_cosim.py). */
+ * behaviour is tests/test_g474c_scenarios.py's job). */
 #ifndef UT_WORLD_H
 #define UT_WORLD_H
 #include "fw_core.h"

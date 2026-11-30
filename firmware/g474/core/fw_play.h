@@ -1,4 +1,4 @@
-/* The host's crank angles as a trajectory in time (host/fwplay.py Playout; g474-delivery §2). */
+/* The host's crank angles as a trajectory in time (g474-delivery §2). */
 #ifndef FW_PLAY_H
 #define FW_PLAY_H
 #include "fw_cfg.h"

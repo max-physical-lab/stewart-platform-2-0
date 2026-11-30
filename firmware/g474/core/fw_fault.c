@@ -1,4 +1,4 @@
-/* What the G474 does when a drive fails and when it is done booting (host/fwpower.py, controller-g474 6): the fault, the timed
+/* What the G474 does when a drive fails and when it is done booting (controller-g474 6): the fault, the timed
  * steps' table, the origin zero, the legs by drive state. */
 #include <stdio.h>
 #include <string.h>

@@ -20,7 +20,7 @@ NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = 0x01, 0x02, 0x03, 0x04, 0x81, 0x82, 0x83
 NO_TURN = -(2 ** 15)  # ORIGIN: this leg's turn is left as it is
-ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1; host/fwpower.py has the first four
+ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1 (fw_core.h FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 from .currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/currents.py: the one source)
 RESETS = ("power", "pin", "software", "watchdog", "lowpower")  # fw_reset (firmware/g474/core/fw_app.h): why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG

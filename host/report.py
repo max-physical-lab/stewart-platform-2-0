@@ -56,7 +56,7 @@ hello {proto "hwc/1", robot, robot_hash, joints (the 36 names: host/robotjson.py
 throw (to every page, as a drop or throw lets go): {throw: {id, t (sim s), kind, p, v, spin (world mm, mm/s,
   rad/s), speed, verified (one of the drops Balance is verified for), aim {xy, miss} | null, arc [[t, x, y, z]…]
   (the host's free-flight prediction until the table), landing {t, xy (plate mm), p (world mm), v, onPlate} | null}}
-frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
+frame host: the machine's power {state, drives, fault, clearable} (fw_power.c),
   encoder crank angles (rad) and its rates from them (null while any is
   unknown: a machine still booting; so are the crank targets), their pose
   by FK (`lost`: why it cannot drive from them, with `folded`: the legs past their

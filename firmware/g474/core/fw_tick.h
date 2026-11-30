@@ -1,5 +1,5 @@
-/* One drive's tick as the G474 fits it from the replies to its reads (balance/tickfit.py Tick;
- * g474-delivery §3): a least-squares line x = a + P n over the last WINDOW samples. */
+/* One drive's tick as the G474 fits it from the replies to its reads
+ * (g474-delivery §3): a least-squares line x = a + P n over the last WINDOW samples. */
 #ifndef FW_TICK_H
 #define FW_TICK_H
 #include "fw_cfg.h"
@@ -7,7 +7,7 @@
 typedef struct {
     double phase, period, nominal, last; /* G474 s: the anchor tick, the period, the nominal, the last sample */
     double low;                          /* s (<= 0): the window's lower envelope below the least-squares line: the tick itself (see fw_tick_sample) */
-    double nref, tref, sn, sy, snn, sny; /* the fit's running sums of n - nref and t - tref (balance/tickfit.py) */
+    double nref, tref, sn, sy, snn, sny; /* the fit's running sums of n - nref and t - tref */
     int32_t good, locked, len, head;     /* head: where the oldest sample is in the ring n[], x[] */
     int32_t wild;                        /* off-lock samples in a row (FW_LOST_N of them: a slip) */
     uint32_t v;                          /* counts the fit's changes */

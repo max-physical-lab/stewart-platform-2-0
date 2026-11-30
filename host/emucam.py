@@ -44,7 +44,7 @@ class EmuCam:
 
     @classmethod
     def of_host(cls, fd: int, cam, host, clock: Callable[[], float], truth: bool = False) -> EmuCam:
-        """For a host with a ClockSync at host.sync (host/fwplay.py's): its theta, read at each row."""
+        """For a host with a ClockSync at host.sync (host/clocksync.py): its theta, read at each row."""
         return cls(fd, cam, lambda: host.sync.theta, clock, truth)
 
     # ---- the host's side (balance.sensor.Sensor's and VisionSensor's) ----

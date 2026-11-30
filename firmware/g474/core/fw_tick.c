@@ -3,7 +3,7 @@
 #include <math.h>
 #include <string.h>
 
-#define FW_REBASE 4096.0 /* balance/tickfit.py REBASE */
+#define FW_REBASE 4096.0 /* ticks: the running sums are rebuilt from the window once n is this far past their reference (precision) */
 
 #define AT(t, j) (((t)->head + (j)) % FW_WINDOW)
 
@@ -112,7 +112,7 @@ void fw_tick_sample(fw_tick *t, double tick) {
 }
 
 int64_t fw_tick_index(const fw_tick *t, double local) {
-    return (int64_t)ceil((local - (t->phase + t->low)) / t->period - 1e-9); /* (phase + low: the kernel's copy, balance/fwread.py fit) */
+    return (int64_t)ceil((local - (t->phase + t->low)) / t->period - 1e-9); /* (phase + low: the fit's lower envelope) */
 }
 
 void fw_tick_confirm(fw_tick *t, double lo, double hi) {

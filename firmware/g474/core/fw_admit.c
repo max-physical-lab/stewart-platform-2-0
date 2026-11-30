@@ -1,5 +1,5 @@
-/* What the G474 does with a TARGET (host/firmware.py usb(); controller-g474 6, B6). The unhardened core (the parity runs)
- * takes every frame as the Python does. The real build admits a frame only if it is
+/* What the G474 does with a TARGET (controller-g474 6, B6). The unhardened core (the scenario goldens,
+ * tests/test_g474c_scenarios.py) takes every frame. The real build admits a frame only if it is
  *   in order      a tag not after the last admitted one is a late or replayed frame: dropped, counted, and it does
  *                 not feed the silence watchdog (a stuck host replaying one frame must not keep the machine ON);
  *   finite        a NaN or Inf angle is a fault (the host is broken), the targets held;

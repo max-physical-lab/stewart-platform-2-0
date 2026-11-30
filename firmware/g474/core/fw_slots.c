@@ -1,4 +1,4 @@
-/* The locked delivery's slots: host/fwslots.py (g474-delivery §4). Per drive the next slot is its tick
+/* The locked delivery's slots (g474-delivery §4). Per drive the next slot is its tick
  * slot_t and its place in the pattern slot_k (0 .. f5n-1 an F5, f5n .. pattern-1 a gap), sent at send_at:
  * AIM of a period before the tick, less its wire time. Per bus the frames due go earliest tick first
  * (earliest-deadline-first, non-preemptive as a CAN controller is, a frame that would miss its
@@ -66,7 +66,7 @@ static bool yields(const fw_t *f, int i, double tau) {
 }
 
 /* the place in the pattern drive i starts at (its slot_t set): of a pattern with F5s on at most half its ticks, the one that
- * puts its F5s farthest (round the pattern's length) from those of the drives of its bus already locked; else 0 (host/fwsend.py _start_k) */
+ * puts its F5s farthest (round the pattern's length) from those of the drives of its bus already locked; else 0 */
 int fw_start_k(const fw_t *f, int i) {
     int pat = f->pattern, f5n = f->f5n;
     if (2 * f5n > pat) return 0;
@@ -219,7 +219,7 @@ bool fw_acquiring_by_partner(const fw_t *f, int j) {
     return f->leg[j].drive == DV_ON && !isfinite(f->leg[j].slot_t) && partner;
 }
 
-/* the reads due on this F5 timer tick: its drives' slots (host/firmware.py _slots) */
+/* the reads due on this F5 timer tick: its drives' slots */
 void fw_slots(fw_t *f) {
     if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
     unsigned due = 0;

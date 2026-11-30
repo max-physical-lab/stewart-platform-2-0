@@ -1,5 +1,4 @@
-/* The G474 firmware core: host/firmware.py G474 and its mixins (fwsend, fwslots, fwreads, fwboot,
- * fwpower, fwplay) in C, bus mode, "locked" delivery, whole-count F5 targets. No HAL: a port feeds it
+/* The G474 firmware core (the spec of the simulated machine too, host/emu/cmachine.py since E4): bus mode, "locked" delivery, whole-count F5 targets. No HAL: a port feeds it
  * frames and time and takes frames out (fw_port). Time is G474 seconds (double); every entry takes
  * `now`, the time the caller reached (the Python's p.t). One object, static storage, no heap. */
 #ifndef FW_CORE_H
@@ -33,9 +32,9 @@ typedef struct {
     int pattern;       /* drive ticks per pattern (FW_PATTERN) */
     int f5n;           /* of them with an F5 (FW_F5N); 0: pattern - 1 for a pattern that is not the default */
     double tim_period, tim_phase; /* the F5 timer on the G474's clock */
-    double isr_margin; /* dispatch ISR latency allowance (the Python's plant step, 0.1 ms) */
+    double isr_margin; /* dispatch ISR latency allowance (the plant's step, 0.1 ms) */
     double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
-    bool hardened;     /* the real build's safety layer (controller-g474 §6, §8): the full provisioning boot with the drive's enable state read first, target validation, fresh-read checks. false = host/firmware.py exactly (the parity runs) */
+    bool hardened;     /* the real build's safety layer (controller-g474 §6, §8): the full provisioning boot with the drive's enable state read first, target validation, fresh-read checks. false = the core the scenario goldens pin (tests/test_g474c_scenarios.py) */
     uint32_t fw_id;    /* the source hash baked in (lessons E) */
 } fw_cfg_t;
 
@@ -155,7 +154,7 @@ bool fw_config_ref(fw_t *f, double now, const uint8_t *addr, const int8_t *sign,
 bool fw_origin(fw_t *f, double now, const int16_t *turns);   /* host/wire.py ORIGIN: the live re-zero of crank turns (fw_config.c); false: refused, f->err says why */
 int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
 uint32_t fw_crc32(const uint8_t *p, size_t n);
-bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* host/firmware.py usb(); true: counted in STATUS tgt (fw_admit.c) */
+bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* true: counted in STATUS tgt (fw_admit.c) */
 bool fw_power(fw_t *f, double now, int action);   /* false: refused, f->err says why (the Python's ValueError) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end);
 void fw_tx_done(fw_t *f, int bus, double t_end);  /* the port: a frame left the bus (TX complete) */
