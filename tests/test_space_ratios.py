@@ -59,7 +59,10 @@ def test_a_legs_reach_is_sized_by_its_residuals_sources_and_the_ball_agrees():
     through: they get their upstream joints' ratios, and their sampled
     change over the ball stays within that fall."""
     P = Platform(load_scene().rig)
-    q = np.array([-114.857, -33.536, -21.25, 0, 0, 0])
+    # 1.195x the JS's extreme: with the 108.6 mm crank leg 5's gimbal nears its lock there (Rr, R2, R3's ratios 0.51-0.70, its
+    # upstream joints' 0.58-0.60), not at 1.0x (0.03); from 1.197x the ratios pass 1 (the series diverges: no bound), 1.22x does
+    # not close (12-01)
+    q = np.array([-114.857, -33.536, -21.25, 0, 0, 0]) * 1.195
     assert all(P.solve(u * q).ok for u in np.linspace(0, 1, 300)[1:])
     X = states(P.last(), P.center, ERR)
     d = wrap(np.stack([r.q for r in P.solve_many(X)]) - P.last_q())

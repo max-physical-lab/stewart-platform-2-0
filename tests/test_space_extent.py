@@ -117,8 +117,8 @@ def test_a_kinematic_climb_on_the_machine_restores_its_branch():
     scene = load_scene()
     sp = Space(scene.rig, None, Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog))
     P = sp.platform()
-    out = run(climb(sp, P, AxisObjective(2, -1), meshes=False))  # −z: the R1 stops (−18.6 with the error)
-    assert -21 < out["value"] * -1 < -15 and out["stop"]["type"] == "joint"
+    out = run(climb(sp, P, AxisObjective(2, -1), meshes=False))  # −z: the R1 stops (−30.2 with the error, 108.6 mm crank; −18.6 before)
+    assert -33 < out["value"] * -1 < -27 and out["stop"]["type"] == "joint"
     Q = sp.platform()  # the path walks again to the same pose, the same cranks
     f = run(follow(sp, Q, out["path"], meshes=False))
     assert f["reached"] == len(out["path"]) - 1 and np.allclose(Q.last_q(), P.last_q(), atol=1e-6)

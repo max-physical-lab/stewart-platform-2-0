@@ -20,7 +20,7 @@ from space.scene import load_scene
 from space.space import Space
 
 BASES = [[0, 0, 0, 0, 0, 0], [0, -15, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8], [0, 0, 30, -12, 6, 0]]
-Y60 = [0, -60, 0, 0, 0, 0]
+PAST = [0, -100, 0, 0, 0, 0]  # past the machine's −y boundary (−71.2 mm on the 108.6 mm crank; −60 is inside it now)
 
 
 @pytest.fixture(scope="module")
@@ -97,7 +97,7 @@ def test_a_pose_the_machine_admits_has_every_extreme_of_its_ball_in_the_design_s
     was seen before), and each of its twelve extremes clear of the design's
     clearance; past the boundary, refused without the memo too."""
     m, C = tw["machine"], tw["C"]
-    ym = m.segment(m.platform(), Y60)["pose"][1]
+    ym = m.segment(m.platform(), PAST)["pose"][1]
     alone = Space(tw["rig"], Collider(tw["scene"]), tw["limits"], err=ERR)
     for y in [0, -10, -20, -30, -38, ym + 0.5, ym + 0.05]:
         P, pose = m.platform(), np.array([0, y, 0, 0, 0, 0], float)

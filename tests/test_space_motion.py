@@ -59,7 +59,7 @@ def test_a_check_moves_only_to_feasible_poses(setup):
     sp = setup[0]
     P = sp.platform()
     assert sp.check(P, [0, 0, 10, 0, 0, 0])["stop"] is None
-    stop = sp.check(P, [0, 0, 0, 25, 0, 0])["stop"]
+    stop = sp.check(P, [0, 0, 0, 35, 0, 0])["stop"]  # (108.6 mm crank: roll 25° is in the space; 35° meets L3's R1 limit)
     assert stop["type"] == "joint" and "limit" in stop_text(stop)
     assert np.allclose(P.last(), [0, 0, 10, 0, 0, 0])
     with pytest.raises(ValueError, match="6 finite"):
