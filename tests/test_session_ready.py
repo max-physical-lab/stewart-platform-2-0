@@ -114,7 +114,12 @@ def cold():
 
 
 @pytest.fixture
-def refusing(cold):
+def refusing(cold, monkeypatch):
+    """The machine refuses `refusals` releases; the host's rules pass (host/powerrules.py would refuse a release while this cold
+    emulator is off, "not while off", before the machine is asked): what is tested is release_retry's loop over the machine's refusals."""
+    from host import realsession  # noqa: PLC0415
+
+    monkeypatch.setattr(realsession.powerrules, "check", lambda *a, **k: None)
     real = cold.machine.power
     rig = {}
 
