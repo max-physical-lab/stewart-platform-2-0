@@ -1,0 +1,89 @@
+"""host/caltrim.py: the platform rig's trim is an increment taken in any state (user 11-30) — during a move it moves that leg by the trim
+on top of whatever the mode sends; increments add up in memory and in the file (whatever other writer came between); beyond MAX_ZERO the
+file holds them in trim_pending; without a file the trim is the session's."""
+
+import json
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host import calib, caltrim
+from host.calstore import CalStore
+from host.emu.cmachine import CMachine
+from host.host import Follow, Host
+from host.runner import Runner
+from space.scene import ASSETS
+
+GOOD = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 0, 0, 0, 0, 0],
+        "zero": [0.0] * 6, "current_ma": [1000] * 6, "meta": {"by": "test"}}
+
+
+@pytest.fixture
+def cal_file(tmp_path, monkeypatch):
+    path = tmp_path / "calibration.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    calib.save(calib.validate(GOOD), path)
+    return path
+
+
+def session(cal):
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    return SimpleNamespace(host=Host(rig, 800.0), runner=SimpleNamespace(lock=threading.Lock()), calib=cal, machine=None, log=None)
+
+
+def test_increments_add_up_in_memory_and_in_the_file_whatever_came_between(cal_file):
+    s = session(calib.load(cal_file))
+    live = SimpleNamespace(session=s)
+    caltrim.trim(live, 2, 0.5)
+    caltrim.trim(live, 2, 0.25)
+    caltrim.flush()
+    CalStore(cal_file, fullsync=False).update("host:current", "another writer", lambda d: d.update(current_ma=[900] * 6))
+    caltrim.trim(live, 4, -0.1)
+    caltrim.flush()
+    want = np.radians([0, 0, -0.75, 0, 0.1, 0])
+    np.testing.assert_allclose(s.host.cal, want, atol=1e-12)
+    doc = json.loads(cal_file.read_text())
+    np.testing.assert_allclose(doc["zero"], want, atol=1e-12)
+    assert doc["current_ma"] == [900] * 6 and s.calib.rev == doc["rev"]
+
+
+def test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pending(cal_file):
+    s = session(calib.load(cal_file))
+    live = SimpleNamespace(session=s)
+    for _ in range(6):
+        caltrim.trim(live, 0, -2.0)  # 12° > MAX_ZERO (11.5°)
+    caltrim.flush()
+    doc = json.loads(cal_file.read_text())
+    assert doc["zero"][0] == pytest.approx(np.radians(10.0)) and doc["trim_pending"]["legs"] == [0]  # (its last zero in range: five presses)
+    assert doc["trim_pending"]["zero"][0] == pytest.approx(np.radians(12.0))
+
+
+def test_without_a_file_the_trim_is_the_sessions():
+    s = session(calib.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
+    msg = caltrim.trim(SimpleNamespace(session=s), 1, 0.3)
+    assert "this session only" in msg and s.host.cal[1] == pytest.approx(-np.radians(0.3))
+
+
+def _move(trim_at: float | None) -> np.ndarray:
+    """A 10° yaw sweep on the C machine; a +0.5° trim of leg 3 pressed `trim_at` s into it: the cranks 0.3 s after the sweep's end."""
+    m = CMachine(None, seed=5)
+    host = Host(m.plant.rig, 800.0)
+    m.calibrate_host(host)
+    run = Runner(host, m)
+    s = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), calib=calib.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))
+    host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * np.sin(np.pi * min(t, 1.0))], 1.0)
+    t0 = m.plant.t
+    if trim_at is not None:
+        run.advance(t0 + trim_at)
+        caltrim.trim(SimpleNamespace(session=s), 3, 0.5)
+    run.advance(t0 + 1.3)
+    return np.degrees(m.plant.cranks()[0] - m.plant.q0)
+
+
+def test_a_trim_pressed_mid_move_moves_that_leg_by_it_and_no_other():
+    plain, trimmed = _move(None), _move(0.4)
+    d = trimmed - plain
+    assert d[3] == pytest.approx(0.5, abs=0.02)  # (the hold's own sag differs by a hair at another crank angle)
+    assert np.abs(np.delete(d, 3)).max() < 0.02

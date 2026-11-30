@@ -203,6 +203,10 @@ def crank_write(live, action: str, msg: dict) -> str:
 
     if live.crank is None and action == "zero.apply":
         return platform_zero(live, msg)
+    if live.crank is None and action == "trim":
+        from host import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)
+
+        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]))
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank
