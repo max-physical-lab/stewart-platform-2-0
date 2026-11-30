@@ -8,6 +8,7 @@ typedef struct {
     double phase, period, nominal, last; /* G474 s: the anchor tick, the period, the nominal, the last sample */
     double nref, tref, sn, sy, snn, sny; /* the fit's running sums of n - nref and t - tref (balance/tickfit.py) */
     int32_t good, locked, len, head;     /* head: where the oldest sample is in the ring n[], x[] */
+    int32_t wild;                        /* off-lock samples in a row (FW_LOST_N of them: a slip) */
     uint32_t v;                          /* counts the fit's changes */
     uint32_t epoch;                      /* counts its restarts (fw_tick_reset): tick counts n are comparable within one */
     uint32_t st_n, st_h[6];              /* diagnostics (kept across restarts): samples, and |error| against the fit by bin: <10 <20 <50 <100 <200 >=200 us */

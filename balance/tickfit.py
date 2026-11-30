@@ -3,7 +3,7 @@ on arrays the firmware's Python and the plant's kernel (balance/fwread.py)
 both work on: one compiled implementation, so the two cannot differ.
 
 Rows of TF (float: PHASE, PERIOD, NOMINAL, LAST, then the fit's sums NREF,
-TREF, SN, SY, SNN, SNY) and TI (int: GOOD, LOCKED, LEN, V) per drive; its
+TREF, SN, SY, SNN, SNY) and TI (int: GOOD, LOCKED, LEN, V, WILD) per drive; its
 samples (tick counts from the anchor, their times) the first TI[LEN] of its
 rows of TN and TX, oldest first: a deque of WINDOW (the oldest dropped). V
 counts the fit's changes (host/fwkernel.py _elig copies a drive's fit when
@@ -35,13 +35,15 @@ WINDOW = 128  # samples in the least-squares fit (~1.3 s at 100 Hz)
 SPAN = 20  # ticks the samples must span before the period is fitted (the nominal till then)
 LOCK_N = 6  # samples in a row within LOCK_ERR to lock
 LOCK_ERR = 50e-6  # s (stamp day 2026-11-26: 50 us locks 8-20 % unlocked vs 19-42 % at 20 us; C: fw_cfg.h FW_LOCK_ERR)
-LOST = 0.2  # of a period: a sample this far off the prediction starts the fit again (unlocked)
+LOST = 0.2  # of a period: a sample this far off the prediction is off-lock
+LOST_N = 3  # off-lock samples in a row that start the fit again (unlocked): one late reply (a 0.2-1 ms tail) is left out (C: FW_LOST_N)
 STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
 REBASE = 4096  # ticks the sums' reference may lag the newest sample
 
 PHASE, PERIOD, NOMINAL, LAST, NREF, TREF, SN, SY, SNN, SNY = range(10)  # TF columns
-GOOD, LOCKED, LEN, V = range(4)  # TI columns
+GOOD, LOCKED, LEN, V, WILD = range(5)  # TI columns (WILD: off-lock samples in a row)
+NTI = 5
 
 
 @numba.njit(inline="always")
@@ -86,7 +88,7 @@ def _append(TF, TI, TN, TX, i, m, t):
 @numba.njit(cache=True)
 def reset(TF, TI, i):
     TF[i, PHASE], TF[i, PERIOD], TF[i, LAST] = np.nan, TF[i, NOMINAL], -np.inf
-    TI[i, GOOD], TI[i, LOCKED], TI[i, LEN] = 0, 0, 0
+    TI[i, GOOD], TI[i, LOCKED], TI[i, LEN], TI[i, WILD] = 0, 0, 0, 0
     TF[i, NREF] = TF[i, TREF] = TF[i, SN] = TF[i, SY] = TF[i, SNN] = TF[i, SNY] = 0.0
     TI[i, V] += 1
 
@@ -108,11 +110,15 @@ def sample(TF, TI, TN, TX, i, tick, buf):
     P = TF[i, PERIOD]
     m = round((tick - TF[i, PHASE]) / P)
     e = tick - (TF[i, PHASE] + m * P)
-    if abs(e) > LOST * P:  # a slip, or a wrong count: start again from here
+    if abs(e) > LOST * P:  # off the prediction: one is a late reply (left out), LOST_N in a row a slip or a wrong count
+        TI[i, WILD] += 1
+        if TI[i, WILD] < LOST_N:
+            return
         reset(TF, TI, i)
         TF[i, LAST] = tick
         _anchor(TF, TI, TN, TX, i, tick)
         return
+    TI[i, WILD] = 0
     L = TI[i, LEN]
     if m <= TN[i, L - 1]:
         return  # the same tick again (or an older one)
@@ -162,7 +168,7 @@ class TickBank:
     """n drives' fits (a firmware's): `views` the Tick of each."""
 
     def __init__(self, n: int, nominal: float):
-        self.TF, self.TI = np.zeros((n, 10)), np.zeros((n, 4), np.int64)
+        self.TF, self.TI = np.zeros((n, 10)), np.zeros((n, NTI), np.int64)
         self.TN, self.TX = np.zeros((n, WINDOW)), np.zeros((n, WINDOW))
         self.buf = np.zeros((2, WINDOW))
         self.TF[:, NOMINAL] = nominal

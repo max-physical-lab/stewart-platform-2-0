@@ -52,7 +52,7 @@ void fw_tick_reset(fw_tick *t) {
     t->phase = NAN;
     t->period = t->nominal;
     t->last = -INFINITY;
-    t->good = t->locked = t->len = t->head = 0;
+    t->good = t->locked = t->len = t->head = t->wild = 0;
     t->nref = t->tref = t->sn = t->sy = t->snn = t->sny = 0.0;
     t->v++;
 }
@@ -80,12 +80,14 @@ void fw_tick_sample(fw_tick *t, double tick) {
         t->st_n++;
         t->st_h[a < 10 ? 0 : a < 20 ? 1 : a < 50 ? 2 : a < 100 ? 3 : a < 200 ? 4 : 5]++;
     }
-    if (fabs(e) > FW_LOST * P) { /* a slip, or a wrong count: start again from here */
+    if (fabs(e) > FW_LOST * P) { /* off the prediction: one is a late reply (left out), FW_LOST_N in a row a slip or a wrong count */
+        if (++t->wild < FW_LOST_N) return;
         fw_tick_reset(t);
         t->last = tick;
         anchor(t, tick);
         return;
     }
+    t->wild = 0;
     if (m <= t->n[AT(t, t->len - 1)]) return; /* the same tick again (or an older one) */
     append(t, m, tick);
     int L = t->len;

@@ -24,7 +24,7 @@ class Ref:
     def reset(self) -> None:
         self.phase, self.period = math.nan, self.nominal
         self.n, self.x = deque(maxlen=T.WINDOW), deque(maxlen=T.WINDOW)
-        self.good, self.locked, self.last = 0, False, -math.inf
+        self.good, self.locked, self.last, self.wild = 0, False, -math.inf, 0
 
     def sample(self, tick: float) -> None:
         self.last = tick
@@ -35,10 +35,14 @@ class Ref:
             return
         m = round((tick - self.phase) / self.period)
         e = tick - self.time(m)
-        if abs(e) > T.LOST * self.period:
+        if abs(e) > T.LOST * self.period:  # a late reply left out; LOST_N in a row: a slip, start again
+            self.wild += 1
+            if self.wild < T.LOST_N:
+                return
             self.reset()
             self.sample(tick)
             return
+        self.wild = 0
         if m <= self.n[-1]:
             return
         self.n.append(m)
@@ -117,3 +121,19 @@ def test_a_long_stream_rebases_its_sums_and_keeps_the_line():
         tk.sample(tick)
     _same_line(ref, tk)
     assert abs(tk.period - P) < 2e-9  # and it is the drive's own
+
+
+def test_one_late_reply_keeps_the_lock_and_lost_n_in_a_row_start_again():
+    """A reply 0.2-1 ms past its tick (1.5 % of replies, the bench's share: host/emu/rig.py JITTER) is no slip: it is left
+    out and the lock holds; LOST_N off the prediction in a row is one (the fit starts again from the last)."""
+    P, t = 1e-3, Tick(1e-3)
+    for k in range(40):
+        t.sample(k * P)
+    assert t.locked
+    phase, period = t.phase, t.period
+    t.sample(40 * P + 0.6e-3)  # late
+    assert t.locked and (t.phase, t.period) == (phase, period)
+    t.sample(41 * P)
+    for k in range(T.LOST_N):
+        t.sample(42 * P + k * P + 0.5 * P)  # half a tick off, LOST_N times: a slip
+    assert not t.locked and t.phase == 42 * P + (T.LOST_N - 1) * P + 0.5 * P

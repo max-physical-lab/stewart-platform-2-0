@@ -76,6 +76,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_LOCK_ERR 50e-6
 #endif
 #define FW_LOST 0.2
+#define FW_LOST_N 3 /* off-lock samples in a row before the fit starts again: one late reply (a 0.2-1 ms tail, 1.5 % of replies) is no slip (balance/tickfit.py LOST_N) */
 #define FW_STALE 0.5
 /* host/firmware.py */
 #define FW_USB_FAULT 0.25

@@ -109,7 +109,7 @@ void sl_tick_known(fw_tick *t, double tick, double period, double local) { fw_ti
 double sl_tick_get(fw_tick *t, int what) {
     switch (what) {
     case 0: return t->phase; case 1: return t->period; case 2: return t->last; case 3: return t->good;
-    case 4: return t->locked; case 5: return t->len; default: return NAN;
+    case 4: return t->locked; case 5: return t->len; case 6: return t->wild; default: return NAN;
     }
 }
 int sl_tick_fresh(fw_tick *t, double local) { return fw_tick_fresh(t, local); }
