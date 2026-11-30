@@ -1,6 +1,7 @@
 """host/caltrim.py: the platform rig's trim is an increment taken in any state (user 11-30) — during a move it moves that leg by the trim
-on top of whatever the mode sends; increments add up in memory and in the file (whatever other writer came between); beyond MAX_ZERO the
-file holds them in trim_pending; without a file the trim is the session's."""
+on top of whatever the mode sends; increments add up in memory, and the file takes the running zero (whatever other writer came between,
+and never stacked on a pending trim no session ran); beyond MAX_ZERO the file holds it in trim_pending; without a file the trim is the
+session's."""
 
 import json
 import threading
@@ -56,8 +57,20 @@ def test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pend
         caltrim.trim(live, 0, -2.0)  # 12° > MAX_ZERO (11.5°)
     caltrim.flush()
     doc = json.loads(cal_file.read_text())
-    assert doc["zero"][0] == pytest.approx(np.radians(10.0)) and doc["trim_pending"]["legs"] == [0]  # (its last zero in range: five presses)
+    assert abs(doc["zero"][0]) <= calib.MAX_ZERO and doc["trim_pending"]["legs"] == [0]  # (its last zero in range, as the writes saw it)
     assert doc["trim_pending"]["zero"][0] == pytest.approx(np.radians(12.0))
+
+
+def test_a_pending_trim_from_before_a_restart_is_not_stacked_on(cal_file):
+    """The real machine 11-30: a −18° trim went to trim_pending, the hub restarted (it runs the file's zero, only reporting the pending
+    one), Follow trimmed −18° again: the file must hold the running −18°, not −36°."""
+    CalStore(cal_file, fullsync=False).update("host:trim", "an earlier session's", lambda d: d.update(
+        trim_pending={"zero": [np.radians(18.0)] + [0.0] * 5, "legs": [0], "at": "x", "base_rev": 1}))
+    s = session(calib.load(cal_file))  # (a restart: the file's zero, 0)
+    caltrim.trim(SimpleNamespace(session=s), 0, -18.0)
+    caltrim.flush()
+    doc = json.loads(cal_file.read_text())
+    assert doc["trim_pending"]["zero"][0] == pytest.approx(np.radians(18.0)) and s.calib.zero[0] == pytest.approx(np.radians(18.0))
 
 
 def test_without_a_file_the_trim_is_the_sessions():

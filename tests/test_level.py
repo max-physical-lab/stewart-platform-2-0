@@ -20,7 +20,7 @@ def test_the_ramp_is_speed_and_acceleration_limited_and_stops_on_the_target():
         vs.append(v[0])
         t += 1 / 800
     vs = np.array(vs)
-    assert trim == pytest.approx(want) and v[0] == 0
+    assert trim is not None and v is not None and trim == pytest.approx(want) and v[0] == 0
     assert np.abs(vs).max() <= RAMP * (1 + 1e-9) and np.abs(np.diff(vs)).max() * 800 <= RAMP_ACC * (1 + 1e-6)
     assert ramp(np.full(6, 1e-6), None, 1 / 800)[0] is None and ramp(None, None, 1 / 800) == (None, None)
 
