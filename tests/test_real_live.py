@@ -11,7 +11,7 @@ import pytest
 from hwc import wire
 from hwc.serve.lease import Lease
 
-from host import leasing, machsel, modereg, reallive, robotjson
+from host import leasing, machsel, modereg, reallive, realscripts, robotjson
 from host.policy import REAL_POLICY
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -42,7 +42,7 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     frame = json.loads(json.dumps(_wait(out, lambda m: m.get("type") == "frame")))
     hello = json.loads(json.dumps(live.hello()))
     assert wire.check(hello, frame, robotjson.robot_of(live.rig)) == []
-    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == list(modereg.MODES) and list(hello["scripts"]) == ["excite"]
+    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == list(modereg.MODES) and list(hello["scripts"]) == list(realscripts.REGISTRY)
     assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == {"idle", "move", "script"} and frame["mode"] == "idle"
     q = np.asarray(frame["q"], float)  # the joint vector the pages draw: 6 legs × 6, solved on the host at base.pose
     assert q.shape == (36,) and np.isfinite(q).all() and "joints" not in frame["host"] and "drawn" not in frame["host"]
@@ -101,6 +101,6 @@ def test_a_real_frame_says_what_the_simulated_one_says(rig_json, session):
     live, out, _ = session
     rf, rh = _wait(out, lambda m: m.get("type") == "frame"), live.hello()
     assert set(rf) ^ set(sf) == {"sim"}  # driver, lease, power_can on both (P1.3, P1.5)
-    assert set(sf["host"]) <= set(rf["host"]) and set(rf["host"]) - set(sf["host"]) == {"link", "tick", "failed"}  # idle sim: the real frame says all of it
+    assert set(sf["host"]) <= set(rf["host"]) and set(rf["host"]) - set(sf["host"]) == {"link", "tick", "failed", "late_frames"}  # idle sim: the real frame says all of it
     assert set(rh) ^ set(sh) == {"ret", "rally", "sim"} and hostframe.MODE_KEYS <= set(sf["host"])
     assert set(rh["balance"]) == set(sh["balance"]) and rh["ratio"] == sh["ratio"] and rh["home"] == sh["home"]
