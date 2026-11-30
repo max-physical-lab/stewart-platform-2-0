@@ -17,7 +17,7 @@
 | 埠 | 誰 | 位置 |
 |---|---|---|
 | 8710 | `host.server` 預設（127.0.0.1；felix 上綁其 Tailscale IP）；登錄為 `dev` | 任何機器 |
-| 8730 | sim hub：launchd `com.stewart2.sim`，服務 `~/deploy/sim`（`deploy-felix.sh sim`） | felix，tailnet |
+| 8730 | sim hub：launchd `com.stewart2.sim`，服務 `~/deploy/sim`（`deploy-felix.sh sim`）；狀態 `~/sp2-state/sim/`（校正、last pose、視覺紀錄、tapes、runs 是模擬機自己的；12-01 前與 REAL 共用 `~/sp2-state`，SIM 上的 trim／Follow 會寫實機的 calibration.json） | felix，tailnet |
 | 8731 | real hub：launchd `com.stewart2.real`，服務 `~/deploy/real`（`deploy-felix.sh real`）；machine 與序列埠由 `~/sp2-state/env/real.env` 的 `SP2_MACHINE` 指定；校正 `~/sp2-state/calibration.json`；頁面正上方 SIM｜REAL 切換 | felix，tailnet |
 | 8751 | `vision.camd`（登錄為 `camd`，loopback）；現行由 Terminal 跑 `deploy/camd.command`，見下 | felix，loopback |
 | 8711／8739 | `scratch1`／`scratch2`：登錄於 `deploy/endpoints.json`，無預設服務 | felix，tailnet |

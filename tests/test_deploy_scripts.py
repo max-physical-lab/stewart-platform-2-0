@@ -92,6 +92,8 @@ def test_sp2_host_sim_has_no_log_and_rotates(tmp_path):
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "sim"]
     assert (logs / "sim.err.log").stat().st_size == 0 and (logs / "sim.err.log.1").stat().st_size == 2048
+    envs = (tmp_path / "uv-env").read_text()  # its own state, not the real machine's (12-01: SIM's trims wrote the real calibration.json)
+    assert f"SP2_STATE_DIR={tmp_path / 'state' / 'sim'}\n" in envs and (tmp_path / "state" / "sim").is_dir()
 
 
 
