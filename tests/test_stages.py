@@ -114,5 +114,6 @@ def test_the_job_s_output_reaches_the_caller_as_it_is_and_its_exit_code_too(tmp_
 def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):
     root = Path(__file__).resolve().parent.parent
     r = subprocess.run(["uv", "run", "--no-project", "python", str(root / "tools" / "stages.py"), "exec", "--", "echo", "hi there"],
-                       capture_output=True, text=True, env={**os.environ, "SP2_STAGED": "1"}, cwd=root)
+                       capture_output=True, text=True, cwd=root,  # (uv warns on stderr that --frozen/--no-sync mean nothing with --no-project)
+                       env={**{k: v for k, v in os.environ.items() if k not in ("UV_FROZEN", "UV_NO_SYNC")}, "SP2_STAGED": "1"})
     assert r.returncode == 0 and r.stdout == "hi there\n" and r.stderr == ""
