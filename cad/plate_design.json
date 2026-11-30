@@ -3,5 +3,5 @@
  "beta": 8.9,
  "e": 5,
  "radius": 140.0,
- "note": "design/threshold.mjs (0.1 deg) + 212-ray refine-6 check + select.mjs 2026-10-17: smallest collision-free beta (stiffest plate per r); among the threshold designs the highest Q = J*sMin^2, ties within 2 % to the stiffer (r 115 beta 9.1 Q 0.986 vs r 117.5 beta 8.9 Q 0.981, J 0.907 vs 0.957); e = 5 mm moves the binding limit off the gearbox (built into cad/crank_hub.step). radius 140 = Ø280, the size the factory cuts (the mounts need >= 137.11: footprint + 3 mm rim). docs/mechanics.md section 5"
+ "note": "threshold study (0.1 deg; JS tool since removed) + 212-ray refine-6 check + select (since removed) 2026-10-17: smallest collision-free beta (stiffest plate per r); among the threshold designs the highest Q = J*sMin^2, ties within 2 % to the stiffer (r 115 beta 9.1 Q 0.986 vs r 117.5 beta 8.9 Q 0.981, J 0.907 vs 0.957); e = 5 mm moves the binding limit off the gearbox (built into the crank hub, since replaced by the built arm parts). radius 140 = Ø280, the size the factory cuts (the mounts need >= 137.11: footprint + 3 mm rim). docs/mechanics.md section 5"
 }
