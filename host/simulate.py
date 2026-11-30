@@ -40,27 +40,18 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from plant import joints
 
     from .dynamics import model_for
-    from .emu.cmachine import wired
-    from .host import Host
+    from .emu.inproc import assemble
     from .hostframe import block, drawn
-    from .machine import machine_clocks
     from .rate import RATE
-    from .runner import Runner
     from .safety.guard import Safety
     from .scriptrun import ScriptRun
     from .served.realtwin import home_plan
-    from .shadow.plantver import plant as make_plant
     from . import world
 
     t_wall = time.perf_counter()
     rng = np.random.default_rng(zlib.crc32(name.encode()))
-    abs0 = rng.uniform(0, 2 * np.pi, 6)  # each drive's magnet at pose 0 (0x35)
-    clocks, tim = machine_clocks(rng)
-    p = make_plant("golf", None, clocks=clocks, abs0=abs0)  # booted, on at pose 0
-    machine, link = wired(p, tim, rng)
-    host = Host(p.rig, RATE)
-    machine.calibrate_host(host)  # the magnets' zero error, as the hub's calibration file holds it
-    runner = Runner(host, machine, link=link)
+    sim = assemble(rng)  # booted, on at pose 0
+    p, machine, host, runner = sim.plant, sim.machine, sim.host, sim.runner
     spaces = {} if spaces is None else spaces
     if (safety := spaces.get(p.signature)) is None:  # npm run space since the last run: the old space is moot
         for old in spaces.values():
