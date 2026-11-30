@@ -17,7 +17,9 @@ from space.scene import ASSETS, load_scene
 from space.space import Space
 
 HOME = [0, 0, 30, 0, 0, 0]
-CHORDS = [[0, 0, 30, -25, 0, 0], [0, 0, 30, 15, 15, 0], [-130, 0, 30, 0, 0, 0], [0, 120, 30, 0, 0, 0]]  # each stops on a mesh pair under the error
+# each stops on a mesh pair under the error (108.6 mm crank, 12-01: the 68.8 mm one's roll -25° and roll+pitch 15° chords now
+# reach their ends, so a roll+pitch -30° and a yaw 70° stand in; tested: pitch ±40° reaches, roll -45° stops on an R1 limit)
+CHORDS = [[0, 0, 30, -30, -30, 0], [0, 0, 30, 0, 0, 70], [-130, 0, 30, 0, 0, 0], [0, 120, 30, 0, 0, 0]]
 
 
 def _space(collider):
