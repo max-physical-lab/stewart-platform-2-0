@@ -101,7 +101,7 @@ STM32G474 ──┤                  └─ ID3 (leg_2)
 
 ## 5. 排程（主迴圈）
 
-IK、設定點濾波、規劃、安全檢查都在 PC（`host/`，2026-10-17 定案）；G474 只做曲柄角 → F5 與編碼器讀取。PC ↔ G474 的介面＝`host/machine.py`（模擬端 `host/emu/cmachine.py` `CMachine` 跑同一份 C 核心：開機、致能、放開、停止、故障與清除照本節與 §6）：
+IK、設定點濾波、規劃、安全檢查都在 PC（`host/`，2026-10-17 定案）；G474 只做曲柄角 → F5 與編碼器讀取。PC ↔ G474 的介面＝`host/machine/machine.py`（模擬端 `host/emu/cmachine.py` `CMachine` 跑同一份 C 核心：開機、致能、放開、停止、故障與清除照本節與 §6）：
 
 ```
 USB 收到（PC 每 tick 一幀，800 Hz）：6 個曲柄角 + 主機時間標籤 → 軌跡（最近三幀的二次式，g474-delivery §2）
@@ -109,13 +109,13 @@ USB 收到（PC 每 tick 一幀，800 Hz）：6 個曲柄角 + 主機時間標�
   乘該腿符號；目標沒變也照送：同時是 0x98 的心跳），其餘是空檔、每隔數個空檔放一次讀取（100 Hz，同匯流排的顆數彼此錯開 2.5 tick）
   未鎖定的驅動器：800 Hz 計時器送軌跡（g474-delivery §4、§4.4）
 RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 tick 估計（g474-delivery §3）→ 該顆未回請求 −1
-USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/link/clocksync.py`；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`ClockSync`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
+USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/link/clocksync.py`；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`ClockSync`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine/machine.py `Status`）
 ```
 
 - **位置讀值的節拍（`FW_FLAG_EVERY`，環境 `drg_st10_beat`；預設已是 beat，見 §10）**：舊輪替 `ROTATION = {POS,POS,TRIP,POS,POS,EN}` 讓 TRIP／EN 吃掉位置的槽，且每 7 個空檔讀一次（空檔成對，間隔交替 10／11 tick）又被「同匯流排 2.5 tick 讓位」推遲：實機 run100 的位置新值間隔嚴格 12／24 ms 交替（99%）、平均 59.4 Hz、p99 25 ms（`host/link/reads.py` 在共模擬重現：62 Hz、p99 24 ms、std 5.4 ms；同一支也讀真機錄檔：兩邊都走 `host/link/reads.py`，讀值身分 = G474 stamp 變了，不是 `read_t` 變了）。beat 模式（只在 hardened）：每顆的位置在 G474 時間上固定 1/`read_hz` 的拍（同匯流排三顆彼此錯 1/3 拍、讓位窗 `FW_STAGGER_BEAT` 1.2 tick），在拍後的第一個空檔槽讀（不是「每 n 個空檔」，晚了不追趕）；旗標（0x3E、0x3A 輪流）在兩次位置之間自己的空檔、每 `FW_FLAG_EVERY` 次位置讀一次，不佔位置的拍（`core/fw_slots.c` `uniform_read`）。共模擬量到：位置間隔 中位 9.94 ms、p99 11.98 ms、std 1.07 ms（舊 5.46）、**100.0 Hz**（舊 62）；匯流排幀率 1559 → 1724/s、線上佔用 35.9% → 39.5%（讀取多了 38%）。剩下的 ~1 ms 是空檔槽只佔 3 tick 中的 2 個，加上驅動器在自己 tick 服務請求（排在 F5 後面晚一 tick）。`FW_BEAT_PATTERNS=n` 把拍設成 n 個 F5 週期整數倍（4 → 83.8 Hz、std 0.6 ms）。旗標讀每 ~100 ms 一次（舊 ~97 ms），follow 看門狗的偵測延遲＝`FW_FOLLOW_WIN`（0.3 s）＋最多一個位置間隔（舊 ≤24 ms → ≤12 ms）。**2026-12-01 讀取只放在 F5 之後的空檔**（`fw_slots.c` `reply_clear`；pattern 3 = 每 3 tick 一個）：F5 前一格空檔的讀取，回覆正好在下一個 F5 該送時才到，F5 依 `fw_reply_hazard`（同 CAN ID）等它，排在同匯流排其他 F5 後面而錯過自己的 tick（模擬機器 2 s 掃描每次 1–5 個晚一 tick，`host/delivery.py` 最差 chatter 712，Python 模型沒有這個等待時 320）。改後：沒有 F5 晚到，最差 chatter 回到 ~320；但三顆的 F5 因時脈差（≤ ±0.5 %）每 ~0.3 s 漂進同一 tick，那時讀取槽也同 tick、一個 pattern 只一個，所以讓位窗 `FW_STAGGER_BEAT` 1.2 → 0.9 tick（不同 tick 即可），旗標讀至少離位置讀 2 tick、並讓給到期的同匯流排位置讀（`partner_due`）。模擬機器量到：位置 100 Hz、最舊 12.3 ms（原 24 ms）、間隔 p99 12.1 ms；旗標各 ~8 Hz（原 ~10 Hz）。**實機待燒錄驗證**（讀取節奏與 F5 準時率）。
 - **tick 告知在擬合直線上（12-01 實機二分）**：52b161a4 把 tick 告知在視窗殘差的下包絡（NTP 最小值濾波），模擬器的 chatter 好看，但實機每個槽的期限隨之提前：skips 每顆 2–4 → 180–215/s、slips 0.3 → 5–11/s、tx_refused 5.6 → 372/s（四個建置逐一燒錄、致能保持量 health 計數）。已拿掉；現行（直線＋12-01 讀槽）實機 skips 1.6–2/s、slips ~0.1/s、f5_deferred 22.5/s（52744c8e 為 268/s），全速 move 中 skips ~1.2/s、到位 0.05 mm。**教訓**：模擬器沒有派送延遲（ISR／USB 服務），任何改動送達時序的韌體都要在實機看 `health` 的 skips／slips／tx_refused，模擬器的 chatter 不能代替。
 - PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），**PC 靜默 250 ms（on 時，沒有任何有效幀）→ G474 自己 fault 並保持**（各腿保持最後目標、0x98 心跳照送，絕不 release、絕不自動 enable；實作 `fw_cfg.h` `FW_USB_FAULT`）。這是主機當機、拔線、USB 接收卡死時的最後防線；主機自己的偵測更快（見下，50 ms）。不要讓 0x98 心跳跟著停。
-- **線上格式**（USB CDC 的位元組流）：`host/link/wire.py` 檔頭是規格，主機（`host/served/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474/`）共用同一份（`tests/fixtures/wire_frames.json` 是兩邊共用的黃金向量）：COBS 分幀（標準 COBS：滿 254 個非零位元組的 run 後不加 0x01）+ CRC-16/CCITT-FALSE（`binascii.crc_hqx`，check 0x29B1）；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/cal/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、`tgt`/`ack`、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
+- **線上格式**（USB CDC 的位元組流）：`host/link/wire.py` 檔頭是規格，主機（`host/machine/realmachine.py`）、模擬的 G474（`host/emu/emulator.py`）與韌體（`firmware/g474/`）共用同一份（`tests/fixtures/wire_frames.json` 是兩邊共用的黃金向量）：COBS 分幀（標準 COBS：滿 254 個非零位元組的 run 後不加 0x01）+ CRC-16/CCITT-FALSE（`binascii.crc_hqx`，check 0x29B1）；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/cal/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、`tgt`/`ack`、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
 
 - 讀取跟控制解耦（A7）；檔位：ACTIVE 800 Hz／SETTLED 50 Hz／IDLE 10 Hz F5 + 讀取（≥10 Hz 才餵得到 0x98 的 300 ms）。**檔位只管 CAN 上的 F5 與讀取，不管 USB 的 STATUS**：STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何檔位都一樣。主機以「STATUS 靜默 50 ms（`LINK_TIMEOUT`，= 40 個報告）」判斷斷線並送 `stop`，STATUS 若降到 10 Hz 就會在 IDLE 誤判斷線、不斷重連。
 - **CONFIG 的選用尾巴（wire rev 2，`fw_config_ref`、`ut_continuity.c`）**：payload 後可再接 `mask u8`＋6×float32 `q_ref`（曲柄 rad，G474 回報的座標，含整圈）：主機上次在靜止時見到每腿的角度。開機還沒讀到的腿，整圈數取離 `q_ref` 最近的（同 reboot 的連續性），不用 CONFIG 圈數的視窗；已有角度或已有自己 `q_ref`（沉默前的記憶）的腿不動。它不在 CRC 內（是下一次開機的提示，不是接線）。mask 點名的值必須有限且在 ±41 圈內，否則整個 CONFIG 被拒（ok=0）、什麼都不改。沒有參考時主機送舊長度的 CONFIG（逐位元同 rev 1）；**rev 1 的韌體會丟掉帶尾巴的幀**，所以主機只在有 `last_pose` 時才送，兩端一起燒。
@@ -236,7 +236,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 - **讀值節拍**：`FW_FLAG_EVERY=5`（`firmware/g474/core/fw_cfg.h` 預設，只在 hardened 路徑：`fw_slots.c`／`fw_reads.c`）。共模擬量測：中位 10.04 ms、p99 14.21 ms、98.5 Hz。非 hardened 路徑與 Python 鏡像不受影響。
 - **鎖定窗** `LOCK_ERR` = 50 µs（韌體 `FW_LOCK_ERR`）；未鎖定 tick 只多花 CPU，不影響安全。
 - **follow_check 視窗**：從 F5 行程超過 `FW_FOLLOW_SPAN` 那刻起算，再等 `FW_FOLLOW_WIN` = 0.3 s 才故障；靜止的驅動器遇一步大跳不會誤判。
-- **讀值年齡**：host `AGE_MAX` = 0.1 s = C `FW_READ_FRESH`；`READ_HZ` = 100.0（`host/machine.py` = C `read_hz`）。C 專屬的 `FW_READ_MAX` = 0.030 s（排程上限）在鏡像沒有對應，是預期的。
+- **讀值年齡**：host `AGE_MAX` = 0.1 s = C `FW_READ_FRESH`；`READ_HZ` = 100.0（`host/machine/machine.py` = C `read_hz`）。C 專屬的 `FW_READ_MAX` = 0.030 s（排程上限）在鏡像沒有對應，是預期的。
 - **Python 鏡像範圍**：鏡像只對應非 hardened 核心（research／RL 路徑）。hardened 行為（beat、讀值年齡上限與 FIFO 重問、follow_check 視窗）只在 C core，驗證靠 `--machine emu`（跑同一份 C）與 `firmware/g474/test/ut_*.c`。
 - **FW_ID**＝crc32（`firmware/g474/fwid.py`，唯一計算處）：源碼去註解、空白正規化、字面值原樣，再加建置旗標（不同 env 的 ID 不同）；註解與排版不改 ID，程式或旗標才改。
   主機不自算期望值，只比對校準的 `meta.fw`（不釘則只記錄），故 production 重編不會被拒、註解改動不需重燒重標。

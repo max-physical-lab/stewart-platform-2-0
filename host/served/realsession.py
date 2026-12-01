@@ -1,6 +1,6 @@
 """The host driving a real (or emulated) machine, headless: the bring-up session.
 
-The same Host as the live session's (host/host.py), on the wall clock (host/served/realrun.py), over host/served/realmachine.py.
+The same Host as the live session's (host/host.py), on the wall clock (host/served/realrun.py), over host/machine/realmachine.py.
 It is what bring-up needs before the pages do: connect (the
 calibration refused if absent: host/machsel.py), power (enable, release, stop, clear), hold, a certified way home and
 Balance, a status report, the event log. The real machine
@@ -23,12 +23,13 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from host.link import calgeom
-from host.cal import geomsim, rezero, zerocheck
+from host.emu import geomsim
+from host.cal import rezero, zerocheck
 from .. import machsel
 from core import paths
 from ..safety import powerrules, powerview
 from ..opening import Opening
-from ..absent import AbsentMachine
+from host.machine.absent import AbsentMachine
 from ..applied import Applied
 from ..link.calmodel import IDENTITY
 from ..cal.calstore import CalStore
@@ -292,7 +293,7 @@ class Session:
 
     @classmethod
     def absent(cls, why: str) -> Session:
-        """A session with no machine behind it yet (host/absent.py): what a hub serves while its device is not plugged in. Nothing is opened
+        """A session with no machine behind it yet (host/machine/absent.py): what a hub serves while its device is not plugged in. Nothing is opened
         and nothing is driven; host/served/relink.py takes it over when the device comes (RealLive.adopt)."""
         clock = Clock(1.0)
         return cls(AbsentMachine(why), IDENTITY, clock, EventLog(None, clock, raw=False))

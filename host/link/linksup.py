@@ -167,7 +167,7 @@ class Supervisor(LinkCore):
 
     def _watch(self) -> None:
         try:
-            with self.pump_lock:  # (a diagnosis read owns the pipe while it holds this: host/served/realdiag.py)
+            with self.pump_lock:  # (a diagnosis read owns the pipe while it holds this: host/machine/realdiag.py)
                 got = self._pump(self.clock.wall(self.link_timeout / 4))
         except LinkClosed as e:
             self._lose(f"read: {e}")

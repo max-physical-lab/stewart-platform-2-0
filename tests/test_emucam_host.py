@@ -1,4 +1,4 @@
-"""host/emucam.py on a pipe of hand-written rows (no emulator): plant times mapped to the host's (t − theta), ready clamped
+"""host/emu/emucam.py on a pipe of hand-written rows (no emulator): plant times mapped to the host's (t − theta), ready clamped
 to the host's now, an unseen ball None, a closed pipe an error at update(), a host that stops polling losing the oldest."""
 
 import math
@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.emu.camwire import ROW, TRUTH
-from host.emucam import QUEUE, EmuCam
+from host.emu.emucam import QUEUE, EmuCam
 
 
 def cam_on(rows: list[bytes], *, theta=0.5, now=10.0, truth=False, close=True):

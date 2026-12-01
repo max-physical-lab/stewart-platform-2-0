@@ -29,8 +29,8 @@ import numpy as np
 
 from hw.drive import DRIVE_TICK
 
-from .link.fwcfg import const
-from .link.wiremsg import Status
+from host.link.fwcfg import const
+from host.link.wiremsg import Status
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)

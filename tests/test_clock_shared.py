@@ -1,6 +1,6 @@
 """host/link/linkio.py Clock: one link time for the host and the emulator through a shared file (`path`), a scale change that never jumps link
 time, and a pause (scale 0) that stops it and that a sleeper waits out. The SIM's pause and rate (sim.pause, sim.timescale) on the emulated
-machine set it; the emulator's process reads it (host/emulator.py --clock)."""
+machine set it; the emulator's process reads it (host/emu/emulator.py --clock)."""
 
 import threading
 import time

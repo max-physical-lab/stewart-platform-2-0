@@ -1,6 +1,6 @@
 """How a hub's session is opened: Session.open's arguments past the machine's spec, kept by the hub's live session (RealLive.opening; opened by Session.opened) so
 every session it opens again is opened as the first was: a device that comes back (host/served/relink.py), and on the emulated machine a
-power-cycle or a new ball (host/emureset.py: sim.reset, sim.kind, a new emulator).
+power-cycle or a new ball (host/emu/emureset.py: sim.reset, sim.kind, a new emulator).
 
 The emulated machine's own (ball, booted, camera) are its launch's (host/emu/process.py launch); the session's twin is built for the same
 ball (host/served/realsession.py: one ball, the emulator's and Balance's). A real G474 runs at scale 1: the scale is the emulator's link clock."""

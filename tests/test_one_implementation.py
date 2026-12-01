@@ -89,7 +89,7 @@ def _range_tables() -> set[str]:
 
 # Constants: name -> the one module that defines it (None: the name must not be defined in production at all).
 OWNERS: dict[str, str | None] = {
-    "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/timing.py", "CAN_BIT_RATE": "hw/can.py",
+    "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/machine/timing.py", "CAN_BIT_RATE": "hw/can.py",
     "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
     "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "host/cal/boardrun.py",

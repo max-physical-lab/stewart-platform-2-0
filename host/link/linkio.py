@@ -1,7 +1,7 @@
 """What the real link stands on: a clock, a byte transport and the bring-up event log.
 
 `Clock`: the host's clock for the link. Real hardware: scale 1 (the monotonic clock from the clock's
-creation). `scale` < 1 stretches time for the emulator (host/emulator.py): the same wall seconds are
+creation). `scale` < 1 stretches time for the emulator (host/emu/emulator.py): the same wall seconds are
 `scale` link seconds, so a loaded computer still keeps up; every link time (tags, timeouts, the tick
 schedule) is in link seconds, `wall()` converts a duration for a blocking call.
 

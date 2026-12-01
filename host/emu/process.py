@@ -1,4 +1,4 @@
-"""The host's side of the emulator's process (host/emulator.py, the emulated G474 on a pty): `launch` starts it and waits for its
+"""The host's side of the emulator's process (host/emu/emulator.py, the emulated G474 on a pty): `launch` starts it and waits for its
 device and calibration; EmuProcess speaks its stdin/stdout protocol: lines in (`fault`, `reboot`, `ball`, `disturb`), and out one
 answer per asked line (EMU_BALL, EMU_DISTURB) and the world report (EMU_WORLD, the latest kept). Nothing of the simulator loads
 here: the child has it."""
@@ -137,7 +137,7 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
     host's shared clock file (host/link/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
     owned = None if clock is not None else Clock(timescale, path=shared_clock())  # no host clock: this process makes the child's, so the caller's time is the emulator's
     clock = clock if owned is None else owned.path
-    cmd = [sys.executable, "-m", "host.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant,
+    cmd = [sys.executable, "-m", "host.emu.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant,
            *(["--clock", clock] if clock else [])]
     cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []),
                                         *(["--camera-marks"] if camera_marks else [])]

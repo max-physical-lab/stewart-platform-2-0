@@ -1,6 +1,6 @@
 """host/safety/lastpose.py on the emulated G474 (the C firmware on the crude plant, the drive models): the whole-turn check, the hold, its lift by a rezero.
 
-The emulator's faults used here (host/emulator.py `fault <leg> ...`, `reboot <cause>`): `mute` (a drive that does not answer), `restart` (a
+The emulator's faults used here (host/emu/emulator.py `fault <leg> ...`, `reboot <cause>`): `mute` (a drive that does not answer), `restart` (a
 drive whose supply was cut: its 0x31 reads 0 where its shaft stands), `turn <k>` (its count k whole turns off: the bench's CONFIG-window
 error, injected on the counter because the emulator's CONFIG carries the host's own turns: the only added hook), and `reboot <cause>`
 (an MCU reset)."""

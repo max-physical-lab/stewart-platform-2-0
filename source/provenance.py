@@ -26,7 +26,7 @@ the bytes still match (the same content, re-expressed), so the note can then cha
                        plant/plant.py Plant refuses it stale (masses built from other materials)
     joint_limits.json  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
                        STEP, TOL); Limits refuses it swept under others (the geometry: its signatures)
-    delivery.json      host/delivery.py measures; host/timing.py timing() is its terms, checked by
+    delivery.json      host/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
                        source/assetsfresh.py delivery_check()
 """
 
@@ -233,7 +233,7 @@ def upgrade(path: Path | None = None) -> list[str]:
 
 TERMS = {  # product -> "module:function" giving its terms now: the module that owns them, imported where they are asked for
     "joint_limits.json": "space.terms:limits_terms",
-    "delivery.json": "host.timing:timing",
+    "delivery.json": "host.machine.timing:timing",
 }
 
 

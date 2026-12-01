@@ -1,5 +1,5 @@
 """The emulator's marker camera: the board's corners the sim's camera sees on the emulated plant, written to the pipe as one row
-per frame, for host/emumarkcam.py to read as host/sense/marker.py MarkFrames (the hub's camera, the same tap the recordings use).
+per frame, for host/emu/emumarkcam.py to read as host/sense/marker.py MarkFrames (the hub's camera, the same tap the recordings use).
 
 The camera is host/sense/marker.py's MarkerSensor on the inner Plant (the rig's camera, the corners at their fixed plate positions); the
 wire is the same shape as host/emu/camwire.py's ball rows, with the fixed id set in it:

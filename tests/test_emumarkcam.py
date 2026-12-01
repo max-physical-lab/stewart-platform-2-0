@@ -1,4 +1,4 @@
-"""The emulator's marker rows (host/emu/markwire.py) read by host/emumarkcam.py on a pipe of hand-written rows (no emulator):
+"""The emulator's marker rows (host/emu/markwire.py) read by host/emu/emumarkcam.py on a pipe of hand-written rows (no emulator):
 the fixed id set in, the seen corners out (ids, marks, the first px), plant times on the host's clock, an empty frame, a closed pipe."""
 
 import math
@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.emu.markwire import MARK_ROW, pack_row
-from host.emumarkcam import EmuMarkCam
+from host.emu.emumarkcam import EmuMarkCam
 from host.sense.marker import N_IDS
 
 

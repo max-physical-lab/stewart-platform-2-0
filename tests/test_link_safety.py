@@ -1,4 +1,4 @@
-"""The real link's safety rules (host/served/realmachine.py, linksup.py, linkcore.py), one rule a test: CONFIG never reaches a powered G474, a
+"""The real link's safety rules (host/machine/realmachine.py, linksup.py, linkcore.py), one rule a test: CONFIG never reaches a powered G474, a
 machine found on is stopped, no pose that is not a pose is written, the gates on send and power, the loss paths, the close.
 Against the scripted G474 (tests/fake_g474.py) or, for the unit gates, a stub pipe (tests/linkkit.py)."""
 
@@ -11,7 +11,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 from host.link.linkio import Clock, EventLog, LinkError
 from host.link.wiremsg import Status
-from host.served.realmachine import RealMachine
+from host.machine.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, StubPipe, machine
 from tests.waiting import holds_within

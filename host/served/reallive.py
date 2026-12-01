@@ -33,7 +33,7 @@ from hwc.serve.inbox import Inbox
 from .. import machsel, verbs
 from core import paths
 from . import realcmd, realframe, realmove, realrecord, realscripts
-from ..absent import AbsentMachine
+from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
@@ -72,9 +72,9 @@ class RealLive:
         self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
-        self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emutime.py)
+        self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
         self.inbox = Inbox(self.policy)
-        self.throws, self.throw = 0, None  # an emulator's drops and throws (host/emuworld.py), as the SIM counts them
+        self.throws, self.throw = 0, None  # an emulator's drops and throws (host/emu/emuworld.py), as the SIM counts them
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
         self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
@@ -110,11 +110,11 @@ class RealLive:
 
     @property
     def absent(self) -> bool:
-        """No device behind the session yet (host/absent.py): nothing drives, and the frames say `no_device`."""
+        """No device behind the session yet (host/machine/absent.py): nothing drives, and the frames say `no_device`."""
         return isinstance(self.session.machine, AbsentMachine)
 
     def demote(self, why: str, first: float | None = None) -> None:
-        """The device's port is gone (host/served/relink.py Unplug), or the emulated machine is opened again (host/emureset.py): this session becomes
+        """The device's port is gone (host/served/relink.py Unplug), or the emulated machine is opened again (host/emu/emureset.py): this session becomes
         an absent one, the old session is closed (its drives told stop; for a device that is gone the stop cannot reach it, and the firmware's
         silence handling holds the drives). The host commands nothing while absent. The device is looked for again, as live.opening says
         (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""

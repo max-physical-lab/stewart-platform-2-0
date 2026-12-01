@@ -1,12 +1,12 @@
 """The emulated machine's world report and disturbances: host/disturb.py's Disturber and the frame's `sim` block on
 the emulator's plant (the inner plant.plant.Plant: needs --plant mujoco).
 
-`disturb <json>` lines on stdin (host/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's
+`disturb <json>` lines on stdin (host/emu/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's
 settle band while it runs) are answered by one EMU_DISTURB line (the event's id, or why not). The responses are sampled on the
 plant's clock (Disturber.tick, each SAMPLE s while one is open) against the pose the drives are told: forward kinematics of the
 crank angles the firmware's TARGETs were admitted at, less the encoders' zero error, the firmware's fault beside it. Every
 FRAME s of plant time an EMU_WORLD line carries what only a simulation knows: the ball, the drives' peak load since the last, the
-disturbances' frame, how fast the emulator ran (rt, rtMax: host/emulator.py Emulator.pace) (the host keeps the latest: EmuProcess.world)."""
+disturbances' frame, how fast the emulator ran (rt, rtMax: host/emu/emulator.py Emulator.pace) (the host keeps the latest: EmuProcess.world)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class WorldWire:
         self.d = Disturber(plant)
         self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
         self.told, self.next_frame = ZERO.copy(), plant.t
-        self.pace = lambda: {}  # the emulator's (host/emulator.py Emulator.pace: rt, rtMax), set when it serves
+        self.pace = lambda: {}  # the emulator's (host/emu/emulator.py Emulator.pace: rt, rtMax), set when it serves
         self.out: Callable[[dict], None] = lambda report: print("EMU_WORLD " + json.dumps(report), flush=True)  # the host reads the line (a test keeps the dict)
 
     def setpoint(self) -> np.ndarray | None:

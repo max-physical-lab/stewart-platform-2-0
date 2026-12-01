@@ -1,8 +1,8 @@
 """Which machine the host drives: `--machine emu|real:<device>` (host/server.py, host/served/realsession.py).
 
-    emu              the simulated machine (default): the real-link code against host/emulator.py's G474 on a pty (a child process: the
+    emu              the simulated machine (default): the real-link code against host/emu/emulator.py's G474 on a pty (a child process: the
                      C firmware over the MuJoCo plant)
-    real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/served/realmachine.py
+    real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/machine/realmachine.py
 
 `real` is refused unless the machine's calibration is present and valid (host/link/calmodel.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
@@ -26,7 +26,7 @@ from host.link import calgeom
 from .link.calmodel import Calib, CalibrationError
 from .link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .opening import Opening
-from .served.realmachine import RealMachine
+from host.machine.realmachine import RealMachine
 
 EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
 # emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,

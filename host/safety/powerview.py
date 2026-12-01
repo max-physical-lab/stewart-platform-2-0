@@ -38,7 +38,7 @@ class HostLike(Protocol):
 
 
 class MachineLike(Protocol):
-    """The served machine's status and link facts (host/served/realmachine.py RealMachine; host/absent.py AbsentMachine has the same
+    """The served machine's status and link facts (host/machine/realmachine.py RealMachine; host/machine/absent.py AbsentMachine has the same
     four, for a device that is not plugged in)."""
 
     qok: int

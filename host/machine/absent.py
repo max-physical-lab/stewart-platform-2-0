@@ -10,8 +10,8 @@ import math
 
 import numpy as np
 
-from .link.wiremsg import Status
-from .served.realmachine import DiagRefused
+from host.link.wiremsg import Status
+from host.machine.realmachine import DiagRefused
 
 
 class AbsentMachine:

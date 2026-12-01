@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..host import Host
-from ..machine import machine_clocks
+from host.machine.machine import machine_clocks
 from host.base.rate import HOST_HZ
 from ..runner import Runner
 from ..emu.cmachine import CMachine, machine_around, wired

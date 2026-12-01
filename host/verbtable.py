@@ -68,8 +68,8 @@ _ROWS: tuple[Verb, ...] = (
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes"),
     # ---- the simulated world ----
-    # (on the emulated machine too: pause and timescale act on its shared link clock (host/emutime.py); the hand's ball actions and the
-    # disturbances and a throw's preview go to the emulator's world (host/emuworld.py); reset and kind open a new emulator (host/emureset.py))
+    # (on the emulated machine too: pause and timescale act on its shared link clock (host/emu/emutime.py); the hand's ball actions and the
+    # disturbances and a throw's preview go to the emulator's world (host/emu/emuworld.py); reset and kind open a new emulator (host/emu/emureset.py))
     _sim("pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
     _sim("timescale", paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
     _sim("preview", lease="free", paused_ok=True, widget="pitcher.preview"),
@@ -141,6 +141,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb("shadow", "off", lease="free", cli="shadow off", summary="the shadow off: the tap comes off, the child idles"),
 )
 
-# the rows that move or calibrate: an absent machine (no G474 plugged in, host/absent.py) refuses them (the real admit's device check)
+# the rows that move or calibrate: an absent machine (no G474 plugged in, host/machine/absent.py) refuses them (the real admit's device check)
 NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "script", "stopScript", "calrun", "stream"})
 VERBS: tuple[Verb, ...] = tuple(replace(v, needs_device=True) if v.type in NEEDS_DEVICE_TYPES else v for v in _ROWS)

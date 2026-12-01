@@ -1,7 +1,7 @@
 """The balancer against disturbances: one trial, its metrics, the named set.
 
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
-and pitch: an encoder zero error, host/machine.py), the host balancing
+and pitch: an encoder zero error, host/machine/machine.py), the host balancing
 (host/simtrial.py: camera, filter, balancer control/balancer.py) about home
 (motion_space.json, as the live machine: moved there from pose 0 first) with
 the ball's certified tilt cap (min(spec, Plant.tilt_cap)), WARMUP s there

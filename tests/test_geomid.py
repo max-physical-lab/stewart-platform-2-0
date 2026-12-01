@@ -12,7 +12,7 @@ from host.cal import geomfit as GF
 from host.analysis import geomrec as GR
 from host.cal.geomsolve import BOX_HI, BOX_LO
 from host.cal import geomstore as GS
-from host.cal import geomread
+from host.emu import geomread
 from host.cal import geomsolve as ID
 from host.cal.calstore import CalStore
 from host.sense.board import VisionBoard

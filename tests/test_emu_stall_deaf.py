@@ -2,7 +2,7 @@
 
 - the host (host/link/linkcore.py `_check_heard`) times the applied-TARGET count's stall on the G474's clock (STATUS.now): STATUS sent late,
   each with the count as it was then, is no stall; a count that stands while the G474's own time runs is one;
-- the emulator (host/emulator.py `_stamp`) stamps a TARGET at its tag (the host's link time on the shared clock) plus the wire's way,
+- the emulator (host/emu/emulator.py `_stamp`) stamps a TARGET at its tag (the host's link time on the shared clock) plus the wire's way,
   not when the held process read it: a burst read late is applied at the times it was written, never later than it was read.
 """
 
@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.link import wire
-from host.emulator import USB_ONE_WAY, Emulator
+from host.emu.emulator import USB_ONE_WAY, Emulator
 from host.link.linkcore import DEAF_FRAMES, DEAF_STALL, LinkCore
 from host.link.linkio import AHEAD
 

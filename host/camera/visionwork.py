@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 
-from host.cal import geomread
+from host.emu import geomread
 from host.cal.calstore import CalStore
 from host.cal.skiprule import LIMIT, TRUST_PX
 

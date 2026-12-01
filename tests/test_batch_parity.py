@@ -10,7 +10,7 @@ from core.profile import along
 from host.delivery import STEADY, _Stepwise
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
-from host.machine import machine_clocks
+from host.machine.machine import machine_clocks
 from host.runner import Runner
 from plant.plant import Plant
 

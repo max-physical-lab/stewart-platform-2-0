@@ -1,7 +1,7 @@
 """The camera on the real machine's tick: a sensor's frames (plant/sensor.py Frame) read by the host's tick loop, and a
 camera that fails or goes quiet turned into a fault the host can act on, never an exception in the tick.
 
-The sensor is any of: vision/sensor.py VisionSensor (usb:, video:), host/emucam.py EmuCam (emu), or whatever else has the
+The sensor is any of: vision/sensor.py VisionSensor (usb:, video:), host/emu/emucam.py EmuCam (emu), or whatever else has the
 same surface (update, stop, and report() if it has one). The frame's times are the sensor's own: a VisionSensor's are on
 the host's clock (`clock=` at its construction), an EmuCam's are the G474's, taken to the host's by its theta, so a
 frame's t and ready are on the host's clock either way when the host takes them (host/host.py Host.frame clamps t to ready).
@@ -90,11 +90,11 @@ def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | N
 
     cam = Camera(rig)
     if spec == "emu-marks":
-        from host.emumarkcam import EmuMarkCam  # the emulator's marker rows; a real machine never loads it
+        from host.emu.emumarkcam import EmuMarkCam  # the emulator's marker rows; a real machine never loads it
 
         return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
     if spec == "emu":
-        from host.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it
+        from host.emu.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it
 
         return RealSensor(EmuCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
     from vision import cli  # a video or UVC source loads OpenCV; a camera-less session does not

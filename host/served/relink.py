@@ -2,7 +2,7 @@
 2 s, 4 s and then 5 s between tries; when it is there, its session is opened and the hub's live session takes it over (RealLive.adopt).
 
 The tries are cheap (a port list, then the open itself, which is the only thing that claims the port). A try that fails keeps its reason
-(host/absent.py: the frames say it) and waits longer, so a missing G474 costs a line a few times a minute, not a loop."""
+(host/machine/absent.py: the frames say it) and waits longer, so a missing G474 costs a line a few times a minute, not a loop."""
 
 from __future__ import annotations
 

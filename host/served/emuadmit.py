@@ -1,7 +1,7 @@
 """The emulated machine's admission while its time is paused: sim.pause is acted on at admission (the command thread may be waiting
 behind a slow command). While paused only the rows a paused simulation takes go (verbs.taken), and one of them that drives (Stop, Release)
 ends the pause first: it must reach the drives, and a paused emulator's firmware does not run. A real machine's time is the world's: none
-of this (host/emutime.py)."""
+of this (host/emu/emutime.py)."""
 
 from __future__ import annotations
 

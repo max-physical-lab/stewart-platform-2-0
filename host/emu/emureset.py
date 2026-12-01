@@ -6,7 +6,7 @@ demote, adopt: nothing moves until a page releases and enables).
 
 reset: power-cycled (cold, on its stops, as the SIM's reset). kind: the new ball, the machine booted at pose 0 when it was on (the SIM's
 keeps the pose it stood at and its mode; a new emulator has neither: held). The link clock's speed the pages chose is kept; a paused
-clock is the old session's, and the new one runs (sim.reset and sim.kind are not taken while paused: host/emutime.py)."""
+clock is the old session's, and the new one runs (sim.reset and sim.kind are not taken while paused: host/emu/emutime.py)."""
 
 from __future__ import annotations
 

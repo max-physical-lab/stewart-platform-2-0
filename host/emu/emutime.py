@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from .link.linkio import MAX_K
+from host.link.linkio import MAX_K
 
 
 def timescale(live, page, msg: dict) -> None:

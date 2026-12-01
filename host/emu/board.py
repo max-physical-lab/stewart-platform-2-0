@@ -2,7 +2,7 @@
 co-simulation world (host/emu/world.py) with the drives' settings page (host/emu/settings.py), on a plant adapter
 (host/emu/plants.py). Cold: lying on its stops, the firmware booting from the host's CONFIG; its calibration (`calib`: the
 CONFIG the host must send, the homing turn counts of where the cranks landed against where the encoders say) is what a host
-reads from the emulator (host/emulator.py prints it).
+reads from the emulator (host/emu/emulator.py prints it).
 
 `booted`: the machine as a session left it (on, at pose 0, holding): the cold machine is configured, enabled and walked to pose 0
 by a stand-in host (`bring_up`) in link time before anyone connects, and that host goes on holding it (`Ghost`) until a real one
@@ -17,7 +17,7 @@ import numpy as np
 
 from host.link import wire
 from host.link.calmodel import IDENTITY, TURN, Calib
-from host.machine import machine_clocks
+from host.machine.machine import machine_clocks
 
 from . import applib as A
 from .plants import CrudePlant, MujocoPlant

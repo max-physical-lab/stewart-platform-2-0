@@ -75,7 +75,7 @@ class Verb:
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
-    needs_device: bool = False  # an absent machine (no G474 plugged in: host/absent.py) refuses it: the verbs that move or calibrate
+    needs_device: bool = False  # an absent machine (no G474 plugged in: host/machine/absent.py) refuses it: the verbs that move or calibrate
     args: tuple = ()
     widget: str | None = None  # the playground control's id; its data-verb is "type.action"
     cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)

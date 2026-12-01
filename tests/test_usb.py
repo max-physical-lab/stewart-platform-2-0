@@ -8,7 +8,7 @@ import pytest
 from plant.plant import Plant
 from host.host import Host
 from host.emu.cmachine import CMachine
-from host.machine import machine_clocks
+from host.machine.machine import machine_clocks
 from host.runner import Runner
 from host.link.usb import DROP, LATE, LATENCY, TICK_JITTER, TICK_LATE, Draws, Link, Pipe
 

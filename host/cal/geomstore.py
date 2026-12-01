@@ -18,7 +18,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from .geomread import FIT, MECH, SENSE, legs, lash
+from host.emu.geomread import FIT, MECH, SENSE, legs, lash
 
 ACTOR = "ident:geom"
 

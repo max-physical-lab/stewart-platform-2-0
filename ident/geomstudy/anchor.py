@@ -20,7 +20,7 @@ import numpy as np
 from host.cal import geomfit as GF
 from host.cal import geomsolve as ID
 from host.cal import geomstore as GS
-from host.cal import geomread
+from host.emu import geomread
 from host.cal.geomanchor import differences, refit
 from kin.crank import CrankIK
 

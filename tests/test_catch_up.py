@@ -4,7 +4,7 @@ overshoot of the normalized step response over the workspace (the peak the strea
 import numpy as np
 
 from host.dynamics import Dynamics
-from host.machine import ACC
+from host.machine.machine import ACC
 from host.streambudget import catch_up
 from hw.servo import Servo, load
 

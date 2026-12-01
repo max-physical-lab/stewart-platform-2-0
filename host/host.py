@@ -4,7 +4,7 @@ Every tick (`rate` Hz) the active mode picks a pose setpoint; the host
 checks only that every leg closes (otherwise it keeps the last reachable
 setpoint and flags `unreachable`), turns it into crank angles
 (kin/crank.py CrankIK, each leg on its pose-0 branch) and returns them
-for the machine (host/machine.py). Geometric safety is not checked per
+for the machine (host/machine/machine.py). Geometric safety is not checked per
 tick (a mesh query is 36 ms): a pose is certified before it is commanded,
 a stream's targets on the wall (host/safety/wallgate.py), a Go, a Script's way
 home and a way out (host/safety/guard.py, host/safety/certify.py), and Balance keeps

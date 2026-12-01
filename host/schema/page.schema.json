@@ -198,7 +198,7 @@
       }
     },
     "hello_sim": {
-      "description": "hello.sim: the emulated machine only (host/emuworld.py hello).",
+      "description": "hello.sim: the emulated machine only (host/emu/emuworld.py hello).",
       "type": "object",
       "required": [
         "balls",
@@ -720,7 +720,7 @@
       }
     },
     "frame_sim": {
-      "description": "frame.sim: the emulated world's latest report (host/emuworld.py sim_block); absent on a real machine.",
+      "description": "frame.sim: the emulated world's latest report (host/emu/emuworld.py sim_block); absent on a real machine.",
       "type": "object",
       "required": [
         "ball",

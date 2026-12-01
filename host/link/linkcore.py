@@ -1,7 +1,7 @@
 """The real link's frame layer: the pipe, what is written and read, the newest STATUS and the replies waited for.
 
-`LinkCore` is the half of host/served/realmachine.py that knows nothing of supervision (host/link/linksup.py: connect, watchdog,
-loss, reconnect) or of the Machine calls (host/served/realmachine.py). Everything is shared state under `lock`/`cond` (the
+`LinkCore` is the half of host/machine/realmachine.py that knows nothing of supervision (host/link/linksup.py: connect, watchdog,
+loss, reconnect) or of the Machine calls (host/machine/realmachine.py). Everything is shared state under `lock`/`cond` (the
 reader thread, the host's tick and the operator's commands all touch it); a write has its own lock and a short timeout
 (host/link/linkio.py WRITE_TIMEOUT), so no thread waits long on another's.
 """
@@ -54,7 +54,7 @@ class LinkCore:
         self.adoptable: frozenset[int] = frozenset()  # CRCs a calibration journal says the G474 may hold (host/cal/rezero.py journal_crcs): taken as they are, reconcile decides
         self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
         self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
-        self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/served/realdiag.py)
+        self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/machine/realdiag.py)
         self.cond = threading.Condition(self.lock)
         self.tp: Transport | None = None
         self.tap: WireTap | None = None  # a read-only byte tap (host/link/wiretap.py WireTap): the raw log's bytes, also to the shadow

@@ -10,7 +10,7 @@ import numpy as np
 
 from .dynamics import SI, Dynamics, ReachBoundary, model_for
 from .streamparts import CrankBudget, GravityLimit, Local  # noqa: F401 (the stream filter's parts: streamparts.py, re-exported)
-from .machine import ACC
+from host.machine.machine import ACC
 from .plan import budget
 
 
@@ -29,7 +29,7 @@ def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,
     so H → I: the lag the loop must open to follow, it opens by
     overshooting (peak 1.38–1.67× the steady command at home and the motion space's extreme poses: tests/test_catch_up.py). Sampled over `periods` damped periods of the slowest
     mode (a period shrinks a swing ≥ 5× at λ ≤ 3.2). The host's F5 acc = 0
-    (host/machine.py ACC) holds the drive's ṙ at 0: FF idles, ff = 0. The
+    (host/machine/machine.py ACC) holds the drive's ṙ at 0: FF idles, ff = 0. The
     staircase is the chatter (budgeted apart); a delay common to all legs
     acts before the loop, but the legs' own (−0.09 … +0.90 ms, hw/can.py)
     shift the modes' inputs apart: up to 3.6 % over the room (3 poses × 200

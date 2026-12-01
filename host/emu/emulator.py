@@ -1,6 +1,6 @@
 """The emulated G474 on a pty: the real link's code tested end to end without hardware.
 
-    uv run python -m host.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--timescale 1] [--camera-fd N]
+    uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--timescale 1] [--camera-fd N]
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
@@ -15,7 +15,7 @@ Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink sti
 G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (host/emu/drivelink.py):
 `fault <leg> mute|frozen_f5|trip|lose_enable [off]`, and `reboot <cause>` (the firmware powers up again, the drives as they were).
 The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, whose camera looks at the plant and writes its
-frames to fd N: host/emu/camwire.py, read by host/emucam.py) and `disturb <json>` (host/emu/worldwire.py) are each answered by one
+frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <json>` (host/emu/worldwire.py) are each answered by one
 line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/link/usb.py has those for the simulated link),
@@ -40,13 +40,13 @@ import time
 import tty
 
 
-from .emu import board as B
-from .cal import geomsim
-from .emu.plants import MujocoPlant
-from .emu.timing import PassTiming
-from .emu.worldwire import WorldWire
-from .link import wire
-from .link.linkio import Clock, FdTransport, LinkClosed
+from host.emu import board as B
+from host.emu import geomsim
+from host.emu.plants import MujocoPlant
+from host.emu.timing import PassTiming
+from host.emu.worldwire import WorldWire
+from host.link import wire
+from host.link.linkio import Clock, FdTransport, LinkClosed
 from core.rig import rig_of
 
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
@@ -107,7 +107,7 @@ class Emulator:
         elif a[0] == "reboot":
             self.board.reboot(int(a[1]))
         elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
-            from .emu.camwire import parse_ball
+            from host.emu.camwire import parse_ball
 
             act, msg = parse_ball(line)
             try:
@@ -303,7 +303,7 @@ def main(argv=None) -> None:
     ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
     ap.add_argument("--camera-marks", action="store_true", help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball")
     ap.add_argument("--geometry", default="identified", choices=("identified", "cad"),
-                    help="the legs the machine is built on: identified (host/cal/geomsim.py, when the real machine's fit has exported one) or cad")
+                    help="the legs the machine is built on: identified (host/emu/geomsim.py, when the real machine's fit has exported one) or cad")
     args = ap.parse_args(argv)
     ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]
@@ -316,11 +316,11 @@ def main(argv=None) -> None:
     plant = board.world.p
     plant = plant.plant if isinstance(plant, MujocoPlant) else plant  # (the MuJoCo adapter's plant; the crude plant is its own)
     if args.camera_fd is not None and args.camera_marks:
-        from .emu.markwire import MarkWire
+        from host.emu.markwire import MarkWire
 
         cam = MarkWire(plant, args.camera_fd, args.seed)
     elif args.camera_fd is not None:
-        from .emu.camwire import CamWire
+        from host.emu.camwire import CamWire
 
         cam = CamWire(plant, args.camera_fd, args.seed, args.camera_truth)
     world = None

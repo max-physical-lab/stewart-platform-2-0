@@ -6,7 +6,7 @@ import pytest
 
 from host.link.calmodel import Calib
 from host.link.linkio import Clock, EventLog, LinkError
-from host.served.realmachine import RealMachine
+from host.machine.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 
 BASE = Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)

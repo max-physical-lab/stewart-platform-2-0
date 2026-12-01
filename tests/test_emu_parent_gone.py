@@ -1,5 +1,5 @@
 """An emulator launched by host/emu/process.py ends when its parent goes: the parent holds the write end of the child's stdin, so the
-child's stdin reaching EOF means the parent is gone (host/emulator.py main). Without it an orphaned emulator ran for 2 h on 12-01."""
+child's stdin reaching EOF means the parent is gone (host/emu/emulator.py main). Without it an orphaned emulator ran for 2 h on 12-01."""
 
 from __future__ import annotations
 

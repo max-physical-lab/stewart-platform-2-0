@@ -1,4 +1,4 @@
-"""The hand's ball actions on the emulated machine (host/emuworld.py, host/emu/camwire.py): world.ball on the emulator's plant, the
+"""The hand's ball actions on the emulated machine (host/emu/emuworld.py, host/emu/camwire.py): world.ball on the emulator's plant, the
 wire its runner (a push ends on its schedule), each command answered (what it let go, or why not). End to end: the emulator with
 its camera (lane n = 2) refuses a flick with no ball, previews a drop without letting it go, sets one down, and a flick moves it as the SIM's does (FLICK sideways)."""
 
@@ -13,7 +13,8 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host import emuworld, world
+from host.emu import emuworld
+from host import world
 from host.emu.camwire import TRUTH, CamWire
 from host.emu.process import launch
 from host.link.linkio import Clock

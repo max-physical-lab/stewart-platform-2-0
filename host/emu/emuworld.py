@@ -51,7 +51,7 @@ def _world(live) -> dict | None:
 
 
 def rt(live, k: float) -> float:
-    """The frame's rt (link s per wall s, as it ran) from the emulator's latest world report (host/emulator.py
+    """The frame's rt (link s per wall s, as it ran) from the emulator's latest world report (host/emu/emulator.py
     Emulator.pace); a machine without one runs at its k (a real G474: 1)."""
     return k if (w := _world(live)) is None else w["rt"]
 
@@ -66,10 +66,11 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     from hw.ball import BALLS
     from hw.drop import DROP, DROP_V
 
-    from . import disturb, emutime
-    from .link.linkio import MAX_K
-    from .pitch import launch_table
-    from .world import FLICK, PUSH_S
+    from host import disturb
+    from host.emu import emutime
+    from host.link.linkio import MAX_K
+    from host.pitch import launch_table
+    from host.world import FLICK, PUSH_S
 
     t = emutime.state(live.session.clock)
     return {"balls": list(BALLS), "kind": emu.ball_kind, "plateTop": plate_top, "k": t["k"], "paused": t["paused"], "throw": live.throw,

@@ -1,4 +1,4 @@
-"""The simulated machine (host/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC, the hardened build) and
+"""The simulated machine (host/machine/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC, the hardened build) and
 its six drives on the CAN buses (host/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
 machine a Runner (host/runner.py) steps.
 
@@ -25,7 +25,7 @@ from host.link.usb import Link
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 from host.link.wiremsg import Status
-from host.machine import machine_clocks
+from host.machine.machine import machine_clocks
 
 from . import applib as A
 from . import board as B
@@ -44,7 +44,7 @@ class CMachine:
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
-        G474's F5 timer (period s, phase s), default drawn with the drives' clocks (host/machine.py machine_clocks). `usb`: a
+        G474's F5 timer (period s, phase s), default drawn with the drives' clocks (host/machine/machine.py machine_clocks). `usb`: a
         TARGET reaches the G474 over the PC's USB (host/link/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
         on the host's own step."""
         rng = np.random.default_rng(seed)
@@ -150,7 +150,7 @@ class CMachine:
     def t(self) -> float:
         return self.plant.t
 
-    # ---- the host's side (host/machine.py Machine) ----
+    # ---- the host's side (host/machine/machine.py Machine) ----
     def send(self, q, t: float | None = None) -> None:
         """Crank angles for host time t (the TARGET's tag): a USB frame into the firmware now (`usb`: when the pipe brings it)."""
         self._up()

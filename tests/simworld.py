@@ -1,5 +1,5 @@
 """The simulated machine in this process with the emulator's wires (host/served/siminproc.py; host/emu/worldwire.py: the disturbances
-and the world report; host/emu/camwire.py: the hand and the camera), stepped as the emulator steps them (host/emulator.py
+and the world report; host/emu/camwire.py: the hand and the camera), stepped as the emulator steps them (host/emu/emulator.py
 _advance), without its process or a hub. The host holds pose 0 unless a test gives it a mode."""
 
 from __future__ import annotations

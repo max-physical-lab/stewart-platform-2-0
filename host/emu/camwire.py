@@ -1,5 +1,5 @@
-"""The emulator's camera and ball (host/emulator.py --camera-fd N): the sim's own camera model on the emulated machine's plant,
-its frames written to a pipe the host reads as a camera (host/emucam.py), and the world's hand (`ball` lines on stdin).
+"""The emulator's camera and ball (host/emu/emulator.py --camera-fd N): the sim's own camera model on the emulated machine's plant,
+its frames written to a pipe the host reads as a camera (host/emu/emucam.py), and the world's hand (`ball` lines on stdin).
 
 The camera is plant/sensor.py's Sensor (its seed and phase drawn as the live session draws them), on the plant inside the
 emulator's MujocoPlant adapter (rig.world.p.plant, a plant.plant.Plant: the adapter has no model, visual or rig of its own;

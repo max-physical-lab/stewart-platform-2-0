@@ -29,7 +29,7 @@ is 1.3-2x; before FW_LOST_N one late reply restarted the G474's tick fit and
 the F5s slipped for a while: 2.9x). A run whose drives reach their ceiling
 is refused (a clipped α would read low). Every timing term is ASSUMED or
 from one bench drive; real frame arrivals are unmeasured (servo42d-model
-K1/K7). `host/timing.py`'s `timing()` holds every term the measurement reads — the model's
+K1/K7). `host/machine/timing.py`'s `timing()` holds every term the measurement reads — the model's
 constants, the servo fit, the firmware's sources (firmware/g474/core) and the
 files the plant is built from (stewart.xml, rig.json, servo.json,
 twin/materials.json: their hashes) — a change to any
@@ -57,10 +57,9 @@ from .emu import board as emu_board
 from .emu.cmachine import CMachine
 from .host import Follow, Host
 from .link import usb
-from .machine import machine_clocks
+from host.machine.machine import machine_clocks
 from .runner import Runner
-from .timing import (FILES, FW_TICK, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW,
-                     timing)
+from host.machine.timing import FILES, FW_TICK, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
 
 STEADY = (emu_board.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
 

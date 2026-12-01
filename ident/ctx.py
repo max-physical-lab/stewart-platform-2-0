@@ -2,7 +2,7 @@
 ident/dossier.py), the mode, the rig, and in `--sim` the hidden truth.
 
 `--sim`: a step first RECORDS the simulated machine into `runs/` (the same files a `Recorder` leaves on the real host), then
-ANALYSES them. `--real`: the recording is the human's (or, later, host/served/realmachine.py's); the step analyses what is in `runs/`
+ANALYSES them. `--real`: the recording is the human's (or, later, host/machine/realmachine.py's); the step analyses what is in `runs/`
 and, if a file is missing, says exactly what to record (`need`). The analysis never knows which it got.
 """
 

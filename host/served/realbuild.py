@@ -81,7 +81,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 
 
 def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
-    """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/served/relink.py looks for the
+    """The hub's live session with no device behind it (host/machine/absent.py): served, frames say `no_device`, and host/served/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
     from hw.params import drive
     from hw.servo import load

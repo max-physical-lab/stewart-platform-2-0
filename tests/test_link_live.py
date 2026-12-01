@@ -14,7 +14,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, FdTransport, LinkError
 from host.link.linklog import DOWN, UP, replay
-from host.served.realmachine import LINK_TIMEOUT, RealMachine
+from host.machine.realmachine import LINK_TIMEOUT, RealMachine
 from tests.fake_g474 import FakeG474
 from tests.linkkit import Sender, machine
 from tests.waiting import holds_within

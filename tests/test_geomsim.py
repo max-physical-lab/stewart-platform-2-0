@@ -1,4 +1,4 @@
-"""The identified legs in the simulated machine (kin/mech.py `identified_rig`, plant/identified.py, host/cal/geomsim.py): the identified rig
+"""The identified legs in the simulated machine (kin/mech.py `identified_rig`, plant/identified.py, host/emu/geomsim.py): the identified rig
 is ik_of's in the rest frame; the plant's closed chain (MJCF welds, solved by MuJoCo's own joints) gives ik_of's pose; the emulator's
 calibration puts the host's encoder frame on the identified IK; the file is the store's accepted identification and is refused for another CAD."""
 
@@ -10,7 +10,7 @@ import pytest
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
-from host.cal import geomsim as GSIM
+from host.emu import geomsim as GSIM
 from kin import lash as LA
 from kin import mech as MK
 from kin.crank import ZERO, CrankIK, pose_of

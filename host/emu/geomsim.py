@@ -1,9 +1,9 @@
 """The identified legs the simulated machine is built on: one file, written from the real machine's accepted fit, read by both the emulator
-(host/emulator.py: the plant's links, plant/identified.py) and the SIM hub's host (host/served/realsession.py: the IK it drives), so the
+(host/emu/emulator.py: the plant's links, plant/identified.py) and the SIM hub's host (host/served/realsession.py: the IK it drives), so the
 two cannot disagree on the mechanism (docs/bringup.md §4.2 Apply). No file: the simulated machine is CAD's.
 
-    uv run python -m host.cal.geomsim export [--store PATH]    REAL's accepted fit (its calibration store) -> core/paths.identified_path()
-    uv run python -m host.cal.geomsim show                     what the file holds, or that there is none (CAD)
+    uv run python -m host.emu.geomsim export [--store PATH]    REAL's accepted fit (its calibration store) -> core/paths.identified_path()
+    uv run python -m host.emu.geomsim show                     what the file holds, or that there is none (CAD)
 
 The file carries the CAD geometry stamp (host/link/calgeom.py `geom_of`) it was fitted against: a rig.json that has changed since is
 refused, not silently applied to a different CAD.
@@ -21,7 +21,7 @@ import numpy as np
 from core import paths
 from core.rig import rig_of
 from host.link import calgeom
-from host.cal import geomread
+from host.emu import geomread
 from kin import lash as LA
 from kin import mech as MK
 
@@ -75,11 +75,11 @@ def load_or_refuse(rig: dict, path: Path | None = None) -> dict | None:
         return load(rig, path)
     except ValueError as e:
         raise ValueError(f"the identified legs refused, so the simulated machine will not start: {e}. Re-export from the store "
-                         "(uv run python -m host.cal.geomsim export), or delete the file to run CAD (--geometry cad)") from e
+                         "(uv run python -m host.emu.geomsim export), or delete the file to run CAD (--geometry cad)") from e
 
 
 def sections(ident: dict) -> dict:
-    """The identification as the store's sections (host/cal/geomread.py `legs`, `names`) for a host to apply (host/applied.py `geom`)."""
+    """The identification as the store's sections (host/emu/geomread.py `legs`, `names`) for a host to apply (host/applied.py `geom`)."""
     mech = {"legs": np.asarray(ident["legs"], float).tolist(), "names": list(MK.NAMES)}
     if ident.get("lash") is not None:
         mech |= {"lash": np.asarray(ident["lash"], float).tolist(), "lash_band": LA.BAND}

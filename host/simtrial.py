@@ -29,7 +29,7 @@ from typing import Any
 
 import numpy as np
 
-from host.timing import check_rate
+from host.machine.timing import check_rate
 from host.safety import admission
 from host.dynamics import Dynamics, model_for
 from host.host import Follow

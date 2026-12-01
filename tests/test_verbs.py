@@ -38,7 +38,7 @@ def _diff(field: str, kind: str, old: dict) -> tuple[set, set]:
 def test_derived_policy_equals_previous_except_listed():
     for field in OLD_REAL:
         assert _diff(field, "real", OLD_REAL) == DELIBERATE.get((field, "real"), (set(), set())), field
-    emu, real = verbs.policy_for("emu"), verbs.policy_for("real")  # the emulator's: the real machine's and its world (host/emutime.py, emuworld.py)
+    emu, real = verbs.policy_for("emu"), verbs.policy_for("real")  # the emulator's: the real machine's and its world (host/emu/emutime.py, emuworld.py)
     assert emu.pausing == {("sim", "pause")} and not real.pausing and emu.with_action - real.with_action == {"sim"}
     assert emu.free - real.free == {("sim", "undisturb"), ("sim", "preview")} and real.free <= emu.free  # (every page may end a disturbance, as on the SIM)
     assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)

@@ -161,7 +161,7 @@ name = "the real machine's modules do not import the simulator"
 type = "forbidden"
 source_modules = [
     "host.served.realrun",
-    "host.served.realmachine",
+    "host.machine.realmachine",
     "host.host",
     "host.deployinfo",
     "core.paths",
@@ -176,8 +176,8 @@ source_modules = [
     "host.cal.calreads",
     "host.cal.calhandlers",
     "host.rangeverb",
-    "host.served.realdiag",
-    "host.absent",
+    "host.machine.realdiag",
+    "host.machine.absent",
     "host.served.relink",
     "host.cal.boardrec",
     "host.cal.boardrun",
@@ -197,7 +197,7 @@ source_modules = [
     "host.cal.stills",
     "source.provenance",
     "source.assetsfresh",
-    "host.timing",
+    "host.machine.timing",
     "host.link.wiretap",
 ]
 forbidden_modules = ["plant", "mujoco", "coal"]
@@ -217,11 +217,11 @@ type = "layers"
 containers = ["host"]
 layers = [
     "analysis : assetspair : busload : cal.calcli : client : deploygate : deployinfo : hubs : inspect : preflight : routetable : server",
-    "automodes : backends : cal.boardcal : cal.boardrec : cal.boardrun : cal.calhandlers : cal.calhoming : cal.caljobs : cal.calmarks : cal.calreads : cal.calrecord : cal.caltrim : cal.calwrites : cal.canpoll : cal.rezero : cal.skipapply : cal.skipmonitor : cal.skipwatch : cal.zerocheck : camera : cranklevel.rigengine : cranklevel.rigfold : cranklevel.rigverbs : delivery : host : hostframe : kernwarm : leasing : machsel : modectx : modes : policy : posehold : powerverb : rangeverb : ready : runner : safety.modegate : scriptgen : scriptrun : scripts : scriptverb : served.certjobs : served.emuadmit : served.realbuild : served.realcmd : served.realframe : served.reallive : served.realmodes : served.realmove : served.realrecord : served.realrun : served.realscripts : served.realsensor : served.realsession : served.realstream : served.realtwin : served.realwall : served.realwarm : served.relink : served.siminproc : shadow : simtrial : simulate : streamverb : tapes.holdtap : tapes.tape_export",
+    "automodes : backends : cal.boardcal : cal.boardrec : cal.boardrun : cal.calhandlers : cal.calhoming : cal.caljobs : cal.calmarks : cal.calreads : cal.calrecord : cal.caltrim : cal.calwrites : cal.canpoll : cal.rezero : cal.skipapply : cal.skipmonitor : cal.skipwatch : cal.zerocheck : camera : cranklevel.rigengine : cranklevel.rigfold : cranklevel.rigverbs : delivery : host : hostframe : kernwarm : leasing : machsel : modectx : modes : policy : posehold : powerverb : rangeverb : ready : runner : safety.modegate : scriptgen : scriptrun : scripts : scriptverb : served : shadow : simtrial : simulate : streamverb : tapes.holdtap : tapes.tape_export",
     "applied : cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : cranklevel.admit : cranklevel.rigmap : dynamics : excite : level : modereg : opening : place : plan : planning : robotjson : safety.accel : safety.admission : safety.certify : safety.continuity : safety.crankway : safety.escape : safety.guard : safety.ladder : safety.lastpose : safety.powerrules : safety.powerview : safety.recover : safety.trialmeter : safety.wallgate : safety.wayout : scriptmath : setpoint : setpoint_kernel : streambudget : streamparts : tapes.runlog : tapes.tape : tapes.tapeout : tapes.tapestat : verbs : verbtable",
-    "absent : ballcaps : cal.geomread : cal.geomsim : disturb : dstream : emu : emucam : emulator : emumarkcam : emureset : emutime : emuworld : kinds : launch : machine : pitch : primitive : profiles : readout : response : sense : served.realdiag : served.realmachine : timing : world",
+    "ballcaps : disturb : dstream : emu : kinds : launch : machine : pitch : primitive : profiles : readout : response : sense : world",
     "link",
     "base",
 ]
-exhaustive_ignores = ["cal", "cranklevel", "safety", "served", "tapes"]
+exhaustive_ignores = ["cal", "cranklevel", "safety", "tapes"]
 exhaustive = true

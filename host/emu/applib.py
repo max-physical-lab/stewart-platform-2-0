@@ -186,7 +186,7 @@ class AppC:
 
     def set_room(self, room: int) -> None:
         """Bytes the port's TX ring has free from now on: a write that does not fit is refused, a frame that may not be dropped counted
-        lost (usb_cdc.c hal_usb_write; the board's ring is 2048 bytes, host/emulator.py UP_HELD)."""
+        lost (usb_cdc.c hal_usb_write; the board's ring is 2048 bytes, host/emu/emulator.py UP_HELD)."""
         self.L.sa_set_room(self.h, int(room))
 
     def set_ec(self, bus: int, tec: int, rec: int) -> None:

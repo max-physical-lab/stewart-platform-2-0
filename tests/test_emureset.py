@@ -1,4 +1,4 @@
-"""sim.reset and sim.kind on the emulated machine (host/emureset.py): a new emulator opened as the hub's opening says (host/opening.py),
+"""sim.reset and sim.kind on the emulated machine (host/emu/emureset.py): a new emulator opened as the hub's opening says (host/opening.py),
 the ball and the power changed, the speed kept; the old session closed through demote (absent until the new one is adopted, held)."""
 
 import os
@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import pytest
 from hwc.serve.lease import Lease
 
-from host import emureset, machsel, verbs
+from host.emu import emureset
+from host import machsel, verbs
 from host.served import reallive
 from host.opening import Opening
 

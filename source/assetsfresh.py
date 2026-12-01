@@ -4,7 +4,7 @@ A Plant refuses, in this order (plant/plant.py Plant.__init__, which asks constr
   1. the motion space: constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
   2. the build: build_check(xml) — content hashes of its inputs (`npm run assets`);
 and a session (the planner's chatter budget) by host/plan.py through delivery_check():
-  3. the delivery: delivery.json measured on this timing model (host/timing.py; `npm run delivery`);
+  3. the delivery: delivery.json measured on this timing model (host/machine/timing.py; `npm run delivery`);
 plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
@@ -82,7 +82,7 @@ def stale(xml: Path | None = None) -> str | None:
         try:
             delivery_check()
         except RuntimeError as e:
-            return (f"stale assets (check: delivery, host/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
+            return (f"stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
                     f"on felix): {e}")
     return None
 

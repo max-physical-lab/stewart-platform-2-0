@@ -43,7 +43,7 @@ export function makeAim(app) {
   v.stage.watchTheme(() => { paint(); v.render(); });
 
   return {
-    // t: a throw (host/emuworld.py throw: p, arc, landing), r: the ball's radius mm; thrown: let go (solid), else a preview
+    // t: a throw (host/emu/emuworld.py throw: p, arc, landing), r: the ball's radius mm; thrown: let go (solid), else a preview
     show(t, r, thrown = false) {
       ball.position.set(...t.p);
       ball.scale.setScalar(r);

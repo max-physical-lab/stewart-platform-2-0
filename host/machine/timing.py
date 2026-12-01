@@ -11,7 +11,7 @@ from host.emu import board as emu_board
 from host.emu.lib import FW
 from host.link import usb
 from host.link.fwcfg import const
-from host.machine import DRIFT, XTAL
+from host.machine.machine import DRIFT, XTAL
 from host.base.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK

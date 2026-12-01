@@ -1,6 +1,6 @@
 """A SERVO42D (hw/drive.py Drive, or a view of a bank's arrays: the MuJoCo plant's) as the firmware's CAN bus meets it: every
 command it is sent is noted, its reads are whole encoder counts (the real 0x31/0x35 quantize; the C core can only see counts),
-and it can be given the faults the real drives have shown. A fault is an attribute (the pty emulator sets them by name, host/emulator.py):
+and it can be given the faults the real drives have shown. A fault is an attribute (the pty emulator sets them by name, host/emu/emulator.py):
 
     mute      a request (read, settings) is not answered; F5 and the power frames still act: a drive whose replies stopped
     frozen_f5 an F5 does not move it: on, untripped, deaf to F5, reads still answered (the silent hang of bench 2026-11-25,

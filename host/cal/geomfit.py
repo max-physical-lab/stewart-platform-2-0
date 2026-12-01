@@ -31,7 +31,7 @@ import numpy as np
 
 from host.cal import geomstore as GS
 
-from host.cal import geomread
+from host.emu import geomread
 from host.cal import geomsolve as ID
 from host.cal.geomsolve import BOX_HI, BOX_LO
 from kin import mech as MK
@@ -241,7 +241,7 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, 
 
 
 def folded_legs(values: dict) -> np.ndarray:
-    """The legs' 66 with each fitted zero added to its leg's (the store's form: host/cal/geomread.py legs)."""
+    """The legs' 66 with each fitted zero added to its leg's (the store's form: host/emu/geomread.py legs)."""
     m = values[ID.MECH]
     d = np.array(m["legs"], float).reshape(6, MK.NL)
     d[:, MK.NAMES.index("z")] += np.asarray(m.get("zero", np.zeros(6)), float)

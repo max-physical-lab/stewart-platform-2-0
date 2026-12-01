@@ -1,5 +1,5 @@
-"""Session.open's readiness (host/ready.py) and Session.release_retry on the emulated G474 (host/emulator.py, through the real link:
-host/served/realmachine.py over a pty). Link time runs at SCALE of wall time; every time below is link seconds. A test's own gate
+"""Session.open's readiness (host/ready.py) and Session.release_retry on the emulated G474 (host/emu/emulator.py, through the real link:
+host/machine/realmachine.py over a pty). Link time runs at SCALE of wall time; every time below is link seconds. A test's own gate
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
 import dataclasses

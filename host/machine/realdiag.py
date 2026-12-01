@@ -8,7 +8,7 @@ since nothing but its own delimiter follows it. The text is then exactly the fir
 
 from __future__ import annotations
 
-from ..link import wire
+from host.link import wire
 
 LOG_WORD = b"LOG!\n"
 END = b"LOG end\n"  # the last line fw_diag_log writes (core/fw_diag.c)

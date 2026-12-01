@@ -13,7 +13,7 @@ import numpy as np
 
 from host.cal import geomstore as GS
 
-from host.cal import geomread
+from host.emu import geomread
 from space.scene import home_pose
 
 

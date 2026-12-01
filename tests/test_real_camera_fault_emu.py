@@ -1,5 +1,5 @@
 """A camera fault on the real link, end to end on the emulator: the session opened with the emulator's own camera (its frames
-written to a pipe the host's tick reads, host/emucam.py), the camera's read failing, and the platform held where it stands by the tick
+written to a pipe the host's tick reads, host/emu/emucam.py), the camera's read failing, and the platform held where it stands by the tick
 (host/served/realrun.py `_look`), with the session alive: the tick loop runs, the link answers, Balance is refused until the session is opened
 again. The emulator loads the simulator (lane n = 2)."""
 

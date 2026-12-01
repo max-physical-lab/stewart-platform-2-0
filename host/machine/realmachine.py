@@ -1,4 +1,4 @@
-"""The real G474 behind host/machine.py's `Machine`: the same three calls the simulator answers, over a byte pipe.
+"""The real G474 behind host/machine/machine.py's `Machine`: the same three calls the simulator answers, over a byte pipe.
 
     send(q, t)     one TARGET frame (host/link/wire.py): six crank angles and the host's tick time t, written at once (not while
                    the link is down or its status stale: the host then extrapolates the last reads, which is not a pose to hold;
@@ -12,7 +12,7 @@
 reader thread; `close()` stops the drives (braked and holding, never released) and lets go. The tick is the host's
 (host/served/realrun.py): nothing here sleeps on the host's behalf. Supervision (the watchdog, the loss, the reconnect) is
 host/link/linksup.py, the frames host/link/linkcore.py; the G474 is the C firmware (`firmware/g474`, branch claude/fw-g474) or, without
-hardware, the same C firmware inside host/emulator.py.
+hardware, the same C firmware inside host/emu/emulator.py.
 """
 
 from __future__ import annotations
@@ -23,14 +23,14 @@ from typing import Callable
 
 import numpy as np
 
-from ..link import wire
-from . import realdiag
-from ..link.calmodel import Calib
-from ..link.wiremsg import MAX_TURNS
-from ..link.linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT
-from ..link.linkio import Clock, EventLog, LinkClosed, LinkError, Transport
-from ..link.linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
-from ..link.wiremsg import Status
+from host.link import wire
+from host.machine import realdiag
+from host.link.calmodel import Calib
+from host.link.wiremsg import MAX_TURNS
+from host.link.linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT
+from host.link.linkio import Clock, EventLog, LinkClosed, LinkError, Transport
+from host.link.linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
+from host.link.wiremsg import Status
 
 
 class DiagRefused(ValueError):
@@ -275,7 +275,7 @@ class RealMachine(Supervisor):
 
     # ---- the console read (fw.log) ----
     def diag(self, wait: float = 1.0) -> dict:
-        """LOG! -> {text, complete, wait}: the console's text (host/served/realdiag.py), read with the reader held. Refused (DiagRefused, with a
+        """LOG! -> {text, complete, wait}: the console's text (host/machine/realdiag.py), read with the reader held. Refused (DiagRefused, with a
         `code`) while a drive may be on (streaming: nothing is read) or without a live pipe. The reader is held for this read only and is let
         go in a finally; the freshness it had is restored (this host's own silence is not the G474's). The binary frames are not touched:
         they go on being decoded by the reader once it resumes; the ones that come during the read are not decoded."""

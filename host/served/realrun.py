@@ -1,7 +1,7 @@
 """The host's tick loop on the wall clock, for a real (or emulated) machine: host/runner.py's role without a simulation.
 
 Every 1/rate link seconds: the machine's status in, `Host.tick(t, status)`, the crank angles out with the tick's
-actual time as their tag (as the simulated link's: host/runner.py) (host/machine.py `send`). One thread; the host and its mode are touched only under `lock`
+actual time as their tag (as the simulated link's: host/runner.py) (host/machine/machine.py `send`). One thread; the host and its mode are touched only under `lock`
 (the session's commands take it too). A tick that runs a whole period late is counted (`overruns`) and the
 schedule restarts from now: no burst of catch-up frames, since the G474 plays frames out at their tags
 (g474-delivery.md §2) and a crowd of late ones is worse than one skipped. The lateness of every tick against

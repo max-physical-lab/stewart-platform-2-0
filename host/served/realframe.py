@@ -14,7 +14,8 @@ import numpy as np
 from control.balancer import ControlSpec
 
 from host.cal import zerocheck
-from .. import emutime, emuworld, leasing, modereg, robotjson
+from host.emu import emutime, emuworld
+from host import leasing, modereg, robotjson
 from ..safety import modegate
 from ..shadow import plantver
 from ..host import Hold
@@ -62,7 +63,7 @@ def hello(live) -> dict:
 
 
 def _sim_hello(live, plant, tilt_max: float) -> dict:
-    """hello.sim on the emulated machine (host/emuworld.py hello); none on a real one."""
+    """hello.sim on the emulated machine (host/emu/emuworld.py hello); none on a real one."""
     sim = emuworld.hello(live, live.session.runner.rate, plant.plate_top, tilt_max)
     return {} if sim is None else {"sim": sim}
 
@@ -80,7 +81,7 @@ def frame(live) -> dict:
         can = hostframe.can(h, s.machine, live.spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
-        lost = s.machine.lost  # (host/served/realmachine.py: why the link is down, None while it is up)
+        lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         script = h.mode.state(h.t) if isinstance(h.mode, ScriptRun) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
     d = hostframe.drawn(plant)
@@ -119,7 +120,7 @@ def _shadow_block(live) -> dict | None:
 
 def machine(spec, lost: str | None, absent: bool = False) -> dict:
     """frame `machine` (the playground's pill): {kind, link: connected | link_down | no_device, why, device, sn}. `sn`: the spec's serial
-    (real:sn:). `absent`: no device behind the session yet (host/absent.py); its `why` is the retry's last word."""
+    (real:sn:). `absent`: no device behind the session yet (host/machine/absent.py); its `why` is the retry's last word."""
     if absent:
         return {"kind": spec.kind, "link": "no_device", "why": lost, "device": None, "sn": spec.serial}
     return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device, "sn": spec.serial}

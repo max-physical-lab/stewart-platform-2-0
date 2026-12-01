@@ -10,9 +10,9 @@ import numpy as np
 from host.delivery import STEADY, quiet_usb
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
-from host.machine import machine_clocks
+from host.machine.machine import machine_clocks
 from host.runner import Runner
-from host.timing import FW_TICK, PHASES, RATE_INT, REST, SECONDS, SEEDS
+from host.machine.timing import FW_TICK, PHASES, RATE_INT, REST, SECONDS, SEEDS
 from plant.plant import Plant
 
 PHASE_STEP = 4  # every 4th of the PHASES timer phases: the load is the same at each (a per-frame sum)

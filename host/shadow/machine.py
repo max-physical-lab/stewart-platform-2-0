@@ -14,7 +14,7 @@ from plant.plant import Plant
 from plant.whatif import set_j0
 from host.emu.cmachine import CMachine, wired
 from host.link.wiremsg import Status
-from host.machine import machine_clocks
+from host.machine.machine import machine_clocks
 
 
 class ShadowMachine:

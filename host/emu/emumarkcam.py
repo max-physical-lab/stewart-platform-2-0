@@ -1,6 +1,6 @@
 """The emulator's marker camera as the host's sensor: host/emu/markwire.py's rows off a pipe, as host/sense/marker.py MarkFrames.
 
-It is host/emucam.py's EmuCam with the marker row: the same times (plant t mapped to the host's by theta, ready clamped to the host's
+It is host/emu/emucam.py's EmuCam with the marker row: the same times (plant t mapped to the host's by theta, ready clamped to the host's
 now), the same thread and queue, and each frame carries the corners it saw: `ids` (ChArUco ids), `marks` (their px), `px` (the first of
 them, as the ball frames have one). A frame with no corner seen has no `marks`, as the sensor's own."""
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from host.emu.markwire import MARK_ROW
-from host.emucam import EmuCam
+from host.emu.emucam import EmuCam
 from host.sense.marker import MarkFrame
 
 NO_TRUTH = np.full(2, np.nan)

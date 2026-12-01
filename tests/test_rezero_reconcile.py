@@ -12,7 +12,7 @@ from host.link import calmodel
 from host.cal import rezero
 from host.link import wire
 from host.cal.calstore import CalStore
-from host.served.realmachine import RealMachine
+from host.machine.realmachine import RealMachine
 from tests.calfixtures import seed_cal
 
 

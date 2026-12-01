@@ -12,9 +12,11 @@ REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are ho
 from __future__ import annotations
 
 from ..cal import calhandlers
-from .. import emureset, emutime, emuworld, leasing, powerverb, rangeverb, scriptverb, streamverb, verbs
+from host.emu import emureset, emutime, emuworld
+from host import leasing, powerverb, rangeverb, scriptverb, streamverb, verbs
 from . import emuadmit
-from . import realmachine, realmodes, realmove, realrecord, realscripts
+from host.machine import realmachine
+from host.served import realmodes, realmove, realrecord, realscripts
 from ..safety import modegate
 from ..modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -35,7 +37,7 @@ def admit(live, msg, page) -> bool | str:
 
 
 def _device(live, msg, v) -> str | None:
-    """An absent machine (host/absent.py): nothing that drives or calibrates."""
+    """An absent machine (host/machine/absent.py): nothing that drives or calibrates."""
     if live.absent and v is not None and v.needs_device:
         return f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)"
     return None
@@ -147,9 +149,9 @@ REAL_HANDLERS = {
     "fw": fw_log,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
     "sim.preview": emuworld.preview,
-    "sim.reset": emureset.reopen,  # a new emulator: power-cycled, or a new ball (host/emureset.py)
+    "sim.reset": emureset.reopen,  # a new emulator: power-cycled, or a new ball (host/emu/emureset.py)
     "sim.kind": emureset.reopen,  # a throw's predicted flight, to the asking page (nothing thrown)
-    **{f"sim.{a}": emuworld.ball for a in BALL_ACTIONS},  # the hand's, on the emulator's world (host/emuworld.py)
+    **{f"sim.{a}": emuworld.ball for a in BALL_ACTIONS},  # the hand's, on the emulator's world (host/emu/emuworld.py)
     **{f"sim.{a}": emuworld.disturb for a in DISTURB_ACTIONS},  # the world's disturbances, on the emulator's plant
     "shadow": lambda live, page, msg: shadow(live, msg),
     **calhandlers.REAL,

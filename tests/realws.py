@@ -103,7 +103,7 @@ async def enable_on(ws, live, timeout: float = 30.0) -> None:
 @contextlib.asynccontextmanager
 async def emu_server(booted: bool = False, camera: str | None = None):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
-    on at home (host/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home."""
+    on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
     real = Session.open.__func__
     if booted or camera:

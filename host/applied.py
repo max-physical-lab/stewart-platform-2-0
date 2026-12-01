@@ -175,7 +175,7 @@ class Applied:
 
 def _geom_of(doc: dict) -> dict | None:
     """The store's accepted geometric identification's sections (host/cal/geomstore.py), or None."""
-    from host.cal import geomread
+    from host.emu import geomread
     return {k: doc.get(k) for k in (geomread.SENSE, geomread.MECH, geomread.FIT)} if geomread.accepted(doc) else None
 
 

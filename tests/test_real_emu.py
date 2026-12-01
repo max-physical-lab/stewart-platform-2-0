@@ -1,5 +1,5 @@
-"""The real link end to end without hardware: the host's real-machine code (host/served/realmachine.py, host/served/realrun.py,
-host/served/realsession.py) over a pty to the emulated G474 (host/emulator.py: the C firmware over the MuJoCo plant, in its own
+"""The real link end to end without hardware: the host's real-machine code (host/machine/realmachine.py, host/served/realrun.py,
+host/served/realsession.py) over a pty to the emulated G474 (host/emu/emulator.py: the C firmware over the MuJoCo plant, in its own
 process). Link time runs at SCALE of wall time on both sides (host/link/linkio.py Clock), so a loaded computer keeps up; every
 time below is link seconds. Loads the simulator twice (this process's twin for Balance, the emulator's plant): in the lane
 with n = 2."""
@@ -151,7 +151,7 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
 
     from host.emu.process import launch
     from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
-    from host.served.realmachine import RealMachine
+    from host.machine.realmachine import RealMachine
     emu = launch(booted=True, seed=5, timescale=SCALE)
     try:
         clock = Clock(SCALE)

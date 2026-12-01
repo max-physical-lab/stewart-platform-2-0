@@ -1,4 +1,4 @@
-"""The real link's supervision (host/served/realmachine.py) against a scripted G474 on a pty (tests/fake_g474.py): connect and
+"""The real link's supervision (host/machine/realmachine.py) against a scripted G474 on a pty (tests/fake_g474.py): connect and
 configure, the Machine calls, a refusal as the simulator's ValueError, and what a lost link does. No simulator is loaded;
 the whole stack with the simulated G474 is tests/test_real_emu.py."""
 
@@ -10,7 +10,7 @@ import pytest
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
-from host.served.realmachine import RealMachine
+from host.machine.realmachine import RealMachine
 from tests.waiting import holds_within
 from tests.fake_g474 import FakeG474
 

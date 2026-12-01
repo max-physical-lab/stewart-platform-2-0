@@ -1,5 +1,5 @@
 """End to end on the emulator: the session opened with the emulator's marker camera (camera="emu-marks": host/emu/markwire.py's
-rows, host/emumarkcam.py's frames on the tick) carries the board's corners: frames with the ChArUco ids it saw and their pixels, inside
+rows, host/emu/emumarkcam.py's frames on the tick) carries the board's corners: frames with the ChArUco ids it saw and their pixels, inside
 the image. The emulator loads the simulator (Plant: the stale-assets gate, run after the stamp)."""
 
 import time

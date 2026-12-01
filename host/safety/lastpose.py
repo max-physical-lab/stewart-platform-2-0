@@ -43,7 +43,7 @@ class Log(Protocol):  # host/log's EventLog: add(kind, **fields)
 
 
 class KeeperMachine(Protocol):
-    """The machine the keeper reads and sets (host/served/realmachine.py RealMachine, the link's facts): its clock, the calibration the
+    """The machine the keeper reads and sets (host/machine/realmachine.py RealMachine, the link's facts): its clock, the calibration the
     frame is counted in, qok, lost, rx and jumps (read: properties), the hold on Enable and the Enable check it installs (set)."""
 
     @property
@@ -119,7 +119,7 @@ class Keeper:
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
-        machine.enable_check = self.check  # (host/served/realmachine.py power: called before the hold check, at each Enable)
+        machine.enable_check = self.check  # (host/machine/realmachine.py power: called before the hold check, at each Enable)
 
     def frame(self, calib: Calib | None = None) -> c.Frame:
         cal = self.machine.calib if calib is None else calib

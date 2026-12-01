@@ -1,7 +1,7 @@
 """The CAN poll of bring-up step 1 (docs/bringup.md §1): a Machine's status read several times over a short window.
 
 Lives in host, not ident: the host's calibration record (host/cal/calrecord.py) runs it on the hub's machine, and ident's analyser
-(ident/step_can.py) reads the evidence it returns. Written against the Machine protocol (host/machine.py), so the real machine's object
+(ident/step_can.py) reads the evidence it returns. Written against the Machine protocol (host/machine/machine.py), so the real machine's object
 and the simulated one go in alike.
 """
 

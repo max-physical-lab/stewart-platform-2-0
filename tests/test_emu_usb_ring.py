@@ -1,5 +1,5 @@
 """The emulated G474's USB TX ring as the board's usb_cdc.c has it, frame by frame (firmware/g474/test/sim_app.c usb_write, set by
-host/emulator.py Emulator._ring): a STATUS (droppable) is refused while anything is in the ring, a REPLY is taken while it fits and
+host/emu/emulator.py Emulator._ring): a STATUS (droppable) is refused while anything is in the ring, a REPLY is taken while it fits and
 counted lost (up_lost) when it does not. Until 11-30 the emulator cut whole batches past the ring, REPLYs with the STATUS around them,
 and let STATUS queue: on a hub at scale 1 a third of the power commands "got no reply" and lost the link."""
 

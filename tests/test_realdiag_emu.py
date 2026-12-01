@@ -7,7 +7,7 @@ import pytest
 
 from host import machsel
 from host.link.fwdiag import parse_log
-from host.served.realmachine import DiagRefused
+from host.machine.realmachine import DiagRefused
 from host.served.realsession import Session
 from tests.realws import on_again
 

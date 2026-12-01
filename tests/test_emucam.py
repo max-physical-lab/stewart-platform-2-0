@@ -1,4 +1,4 @@
-"""The emulator's camera (host/emu/camwire.py, host/emulator.py --camera-fd) end to end, its emulator half: a booted emulator
+"""The emulator's camera (host/emu/camwire.py, host/emu/emulator.py --camera-fd) end to end, its emulator half: a booted emulator
 (on at pose 0, holding) with a golf ball set down at (20, 0) mm writes the sim camera's frames to a pipe at the camera's
 rate, each pixel back-projecting to where the ball really is, each frame's ready its latency after the exposure (the
 plant's clock). The emulator loads the simulator (lane n = 2)."""
