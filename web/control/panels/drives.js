@@ -12,9 +12,8 @@
 // and each leg's crank lag (panels/legbars.js).
 import { LEGS } from '../common.js';
 import { timeChart } from '../chart/timechart.js';
-import { num } from 'hwc/ui/format.js';
 import { legBars } from './legbars.js';
-import { el, put } from '../ui.js';
+import { el, num, put, round } from '../ui.js';
 
 const LAG_SCALE = 5; // deg: a crank lag bar's full width (clipped past it; the number says)
 const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
@@ -29,7 +28,7 @@ function meter(label, limit) {
     root,
     limit: (f) => { tick.style.left = `${100 * f}%`; },
     set(f, text, alarm) {
-      const w = `${Math.min(100, Math.max(0, 100 * f)).toFixed(1)}%`;
+      const w = `${round(Math.min(100, Math.max(0, 100 * f)), 1)}%`;
       if (w !== width) fill.style.width = width = w;
       const c = alarm ? 'fill alarm' : 'fill';
       if (c !== cls) fill.className = cls = c;

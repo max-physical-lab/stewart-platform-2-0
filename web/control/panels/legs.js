@@ -2,9 +2,9 @@
 // command and difference; a run (arrive, roundtrip to a theta, pause, resume) and a move of all six. The calibration writes (the trim per
 // leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
 // the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
-import { button, el, numberField } from '../ui.js';
+import { button, el, num, numberField, show, table } from '../ui.js';
+import { LEGS } from '../common.js';
 import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
-import { show } from 'hwc/ui/format.js';
 import { rowOf } from '../verbmsg.js';
 
 // the peak box's floor: its min, and the validator's. The box needs min below max, so a peak limit must be above the floor (a limit at it would throw)
@@ -22,13 +22,9 @@ const limitsProblem = (lim) => {
 /** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function legsPanel(desk, send) {
   const say = el('p', { class: 'line' }, '');
-  const table = el('table', { class: 'legs-table' });
-  const rows = [];
-  for (let leg = 0; leg < 6; leg += 1) {
-    const cells = { th: el('td', {}, '–'), cmd: el('td', {}, '–'), err: el('td', {}, '–') };
-    rows.push(cells);
-    table.append(el('tr', {}, el('th', {}, `leg ${leg}`), cells.th, cells.cmd, cells.err));
-  }
+  // one row per leg, no head (the row head is the leg); each cell is set from the frame. Unstyled before the kit's table: now the ui table look
+  const grid = table({ label: 'Legs', head: false, className: 'legs-table', rows: LEGS, rowHead: (leg) => `leg ${leg}`,
+    columns: [{ key: 'th', label: 'theta' }, { key: 'cmd', label: 'command' }, { key: 'err', label: 'error' }] });
   // typed values are kept as typed (snap false, overflow: the host checks them, not the box); the bounds come with hello (below)
   const to = numberField({ label: { text: 'to', hidden: true }, unit: 'deg', value: 40, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-to' } });
   const peak = numberField({ label: { text: 'peak', hidden: true }, unit: 'deg/s', value: 7, min: PEAK_MIN, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-peak' } });
@@ -51,7 +47,7 @@ export function legsPanel(desk, send) {
     button('move all', () => attempt(() => moveMsg(rowOf('move'), 'all', to.get(), Math.min(1, peak.get() / (lim?.peakMaxDegS ?? NaN)), lim))),
     button('pause', () => attempt(() => pauseMsg(false))),
     button('resume', () => attempt(() => pauseMsg(true))));
-  const root = el('div', { class: 'legs-bench' }, table, el('label', {}, 'to ', to.input, ' deg, peak ', peak.input, ' deg/s'), controls, run, say);
+  const root = el('div', { class: 'legs-bench' }, grid.root, el('label', {}, 'to ', to.input, ' deg, peak ', peak.input, ' deg/s'), controls, run, say);
   const card = desk.add({ id: 'legs', kind: 'card', title: 'Legs (crank-level)', sizes: ['m'], widths: { m: 300 }, body: [root] });
   let has = false; // the frames carry legs (the crank-level rig): the card wants to show. Through card.show, so its × and Components
   card.show(false); // still decide (it set root.hidden itself every frame: the × did nothing, user 11-30)
@@ -76,10 +72,10 @@ export function legsPanel(desk, send) {
     frame(legs) {
       if (has !== (legs !== undefined)) card.show(has = legs !== undefined);
       if (legs === undefined) return;
-      legRows(legs.theta ?? [], legs.cmd ?? []).forEach((r, i) => {
-        rows[i].th.textContent = show(r.theta, 1);
-        rows[i].cmd.textContent = show(r.cmd, 1);
-        rows[i].err.textContent = Number.isFinite(r.err) ? r.err.toFixed(2) : '–';
+      legRows(legs.theta ?? [], legs.cmd ?? []).forEach((r) => {
+        grid.set(r.leg, 'th', show(r.theta, 1));
+        grid.set(r.leg, 'cmd', show(r.cmd, 1));
+        grid.set(r.leg, 'err', num(r.err, 2)); // an error that rounds to zero is 0.00, not -0.00
       });
       run.textContent = runText(legs.run);
       if (legs.note) say.textContent = legs.note;

@@ -1,15 +1,19 @@
 // The Z gauge: a vertical bar, the motion space's z extent shaded, the target (dashed) and the platform now (solid) on it. Pure DOM.
+import { num, round } from '../ui.js';
+
 export function makeGauge({ band, tgt, now, hi, lo, box }) {
   let a = -1, b = 1;
   const span = () => b - a;
-  const y = (z) => `${(100 * (1 - (Math.min(b, Math.max(a, z)) - a) / span())).toFixed(2)}%`;
+  // the height of z on the bar, in percent from the top, to 0.01 (the CSS top); the text keeps two decimals
+  const at = (z) => round(100 * (1 - (Math.min(b, Math.max(a, z)) - a) / span()), 2);
+  const y = (z) => `${num(at(z), 2)}%`;
   return {
     range(lo_, hi_) {
       const pad = 0.12 * (hi_ - lo_ || 1);
       a = lo_ - pad; b = hi_ + pad;
-      band.style.top = y(hi_); band.style.bottom = `${100 - parseFloat(y(lo_))}%`;
-      hi.textContent = `${hi_.toFixed(0)}`; lo.textContent = `${lo_.toFixed(0)}`;
-      box.title = `the motion space's z: ${lo_.toFixed(1)} … ${hi_.toFixed(1)} mm`;
+      band.style.top = y(hi_); band.style.bottom = `${num(100 - at(lo_), 2)}%`;
+      hi.textContent = num(hi_, 0); lo.textContent = num(lo_, 0);
+      box.title = `the motion space's z: ${num(lo_, 1)} … ${num(hi_, 1)} mm`;
     },
     target: (z) => { tgt.style.top = y(z); },
     now: (z) => { now.style.top = y(z); },

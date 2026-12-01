@@ -5,13 +5,14 @@
 // (hello.moveLimits, host/session/hostframe.py), passed in.
 
 import { LEGS } from '../common.js';
+import { num } from '../ui.js';
 import { verbMsg } from '../verbmsg.js';
 
 export const TRIM_STEPS = [-1, -0.1, 0.1, 1]; // deg: the trim buttons (a ± step each)
 export const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
-const legOk = (i) => Number.isInteger(i) && i >= 0 && i < 6;
+const legOk = (i) => LEGS.includes(i); // the six legs (LEGS): an integer 0..5
 
 /** The six legs' rows: the angle each reads, the angle it is commanded, and the difference (NaN when a leg has no reading). */
 export function legRows(theta, cmd) {
@@ -73,6 +74,6 @@ export function currentMsg(row, ma, state) {
 /** The run as one line for the bench's progress: its phase, how far it is (prog of dur, s), and why it ended. */
 export function runText(run) {
   if (!run) return 'no run';
-  const head = `${run.phase} ${finite(run.prog) ? run.prog.toFixed(1) : '?'}/${finite(run.dur) ? run.dur.toFixed(1) : '?'} s`;
+  const head = `${run.phase} ${finite(run.prog) ? num(run.prog, 1) : '?'}/${finite(run.dur) ? num(run.dur, 1) : '?'} s`;
   return run.why ? `${head} — ${run.why}` : head;
 }

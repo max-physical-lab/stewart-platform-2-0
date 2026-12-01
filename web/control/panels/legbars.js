@@ -6,8 +6,7 @@
 // (the Tracking panel's; the shadow's residual reuses them).
 import { LEGS } from '../common.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
-import { num } from 'hwc/ui/format.js';
-import { el, put } from '../ui.js';
+import { UNKNOWN, meter, num } from '../ui.js';
 
 /** @param {{ qTarget?: number[] | null, q?: number[] | null } | null | undefined} host
  *  @returns {{ deg: number[], rms: number } | null} per leg, deg; their rms */
@@ -18,21 +17,21 @@ export function legLag(host) {
   return { deg, rms: Math.sqrt(deg.reduce((s, d) => s + d * d, 0) / deg.length) };
 }
 
-// one row per leg: its label, a bar of |deg| against scaleDeg (clipped), the signed value
+// one kit meter per leg: its label, a bar of |deg| against scaleDeg (clipped), the signed value; an unknown value is an empty bar and the dash
 export function legBars(container, { label = (i) => `L${i}` } = {}) {
-  const rows = [0, 1, 2, 3, 4, 5].map((i) => {
-    const fill = el('div', { class: 'fill' }), val = el('span', { class: 'val' }, '–');
-    container.append(el('div', { class: 'meter' }, el('span', { class: 'muted' }, label(i)), el('div', { class: 'track' }, fill), val));
-    return { fill, val, width: '' };
+  const rows = LEGS.map((i) => {
+    const m = meter({ label: label(i) });
+    m.set(0, UNKNOWN);
+    container.append(m.root);
+    return m;
   });
   return {
     /** @param {number[] | null} deg @param {number} scaleDeg */
     update(deg, scaleDeg) {
-      rows.forEach((r, i) => {
+      rows.forEach((m, i) => {
         const d = deg ? deg[i] : null;
-        const w = d == null ? '0%' : `${Math.min(100, (100 * Math.abs(d)) / scaleDeg).toFixed(1)}%`;
-        if (w !== r.width) r.fill.style.width = r.width = w;
-        put(r.val, d == null ? '–' : `${num(d, 2)}°`);
+        const known = Number.isFinite(d);
+        m.set(known ? Math.min(1, Math.abs(d) / scaleDeg) : 0, known ? `${num(d, 2)}°` : UNKNOWN);
       });
     },
   };

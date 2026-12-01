@@ -11,8 +11,7 @@ import { LEGS } from '../common.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
 import { crankSense } from '../chart/timeaxis.js';
 import { timeChart } from '../chart/timechart.js';
-import { num } from 'hwc/ui/format.js';
-import { el, put, seg } from '../ui.js';
+import { el, num, put, seg } from '../ui.js';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
@@ -39,7 +38,7 @@ export function timelinePanel(desk, feed) {
   timeChart(rot.canvas, feed, { unit: '°', range: { sym: 5 }, series: series([3, 4, 5], pose, axis) });
   timeChart(crank.canvas, feed, {
     unit: '°', get range() { return cs.range; }, get ticks() { return cs.ticks; }, get bands() { return cs.bands; },
-    series: [0, 1, 2, 3, 4, 5].flatMap((i) => [
+    series: LEGS.flatMap((i) => [
       { get: (b) => own(b.qTarget, i), color: `--leg${i}`, dash: true },
       { get: (b) => own(b.q, i), color: `--leg${i}`, label: (b) => `L${i} ${num(own(b.q, i), 0)}` }]),
   });
@@ -47,7 +46,7 @@ export function timelinePanel(desk, feed) {
   const vpose = el('div', { class: 'vpose', 'data-min': 'h' }, trans.box, rot.box);
   const vcranks = el('div', { class: 'vcranks', 'data-min': 'h', hidden: '' }, crank.box);
   const vals = el('div', { class: 'vals', 'data-only': 's' });
-  const cells = [0, 1, 2, 3, 4, 5].map(() => { const dot = el('i', { class: 'dot' }), name = el('em', {}, dot, ''), v = el('b', {}, '–');
+  const cells = LEGS.map(() => { const dot = el('i', { class: 'dot' }), name = el('em', {}, dot, ''), v = el('b', {}, '–');
     vals.append(el('span', {}, name, v)); return { dot, name, v }; });
   const note = el('span', { class: 'note-t', 'data-min': 'm' }, NOTE.pose);
   const views = seg({ options: [{ id: 'pose', label: 'Pose', refire: true }, { id: 'cranks', label: 'Cranks', refire: true }],

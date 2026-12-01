@@ -4,21 +4,21 @@
 // one sent as it is pressed). Calibration writes live here only (the Legs card owns motion). Each message is built by
 // verbMsg from the host's verb row (its bounds and defaults, never copied here); a refusal comes back as the host's words (refusals.js).
 import { LEGS } from '../common.js';
-import { button, el, numberField, tag } from '../ui.js';
+import { UNKNOWN, button, el, int, numberField, signed, table, tag } from '../ui.js';
 import { rowOf, sendVerb } from '../verbmsg.js';
 
 const TRIM = 0.1; // deg a press (calrun.trim)
 const at = (a, i) => (Array.isArray(a) ? a[i] : a);
-// each column its own form: the zero signed to 0.01°, the counts whole (a map, turns, mA are integers in the file)
-const deg = (v) => (typeof v === 'number' ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}` : '–');
-const int = (v) => (typeof v === 'number' ? String(Math.round(v)).replace('-', '−') : '–');
+// each column its own form: the zero signed to 0.01° (a value that rounds to zero has no sign), the counts whole (a map, turns, mA are
+// integers in the file); a value that is not a number is the dash
+const deg = (v) => (typeof v === 'number' ? signed(v, 2) : UNKNOWN);
+const count = (v) => (typeof v === 'number' ? int(v) : UNKNOWN);
 
 /** a small caps heading with what belongs on its right (calibrate.css .cal-h) */
 export const heading = (text, ...right) => el('div', { class: 'cal-h' }, el('h3', {}, text), ...right);
 
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
 export function legsCard({ send, rev }) {
-  const body = el('tbody', {});
   const say = el('p', { class: 'cal-note' }, '');
   // the rows are the hello's (read when used: this card is built before the hello arrives); a message is built from its row and sent; a
   // value the row's bounds refuse is said here, not sent (the host would refuse it too)
@@ -51,23 +51,25 @@ export function legsCard({ send, rev }) {
     { variant: 'primary', size: 'sm', title: 'zero every leg where it stands (the file\'s rev you see)' }), 'calrun.zero.apply', 'cal-zero-apply-manual');
   const status = tag(button('Reload', () => sendVerb(send, 'cal', 'status'), { variant: 'quiet', size: 'sm', title: 'read the calibration file now' }),
     'cal.status', 'cal-header');
-  const rows = LEGS.map((i) => {
-    const cells = { map: el('td', { class: 'n' }, '–'), zero: el('td', { class: 'n' }, '–'), turns: el('td', { class: 'n' }, '–'), current: el('td', { class: 'n' }, '–') };
+  // one row per leg (the kit's table; the cal-legtable look is kept on top of it); the trim cell holds the − and + pair
+  const grid = table({ label: 'Legs', rowHeadLabel: 'leg', className: 'cal-legtable', rows: LEGS, rowHead: (i) => String(i),
+    columns: [
+      { key: 'map', label: 'map', title: 'the drive (CAN id) on this leg', num: true },
+      { key: 'zero', label: 'zero °', title: 'the encoder zero error, crank deg', num: true },
+      { key: 'turns', label: 'turns', title: 'whole motor turns of the homing', num: true },
+      { key: 'current', label: 'mA', title: 'the drive\'s run current', num: true },
+      { key: 'trim', label: `trim ±${TRIM}°`, title: 'move the leg by the step, in any state (an increment: presses add up)', className: 'trim' },
+    ] });
+  for (const i of LEGS) {
     const down = tag(button('−', () => out('calrun', 'trim', { leg: i, deg: -TRIM }), { size: 'sm', title: `leg ${i}: −${TRIM}° (any state: the leg moves by it)`,
       attrs: { 'aria-label': `leg ${i} trim −${TRIM}°` } }), 'calrun.trim', `cal-trim-${i}-`);
     const up = tag(button('+', () => out('calrun', 'trim', { leg: i, deg: TRIM }), { size: 'sm', title: `leg ${i}: +${TRIM}° (any state: the leg moves by it)`,
       attrs: { 'aria-label': `leg ${i} trim +${TRIM}°` } }), 'calrun.trim', `cal-trim-${i}+`);
-    const tr = el('tr', {}, el('th', { scope: 'row' }, String(i)), cells.map, cells.zero, cells.turns, cells.current,
-      el('td', { class: 'trim' }, el('span', { class: 'cal-trim' }, down, up)));
-    return { i, cells, tr };
-  });
-  rows.forEach((r) => body.append(r.tr));
-  const head = el('tr', {}, ...[['leg', 'leg'], ['map', 'the drive (CAN id) on this leg'], ['zero °', 'the encoder zero error, crank deg'],
-    ['turns', 'whole motor turns of the homing'], ['mA', 'the drive\'s run current'], [`trim ±${TRIM}°`, 'move the leg by the step, in any state (an increment: presses add up)']]
-    .map(([h, title], k) => el('th', { title, class: k > 0 && k < 5 ? 'n' : k === 5 ? 'trim' : '' }, h)));
+    grid.cell(i, 'trim').append(el('span', { class: 'cal-trim' }, down, up));
+  }
   const root = el('section', { class: 'cal-legs' },
     heading('Legs', status),
-    el('div', { class: 'cal-scroll' }, el('table', { class: 'cal-legtable' }, el('thead', {}, head), body)),
+    el('div', { class: 'cal-scroll' }, grid.root),
     el('div', { class: 'cal-bar' }, zero,
       el('label', { class: 'cal-inline', title: 'the drives\' run current (calrun.current: drives off)' }, el('span', {}, 'Run current'),
         el('span', { class: 'cal-unit' }, ma.root, el('span', {}, 'mA')), cur)),
@@ -77,12 +79,12 @@ export function legsCard({ send, rev }) {
     /** cal.status's data: rev, legmap, zero (per leg or null), turns, current_ma */
     update(st) {
       bounds();
-      rows.forEach((r) => {
-        r.cells.map.textContent = int(at(st?.legmap, r.i));
-        r.cells.zero.textContent = deg(at(st?.zero, r.i));
-        r.cells.turns.textContent = int(at(st?.turns, r.i));
-        r.cells.current.textContent = int(at(st?.current_ma, r.i));
-      });
+      for (const i of LEGS) {
+        grid.set(i, 'map', count(at(st?.legmap, i)));
+        grid.set(i, 'zero', deg(at(st?.zero, i)));
+        grid.set(i, 'turns', count(at(st?.turns, i)));
+        grid.set(i, 'current', count(at(st?.current_ma, i)));
+      }
     },
   };
 }

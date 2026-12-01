@@ -5,10 +5,9 @@
 // otherwise); under it how far the machine is from its target. Larger: the
 // host's sentence, the simulation's speed and clock. An alarm (an error, a
 // refused command) shows in every size for a while (sticky: until the next).
-import { num } from 'hwc/ui/format.js';
 import { stateOf } from '../status.js';
 import { svg } from 'hwc/ui/dom.js';
-import { el, put } from '../ui.js';
+import { el, num, put, round } from '../ui.js';
 
 const ALARM_MS = 8000;
 const COLOR = { moving: '--amber', holding: '--green', stopped: '--sky', off: '--panel-muted', fault: '--red' };
@@ -39,12 +38,12 @@ export function nowPanel(desk) {
     const text = s.status.text.toUpperCase();
     if (word.textContent !== text) { // a long word set smaller: it stays inside the ring
       word.textContent = text;
-      word.style.fontSize = `${Math.min(11, 64 / (0.62 * text.length)).toFixed(1)}px`;
+      word.style.fontSize = `${round(Math.min(11, 64 / (0.62 * text.length)), 1)}px`;
     }
     put(big, text);
     put(mini, s.status.text);
     const f = s.progress ? s.progress.f : 1;
-    const dash = `${(100 * Math.min(1, Math.max(0, f))).toFixed(1)} 100`;
+    const dash = `${round(100 * Math.min(1, Math.max(0, f)), 1)} 100`;
     if (arc.getAttribute('stroke-dasharray') !== dash) arc.setAttribute('stroke-dasharray', dash);
     put(sub, s.progress ? s.progress.label : '');
     put(dist, s.dist == null ? '–' : `${num(s.dist, 2)} mm ${num(s.deg, 1)}°`);

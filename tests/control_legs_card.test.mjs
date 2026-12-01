@@ -150,3 +150,16 @@ test('the legs bench: a valid hello after an invalid one clears the validator me
   assert.equal(say.textContent, 'leg 3 stalled', 'valid: a status the frame wrote is not wiped');
   assert.deepEqual([to.attrs.min, to.attrs.max], ['-40', '40']);
 });
+
+// the legs table (the kit's table): an error that rounds to zero shows 0.00 (no -0.00), an unknown one the dash, six rows
+test('the legs table: a negative-zero error shows 0.00, an unknown error the dash, one row per leg', () => {
+  let spec;
+  const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
+  panel.frame({ state: 'on', theta: [0, 0, 0, 0, 0, null], cmd: [0.001, 0, 0, 0, 0, 0], run: null });
+  const tds = spec.body[0].querySelectorAll('td');
+  assert.equal(tds.length, 18, 'six rows of three cells');
+  assert.equal(tds[2].textContent, '0.00', 'leg 0 err -0.001 is 0.00');
+  assert.equal(tds[17].textContent, '–', 'leg 5 err unknown is the dash');
+  assert.match(spec.body[0].textContent, /leg 5/);
+  assert.doesNotMatch(spec.body[0].textContent, /NaN|-0\.00/);
+});

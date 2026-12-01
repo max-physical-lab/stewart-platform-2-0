@@ -86,3 +86,13 @@ test('the Z gauge maps a height to the bar and shades the motion space, clamped 
   g.target(1000); // far above: pinned to the top
   assert.equal(tgt.style.top, '0.00%');
 });
+
+// a value that rounds to zero carries no sign on the bench too (num: -0.04 is 0.0, not -0.0; the gauge's bound is 0, not -0)
+test('the run line and the Z gauge print a negative value that rounds to zero as 0', () => {
+  assert.equal(runText({ phase: 'running', prog: -0.04, dur: -0.04 }), 'running 0.0/0.0 s');
+  const el = () => ({ style: {}, textContent: '', title: '' });
+  const band = el(), tgt = el(), now = el(), hi = el(), lo = el(), box = el();
+  makeGauge({ band, tgt, now, hi, lo, box }).range(-0.04, 30);
+  assert.equal(lo.textContent, '0');
+  assert.equal(box.title, "the motion space's z: 0.0 … 30.0 mm");
+});

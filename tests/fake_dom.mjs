@@ -84,6 +84,9 @@ class Node {
   _inserted() {
     if (this.tagName === 'SELECT' && this.children.length && (this._sel == null || !this.children.includes(this._sel))) this._sel = this.children[0];
   }
+  // the child list as a browser reads it (the kit table reads them: a cell that holds nodes is not set over)
+  get childNodes() { return this.children; }
+  get firstChild() { return this.children[0] ?? null; }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
   set textContent(t) { for (const c of this.children) { this._blur(c); c.parentNode = null; } this.children = []; this._text = String(t); }
   // classList over className (the one state): add, remove, toggle(name, force) and contains keep className in sync

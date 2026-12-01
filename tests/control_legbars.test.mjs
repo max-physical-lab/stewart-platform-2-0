@@ -35,11 +35,20 @@ test('bars: |deg| against the scale (clipped), the signed value; none drawn for 
   assert.equal(box.children.length, 6);
   bars.update([1, -2, 0.5, 0, 12, -1], 5);
   const fill = (i) => box.children[i].children[1].children[0].style.width;
-  assert.equal(fill(0), '20.0%');
-  assert.equal(fill(1), '40.0%');
-  assert.equal(fill(4), '100.0%');
+  assert.equal(fill(0), '20%');
+  assert.equal(fill(1), '40%');
+  assert.equal(fill(4), '100%');
   assert.match(box.children[1].textContent, /-2\.00°/);
   bars.update(null, 5);
   assert.equal(fill(1), '0%');
   assert.match(box.children[1].textContent, /–/);
+});
+
+// the kit's meter: a width is a percent to the hundredth (no trailing zero), an unknown value is the dash with no degree sign
+test('bars: the width is written as the kit writes a percent; a non-finite value is the dash, not NaN°', () => {
+  const box = document.createElement('div'), bars = legBars(box);
+  bars.update([NaN, 1, 0, 0, 0, 0], 5);
+  assert.equal(box.children[1].children[1].children[0].style.width, '20%');
+  assert.match(box.children[0].textContent, /–$/);
+  assert.doesNotMatch(box.children[0].textContent, /NaN/);
 });

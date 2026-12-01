@@ -335,3 +335,14 @@ test('the fit step list refills when its steps change with the same length: opti
     setRows(base);
   }
 });
+
+// the legs table (the kit's table): a zero that rounds to 0.00 carries no sign (never −0.00 or +0.00), an unknown value is the dash
+test('the legs table: a zero that rounds to 0.00 has no sign; unknown values are the dash, never NaN', () => {
+  const card = legsCard({ send: () => {}, rev: () => 7 });
+  card.update({ rev: 7, legmap: [1, 2, 3, 4, 5, 6], zero: [-0.001, NaN, 'x', 0.004, null, 0.5], turns: [0.4, -0.2, NaN, 0, 0, 0],
+    current_ma: [800, 800, 800, 800, 800, 800] });
+  const text = card.root.textContent;
+  assert.doesNotMatch(text, /[+−-]0\.00|NaN|undefined|Infinity/);
+  assert.match(text, /\+0\.50/);
+  assert.equal(card.root.querySelectorAll('td')[1].textContent, '0.00', 'leg 0 zero -0.001 shows 0.00');
+});
