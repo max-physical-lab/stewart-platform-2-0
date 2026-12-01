@@ -50,6 +50,9 @@ def shims(tmp: Path, **scripts: str) -> dict:
         f = b / name
         f.write_text(f'#!/bin/sh\necho "{name} $*" >> {tmp}/calls\n{body}\n')
         f.chmod(0o755)
+        parsed = subprocess.run(["sh", "-n", str(f)], capture_output=True, text=True)  # a stub that does not parse fails here, not as a deploy's exit code
+        if parsed.returncode != 0:
+            raise AssertionError(f"stub {name} does not parse: {parsed.stderr.strip()}")
     return {**os.environ, "PATH": f"{b}:{os.environ['PATH']}"}
 
 
@@ -265,7 +268,7 @@ def felix_deploy(tmp: Path, *, svc: str = "sim", installed: bool = True, live: b
     if env_file is not None and not (tmp / f"state/env/{svc}.env").exists():  # the service's environment file (sp2-host.sh needs it)
         (tmp / "state/env").mkdir(parents=True, exist_ok=True)
         (tmp / f"state/env/{svc}.env").write_text(env_file)
-    stray = 'echo stray > "$PWD/stray.txt"' if dirty else ""  # an untracked file in the staged checkout: git status is not clean
+    stray = 'echo stray > "$PWD/stray.txt"' if dirty else ":"  # an untracked file in the staged checkout: git status is not clean
     uv = (f'case "$1" in sync) {stray}; exit 0;; esac\n'
           f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
           'case "$*" in *" -c "*) exit 0;; *core.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
