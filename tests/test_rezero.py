@@ -45,6 +45,16 @@ def _session():
     return Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
 
 
+def _verify_zeros(s, monkeypatch) -> None:
+    """A still taken after the re-zero that reads every leg on the camera (zero error): the hub's own check clears the hold."""
+    from types import SimpleNamespace
+    from host.camera import visionzero
+    from host.cal import zerocheck
+    monkeypatch.setattr(visionzero, "_still", lambda vc, label: {"e_deg": [0.0] * 6, "ok": True, "trusted": True})
+    out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+    assert out["ok"] and s.machine.zeros_unverified is None
+
+
 def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     s = _session()
@@ -76,6 +86,8 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
             return send(q, t)
 
         s.machine.send = rec
+        assert s.machine.zeros_unverified is not None  # a re-zero's zeros wait for a still (host/cal/zerocheck.py)
+        _verify_zeros(s, monkeypatch)
         s.drive_power("enable")  # holds where it is: in the new frame, no leg is sent anywhere
         s.clock.sleep(2.0)
         assert s.machine.status().state == "on" and s.runner.failed is None
@@ -224,8 +236,8 @@ def test_a_commit_that_landed_before_its_history_index_failed_is_not_undone(tmp_
         truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
         real_commit = CalStore.commit
 
-        def landed_then_index_fails(self, op_id, actor, apply, reason):
-            real_commit(self, op_id, actor, apply, reason)
+        def landed_then_index_fails(self, op_id, actor, apply, reason, origin=None):
+            real_commit(self, op_id, actor, apply, reason, origin=origin)
             raise OSError("history index: no space left")
         monkeypatch.setattr(CalStore, "commit", landed_then_index_fails)
         out = rezero.rezero(s, truth, [0])
@@ -251,7 +263,7 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
         real_read = CalStore.read
         failed = []
 
-        def commit_fails(self, op_id, actor, apply, reason):
+        def commit_fails(self, op_id, actor, apply, reason, origin=None):
             failed.append(op_id)
             raise OSError("disk: input/output error")
 
