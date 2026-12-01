@@ -54,7 +54,6 @@ def test_files_are_at_most_500_lines() -> None:
 
 # Mixins sharing hidden state are how classes got cut to fit (rule 2). Allow-list of today's remaining ones; the ratchet only shrinks.
 KNOWN_MIXINS: dict[str, str] = {
-    "RealMachine": "host/served/realmachine.py",  # RealMachine(ConsoleRead, Supervisor)
     "Plant": "plant/plant.py",  # Plant(BallWorld, Reads)
 }
 
