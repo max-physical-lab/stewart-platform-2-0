@@ -8,7 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from space import collide
+from space import terms
 from space.collide import CLEAR, Collider
 from space.jsjson import fixed, pretty, stringify
 from space.limits import (
@@ -56,7 +56,7 @@ def built(monkeypatch):
     """The collider joint_limits.json was swept with: the collision meshes at their slack
     (for this test only: the module's others are the JS's)."""
     from twin.tessellation import SLACK_MAX
-    monkeypatch.setattr(collide, "SLACK", 2 * SLACK_MAX)
+    monkeypatch.setattr(terms, "SLACK", 2 * SLACK_MAX)
     return Collider(load_scene(meshes="collision"))
 
 

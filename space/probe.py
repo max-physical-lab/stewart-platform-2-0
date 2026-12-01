@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import collide, nbscreen
+from . import collide, nbscreen, terms
 from .bvh import Transforms
 from .collide import CLEAR, Collider
 from .cleartables import Tables
@@ -104,7 +104,7 @@ class Probe:
     def bolted_hit(self, margin):
         """Mount–mount pairs at their bolted placement, once per margin (between the true surfaces): the first
         violation or None."""
-        key, bases = (margin, collide.SLACK), self.C.bases(margin)
+        key, bases = (margin, terms.SLACK), self.C.bases(margin)
         if key not in self._bolted:
             C, rig = self.C, self.C.rig
             R, t = np.tile(np.eye(3), (len(C.parts), 1, 1)), np.zeros((len(C.parts), 3))

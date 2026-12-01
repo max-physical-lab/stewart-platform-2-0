@@ -43,7 +43,8 @@ from .scene import Scene
 from .tritri import segments
 
 from twin.tessellation import SLACK_MAX
-from .terms import CLEAR, SLACK, ZONE  # (space/terms.py: the judge reads these without this module)
+from . import terms  # SLACK is read at call time: space/terms.py is its one source (tests patch it there)
+from .terms import CLEAR, ZONE  # (space/terms.py: the judge reads these without this module)
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
 _NONE = np.zeros((0, 3))
@@ -54,9 +55,9 @@ I3, Z3 = np.eye(3), np.zeros(3)
 
 def on_meshes(margin: float, slack: float | None = None) -> float:
     """A clearance between the true surfaces as a pair's meshes must keep it (slack: the pair's, Collider.pslack,
-    as reports carry it; None: the most, SLACK, read now: tests/jsfixture.py js_meshes); every comparison of a
+    as reports carry it; None: the most, terms.SLACK, read now: tests/jsfixture.py js_meshes); every comparison of a
     mesh distance with a margin goes through this."""
-    return margin + (SLACK if slack is None else slack)
+    return margin + (terms.SLACK if slack is None else slack)
 
 
 def _queries():
@@ -77,7 +78,7 @@ class Collider:
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement: Placement = place
-        if getattr(scene, "render", False) and SLACK:  # (design variants: collision meshes)
+        if getattr(scene, "render", False) and terms.SLACK:  # (design variants: collision meshes)
             raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
         self.parts = []
         for e in scene.catalog["parts"]:
@@ -137,12 +138,12 @@ class Collider:
 
     @property
     def pslack(self) -> np.ndarray:
-        """Each pair's slack (mm): its parts' farthest triangles' (twin/deflection.py), at most SLACK (read now)."""
-        return np.minimum(self._ps, SLACK)
+        """Each pair's slack (mm): its parts' farthest triangles' (twin/deflection.py), at most terms.SLACK (read now)."""
+        return np.minimum(self._ps, terms.SLACK)
 
     def bases(self, margin: float) -> np.ndarray:
         """Each pair's clearance on the meshes for margin between the true surfaces (self pairs: 0)."""
-        key = (margin, SLACK)
+        key = (margin, terms.SLACK)
         if key not in self._bases:
             self._bases[key] = np.where(self.is_self, 0.0, margin + self.pslack)
         return self._bases[key]

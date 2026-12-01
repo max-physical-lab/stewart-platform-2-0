@@ -25,7 +25,7 @@ import json
 
 import numpy as np
 
-from . import collide
+from . import terms
 from .collide import CLEAR, ZONE, Collider
 from .kin import bearing
 from .limits import Limits, swept_state
@@ -55,7 +55,7 @@ class Inspector:
             self.limits, self.stale = None, str(e)
 
     def hello(self) -> dict:
-        return {"margin": CLEAR, "slack": collide.SLACK, "zone": dict(ZONE), "limits": self.limits is not None,
+        return {"margin": CLEAR, "slack": terms.SLACK, "zone": dict(ZONE), "limits": self.limits is not None,
                 "stale": self.stale}  # near/minClearance are mesh distances: under margin + slack
 
     def check(self, pose, margin: float = CLEAR):

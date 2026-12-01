@@ -5,7 +5,7 @@ SLACK; a pair is decided at margin + it, and every report entry carries it
 
 import numpy as np
 
-from space import collide
+from space import terms
 from space.collide import CLEAR, Collider, on_meshes
 from space.platform import Platform
 from space.scene import load_scene
@@ -17,9 +17,9 @@ def test_a_pairs_slack_is_its_parts_measured_and_reports_carry_it():
     C, P = Collider(scene), Platform(scene.rig)
     s = np.array([float(scene.meshes[p["id"]].S.max()) for p in C.parts])
     assert np.allclose([p["slack"] for p in C.parts], np.minimum(s, SLACK_MAX))
-    want = np.minimum(s[C.I] + s[C.K], collide.SLACK)
-    assert np.array_equal(C.pslack, want) and (want <= collide.SLACK).all()
-    assert np.median(want) < collide.SLACK  # most pairs under the flat bound
+    want = np.minimum(s[C.I] + s[C.K], terms.SLACK)
+    assert np.array_equal(C.pslack, want) and (want <= terms.SLACK).all()
+    assert np.median(want) < terms.SLACK  # most pairs under the flat bound
     B = C.bases(CLEAR)
     assert (B[C.is_self] == 0).all() and np.array_equal(B[~C.is_self], CLEAR + want[~C.is_self])
     rep = C.check(C.placement.pose_state(P.solve(np.zeros(6))), CLEAR)
@@ -27,4 +27,4 @@ def test_a_pairs_slack_is_its_parts_measured_and_reports_carry_it():
     for r in rep["near"]:
         n = pair_of[(r["a"], r["b"])]
         assert r["slack"] == float(C.pslack[n]) and r["d"] < on_meshes(CLEAR, r["slack"])
-    assert on_meshes(CLEAR) == CLEAR + collide.SLACK  # no slack given: the most
+    assert on_meshes(CLEAR) == CLEAR + terms.SLACK  # no slack given: the most

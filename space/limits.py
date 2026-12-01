@@ -27,7 +27,7 @@ import numpy as np
 from source import provenance
 from source.jitcache import fresh
 
-from . import collide
+from . import terms
 from .terms import SLACK_RULE, STEP, TOL, limits_terms  # (space/terms.py: the sweep's constants, read by the judge without this module)
 from .ik import njit
 from .jsjson import fixed, stringify
@@ -60,14 +60,14 @@ def leg_signature(rig: dict) -> str:
 
 
 def slacked() -> list:
-    """[SLACK, collision.npz's key (scene.mesh_key), collide.SLACK_RULE] as signatures hash them; [] at 0 (the signature from before the slack, unchanged)."""
-    return [collide.SLACK, mesh_key(), SLACK_RULE] if collide.SLACK else []
+    """[SLACK, collision.npz's key (scene.mesh_key), terms.SLACK_RULE] as signatures hash them; [] at 0 (the signature from before the slack, unchanged)."""
+    return [terms.SLACK, mesh_key(), SLACK_RULE] if terms.SLACK else []
 
 
 def partner_signature(rig: dict, catalog: dict) -> str:
     """The partner sweep also depends on the plate, the mounts' bolted placement,
     every collidable part (id, name, volume, centroid, bounding box) and the
-    meshes' clearance slack (space/collide.py SLACK)."""
+    meshes' clearance slack (space/terms.py SLACK)."""
     shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
               for e in catalog["parts"] if e.get("collide") is not False]
     p = rig["platform"]
@@ -181,7 +181,7 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
             q0 = zero.leg_q[leg][j] / DEG
             if hit(q0):
                 raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero "
-                                   f"(+ each pair's slack on the meshes, ≤ {collide.SLACK:g})")
+                                   f"(+ each pair's slack on the meshes, ≤ {terms.SLACK:g})")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
             radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]),
