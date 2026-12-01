@@ -23,7 +23,7 @@ import numpy as np
 from host.link import usb as usb_m
 from host.link.usb import Link
 from host.link import wire
-from host.cal.calib import IDENTITY, TURN, Calib
+from host.cal.calib import IDENTITY, Calib
 from host.machine import Status, machine_clocks
 
 from . import applib as A
@@ -59,7 +59,7 @@ class CMachine:
             mp = MujocoPlant.around(plant, self.log)
             abs0 = np.array([dv.abs0 for dv in plant.drives])
         self.plant, self.abs0 = mp.plant, abs0  # plant/plant.py Plant: what a Runner steps and reads
-        self.err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error the host knows: q = crank + err (board.build's)
+        self.err = B.zero_error(abs0)  # the encoders' zero error the host knows: q = crank + err
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self._calib()
         self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
@@ -74,9 +74,7 @@ class CMachine:
         """The CONFIG: the homing turns of the magnets as they are (a hidden zero error moved them), the zero error the host knows."""
         abs0 = np.array([dv.abs0 for dv in self.plant.drives])
         land = self.plant.cranks()[0] - self.plant.q0 - self.plant.off  # (the encoders' angles: the cranks less the backlash)
-        frac =((16 * land + abs0) % (2 * math.pi)) / 16
-        turns = np.round((land + (abs0 / 16 + TURN / 2) % TURN - TURN / 2 - frac) / TURN).astype(int)
-        return Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)))
+        return Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in B.homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)))
 
     def set_zero(self, zero) -> None:
         """A zero error hidden from the host (crank rad a leg: q = crank − zero), before the machine boots."""

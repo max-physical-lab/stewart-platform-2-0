@@ -16,8 +16,8 @@ the tick loop stops, the drives are told `stop` (braked and holding), the port i
 from __future__ import annotations
 
 import contextlib
-from dataclasses import replace
 import os
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -114,7 +114,7 @@ class Session:
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin, s.geom = twin, geom
         s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
-        if spec.kind == "emu" and (ident := geomsim.load(rig_of())) is not None:  # the simulated machine's legs: the file its emulator is built on
+        if spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None:  # the simulated machine's legs: the file its emulator is built on
             s.applied = replace(s.applied, geom=geomsim.sections(ident))
         if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
             s.host.use_ik(ik)

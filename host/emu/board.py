@@ -31,6 +31,17 @@ WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to p
 STREAM = 1.25e-3  # s: the host's 800 Hz
 
 
+def zero_error(abs0: np.ndarray) -> np.ndarray:
+    """The encoders' zero error per leg, crank rad: q = crank + err, within half a turn (docs/bringup.md §2)."""
+    return (abs0 / 16 + TURN / 2) % TURN - TURN / 2
+
+
+def homing_turns(abs0: np.ndarray, land: np.ndarray) -> np.ndarray:
+    """The homing turn counts that put each leg's q at its encoder angle `land` (crank rad): the single-turn encoder's fraction, as the firmware has it."""
+    frac = ((16 * land + abs0) % (2 * math.pi)) / 16
+    return np.round((land + zero_error(abs0) - frac) / TURN).astype(int)
+
+
 @dataclass
 class Board:
     world: SettingsWorld
@@ -55,7 +66,7 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     less the error; the encoders read the cranks less the backlash, plant/plant.py `off`)."""
     rng = np.random.default_rng(seed)
     clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
-    off = np.zeros(6)  # the encoders' reading at pose 0 (kin/mech.py pose0 for the identified machine; CAD's is zero)
+    enc0 = np.zeros(6)  # the encoders' angles at pose 0 (kin/mech.py pose0 for the identified machine; CAD's is zero)
     if plant == "crude":
         if mech is not None:
             raise ValueError("the crude plant has no links to lay out from identified legs (--plant mujoco)")
@@ -63,14 +74,12 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     elif plant == "mujoco":
         mp = MujocoPlant(abs0, clocks, log, ball, mech=mech, lash=lash)
         mp.run_to(round(LANDING / mp.dt))
-        p, off = mp, mp.plant.encoder0
+        p, enc0 = mp, mp.plant.encoder0
     else:
         raise ValueError(f"plant {plant!r}: mujoco or crude")
     land = p.cranks()
-    frac = ((16 * land + abs0) % (2 * math.pi)) / 16  # the single-turn encoder, as crank rad: what the firmware has of a leg's angle
-    err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error: q = crank + err, within half a turn (docs/bringup.md §2)
-    turns = np.round((land + err - frac) / TURN).astype(int)  # the homing turn counts that put q there
-    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(z - e) for z, e in zip(off, err, strict=True)))  # (zero: crank = q + zero)
+    err = zero_error(abs0)
+    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True)))  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
     board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed), app, calib, err, None, kw)

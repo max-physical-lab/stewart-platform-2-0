@@ -2,13 +2,20 @@
 
 `npm run build` 會一併產生 `web/assets/stewart.xml` 和 `web/assets/meshes/*.stl`，跟 `rig.json` 出自同一份 CAD。build 前會先在暫存目錄編譯模型，並確認 qpos0 時六個迴路都閉合（< 1e-6 mm），通過才寫檔。生成器是 `twin/mjcf.py`；每腿 home 時的關節角由 `twin/home.py` 算，質量由 `twin/mass.py` 算（密度與剛體模型 `twin/massmodel.py` 共用 `twin/materials.json`，經 `twin/materials.py`）。球平衡用的 plant 在 `plant/`，見〈球與平台〉。
 
+## 識別後的機器（SIM）
+
+emulator 與 SIM hub 的 plant 預設是識別後的機器：`identified.json`（`host/cal/geomsim.py`，由 REAL 已接受的擬合經 `export` 子命令匯出），沒有檔就是 CAD。`--geometry cad`（emulator）改回 CAD。檔的 CAD 幾何戳記對不上現在的 `rig.json`，或背隙為負，載入就拒絕（`load_or_refuse` 說明該怎麼做），不會靜默用錯機器。
+
+- `plant/identified.py` `overlay`：`kin/mech.py` `identified_rig` 的 body 位置、關節點與軸、螺栓 site 換成辨識後的值；質量與慣量仍是 CAD 的。
+- `Plant(mech=, lash=)`：`host_ik` 是主機座標系的 IK（`kin/mech.py` `identified`）。`lash` 是每驅動器的背隙（弧度）：編碼器讀數 = 曲柄 − 背隙偏移，依頂板位姿每批更新（`Plant._sync_backlash`）。近似兩點：偏移在一批內固定、沒有死區遲滯；位姿無解時保留上一次的偏移。沒有 `mech` 而給 `lash` 是錯誤；`crude` plant 不接受 `mech`。
+
 ## 拓撲
 
 ```
 world ─A→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod_yoke ─R2→ fork ─R3→ mount ●tip  ⇄ weld ⇄  ●up  plate（freejoint）
 ```
 
-- 每腿完整的 6R 鏈，每個運動學剛體都是自己的 MJCF body（CAD 質量）；mount 由一條 site 對 site 的 `weld`（`bolt{i}`：mount 的 `tip{i}` 對頂板的 `up{i}`，6 列，solref `0.001 1` = 2 個步長）鎖在頂板上，就是頂座的螺栓。約束 36 列、nv 42。weld 只在 Rr∥R3（上萬向節 gimbal lock）時退化：動作空間內最近仍差 10.8°，layout home 38.78°（rig.json `home_Rr_vs_R3_deg`）。
+- 每腿完整的 6R 鏈，每個運動學剛體都是自己的 MJCF body（CAD 質量；位置與關節點見〈識別後的機器〉）；mount 由一條 site 對 site 的 `weld`（`bolt{i}`：mount 的 `tip{i}` 對頂板的 `up{i}`，6 列，solref `0.001 1` = 2 個步長）鎖在頂板上，就是頂座的螺栓。約束 36 列、nv 42。weld 只在 Rr∥R3（上萬向節 gimbal lock）時退化：動作空間內最近仍差 10.8°，layout home 38.78°（rig.json `home_Rr_vs_R3_deg`）。
 - rod_yoke、fork、mount 各自隨自己的關節轉，每步就是一個 `mj_step`，沒有逐步的 Python，所以模型可以批次：MuJoCo 的批次 API 是 `mujoco.rollout`，本 repo 目前沒有呼叫它；MJX 不行，見〈碰撞〉。
 - 每個剛體都在 home 位置建立，所以 qpos0 就是閉合的。
 
@@ -18,7 +25,7 @@ world ─A→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod_yoke ─R2→ 
 |---|---|
 | 單位 | m、kg、rad（STL 是 mm，由 `scale` 換算） |
 | 座標系 | 世界座標 = STEP 座標，Z 朝上 |
-| 剛體座標系 | 等於把 CAD 座標系搬到 home，所以網格維持 CAD 座標 |
+| 剛體座標系 | 等於把 CAD 座標系搬到 home，所以網格維持 CAD 座標（識別後的機器只改 body、關節與 site 的位置，網格仍是 CAD 的） |
 | 關節角 | joint `ref` 設成 home 角，因此 `A{i}`、`Rc{i}`、`R1{i}` 的 qpos 就等於 rig 的 q（主機 `space/platform.py` 的，頁面依它組 FK；frame 的 `q`（hwc/1 頂層，平鋪 36）就是直讀它，`plant/joints.py`） |
 | plate 位姿 | 原點在平台中心，所以 `body('plate').xpos` = Tp·center |
 | 控制 | `ctrl[i]`（actuator `crank{i}`）= 曲柄角，單位 rad，跟 IK（`space/platform.py` Report 的 `crank_deg`）相同（換成弧度） |
@@ -44,7 +51,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 項目 | 現況 | 補齊條件 |
 |---|---|---|
-| 質量 | OCCT 體積 × `twin/materials.json` 的密度（剛體模型 `twin/massmodel.py` 讀同一份檔，`tests/test_balance_parts.py` 比對兩邊每個剛體 < 0.5 %）。列印件 = PLA 1.24 × 填充 0.5（零件的 infill；牆與上下層更密，實際等效密度偏高，要秤一個零件校正）；rod 與曲柄軸假設是鋁；608ZZ 軸承每顆 12 g（規格值）。目前結果：crank 42.2 g、crank_yoke 54.0 g、rod(+rod_yoke) 68.8 g、plate(+mounts+forks) 637.7 g，運動部件合計 1627.9 g（其中軸承 720 g） | 實秤零件後修改 `materials.json` |
+| 質量 | 識別後的機器仍用這份 CAD 質量。OCCT 體積 × `twin/materials.json` 的密度（剛體模型 `twin/massmodel.py` 讀同一份檔，`tests/test_balance_parts.py` 比對兩邊每個剛體 < 0.5 %）。列印件 = PLA 1.24 × 填充 0.5（零件的 infill；牆與上下層更密，實際等效密度偏高，要秤一個零件校正）；rod 與曲柄軸假設是鋁；608ZZ 軸承每顆 12 g（規格值）。目前結果：crank 42.2 g、crank_yoke 54.0 g、rod(+rod_yoke) 68.8 g、plate(+mounts+forks) 637.7 g，運動部件合計 1627.9 g（其中軸承 720 g） | 實秤零件後修改 `materials.json` |
 | 不在 CAD 裡的東西 | 頂座螺栓、線材。608ZZ 軸承已由 build 裝入（`twin/bearings.py`：每腿 10 顆，[`process/128`](process/128-bearings-lower-joint.jpg)、[`129`](process/129-bearings-upper-joint.jpg)） | 秤重或查規格 |
 | 致動器 | `stewart.xml` 本身仍是曲柄端的理想位置伺服（kp 30、kv 0.5，供 `test_mjcf` 驗運動學）；`plant/plant.py` 載入時換成擬合的 SERVO42D（`plant/servo.py`）＋ 1:16 皮帶（gear = η·N）；馬達已定 42D，擬合與逐資料集誤差見 `docs/mechanics.md` §2 | 帶齒輪箱＋曲柄重做步階與正弦（E4），改用 PID 時重擬（K6） |
 | 驅動器的積分（Ki） | 擬合的串級只有比例（位置環 P → 速度環 P）：靜止時重力讓每個曲柄偏 g/K，K = η·N²·J0·KV·KP = 518 N·m/rad（`host/dynamics.py` `stiffness`、`sag`）；yaw 38.75° 時 L1/3/5 偏 4.80e-4 rad，頂板 z −0.033 mm、yaw +0.009°，編碼器 FK 對上到 2e-6，另有 weld 軟度的 0.009 mm（`tests/test_sag_settled.py`：機器靜置後各軸與 pose + sag 的差，2026-12-01 felix 實測最大 8e-4 mm／deg；容差 0.01 是自設上限，不是量測得來）。**bench 定不出 Ki**：Ki = 0／10／100 三組步階（id3 raw）與 id3、n0 的串流共用 KI = c·Ki 一起擬合，c 從 3 到 13 誤差都相同（RMS 0.0796，比純 P 只少 0.2 %；有沒有積分，Ki = 0 與 Ki = 100 兩組誤差都是 0.120／0.100）：0.25–0.4 s 的步階窗看不到 τ ≈ 1 s 的積分；prot err39_decay 的殘差衰減（τ 0.8–1 s）要配死區／靜摩擦模型才解得開，這兩者都沒量 | 軸水平、臂上掛已知負載（E2／L1 的裝置），Ki = 0、10、100 各保持 ≥ 5 s，讀 0x39／0x31：Ki = 0 的靜差驗 KV·KP 的靜態剛度，Ki > 0 的衰減率（連同死區）定 Ki |

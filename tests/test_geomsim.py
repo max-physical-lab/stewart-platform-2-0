@@ -145,3 +145,54 @@ def test_identified_file_is_the_store_s_accepted_fit_and_refused_for_another_cad
     with pytest.raises(ValueError, match="no accepted"):
         GSIM.export(store, tmp_path / "rejected.json", rig)
     assert not (tmp_path / "rejected.json").exists()
+
+
+def test_backlash_without_identified_legs_is_refused():
+    from plant.plant import Plant
+
+    with pytest.raises(ValueError, match="belongs to the identified legs"):
+        Plant(None, lash=np.radians(np.ones(6)))
+
+
+def test_crude_plant_with_identified_legs_is_refused():
+    from host.emu import board as B
+
+    with pytest.raises(ValueError, match="crude plant"):
+        B.build(seed=1, plant="crude", mech=_d())
+
+
+def test_backlash_offset_is_held_at_a_pose_it_cannot_solve(monkeypatch):
+    from plant.plant import Plant
+
+    rig, d = _rig(), _d()
+    plant = Plant(None, mech=d, lash=np.radians(np.full(6, 1.0)))
+    q_geo, ok = MK.ik_of(CrankIK(rig), d).reach(_poses(1, seed=17)[0])
+    assert ok.all()
+    _plate_pose(plant, q_geo - plant.encoder0)
+    plant._sync_backlash()
+    held = plant.off.copy()
+    assert np.abs(held).max() > np.radians(0.05)  # (a solved offset, not zero: the hold is what is tested)
+
+    def refuse(pose):
+        raise ValueError("no offset at this pose")
+
+    monkeypatch.setattr(plant._lash, "offset", refuse)
+    plant._sync_backlash()
+    assert np.array_equal(plant.off, held)  # the last offset stands; the stepper keeps the reference it had
+
+
+def test_refusals_say_what_to_do(tmp_path):
+    rig, d = _rig(), _d()
+    store, out = tmp_path / "calibration.json", tmp_path / "identified.json"
+    store.write_text(json.dumps({"mech": {"legs": d.tolist(), "names": list(MK.NAMES), "lash": np.radians(np.ones(6)).tolist(), "lash_band": LA.BAND},
+                                 "geomfit": {"accepted": True, "at": "2026-12-01T00:00:00"}}))
+    GSIM.export(store, out, rig)
+    other = json.loads(json.dumps(rig))
+    other["legs"][0]["crank_len"] += 0.5
+    with pytest.raises(ValueError, match="will not start.*another rig.json"):  # the emulator and the SIM hub both start from load_or_refuse
+        GSIM.load_or_refuse(other, out)
+    rec = json.loads(out.read_text())
+    rec["lash"][2] = -1e-4  # a file the export side would never write (it checks accepted only)
+    out.write_text(json.dumps(rec))
+    with pytest.raises(ValueError, match="negative backlash"):
+        GSIM.load(rig, out)

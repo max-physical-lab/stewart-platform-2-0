@@ -63,8 +63,19 @@ def load(rig: dict, path: Path | None = None) -> dict | None:
         raise ValueError(f"{dst}: fitted against another rig.json geometry (refit or re-export from the store that matches the CAD)")
     if rec["lash"] is not None and (rec.get("lash_band") != LA.BAND or len(rec["lash"]) != 6):
         raise ValueError(f"{dst}: backlash fitted with another band (refit)")
+    if rec["lash"] is not None and not np.all(np.asarray(rec["lash"], float) >= 0):
+        raise ValueError(f"{dst}: a negative backlash (kin/lash.py offsets assume beta >= 0): refit")
     return {"legs": np.array(rec["legs"], float),
             "lash": None if rec["lash"] is None else np.array(rec["lash"], float), "source": rec["source"]}
+
+
+def load_or_refuse(rig: dict, path: Path | None = None) -> dict | None:
+    """`load`, with the refusal said as what to do: the emulator and the SIM hub both start from this (a refused file stops the start, it is not CAD)."""
+    try:
+        return load(rig, path)
+    except ValueError as e:
+        raise ValueError(f"the identified legs refused, so the simulated machine will not start: {e}. Re-export from the store "
+                         "(uv run python -m host.cal.geomsim export), or delete the file to run CAD (--geometry cad)") from e
 
 
 def sections(ident: dict) -> dict:

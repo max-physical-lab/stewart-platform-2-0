@@ -305,7 +305,7 @@ def main(argv=None) -> None:
     ap.add_argument("--geometry", default="identified", choices=("identified", "cad"),
                     help="the legs the machine is built on: identified (host/cal/geomsim.py, when the real machine's fit has exported one) or cad")
     args = ap.parse_args(argv)
-    ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load(rig_of())
+    ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]
     lash = None if ident is None else ident["lash"]
     print(f"emulator geometry: {'identified' if mech is not None else 'CAD'}"

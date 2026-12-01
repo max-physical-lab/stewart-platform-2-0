@@ -82,6 +82,8 @@ class Plant(BallWorld, Reads):
         rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
         `self.off` at the plate's pose (`_sync_backlash`). None: CAD's. `self.encoder0`: the encoders' angles at pose 0, no backlash
         (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`)."""
+        if lash is not None and mech is None:
+            raise ValueError("lash: the drives' backlash belongs to the identified legs (mech), and none is given")
         rig_cad = rig_of(xml.parent)
         self.encoder0 = np.zeros(6) if mech is None else MK.pose0(rig_cad, mech)
         self.host_ik = CrankIK(rig_cad) if mech is None else MK.identified(CrankIK(rig_cad), {"legs": mech, "lash": lash})
