@@ -212,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     _by(sub.add_parser("adopt"))
     sub.add_parser("bench").add_argument("-n", type=int, default=200)
     x = ap.parse_args(argv)
-    if getattr(x, "by", "x").strip() == "":
+    if getattr(x, "by", "x").strip() == "":  # (argparse: --by is only on some subcommands; its absence is the default name)
         return _refuse("--by needs a name")
     st = CalStore(x.path)
     try:

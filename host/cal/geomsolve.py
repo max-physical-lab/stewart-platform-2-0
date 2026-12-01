@@ -175,7 +175,7 @@ def _summarise(prob: Problem, stills: list[Still], fit: Fit) -> None:
     for k, (s, p) in enumerate(zip(stills, fit.poses, strict=True)):
         for name in s.obs:
             o = s.obs[name]
-            r = prob.sources[name].residual(p, fit.values[name], o) * getattr(o, "sd_px", getattr(o, "sd_g", 1.0))  # (its own unit)
+            r = prob.sources[name].residual(p, fit.values[name], o) * o.sd  # (the observation's own unit)
             acc.setdefault(name, []).append(r)
         if ik is not None and s.q is not None:
             crank[k] = np.degrees(ik.reach(p)[0] - s.q)

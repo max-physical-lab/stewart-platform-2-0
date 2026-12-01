@@ -59,11 +59,11 @@ def refusals(live, step: str, msg: dict) -> list[str]:
     """What stops `step` from being recorded now, one line each (empty: it may start)."""
     out = []
     spec = RECORDABLE[step]
-    if getattr(live, "session", None) is None:
+    if live.session is None:
         out.append("rig: no platform session (the crank-level rig's calibration is calrun.board.record)")
     if spec.recorder is None:
         out.append(f"not recordable yet: {spec.why}")
-    if spec.camera and getattr(getattr(live, "session", None), "runner", None) is not None and getattr(live.session.runner, "sensor", None) is None:
+    if spec.camera and live.session is not None and live.session.runner is not None and live.session.runner.sensor is None:
         out.append("no camera on the session: the marker recordings need the marker camera (camera emu-marks on the emulator)")
     if msg.get("collect") is True and spec.recorder != "servo":
         out.append("collect: only servo's recordings are collected (the others are written as they are made)")
@@ -218,7 +218,7 @@ LAT_SECS = 6.0  # s: a latency excite (ident/latency.py: the multisine's first s
 
 def _need_camera(live) -> None:
     """A marker recording needs the session's camera: refused (ValueError) when the session has none."""
-    if getattr(getattr(live, "session", None), "runner", None) is None or getattr(live.session.runner, "sensor", None) is None:
+    if live.session is None or live.session.runner is None or live.session.runner.sensor is None:
         raise ValueError("no camera on the session: a marker recording needs the marker camera (the emulator's: camera emu-marks)")
 
 

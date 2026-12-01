@@ -58,9 +58,9 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners corners of, and no leg's load is within CLEAR_LOAD
     of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
     those is kept first while a leg lacks them, the rest fill the others' places). In the order drawn."""
-    from kin.lash import load
+    from kin.lash import crank_ik, load
 
-    geo = getattr(ik, "geo", ik)
+    geo = crank_ik(ik)
     L0 = load(geo, home_pose())
     if np.abs(L0).min() < CLEAR_LOAD:
         raise ValueError(f"design: a leg's load at home {np.round(L0, 1).tolist()} is within {CLEAR_LOAD} of its side's change")
@@ -106,9 +106,9 @@ def scan_line(vb, values: dict, ik, leg: int, steps: int = SCAN_STEPS, seed: int
     """(steps, 6) poses evenly spaced on a straight line along which `leg`'s load runs from one side's SCAN_LOAD to the other's, every one
     in BOX, reached and seen; of `tries` random lines through home, the shortest such stretch (in the box's half widths: the least the
     other legs' loads and the camera's error change along it). ValueError: none found."""
-    from kin.lash import load
+    from kin.lash import crank_ik, load
 
-    geo, home, half = getattr(ik, "geo", ik), home_pose(), (BOX_HI - BOX_LO) / 2
+    geo, home, half = crank_ik(ik), home_pose(), (BOX_HI - BOX_LO) / 2
     rng, s = np.random.default_rng(seed), np.linspace(-1.0, 1.0, samples)
     best, best_len = None, np.inf
     for _ in range(tries):
@@ -172,9 +172,9 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
         rows.append({"home": False, "target": p.tolist(), "pre": pre})
     if (n := sum(not r["home"] for r in rows)) < n_train + n_test:
         raise ValueError(f"plan: {n} poses left of the {n_train + n_test} wanted (a larger spare, or another seed)")
-    from kin.lash import load
+    from kin.lash import crank_ik, load
 
-    geo = getattr(ik, "geo", ik)
+    geo = crank_ik(ik)
     s0 = np.sign(load(geo, home))
     rev = np.sum([np.sign(load(geo, r["target"])) != s0 for r in rows if not r["home"]], axis=0)
     if (rev < want).any():  # (an approach dropped some: the design's count is the one kept)

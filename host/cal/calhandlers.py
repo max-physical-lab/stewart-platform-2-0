@@ -37,7 +37,7 @@ def vision_apply(live, page, msg: dict) -> None:
     """calrun.vision.apply: the vision calibration's job, started on its thread (host/camera/visionzero.py); the answer is the snapshot (progress)."""
     from host.camera import visioncal
 
-    vc = getattr(live, "vision", None)
+    vc = live.vision
     if vc is None:
         raise ValueError("calrun.vision.apply: this machine has no vision calibration (no camera)")
     vc.calibrate(*issuer(live, page))
@@ -48,7 +48,7 @@ def vision_follow(live, page, msg: dict) -> None:
     """calrun.vision.follow {on}: Live's rows corrected into the legs' zeros as they come (host/camera/visiontrim.py); the answer is the snapshot."""
     from host.camera import visioncal
 
-    vc = getattr(live, "vision", None)
+    vc = live.vision
     if vc is None:
         raise ValueError("calrun.vision.follow: this machine has no vision calibration (no camera)")
     vc.set_follow(bool(msg["on"]), *issuer(live, page))

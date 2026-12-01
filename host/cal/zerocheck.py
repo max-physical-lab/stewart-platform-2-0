@@ -46,26 +46,26 @@ def pending_reason(store: CalStore) -> str | None:
 
 
 def frame_block(live) -> dict:
-    why = getattr(live.session.machine, "zeros_unverified", None)
+    why = live.session.machine.zeros_unverified
     return {"unverified": why is not None, "reason": why}
 
 
 def gate(live) -> str | None:
     """Why a zero-dependent act (enable, a move that drives, a script) is refused now, or None. Asks for the check when camd is up; the
     refusal names what is missing when it is not."""
-    why = getattr(live.session.machine, "zeros_unverified", None)
+    why = live.session.machine.zeros_unverified
     if why is None:
         return None
     kick(live)
-    if getattr(live, "vision", None) is None:
+    if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
     return f"{why}; the hub takes the check still itself"
 
 
 def kick(live) -> None:
     """Ask the vision thread for the check when the machine is unverified; a busy thread takes the next ask."""
-    vc = getattr(live, "vision", None)
-    if vc is None or getattr(live.session.machine, "zeros_unverified", None) is None:
+    vc = live.vision
+    if vc is None or live.session.machine.zeros_unverified is None:
         return
     try:
         vc.check_zeros()

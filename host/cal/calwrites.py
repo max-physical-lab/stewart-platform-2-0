@@ -69,7 +69,7 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None) -> str:
         z = eng.zero_deg.copy()
         z[leg] -= dq
         try:
-            new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", getattr(s, "geom", None),
+            new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", s.geom,
                              origin or origin_of("trim", verb="calrun.trim"))
         except Conflict as e:
             raise _conflict(e) from e

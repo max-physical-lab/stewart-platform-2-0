@@ -32,6 +32,11 @@ class ImuObs:
     f: np.ndarray  # (n, 3) g: each IMU's mean specific force at rest, in its own frame
     sd_g: float = 2e-3  # g: a mean's sigma (a MEMS accelerometer's ~0.1-0.3 mg/sqrt(Hz) noise over a second, and its nonlinearity)
 
+    @property
+    def sd(self) -> float:
+        """The residual's unit: its sigma in g."""
+        return self.sd_g
+
 
 class PlateIMU:
     name = "imu"

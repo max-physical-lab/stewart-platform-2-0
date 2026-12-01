@@ -162,7 +162,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     if state not in ("off", "stopped"):
         raise ValueError(f"rezero: not while {state} (off or stopped)")
     base = m.calib
-    store = CalStore(path if path is not None else getattr(session, "calib_path", None), geom=getattr(session, "geom", None),
+    store = CalStore(path if path is not None else session.calib_path, geom=session.geom,
                      lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
     q0 = _still(session)
     floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
@@ -202,7 +202,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
                     doc = landed
                 session.calib = m.calib = replace(new, rev=doc["rev"])
                 m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/cal/zerocheck.py)
-                if getattr(session, "keeper", None) is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
+                if session.keeper is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
                     session.keeper.seed(session.calib, doc["rev"])
                 with session.runner.lock:
                     session.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
@@ -224,7 +224,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
 
 
 def _valid(machine) -> bool:
-    msg = getattr(machine, "msg", None)
+    msg = machine.msg
     return msg is not None and msg.qok == QOK_ALL
 
 
@@ -248,7 +248,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
         return calib
     oid = pend.get("id")
     ro = origin_of("reconcile", verb="reconcile", settles=pend.get("origin"))  # (the write records what it settles: the journal's origin)
-    clock = getattr(machine, "clock", None)
+    clock = machine.clock
     now, sleep = (clock.now, clock.sleep) if clock is not None else (time.monotonic, time.sleep)
     end = now() + wait
     while not _valid(machine) and now() < end:

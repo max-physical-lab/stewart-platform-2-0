@@ -71,9 +71,9 @@ def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> b
 
 
 def _busy(live, st) -> bool:
-    eng = getattr(getattr(live, "crank", None), "eng", None)
-    return (getattr(eng, "ramp", None) is not None or getattr(live.session, "mode", "idle") != "idle"
-            or bool(getattr(st, "fault", "")))
+    eng = live.crank  # the crank rig's Engine (None on the platform rig)
+    return ((eng is not None and eng.ramp_deg is not None) or live.session.mode != "idle"
+            or bool(st.fault))
 
 
 def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict:
@@ -176,7 +176,7 @@ class SkipMonitor:
             self._stop.wait(POLL)
 
     def acquire(self, frames: int = FRAMES) -> dict | None:
-        vc = getattr(self.live, "vision", None)  # (the camera's measured offset, host/camera/visioncal.py: the still's reads at the exposure)
+        vc = self.live.vision  # (the camera's measured offset, host/camera/visioncal.py: the still's reads at the exposure)
         st = acquire(self.live, frames, tau=vc.tau[0] if vc is not None else 0.0)
         return st if "q" in st else None  # (no still: not judged)
 
@@ -221,7 +221,7 @@ class SkipMonitor:
 def verb(live, msg: dict) -> dict:
     """calrun.skip.watch{on, apply?}: arm (or disarm) the monitor on the crank-level rig; the answer is its snapshot. Not persisted: a restart
     is off. `apply` lets a two-stills decision wait as a pending skip for the page's zero.apply (never automatic)."""
-    mon = getattr(live, "skip", None)
+    mon = live.skip
     if mon is None:
         raise ValueError("calrun.skip.watch: this machine is not a crank-level rig")
     mon.set(on=bool(msg["on"]), apply=bool(msg.get("apply", False)))

@@ -20,6 +20,8 @@ class AbsentMachine:
     msg = None
     qok = 0
     hold_enable = None
+    zeros_unverified: str | None = None  # (set by the session once the machine is up: RealMachine)
+    clock = None  # (RealMachine's link clock: none while no device is there)
     adoptable: frozenset = frozenset()
     expect = 0
 

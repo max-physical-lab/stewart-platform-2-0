@@ -26,7 +26,7 @@ SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second 
 
 
 def apply(live, eng, msg: dict, origin: dict | None = None) -> str:
-    mon = getattr(live, "skip", None)
+    mon = live.skip
     if mon is None:
         raise Refused("zero.apply source skip: this machine is not a crank-level rig")
     p = mon.pending
@@ -44,7 +44,7 @@ def apply(live, eng, msg: dict, origin: dict | None = None) -> str:
     if moved.max() >= STILL:
         i = int(moved.argmax())
         raise Refused(f"leg {i} moved {moved[i]:.4f} rad since the second still (STILL {STILL:.4f}): not at rest")
-    if getattr(eng.s.applied, "geom", None) is None:  # the skip was judged on the legs the session drives (host/camera/visionwork.py): else the board model
+    if eng.s.applied.geom is None:  # the skip was judged on the legs the session drives (host/camera/visionwork.py): else the board model
         bm = CalStore(_calib.default_path()).read().get("board", {}).get("model")
         if not isinstance(bm, dict) or bm.get("twin_suspect"):
             raise Refused("no usable vision model (the session drives no identification, and the store's board model is none or a twin): "

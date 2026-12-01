@@ -16,7 +16,6 @@ session ran (11-30, real machine: leg 1's −18° knock written twice, −44.5°
 from __future__ import annotations
 
 import queue
-import sys
 import threading
 import time
 
@@ -64,11 +63,7 @@ def _drain() -> None:
         try:
             _save(s, reason, origin)
         except Exception as e:  # noqa: BLE001 a write that failed for good is said in the log; the host's trim stays (it is the machine's)
-            log = getattr(s, "log", None)
-            if log is not None:
-                log("trim not saved", reason, repr(e))
-            else:
-                print(f"trim not saved ({reason}): {e!r}", file=sys.stderr, flush=True)
+            s.log.add("trim_not_saved", reason=reason, error=repr(e))
         finally:
             _jobs.task_done()
 
@@ -79,7 +74,7 @@ def _save(s, reason: str, origin: dict) -> None:
         cal = None if s.host.cal is None else [float(z) for z in s.host.cal]
     if cal is None:  # (the host dropped its calibration: no closed pose; nothing of it to keep)
         raise ValueError("no running zero: the host dropped its calibration")
-    path, geom = _calib.default_path(), getattr(s, "geom", None)
+    path, geom = _calib.default_path(), s.geom
     put = _calib.trim_put(cal, calhist.now())
     for k in range(RETRIES):
         try:
@@ -91,7 +86,7 @@ def _save(s, reason: str, origin: dict) -> None:
             time.sleep(RETRY_S)
     # memory's file view at the new rev: the running zero (the host's own trim is not touched: it holds this and maybe later presses)
     s.calib = _calib.adopt(s.calib, doc, cal)
-    m = getattr(s, "machine", None)
+    m = s.machine
     if m is not None and hasattr(m, "calib"):
         m.calib = s.calib
 

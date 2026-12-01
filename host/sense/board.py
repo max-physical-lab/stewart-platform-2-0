@@ -41,6 +41,11 @@ class BoardObs:
     raw: np.ndarray  # (k, 2) raw pixels
     sd_px: float = 0.3  # the model's pixel sigma (the detection's own is ~0.02 px at rest: the rest is the model's)
 
+    @property
+    def sd(self) -> float:
+        """The residual's unit: its pixel sigma."""
+        return self.sd_px
+
 
 class VisionBoard:
     name = "board"

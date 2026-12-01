@@ -48,6 +48,11 @@ def load(ik, pose, q=None) -> np.ndarray:
     return s * (n * np.cross(ik.w, arm)).sum(1)
 
 
+def crank_ik(ik):
+    """The CrankIK under `ik`: a LashIK wraps one (`.geo`); a CrankIK is its own."""
+    return ik.geo if isinstance(ik, LashIK) else ik
+
+
 class LashIK:
     """A CrankIK whose angles are the encoders' with each drive's backlash `beta` (rad, 6) taken in. Geometry and the rest: the CrankIK's."""
 

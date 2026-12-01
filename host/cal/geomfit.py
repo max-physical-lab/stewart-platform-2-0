@@ -33,6 +33,7 @@ from host.cal import geomstore as GS
 from host.cal import geomsolve as ID
 from host.cal.geomrec import BOX_HI, BOX_LO
 from kin import mech as MK
+from kin.lash import crank_ik
 
 LASH_MAX = 5.0  # deg: a drive's backlash past this is a broken drive, not one to compensate (measured 0.7-2.3, 12-01)
 LASH_SEEN_MIN = 2  # train stills with a leg's load on its other side than at home: fewer, its backlash is the prior's, not measured
@@ -78,7 +79,7 @@ def views(prob: ID.Problem, values: dict, stills: list) -> dict:
         q, pose = ID.camera_view(prob, values, "board", s.obs["board"])
         e = q - s.q
         dx = np.linalg.solve(ik.jacobian(pose), e)
-        for k, v in (("pose", pose), ("crank_deg", np.degrees(e)), ("tip_mm", np.abs(e) * getattr(ik, "geo", ik).c),
+        for k, v in (("pose", pose), ("crank_deg", np.degrees(e)), ("tip_mm", np.abs(e) * crank_ik(ik).c),
                      ("plate_mm", np.linalg.norm(dx[:3])), ("plate_deg", np.linalg.norm(dx[3:]))):
             out[k].append(np.atleast_1d(v))
     return {k: np.array(v, float) if v else np.zeros((0, 1)) for k, v in out.items()}
@@ -146,7 +147,7 @@ def cad_dev(ik0, ik, poses) -> dict:
     from space.kin import pose_T
 
     def joints(k, p):
-        k = getattr(k, "geo", k)  # (the legs' geometry: a backlash moves no joint, kin/lash.py)
+        k = crank_ik(k)  # (the legs' geometry: a backlash moves no joint, kin/lash.py)
         q, ok = k.reach(p)
         tip = k.pivot + k.c[:, None] * (np.cos(q)[:, None] * k.e1 + np.sin(q)[:, None] * k.e2)
         R, t = pose_T(p, k.center)
