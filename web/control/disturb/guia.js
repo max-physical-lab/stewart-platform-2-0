@@ -29,7 +29,7 @@ export function mountDock(ctx) {
   const root = make('div', 'gui gui-a-dock');
   const note = make('div', 'g-note', { hidden: true });
   // the kinds: one seg. A press asks the model (ctx.set); the seg shows what the model holds, so a refused press is re-set to it
-  const kinds = seg({ options: KINDS.map(([k, label]) => ({ id: k, label, title: `${label}: ${KIND_TIP[k]}`, attrs: { 'aria-label': `Kind ${label}` } })),
+  const kinds = seg({ options: KINDS.map(([k, label]) => ({ id: k, label, title: `${label}: ${KIND_TIP[k]}`, attrs: { 'aria-label': `Kind ${label}` }, refire: true })),
     value: ctx.state().kind ?? null, onChange: (k) => { ctx.set({ kind: k }); kinds.set(ctx.state().kind ?? null); }, size: 'sm', label: 'Kind' });
   const mods = make('div', 'g-mods');
   const lift = make('button', 'g-mod', { type: 'button', textContent: 'Lift', title: 'the drag’s vertical is height (z), on the plate and the ball', 'aria-label': 'Lift: drag up is height' });

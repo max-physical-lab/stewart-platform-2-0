@@ -46,8 +46,11 @@
 .console .endloads { margin-left: auto; padding: 2px var(--space-3); }
 .console .endloads[data-off] { opacity: 0.28; pointer-events: none; }
 
-/* the mode switch (modeswitch.js, at the top of Pose control): the kit's groups (.segs, each caption over its .seg) */
+/* the mode switch (modeswitch.js, at the top of Pose control): the kit's groups (.segs, each caption over its .seg); the
+   groups share the row in proportion to their options (seg's inline flex-grow), each option takes its group's width */
 .modesw { margin-bottom: var(--space-3); }
+.modesw .grp { flex-basis: 0; }
+.modesw .seg button { flex: 1; }
 
 /* TIME: Pause, the time scale (#rate's hatch: topbar.css), its readout */
 .console input[type=range] { --thumb-size: 11px; --thumb-fill: var(--ink); --thumb-ring: var(--card); --track-h: 3px;

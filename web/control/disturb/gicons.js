@@ -15,7 +15,7 @@ const P = {
   more: '<circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/>',
 };
 export const GESTURES = ['hit', 'push', 'twist', 'wind', 'shake', 'weight', 'loop'];
-export const icon = (name, size = 24) => `<svg class="gi gi-${name}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[name]}</svg>`;
+export const icon = (name, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" class="gi gi-${name}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[name]}</svg>`;
 
 // the surface each gesture lights in the 3D view (ghud.hover), and what a gesture state (gesture.js `ui`) is called
 export const SURFACE = { hit: 'plate', push: 'plate', twist: 'rim', wind: 'ball', shake: 'table', weight: 'plate', loop: 'plate' };

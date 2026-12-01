@@ -18,6 +18,14 @@ test('the host\'s groups, in its order: Position holds Move and Script', () => {
   const sw = modeSwitch({ modes: MODES, onMode: () => {} });
   const caps = sw.root.querySelectorAll('span').filter((n) => n.className === 'cap').map((n) => n.textContent);
   assert.deepEqual(caps, ['Hold', 'Streaming', 'Position', 'Auto']);
+  assert.ok(sw.root.classList.contains('modesw'), 'the row carries the modesw class (console.css sizes it)');
+});
+
+test('no modes: an empty row with the same API, and nothing to press', () => {
+  const sw = modeSwitch({ modes: [], onMode: () => assert.fail('no mode to press') });
+  assert.equal(sw.root.className, 'segs modesw');
+  assert.equal(sw.root.children.length, 0);
+  sw.show('idle'); sw.lock('Power is off'); sw.retitle('idle', 'x');
 });
 
 test('a locked pill says why; unlocked, its own title back; a retitle while locked keeps the reason', () => {

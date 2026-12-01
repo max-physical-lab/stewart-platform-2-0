@@ -3,7 +3,7 @@
 // listeners and text; no layout, no CSS. install() sets globalThis.document.
 class Node {
   constructor(tag) {
-    Object.assign(this, { tagName: tag.toUpperCase(), children: [], attrs: {}, listeners: {}, className: '', id: '', value: '',
+    Object.assign(this, { tagName: tag.toUpperCase(), nodeType: tag === '#text' ? 3 : 1, children: [], attrs: {}, listeners: {}, className: '', id: '', value: '',
       hidden: false, _text: '', dataset: {} });
     // title reflects the attribute, as in a DOM: a lock's own title is read and restored through getAttribute / removeAttribute
     Object.defineProperty(this, 'title', { get() { return this.attrs.title ?? ''; }, set(v) { if (v == null) delete this.attrs.title; else this.attrs.title = String(v); }, enumerable: true, configurable: true });
@@ -53,6 +53,19 @@ class Node {
 }
 const text = (t) => Object.assign(new Node('#text'), { _text: t });
 
+// parseFromString(src, 'image/svg+xml'): the root element only, read as an XML parse reads it: its tag and attributes, and
+// namespaceURI from its xmlns (null without one: the null namespace, where a browser draws nothing for an SVG there)
+class DOMParser {
+  parseFromString(src) {
+    const m = /^\s*<([\w:-]+)([^>]*)>/.exec(src);
+    const root = new Node(m[1]);
+    for (const [, k, v] of m[2].matchAll(/([\w:-]+)="([^"]*)"/g)) root.setAttribute(k, v);
+    root.namespaceURI = root.attrs.xmlns ?? null;
+    return { documentElement: root };
+  }
+}
+
 export function install() {
-  globalThis.document = { createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag) };
+  globalThis.document = { createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n };
+  globalThis.DOMParser = DOMParser;
 }

@@ -101,7 +101,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   const legs = rig.legs.map((_, i) => [`legs/leg_${i}`, `leg ${i}`]);
   const show = select('show', [['**', 'everything'], ...legs, ['platform', 'moving plate'],
     ['frame', 'frame'], ['legs/*/drive', 'drives (motor + gearbox)']], pattern,
-  (p) => { pattern = String(p); dropPicked(); applyView(); }); // select's value: the option's own (a string here)
+  (p) => { pattern = String(p ?? ''); dropPicked(); applyView(); }); // select's value: the option's own (a string here)
   const ghosted = checkbox('ghost the rest instead of hiding', false, (g) => { ghost = g; applyView(); });
   const menu = show.root.querySelector('select');
   // Show any pattern (a picked part): listed under `label` while it is shown.

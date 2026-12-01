@@ -2,7 +2,7 @@
 // seg with a group each (Hold | Streaming | Position | Auto: the host's `group`, never the page's). A mode that may not run now
 // is locked, its title the host's words for why (modebar.js lockModes). It was the console's MODE row; it lives with the
 // controls it switches (user 11-30).
-import { seg, tag } from './ui.js';
+import { el, seg, tag } from './ui.js';
 
 // modes: [[id, label, title, group]] (modebar.js modeList); onMode(id): a press, the chosen mode's too (refire: ask again)
 export function modeSwitch({ modes, onMode }) {
@@ -13,8 +13,11 @@ export function modeSwitch({ modes, onMode }) {
     grp.options.push({ id, label, title: `${g.toLowerCase()}: ${title}`, attrs: { 'data-mode': id }, refire: true });
   }
   const ids = new Set(modes.map((m) => m[0]));
+  // no modes (a host that lists none): seg takes no empty group list, so an empty row with the same API and nothing to press
+  if (groups.length === 0) return { root: el('div', { class: 'segs modesw' }), show: () => {}, lock: () => {}, retitle: () => {} };
   const s = seg({ groups, onChange: (id) => onMode(id), label: 'Mode' });
   tag(s.root, 'mode', 'bar.modes');
+  s.root.classList.add('modesw');
   return {
     root: s.root,
     // a mode chosen elsewhere (another page, the host): painted, never fired; a mode this switch does not list shows none

@@ -20,6 +20,8 @@ document.documentElement = { dataset: {}, style: { setProperty: noop } };
 document.addEventListener = noop;
 const { makeConsole: makeBar } = await import('../web/control/console.js');
 const { machinePill } = await import('../web/control/machinepill.js');
+const { icon } = await import('../web/control/disturb/gicons.js');
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const feed = { span: () => 1, setSpan: noop, onSpan: noop };
 const bar = () => makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button') });
@@ -87,4 +89,13 @@ test('the help in View ▾: a heading and a list per group, the page words kept'
   assert.equal(every(help).filter((n) => n.tagName === 'UL').length, 4);
   const disturb = every(help).filter((n) => n.tagName === 'LI').map((li) => li.textContent);
   assert.ok(disturb.includes('Hit taps the plate') && disturb.includes('Wind gusts the ball'));
+});
+
+test('the tool icons are SVG in the SVG namespace: icon() declares it, so the parsed pictogram draws (a null namespace draws nothing)', () => {
+  assert.match(icon('move', 15), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" /);
+  const b = bar();
+  b.tools({ use: () => ({ ok: true }), tool: () => 'move', onTool: (fn) => fn('move', true), reason: () => null });
+  const svgs = every(b.root).filter((n) => n.tagName === 'SVG');
+  assert.equal(svgs.length, 2, 'Move and Hand each carry one pictogram');
+  for (const s of svgs) assert.equal(s.namespaceURI, SVG_NS);
 });
