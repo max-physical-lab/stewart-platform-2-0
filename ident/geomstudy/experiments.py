@@ -36,6 +36,8 @@ VARIANTS = {  # name -> (records, free blocks, widened priors[, start]): the mod
     "camonly-widecam@all": (RECS, BOARD, {("board", "camera"): 10.0}),
     # it does (anchor.py, re-fitted on the pose differences: the bundle adjustment above stops at its start, status 2): model B from it
     "B-anchored@all": (RECS, GF.FREE, {}, "anchored"),
+    # its zeros still move home (+3.2 mm z against the ruler's 157): the zeros held at the homing's (the ruler's machine), backlash free
+    "nozero-anchored@all": (RECS, BOARD + [(ID.MECH, "lash")], {}, "anchored"),
 }
 N_BOX, SEED = 300, 0  # the load experiment's poses drawn from the recorder's box, and its seed
 
