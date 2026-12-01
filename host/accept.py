@@ -76,6 +76,12 @@ def lag_ms(t, cmd_deg, read_deg) -> tuple[float | None, list[int]]:
     return float(np.mean([st["delay_leg_ms"][i] for i in legs])), legs
 
 
+def pin_max(per_run_max_deg) -> float:
+    """The max_err pin of a group of runs (deg, unrounded): 1.5 x the 99th percentile of the runs' own max errors. The quantile keeps one
+    outlier run from setting the bar; the factor is the margin over the group's spread."""
+    return 1.5 * float(np.quantile(np.asarray(per_run_max_deg, float), 0.99))
+
+
 def crank_error_deg(f: dict) -> float | None:
     """max over the six cranks of |q − qTarget| in deg (the encoders against the commanded crank), None while a crank is unknown."""
     h = f.get("host") or {}

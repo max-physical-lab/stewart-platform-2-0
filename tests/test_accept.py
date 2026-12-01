@@ -70,16 +70,27 @@ def test_the_baseline_pins_both_delay_columns_and_the_worst_runs():
 
 
 def test_the_pin_is_1_5_q99_and_leave_one_out_fires_nowhere():
-    """X63 ③: pin_max = 1.5 x q99 of the group's per-run max_err. Recomputed from the stored per-run lists; each run against the pin of the
-    others fires 0 times (the lists are the provenance runs, the rule is the one in x61.rule)."""
+    """accept.pin_max (1.5 x q99 of the group's per-run max error) reproduces each stored pin from the stored per-run list; each run
+    against the pin of the others fires 0 times (the lists are the provenance runs, the rule is the one in x61.rule)."""
     import numpy as np
 
     for base in accept.load()["baseline"].values():
         x = base["x61"]
         m = np.array(x["per_run"]["max_err_deg"])
         assert len(m) == x["n"] == base["n_runs"] and len(x["per_run"]["runs"]) == len(m)
-        assert base["max_err_deg"] == round(1.5 * float(np.quantile(m, 0.99)), 3)
-        assert sum(1 for i in range(len(m)) if m[i] > 1.5 * np.quantile(np.delete(m, i), 0.99)) == 0 == x["loo_fires"]
+        assert base["max_err_deg"] == round(accept.pin_max(m), 3)
+        assert sum(1 for i in range(len(m)) if m[i] > accept.pin_max(np.delete(m, i))) == 0 == x["loo_fires"]
+
+
+def test_the_pin_tool_refuses_a_stored_baseline_it_does_not_reproduce():
+    """The pin tool replaces the stored pins only with --force: a computed baseline that differs in any pinned field is reported."""
+    pin = _pin()
+    stored = accept.load()["baseline"]
+    assert pin.differences(stored, stored) == []
+    moved = json.loads(json.dumps(stored))
+    moved["roundtrip"]["max_err_deg"] = 2.707
+    diffs = pin.differences(stored, moved)
+    assert diffs == ["baseline.roundtrip.max_err_deg: stored 3.601, computed 2.707"]
 
 
 def test_the_data_file_on_disk_is_rebuilt_from_its_own_pins(tmp_path):
@@ -242,6 +253,6 @@ def test_an_emulated_motion_runs_each_waypoint_at_its_ratio_and_says_so():
 
 
 def test_the_baseline_records_its_origin():
-    """The pins are the legsd real-machine measurement (the M8 gate is defined against it): the file says which commit set them and when."""
+    """The pins are the legsd real-machine measurement (the acceptance gate is defined against it): the file says which commit set them and when."""
     o = accept.load()["origin"]
     assert o["commit"] == "b09f9879" and o["date"] == "2026-11-29" and o["machine"].startswith("real")
