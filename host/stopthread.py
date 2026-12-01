@@ -1,0 +1,23 @@
+"""Joining a background thread from its stop(): the stop flag is set first, then this waits (bounded), then the caller closes what the thread uses.
+
+A join with no bound could hang the server's shutdown on a thread stuck in a call, so the wait is STOP_S and a thread still running after it is
+said on stderr (the caller then decides what it may close). A thread that stops itself, or never started, has nothing to wait for.
+"""
+
+from __future__ import annotations
+
+import sys
+import threading
+
+STOP_S = 2.0  # s: a stop waits this long for its thread (a camd poll or a judge call ends well inside it)
+
+
+def join(thread: threading.Thread, name: str) -> bool:
+    """True when the thread has ended (or is the caller, or never ran); False, said on stderr, when it still runs after STOP_S."""
+    if threading.current_thread() is thread or not thread.is_alive():
+        return True
+    thread.join(STOP_S)
+    if thread.is_alive():
+        print(f"{name}: the thread did not stop within {STOP_S:g} s; what it uses stays open", file=sys.stderr, flush=True)
+        return False
+    return True

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import os
+import select
 import threading
 from collections import deque
 from collections.abc import Callable
@@ -20,6 +21,7 @@ import numpy as np
 
 from plant.sensor import Frame
 from host.emu.camwire import ROW, TRUTH
+from host.stopthread import join as join_thread
 
 NO_TRUTH = np.full(2, np.nan)
 QUEUE = 64  # frames: half a second at 120 fps
@@ -38,6 +40,8 @@ class EmuCam:
         self.stats = {"rows": 0, "dropped": 0}
         self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s (host clock, before clamping)
         self.stop_flag = threading.Event()
+        self.wake_r, self.wake_w = os.pipe()  # stop() writes here: the reader's select returns, so a reader waiting on a quiet pipe ends
+        self._fds_closed = False
         self.thread = threading.Thread(target=self._run, name="emucam", daemon=True)
         if autostart:
             self.thread.start()
@@ -57,10 +61,17 @@ class EmuCam:
 
     def stop(self) -> None:
         self.stop_flag.set()
-        try:
-            os.close(self.fd)
-        except OSError:
-            pass
+        if self._fds_closed:
+            return
+        os.write(self.wake_w, b"x")
+        if not join_thread(self.thread, "emulator camera"):
+            return  # the reader still holds the fds: they stay open (a later stop tries again)
+        for fd in (self.fd, self.wake_r, self.wake_w):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        self._fds_closed = True
 
     close = stop
 
@@ -83,6 +94,9 @@ class EmuCam:
         buf, size = b"", self.row.size
         try:
             while not self.stop_flag.is_set():
+                ready, _, _ = select.select([self.fd, self.wake_r], [], [])
+                if self.wake_r in ready:  # stop(): the loop condition ends it
+                    continue
                 data = os.read(self.fd, 4096)
                 if not data:
                     raise EOFError("the emulator's camera pipe closed")

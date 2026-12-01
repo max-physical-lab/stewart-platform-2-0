@@ -12,6 +12,7 @@ from ..opening import Opening
 from ..rate import RATE
 from .realsession import Session, rig_of
 from ..shadow.attach import attach as shadow_attach
+from ..worker import Worker
 
 
 class RealGate(Gate):
@@ -22,29 +23,47 @@ class RealGate(Gate):
         return True
 
 
+class _Judge:
+    """The judge child the vision users share (host/camera/visionwork.py). The session owns it: it is the last companion, so it closes after
+    VisionCal and SkipMonitor have stopped (companions stop in order)."""
+
+    def __init__(self, worker: Worker):
+        self.worker = worker
+
+    def start(self) -> None:
+        pass  # (its users start it: VisionCal's warm-up)
+
+    def stop(self) -> None:
+        self.worker.close()
+
+
 def attach(live, rig_kind: str, runs_dir: str) -> None:
     """The served rig's own parts. The crank-level rig: its Engine (host/cranklevel/rigengine.py), which takes over the session's one tick (the runner
     ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
-    (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py)."""
+    (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
+    the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO."""
     live.rig_kind = rig_kind
     from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, off until cal.vision.live or a measure
 
-    live.vision = VisionCal(live, rig_of())
+    rig = rig_of()
+    judge = Worker("host.camera.visionwork:VisionWork", rig)  # one child for all: a skip judgement waits at most one Live judge call
+    live.vision = VisionCal(live, rig, worker=judge)
     live.companions.append(live.vision)
     if rig_kind != verbs.CRANK:
         from .realwall import RealWall
 
         live.wall = RealWall(live)
         live.companions.append(live.wall)
-        return
-    from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)
+    else:
+        from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)
 
-    live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
-    live.companions.append(live.crank)
-    from ..cal.skipmonitor import SkipMonitor  # 06 P3.7: the landings' skip check; off until calrun.skip.watch arms it
+        live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
+        live.companions.append(live.crank)
+        from ..cal.skipmonitor import SkipMonitor  # 06 P3.7: the landings' skip check; off until calrun.skip.watch arms it
 
-    live.skip = SkipMonitor(live, rig_of())
-    live.companions.append(live.skip)
+        live.skip = SkipMonitor(live, rig, worker=judge)
+        live.companions.append(live.skip)
+    live.companions.append(_Judge(judge))  # last: stopped after both users
 
 
 def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):

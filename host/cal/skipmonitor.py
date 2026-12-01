@@ -27,6 +27,7 @@ from core import paths
 from host.cal import calib
 from host.link.readhist import machine_feed
 from host.cranklevel.rigmap import to_target
+from host.stopthread import join as join_thread
 from host.worker import Worker
 from host.camera.visionwork import applied_geom
 from host.cal.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
@@ -126,7 +127,7 @@ class SkipMonitor:
         self.pending: Pending | None = None
         self._last: tuple[str, np.ndarray] | None = None
         self._stop = threading.Event()
-        self._rig, self._worker = rig, worker  # the judge child starts at the first still (its build costs seconds)
+        self._rig, self._worker, self._own_worker = rig, worker, worker is None  # the judge child starts at the first still (its build costs seconds); an injected one is its owner's to close
         self._thread = threading.Thread(target=self._run, name="real-skip", daemon=True)
 
     def start(self) -> None:
@@ -134,7 +135,8 @@ class SkipMonitor:
 
     def stop(self) -> None:
         self._stop.set()
-        if self._worker is not None:
+        join_thread(self._thread, "skip monitor")  # the check in flight ends first: a closed worker answers its late call with an error, spawns nothing
+        if self._own_worker and self._worker is not None:
             self._worker.close()
 
     def set(self, on: bool | None = None, apply: bool | None = None) -> None:

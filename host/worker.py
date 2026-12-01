@@ -97,6 +97,7 @@ class Worker:
         self.calls: dict[int, tuple] = {}  # id -> (future, progress, the conn it went to)
         self.sent: dict[int, tuple] = {}  # id -> (name, args): resent to a restarted child
         self.gate = Flag(self.ctx)
+        self.closed = False  # close() ended the worker: a call after it fails, it does not start a child nobody would close
         self._start()
 
     def waiting(self, f: CallFuture) -> str | None:
@@ -124,6 +125,9 @@ class Worker:
     def call(self, name: str, *args, progress=None) -> CallFuture:
         f = CallFuture()
         with self.lock:
+            if self.closed:
+                f.set_exception(RuntimeError("the worker is closed"))
+                return f
             if self.ended or not self.proc.is_alive():
                 self._start()
             i = next(self.ids)
@@ -199,6 +203,7 @@ class Worker:
 
     def close(self) -> None:
         with self.lock:
+            self.closed = True
             proc, conn = self.proc, self.conn
         self.gate.set()
         with self.cancelled.get_lock():

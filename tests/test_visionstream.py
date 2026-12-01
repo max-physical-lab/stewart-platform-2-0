@@ -4,12 +4,14 @@ The camera (camd), the machine's status and the judge child are faked; no hardwa
 import math
 from concurrent.futures import Future
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import pytest
 
 from host.link.readhist import ReadFeed
 from host.camera.visionstream import ROW_SIGMA_DEG, VisionStream
+from host.worker import Worker
 
 LEGS = 6
 
@@ -55,8 +57,8 @@ def det(seq, mono, ids=range(40)):
 def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30, geom=lambda: None):
     """A stream whose reads are fed by the test (its ReadFeed is never started: no machine here)."""
     reads = ReadFeed(lambda: None, lambda: np.zeros(LEGS))
-    return VisionStream(reads=reads, store_path="calibration.json", rig={}, on_row=rows.append, tau_s=tau, tau_sd_s=tau_sd,
-                        exposure_s=exposure, fetch=lambda s, w: {"head": 0, "dets": []}, worker=worker or FakeWorker(), geom=geom)
+    return VisionStream(reads=reads, store_path="calibration.json", on_row=rows.append, tau_s=tau, tau_sd_s=tau_sd,
+                        exposure_s=exposure, fetch=lambda s, w: {"head": 0, "dets": []}, worker=cast(Worker, worker or FakeWorker()), geom=geom)  # (a stand-in with the judge's call())
 
 
 def drain(s, n_pending=None):

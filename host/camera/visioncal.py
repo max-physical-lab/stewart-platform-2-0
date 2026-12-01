@@ -31,6 +31,7 @@ from host.cal import calib
 from host.cal.skipmonitor import FRAMES, acquire
 from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
+from host.stopthread import join as join_thread
 from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom
 from host.worker import Worker
@@ -60,7 +61,7 @@ class VisionCal:
         self.follow = VisionTrim(live)  # Follow: Live's trusted rows corrected into the legs' zeros as they come (host/camera/visiontrim.py)
         self._asked = threading.Event()
         self._stop = threading.Event()
-        self._rig, self._worker = rig, worker  # the judge child: one for Measure and Live, started and warmed with the hub (start)
+        self._rig, self._worker, self._own_worker = rig, worker, worker is None  # the judge child: one for Measure and Live (injected by realbuild, else its own), warmed by start()
         self._thread = threading.Thread(target=self._run, name="real-vision", daemon=True)
 
     def start(self) -> None:
@@ -78,15 +79,16 @@ class VisionCal:
     def stop(self) -> None:
         self._stop.set()
         self._asked.set()
+        join_thread(self._thread, "vision calibration")  # before its stream and judge close: a measure or Live may be using them
         self._end_stream()
-        if self._worker is not None:
+        if self._own_worker and self._worker is not None:
             self._worker.close()
 
     def set_live(self, on: bool) -> None:
         """Live: the camera's rows stream (host/camera/visionstream.py: each detection paired with the crank at its exposure) until it is off."""
         if on and self.stream is None:
             reads = machine_feed(lambda: self.live.session)
-            self.stream = VisionStream(reads=reads, store_path=self.store_path, rig=self._rig, on_row=self.record, tau_s=self.tau[0],
+            self.stream = VisionStream(reads=reads, store_path=self.store_path, on_row=self.record, tau_s=self.tau[0],
                                        tau_sd_s=self.tau[1], worker=self._judge(), geom=lambda: applied_geom(self.live))
             self.stream.start()
         elif not on:

@@ -177,3 +177,32 @@ def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_pat
     doc = CalStore(store).read()
     assert doc["camera"]["tau_s"] == 0.0412 and doc["camera"]["rows"] == 180 and doc["board"]["model"]  # (its own section only)
     assert VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0412, 0.0008)
+
+
+class _CountingJudge(Judge):
+    closed = 0
+
+    def close(self):
+        self.closed += 1
+
+
+def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path):
+    seen = []
+
+    class _Own(Judge):
+        def close(self):
+            seen.append(vc._thread.is_alive())  # at close time, the thread must have ended
+
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path)  # no worker: the monitor's own
+    vc._worker = _Own()
+    vc.start()  # (its warm-up goes to the stand-in judge)
+    vc.stop()
+    assert seen == [False]
+
+
+def test_an_injected_judge_is_not_closed_by_stop(store, tmp_path):
+    judge = _CountingJudge()
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=judge)
+    vc.start()
+    vc.stop()
+    assert judge.closed == 0

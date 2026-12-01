@@ -229,3 +229,31 @@ def test_a_common_mode_is_logged_as_global_error_and_never_proposed(tmp_path, mo
     mon = _monitor(tmp_path, _live(), _Worker(e, bad=[0, 1, 2, 3, 4, 5]), apply=True)
     assert mon.check("off").action == "global_error"
     assert mon.pending is None and mon.last is not None and mon.last["action"] == "global_error"
+
+
+class _CountingJudge:
+    """A judge child that counts its closes (stop() must close only an own one)."""
+
+    closed = 0
+
+    def close(self):
+        self.closed += 1
+
+
+def test_stop_joins_the_thread_before_its_own_judge_closes(tmp_path):
+    seen = []
+    mon = SkipMonitor(SimpleNamespace(), {}, store_path="calib.json", log_dir=tmp_path)  # no worker: the monitor's own
+    own = _CountingJudge()
+    own.close = lambda: seen.append(mon._thread.is_alive())  # at close time, the thread must have ended
+    mon._worker = own
+    mon.start()
+    mon.stop()
+    assert seen == [False]
+
+
+def test_an_injected_judge_is_not_closed_by_stop(tmp_path):
+    judge = _CountingJudge()
+    mon = SkipMonitor(SimpleNamespace(), {}, store_path="calib.json", log_dir=tmp_path, worker=judge)
+    mon.start()
+    mon.stop()
+    assert judge.closed == 0

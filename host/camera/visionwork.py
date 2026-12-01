@@ -6,7 +6,7 @@ drive (one accepted after the session opened is the next session's): its errors 
 Only this child imports the models (mujoco, cv2, scipy, and the identified legs' kernels); the server takes numbers back through host/worker.py, never the model. The
 model is built once per store content (the hash of the sections it is made from), so a still costs one crank-error solve, not a rebuild.
 
-    w = Worker("host.camera.visionwork:VisionWork", rig, qos=BACKGROUND)
+    w = Worker("host.camera.visionwork:VisionWork", rig)
     w.call("judge", store_path, still, geom).result()   -> {e_deg, rms_px, corners, bad, q_rad, mono}   (geom: applied_geom(live))
     w.call("warm", store_path, geom)                    the model built ahead of the first still (host/camera/visioncal.py: at the hub's start)
 """

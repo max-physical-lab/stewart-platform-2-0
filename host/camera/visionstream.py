@@ -29,6 +29,7 @@ import numpy as np
 from host.camera import camdfeed
 from host.camera import visiondelay as VD
 from host.link.readhist import ReadFeed, ReadHistory
+from host.stopthread import join as join_thread
 from host.worker import Worker
 from host.cal.skiprule import TRUST_PX
 from host.cal.stills import MIN_IDS
@@ -41,18 +42,18 @@ SAMPLES = 20000  # ok rows kept for estimate_tau (about an hour at camd's 10 Hz)
 
 
 class VisionStream:
-    def __init__(self, *, reads: ReadFeed, store_path: str, rig: dict, on_row: Callable[[dict], None], tau_s: float = 0.0,
+    def __init__(self, *, reads: ReadFeed, store_path: str, on_row: Callable[[dict], None], tau_s: float = 0.0,
                  tau_sd_s: float = math.nan, exposure_s: float = 1 / 30, fetch: Callable[[int | None, float], dict] | None = None,
-                 worker=None, geom: Callable[[], dict | None] = lambda: None):
+                 worker: Worker, geom: Callable[[], dict | None] = lambda: None):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
         order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s)."""
-        self.reads, self.store_path, self.rig, self.on_row = reads, store_path, rig, on_row
+        self.reads, self.store_path, self.on_row = reads, store_path, on_row
         self.geom = geom  # the identification the session's host drives (host/camera/visionwork.py applied_geom), read at each row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
         self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0}
-        self._worker, self._own_worker = worker, worker is None
+        self._worker = worker  # the judge child: its owner (VisionCal, or the session through realbuild) closes it, never this stream
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
         self._samples: deque[tuple[float, np.ndarray]] = deque(maxlen=SAMPLES)  # (arrival, the camera's crank angles, rad) of the ok rows
         self._lock = threading.Lock()  # the samples: written by the rows, read by estimate_tau (the verb's thread)
@@ -70,11 +71,8 @@ class VisionStream:
 
     def stop(self) -> None:
         self._stop.set()
-        if self._thread.is_alive() and threading.current_thread() is not self._thread:
-            self._thread.join(2.0)
+        join_thread(self._thread, "vision stream")
         self.reads.stop()
-        if self._own_worker and self._worker is not None:
-            self._worker.close()
 
     # ---- the thread ----
     def _run(self) -> None:
@@ -111,13 +109,8 @@ class VisionStream:
             self.counts["no_reads"] += 1
             self._pending.append(({**meta, "why": f"no trusted encoder reads around the exposure ({self.reads.why(t_exp)})"}, None))
             return
-        fut = self._judge().call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
+        fut = self._worker.call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
         self._pending.append((meta, fut))
-
-    def _judge(self) -> Worker:
-        if self._worker is None:
-            self._worker = Worker("host.camera.visionwork:VisionWork", self.rig)
-        return self._worker
 
     def _collect(self) -> None:
         while self._pending and (self._pending[0][1] is None or self._pending[0][1].done()):

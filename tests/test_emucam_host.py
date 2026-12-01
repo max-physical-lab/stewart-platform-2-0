@@ -64,3 +64,13 @@ def test_the_oldest_are_dropped_when_not_polled():
     assert len(f) == QUEUE and c.stats["dropped"] == 10 and f[0].t == pytest.approx(0.010 - 0.5)
     c.stop()
     os.close(w)
+
+
+def test_stop_ends_a_reader_waiting_on_a_quiet_pipe_and_closes_its_fds():
+    c, w = cam_on([], close=False)  # no row comes: the reader waits in select, and stop must not hang on it
+    t0 = time.monotonic()
+    c.stop()
+    assert not c.thread.is_alive() and time.monotonic() - t0 < 1.0
+    with pytest.raises(OSError):
+        os.fstat(c.fd)  # (closed by stop, after the reader ended)
+    os.close(w)
