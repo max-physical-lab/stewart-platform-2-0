@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # the AST scan reads every production module: any Python change can move a definition (source/affected.py)
-PKGS = ("core", "kin", "host", "plant", "control", "evals", "space", "twin", "ident", "bench", "vision", "mech", "tools")
+PKGS = ("core", "kin", "hw", "host", "plant", "control", "evals", "space", "twin", "ident", "bench", "vision", "mech", "tools")
 
 
 @functools.cache

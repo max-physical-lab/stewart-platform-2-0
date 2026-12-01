@@ -1,4 +1,4 @@
-"""The emulator's camera as the host's sensor (host/emu/camwire.py writes it): rows off a pipe, as `plant.sensor.Frame`.
+"""The emulator's camera as the host's sensor (host/emu/camwire.py writes it): rows off a pipe, as `hw.camera.Frame`.
 
 The same surface as vision/sensor.py VisionSensor (update, idle_until, error, cam, stop/close), so whatever wraps the real
 camera wraps this one unchanged. A row's times are the emulator's plant clock, which is the emulated G474's (the emulator
@@ -20,7 +20,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from plant.sensor import Frame
+from hw.camera import Frame
 from host.emu.camwire import ROW, TRUTH
 from host.stopthread import join as join_thread
 
@@ -31,7 +31,7 @@ QUEUE = 64  # frames: half a second at 120 fps
 class EmuCam:
     def __init__(self, fd: int, cam, theta: Callable[[], float], now: Callable[[], float], truth: bool = False,
                  autostart: bool = True):
-        """fd: the pipe's read end; cam: plant.camera.Camera (the host's model of the camera); theta(): G474 − host s;
+        """fd: the pipe's read end; cam: hw.camera.Camera (the host's model of the camera); theta(): G474 − host s;
         now(): the host's clock; truth: rows carry the ball's true x, y (the emulator ran with --camera-truth)."""
         self.fd, self.cam, self.theta, self.now, self.truth = fd, cam, theta, now, truth
         self.row = TRUTH if truth else ROW

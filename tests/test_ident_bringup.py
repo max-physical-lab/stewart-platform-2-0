@@ -82,7 +82,7 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
 
 
 def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_decide(tmp_path, rig_json):
-    from plant.camera import Camera
+    from hw.camera import Camera
     from host.cal.marker import pixels
     from ident.step_homing import STEP_DEG, analyse_legmap
     c = ctx_of(tmp_path)
@@ -139,7 +139,7 @@ def make_applied(tmp_path, upto: str | None = "level-final") -> Applied:
 
 
 def test_applied_gives_the_host_and_the_sim_only_what_was_fitted(tmp_path, rig_json):
-    from plant.camera import Camera
+    from hw.camera import Camera
     ap = make_applied(tmp_path)
     assert set(ap.done) == set(STEPS[:9])  # up to level-final
 

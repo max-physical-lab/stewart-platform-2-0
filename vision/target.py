@@ -8,7 +8,7 @@ ceiling, the ball) and the markers' contrast would vary with it. What makes a re
 whole turns of a crank are sure (§ host/cal/boardhome.py).
 
 Two ways to put it on: `top` = lying on the plate's top, **printed face down**, seen through the 6 mm plate (the camera model,
-plant/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, so it is modeled, not ignored); `under` =
+hw/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, so it is modeled, not ignored); `under` =
 stuck below the plate, printed face down, seen through the cover only.
 
 Board coordinates are OpenCV's (x along the printed rows, y down the printed sheet, origin the board's corner); seen from the

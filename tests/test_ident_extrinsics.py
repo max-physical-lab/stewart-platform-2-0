@@ -4,7 +4,7 @@ the homing poses, the rim cameras from a jig. Pixel geometry only (no plant): la
 import numpy as np
 import pytest
 
-from plant.camera import Camera
+from hw.camera import Camera
 from plant.extcam import preset
 from host.cal import extrinsics as X
 from host.cal.calibrate import CAM_POSES

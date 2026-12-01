@@ -11,10 +11,10 @@ import time
 import numpy as np
 import pytest
 
-from plant.ball import BALLS
-from plant.camera import Camera
+from hw.ball import BALLS
+from hw.camera import Camera
 from plant.plant import ASSETS
-from plant.sensor import CameraSpec
+from hw.camera import CameraSpec
 from host.emu.camwire import TRUTH
 from host.emu.process import launch
 

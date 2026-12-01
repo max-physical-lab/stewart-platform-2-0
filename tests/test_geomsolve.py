@@ -9,7 +9,7 @@ from host.sense.board import BoardObs, VisionBoard
 from host.sense.lens import Lens
 from kin import mech as MK
 from kin.crank import CrankIK
-from plant.camera import Camera
+from hw.camera import Camera
 from vision.target import Target
 
 LO, HI = np.array([-30, -30, 10, -10, -10, -20]), np.array([30, 30, 70, 10, 10, 20])

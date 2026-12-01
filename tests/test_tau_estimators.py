@@ -14,8 +14,8 @@ from host.camera import visiondelay as VD
 from host.link.readhist import ReadHistory
 from ident import latency, sim
 from kin.crank import CrankIK
-from plant.camera import Camera
-from plant.sensor import CameraSpec
+from hw.camera import Camera
+from hw.camera import CameraSpec
 from vision.intrinsics import Intrinsics
 
 LAT = 0.025  # s: the sim camera's injected latency (exposure → host arrival)

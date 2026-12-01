@@ -55,7 +55,7 @@ def record_legmap(ctx: Ctx) -> None:
 def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     """The platform rig's legmap from one pose move (host/cal/legmap_pose.py): the commanded crank changes per index and the camera's
     physical ones, matched by assignment; the margin says whether the match is separated."""
-    from plant.camera import Camera
+    from hw.camera import Camera
 
     from host.cal import legmap_pose as LP
     from host.cal.marker import pose_from_pixels
@@ -88,7 +88,7 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
 def analyse_legmap(ctx: Ctx) -> Outcome:
     if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (host/cal/legmap_pose.py), no per-leg move
         return analyse_legmap_probe(ctx, ctx.path("legmap_probe.npz"))
-    from plant.camera import Camera
+    from hw.camera import Camera
 
     from . import legmap
     from host.cal.marker import pose_from_pixels
@@ -125,7 +125,7 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
 
 
 def record_homing(ctx: Ctx) -> None:
-    from plant.sensor import CameraSpec
+    from hw.camera import CameraSpec
 
     from host.cal.extrinsics import moved
     from host.tapes.runlog import Recorder
@@ -146,7 +146,7 @@ def record_homing(ctx: Ctx) -> None:
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:
-    from plant.camera import Camera
+    from hw.camera import Camera
 
     from . import turns
     d = json.loads(ctx.need("homing.json", RECIPE_HOME).read_text())

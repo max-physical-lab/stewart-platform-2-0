@@ -12,7 +12,7 @@ from hwc import wire
 from hwc.serve.lease import Lease
 
 from host import leasing, machsel, modereg, robotjson
-from plant.drop import judge_table
+from hw.drop import judge_table
 from host.served import reallive, realscripts
 from host.safety import modegate
 from host.opening import Opening

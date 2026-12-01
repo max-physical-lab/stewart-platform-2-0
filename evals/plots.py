@@ -71,7 +71,7 @@ def sensing_figure(r: dict, out: Path) -> None:
 
 def scenario_figure(res: dict, out: Path, ball: str = "golf") -> None:
     """Distance from the target after each disturbance (evals/scenarios.py)."""
-    from plant.drop import SETTLE_MM
+    from hw.drop import SETTLE_MM
     apply_common_style()
     fig, ax = fig_ax()
     for c, (key, r) in zip(TAB, ((k, v) for k, v in res.items() if k.startswith(ball + "/")), strict=False):

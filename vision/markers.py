@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from plant.camera import Camera
+from hw.camera import Camera
 
 MARK_STEP = 40.0  # mm between the printed markers (a grid; host/cal/marker.py's five are a subset)
 MARK_R = 3.0  # mm: marker radius

@@ -34,7 +34,7 @@ PLACEHOLDERS = {
     "back-drive friction, belt compliance, plate mass": (None, "0 / CAD [open] 8 #6: not extracted from the logs yet"),
     "lens distortion, acrylic index and thickness": (None, "a distortion-free pinhole + the rig's slabs [open] 8 #9"),
     "rim cameras: mounts (jig fit)": (None, "the CAD's [open] 8 #8, H1/H2: no rim cameras or jig on the machine"),
-    "tennis contact time, C_d": (None, "literature (plant/ball.py) [open] bringup 5.2"),
+    "tennis contact time, C_d": (None, "literature (hw/ball.py) [open] bringup 5.2"),
     "camera ball-diameter noise": (None, "0.5 px / the 5/3 ratio: markers cannot measure the ball's apparent diameter"),
 }
 

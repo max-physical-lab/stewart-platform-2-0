@@ -33,7 +33,7 @@ def doc():
 
 
 def test_a_run_carries_the_settle_band_its_replay_draws():
-    from plant.drop import judge_table
+    from hw.drop import judge_table
     _, _, d = doc()
     assert d["meta"]["settle_mm"] == judge_table()["settle"]  # the replay's band (run.meta.settle_mm)
     rig, q, _ = doc()

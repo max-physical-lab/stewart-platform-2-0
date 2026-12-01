@@ -23,7 +23,7 @@ import numpy as np
 from core import paths
 from host.simtrial import Trial
 from plant.plant import Plant
-from plant.sensor import CameraSpec
+from hw.camera import CameraSpec
 
 SETTLE = 0.4  # s before errors count (the filter's first frames)
 

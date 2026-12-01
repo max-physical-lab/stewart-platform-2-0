@@ -6,7 +6,7 @@ Balancer, or any (t, estimate) -> pose) picks the next pose from the
 estimate, and the estimator learns what that pose will do to the ball.
 Frames update the estimator whenever they reach the host: the ball's pixel
 read back onto the plate through the host's belief of the plate pose at the
-exposure (host/host.py belief; plant/camera.py backproject).
+exposure (host/host.py belief; hw/camera.py backproject).
 
 The input model: the ball's acceleration on a plate at the pose the host
 expects the platform to have, the setpoint through a first-order lag `lag`
@@ -25,7 +25,7 @@ from typing import Callable
 
 import numpy as np
 
-from plant.camera import Camera
+from hw.camera import Camera
 from control.estimator import BallKF, KFSpec, ball_accel
 from control.load import Load
 from host.modectx import KF

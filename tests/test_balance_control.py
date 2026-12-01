@@ -5,7 +5,7 @@ import pytest
 
 from control.balancer import Balancer, ControlSpec, gains, tilt_for
 
-from plant.ball import pivot
+from plant.ballbody import pivot
 from control.estimator import ball_accel
 from kin.crank import pose_rotation
 from host.simtrial import Trial, fit_lag

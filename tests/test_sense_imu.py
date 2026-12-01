@@ -58,7 +58,7 @@ def test_a_board_still_too_thin_to_place_is_not_placeable_not_a_fault(rig_json):
     from host.sense import NotPlaceable
     from host.sense.board import BoardObs, VisionBoard
     from host.sense.lens import Lens
-    from plant.camera import Camera
+    from hw.camera import Camera
     from vision.target import Target
 
     cam = Camera(rig_json)

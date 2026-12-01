@@ -1,7 +1,7 @@
 """A ball in flight: gravity, quadratic drag, Magnus lift; batched.
 
 State per throw: position p (m), velocity v (m/s), world Z up. Forces per
-unit mass (plant/ball.py's drag, so the plant and the planner agree):
+unit mass (hw/ball.py's drag, so the plant and the planner agree):
     a = g + (−c_d·|v|·v) + c_l·(ŝ × v)·|v|,   c_d = ½ρ·Cd·A/m,
 with the lift coefficient C_L = S = r|ω|/|v| (spin ratio; ASSUMED: neither
 ball's C_L is measured at these Reynolds numbers) folded
@@ -17,7 +17,7 @@ import math
 
 import numpy as np
 
-from plant.ball import AIR, Ball
+from hw.ball import AIR, Ball
 from core.units import G_M as G
 
 GRAV = np.array([0.0, 0.0, -G])

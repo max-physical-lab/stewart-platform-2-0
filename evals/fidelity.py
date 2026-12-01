@@ -7,7 +7,7 @@ bounce as it should, and hit what is in its way?
    against the exact solution of the spring the plant uses at that speed
    (`spring`: x'' = −ω²x − 2ζωx', no pull: it lets go where the force is
    0) and against the ball's nominal e and Hertzian time (3417ee79^:catching/drop.py,
-   plant/ball.py tau: ASSUMED). Before plant/hit.py the spring was
+   hw/ball.py tau: ASSUMED). Before plant/hit.py the spring was
    CONTACT_W at any speed: 1.6 ms, 16 mm deep for a 33 m/s golf ball.
 2. The plate, held at pose 0 by the drives: the same throws onto its
    center, relative to the plate (it gives: e and the time are the
@@ -33,7 +33,7 @@ import mujoco
 import numpy as np
 
 from core import paths
-from plant.ball import BALLS, CONTACT_W, damping_ratio
+from hw.ball import BALLS, CONTACT_W, damping_ratio
 from plant.hit import omega
 from plant.plant import Plant
 

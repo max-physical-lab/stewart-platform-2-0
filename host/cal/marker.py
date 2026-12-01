@@ -1,7 +1,7 @@
 """A camera frame of the calibration target on the plate: the ChArUco board's inner corners (vision/target.py, the board camd tracks).
 
 On the real machine the board lies on the plate (`top`) and camd finds its corners; here the plant's camera model
-(plant/camera.py) projects the corners at their fixed plate-frame positions through the true plate pose, with the camera's pixel
+(hw/camera.py) projects the corners at their fixed plate-frame positions through the true plate pose, with the camera's pixel
 noise and latency (plant/sensor.py CameraSpec). The board's geometry is vision/target.py's Target: the layout below is derived
 from it, not copied. Corner i is ChArUco id i; a frame carries the pixels of the corners it sees (`ids`, `marks`), and the analysers
 take them as a fixed set of N_IDS points, NaN where a corner is not seen (`pad`). The marker is what a calibration needs that a ball
@@ -16,7 +16,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from kin.crank import pose_rotation
-from plant.sensor import Frame, Sensor
+from hw.camera import Frame
+from plant.sensor import Sensor
 from vision.target import Target, nominal
 
 MM = 1e-3

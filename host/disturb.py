@@ -28,7 +28,7 @@ from collections import deque
 
 import numpy as np
 
-from plant.external import puck_radius
+from hw.puck import puck_radius
 
 from .kinds import AXES, DOCK, KINDS, LIMITS, MASS_MAX, STAYS, Refused, check_peak, resolve
 from .safety.nominal import nominal

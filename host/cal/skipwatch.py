@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from plant.camera import Camera
+from hw.camera import Camera
 from kin.crank import CrankIK
 from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, to_model

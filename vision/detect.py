@@ -72,7 +72,7 @@ def _decoy(det: Detection, decoys: np.ndarray | None) -> bool:
 
 class Detector:
     def __init__(self, spec: DetectorSpec = DetectorSpec(), f: float | None = None, principal: tuple[float, float] | None = None):
-        """f, principal (px): the lens (plant/camera.py): without them `px` is the ellipse's center."""
+        """f, principal (px): the lens (hw/camera.py): without them `px` is the ellipse's center."""
         self.spec, self.f, self.c0 = spec, f, principal
 
     def detect(self, gray: np.ndarray, prior: tuple[float, float, float] | None = None,

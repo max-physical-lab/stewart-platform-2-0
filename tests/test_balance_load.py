@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from plant.ball import BALLS
-from plant.camera import Camera
+from hw.ball import BALLS
+from hw.camera import Camera
 from control.estimator import KFSpec
 from control.load import FRAMES, LOAD_CHI, STALE, Load, fit
-from plant.sensor import Frame
+from hw.camera import Frame
 from host.modes import Balance
 
 FPS, TICK, SIGMA = 120.0, 1 / 800, 0.5  # frames/s, host tick s, frame noise mm

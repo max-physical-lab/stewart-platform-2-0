@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from plant.ball import BALLS
-from plant.camera import Camera
-from plant.sensor import Frame
+from hw.ball import BALLS
+from hw.camera import Camera
+from hw.camera import Frame
 from host.host import Host
 from host.modes import Balance
 

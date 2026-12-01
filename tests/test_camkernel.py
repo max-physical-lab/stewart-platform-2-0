@@ -1,12 +1,12 @@
-"""plant/camkernel.py: Camera.project, diameter, point and backproject in numba against the numpy written out here (the
-reference: the camera model of plant/camera.py's docstring, step by step), on balls all over the image above plates tilted
+"""hw/camkernel.py: Camera.project, diameter, point and backproject in numba against the numpy written out here (the
+reference: the camera model of hw/camera.py's docstring, step by step), on balls all over the image above plates tilted
 every way: the same pixel, diameter and points, bit for bit on this Mac's numpy (tests/floatcmp.py; elsewhere a forward-error
 bound: the iteration contracts, so a few ulp of the pixel's scale). A strided plate normal (a C-ordered rotation's column) sums
 in another order than a contiguous one, and R.T @ is numpy's dgemv (an fma chain) on a C-ordered R: both layouts are checked."""
 
 import numpy as np
 
-from plant.camera import Camera
+from hw.camera import Camera
 from kin.crank import pose_rotation
 from tests.floatcmp import EPS, same
 

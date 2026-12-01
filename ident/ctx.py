@@ -60,7 +60,7 @@ class Ctx:
 
     @property
     def camera(self):
-        from plant.camera import Camera
+        from hw.camera import Camera
         return Camera(self.rig)
 
     @property

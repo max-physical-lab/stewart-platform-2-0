@@ -17,7 +17,7 @@ import copy
 
 import numpy as np
 
-from plant.camera import Camera
+from hw.camera import Camera
 from plant.extcam import ExtCam
 
 from .marker import pixels

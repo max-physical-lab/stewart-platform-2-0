@@ -25,7 +25,7 @@ from .detect import Detector, DetectorSpec
 from .sensor import VisionSensor
 
 if TYPE_CHECKING:
-    from plant.camera import Camera
+    from hw.camera import Camera
 
 HB_S = 0.2  # s: a heartbeat when no frame came (the client's liveness)
 QUEUE = 16  # frames a subscriber may fall behind before the oldest is dropped (the request's "queue" overrides)

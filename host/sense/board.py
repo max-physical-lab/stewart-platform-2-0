@@ -24,7 +24,7 @@ from host.cal.boardfit import lens as slabs_seen
 from host.cal.boardfit import pnp_pose
 from host.cal.extrinsics import moved
 from host.cal.marker import pixels, pose_from_pixels
-from plant.camera import Camera
+from hw.camera import Camera
 from vision.target import Target, nominal, placed
 
 from . import NotPlaceable

@@ -47,7 +47,7 @@ def test_a_throw_out_of_reach_is_refused_and_changes_nothing(world):
 
 
 def test_the_dice_drop_one_of_balances_verified_drops_with_its_sideways_speed(world):
-    from plant.drop import DROP, DROP_V
+    from hw.drop import DROP, DROP_V
     rolled = [world.ball("drop", roll="verified") for _ in range(12)]
     assert all(r is not None and r["verified"] for r in rolled)  # every one inside the square the Monte Carlo verified
     speeds = [r["speed"] for r in rolled if r is not None]

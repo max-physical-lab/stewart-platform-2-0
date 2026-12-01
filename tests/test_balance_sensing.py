@@ -1,15 +1,16 @@
-"""Camera model, sightline and Kalman filter (plant/camera.py, sensor.py, estimator.py)."""
+"""Camera model, sightline and Kalman filter (hw/camera.py, sensor.py, estimator.py)."""
 
 import numpy as np
 import pytest
 
-from plant.camera import Camera, slab_shift
+from hw.camera import Camera, slab_shift
 from control.estimator import BallKF, KFSpec
 from host.simtrial import Trial
 from kin.crank import pose_rotation
 from plant.plant import Plant
 from evals.sensing import check
-from plant.sensor import CameraSpec, Sensor
+from hw.camera import CameraSpec
+from plant.sensor import Sensor
 
 
 @pytest.fixture(scope="module")

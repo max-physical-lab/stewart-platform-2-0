@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from plant.camera import Camera
+from hw.camera import Camera
 from host.applied import Applied
 from host.cal import skipwatch as SW
 from host.cal.calfile import STEPS, CalFile, Outcome

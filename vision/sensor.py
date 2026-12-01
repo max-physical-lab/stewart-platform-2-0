@@ -1,4 +1,4 @@
-"""The real camera as the host's `Sensor`: frames out of a thread, as `plant.sensor.Frame`.
+"""The real camera as the host's `Sensor`: frames out of a thread, as `hw.camera.Frame`.
 
 `VisionSensor` reads a `Source` (vision/source.py: USB or a video) on its own thread, runs the `Detector` on each
 frame, and queues `Frame(t, ready, px, truth, d_px=…)` in the units plant/sensor.py documents: `t` the exposure
@@ -24,8 +24,8 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from plant.camera import Camera
-from plant.sensor import Frame
+from hw.camera import Camera
+from hw.camera import Frame
 
 from .clockmap import Anchor
 from .detect import Detection, Detector, DetectorSpec

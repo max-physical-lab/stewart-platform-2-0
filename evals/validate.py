@@ -36,7 +36,7 @@ from mech.rigid import simulate
 from space.platform import Platform
 from space.scene import load_scene
 
-from plant.ball import BALLS
+from hw.ball import BALLS
 from plant.plant import Plant
 from hw.servo import load
 from core.profile import min_jerk

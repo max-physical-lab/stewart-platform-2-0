@@ -18,7 +18,7 @@ from host.sense.lens import Lens
 from kin import lash as LA
 from kin import mech as MK
 from kin.crank import CrankIK
-from plant.camera import Camera
+from hw.camera import Camera
 from vision.target import Target
 
 

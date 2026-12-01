@@ -8,10 +8,10 @@ import math
 import numpy as np
 import pytest
 
-from plant.ball import BALLS
+from hw.ball import BALLS
 from plant.hit import PARTS
 from plant.plant import Plant
-from plant.flight import crossing, fly, terminal
+from hw.flight import crossing, fly, terminal
 from host import launch, pitch, world
 
 

@@ -198,7 +198,7 @@ def main() -> int:
         r = shake(a.dirs)
         print(f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}")
         return 0 if r["verdict"] == "PASS" else 2 if r["verdict"].startswith("STOP") else 3
-    from plant.camera import Camera
+    from hw.camera import Camera
 
     cam = Camera(rig_of())
     roi = None

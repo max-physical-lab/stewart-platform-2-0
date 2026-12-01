@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from host import disturb
-from plant.ball import BALLS
+from hw.ball import BALLS
 from host.ballcaps import G, hit_cap, stream_cap
 from host.kinds import ALL, resolve
 from host.primitive import STREAM, TTL, expand, lower, phrase

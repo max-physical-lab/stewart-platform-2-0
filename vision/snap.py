@@ -22,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from plant.camera import Camera
+from hw.camera import Camera
 
 from . import cli
 from .detect import Detection

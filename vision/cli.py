@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 from typing import Callable
 
-from plant.camera import Camera
+from hw.camera import Camera
 
 from .detect import Detector, DetectorSpec
 from . import camowner

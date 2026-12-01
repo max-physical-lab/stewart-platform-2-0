@@ -30,7 +30,7 @@ from host.cranklevel.rigmap import to_target
 from host.tapes import tape, tapestat
 from host.tapes.tape import TapeFile, json_safe, run_meta
 from plant import joints
-from plant.drop import judge_table
+from hw.drop import judge_table
 
 FPS = 200  # a sample every 5 ms
 KINDS = ("legs-run", "script")  # run_kind values this exporter knows (a tape/0 file reads as legs-run)

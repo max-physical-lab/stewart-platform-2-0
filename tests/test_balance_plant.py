@@ -13,8 +13,8 @@ import dataclasses
 import json
 import re
 
-from plant.ball import BALLS
-from plant.ball import pivot
+from hw.ball import BALLS
+from plant.ballbody import pivot
 from plant.plant import ASSETS, Plant
 from evals.validate import RIGID_SPEED, SCENARIOS, bounce, cross_check, rest, roll
 from kin.crank import CrankIK

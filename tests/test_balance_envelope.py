@@ -9,9 +9,9 @@ import math
 import numpy as np
 import pytest
 
-from plant.ball import BALLS
+from hw.ball import BALLS
 from control.balancer import Balancer, ControlSpec
-from plant.ball import pivot
+from plant.ballbody import pivot
 from control.envelope import ASSET, floor2, lean, reach
 from kin.tilt import tilt_pose, toward as tilt
 from core.units import G_MM

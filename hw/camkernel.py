@@ -1,4 +1,4 @@
-"""plant/camera.py Camera.project in numba: the ray through both acrylic slabs found by iteration, then
+"""hw/camera.py Camera.project in numba: the ray through both acrylic slabs found by iteration, then
 its pixel. The same operations in the same order as the numpy (a 3-vector `@` and `np.linalg.norm` are
 numpy's ((p0 + p1) + p2) and its square root, no fma; with a strided operand, a plate rotation's column
 R[:, 2], Accelerate's ddot sums ((p0 + p2) + p1): measured, 2·10⁵ pairs each), so the same bits on this

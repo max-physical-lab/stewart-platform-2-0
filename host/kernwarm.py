@@ -96,7 +96,7 @@ def balance_for(ball: str, rig: dict, cam):
 
     import numpy as np
 
-    from plant.ball import BALLS
+    from hw.ball import BALLS
     from control.balancer import Balancer, ControlSpec
     from host.modectx import KF
     from plant.plant import ASSETS
@@ -121,9 +121,9 @@ def warm_balance_kernels(rig: dict, ball: str = "golf") -> None:
     throwaway Balance reading a ball on the plate, so the live tick's first frame (budget 1.25 ms) does not load them."""
     import numpy as np
 
-    from plant.ball import BALLS
-    from plant.camera import Camera
-    from plant.sensor import Frame
+    from hw.ball import BALLS
+    from hw.camera import Camera
+    from hw.camera import Frame
 
     cam = Camera(rig)
     bal, host = balance_for(ball, rig, cam)

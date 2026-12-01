@@ -5,8 +5,8 @@ from dataclasses import fields
 import numpy as np
 import pytest
 
-from plant.ball import BALLS
-from plant.camera import Camera
+from hw.ball import BALLS
+from hw.camera import Camera
 from evals.perturb import Perturb, host_camera, parse, truth_ball
 
 

@@ -35,16 +35,16 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from plant.ball import BALLS
-from plant.camera import Camera
+from hw.ball import BALLS
+from hw.camera import Camera
 from control.balancer import Balancer, ControlSpec
-from plant.ball import pivot
+from plant.ballbody import pivot
 from control.estimator import KFSpec
 from host.simtrial import Trial, lag
 from evals.perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
 from plant.plant import Plant
-from plant.sensor import CameraSpec
-from plant.drop import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (re-exported: the drop's one definition)
+from hw.camera import CameraSpec
+from hw.drop import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (re-exported: the drop's one definition)
 from plant.whatif import set_j0
 
 WARMUP = 0.3  # s at home before the ball

@@ -78,7 +78,7 @@ def test_a_frame_before_the_switch_that_is_already_lit_is_not_taken_for_its_effe
 
 
 def test_the_probe_reads_the_roi():
-    from plant.sensor import Frame
+    from hw.camera import Frame
 
     p = latency.Probe(roi=(2, 2, 6, 6))
     img = np.zeros((10, 10), np.uint8)

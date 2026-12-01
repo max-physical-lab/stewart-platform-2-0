@@ -125,7 +125,7 @@ FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/c
          "wall": Rule(["frame/walls/*"], "slab")}
 # every proxy contact: as stiff as the R1 stop (space/constrain.py LIMIT_SOLREF,
 # MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium). The ball's
-# geom has priority 1 (plant/ball.py): its own parameters win where it hits a proxy
+# geom has priority 1 (hw/ball.py): its own parameters win where it hits a proxy
 CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
            "friction": "0.3 0.005 0.0001"}
 DYN = 4  # the proxies' contype and conaffinity bit (the plate cylinder's too): the ball's is 1, the

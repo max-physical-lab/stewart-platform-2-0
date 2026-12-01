@@ -34,7 +34,7 @@ POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§
 
 
 def _env():
-    from plant.camera import Camera
+    from hw.camera import Camera
     from kin.crank import CrankIK
     from hw.params import drive
     from hw.servo import load
@@ -118,7 +118,7 @@ CASES = {"mix": (0.85, 1.0, 0.7e-3, 1.3), "kp1.25": (1.25, 1.0, 0.0, 1.0), "kv0.
 
 def hidden(case: str = "mix", seed: int = 0):
     """The stand-in for the real machine: a zero error, a drive off the fitted one, a late camera."""
-    from plant.sensor import CameraSpec
+    from hw.camera import CameraSpec
     from hw.servo import load
 
     from .sim import World
@@ -132,7 +132,7 @@ def hidden(case: str = "mix", seed: int = 0):
 def refit_world(a: dict, perturb: dict | None = None):
     """The simulated machine the estimates describe: no zero error (the host trims it away), the fitted drive.
     `perturb`: scales on kp, kv, j0 (td: seconds added) off the fit, to see which metric each one moves."""
-    from plant.sensor import CameraSpec
+    from hw.camera import CameraSpec
 
     from .sim import World
     k = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **(perturb or {})}

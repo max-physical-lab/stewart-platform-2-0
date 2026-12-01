@@ -40,12 +40,13 @@ from host.rate import HOST_HZ
 
 from plant import joints
 from space.scene import stamp
-from plant.ball import Ball
-from plant.camera import Camera
+from hw.ball import Ball
+from hw.camera import Camera
 from control.estimator import HISTORY, KFSpec
 from kin.crank import DEG
 from plant.plant import Plant
-from plant.sensor import CameraSpec, Sensor
+from hw.camera import CameraSpec
+from plant.sensor import Sensor
 
 
 @dataclass

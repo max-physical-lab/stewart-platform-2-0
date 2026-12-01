@@ -8,7 +8,7 @@ frame's `sim` say what only a simulation has."""
 from __future__ import annotations
 
 from control.balancer import ControlSpec
-from plant.drop import judge_table
+from hw.drop import judge_table
 
 KEEP_UP = 0.95  # rt under this share of k is behind
 PASSED = ("type", "action")  # the command's own; the rest is the hand's (xy, height, v, roll …), as world.ball reads them
@@ -63,8 +63,8 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     emu = getattr(live.session, "emulator", None)
     if emu is None:
         return None
-    from plant.ball import BALLS
-    from plant.drop import DROP, DROP_V
+    from hw.ball import BALLS
+    from hw.drop import DROP, DROP_V
 
     from . import disturb, emutime
     from .link.linkio import MAX_K

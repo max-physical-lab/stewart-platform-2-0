@@ -3,7 +3,7 @@ MuJoCo's soft contact keeping the normal. Shared by the kernel (plant/multirate.
 step (plant/plant.py step_py): one code, the same bits.
 
 Why. MuJoCo's soft contact damps the friction rows with the reference acceleration −b·v_slip, b = 2ζω: the damping
-that sets the restitution (plant/ball.py solref; friction has no position term, so no tangential spring). Every
+that sets the restitution (hw/ball.py solref; friction has no position term, so no tangential spring). Every
 touch then scales the contact point's slip by exp(−2πζ/√(1−ζ²)) whatever ω and dt: 36 % of it removed for golf,
 24 % for ping-pong (G0, rl/impacts.py). Real balls grip: the slip is stopped and partly reversed, the tangential
 restitution e_x = −(slip out)/(slip in) ≈ 0.1 for golf (Cross, Am. J. Phys. 70, 1093 (2002)), 0 for ping-pong on
@@ -39,7 +39,7 @@ fresh(__file__)
 
 V_EVENT = 0.05  # m/s: the normal approach above which a touchdown is an impact (plant/multirate.py REST_V's)
 HOLD = 2.0  # contact times (π/ω_d of the latched spring): the friction back after this even if the ball stays
-CONDIM = 6  # the ball geom's (plant/ball.py add_ball): its friction, torsion and rolling
+CONDIM = 6  # the ball geom's (plant/ballbody.py add_ball): its friction, torsion and rolling
 PQADR = 6  # HB slot after plant/hit.py's: the plate's free joint's qpos address
 LATCH, LEFT, WR = 4, 5, 6  # hits slots: s left of the frictionless contact (0: none), s left of the plate's share,
 NH = 12  # its wrench (6: N, N·m, world, about the plate's center of mass); hits slots (plant/hit.py's four, these)

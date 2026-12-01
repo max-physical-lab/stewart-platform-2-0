@@ -34,7 +34,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from plant.camera import Camera
+from hw.camera import Camera
 from kin.crank import CrankIK
 from core.rig import rig_bytes
 from host.cal.calib import TURN  # one crank turn of the motor (host/cal/calib.py has the one definition)

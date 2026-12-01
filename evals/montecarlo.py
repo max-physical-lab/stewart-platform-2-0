@@ -33,7 +33,7 @@ from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from evals.perturb import Perturb, parse
 from evals.scenarios import drop_case, run
-from plant.sensor import CameraSpec
+from hw.camera import CameraSpec
 
 LEVEL = 1.5  # deg
 KINDS = ("offset", "flick", "push", "drop")

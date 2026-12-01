@@ -5,7 +5,7 @@ import numpy as np
 
 from host.sense.board import BoardObs, VisionBoard
 from host.sense.lens import Lens
-from plant.camera import Camera
+from hw.camera import Camera
 from vision.target import Target
 
 

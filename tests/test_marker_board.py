@@ -4,7 +4,7 @@ the analysers take a fixed id set NaN-padded, and the pose is fitted from the se
 import numpy as np
 import pytest
 
-from plant.camera import Camera
+from hw.camera import Camera
 from host.cal import marker as M
 from vision.target import Target, nominal
 

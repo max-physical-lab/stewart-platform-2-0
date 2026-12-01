@@ -7,8 +7,8 @@ code: the same bits).
   (kept, not MuJoCo's own fluid model (fluidshape ellipsoid, 2026-10-19 measured: a ping-pong
   ball, 0.3 s of flight with spin: its Cd and Magnus coefficients fitted to this law still end
   7.8 mm off — its Cd is half this one's at best fit and its lift scales differently — while this
-  one is within 0.5 mm of plant/flight.py, tests/test_hit.py: the batched flight and the plant
-  are one law)  (plant/flight.py's lift C_L = r|ω|/|v|);
+  one is within 0.5 mm of hw/flight.py, tests/test_hit.py: the batched flight and the plant
+  are one law)  (hw/flight.py's lift C_L = r|ω|/|v|);
   ω in the world from the free joint's local angular velocity and the
   ball's quaternion now (not xmat: one step old, 0.1 rad at 1000 rad/s).
 - Contact time. The ball's contact is a linear spring-damper (plant/
@@ -26,7 +26,7 @@ code: the same bits).
   hit there is stiffened. Up to V_SOFT it stays CONTACT_W (Balance's drops, ≤ 0.9 m/s, are
   verified with it: unchanged, bit for bit), from V_HARD it is Hertz's,
   geometric between; never softer than CONTACT_W. Restitution is the
-  damping ratio's (plant/ball.py), unchanged.
+  damping ratio's (hw/ball.py), unchanged.
 - Sub-steps. A contact needs PER_CONTACT steps to keep its e (CONTACT_W at
   the servo's 0.1 ms: 15.7); a shorter one splits the plant step into
   `subs` mj_steps (the drives' torque held, the air recomputed each): only

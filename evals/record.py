@@ -33,7 +33,7 @@ from evals.scenarios import NAMED, run
 from core import paths
 from host.tapes.tape_export import rows, run_doc, setpoint_joints, write_doc
 from plant import joints
-from plant.ball import BALLS
+from hw.ball import BALLS
 from plant.plant import Plant
 from core.rig import rig_of
 

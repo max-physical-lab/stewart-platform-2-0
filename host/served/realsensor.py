@@ -17,8 +17,8 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from plant.camera import Camera
-    from plant.sensor import Frame
+    from hw.camera import Camera
+    from hw.camera import Frame
 
 STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
 
@@ -86,7 +86,7 @@ def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | N
         return None
     if spec in ("emu", "emu-marks") and (fd is None or theta is None):
         raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
-    from plant.camera import Camera  # the simulator's camera model (plant/camera.py), on the camera's own path only
+    from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only
 
     cam = Camera(rig)
     if spec == "emu-marks":

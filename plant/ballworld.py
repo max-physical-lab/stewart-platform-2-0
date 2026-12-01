@@ -15,7 +15,8 @@ import mujoco
 import numpy as np
 
 from plant import hit, impact
-from plant.ball import CONTACT_W, Ball, Drag, damping_ratio, park, unpark
+from hw.ball import CONTACT_W, Ball, damping_ratio
+from plant.ballbody import Drag, park, unpark
 from plant.hit import PARTS
 
 MM = 1e-3
@@ -123,7 +124,7 @@ class BallWorld:
         self._parts(on)
 
     def _unpark(self) -> Ball:
-        """The ball in play (plant/ball.py unpark), the parts with it; a new approach (its spring
+        """The ball in play (plant/ballbody.py unpark), the parts with it; a new approach (its spring
         from its speed), its lowest z anew. It: the ball (no ball: unpark's ValueError)."""
         if (ball := self.ball) is None:
             raise ValueError("this plant has no ball")  # unpark's, before it touches anything
@@ -134,7 +135,7 @@ class BallWorld:
     def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
         """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
         above touching it, moving at v (world, mm/s), not spinning. Until
-        then it is parked: no contact, no weight (plant/ball.py)."""
+        then it is parked: no contact, no weight (plant/ballbody.py)."""
         self.flush()  # d at the clock before it is set
         ball = self._unpark()
         R, x = self.plate_frame()
@@ -165,7 +166,7 @@ class BallWorld:
         return float(depth[k]), self.m.geom(int(pair[k, 1] if pair[k, 0] == g else pair[k, 0])).name
 
     def park_ball(self) -> None:
-        """Take the ball out of the world again (plant/ball.py park)."""
+        """Take the ball out of the world again (plant/ballbody.py park)."""
         self.flush()  # d at the clock before it is set
         park(self.m, self.d, self.ball)
         self.hits[impact.LATCH:] = 0.0

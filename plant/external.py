@@ -39,6 +39,8 @@ import mujoco
 import numba
 import numpy as np
 
+from hw.puck import STEEL, puck_radius
+
 NSLOT = 4
 # X (slots × XN): on, first step, steps per row, rows, row offset in T, hold, frame (0 world, 1 plate),
 # the point (plate frame, m), base (its rows' a move the base)
@@ -48,8 +50,7 @@ XN = 11
 # steps metered, latest F, M, a (9), anything applied last step
 G0, MOVING, W, J, H, FPK, MPK, NM, NOW, LIVE, IPOS = 0, 3, 4, 10, 13, 16, 17, 18, 19, 28, 29
 EN = 32  # IPOS (3): the plate body's center of mass in its frame
-STEEL = 7850.0  # kg/m³: a weight's puck
-HIDDEN = 3  # the geom group the camera's rays skip (plant/camera.py: the contact geoms')
+HIDDEN = 3  # the geom group the camera's rays skip (hw/camera.py: the contact geoms')
 
 
 @numba.njit(inline="always")
@@ -118,11 +119,6 @@ def add_load(spec: mujoco.MjSpec) -> None:
     body.mass, body.inertia, body.ipos, body.iquat = 0.0, np.zeros(3), np.zeros(3), np.array([1.0, 0, 0, 0])
     body.add_geom(name="load", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[1e-3, 1e-3, 0], contype=0, conaffinity=0,
                   mass=0, rgba=[0.55, 0.57, 0.6, 1], group=HIDDEN)
-
-
-def puck_radius(mass: float) -> float:
-    """m: a steel puck as tall as wide (h = 2r) of `mass` kg."""
-    return (mass / (STEEL * 2 * math.pi)) ** (1 / 3)
 
 
 class External:
@@ -239,7 +235,7 @@ class External:
             m.geom_rbound[g] = math.hypot(r, h / 2)
             m.geom_aabb[g] = [0, 0, 0, r, r, h / 2]
             m.geom_contype[g] = m.geom_conaffinity[g] = m.body_contype[b] = m.body_conaffinity[b] = 1
-            m.geom_group[g] = 0  # seen: a puck can hide the ball from the camera (plant/camera.py)
+            m.geom_group[g] = 0  # seen: a puck can hide the ball from the camera (hw/camera.py)
             self.puck = {"mass": mass, "xy": xy.tolist(), "radius": r, "height": h}
         mujoco.mj_setConst(m, mujoco.MjData(m))
         self.mass = mass

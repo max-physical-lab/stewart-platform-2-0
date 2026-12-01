@@ -17,11 +17,11 @@ import numpy as np
 
 from control.balancer import Balancer, ControlSpec
 
-from plant.ball import pivot
+from plant.ballbody import pivot
 from host.simtrial import Trial
 from plant.plant import Plant
 from evals.scenarios import WARMUP, lag
-from plant.sensor import CameraSpec
+from hw.camera import CameraSpec
 from host.shadow.plantver import plant as make_plant
 from host.applied import TAU_NOMINAL
 from host.host import Follow

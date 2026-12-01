@@ -4,7 +4,7 @@ Each frame (global shutter, `fps`) is exposed at once; its result reaches the
 host `latency` s after the exposure (USB transfer + detection; ASSUMED
 until measured: time a LED flash against the host clock). The plant renders
 the frame truthfully: the ball's center through the real plate pose and
-both acrylic slabs (plant/camera.py), plus pixel noise. The frame carries
+both acrylic slabs (hw/camera.py), plus pixel noise. The frame carries
 the pixel; reading it back onto the plate is the host's (host/modes.py
 Balance, with its belief of the plate pose: host/host.py), which fills `xy`.
 A ball outside the image or hidden by the machine, or not yet placed
@@ -17,43 +17,18 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 
 import numpy as np
 
-from plant.camera import Camera, Sightline
-from core.rig import rig_of
+from hw.camera import Camera, CameraSpec, Frame, camera_fps
+from plant.sightline import Sightline
 from plant.plant import Plant
-
-
-def camera_fps(rig: dict) -> float:
-    """rig camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58). The sensor takes it from the rig its plant was
-    built on, so a non-default xml runs its camera at that rig's rate."""
-    return float(rig["camera"]["fps"])
 
 
 def _spec(plant: Plant, spec: CameraSpec | None) -> CameraSpec:
     """The sensor's spec: the default takes the frame rate of the plant's own rig, an explicit spec is the caller's."""
     return CameraSpec(fps=camera_fps(plant.rig)) if spec is None else spec
-
-
-@dataclass(frozen=True)
-class CameraSpec:
-    fps: float = field(default_factory=lambda: camera_fps(rig_of()))  # DECXIN-2633V2 at 1280×960: the served rig's rate (a Sensor on a plant takes the plant's)
-    latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
-    noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
-    noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: 3417ee79^:catching/observe.py)
-    stamp: float = 0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; evals/perturb.py)
-
-
-@dataclass(frozen=True)
-class Frame:
-    t: float  # exposure time, s
-    ready: float  # when the host has it
-    px: np.ndarray | None  # the ball center's pixel (None: not seen)
-    truth: np.ndarray  # where the ball really was (plate frame, mm): for logs, not for the host
-    xy: np.ndarray | None = None  # the host's reading of px: ball center, plate frame, mm
-    d_px: float | None = None  # the ball's apparent diameter, px (its distance: plant/camera.py)
 
 
 class Sensor:

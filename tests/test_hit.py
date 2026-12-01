@@ -2,7 +2,7 @@
 keep their restitution and take the Hertzian contact time, nothing tunnels,
 the parts besides the plate are hit (in the world only where the ball can
 reach them), Balance's slow contacts are as they were, the plant flies a
-spinning ball as plant/flight.py does, a bounce off the table between
+spinning ball as hw/flight.py does, a bounce off the table between
 looks is seen, and the numba step agrees with the Python one through
 sub-stepped impacts and the parts coming and going."""
 
@@ -13,9 +13,9 @@ import pytest
 from evals import fidelity
 from plant import hit
 from twin.proxies import DYN
-from plant.ball import BALLS, CONTACT_W, damping_ratio
+from hw.ball import BALLS, CONTACT_W, damping_ratio
 from plant.plant import Plant
-from plant.flight import fly
+from hw.flight import fly
 from host import world
 from tests.helpers import bits
 

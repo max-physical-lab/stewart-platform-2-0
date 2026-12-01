@@ -17,8 +17,8 @@ from dataclasses import dataclass, fields, replace
 
 import numpy as np
 
-from plant.ball import Ball
-from plant.camera import Camera
+from hw.ball import Ball
+from hw.camera import Camera
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,7 @@ import pytest
 
 from core import procpool
 from kin.crank import CrankIK
-from plant.sensor import CameraSpec
+from hw.camera import CameraSpec
 from host.cal import calibrate as C
 from ident import latency, sim
 from host.cal import levelhold as level

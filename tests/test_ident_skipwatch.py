@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from plant.camera import Camera
+from hw.camera import Camera
 from host.cal import skiprule as R
 from host.cal import skipwatch as SW
 from host.cal.marker import pixels

@@ -2,7 +2,7 @@
 from any height, any direction, any distance, the way a person or a
 launcher would. A throw is a release: the ball's center p (world mm), its
 velocity v (mm/s) and spin (rad/s, world), and from there it flies
-(plant/flight.py's model in the plant: drag, Magnus) and lands where the
+(hw/flight.py's model in the plant: drag, Magnus) and lands where the
 physics puts it: on the plate, a leg, the base or the table. The world does
 not ask whether the host can catch it; only non-physical input is refused.
 
@@ -32,8 +32,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from plant.flight import crossing, fly, terminal
-from plant.drop import DROP, DROP_V
+from hw.flight import crossing, fly, terminal
+from hw.drop import DROP, DROP_V
 
 from . import launch
 from host.refused import is_number

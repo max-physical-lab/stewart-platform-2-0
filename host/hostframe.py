@@ -21,7 +21,7 @@ import numpy as np
 from hwc import wire
 
 from plant import joints
-from plant.drop import judge_table
+from hw.drop import judge_table
 from core.paths import hardware_json
 from space.platform import Platform
 

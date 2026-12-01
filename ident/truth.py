@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from core import durable
-from plant.sensor import CameraSpec
+from hw.camera import CameraSpec
 
 from .sim import World
 

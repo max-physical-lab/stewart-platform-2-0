@@ -71,7 +71,7 @@ select = ["E9", "F", "B", "BLE", "RUF100"]
 extend-immutable-calls = [
     "control.balancer.ControlSpec",
     "control.estimator.KFSpec",
-    "plant.sensor.CameraSpec",
+    "hw.camera.CameraSpec",
     "vision.detect.DetectorSpec",
     "vision.synth.Imaging",
     "ControlSpec",

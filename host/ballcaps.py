@@ -18,7 +18,7 @@ KICK = 0.5  # m/s: a tap's speed at its cap (the kick ladder's limit: 0.673)
 
 
 def stream_cap(ball, tilt_deg: float) -> float:
-    """N: the largest held or streamed force on `ball` (plant/ball.py Ball), the plate's cone `tilt_deg` wide."""
+    """N: the largest held or streamed force on `ball` (hw/ball.py Ball), the plate's cone `tilt_deg` wide."""
     return WIND * ball.mass * G * math.sin(math.radians(tilt_deg))
 
 

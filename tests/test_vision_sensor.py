@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 import pytest
 
-from plant.sensor import Frame
+from hw.camera import Frame
 from vision import cli, synth
 from vision.sensor import VisionSensor
 from vision.source import Grab, Source, VideoSource

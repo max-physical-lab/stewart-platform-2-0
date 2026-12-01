@@ -3,7 +3,7 @@
 import numpy as np
 
 from kin.crank import CrankIK
-from plant.sensor import CameraSpec
+from hw.camera import CameraSpec
 from ident import latency, sim
 
 LAT = 0.025  # s: the sim camera's true latency

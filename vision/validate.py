@@ -21,8 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
-from plant.ball import BALLS
-from plant.camera import Camera
+from hw.ball import BALLS
+from hw.camera import Camera
 from kin.crank import pose_rotation
 
 from . import markers, synth

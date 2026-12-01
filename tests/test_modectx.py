@@ -33,8 +33,8 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
 
     import numpy as np
 
-    from plant import camera as camera_mod
-    from plant import ball as ball_mod
+    from hw import camera as camera_mod
+    from plant import ballbody as ball_mod
     from host import dynamics, modectx, simtrial
     from host.served import realrecord  # noqa: F401  (realrecord: the record names are its)
 

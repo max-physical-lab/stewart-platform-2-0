@@ -8,7 +8,7 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the drives at the servo's DT (1e-4 s), as fitted; MuJoCo at `macro` DTs where nothing fast is near (multirate.py);
-- a ball (plant/ball.py) on the plate collider, with quadratic air drag; its impacts an event (plant/impact.py);
+- a ball (hw/ball.py) on the plate collider, with quadratic air drag; its impacts an event (plant/impact.py);
 - the world's loads (xfrc_applied on the plate) and a weight's body on it (plant/external.py);
 - without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
   model of their own, built on its first ray (`visual`), the table's height comes from the full
@@ -44,12 +44,13 @@ from core.paths import ASSETS
 from core.rig import rig_of
 from source import assetsfresh
 
-from plant.ball import BALLS, Ball, Drag, add_ball
+from hw.ball import BALLS, Ball
+from plant.ballbody import Drag, add_ball
 from plant.ballworld import BallWorld, add_world, place_table
 from plant.certcap import certified
 from plant.reads import Reads
 from plant import hit, impact
-from plant.ball import pivot
+from plant.ballbody import pivot
 from kin import mech as MK
 from kin.crank import CrankIK, pose_of
 from kin.lash import LashIK

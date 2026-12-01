@@ -4,7 +4,7 @@ as the CAD has it) apart from the physics model.
 They are 97 % of the model's mesh faces (1.33M of 1.37M) and ~870 MB of every
 plant (model, compile, MuJoCo's asset cache), yet the physics never touches
 them (contype 0, inertias explicit: inertiafromgeom false). Two things read
-them: the camera's sightline (plant/camera.py: mj_ray against the legs and
+them: the camera's sightline (plant/sightline.py: mj_ray against the legs and
 mounts) and the table's height (the lowest point of the world body's geoms).
 So the plant's model is built without them (`split`), the sightline casts
 against a model of its own (`Visual`: the same bodies and joints, only these

@@ -22,9 +22,9 @@ class ModeContext:
     home: np.ndarray  # the plant's home pose (mm, rad)
     rig: dict
     ball_name: str
-    ball: Any  # plant.ball.Ball: its k, radius
-    pivot: np.ndarray  # plant.ball.pivot(plant): the point a tilt turns about
-    camera: Any  # plant.camera.Camera
+    ball: Any  # hw.ball.Ball: its k, radius
+    pivot: np.ndarray  # plant.ballbody.pivot(plant): the point a tilt turns about
+    camera: Any  # hw.camera.Camera
     kf: KFSpec
     lag: float  # s, the drives' lag Balance leads by
     spec: Any  # control.balancer.ControlSpec (tilt_max under the certified cap)
@@ -41,10 +41,10 @@ def from_real(live, scale: float) -> ModeContext:
     host/served/realmodes.py's; the pieces are automodes.build's, read off this context."""
     from dataclasses import replace
 
-    from plant.ball import BALLS
-    from plant.camera import Camera
+    from hw.ball import BALLS
+    from hw.camera import Camera
     from control.balancer import ControlSpec
-    from plant.ball import pivot
+    from plant.ballbody import pivot
     from host.simtrial import lag
 
     from .dynamics import model_for

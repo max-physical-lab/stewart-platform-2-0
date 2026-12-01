@@ -38,7 +38,8 @@ def test_the_real_hubs_freshness_judge_loads_no_simulator():
 def test_the_ball_still_builds_its_mujoco_body_when_asked():
     import mujoco
 
-    from plant.ball import BALLS, add_ball
+    from hw.ball import BALLS
+    from plant.ballbody import add_ball
 
     spec = mujoco.MjSpec()
     add_ball(spec, BALLS["golf"])

@@ -27,6 +27,6 @@ def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: flo
 
 def _rig_camera():
 
-    from plant.camera import Camera
+    from hw.camera import Camera
     return Camera(rig_of())
 

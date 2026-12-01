@@ -60,8 +60,8 @@ from space.cores import workers
 from space.space import FAST
 from space.runtime import Space, current_signature
 
-from plant.ball import BALLS
-from plant.ball import pivot
+from hw.ball import BALLS
+from plant.ballbody import pivot
 from kin.tilt import tilt_pose, toward
 from plant.plant import Plant
 from core import durable
