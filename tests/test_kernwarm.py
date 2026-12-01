@@ -3,27 +3,38 @@ assets it warms nothing and raises nothing, so the session runs and each plant t
 
 import pytest
 
+from core import paths
 from host.session import kernwarm
-from source import assetsfresh
+from plant import fresh
 
 
 @pytest.fixture
 def cold(monkeypatch, tmp_path):
-    """Nothing compiled yet; the stamp and the lock live in tmp_path. Returns the list warm() appends to when it runs."""
+    """Nothing compiled yet; the stamp, the lock and a built stewart.xml live in tmp_path. Returns the list warm() appends to when it runs."""
     monkeypatch.setattr(kernwarm, "_stamp", lambda: tmp_path / "plant.stamp")
     monkeypatch.setattr(kernwarm, "compiled", lambda: False)
+    monkeypatch.setattr(paths, "ASSETS", tmp_path)
+    (tmp_path / "stewart.xml").write_text("<mujoco/>")
     warmed: list[bool] = []
     monkeypatch.setattr(kernwarm, "warm", lambda: warmed.append(True))
     return warmed
 
 
 def test_fresh_assets_are_warmed(cold, monkeypatch):
-    monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)
+    monkeypatch.setattr(fresh, "admit", lambda xml: ("sig", None, None))
     kernwarm.ensure()
     assert cold == [True]
 
 
 def test_stale_assets_are_not_warmed_and_nothing_is_raised(cold, monkeypatch):
-    monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: "stale assets (check: motion space): run `npm run space`")
+    def refuse(xml):
+        raise RuntimeError("stewart.xml is not constrained by motion_space.json: run `npm run space`")
+    monkeypatch.setattr(fresh, "admit", refuse)
+    kernwarm.ensure()
+    assert cold == []
+
+
+def test_missing_assets_are_not_warmed_and_nothing_is_raised(cold, monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "ASSETS", tmp_path / "absent")
     kernwarm.ensure()
     assert cold == []

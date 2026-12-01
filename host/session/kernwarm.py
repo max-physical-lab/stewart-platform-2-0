@@ -76,16 +76,30 @@ def warm() -> None:
     s.write_text(json.dumps(sorted(str(kernels(relative(f), k)) for f, k in good.items())))
 
 
-def ensure() -> None:
-    """warm() unless compiled(), and never on stale or missing built assets (source/assetsfresh.py stale()): warm() builds a Plant, which
-    refuses them, and that refusal would end the whole test session from pytest_configure. The tests that need a Plant refuse on their
-    own, each with the command to run. Under a lock, so N processes starting cold compile once."""
-    from source.assetsfresh import stale
+def admitted() -> bool:
+    """Whether a Plant on the built stewart.xml would load: plant/fresh.py admit() raises RuntimeError on each refusal, and missing assets
+    are not admitted either."""
+    from core.paths import ASSETS
+    from plant.fresh import admit
 
+    xml = ASSETS / "stewart.xml"
+    if not xml.is_file():
+        return False
+    try:
+        admit(xml)
+    except RuntimeError:
+        return False
+    return True
+
+
+def ensure() -> None:
+    """warm() unless compiled(), and not when a Plant would refuse the built assets (admitted()): warm() builds a Plant, and that refusal
+    would end the whole test session from pytest_configure. The tests that need a Plant refuse on their own, each with the command to
+    run. Under a lock, so N processes starting cold compile once."""
     s = _stamp()
     s.parent.mkdir(parents=True, exist_ok=True)
     with open(s.parent / "plant.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not compiled() and stale() is None:
+        if not compiled() and admitted():
             warm()
 

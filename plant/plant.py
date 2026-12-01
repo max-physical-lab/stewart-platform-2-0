@@ -42,7 +42,6 @@ from scipy.spatial.transform import Rotation
 
 from core.paths import ASSETS
 from core.rig import rig_of
-from source import assetsfresh
 
 from hw.ball import BALLS, Ball
 from plant.ballbody import Drag, add_ball
@@ -59,7 +58,7 @@ from hw.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from plant.bank import DriveBank
 from hw.drive import Drive
 from plant.external import External, add_load, to_xfrc, total
-from plant.fresh import check_fresh
+from plant.fresh import admit
 from hw.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
 from plant.stepper import BIG, Q0, Stepper
@@ -92,9 +91,7 @@ class Plant:
         self.encoder0 = np.zeros(6) if mech is None else MK.pose0(rig_cad, mech)
         self.host_ik = CrankIK(rig_cad) if mech is None else MK.identified(CrankIK(rig_cad), {"legs": mech, "lash": lash})
         rig = rig_cad if mech is None else MK.identified_rig(rig_cad, mech)
-        self.signature, self.home, envelope = assetsfresh.constrained(xml)  # home: mm, deg, about pose 0
-        assetsfresh.build_check(xml)  # its STEPs or materials changed since: refused
-        check_fresh(xml, self.signature)  # the assets it was built for (plant/fresh.py)
+        self.signature, self.home, envelope = admit(xml)  # home: mm, deg, about pose 0; refused when the assets are stale (plant/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
         self.servo_p = {**(p if vdc is None else with_vdc(p, fixed, vdc)), **(servo or {})}  # servo: ident/sim.py's hidden drive
         self.drive = drive(rig, fixed["j0"])

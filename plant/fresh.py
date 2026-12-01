@@ -9,7 +9,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from source import assetsfresh
 from space.signature import assets_signature
+
+
+def admit(xml: Path) -> tuple:
+    """What a Plant on `xml` checks before it runs on the assets, in its order (plant/plant.py __init__): the motion space
+    (assetsfresh.constrained), the build (assetsfresh.build_check), and this check. Returns constrained's (signature, home, envelope);
+    RuntimeError on a refusal."""
+    signature, home, envelope = assetsfresh.constrained(xml)
+    assetsfresh.build_check(xml)
+    check_fresh(xml, signature)
+    return signature, home, envelope
 
 
 def built_on(assets: Path) -> str:
