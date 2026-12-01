@@ -27,7 +27,10 @@ from ..rate import HOST_HZ
 
 SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
 KEEP = 8192  # tick latenesses kept
-JUMP = np.radians(2.0)  # rad: what one tick may change any crank's angle sent (1600°/s at 800 Hz: no planned move comes near it)
+JUMP = np.radians(2.0)  # rad a tick: how much any crank's angle sent may change per tick elapsed since the last sent (1600°/s at 800 Hz:
+# no planned move comes near it). Per tick ELAPSED, not per tick run: a starved tick thread (2026-12-01, felix at load 27: 22 ms and 47 ms
+# between ticks inside a move) sends the next point of the same trajectory, its label that much later, which the G474 plays in order;
+# measured per tick run, those 3.5° and 9.3° steps of a planned move killed the host, which stopped the machine mid-move.
 ENABLE_GAP = np.radians(3.0)  # rad: the first angles sent with the drives on may differ from what they read by this much
 
 
@@ -44,6 +47,7 @@ class RealRunner:
         self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
+        self._sent_t = 0.0  # and the link time they were sent at
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
         self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
         self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
@@ -115,10 +119,11 @@ class RealRunner:
         if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
             ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
             gap = np.abs(np.asarray(q, float) - ref).max()
-            if not gap <= (JUMP if self._sent is not None else ENABLE_GAP):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
-                raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in one tick: told to nothing "
-                                   f"(deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})")
-            self._sent = np.asarray(q, float).copy()
+            ticks = max(1.0, (t - self._sent_t) * self.rate) if self._sent is not None else 1.0
+            if not gap <= (JUMP * ticks if self._sent is not None else ENABLE_GAP):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
+                raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
+                                   f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})")
+            self._sent, self._sent_t = np.asarray(q, float).copy(), t
             if (n := getattr(self.host, "rebased", 0)) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them
                 self.accel.reset()

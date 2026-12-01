@@ -140,3 +140,26 @@ def test_a_route_reports_its_pieces_and_stops_when_cancelled(safety):
     assert heard == [k / PIECES for k in range(PIECES)]  # the straight line, a quarter at a time
     with pytest.raises(ValueError, match="cancelled"):
         route(safety.mover, home, there, cancelled=lambda: True)
+
+
+STUCK = [-15.218, 4.121, 65.568, 8.394, 29.009, -43.742]  # 2026-12-01 REAL: released at z 135 mm, it came to rest here (σ_min 0.306)
+
+
+def test_by_the_cranks_a_rest_near_singular_goes_home_on_the_crank_line(safety):
+    """The way out by the cranks (host/safety/crankway.py): from the 12-01 rest the cranks turned together toward
+    home's angles keep every nominal clearance; with no in-space route allowed it follows the line to home, every
+    sample through the way out's rule (a pair closing in, a touch or a sample out of reach refuses)."""
+    from host.safety.crankway import by_cranks
+    from core.rig import rig_of
+    from kin.crank import CrankIK
+
+    def no_route(c):
+        raise ValueError("no route")
+
+    home = safety.refuge
+    pts = by_cranks(safety.mover, CrankIK(rig_of()), STUCK, home, safety.mover.margin, lambda: False, lambda s, f: None, no_route)
+    assert np.allclose(pts[0], STUCK) and np.allclose(pts[-1], home) and len(pts) > 10
+    steps = np.abs(np.diff(np.asarray(pts), axis=0)).max(0)
+    assert steps[:3].max() < 1.0 and steps[3:].max() < 1.0  # points a chunk apart (CHUNK × WAY_STEP), not one leap
+    with pytest.raises(ValueError, match="cancelled"):
+        by_cranks(safety.mover, CrankIK(rig_of()), STUCK, home, safety.mover.margin, lambda: True, lambda s, f: None, no_route)

@@ -93,3 +93,25 @@ def test_off_a_non_finite_angle_is_not_judged_the_host_follows_encoders_a_bootin
     r = runner(m, np.full(6, np.nan))
     r._tick(0.0)
     assert len(m.sent) == 1
+
+
+def test_a_starved_tick_judges_the_step_by_the_time_since_the_last_sent_not_by_one_tick():
+    """2026-12-01 on felix at load 27: 22 ms between two ticks inside a planned move; the next point of the same
+    trajectory was 3.5° on, which per tick run killed the host mid-move. Per tick elapsed (JUMP a tick) it is
+    sent; the same step one tick after the last is still told to nothing."""
+    dt = 1 / 800
+    m = Machine()
+    late = np.full(6, np.radians(3.5))
+    r = runner(m, np.zeros(6), late)
+    r._tick(0.0)
+    r._tick(0.022)  # 17.6 ticks late: 3.5° is under 17.6 × 2°
+    assert len(m.sent) == 2
+    m = Machine()
+    r = runner(m, np.zeros(6), late)
+    r._tick(0.0)
+    try:
+        r._tick(dt)
+        raise AssertionError("not refused")
+    except RuntimeError as e:
+        assert "jumped" in str(e)
+    assert len(m.sent) == 1

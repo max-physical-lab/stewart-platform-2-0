@@ -68,10 +68,13 @@ from typing import TypedDict, TypeIs
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from core.rig import rig_of
+from kin.crank import CrankIK
 from space.scene import ASSETS
 from space.space import FAST
 from space.runtime import Space, SpaceState, server
 
+from .crankway import by_cranks
 from .escape import descend, route
 from .wallgate import Reply, WallGate
 from .wayout import WAY_STEP, Exit
@@ -128,6 +131,7 @@ class Safety:
         if signature is not None and self.srv.signature != signature:
             raise RuntimeError(f"motion space {self.srv.signature} is not the plant's {signature}: npm run space")
         self.mover = Space(self.srv)  # moves are certified on this one
+        self.ik: CrankIK | None = None  # the way out by the cranks' kinematics (built on its first use)
         self.cursor: NDArray[np.float64] = np.zeros(6)  # the last certified stream pose handed on
         self.limit: str | None = None  # why the last stream target was cut short
         self.anchored = False  # a stream started (start) and not ended since: its targets walk on
@@ -261,11 +265,31 @@ class Safety:
                  progress: Callable[[str, float], None], enter: bool = False) -> list[NDArray[np.float64]]:
         """A move from outside the space that only leaves what it rests on (ValueError if none):
         the straight line, else down the deficits first (host/safety/escape.py); from where it is in
-        the space, routed to the target (`enter`: it ends there)."""
+        the space, routed to the target (`enter`: it ends there). When none of those leaves, the
+        cranks turned together toward the target's angles (host/safety/crankway.py) until a route
+        from where they are is certified."""
         m = self.mover
         stop = m.check(target, FAST)
         if stop is not None:
             raise ValueError(f"the target is outside the motion space ({stop['text']})")
+        try:
+            return self._pose_way_out(start, target, cancelled, progress, enter)
+        except ValueError as pose_way:
+            if cancelled():
+                raise
+            def rest(c: NDArray[np.float64]) -> list[NDArray[np.float64]]:
+                return [] if enter else route(m, c, target, progress, via=self.refuge, cancelled=cancelled)
+            try:
+                if self.ik is None:
+                    self.ik = CrankIK(rig_of())
+                return by_cranks(m, self.ik, start, target, m.margin, cancelled, progress, rest)
+            except ValueError as cranks:
+                raise ValueError(f"{pose_way}; by the cranks: {cranks}") from None
+
+    def _pose_way_out(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool],
+                      progress: Callable[[str, float], None], enter: bool) -> list[NDArray[np.float64]]:
+        """The pose-space ways out: the straight line or down the deficits, then the in-space route."""
+        m = self.mover
         tried: list[str] = []
         for aim in [target] + ([self.refuge] if not np.allclose(target, self.refuge) else []):
             try:
