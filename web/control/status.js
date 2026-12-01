@@ -9,14 +9,14 @@
 //   the ball (plate frame mm); settle: the judge's settle (mm: this close is
 //   balanced), NaN when hello gives none (then balance says "not judged").
 //   Both come from hello through balanceInputs (target: hello.balance.target,
-//   settle: hello.judge, the catch page's judgeOf path).
-import { judgeOf } from './catch/track.js';
+//   settle: hello.judge.settle).
 import { show, words } from './hostwords.js';
 import { powerView } from './power.js';
 
 // hello → status's balance inputs (the page passes them where it passes the mode and goal)
 export function balanceInputs(h) {
-  return { target: h.balance?.target ?? [0, 0], settle: judgeOf(h)?.settle_mm ?? NaN };
+  const settle = h.judge?.settle; // (balance needs only this: judgeOf gates on the catch page's fields too)
+  return { target: h.balance?.target ?? [0, 0], settle: Number.isFinite(settle) ? settle : NaN };
 }
 
 const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)

@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from hw.camera import MM, Frame
+from core.units import MM
+from hw.camera import Frame
 from host.sense.marker import MARKS, MarkFrame, local_of, observe
 from plant.sensor import Sensor
 

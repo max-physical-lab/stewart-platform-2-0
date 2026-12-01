@@ -64,6 +64,9 @@ Walk = Generator[object, None, Reply]  # a ranges walk: yields between samples, 
 COLD_ENGINE_S = 7.9 + 13.0  # s: the kernels' compile on a fresh checkout
 WALK_UNIT_S = 3.7  # s: the slowest measured stream target
 SILENT_MAX_S = COLD_ENGINE_S + WALK_UNIT_S
+# Before its first answered walk a child is still compiling, and a compile slows with the machine's load (a cold first walk ran past
+# SILENT_MAX_S on a loaded oscar, 2026-12-02): it gets ten times the bound, so a slow compile is waited for and a hang still ends.
+FIRST_ANSWER_MAX_S = 10 * SILENT_MAX_S
 
 
 class Work:
@@ -189,6 +192,7 @@ class WallGate:
         self.ranges_out: dict[str, None] = {}  # the ranges requests written and not answered, by page
         self.quiet: float | None = None  # monotonic: the child's last message, or when it began to owe one (None: owes nothing)
         self.silent_max = SILENT_MAX_S  # s: the child may be silent this long while it owes an answer (_watch)
+        self.first_max = FIRST_ANSWER_MAX_S  # s: the same, before the child's first answered walk (_watch)
         self.proven = False  # the child has answered a walk: its first walks still compile, as slow as the machine's load makes them
         self.inline: deque[Reply] = deque()
         if background:
@@ -220,15 +224,16 @@ class WallGate:
 
     def _watch(self, heard: bool) -> None:
         """A background child owing an answer and silent past `silent_max` (since its last message) is hung: killed and said."""
-        if not self.background or self.proc is None or not self.proven:
-            return  # a child that has not answered a walk yet may be compiling under load: no bound holds before its first answer
+        if not self.background or self.proc is None:
+            return
+        bound = self.silent_max if self.proven else self.first_max  # (unproven: compiling, as slow as the load makes it)
         now = time.monotonic()
         if not self._owing():
             self.quiet = None
         elif heard or self.quiet is None:
             self.quiet = now
-        elif now - self.quiet > self.silent_max:
-            self._dead(f"did not answer for {now - self.quiet:.1f} s (its bound {self.silent_max:.1f} s): killed", kill=True)
+        elif now - self.quiet > bound:
+            self._dead(f"did not answer for {now - self.quiet:.1f} s (its bound {bound:.1f} s): killed", kill=True)
 
     def _send(self, msg: Reply) -> None:
         if not self.background:

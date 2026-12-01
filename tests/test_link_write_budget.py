@@ -152,3 +152,33 @@ def test_a_lock_wait_that_times_out_drops_the_target_and_is_not_a_lost_link():
     assert pipe.written == []
     assert m.link.stats["dropped"] == 1
     assert m.lost is None and m.link.stats["losses"] == 0
+
+
+def test_a_stop_that_cannot_get_the_line_is_a_loss_not_a_refusal():
+    """The operator's Stop on a live link, with the write lock held past its wait: it is never just refused. The link is declared
+    lost and its pipe let go, so no TARGET follows and the G474 holds by itself after 250 ms of silence."""
+    from host.link.linkio import Clock, EventLog, LinkError
+    from host.machine.realmachine import RealMachine
+    from tests.linkkit import StubPipe
+
+    pipe, clock = StubPipe(), Clock()
+    m = RealMachine(lambda: pipe, IDENTITY, clock, EventLog(clock=clock), 0.5)
+    m.link.tp, m.link.lost = pipe, None
+    held, release = threading.Event(), threading.Event()
+
+    def stalled_write():
+        with m.link.wlock:
+            held.set()
+            release.wait(5)
+
+    t = threading.Thread(target=stalled_write, daemon=True)
+    t.start()
+    held.wait(5)
+    try:
+        with pytest.raises(LinkError, match="link lost"):
+            m.power("stop")
+        assert m.link.lost is not None
+        assert m.link.tp is None
+    finally:
+        release.set()
+        t.join(5)

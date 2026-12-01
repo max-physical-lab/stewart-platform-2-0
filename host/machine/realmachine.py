@@ -329,10 +329,13 @@ class RealMachine:
             link._set_enable_pending(seq)  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
         try:
             link._write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
-        except LinkBusy as e:  # not sent, and the pipe is not known to have failed: refused, the link stays up
+        except LinkBusy as e:  # not sent, and the pipe is not known to have failed
             link._unmark_waiting(seq)
             link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
-            raise LinkError(f"power {action}: not sent ({e})") from e
+            if action == "stop":  # a stop is never refused: the loss writes it again and lets the pipe go (no TARGETs: the G474 holds after 250 ms)
+                self.supervisor._lose(f"power stop not sent: {e}", force_stop=True)
+                raise LinkError(f"link lost: power stop not sent ({e})") from e
+            raise LinkError(f"power {action}: not sent ({e})") from e  # any other command: refused, the link stays up
         except LinkClosed as e:
             link._unmark_waiting(seq)
             link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))

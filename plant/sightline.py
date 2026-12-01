@@ -6,7 +6,8 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 
-from hw.camera import MM, Camera, unit
+from core.units import MM
+from hw.camera import Camera, unit
 from plant.visual import Visual
 
 

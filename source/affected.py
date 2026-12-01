@@ -51,6 +51,8 @@ import posixpath
 import re
 import subprocess
 import sys
+
+from core import durable
 import xml.etree.ElementTree as ET
 from functools import cache
 from pathlib import Path, PurePosixPath
@@ -286,7 +288,15 @@ def failed_files(junit: str) -> set[str] | None:
 
 
 def read_state(path: Path) -> dict:
-    return json.loads(path.read_text()) if path.is_file() else {}
+    """The push gate's state, or {} (none: the run takes the bootstrap range) when it is absent or unreadable."""
+    if not path.is_file():
+        return {}
+    try:
+        state = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        print(f"affected: the push gate's state {path} is unreadable ({e}): taken as none", file=sys.stderr)
+        return {}
+    return state if isinstance(state, dict) else {}
 
 
 def record(path: Path, junit: Path | None, c_units_failed: bool) -> bool:
@@ -299,8 +309,8 @@ def record(path: Path, junit: Path | None, c_units_failed: bool) -> bool:
             return False
         failed = found
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"sha": git("rev-parse", "HEAD").strip(), "failed": sorted(failed),
-                                "c_units": c_units_failed}, indent=1) + "\n")
+    durable.replace_file(path, (json.dumps({"sha": git("rev-parse", "HEAD").strip(), "failed": sorted(failed),
+                                            "c_units": c_units_failed}, indent=1) + "\n").encode())
     return True
 
 

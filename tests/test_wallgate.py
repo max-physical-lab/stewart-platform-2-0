@@ -148,3 +148,40 @@ def test_a_slider_never_blocks_on_a_child_that_does_not_read():
     g.stream([1, 0, 32, 0, 0, 0])
     g.start(home().tolist())
     assert [m[0] for m in g.outbox] == ["start"] and len(pipe.written) == 3
+
+
+def test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_bound():
+    """Unproven (still compiling) a child gets FIRST_ANSWER_MAX_S, not SILENT_MAX_S, and not forever: silent within the first, it
+    stays; silent past it, it is killed and said."""
+    from collections import deque
+    from host.safety import wallgate as W
+
+    class Proc:
+        killed = False
+
+        def is_alive(self):
+            return True
+
+        def kill(self):
+            self.killed = True
+
+        def terminate(self):
+            pass
+
+        def join(self, timeout=None):
+            pass
+
+    def gate(silent_s):
+        g = object.__new__(W.WallGate)
+        g.background, g.proc, g.conn, g.proven = True, Proc(), object(), False
+        g.credit, g.ranges_out, g.outbox, g.inline, g.sent, g.answered, g.gen = True, {}, [], deque(), 1, 0, 0  # a walk is owed
+        g.silent_max, g.first_max = W.SILENT_MAX_S, W.FIRST_ANSWER_MAX_S
+        g.quiet = time.monotonic() - silent_s
+        return g
+
+    slow = gate(W.SILENT_MAX_S + 60)  # past the warm bound, within the first-answer one: a slow compile, waited for
+    slow._watch(False)
+    assert slow.conn is not None and not slow.inline
+    hung = gate(W.FIRST_ANSWER_MAX_S + 1)
+    hung._watch(False)
+    assert hung.conn is None and hung.inline[0][:2] == ("error", "gate")
