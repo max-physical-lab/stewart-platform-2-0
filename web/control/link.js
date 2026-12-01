@@ -15,7 +15,7 @@
 // server's WebSocket heartbeat finds a dead page its side, host/server.py). Frames are handed on at the host's pace
 // (playout.js: over WiFi they come in bursts), checked every animation
 // frame; in a hidden tab (no animation frames) as they come. The host's other
-// messages (planned, ranges, refused, error, throw, preview) are handled in
+// messages (planned, ranges, refused, error, throw, preview, trial, recorded) are handled in
 // their place among the frames (play.after); a handler that throws is logged
 // and costs its own message only. A line lost shows what it had sent first. While the host
 // builds its session (seconds after a restart) it says where the build is
@@ -27,7 +27,7 @@ const SILENT_MS = 4000; // frames come at ~60 Hz while the session runs; a rebui
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
-  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, now = () => performance.now() } = {}) {
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {}, now = () => performance.now() } = {}) {
   // role=gui: a person's page (host/leasing.py: with this server's own Origin, which a browser sends, it may take the lease: U2)
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1&role=gui`;
   // heard: the last message; still: no frames due; ever: a line has been up (a failed redial is not "no host")
@@ -42,7 +42,8 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   document.addEventListener('visibilitychange', () => { if (document.hidden) play.flush(); });
   // what is not a frame is handled in its place among them: after the frames the host sent before it
   const inOrder = (fn) => (m) => { const run = () => guard(fn)(m); if (document.hidden) run(); else play.after(run); };
-  const [plan, ranges, refused, error, thrown, preview, readiness, cal] = [onPlan, onRanges, onRefused, onError, onThrow, onPreview, onReadiness, onCal].map(inOrder);
+  const [plan, ranges, refused, error, thrown, preview, readiness, cal, trial, recorded] =
+    [onPlan, onRanges, onRefused, onError, onThrow, onPreview, onReadiness, onCal, onTrial, onRecorded].map(inOrder);
 
   function connect() {
     const s = ws = new WebSocket(url);
@@ -65,6 +66,8 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       else if (m.type === 'preview') preview(m.throw); // this page's aim, solved by the host
       else if (m.type === 'readiness') readiness(m); // which modes may run now (08 §4.3), anew
       else if (m.type === 'cal' || m.type === 'calrun') cal(m); // the Calibrate tab's reads and writes' replies (calibrate/panel.js)
+      else if (m.type === 'trial') trial(m); // a real trial's end: its stage, mode, how it ended and whether its evidence passed
+      else if (m.type === 'recorded') recorded(m); // a script's recording is written (name, samples, how its run ended)
     };
     s.onclose = () => { if (s === ws) lost(); };
   }

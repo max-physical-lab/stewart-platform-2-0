@@ -276,6 +276,8 @@ function build(app, link, first) {
     preview: (t) => catcher.preview(t), // this page's aim
     readiness: (r) => { ready = newer(ready, r); lock(); }, // the modes that may run, anew
     cal: (m) => calib.reply(m), // the host's cal reads and calrun replies (calibrate/panel.js)
+    trial: (t) => now.alert(`trial ${t.stage} ${t.mode} ${t.ended}: ${t.ok ? 'passed' : 'not passed'}`), // the Now panel's line, every page
+    recorded: (r) => now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`), // every page: the file is written
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

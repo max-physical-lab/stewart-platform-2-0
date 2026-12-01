@@ -180,7 +180,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 使用者自己操作的頁面，各區塊行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機。
 
-- **協議**：頁面經 `/ws`（`web/control/link.js`）送命令，畫 frame（`{host, sim}`，協議寫在 `host/served/realframe.py` 與 `host/hostframe.py` 檔頭）。所有頁面看同一台機器；模式換了其他頁跟著顯示。目標歸屬由主機決定：frame 的 `host.targetBy` 是最後送串流目標的頁面 id，那一頁畫自己的滑桿，其他頁畫 `host.target`。命令的回覆（`refused`、`planned`）只送給發命令的頁，錯誤（球掉了、重啟）每頁都收到。斷線：session 在跑時 4 s 沒收到訊息就重撥；伺服器每 10 s ping。
+- **協議**：頁面經 `/ws`（`web/control/link.js`）送命令，畫 frame（`{host, sim}`，協議寫在 `host/served/realframe.py` 與 `host/hostframe.py` 檔頭）。所有頁面看同一台機器；模式換了其他頁跟著顯示。目標歸屬由主機決定：frame 的 `host.targetBy` 是最後送串流目標的頁面 id，那一頁畫自己的滑桿，其他頁畫 `host.target`。命令的回覆（`refused`、`planned`）只送給發命令的頁，錯誤（球掉了、重啟）、一次真實試驗的結束（`trial`）與錄製檔寫好（`recorded`）每頁都收到。斷線：session 在跑時 4 s 沒收到訊息就重撥；伺服器每 10 s ping。
 - **啟動條**（`loader.js`、`startup.js`）：只依真實訊號前進（頁面程式 → 資產下載 → 解析 GLB → 建場景 → 主機 session 的 `warming` 進度 → 第一幀）。
 - **機台**：實體 = 機器回報的位置（模擬時 `base.pose` 與 `q` 真值；實機是編碼器 FK 與 `host.joints`），半透明 ghost = 目標（`ghost.js`）。同剛體零件合併成一個 mesh。
 - **元件三類**（`look/kinds.css`）：控制（淺色卡 `.card`：Power、Target、Script、Collision、Pitcher、Disturb）、觀測（深色儀表 `.panel`：Now、Pose · Cranks、Drives、Tracking、Ball、Camera）、系統（毛玻璃 `.sys`：頂部列、Show、視角方塊、點零件卡）。

@@ -35,6 +35,8 @@ export async function start(build) {
     onPreview: (t) => ui?.preview(t),
     onReadiness: (r) => ui?.readiness(r),
     onCal: (m) => ui?.cal(m),
+    onTrial: (t) => ui?.trial(t),
+    onRecorded: (r) => ui?.recorded(r),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => { // a fatal one closes the line: a new session on reconnect
       if (ui) ui.error(e);

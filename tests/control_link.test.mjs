@@ -139,3 +139,18 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
     mock.timers.reset();
   }
 });
+
+test('a trial\'s end and a recording\'s write reach their handlers, each message once, in its own order', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // makeLink's watchdog interval would keep the process alive
+  try {
+    const got = [];
+    makeLink({ onTrial: (t) => got.push(`trial ${t.stage} ${t.ok}`), onRecorded: (r) => got.push(`recorded ${r.name}`), now: () => t });
+    const a = sockets.at(-1);
+    a.open();
+    a.say({ type: 'trial', stage: 'S1', mode: 'balance', ended: 'done', ok: true, run: 'r1' });
+    a.say({ type: 'recorded', name: 'rec1', path: '/x', samples: 3, ended: 'done' });
+    assert.deepEqual(got, ['trial S1 true', 'recorded rec1']);
+  } finally {
+    mock.timers.reset();
+  }
+});
