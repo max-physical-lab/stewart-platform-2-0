@@ -3,6 +3,7 @@
 // decimation, end labels, crank sense), the time-scale slider and the Now
 // panel's state colors.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
 import { clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
@@ -100,6 +101,8 @@ test('history: SPAN_MAX s kept, a time going back starts over; the window found 
 
 test('scale: fixed, or automatic in 1-2-5 steps that grow at once and shrink after HOLD s', () => {
   assert.deepEqual([0.07, 0.1, 0.11, 3, 7, 10].map(nice), [0.1, 0.1, 0.2, 5, 10, 10]);
+  assert.equal(nice(1 + 1e-12), 1); // the shared rounding: a value a float short of 2 stays 1
+  assert.equal(nice(2 + 1e-12), 2);
   assert.deepEqual(scaler([-5, 5])([100], 0), [-5, 5]);
   const s = scaler({ floor: 0.05 });
   assert.deepEqual(s([0.3], 0), [0, 0.5]);
@@ -206,4 +209,10 @@ test('a column never stacks a window over a fixed card, and squeezes a scrolling
     const o = { ...b, ...out[b.id], h: out[b.id].h ?? b.h };
     assert.ok(!fixed.some((f) => hit(o, f)), `${b.id} clear of the fixed cards`);
   }
+});
+
+test('one nice(): the replay plot draws its ticks with the chart module\'s, and defines none', () => {
+  const plot = readFileSync(new URL('../web/replay/plot.js', import.meta.url), 'utf8');
+  assert.match(plot, /import \{[^}]*\bnice\b[^}]*\} from '\.\.\/control\/chart\/timeaxis\.js';/);
+  assert.doesNotMatch(plot, /\bnice\s*=|function nice\b/);
 });

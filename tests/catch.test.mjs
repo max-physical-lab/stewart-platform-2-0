@@ -49,7 +49,7 @@ test('onPlate: at home, rolled by hand, and anywhere back to where it was put', 
   close(back.gap, 2.5);
 });
 
-const JUDGE = { settle_mm: HELLO.judge.settle, landed_mm: HELLO.judge.landed_mm, dwell: HELLO.judge.dwell, plate_radius: 140 };
+const JUDGE = { ...judgeOf({ judge: HELLO.judge }), plate_radius: 140 };
 test('the judge is hello\'s: no threshold in hello, no catch judged, the speed still read', () => {
   const tr = makeTracker({ plate_radius: 140 });
   tr.feed(0, { pos: [0, 0], gap: 100 });
@@ -63,7 +63,8 @@ const run = (tr, frames) => frames.map(([t, b]) => tr.feed(t, b));
 test('the judge comes from hello.judge alone: a hello with no sim judges a catch; none in hello judges nothing', () => {
   const noSim = { judge: HELLO.judge, balance: { target: [0, 0] } }; // the real machine: every machine's hello, no sim
   const judge = judgeOf(noSim);
-  assert.deepEqual(judge, { settle_mm: HELLO.judge.settle, landed_mm: HELLO.judge.landed_mm, dwell: HELLO.judge.dwell });
+  assert.deepEqual(judge, { settle_mm: HELLO.judge.settle, landed_mm: HELLO.judge.landed_mm, dwell: HELLO.judge.dwell,
+    arm_mm: HELLO.judge.arm_mm, wait_s: HELLO.judge.wait_s, bounce_mm: HELLO.judge.bounce_mm });
   const tr = makeTracker({ ...judge, plate_radius: 140, target: [0, 0] });
   tr.feed(0, { pos: [0, 0], gap: 0 });
   tr.thrown();
@@ -72,6 +73,17 @@ test('the judge comes from hello.judge alone: a hello with no sim judges a catch
   assert.equal(seq.at(-1).phase, 'caught'); // judged: not 'ready' (the unjudged tracker never leaves it)
   assert.equal(judgeOf({ balance: { target: [0, 0] } }), null);
   assert.equal(judgeOf({ judge: { settle: 5, landed_mm: 0.5 } }), null); // one missing: none
+  assert.equal(judgeOf({ judge: { settle: 5, landed_mm: 0.5, dwell: 0.5 } }), null); // the page's three limits missing: none
+});
+
+test('the catch thresholds come from hello.judge alone: a host bounce limit changes what a rise is', () => {
+  const rise = (judge) => {
+    const tr = makeTracker({ ...judgeOf({ judge }), plate_radius: 140 });
+    tr.thrown();
+    return run(tr, [[0, { pos: [0, 0], gap: 20 }], [0.05, { pos: [0, 0], gap: 10 }], [0.06, { pos: [0, 0], gap: 12 }]]).at(-1).phase;
+  };
+  assert.equal(rise(HELLO.judge), 'bouncing'); // 10 mm is under the host's bounce limit
+  assert.equal(rise({ ...HELLO.judge, bounce_mm: 5 }), 'falling'); // 10 mm is not under 5 mm: the plate tilting, no landing
 });
 
 test('tracker: stale frames, fall, landing, catching, settling, caught', () => {

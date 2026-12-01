@@ -13,9 +13,10 @@ import { token } from 'hwc/shared/tokens.js';
 import { ask } from '../shared/inspect.js';
 import { visible } from './ray.js';
 
-const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside)
-/** @type {[number, string][]} */
-const STOPS = [[-1, '--heat-in'], [0, '--heat-hot'], [1.5, '--heat-warm'], [FADE, '--heat-cool']]; // [signed mm, token]
+const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside); the host's fade, checked on each answer
+/** The colour stops [signed mm, token]. The clearance stop is the host's (the answer's clear), not the page's.
+ * @param {number} clear @returns {[number, string][]} */
+export const heatStops = (clear) => [[-1, '--heat-in'], [0, '--heat-hot'], [clear, '--heat-warm'], [FADE, '--heat-cool']];
 const ALPHA = 0.95;
 const XRAY = 0.55; // opacity of the heat seen through the parts
 // base64 of little-endian float32 (space/heat.py) -> Float32Array
@@ -32,8 +33,8 @@ export function makeHeat(app) {
     R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
 
   // signed mm -> [color (linear), alpha], from the tokens
-  function ramp() {
-    const stops = STOPS.map(([d, name]) => [d, new THREE.Color(token(name) || '#f00')]);
+  function ramp(clear) {
+    const stops = heatStops(clear).map(([d, name]) => [d, new THREE.Color(token(name) || '#f00')]);
     const c = new THREE.Color();
     return (d) => {
       if (d <= stops[0][0]) return [stops[0][1], ALPHA];
@@ -48,13 +49,14 @@ export function makeHeat(app) {
     };
   }
 
-  // The legend, from the ramp itself: a CSS gradient (STOPS[0] to 0 mm over
+  // The legend, from the ramp itself: a CSS gradient (the innermost stop to 0 mm over
   // the first INSIDE % of the bar, then 0 to FADE mm) and ticks [label, %].
   const INSIDE = 20; // % of the bar
-  function scale() {
-    const color = ramp(), at = (d) => (d <= 0 ? INSIDE * (d - STOPS[0][0]) / -STOPS[0][0] : INSIDE + (100 - INSIDE) * d / FADE);
+  function scale(clear) {
+    const color = ramp(clear), first = heatStops(clear)[0][0];
+    const at = (d) => (d <= 0 ? INSIDE * (d - first) / -first : INSIDE + (100 - INSIDE) * d / FADE);
     const css = [], rgb = {};
-    for (let d = STOPS[0][0]; d <= FADE + 1e-9; d += 0.25) {
+    for (let d = first; d <= FADE + 1e-9; d += 0.25) {
       const [c, a] = color(d);
       c.getRGB(rgb, THREE.SRGBColorSpace);
       css.push(`rgba(${[rgb.r, rgb.g, rgb.b].map((x) => Math.round(255 * x))},${a.toFixed(3)}) ${at(d).toFixed(1)}%`);
@@ -95,7 +97,7 @@ export function makeHeat(app) {
 
   // The heat at the target pose: asked of the host (a few seconds on a pose
   // full of collisions; the page stays live meanwhile). Resolves with
-  // {parts, facets, ms}, or null if cleared (or shown again) before the answer
+  // {parts, facets, ms, scale} (scale: the legend, from the answer's clearance), or null if cleared (or shown again) before the answer
   // came; rejects if the host could not answer.
   async function show(pose) {
     clear();
@@ -103,13 +105,14 @@ export function makeHeat(app) {
     if (my !== job) return null;
     if (!rep.ok) return { parts: 0, facets: 0, ms: 0 };
     if (rep.heat.fade !== FADE) throw new Error(`the host's heat fades at ${rep.heat.fade} mm, the legend at ${FADE}`);
+    if (!Number.isFinite(rep.heat.clear)) throw new Error('the host\'s heat has no clearance stop');
     const line = new THREE.LineBasicMaterial({ color: token('--heat-line') || '#fff', depthTest: false, transparent: true });
     for (const c of rep.contacts) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(c.segs, 3));
       add(new THREE.LineSegments(g, line), [idOf.get(c.a), idOf.get(c.b)], 6);
     }
-    const color = ramp();
+    const color = ramp(rep.heat.clear);
     // Contact faces lie between the two parts, so the parts hide them: each heat
     // mesh is drawn twice, see-through (dimmer, through everything) and on the
     // visible surface (full strength, depth-tested).
@@ -122,7 +125,7 @@ export function makeHeat(app) {
       for (const [material, order] of [[xray, 5], [surface, 6]]) add(new THREE.Mesh(geom, material), [p.id], order, M); // over the ghost
     }
     v.render();
-    return { parts: rep.heat.parts.length, facets: rep.heat.facets, ms: rep.heat.ms };
+    return { parts: rep.heat.parts.length, facets: rep.heat.facets, ms: rep.heat.ms, scale: scale(rep.heat.clear) };
   }
 
   function add(o, ids, order, M = null) {
@@ -133,5 +136,5 @@ export function makeHeat(app) {
     group.add(o);
   }
 
-  return { show, clear, sync, scale };
+  return { show, clear, sync };
 }

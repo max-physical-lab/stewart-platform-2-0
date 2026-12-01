@@ -1,9 +1,8 @@
 // What the page makes of the live session's frames in Balance mode (pure: no
 // DOM, no three): the ball on the plate, and how a catch is going. The host
 // does not judge a catch (the real one would not either); the page does, for
-// its words only, with the host's thresholds (hello.judge: plant/drop.py judge_table,
-// evals/scenarios.py). Without them the tracker judges nothing: the phase stays
-// ready and the speed is still read.
+// its words only, with the host's thresholds (hello.judge: hw/drop.py judge_table).
+// Without them the tracker judges nothing: the phase stays ready and the speed is still read.
 //
 // frame: {t, base: {pose: [x, y, z mm, roll, pitch, yaw deg] the plate's true
 // pose}, sim: {ball: {pos world mm, quat} | null, radius mm}}.
@@ -28,10 +27,6 @@ export function dropHeight(p, pose, center, plateTop, r) {
   return pose ? Math.max(0, onPlate(p, pose, center, plateTop, r).gap) : null;
 }
 
-const ARM = 5; // mm: a drop starts ≥ 10 mm up; the ball before it rests or hops lower
-const WAIT = 1; // s of frames without the dropped ball: the drop never came (link down, refused)
-const BOUNCE = 15; // mm: a fall turning to a rise below this is a bounce (≥ one frame of fall at impact)
-
 // Fed every frame, feed(t, ball {pos, gap} (onPlate) | null) -> {phase:
 // 'ready' | 'falling' | 'bouncing' | 'catching' | 'settling' | 'caught' |
 // 'lost', speed (mm/s on the plate, from the last two frames with the ball),
@@ -40,30 +35,31 @@ const BOUNCE = 15; // mm: a fall turning to a rise below this is a bounce (≥ o
 // settledAt (s since the first frame, the start of the stay that counts)}.
 // - thrown(): a drop sent; it is followed from the first frame showing the
 //   ball up in the air (or back after none): frames before that still show
-//   the ball before it. None within WAIT s: ready again;
+//   the ball before it. None within wait_s: ready again;
 // - landed: the gap within landed_mm, or a fall turning to a rise below
-//   BOUNCE (the bounce fell between frames); a rise higher up is the plate
+//   bounce_mm (the bounce fell between frames); a rise higher up is the plate
 //   tilting away under a falling ball;
 // - caught: on the plate and within settle_mm since settledAt, for dwell s;
 //   the follow ends (ready) when the ball leaves that spot;
 // - lost: the ball gone (the host parks a fallen ball) or off the plate's
 //   edge once landed or below its top (beyond the edge in the air: a throw
 //   from the side still coming in); a ball back after none is ready again.
-// The judge from a hello (hello.judge, every machine): {settle_mm, landed_mm, dwell}, or null when any is missing.
+// The judge from a hello (hello.judge, every machine): {settle_mm, landed_mm, dwell, arm_mm, wait_s, bounce_mm}, or null when any is missing.
 export function judgeOf(m) {
-  const { settle, landed_mm, dwell } = m?.judge ?? {};
-  return [settle, landed_mm, dwell].every(Number.isFinite) ? { settle_mm: settle, landed_mm, dwell } : null;
+  const { settle, landed_mm, dwell, arm_mm, wait_s, bounce_mm } = m?.judge ?? {};
+  return [settle, landed_mm, dwell, arm_mm, wait_s, bounce_mm].every(Number.isFinite)
+    ? { settle_mm: settle, landed_mm, dwell, arm_mm, wait_s, bounce_mm } : null;
 }
 
-export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target = [0, 0] }) {
-  const judging = [settle_mm, landed_mm, dwell].every(Number.isFinite); // none of them in hello: no catch is judged
+export function makeTracker({ settle_mm, landed_mm, dwell, arm_mm, wait_s, bounce_mm, plate_radius, target = [0, 0] }) {
+  const judging = [settle_mm, landed_mm, dwell, arm_mm, wait_s, bounce_mm].every(Number.isFinite); // none of them in hello: no catch is judged
   let phase = 'ready', t0 = null, sent = null, landedAt = null, settledAt = null;
   let last = null, g1 = null, g2 = null; // the last frame {t, ball}; its gap and the one before (null: no ball)
   const clear = (p) => { phase = p; t0 = sent = landedAt = settledAt = null; };
 
   function follow(t, ball) {
     const s = t - t0, r = Math.hypot(ball.pos[0] - target[0], ball.pos[1] - target[1]);
-    const turned = g1 !== null && g2 !== null && g1 < g2 && ball.gap > g1 && g1 < BOUNCE;
+    const turned = g1 !== null && g2 !== null && g1 < g2 && ball.gap > g1 && g1 < bounce_mm;
     if (landedAt === null && (ball.gap <= landed_mm || turned)) landedAt = s;
     const on = ball.gap <= landed_mm, close = r <= settle_mm;
     settledAt = on && close ? settledAt ?? s : null;
@@ -79,8 +75,8 @@ export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target 
   function step(t, ball) {
     if (phase === 'falling' && t0 === null) { // the drop not seen yet
       sent ??= t;
-      if (ball && (ball.gap > ARM || (last && !last.ball))) { t0 = t; return follow(t, ball); }
-      if (t - sent > WAIT) clear('ready');
+      if (ball && (ball.gap > arm_mm || (last && !last.ball))) { t0 = t; return follow(t, ball); }
+      if (t - sent > wait_s) clear('ready');
       return /** @type {string} */ (phase) === 'ready' ? {} : { t: 0 }; // clear() may have set it
     }
     if (phase === 'lost' || phase === 'ready') {

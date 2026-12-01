@@ -33,12 +33,14 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   let pattern = '**', ghost = false, gen = 0; // gen: a deferred check from before clear() is dropped
 
   const result = note(2), list = el('ul', { class: 'list hits' }); // both keep their height
-  // the legend is drawn from the heat map's own scale: the two cannot disagree;
-  // hidden, it keeps its place (the card's height stays)
-  const scale = heat.scale();
-  const legend = el('div', { class: 'heat-legend', style: 'visibility: hidden' },
-    el('div', { class: 'ramp', style: `background:${scale.gradient}` }), el('div', { class: 'ticks' },
-      ...scale.ticks.map(([t, x]) => el('span', { style: `left:${x.toFixed(1)}%` }, t))));
+  // the legend is drawn from the heat map's own scale (the answer's, with the host's clearance stop): the two cannot disagree;
+  // hidden until an answer comes, it keeps its place (the card's height stays)
+  const ramp = el('div', { class: 'ramp' }), ticks = el('div', { class: 'ticks' });
+  const legend = el('div', { class: 'heat-legend', style: 'visibility: hidden' }, ramp, ticks);
+  const paintLegend = ({ gradient, ticks: marks }) => {
+    ramp.style.background = gradient;
+    ticks.replaceChildren(...marks.map(([t, x]) => el('span', { style: `left:${x.toFixed(1)}%` }, t)));
+  };
   const showLegend = (on) => { legend.style.visibility = on ? '' : 'hidden'; };
   async function check() {
     const my = ++gen, pose = getPose();
@@ -67,9 +69,12 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
     // near misses too: the heat map paints them either way
     list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
       ...rep.near.slice(0, 5).map((x) => item(nearText(x), x.at)));
-    showLegend(n || rep.near.length);
     // the host's heat field comes later (heat.js); a clear() or a new check drops it
-    heat.show(pose).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; },
+    heat.show(pose).then((h) => {
+      if (!h) return;
+      if (h.scale && (n || rep.near.length)) { paintLegend(h.scale); showLegend(true); }
+      legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`;
+    },
       (e) => { if (my === gen) result.set(`${text} · heat map failed: ${e.message}`, 'warn'); });
     onResult(n ? 'collides' : 'clear');
   }

@@ -13,6 +13,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from host.server import make_app
 from space.heat import FADE, Heat
 from space.report import Inspector
+from space.terms import CLEAR
 
 CLASH = [0, 0, -60, 0, 0, 55]  # the even legs: clamps and rod end plates × the moving plate, mount plates × rod-yoke clamps; rod end plates 1.26 mm off it;
 # the counts below are the built CAD's: re-read them off the report after a CAD change.
@@ -51,7 +52,7 @@ def test_a_joint_turned_alone_meets_what_its_table_stops_it_at(ins):
 def test_the_heat_field_is_the_parts_signed_distances_near_what_they_meet(ins):
     out = Heat(ins).field(CLASH)
     h = out["heat"]
-    assert h["fade"] == FADE and h["facets"] > 10_000 and len(h["parts"]) == 16
+    assert h["fade"] == FADE and h["clear"] == CLEAR and h["facets"] > 10_000 and len(h["parts"]) == 16
     for p in h["parts"]:
         pos, d = (np.frombuffer(base64.b64decode(p[k]), np.float32) for k in ("pos", "d"))
         assert len(pos) == 9 * len(d) // 3 and p["id"] in out["place"]  # 3 corners a facet, a distance each

@@ -98,6 +98,9 @@
   "judge": {
     "settle": 5.0,
     "landed_mm": 0.5,
-    "dwell": 0.5
+    "dwell": 0.5,
+    "arm_mm": 5.0,
+    "wait_s": 1.0,
+    "bounce_mm": 15.0
   }
 }

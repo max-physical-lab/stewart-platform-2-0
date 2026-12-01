@@ -21,6 +21,7 @@ import time
 import numpy as np
 
 from . import nbnear, nbrefine
+from .terms import CLEAR
 
 FADE = 4.0  # mm: farther (or deeper) is not drawn
 RES = 1.25  # mm: longest edge of a refined facet
@@ -103,5 +104,5 @@ class Heat:
                     parts.append({"id": self.ins.id_of[self.C.parts[x]["name"]], "pos": _b64(pts),
                                   "d": _b64(signed(pts, j, G))})
                     n += len(f)
-        out["heat"] = {"parts": parts, "facets": n, "fade": FADE, "ms": round(1e3 * (time.perf_counter() - t0))}
+        out["heat"] = {"parts": parts, "facets": n, "fade": FADE, "clear": CLEAR, "ms": round(1e3 * (time.perf_counter() - t0))}
         return out

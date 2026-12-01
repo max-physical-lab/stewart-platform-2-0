@@ -2,10 +2,7 @@
 // against time, the truth (sky) and the host's estimate (amber), the settle
 // band, a tick per camera frame the host read, and a cursor at the playback
 // time. Click or drag on it to seek. Colors are look/tokens.css tokens.
-const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
-  const p = 10 ** Math.floor(Math.log10(x)), m = x / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
-};
+import { nice } from '../control/chart/timeaxis.js';
 
 // The settle band is the run's own meta.settle_mm (host/served/tape_export.py run_doc). A run recorded before that has none, and draws no
 // band: the number is not copied into the page. The axis floor (10 mm) does not depend on the band.
