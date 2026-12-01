@@ -184,8 +184,15 @@ def _legs_text(geom: dict | None) -> str:
         return "CAD"
     fit = geom.get("geomfit") or {}
     cad = fit.get("cad") or {}
-    return (f"identified ({','.join(fit.get('recs') or [])} {fit.get('at')}: held-out {(fit.get('held_out') or {}).get('median_deg')} deg, "
-            f"{cad.get('max_mm')} mm from CAD{'; the motion space wants recertifying on them' if cad.get('recertify') else ''})")
+    reg = fit.get("region") or {}
+    card = (reg.get("cards") or {}).get(str(reg.get("rho"))) or {}
+    return (f"identified ({','.join(fit.get('recs') or [])} {fit.get('at')}: crank tip p95 {_tip95(card)} mm within {reg.get('rho')} of "
+            f"home, {_tip95(fit.get('held_out') or {})} mm over the box; {cad.get('max_mm')} mm from CAD"
+            f"{'; the motion space wants recertifying on them' if cad.get('recertify') else ''})")
+
+
+def _tip95(card: dict):
+    return (card.get("tip_mm") or [None] * 2)[1]
 
 
 def _kind(path) -> str | None:

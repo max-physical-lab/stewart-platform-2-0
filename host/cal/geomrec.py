@@ -12,7 +12,7 @@ APPROACH_DEG lower (`approach`), then the pose: the same way into every still (w
 Out: <board dir>/geom/<name>/stills.jsonl, a header line {header: ...} (the store's rev and zero: the encoders' frame the stills are in)
 then one line per still as it is taken, so the fit can run on what is in while the record goes on:
 
-    uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--plan]
+    uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--rho R] [--plan]
     uv run python -m host.cal.geomfit geom <board dir>/geom/NAME       (or calrun.fit geom geom/NAME through the hub)
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal that is not the space's), the legs are left as they are."""
@@ -45,8 +45,9 @@ DIR = "geom"
 
 
 def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_CORNERS, margin: float = 20.0,
-           reversed_min: int = REVERSED_MIN) -> np.ndarray:
-    """(n, 6) poses in BOX that every leg reaches, the camera sees at least min_corners corners of, and no leg's load is within CLEAR_LOAD
+           reversed_min: int = REVERSED_MIN, rho: float | None = None) -> np.ndarray:
+    """(n, 6) poses in BOX (rho: a region's record, each pose at a uniform share of rho of the box's half widths from home, so that every
+    region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners corners of, and no leg's load is within CLEAR_LOAD
     of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
     those is kept first while a leg lacks them, the rest fill the others' places). In the order drawn."""
     from kin.lash import load
@@ -63,7 +64,10 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     for _ in range(2000 * n):
         if len(out) == n:
             break
-        p = BOX_LO + (BOX_HI - BOX_LO) * rng.random(6)
+        p = BOX_LO + (BOX_HI - BOX_LO) * rng.random(6) if rho is None else \
+            home_pose() + rng.uniform(0, rho) * (BOX_HI - BOX_LO) / 2 * rng.uniform(-1, 1, 6)
+        if not ((p >= BOX_LO) & (p <= BOX_HI)).all():
+            continue
         if not ik.reach(p)[1].all():
             continue
         L = load(geo, p)
@@ -100,9 +104,12 @@ def approach(ik, pose, deg: float = APPROACH_DEG, samples: int = 11) -> np.ndarr
     return pre
 
 
-def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, seed: int = 1, spare: float = 1.5) -> list[dict]:
-    """The rows to take: {target, pre}, home every HOME_EVERY-th; `spare` times the poses wanted (a refused one is skipped)."""
-    poses = design(vb, values, ik, int(np.ceil(spare * (n_train + n_test))), seed)
+def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, seed: int = 1, spare: float = 1.5,
+         rho: float | None = None) -> list[dict]:
+    """The rows to take: {target, pre}, home every HOME_EVERY-th; `spare` times the poses wanted (a refused one is skipped). rho: a
+    region's record (`design`), no reversed loads asked (the backlash is the full box's records' to tell)."""
+    want = REVERSED_MIN if rho is None else 0
+    poses = design(vb, values, ik, int(np.ceil(spare * (n_train + n_test))), seed, reversed_min=want, rho=rho)
     home = home_pose()
     rows: list[dict] = []
     home_pre = approach(ik, home).tolist()
@@ -121,8 +128,8 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
     geo = getattr(ik, "geo", ik)
     s0 = np.sign(load(geo, home))
     rev = np.sum([np.sign(load(geo, r["target"])) != s0 for r in rows if not r["home"]], axis=0)
-    if (rev < REVERSED_MIN).any():  # (an approach dropped some: the design's count is the one kept)
-        raise ValueError(f"plan: legs {np.flatnonzero(rev < REVERSED_MIN).tolist()} keep fewer than {REVERSED_MIN} poses with the load reversed "
+    if (rev < want).any():  # (an approach dropped some: the design's count is the one kept)
+        raise ValueError(f"plan: legs {np.flatnonzero(rev < want).tolist()} keep fewer than {want} poses with the load reversed "
                          f"(per leg {rev.tolist()}; another seed)")
     return rows
 
@@ -235,6 +242,7 @@ def main() -> None:
     ap.add_argument("--train", type=int, default=N_TRAIN)
     ap.add_argument("--test", type=int, default=N_TEST)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--rho", type=float, help="a region's record: poses within rho of the box's half widths from home (geomfit's regions)")
     ap.add_argument("--plan", action="store_true", help="the rows only (moves nothing)")
     a = ap.parse_args()
     if not os.environ.get("SP2_STATE_DIR"):
@@ -247,7 +255,7 @@ def main() -> None:
     doc, rig = store().read(), rig_of()
     vb, values = GS.board(doc, rig)
     ik = GS.ik(doc, rig)  # (the legs as the store has them, backlash included: the frame the encoders read)
-    rows = plan(vb, values, ik, a.train, a.test, a.seed)
+    rows = plan(vb, values, ik, a.train, a.test, a.seed, rho=a.rho)
     if a.plan:
         json.dump(rows, sys.stdout, indent=1)
         return
@@ -257,7 +265,7 @@ def main() -> None:
     c = Client(hub_url(a.hub), who="geomrec")
     c.claim()  # (before the record's directory: a claim refused leaves no name taken)
     d.mkdir(parents=True)
-    header = {"rev": doc.get("rev"), "zero": doc.get("zero"), "turns": doc.get("turns"), "seed": a.seed, "train": a.train, "test": a.test,
+    header = {"rev": doc.get("rev"), "zero": doc.get("zero"), "turns": doc.get("turns"), "seed": a.seed, "train": a.train, "test": a.test, "rho": a.rho,
               "approach_deg": APPROACH_DEG, "frames": FRAMES, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (d / "stills.jsonl").write_text(json.dumps({"header": header}) + "\n")
     ended = "stopped: did not start"

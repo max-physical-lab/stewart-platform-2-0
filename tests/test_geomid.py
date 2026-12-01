@@ -82,10 +82,10 @@ def test_design_sees_every_legs_load_reversed_and_none_at_its_change(rig_json):
     assert ((np.sign(L) != np.sign(LA.load(ik, GR.home_pose()))).sum(0) >= 4).all()
 
 
-def _record(vb, ik0, truth, n_train, n_test, seed, reversed_min=0):
+def _record(vb, ik0, truth, n_train, n_test, seed, reversed_min=0, rho=None):
     """Rows of a record of the hidden rig `truth`; the test stills every k-th (spread through it, as host/cal/geomrec.py tag)."""
     ikT, rng = MK.identified(ik0, truth), np.random.default_rng(seed)
-    P = GR.design(vb, truth["board"], ikT, n_train + n_test, seed=seed, min_corners=40, reversed_min=reversed_min)
+    P = GR.design(vb, truth["board"], ikT, n_train + n_test, seed=seed, min_corners=40, reversed_min=reversed_min, rho=rho)
     every = (n_train + n_test) // max(n_test, 1)
     rows = []
     for k, p in enumerate(P):
@@ -108,11 +108,11 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
     truth["legs"][5::MK.NL] = np.radians(rng.uniform(-3, 3, 6))
     doc = {"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}  # the store's start: CAD, the nominal camera and lens
     doc = json.loads(json.dumps(doc))
-    rows = _record(vb, ik0, truth, 36, 8, seed=7, reversed_min=6)
+    rows = _record(vb, ik0, truth, 36, 8, seed=7, reversed_min=6) + _record(vb, ik0, truth, 0, 8, seed=8, rho=0.75)  # (and a region's)
     res = GF.fit(doc, rig_json, rows, max_nfev=40, log=lambda s: None)
     assert res["before"]["crank_deg"][2] > 1.0, res["before"]  # the hidden rig is far from CAD
     assert min(res["held"]["lash_seen"]) >= GF.LASH_SEEN_MIN, res["held"]  # (the record saw every backlash from both sides)
-    assert res["held"]["tip_mm"][1] < 0.1 and res["accepted"], res["held"]
+    assert res["held"]["tip_mm"][1] < 0.1 and res["region"]["rho"] is not None and res["accepted"], (res["held"], res["region"])
     assert np.allclose(np.degrees(res["lash"]), np.degrees(truth["lash"]), atol=0.05), (np.degrees(res["lash"]), np.degrees(truth["lash"]))
     # only an ended record is written: the sections go in as a new rev that the store gives back
     path = tmp_path / "calibration.json"
@@ -142,16 +142,52 @@ def test_a_line_being_written_is_not_read(tmp_path):
     assert [r["k"] for r in GF.load([d])[1]] == [0]
 
 
-def test_verdict_is_the_error_ball_on_the_crank_tip_and_takes_no_nan():
+def test_a_regions_record_has_its_poses_within_rho_of_home(rig_json):
+    vb, ik = _board(rig_json), CrankIK(rig_json)
+    P = GR.design(vb, vb.zeros(), ik, 12, seed=4, reversed_min=0, rho=0.5)
+    d = GF.spread(P)
+    assert (d <= 0.5 + 1e-12).all() and d.min() < 0.25 and ((P >= GR.BOX_LO) & (P <= GR.BOX_HI)).all()  # (every distance up to rho)
+
+
+def _views(poses, tip):
+    n = len(poses)
+    return {"pose": np.asarray(poses, float), "crank_deg": np.full((n, 6), 0.1), "tip_mm": np.asarray(tip, float).reshape(n, -1) * np.ones(6),
+            "plate_mm": np.zeros((n, 1)), "plate_deg": np.zeros((n, 1))}
+
+
+def test_the_region_is_the_largest_rho_within_the_ball_and_keeps_clear_of_a_loads_change(rig_json):
     from space.error import ERR
 
-    good, lash = {"n": 5, "tip_mm": [0.3, ERR["e"], 2.0], "lash_seen": [5] * 6}, np.ones(6)
-    assert GF.verdict(good, lash) == (True, [])  # p95 at the ball: in (the max past it is not the bound)
-    assert not GF.verdict({**good, "tip_mm": [0.3, ERR["e"] + 0.01, 2.0]}, lash)[0]
-    assert not GF.verdict({**good, "tip_mm": [0.3, float("nan"), 2.0]}, lash)[0]
-    assert not GF.verdict(good, np.r_[1, 1, GF.LASH_MAX + 0.1, 1, 1, 1])[0]
-    assert GF.verdict({"n": 0, "lash_seen": [5] * 6}, lash) == (False, ["no held-out stills"])
-    assert not GF.verdict({**good, "lash_seen": [5, 5, 1, 5, 5, 5]}, lash)[0]  # leg 2's backlash never seen from its other side
+    ik0, home = CrankIK(rig_json), GR.home_pose()
+    rng = np.random.default_rng(0)
+    near, far = [], []
+    while len(near) < GF.REGION_MIN_N or len(far) < GF.REGION_MIN_N:  # (poses at 0.2 and 0.7 of the box, every load clear)
+        u = rng.uniform(-1, 1, 6)
+        for k, out in ((0.2, near), (0.7, far)):
+            p = home + k * GF.HALF * u / np.abs(u).max()
+            if len(out) < GF.REGION_MIN_N and np.abs(LA.load(ik0, p)).min() >= GF.REGION_LOAD:
+                out.append(p)
+    v = _views(near + far, [0.5] * len(near) + [ERR["e"] + 1] * len(far))
+    reg = GF.region(ik0, v)
+    assert reg["rho"] == 0.5 and reg["cards"]["0.25"]["n"] == reg["cards"]["0.5"]["n"] == GF.REGION_MIN_N, reg  # (0.75 takes the far ones in)
+    assert reg["cards"]["0.75"]["tip_mm"][1] > ERR["e"]
+    assert GF.region(ik0, _views(near[:-1], [0.5] * (len(near) - 1)))["rho"] is None  # too few stills: no region
+    # a still where a leg's load is at its change (the backlash's side not told) is not in any region
+    lo = [p for p in home + GF.HALF * rng.uniform(-1, 1, (4000, 6)) if np.abs(LA.load(ik0, p)).min() < 1.0][:GF.REGION_MIN_N]
+    assert len(lo) == GF.REGION_MIN_N and GF.region(ik0, _views(lo, [0.1] * len(lo)))["cards"]["1.0"]["n"] == 0
+
+
+def test_verdict_is_a_region_within_the_ball_and_each_backlash_seen():
+    card, lash = {"n": 5, "tip_mm": [0.3, 2.0, 3.0], "lash_seen": [5] * 6}, np.ones(6)
+    reg = {"rho": 0.5, "cards": {"0.5": {"n": 6, "tip_mm": [0.2, 1.0, 1.2]}}}
+    assert GF.verdict(card, lash, reg) == (True, [])  # (the full box's p95 past the ball: outside the region, Vision Follow's)
+    none = {"rho": None, "cards": {"0.5": {"n": 6, "tip_mm": [0.2, 2.0, 2.2]}, "0.25": {"n": 0}}}
+    ok, why = GF.verdict(card, lash, none)
+    assert not ok and "no region" in why[0] and "0.25: n 0" in why[0]
+    assert not GF.verdict(card, np.r_[1, 1, GF.LASH_MAX + 0.1, 1, 1, 1], reg)[0]
+    assert not GF.verdict(card, np.r_[1, 1, float("nan"), 1, 1, 1], reg)[0]
+    assert GF.verdict({"n": 0, "lash_seen": [5] * 6}, lash, reg) == (False, ["no held-out stills"])
+    assert not GF.verdict({**card, "lash_seen": [5, 5, 1, 5, 5, 5]}, lash, reg)[0]  # leg 2's backlash never seen from its other side
 
 
 def test_a_move_refused_for_the_moment_is_asked_again(monkeypatch):

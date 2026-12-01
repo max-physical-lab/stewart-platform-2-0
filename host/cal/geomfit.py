@@ -7,8 +7,11 @@ joints 12-19 mm off CAD to absorb the backlash, a machine no part could make, ou
     test    the stills tagged test: each one's pose from the camera alone (the fitted vision model), through the fitted legs' IK, less
             what the encoders read = the crank error a consumer of the model would see (Follow, the skip watch); as the crank tip's
             displacement (mm) and the plate pose error it makes (mm, deg): the scorecard (`budget`)
-    accept  the held-out crank tip's p95 within the operational error ball (space/error.py ERR e: the motion space is certified for
-            parts that far off), and each backlash within LASH_MAX
+    region  the poses within rho of home (a share of the recorder's box, `spread`) clear of every load's side change: a scorecard per
+            rho (`region`; a record with --rho has stills at every distance up to it, the full box's has almost none near home)
+    accept  a region whose held-out crank tip p95 is within the operational error ball (space/error.py ERR e: the motion space is
+            certified for parts that far off), and each backlash within LASH_MAX and seen from both sides. The model is the host's
+            everywhere; outside the region its error is the full card's, which Vision Follow corrects (12-01: accepted by region)
 
 The store is written (actor ident:geom, host/cal/geomstore.py sections) only when the fit is accepted and every record has ended (its
 link.json): a fit of a record still going on (the data is live: analyse it as it comes) reports and leaves fit.json in the last record's
@@ -28,12 +31,18 @@ import numpy as np
 
 from host.cal import geomstore as GS
 from host.cal import geomsolve as ID
+from host.cal.geomrec import BOX_HI, BOX_LO
 from kin import mech as MK
 
 LASH_MAX = 5.0  # deg: a drive's backlash past this is a broken drive, not one to compensate (measured 0.7-2.3, 12-01)
 LASH_SEEN_MIN = 2  # train stills with a leg's load on its other side than at home: fewer, its backlash is the prior's, not measured
 MIN_CORNERS = 20  # a still with fewer corners is not used
 SD_PX = 0.3  # the model's pixel sigma (host/sense/board.py BoardObs)
+HALF = (BOX_HI - BOX_LO) / 2  # the recorder's box's half widths (mm, deg): a region's unit
+REGION_RHO = (0.25, 0.5, 0.75, 1.0)  # the regions judged: home ± rho of HALF
+REGION_LOAD = 6.0  # a leg's |load| (kin/lash.py) the region keeps clear of: the scan's side changes within ~5 (geomrec's CLEAR_LOAD 4 is on
+#                    the host's pose; the camera's is a few mm off it)
+REGION_MIN_N = 6  # held-out stills a region's card needs
 FREE = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place"), (ID.MECH, "zero"), (ID.MECH, "lash")]
 
 
@@ -59,29 +68,65 @@ def still(r: dict, sd_px: float = SD_PX):
     return ID.Still({"board": BoardObs(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2), sd_px)}, np.asarray(r["q"], float))
 
 
-def budget(prob: ID.Problem, values: dict, stills: list) -> dict:
-    """The scorecard of `stills` (the held-out ones): the crank error (deg), the crank tip's displacement it is (mm: the error ball's
-    quantity, space/error.py), and the plate pose error it makes (the encoders' pose less the camera's: J^-1 e, mm and deg), each as
-    p50 / p95 / max; per leg the rms crank error."""
-    if not stills:
-        return {"n": 0}
+def views(prob: ID.Problem, values: dict, stills: list) -> dict:
+    """Per still of `stills`: its pose from the camera alone (mm, deg), its crank error (deg, 6: that pose through the fitted IK less what
+    the encoders read), the crank tip's displacement it is (mm, 6: the error ball's quantity, space/error.py), and the plate pose error it
+    makes (the encoders' pose less the camera's: J^-1 e, mm and deg)."""
     ik = prob.ik(values)
-    E, tip, tr, rot = [], [], [], []
+    out: dict[str, list] = {"pose": [], "crank_deg": [], "tip_mm": [], "plate_mm": [], "plate_deg": []}
     for s in stills:
         q, pose = ID.camera_view(prob, values, "board", s.obs["board"])
         e = q - s.q
         dx = np.linalg.solve(ik.jacobian(pose), e)
-        E.append(np.degrees(e))
-        tip.append(np.abs(e) * getattr(ik, "geo", ik).c)
-        tr.append(np.linalg.norm(dx[:3]))
-        rot.append(np.linalg.norm(dx[3:]))
-    E = np.array(E)
+        for k, v in (("pose", pose), ("crank_deg", np.degrees(e)), ("tip_mm", np.abs(e) * getattr(ik, "geo", ik).c),
+                     ("plate_mm", np.linalg.norm(dx[:3])), ("plate_deg", np.linalg.norm(dx[3:]))):
+            out[k].append(np.atleast_1d(v))
+    return {k: np.array(v, float) if v else np.zeros((0, 1)) for k, v in out.items()}
+
+
+def budget(v: dict, keep=None) -> dict:
+    """The scorecard of the views `v` (`views`; `keep`: a mask of the stills taken): each quantity's p50 / p95 / max (over legs and
+    stills), per leg the rms crank error."""
+    keep = np.ones(len(v["pose"]), bool) if keep is None else np.asarray(keep, bool)
+    if not keep.any():
+        return {"n": 0}
 
     def pct(a) -> list[float]:
-        a = np.abs(np.asarray(a, float))
+        a = np.abs(a[keep])
         return [round(float(np.median(a)), 4), round(float(np.percentile(a, 95)), 4), round(float(a.max()), 4)]
-    return {"n": len(stills), "crank_deg": pct(E), "tip_mm": pct(tip), "plate_mm": pct(tr), "plate_deg": pct(rot),
-            "leg_rms_deg": np.sqrt(np.mean(E ** 2, 0)).round(4).tolist()}
+    return {"n": int(keep.sum()), **{k: pct(v[k]) for k in ("crank_deg", "tip_mm", "plate_mm", "plate_deg")},
+            "leg_rms_deg": np.sqrt(np.mean(v["crank_deg"][keep] ** 2, 0)).round(4).tolist()}
+
+
+def spread(poses) -> np.ndarray:
+    """Each pose's distance from home as a share of the recorder's box (host/cal/geomrec.py BOX: its half widths, the largest axis)."""
+    from space.scene import home_pose
+
+    return np.abs((np.asarray(poses, float) - home_pose()) / HALF).max(-1)
+
+
+def region(ik0, v: dict) -> dict:
+    """The region where the model's error is within the error ball (space/error.py ERR e), from the held-out views `v` (`views`): the
+    poses within rho of home (`spread`) with every leg's load (kin/lash.py, CAD's legs) at least REGION_LOAD from its side's change.
+    {half, load_min, cards: rho -> scorecard, rho: the largest whose crank tip p95 is within the ball on at least REGION_MIN_N stills
+    (None: no region)}. Outside it, the model is what it is: Vision Follow corrects there (host/served, the live camera)."""
+    from kin.lash import load
+    from space.error import ERR
+
+    def clear(p) -> bool:
+        try:
+            return bool(np.abs(load(ik0, p)).min() >= REGION_LOAD)
+        except (ValueError, np.linalg.LinAlgError):  # (a camera pose a leg of CAD does not reach: no load told)
+            return False
+
+    d = spread(v["pose"])
+    ok = np.array([clear(p) for p in v["pose"]], bool)
+    cards, best = {}, None
+    for rho in REGION_RHO:
+        c = cards[str(rho)] = budget(v, ok & (d <= rho))
+        if c["n"] >= REGION_MIN_N and np.isfinite(c["tip_mm"][1]) and c["tip_mm"][1] <= ERR["e"]:
+            best = rho
+    return {"half": HALF.tolist(), "load_min": REGION_LOAD, "cards": cards, "rho": best}
 
 
 def deviations(d) -> dict:
@@ -135,17 +180,18 @@ def lash_seen(ik0, poses) -> tuple[list[int], int]:
     return n.tolist(), untold
 
 
-def verdict(card: dict, lash_deg) -> tuple[bool, list[str]]:
-    """(accepted, why not): the held-out crank tip's p95 within the error ball (space/error.py ERR e), each backlash within LASH_MAX
-    and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under it
-    (NaN: a leg that does not reach, is not accepted)."""
+def verdict(card: dict, lash_deg, reg: dict) -> tuple[bool, list[str]]:
+    """(accepted, why not): a region (`region`) where the held-out crank tip's p95 is within the error ball (space/error.py ERR e), each
+    backlash within LASH_MAX and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under
+    it (NaN: a leg that does not reach, is not accepted)."""
     from space.error import ERR
 
     def within(x, v) -> bool:
         return bool(np.isfinite(x) and x <= v)
 
-    why = ["no held-out stills"] if card.get("n", 0) == 0 else (
-        [] if within(card["tip_mm"][1], ERR["e"]) else [f"held-out crank tip p95 {card['tip_mm'][1]} mm > {ERR['e']} mm (space/error.py ERR e)"])
+    why = ["no held-out stills"] if card.get("n", 0) == 0 else [] if reg.get("rho") is not None else [
+        f"no region of {list(reg['cards'])} has its held-out crank tip p95 within {ERR['e']} mm (space/error.py ERR e) on "
+        f"{REGION_MIN_N} stills: " + "; ".join(f"{r}: n {c['n']}" + (f" p95 {c['tip_mm'][1]}" if c["n"] else "") for r, c in reg["cards"].items())]
     why += [f"leg {i} backlash {b:.2f} deg > {LASH_MAX}" for i, b in enumerate(np.abs(lash_deg)) if not within(b, LASH_MAX)]
     why += [f"leg {i} backlash seen in {n} train stills with its load reversed (< {LASH_SEEN_MIN}): not measured"
             for i, n in enumerate(card["lash_seen"]) if n < LASH_SEEN_MIN]
@@ -165,16 +211,17 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print) 
     lash = GS.lash(doc)
     mech = {"legs": GS.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6) if lash is None else lash}
     prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: mech}, FREE, CrankIK(rig))
-    before = budget(prob, prob.values, te)
+    before = budget(views(prob, prob.values, te))
     log(f"geomfit: {len(tr)} train, {len(te)} test stills; held-out before: {before}")
     f = ID.solve(prob, tr, max_nfev=max_nfev, ftol=1e-5, log=log)
-    card, legs = budget(prob, f.values, te), folded_legs(f.values)
+    v, legs = views(prob, f.values, te), folded_legs(f.values)
+    card, reg = budget(v), region(prob.ik0, v)
     dev, lash_deg = deviations(legs), np.degrees(f.values[ID.MECH]["lash"])
     card["lash_deg"], card["zero_deg"] = lash_deg.round(3).tolist(), dev["zero_deg"]
     card["lash_seen"], card["load_untold"] = lash_seen(prob.ik0, f.poses)
-    ok, why = verdict(card, lash_deg)
+    ok, why = verdict(card, lash_deg, reg)
     cad = cad_dev(prob.ik0, prob.ik(f.values), f.poses)
-    return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": card, "before": before, "dev": dev,
+    return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": card, "region": reg, "before": before, "dev": dev,
             "cad": cad, "legs": legs, "lash": f.values[ID.MECH]["lash"], "accepted": ok, "why": why}
 
 
@@ -191,7 +238,7 @@ def report(res: dict, heads: list[dict], dirs: list[Path]) -> dict:
 
     f = res["fit"]
     return {"recs": [d.name for d in dirs], "stills": {"train": res["train"], "test": res["test"]}, "held_out": res["held"],
-            "held_out_before": res["before"], "deviation": res["dev"], "cad": res["cad"], "px_rms": f.px_rms,
+            "region": res["region"], "held_out_before": res["before"], "deviation": res["dev"], "cad": res["cad"], "px_rms": f.px_rms,
             "train_crank_rms_deg": None if f.crank_deg is None else round(float(np.sqrt(np.nanmean(f.crank_deg ** 2))), 4),
             "nfev": f.nfev, "status": f.status, "accepted": res["accepted"], "why": res["why"],
             "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns")} for h in heads], "code": provenance.commit(),
@@ -223,8 +270,8 @@ def main() -> None:
     wrote = None
     if ended and rep["accepted"] and not a.no_write:  # (a fit not accepted never replaces the sections a consumer reads)
         wrote = GS.write(store, secs, f"geometric identification {','.join(d.name for d in a.dirs)}: "
-                                      f"held-out crank tip p95 {(rep['held_out'].get('tip_mm') or [None] * 2)[1]} mm, accepted {rep['accepted']}").get("rev")
-    print(json.dumps({"held_out": rep["held_out"], "before": rep["held_out_before"], "deviation": rep["deviation"], "cad": rep["cad"],
+                                      f"region rho {rep['region']['rho']}, held-out crank tip p95 {(rep['held_out'].get('tip_mm') or [None] * 2)[1]} mm").get("rev")
+    print(json.dumps({"held_out": rep["held_out"], "region": rep["region"], "before": rep["held_out_before"], "deviation": rep["deviation"], "cad": rep["cad"],
                       "px_rms": rep["px_rms"], "accepted": rep["accepted"], "why": rep["why"], "ended": ended, "rev": wrote}), flush=True)
     progress("done", 1.0)
 
