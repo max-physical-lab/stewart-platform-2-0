@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Callable
 
 from . import wire
 from .calmodel import TURN, Calib
-from .linkio import WRITE_STALL_S, Clock, EventLog, LinkClosed, LinkError, Transport
+from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
 from .rtt import Rtt
 
@@ -36,7 +36,6 @@ DRAIN = 64  # reads one `_pump` takes at most while the pipe still has bytes (a 
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
-LOCK_WAIT = 0.05  # s a write waits for another thread's (at most one WRITE_TIMEOUT)
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
@@ -44,7 +43,7 @@ SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), what
 
 
 class LinkCore:
-    lock_wait = LOCK_WAIT  # s a write waits for another thread's: machsel gives the emulator EMU_HANG (a power command is not refused there)
+    lock_wait = REAL_LOCK_WAIT  # s a write waits for another thread's: the real port's write budget; machsel gives the emulator EMU_LOCK_WAIT
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
         self.connect, self.calib = connect, calib
         self.clock = clock or Clock()
@@ -198,7 +197,7 @@ class LinkCore:
         if resync:
             data = b"\x00" + data
         if not self.wlock.acquire(timeout=self.lock_wait):
-            raise LinkClosed("write lock busy")
+            raise LinkBusy(f"write lock held past {self.lock_wait * 1e3:.0f} ms")
         rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
         # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
         # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
@@ -348,8 +347,8 @@ class LinkCore:
                 if now - self.cfg_sent > CONFIG_RESEND:  # it reset (booting/off, another CRC): it takes ours now
                     try:
                         self._send_config(wait=False)
-                    except LinkClosed:
-                        pass  # the supervisor sees it
+                    except (LinkClosed, LinkError):
+                        pass  # the supervisor sees it; a busy lock (LinkBusy) is retried at the next STATUS
             elif not self.cfg_note.startswith("powered:"):
                 self.cfg_note = f"powered: the G474 is {st.state} and holds config {m.cfg:#010x}, not sent again under power"
                 self.log.add("config_mismatch_powered", state=st.state, cfg=m.cfg, expect=self.expect)

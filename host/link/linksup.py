@@ -214,7 +214,7 @@ class Supervisor:
         if due:
             try:
                 link._write(wire.PowerCmd(link._next(), "stop"), resync=True)
-            except LinkClosed as e:
+            except (LinkClosed, LinkError) as e:
                 stop_err = e
         try:
             link.log.add("lost", why=why, was=was)

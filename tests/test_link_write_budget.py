@@ -5,6 +5,8 @@ Pure: a stub pipe whose write takes a set time (tests/linkkit.py)."""
 from __future__ import annotations
 
 import math
+import threading
+import time
 from typing import Any
 
 import numpy as np
@@ -14,7 +16,9 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
 from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, Clock, EventLog, LinkClosed
-from tests.linkkit import StubPipe
+from host.link.wiremsg import Status
+from host.machine.realmachine import RealMachine
+from tests.linkkit import IDENTITY_CRC, StubPipe
 
 
 def _core(pipe: StubPipe) -> LinkCore:
@@ -92,3 +96,59 @@ def test_the_real_port_raises_a_dead_link_when_pyserial_times_out_past_the_budge
     tp._serial, tp.port, tp.device, tp._wrote = serial, TimingOut(), "/dev/stub", time.monotonic()
     with pytest.raises(LinkClosed):
         tp.write(b"\x00")
+
+
+def _live(pipe: StubPipe) -> RealMachine:
+    """A real-port machine with a STATUS read just now and its config held: send() reaches the write."""
+    clock = Clock()
+    m = RealMachine(lambda: pipe, IDENTITY, clock, EventLog(clock=clock), link_timeout=0.5)
+    m.link.tp = pipe
+    m.link._mark_up()
+    now = clock.now()
+    st = Status(np.full(6, now), np.zeros(6), "off", ("off",) * 6, None, False, now, math.nan)
+    m.link.msg = wire.StatusMsg(1, st, 0xF00D, IDENTITY_CRC, 0, 0, wire.QOK_ALL)
+    m.link.rx = now
+    return m
+
+
+def _hold(lock: threading.Lock, held_s: float) -> threading.Thread:
+    """Another thread takes `lock` and keeps it `held_s` s (a write in progress); returns once it holds it."""
+    acquired = threading.Event()
+
+    def run() -> None:
+        with lock:
+            acquired.set()
+            time.sleep(held_s)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    assert acquired.wait(1.0)
+    return t
+
+
+def test_a_write_waiting_out_a_holder_inside_the_real_budget_is_sent_and_declares_no_loss():
+    """The real port's lock wait covers its write budget: a holder that keeps the pipe 60 ms (past the old 50 ms wait, inside the 80 ms budget)
+    delays the next TARGET, which is still sent, and the link is not declared lost."""
+    assert 0.050 < 0.060 < REAL_WRITE_TIMEOUT
+    pipe = StubPipe()
+    m = _live(pipe)
+    assert m.lock_wait >= REAL_WRITE_TIMEOUT
+    holder = _hold(m.link.wlock, 0.060)
+    m.send(np.zeros(6), m.clock.now())
+    holder.join()
+    assert len(pipe.written) == 1
+    assert m.lost is None and m.link.stats["losses"] == 0
+    assert "lost" not in [e["kind"] for e in m.log.ring]
+
+
+def test_a_lock_wait_that_times_out_drops_the_target_and_is_not_a_lost_link():
+    """A holder past the whole budget: the TARGET is not sent (counted as dropped) and nothing is declared lost. The holder's own failing
+    write is what declares a loss; contention alone is not."""
+    pipe = StubPipe()
+    m = _live(pipe)
+    holder = _hold(m.link.wlock, 0.300)
+    m.send(np.zeros(6), m.clock.now())
+    holder.join()
+    assert pipe.written == []
+    assert m.link.stats["dropped"] == 1
+    assert m.lost is None and m.link.stats["losses"] == 0

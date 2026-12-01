@@ -28,8 +28,8 @@ from host.link import wire
 from host.machine import realdiag
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
-from host.link.linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT, LinkCore
-from host.link.linkio import Clock, EventLog, LinkClosed, LinkError, Transport
+from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
+from host.link.linkio import Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from host.link.linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
 from host.link.wiremsg import Status
 
@@ -84,7 +84,7 @@ class RealMachine:
                 link._write(wire.PowerCmd(link._next(), "stop"), resync=True)
                 link.clock.sleep(0.01)  # (the write is on the bus before the port closes)
                 link.log.add("stop", why="close")
-            except LinkClosed as e:
+            except (LinkClosed, LinkBusy) as e:
                 link.log.add("stop_failed", why=str(e))
         self.supervisor.closing = True
         if self.thread is not None:
@@ -196,6 +196,8 @@ class RealMachine:
         try:
             link._write(wire.Target(now if t is None else t, q))
             link._target_sent(now)
+        except LinkBusy:  # not sent: the next tick sends the next target; a holder that overran its budget declares its own loss
+            link._count("dropped")
         except LinkClosed as e:
             self.supervisor._lose(f"write: {e}")
 
@@ -285,6 +287,9 @@ class RealMachine:
             link._unmark_waiting(seq)
             self.supervisor._lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
+        except LinkBusy as e:  # not sent (the calibration is restored below): refused, the link stays up
+            link._unmark_waiting(seq)
+            raise LinkError(f"origin not sent: {e}") from e
         except LinkError as e:
             if link.lost is None:
                 self.supervisor._lose(f"no reply to origin: {link._ack_note(seq)}")
@@ -312,6 +317,10 @@ class RealMachine:
             link._set_enable_pending(seq)  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
         try:
             link._write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
+        except LinkBusy as e:  # not sent, and the pipe is not known to have failed: refused, the link stays up
+            link._unmark_waiting(seq)
+            link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
+            raise LinkError(f"power {action}: not sent ({e})") from e
         except LinkClosed as e:
             link._unmark_waiting(seq)
             link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
@@ -366,7 +375,7 @@ class RealMachine:
             raise DiagRefused("busy", "the reader did not let the pipe go")
         raw = bytearray()
         try:
-            if not link.wlock.acquire(timeout=LOCK_WAIT):
+            if not link.wlock.acquire(timeout=link.lock_wait):
                 raise DiagRefused("busy", "the pipe's write lock is held")
             try:
                 link.tp.write(realdiag.LOG_WORD)

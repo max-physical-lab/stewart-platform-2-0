@@ -39,6 +39,8 @@ WORST_LOOP_GAP_S = 0.0748  # the worst loop gap of the Master's window (11:26–
 REAL_WRITE_TIMEOUT = math.floor((FW_SILENCE_S - WORST_LOOP_GAP_S) / 2 * 100) / 100  # 0.08 s: half the rest of the budget, down to 10 ms (the half is a
 # safety factor, not derived: no stall-derived margin is computed yet)
 WRITE_STALL_S = WRITE_TIMEOUT  # a write slower than this is counted (write_stall_n, write_stall_max_ms in the link's status and log), not a fault
+REAL_LOCK_WAIT = REAL_WRITE_TIMEOUT  # s a command waits for another thread's write to the real port (LinkCore.lock_wait). The holder's write may take
+# REAL_WRITE_TIMEOUT, so the wait is that same bound: one derivation, not two numbers kept equal by hand
 
 
 class LinkClosed(OSError):
@@ -47,6 +49,11 @@ class LinkClosed(OSError):
 
 class LinkError(RuntimeError):
     """The machine cannot be reached or did not answer (not a refusal: that is a ValueError, as the simulator's)."""
+
+
+class LinkBusy(LinkError):
+    """A write could not take the pipe within the lock wait: the frame was not sent. Contention, not a dead pipe, so it is never a loss by itself
+    (a holder that overran its write budget fails its own write, which declares the loss)."""
 
 
 PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
