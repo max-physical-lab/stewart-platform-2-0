@@ -144,3 +144,8 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
     np.savez(tmp_path / "collision.npz", v=np.zeros(1))
     with pytest.raises(RuntimeError, match="has no key"):
         signature.assets_signature(tmp_path)
+    whole = (tmp_path / "collision.npz").read_bytes()
+    for bad in (b"", whole[: len(whole) // 2], b"not a zip at all"):  # empty, cut short, garbage
+        (tmp_path / "collision.npz").write_bytes(bad)
+        with pytest.raises(RuntimeError, match="collision.npz is unreadable .*: run `npm run assets`"):
+            signature.assets_signature(tmp_path)
