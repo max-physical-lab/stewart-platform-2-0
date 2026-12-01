@@ -178,7 +178,8 @@ def main(argv: list[str] | None = None) -> None:
         try:
             write_lens(store, sec, rec.name, now, basis_rev)  # the lens is the first step: it creates the store if there is none
         except Conflict as e:
-            raise SystemExit(f"boardcal: the calibration changed during the lens fit (rev {basis_rev}): run lens again ({e})") from None
+            hint = f"the calibration changed during the lens fit (rev {basis_rev}): run lens again; " if e.kind == "rev" else ""
+            raise SystemExit(f"boardcal: {hint}{e}") from None
         print(f"lens: {intr.views} views, rms {intr.rms:.3f} px ({sec['quality']}) -> {store.path} rev {store.rev()}")
         return
     doc = store.read()

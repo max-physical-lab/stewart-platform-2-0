@@ -121,12 +121,13 @@ def cmd_diff(st: CalStore, a: int, b: int) -> int:
     return 0
 
 
-def _held() -> str | None:
-    """A hub that holds the port has the calibration in memory: a write here would leave it stale (its calrun.* verbs write instead)."""
+def _held(verb: str) -> str | None:
+    """A hub that holds the port has the calibration in memory: a write here would leave it stale. Only restore has a hub route (calrun.restore)."""
     n = owner.SERIAL.read()
     if n is None or int(n["pid"]) == os.getpid():
         return None
-    return f"calcli write refused: the serial port is {owner.SERIAL.describe(n)}: write through the hub (calrun.*) or stop it"
+    how = "write through the hub (calrun.restore) or stop it" if verb == "restore" else "stop the hub first"
+    return f"calcli {verb} refused: the serial port is {owner.SERIAL.describe(n)}: {how}"
 
 
 def cmd_restore(st: CalStore, rev: int, by: str, reason: str, expect_rev: int) -> int:
@@ -134,7 +135,7 @@ def cmd_restore(st: CalStore, rev: int, by: str, reason: str, expect_rev: int) -
         doc = st.restore(rev, "cal:restore", f"{reason} (by {by})", expect_rev=expect_rev)
     except (Conflict, CalibrationError, KeyError) as e:
         return _refuse(str(e))
-    print(f"restored rev {rev} as rev {doc['rev']}: the owner must restart (the rev it holds is stale)")
+    print(f"restored rev {rev} as rev {doc['rev']}")
     return 0
 
 
@@ -162,17 +163,20 @@ def cmd_trim_discard(st: CalStore, by: str) -> int:
 
 
 def cmd_adopt(st: CalStore, by: str) -> int:
-    doc = st.read()
+    doc, dig = st.read_with_digest()  # (the digest is of the bytes the operator reviews: adopt takes in exactly those, or refuses)
     if not doc:
         return _refuse(f"{st.path}: nothing to adopt")
     last = calhist.last_rev(st.history_dir)
-    if "rev" in doc and int(doc["rev"]) >= last and calhist.last_digest(st.history_dir) == calhist.digest(st.path.read_bytes()):
+    if "rev" in doc and int(doc["rev"]) >= last and calhist.last_digest(st.history_dir) == dig:
         print("the file is the store's own (no foreign write): nothing to adopt")
         return 0
     if last:
         print(f"what the file holds against history rev {last} (the write being taken in):")
         _print_diff(calhist.diff(calhist.snapshot(st.history_dir, last, last), doc))
-    out = st.adopt("adopt", f"adopt the file as it is (by {by})", lambda d: None)
+    try:
+        out = st.adopt("adopt", f"adopt the file as it is (by {by})", lambda d: None, expect_digest=dig)
+    except (Conflict, CalibrationError) as e:
+        return _refuse(str(e))
     print(f"adopted as rev {out['rev']}")
     return 0
 
@@ -224,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     x = ap.parse_args(argv)
     if getattr(x, "by", "x").strip() == "":
         return _refuse("--by needs a name")
-    if x.cmd in WRITES and (held := _held()):
+    if x.cmd in WRITES and (held := _held(x.cmd)):
         return _refuse(held)
     st = CalStore(x.path)
     try:

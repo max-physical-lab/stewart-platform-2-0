@@ -62,7 +62,9 @@ def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, caps
     ]
     for argv in refused:
         assert calcli.main(["--path", str(path), "--rig", str(rig), *argv]) == 2, argv
-    assert "write through the hub" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "write through the hub (calrun.restore) or stop it" in err  # restore has a hub route
+    assert err.count("stop the hub first") == 3  # restamp, trim-discard, adopt have none
     assert CalStore(path).read()["rev"] == 1  # nothing was written
     assert calcli.main(["--path", str(path), "status"]) == 0  # reads stay free
 
@@ -73,6 +75,31 @@ def test_a_dead_owner_note_does_not_block_a_write(tmp_path):
     owner.SERIAL.path().parent.mkdir(parents=True, exist_ok=True)
     owner.SERIAL.path().write_text(json.dumps({"pid": 2**22 + 7, "label": "gone", "device": "/dev/x", "since": 0, "git": None}))
     assert calcli.main(["--path", str(path), "trim-discard", "--by", "agent"]) == 0
+
+
+def test_adopt_takes_in_the_foreign_file_the_operator_reviewed(tmp_path):
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    path.write_text(json.dumps({**GOOD, "turns": [0, 1, -2, 0, 0, 4]}), encoding="utf-8")  # a program without the store rewrites it (no rev)
+    assert calcli.main(["--path", str(path), "adopt", "--by", "agent"]) == 0
+    doc = CalStore(path).read()
+    assert doc["rev"] == 2 and doc["turns"] == [0, 1, -2, 0, 0, 4]
+
+
+def test_adopt_refuses_a_file_that_changed_between_the_review_and_the_adopt(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    path.write_text(json.dumps({**GOOD, "turns": [0, 1, -2, 0, 0, 4]}), encoding="utf-8")  # the foreign content the operator reviews
+    shown = calcli._print_diff
+
+    def review_then_another_write(d: dict) -> None:
+        shown(d)  # the operator reads the diff of what the file holds
+        path.write_text(json.dumps({**GOOD, "turns": [0, 1, -2, 0, 0, 5]}), encoding="utf-8")  # an unseen write lands before the adopt
+    monkeypatch.setattr(calcli, "_print_diff", review_then_another_write)
+    assert calcli.main(["--path", str(path), "adopt", "--by", "agent"]) == 2
+    assert "changed since it was reviewed" in capsys.readouterr().err
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert "rev" not in doc and doc["turns"] == [0, 1, -2, 0, 0, 5]  # the unseen content was not taken in
 
 
 def test_lens_write_refuses_a_rev_that_moved_during_the_fit(tmp_path):

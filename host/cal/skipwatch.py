@@ -4,7 +4,7 @@ The motor's encoder sits before the belts (two GT2 stages 20T -> 80T, docs/mecha
 crank against the motor by a whole tooth: 1.125° of crank on stage 1 (a tooth of the 80T intermediate pulley, through 1:4),
 4.5° on stage 2 (the 80T crank pulley); a crank slipping on its shaft by any amount. The encoders cannot see it; the camera can.
 
-**The baseline** (once, from camd's recordings: host/cal/boardrun.py) fixes everything but the cranks: the camera's pose (6), the
+**The baseline** (once, from camd's recordings: `skipwatch baseline`) fixes everything but the cranks: the camera's pose (6), the
 board's placement (4) and each leg's effective rod length (6), with the cranks' zeros held at the legs' calibration. A length,
 not a zero, takes up the geometry's error: on felix's two recordings (2026-11-28, 38 stills) zeros alone left 0.78 px, lengths
 0.65 px (both together cannot be told apart near pose 0), and it is what a still is then judged against. After that a single

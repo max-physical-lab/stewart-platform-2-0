@@ -113,6 +113,11 @@ class CalStore:
     def read(self) -> dict[str, Any]:  # a JSON object: its keys are the consumers' (the store checks only that it is an object)
         return self._parse(self._bytes())
 
+    def read_with_digest(self) -> tuple[dict, str | None]:
+        """The file and the sha256 of its bytes (None: no file): what a reviewer saw, for `adopt(expect_digest=...)`."""
+        raw = self._bytes()
+        return self._parse(raw), (calhist.digest(raw) if raw is not None else None)
+
     def rev(self) -> int:
         return int(self.read().get("rev", 0))
 
@@ -141,16 +146,19 @@ class CalStore:
         (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error)."""
         return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create)
 
-    def adopt(self, actor: str, reason: str, fn: Callable[[dict], None]) -> dict:
+    def adopt(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_digest: str | None = None) -> dict:
         """Only `calcli adopt` uses this: the file was rewritten by a program that does not know the store (ForeignWrite otherwise), and is
-        taken in as the next rev. fn sees the foreign content and must not leave anything the operator did not sign (see calcli)."""
-        return self._update(actor, reason, fn, accept_foreign=True)
+        taken in as the next rev. fn sees the foreign content and must not leave anything the operator did not sign (see calcli).
+        `expect_digest` (from read_with_digest, the bytes reviewed): Conflict if the file changed since, so an unseen write is never taken in."""
+        return self._update(actor, reason, fn, accept_foreign=True, expect_digest=expect_digest)
 
     def _update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None, guard: Iterable[str] = (),
-                create: bool = False, accept_foreign: bool = False) -> dict:
+                create: bool = False, accept_foreign: bool = False, expect_digest: str | None = None) -> dict:
         prefix, allowed = _rule(actor)
         with self._lock(actor):
             raw = self._bytes()
+            if expect_digest is not None and (calhist.digest(raw) if raw is not None else None) != expect_digest:
+                raise Conflict(f"{self.path} changed since it was reviewed: look again with `calcli diff`, then `calcli adopt`", "rev")
             before = self._parse(raw)
             if not before and not create:
                 raise _error(f"no calibration at {self.path}")

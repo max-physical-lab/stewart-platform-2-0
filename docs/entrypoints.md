@@ -10,7 +10,7 @@
 | 同一頁但接實機 | `host.server --machine real:<dev>` | 同上 |
 | 回放錄製檔 | `/replay.html` | `/runs/*.json` |
 | 無頭 bring-up | `host.client` | `host.client` 與頁面共用租約 |
-| 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.cal.calcli status\|history\|diff\|restore\|restamp\|adopt\|trim-discard` | 只碰檔案、不碰序列埠；hub 持有序列埠時寫入拒絕（`restore` 需 `--expect-rev`） |
+| 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.cal.calcli status\|history\|diff\|restore\|restamp\|adopt\|trim-discard` | 只碰檔案、不碰序列埠；寫入規則見 `workflow.md`〈校準模組 CLI〉 |
 
 ## 埠
 
