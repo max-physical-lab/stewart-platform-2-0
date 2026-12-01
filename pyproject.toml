@@ -45,7 +45,7 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 addopts = "-p tests.goldens -m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
-timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate (00-README §13 X7); slow tier: tests/conftest.py
+timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate; slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
     "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips. Applied by the plugin to every test that requests the `golden` fixture (test_fwsend_pin.py)",

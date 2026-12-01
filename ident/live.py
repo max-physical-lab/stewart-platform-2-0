@@ -1,5 +1,5 @@
 """The calibration a link would open with (host/machsel.py): no step records from the link here. `can` was (`record_can`, its own
-open of the G474: a second opener, 13 §A3); it is recorded through the hub (`calrun.record {step: "can"}`, P3.5c) or by hand
+open of the G474: a second opener); it is recorded through the hub (`calrun.record {step: "can"}`) or by hand
 (`RECIPE_CAN`), and `--real` only analyses.
 
 The link needs a CONFIG (host/cal/calib.py). `real:` goes through the host's own gate (host/machsel.py `gate`): the file must validate and match

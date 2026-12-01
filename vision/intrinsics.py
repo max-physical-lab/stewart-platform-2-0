@@ -26,7 +26,7 @@ from .target import Target, detect, detector
 MIN_CORNERS = 12  # a view with fewer corners does not constrain its own pose: dropped
 
 
-LENS_GOOD = 0.3  # px: a lens calibration at or under this rms is "good" (06 §6.2: the docstring's word until P3.4 made it a constant)
+LENS_GOOD = 0.3  # px: a lens calibration at or under this rms is "good"
 
 
 @dataclass(frozen=True)

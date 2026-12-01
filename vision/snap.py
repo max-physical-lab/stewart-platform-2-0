@@ -1,6 +1,6 @@
 """The first look at a real camera: grab frames, run the detector, save what it saw (docs/hardware/camera.md "Bring-up").
 
-lab (11 §2.O): a second camera opener. It runs only while camd is stopped: usb: is refused while camd holds the camera (vision/camowner.py).
+lab: a second camera opener. It runs only while camd is stopped: usb: is refused while camd holds the camera (vision/camowner.py).
 
     uv run python -m vision.snap --camera usb:0 --out "$(uv run python -m core.paths state)/vision/snap.jpg" [--frames 30] [--polarity either]
     uv run python -m vision.snap --camera video:clip.avi --out snap.jpg

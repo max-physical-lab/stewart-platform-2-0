@@ -1,4 +1,4 @@
-"""camd's ball head over a Unix socket (06 §6.5): a subscriber gets one VisionSensor (the host's own detector, on its own tap) and
+"""camd's ball head over a Unix socket: a subscriber gets one VisionSensor (the host's own detector, on its own tap) and
 one JSON line per frame. Lines are newline-separated JSON; the socket is 0600 (run/camd.sock under the state dir).
 
     -> {"op":"subscribe","head":"ball","spec":{DetectorSpec fields},"f":…,"center":[cx,cy],"stamp_lag":s,"queue":16}
