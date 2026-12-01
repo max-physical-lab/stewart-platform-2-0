@@ -25,22 +25,24 @@ const at = (src, off) => {
   return `${before.length}:${before.at(-1).length + 1}`;
 };
 
-/** A computed dynamic import the author marked with /* @vite-ignore *\/ (a runtime URL on purpose: hwc's simplify.js loads its
- *  meshoptimizer from a CDN). The marker sits between the import's '(' and its expression. */
-const VITE_IGNORE = /\/\*\s*@vite-ignore\s*\*\//;
+/** The files that load a runtime URL on purpose through a computed dynamic import, by name (hwc's files as hwc/<path>), each with
+ *  its reason: the walk does not follow that import. Every other computed import fails (a named list, not an in-file marker any
+ *  file could add). */
+export const RUNTIME_URL = new Map([['hwc/shared/simplify.js', 'loads meshoptimizer from a CDN at run time']]);
+const nameOf = (/** @type {string} */ f) => (f.startsWith(HWC) ? `hwc/${relative(HWC, f)}` : rel(f));
 
 /** The module specifiers of a source: static imports, export-from, literal dynamic imports (bare names included). A dynamic import
- *  whose specifier is computed (import(x), import(`./a/${b}.js`)) throws, named with its file and position, unless it is marked
- *  @vite-ignore: the walk does not follow that one (its target is a runtime value; name it in review). */
-export function specs(src, name = 'source') {
+ *  whose specifier is computed (import(x), import(`./a/${b}.js`)) throws, named with its file and position, unless the file is
+ *  in RUNTIME_URL (runtime = true): then it is not followed. */
+export function specs(src, name = 'source', runtime = false) {
   const [imports] = parse(src);
   const out = [];
   for (const i of imports) {
     if (i.type === 'import-meta') continue;
     if (i.type === 'dynamic' && (i.specifier === undefined || i.glob)) {
-      if (VITE_IGNORE.test(src.slice(i.dynamicStart, i.start))) continue;
+      if (runtime) continue;
       const kw = src.lastIndexOf('import', i.dynamicStart);
-      throw new Error(`${name}:${at(src, kw)}: a dynamic import with a computed specifier; the reach check follows only import('<literal>') or a @vite-ignore runtime URL`);
+      throw new Error(`${name}:${at(src, kw)}: a dynamic import with a computed specifier; the reach check follows only import('<literal>'); a file that loads a runtime URL on purpose goes in RUNTIME_URL with its reason`);
     }
     out.push(i.specifier);
   }
@@ -99,7 +101,7 @@ export function reach(starts, read = (f) => (existsSync(f) ? readFileSync(f, 'ut
     const src = read(file);
     if (src == null) { problems.push(`${from ? rel(from) : 'a start'} loads ${rel(file)}: not a file`); continue; }
     if (file.endsWith('.html')) { todo.push(...entries(src, file).map((t) => [t, file])); continue; }
-    for (const spec of specs(src, rel(file))) {
+    for (const spec of specs(src, rel(file), RUNTIME_URL.has(nameOf(file)))) {
       const t = target(file, spec);
       if (t == null) continue;
       if (!t.startsWith(ROOT) && !t.startsWith(HWC)) { problems.push(`${rel(file)} imports "${spec}": outside the repo and hwc`); continue; }
@@ -170,7 +172,8 @@ test('self-test: a dynamic import with a computed specifier fails, named with it
   assert.throws(() => specs(src, 'web/x.js'), /^Error: web\/x\.js:2:17: a dynamic import with a computed specifier/);
   assert.throws(() => specs("import(name)", 'y.js'), /^Error: y\.js:1:1: a dynamic import/);
   assert.throws(() => specs("import('./a' + b)", 'z.js'), /^Error: z\.js:1:1: a dynamic import/);
-  assert.deepEqual(specs('const m = await import(/* @vite-ignore */ url);', 'v.js'), [], 'a marked runtime URL is not followed, and is not refused');
+  assert.throws(() => specs('const m = await import(/* @vite-ignore */ url);', 'v.js'), /v\.js:1:17: a dynamic import/, 'an in-file marker is no exemption');
+  assert.deepEqual(specs('const m = await import(url);', 'v.js', true), [], 'a RUNTIME_URL file: not followed, not refused');
   const files = { [join(WEB, 'index.html')]: '<script type="module" src="./m.js"></script>', [join(WEB, 'm.js')]: "await import(p);\n" };
   assert.throws(() => reach([join(WEB, 'index.html')], (f) => files[f] ?? null), /m\.js:1:7: a dynamic import with a computed specifier/);
 });
@@ -180,4 +183,13 @@ test('self-test: entries reads the module scripts in any attribute order and quo
   const html = '<script src="./a.js" type="module"></script>\n<script type="module" src="./b.js"></script>\n'
     + "<script src='./classic.js'></script>\n<script type='module' defer src='./c.js'></script>\n<script type=\"module\"\n  src=\"/d.js\"></script>";
   assert.deepEqual(entries(html, page), [join(WEB, 'a.js'), join(WEB, 'b.js'), join(WEB, 'c.js'), join(WEB, 'd.js')]);
+});
+
+test('RUNTIME_URL names only files that exist and still load a computed import', () => {
+  for (const [name, why] of RUNTIME_URL) {
+    const file = name.startsWith('hwc/') ? join(HWC, name.slice(4)) : join(ROOT, name);
+    const src = readFileSync(file, 'utf8');
+    assert.ok(why, `${name}: give the reason`);
+    assert.throws(() => specs(src, name), /computed specifier/, `${name} has no computed import any more: drop it from RUNTIME_URL`);
+  }
 });
