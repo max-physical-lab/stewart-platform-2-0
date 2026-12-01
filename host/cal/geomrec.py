@@ -32,7 +32,8 @@ from space.scene import home_pose  # (the motion space's home: rig-derived, not 
 BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose box sampled (the motion space certifies)
 BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
 MIN_CORNERS = 70  # of the board's corners in the image (20 px in from its edge) at the pose
-APPROACH_DEG = 0.5  # deg every crank is below the pose before it (> the backlash, 0.1-0.2 deg p-p)
+APPROACH_DEG = 2.0  # deg every crank is below the pose before it: > the backlash (0.1-0.2 deg p-p); 0.5 tripped the G474's F5 follow
+# check on REAL 12-01 (leg 4 'read still for 550 ms, target moved 0.5 deg': a move that small is all inside its window)
 HOME_EVERY = 8
 NO_STILL_MAX = 3  # stills in a row that the camera does not give: the record stops (the board out of view, camd down)
 SPEED, SETTLE, FRAMES = 0.5, 1.5, 24  # the moves' share of the fastest; s held before a still; frames a still is made of (~1.6 s)
