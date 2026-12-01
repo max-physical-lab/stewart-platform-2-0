@@ -153,7 +153,7 @@ def test_segment_stops_at_a_mesh_boundary_with_no_violation_before_it(tw):
     res = sp.segment(P, Y_FAR)
     assert res["stop"] and "rod_yoke" in res["stop"]["a"] + res["stop"]["b"], res["stop"]
     assert -76 < res["pose"][1] < -70, res["pose"]  # pinned measured regression value: the clamp stop, −72.9 on this crank
-    assert sp.check(P, res["pose"] + [0, -1, 0, 0, 0, 0])["stop"] is not None, "a millimetre further is still feasible"  # the stop is the boundary
+    assert sp.check(P, res["pose"] + [0, -1, 0, 0, 0, 0])["stop"] is not None, "a millimetre further is refused"  # the stop is the boundary
     assert np.array_equal(P.last(), res["pose"])  # P is left at the last feasible pose
     certify(sp, ZERO, res, 180)
 
