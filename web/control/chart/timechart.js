@@ -16,6 +16,7 @@
 // measurements, not frames), dots: true (each sample marked)}. The right
 // gutter fits the end labels (at least LBL px).
 import { first, history, scaler, spread, stride } from './timeaxis.js';
+import { tokenReader } from '../common.js';
 
 const LBL = 46; // px: the right gutter's least width, the values now
 const GUT = 30; // px: the left gutter, the tick labels (right-aligned)
@@ -28,8 +29,7 @@ export function makeFeed(span = 6, keep = undefined) {
   let pending = 0;
   function frame() {
     pending = 0;
-    const css = getComputedStyle(document.documentElement), tok = new Map();
-    const token = (n) => { if (!tok.has(n)) tok.set(n, css.getPropertyValue(n).trim()); return tok.get(n); };
+    const token = tokenReader();
     for (const c of charts) c.draw(token);
   }
   const redraw = () => { pending ||= requestAnimationFrame(frame); };

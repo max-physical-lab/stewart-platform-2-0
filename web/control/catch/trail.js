@@ -1,6 +1,8 @@
 // The ball's path over the last second (Balance mode): a line through its
 // centers, in the scene's frame (mm), in the actual color --sky. Not in the
 // camera window's shot. No input handling.
+import { token } from '../common.js';
+
 const SPAN = 1.0; // s of path kept
 const MAX = 512; // points (frames come at ~60 Hz: room to spare)
 
@@ -18,7 +20,7 @@ export function makeTrail(v) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setDrawRange(0, 0);
   const mat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.8 });
-  const paint = () => mat.color.set(getComputedStyle(document.documentElement).getPropertyValue('--sky').trim() || '#7cc3ee');
+  const paint = () => mat.color.set(token('--sky') || '#7cc3ee');
   paint();
   v.stage.watchTheme(() => { paint(); v.render(); });
   const line = new THREE.Line(geo, mat);
