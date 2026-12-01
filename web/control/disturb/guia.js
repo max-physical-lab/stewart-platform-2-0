@@ -6,7 +6,7 @@
 // it says Resume to disturb (the tools stay on).
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 import { DIRS, KINDS, axisWord } from './gmodel.js';
-import { seg, tag } from '../ui.js';
+import { button, el, lockNode, put, seg, svgFrom, tag, toggle } from '../ui.js';
 
 const NAME = { hit: 'Click', push: 'Drag', twist: 'Rim', wind: 'Ball', shake: 'Table', weight: 'Weight', loop: 'Loop' }; // the short labels
 const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap', push: 'Drag on the plate: a push along the drag',
@@ -14,61 +14,61 @@ const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap'
   shake: 'Press on the table: a jolt or a slide', weight: 'Drag onto the plate to set a weight down (± its mass)',
   loop: 'A wiggle of the hand: looped at its own frequency (Sine)' };
 const fmt = (s) => (s.f1 ? `${s.f.toFixed(1)}→${s.f1.toFixed(1)}Hz` : s.f ? `${s.f.toFixed(1)}Hz` : s.phase === 'charge' ? `${s.J} ${s.unit}` : s.level === undefined ? '' : `${+s.level.toPrecision(2)}`);
-// the DOM's properties where they are one; any other key (aria-label, role…) is an attribute: Object.assign would only
-// add a JS expando for a hyphenated key, and no reader (or selector) would see it
-const PROPS = new Set(['type', 'title', 'hidden', 'textContent']);
-const make = (tag, cls, attrs = {}, html = '') => {
-  const node = Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
-  for (const [k, v] of Object.entries(attrs)) { if (PROPS.has(k)) node[k] = v; else node.setAttribute(k, String(v)); }
-  return node;
-};
+
+// a face: the pictogram and its caption (a node: the kit's button label takes one)
+const face = (svgMarkup, name, ...more) => el('span', { class: 'g-face' }, svgMarkup, el('span', { class: 'g-name' }, name), ...more);
 
 // ctx: {win, router (pointer.js), busy() (a press is live), hover(surface | null), copy(), copyable (is there a load yet),
 // weight(el) -> {dispose}, state() -> the view's {kind, lift, dir, twist}, set(patch) (the view's)}
 export function mountDock(ctx) {
-  const root = make('div', 'gui gui-a-dock');
-  const note = make('div', 'g-note', { hidden: true });
+  const root = el('div', { class: 'gui gui-a-dock' });
+  const note = el('div', { class: 'g-note', hidden: true });
   // the kinds: one seg. A press asks the model (ctx.set); the seg shows what the model holds, so a refused press is re-set to it
   const kinds = seg({ options: KINDS.map(([k, label]) => ({ id: k, label, title: `${label}: ${KIND_TIP[k]}`, attrs: { 'aria-label': `Kind ${label}` }, refire: true })),
     value: ctx.state().kind ?? null, onChange: (k) => { ctx.set({ kind: k }); kinds.set(ctx.state().kind ?? null); }, size: 'sm', label: 'Kind' });
-  const mods = make('div', 'g-mods');
-  const lift = make('button', 'g-mod', { type: 'button', textContent: 'Lift', title: 'the drag’s vertical is height (z), on the plate and the ball', 'aria-label': 'Lift: drag up is height' });
-  lift.addEventListener('click', () => ctx.set({ lift: !ctx.state().lift }));
-  const dirBtn = make('button', 'g-mod', { type: 'button', title: 'the direction of a click on the ball or the table, with no drag (the arrow shows it)', 'aria-label': 'Click direction' });
-  dirBtn.addEventListener('click', () => ctx.set({ dir: (ctx.state().dir + 1) % DIRS.length }));
-  const twistBtn = make('button', 'g-mod', { type: 'button', title: 'the sign of a click on the rim', 'aria-label': 'Twist sign' });
-  twistBtn.addEventListener('click', () => ctx.set({ twist: -ctx.state().twist }));
-  mods.append(lift, dirBtn, twistBtn);
+  // Lift is pressed or not (the model's); the two others name their value on the button (sync paints it)
+  const lift = toggle({ label: 'Lift', variant: 'quiet', title: 'the drag’s vertical is height (z), on the plate and the ball',
+    attrs: { 'aria-label': 'Lift: drag up is height' }, onChange: () => { ctx.set({ lift: !ctx.state().lift }); lift.set(!!ctx.state().lift); } });
+  const dirBtn = button('Dir', () => ctx.set({ dir: (ctx.state().dir + 1) % DIRS.length }), { variant: 'quiet',
+    title: 'the direction of a click on the ball or the table, with no drag (the arrow shows it)', attrs: { 'aria-label': 'Click direction' } });
+  const twistBtn = button('↻ twist', () => ctx.set({ twist: -ctx.state().twist }), { variant: 'quiet',
+    title: 'the sign of a click on the rim', attrs: { 'aria-label': 'Twist sign' } });
+  const mods = el('div', { class: 'g-mods' }, lift.root, dirBtn, twistBtn);
   root.append(note, kinds.root, mods);
 
-  const cells = {};
-  const grid = tag(make('div', 'g-grid'), 'sim.stream', 'disturb.stream'); // a press-and-drag streams the load (gesture.js)
+  // the gestures: one seg of tiles (the page's class tiles, the .g-ic look). Its press is not a choice: onChange puts back what
+  // the model shows (lastOn), so a tile is lit only by the live gesture (sync). Its badge is the live number.
+  const badges = {};
+  let lastOn = null;
+  const grid = seg({ label: 'Gestures', attrs: { class: 'tiles' }, value: null, onChange: () => grid.set(lastOn),
+    options: GESTURES.map((g) => ({ id: g, title: TIP[g], attrs: { class: 'g-ic', 'aria-label': `${NAME[g]}: ${TIP[g]}` },
+      label: face(svgFrom(icon(g, 26)), NAME[g], badges[g] = el('span', { class: 'g-badge' })) })) });
+  tag(grid.root, 'sim.stream', 'disturb.stream'); // a press-and-drag streams the load (gesture.js)
   for (const g of GESTURES) {
-    const c = make('button', 'g-ic', { type: 'button', title: TIP[g], 'aria-label': `${NAME[g]}: ${TIP[g]}` }, `${icon(g, 26)}<span class="g-name">${NAME[g]}</span><span class="g-badge"></span>`);
+    const c = grid.button(g);
     c.addEventListener('pointerenter', () => { if (!ctx.busy()) ctx.hover(SURFACE[g]); }); // not while a press has the surface lit
     c.addEventListener('pointerleave', () => { if (!ctx.busy()) ctx.hover(null); });
-    grid.append(c);
-    cells[g] = c;
   }
-  root.append(grid);
+  root.append(grid.root);
 
-  const tools = make('div', 'g-tools');
+  const tools = el('div', { class: 'g-tools' });
   const tool = (name, label, title, fn) => {
-    const b = make('button', 'g-ic g-tool', { type: 'button', title, 'aria-label': label }, `${icon(name, 20)}<span class="g-name">${label}</span>`);
-    b.addEventListener('click', () => fn(b));
+    const b = button(face(svgFrom(icon(name, 20)), label), () => fn(b), { variant: 'quiet', title, attrs: { class: 'g-tool', 'aria-label': label } });
     tools.append(b);
     return b;
   };
   const copy = tool('copy', 'Copy', 'copy the last load as a command', ctx.copy);
   copy.classList.toggle('na', !ctx.copyable);
-  tool('more', 'More', 'the card: fields, where, responses and charts', (b) => {
-    const open = ctx.win.root.classList.toggle('open');
-    b.classList.toggle('toggled', open);
-    ctx.win.root.style.width = dockPx(ctx.win.root); // the card's width when open, the content's when closed
-  });
+  const more = toggle({ label: face(svgFrom(icon('more', 20)), 'More'), variant: 'quiet', title: 'the card: fields, where, responses and charts',
+    attrs: { class: 'g-tool', 'aria-label': 'More' }, onChange: () => {
+      const open = ctx.win.root.classList.toggle('open');
+      more.set(open);
+      ctx.win.root.style.width = dockPx(ctx.win.root); // the card's width when open, the content's when closed
+    } });
+  tools.append(more.root);
   root.append(tools);
 
-  const weight = ctx.weight(cells.weight);
+  const weight = ctx.weight(grid.button('weight'));
   ctx.win.root.classList.add('gui-a');
   ctx.win.root.style.width = dockPx(ctx.win.root);
   ctx.win.root.querySelector('.body').prepend(root);
@@ -81,7 +81,10 @@ export function mountDock(ctx) {
     root.classList.toggle('inert', move);
     root.classList.toggle('paused', paused && !move);
     kinds.lock(why); // the kinds wait with the reason as their title (seg's lock)
-    for (const b of [...mods.children, ...grid.children]) b.disabled = off;
+    lift.lock(why);
+    lockNode(dirBtn, why);
+    lockNode(twistBtn, why);
+    grid.lock(why);
     note.hidden = !off;
     note.textContent = why ?? '';
   }
@@ -93,15 +96,15 @@ export function mountDock(ctx) {
     // the view's state (kind, Lift, direction, twist) and the live gesture state (gesture.js `ui`)
     sync(s, st) {
       kinds.set(st.kind ?? null);
-      lift.classList.toggle('on', !!st.lift);
-      lift.setAttribute('aria-pressed', String(!!st.lift));
-      dirBtn.textContent = `Dir ${axisWord(DIRS[st.dir])}`;
-      twistBtn.textContent = st.twist > 0 ? '↻ twist' : '↺ twist';
+      lift.set(!!st.lift);
+      put(dirBtn, `Dir ${axisWord(DIRS[st.dir])}`);
+      put(twistBtn, st.twist > 0 ? '↻ twist' : '↺ twist');
       const on = activeOf(s);
+      lastOn = on;
+      grid.set(on);
       for (const g of GESTURES) {
-        cells[g].classList.toggle('on', g === on);
-        cells[g].classList.toggle('cue', g === 'loop' && s?.phase === 'drag' && !!s.f);
-        cells[g].querySelector('.g-badge').textContent = g === on && s ? fmt(s) : '';
+        grid.button(g).classList.toggle('cue', g === 'loop' && s?.phase === 'drag' && !!s.f);
+        put(badges[g], g === on && s ? fmt(s) : '');
       }
     },
     weight, // {cancel, dispose}: gweight.js (its element is the weight cell)

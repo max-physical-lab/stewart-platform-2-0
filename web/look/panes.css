@@ -60,14 +60,11 @@
 .pad .way { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .pad .ball { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; cursor: grab; }
 .pad .handle { fill: var(--card); stroke: var(--accent); stroke-width: 1.1; cursor: grab; }
-.prow { display: grid; grid-template-columns: 7ch 1fr 8ch; align-items: center; gap: var(--space-2); margin: 3px 0;
-  font: var(--text-label) var(--font-mono); color: var(--ink-muted); }
-.prow input { min-width: 0; margin: 0; }
-.prow output { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .launch { display: grid; grid-template-columns: 1fr; gap: 0; }
 .launch .field { margin: 3px 0; }
-.launch .prow > span:empty { display: none; }
-.launch .prow:has(> span:empty) { grid-template-columns: 1fr 8ch; }
+/* the launch rows (pitcher's kit sliders, .row): an unlabelled row (its mode is the select's) has no caption cell */
+.launch .row > label:empty { display: none; }
+.launch .row:has(> label:empty) { grid-template-columns: minmax(0, 1fr) 8ch; }
 .badge { font: var(--text-label) var(--font-mono); }
 .badge.good { color: var(--ok-ink); } .badge.warn { color: var(--warn-ink); }
 .readout { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: var(--space-2);
@@ -127,10 +124,10 @@
 canvas[data-cur=move] { cursor: move; }
 canvas[data-cur=hands] { cursor: grab; }
 .gest-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.gest-pin { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; padding: var(--space-1) var(--space-4);
+.gest-pins > .gest-pin { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; padding: var(--space-1) var(--space-4);
   border-radius: var(--radius-pill); border: 1px solid var(--red); background: var(--panel); color: var(--panel-ink);
   font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); white-space: nowrap; }
-.gest-pin:hover, .gest-pin:focus-visible { background: var(--red); color: var(--panel); }
+.gest-pins > .gest-pin:hover, .gest-pins > .gest-pin:focus-visible { background: var(--red); color: var(--panel); }
 .gest-said { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; margin: var(--space-2) 0;
   font: var(--text-data) var(--font-mono); }
 .gest-said .btn { padding: var(--space-1) var(--space-3); }

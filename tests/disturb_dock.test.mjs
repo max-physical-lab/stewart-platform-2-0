@@ -31,10 +31,9 @@ const buttons = (body) => body.querySelectorAll('button');
 const kindOf = (b) => (b.className.includes('g-tool') ? 'tool' : b.className.includes('g-ic') ? 'gesture' : 'kind-or-mod');
 const labelled = (body, label) => buttons(body).find((b) => b.attrs['aria-label']?.startsWith(label));
 
-// How each control is locked, as its builder makes it: the Kind seg is the kit's (lock.js: a button is aria-disabled while locked);
-// the dock's hand-made gestures and modifiers take native disabled (guia.js gate). Which one is read from the node's place, not its class.
-const mechanism = (body) => { const kit = new Set(body.children[0].children[1].querySelectorAll('button'));
-  return (b) => (kit.has(b) ? b.getAttribute('aria-disabled') === 'true' : b.disabled === true); };
+// How a control is locked: the kit's buttons, seg options and toggles are aria-disabled while locked (lock.js), an input natively
+// disabled. The dock's buttons are all kit buttons now, so either mark counts as locked.
+const mechanism = () => (b) => b.getAttribute('aria-disabled') === 'true' || b.disabled === true;
 
 test('the dock\'s labels are attributes, not JS expandos (aria-label is what readers and selectors see)', () => {
   const { body } = dock();
@@ -51,7 +50,7 @@ test('the dock\'s labels are attributes, not JS expandos (aria-label is what rea
 
 test('Move: the kind row, the modifiers and the gestures are off, Copy and More stay on, and the dock says why', () => {
   const { body, tool } = dock();
-  const off = mechanism(body);
+  const off = mechanism();
   tool('move');
   for (const b of buttons(body)) {
     if (kindOf(b) === 'tool') assert.ok(!off(b), `${b.attrs['aria-label']} stays on in Move`);
@@ -64,7 +63,7 @@ test('Move: the kind row, the modifiers and the gestures are off, Copy and More 
 
 test('paused: the hands are off and the note says Resume; Copy stays on; back to Disturb, all on again', () => {
   const { d, body, tool } = dock();
-  const off = mechanism(body);
+  const off = mechanism();
   tool('disturb');
   d.paused(true);
   const gestures = buttons(body).filter((b) => kindOf(b) === 'gesture');
@@ -86,7 +85,7 @@ test('the CSS keeps the tools clickable in Move: no pointer-events:none rule cov
     assert.ok(!sels.includes('.gui-a-dock.inert'), 'the whole dock must not be blocked');
     assert.ok(!sels.some((s) => s.includes('.g-tools')), 'the tools row must stay clickable');
   }
-  assert.ok(blocked.some((r) => r.sel.includes('.g-grid')), 'the gestures are blocked (the kinds are the kit seg: locked, not blocked)');
+  assert.ok(blocked.some((r) => r.sel.includes('.tiles')), 'the gestures are blocked (the kinds are the kit seg: locked, not blocked)');
 });
 
 test('Copy answers on the line under the view: nothing yet, no clipboard, copied, refused', async () => {
@@ -140,4 +139,17 @@ test('the result line reads in plain words: at rest after, not at rest, peak kep
   assert.equal(plainWords('✓ 1.2 s · peak 0.03 mm · settled 0.0 s'), '✓ 1.2 s, peak 0.03 mm, at rest after 0.0 s');
   assert.equal(plainWords('✗ hit · peak 1.5 mm · not settled'), '✗ hit, peak 1.5 mm, not at rest');
   assert.equal(plainWords('Copied the last load as a command'), 'Copied the last load as a command');
+});
+
+test('Move: a locked gesture tile and modifier shows the dock\'s reason as its title (lock.js), and unlocks to its own', () => {
+  const { body, tool } = dock();
+  const gesture = buttons(body).find((b) => kindOf(b) === 'gesture');
+  const own = gesture.getAttribute('title');
+  tool('move');
+  assert.equal(gesture.getAttribute('title'), 'Pick ✋ Disturb to use the hands');
+  const mod = labelled(body, 'Click direction');
+  assert.equal(mod.getAttribute('title'), 'Pick ✋ Disturb to use the hands');
+  tool('disturb');
+  assert.equal(gesture.getAttribute('title'), own);
+  assert.equal(mod.getAttribute('title'), 'the direction of a click on the ball or the table, with no drag (the arrow shows it)');
 });

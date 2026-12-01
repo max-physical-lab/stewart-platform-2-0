@@ -2,11 +2,12 @@
 // and gets a small ✕ chip at the spot it acts, named in the shared words: pressing it ends that load (`undisturb` with
 // its id). Chips are DOM over the canvas, moved when a frame or the camera does; nothing runs while there are none.
 
+import { button, el } from '../ui.js';
+
 // v: viewer; loads: draw.js (anchor, onTop); send(msg): to the host; controls: the orbit's (the chips follow the camera)
 export function makePins(v, loads, send, controls) {
   const { THREE } = v, canvas = v.renderer.domElement, chips = new Map(); // id@t0 -> {el, e, at}
-  const layer = document.createElement('div');
-  layer.className = 'gest-pins';
+  const layer = el('div', { class: 'gest-pins' });
   canvas.parentElement.append(layer);
   const here = new THREE.Vector3();
   const onResize = () => place();
@@ -41,12 +42,10 @@ export function makePins(v, loads, send, controls) {
         const k = `${e.id}@${e.t0}`;
         let c = chips.get(k);
         if (!c) {
-          const el = document.createElement('button');
-          el.className = 'gest-pin';
-          el.setAttribute('aria-label', `End ${e.say ?? e.label}`);
-          el.addEventListener('click', () => send({ type: 'sim', action: 'undisturb', id: e.id }));
-          layer.append(el);
-          chips.set(k, c = { el, e, at: null });
+          const chip = button('✕', () => send({ type: 'sim', action: 'undisturb', id: e.id }), { shape: 'pill',
+            attrs: { class: 'gest-pin', 'aria-label': `End ${e.say ?? e.label}` } });
+          layer.append(chip);
+          chips.set(k, c = { el: chip, e, at: null });
         }
         c.at = e.kind === 'weight' ? loads.onTop(e.at) : loads.anchor(e, ball);
         const text = `✕ ${(e.say ?? e.label).split(' @')[0]}`;

@@ -3,6 +3,8 @@
 // and the policy says which tool, pause and key take a press. The caps are the host's (hello.sim.disturb.gesture),
 // scaled by the card's percentage (view.js); the page only turns a hand into numbers and a mode into a message.
 
+import { round, sig } from 'hwc/ui/format.js';
+
 export const CHARGE_S = 1.2; // s held for the full hit
 export const MIN_PX = 4; // px a drag must travel to have a direction
 export const SEND_MS = 33; // the stream is sent at most this often
@@ -26,9 +28,9 @@ export const charge = (ms) => Math.min(1, Math.max(0, ms / 1000 / CHARGE_S));
 // the charge ring's sweep (rad) and whether it is at the cap
 export const ring = (ms) => ({ sweep: 2 * Math.PI * charge(ms), full: charge(ms) >= 1 });
 // a click's impulse: linear in the charge to the cap, never less than a hundredth of it (a light tap is still felt)
-export const impulseOf = (ms, cap) => +(cap * Math.max(0.01, charge(ms))).toPrecision(3);
+export const impulseOf = (ms, cap) => Number(sig(cap * Math.max(0.01, charge(ms)), 3));
 
-export const streamMsg = (vec) => ({ type: 'sim', action: 'stream', vec: vec.map((x) => +x.toFixed(4)) });
+export const streamMsg = (vec) => ({ type: 'sim', action: 'stream', vec: vec.map((x) => round(x, 4)) });
 export const endMsg = () => ({ type: 'sim', action: 'stream', end: true });
 // a command as the user pastes it: the event's cmd under the sim disturb envelope
 export const copyText = (cmd) => JSON.stringify({ type: 'sim', action: 'disturb', ...cmd });

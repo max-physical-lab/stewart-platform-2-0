@@ -39,6 +39,7 @@ class Node {
   }
   set selectedIndex(i) { this._sel = i >= 0 ? this.children[i] ?? null : null; }
   getAttribute(k) { return k === 'class' ? (this.className || null) : (this.attrs[k] ?? null); }
+  hasAttribute(k) { return Object.hasOwn(this.attrs, k); }
   removeAttribute(k) { delete this.attrs[k]; if (k === 'class') this.className = ''; if (k === 'id') this.id = ''; if (k === 'hidden') this.hidden = false; }
   // focus: the one focused node (document.activeElement), as a browser keeps it. A browser focuses no node that is hidden (it or an
   // ancestor has the hidden attribute) nor a natively disabled one; an aria-disabled button stays focusable (lock.js)
@@ -130,7 +131,8 @@ class DOMParser {
     const root = new Node(m[1]);
     for (const [, k, v] of m[2].matchAll(/([\w:-]+)="([^"]*)"/g)) root.setAttribute(k, v);
     root.namespaceURI = root.attrs.xmlns ?? null;
-    return { documentElement: root };
+    Object.assign(root, { localName: m[1], getElementsByTagName: () => [], attributes: Object.entries(root.attrs).map(([name, value]) => ({ name, value })) });
+    return { documentElement: root, getElementsByTagName: () => [] }; // no parse error in this stub, and no child elements
   }
 }
 

@@ -13,10 +13,11 @@
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
-import { show } from 'hwc/ui/format.js';
+import { num, round, show } from 'hwc/ui/format.js';
 import { svg } from 'hwc/ui/dom.js';
+import { slider as kitSlider } from 'hwc/ui/controls.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
-import { button, el, note, put, select, tag } from '../ui.js';
+import { button, el, lockNode, note, put, retitle, select, tag } from '../ui.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
@@ -34,22 +35,27 @@ export function clampDisc(xy, R, moved) {
 const fmt = (mm) => (mm >= 1000 ? `${(mm / 1000).toFixed(mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
 const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 
-// A slider over a physical value, log or linear: {root, range(r), set(x), get()}; onInput(x) as it moves. Its range is the
-// host's (hello.sim.launch: {lo, hi, log, zero, fix, unit}, from range(r) in configure); none (null) hides it.
+// A slider over a physical value, log or linear: {root, range(r), set(x), get(), lock(why)}; onInput(x) as it moves. Its range is
+// the host's (hello.sim.launch: {lo, hi, log, zero, fix, unit}, from range(r) in configure); none (null) hides it. The kit's
+// slider reads the range's scale and text at each span() and set(): the scale is the range's (log or linear), the text is
+// the value in the range's unit with its decimals, and the value is rounded to those decimals here (the kit's precision is
+// fixed at construction, and a range's decimals come with the host's launch table).
 function row(label, onInput) {
-  const slide = el('input', { type: 'range', min: 0, max: 1000, step: 1 });
-  const out = el('output', {}, '');
   let r = null, cur = 0;
-  const pos = (x) => (r.log ? toLog(x, r.lo, r.hi, r.zero) : (x - r.lo) / (r.hi - r.lo)) * 1000;
-  const val = (p) => (r.log ? fromLog(p / 1000, r.lo, r.hi, r.zero) : r.lo + (r.hi - r.lo) * (p / 1000));
-  const show = () => put(out, r.unit === 'mm' ? fmt(cur) : `${cur.toFixed(r.fix)} ${r.unit}`);
-  slide.addEventListener('input', () => { if (!r) return; cur = +val(+slide.value).toFixed(r.fix); show(); onInput(cur); });
-  const root = el('label', { class: 'prow' }, el('span', {}, label), slide, out);
+  const scale = () => (r == null
+    ? { to: (x) => x / 1000, from: (p) => p * 1000 }
+    : r.log
+      ? { to: (x) => toLog(x, r.lo, r.hi, r.zero), from: (p) => fromLog(p, r.lo, r.hi, r.zero) }
+      : { to: (x) => (x - r.lo) / (r.hi - r.lo), from: (p) => r.lo + (r.hi - r.lo) * p });
+  const text = (x) => (r == null ? num(x) : r.unit === 'mm' ? fmt(x) : `${num(x, r.fix ?? 0)} ${r.unit}`);
+  const k = kitSlider({ label, min: 0, max: 1000, value: 0, scale, readout: 'output', format: text, overflow: true,
+    onInput: (x) => { if (!r) return; cur = round(x, r.fix ?? 0); onInput(cur); } });
   const api = {
-    root,
-    range(x) { r = x ?? null; root.hidden = !r; if (r) { slide.value = String(pos(cur)); show(); } return api; },
-    set(x) { cur = x; if (r) { slide.value = String(pos(x)); show(); } },
+    root: k.root,
+    range(x) { r = x ?? null; k.root.hidden = !r; if (r) { k.span(r.lo, r.hi); k.set(cur); } return api; },
+    set(x) { cur = x; k.set(x); },
     get: () => cur,
+    lock: k.lock,
   };
   return api;
 }
@@ -60,8 +66,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   let shownKind = null; // the ball kind the select and the mini view show (a frame's kind is written only when it differs from this)
   const kind = select('', [], null, (k) => { status.set(''); shownKind = k; sim('kind', { kind: k }); ask(); });
-  const remove = tag(el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×'), 'sim.remove', 'pitcher.remove');
-  const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
+  const remove = tag(button('×', () => { status.set(''); sim('remove'); }, { title: 'take the ball away', attrs: { class: 'x' } }), 'sim.remove', 'pitcher.remove');
+  const act = (label, action, title) => button(label, () => { status.set(''); sim(action); }, { title });
   const flickBtn = tag(act('Flick', 'flick', ''), 'sim.flick', 'pitcher.flick'); // titles from the host's hand (configure)
   const pushBtn = tag(act('Push', 'push', ''), 'sim.push', 'pitcher.push');
   const placeBtn = tag(act('Place', 'place', 'set a ball down at the center'), 'sim.place', 'pitcher.place');
@@ -86,7 +92,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     preset.set('');
   });
   const pool = select('', [], null, (..._a) => {}); // its options: the host's envelopes (configure)
-  const die = tag(Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' }), 'sim.drop', 'pitcher.drop');
+  const die = tag(button('🎲', () => roll(), { title: 'a random throw within the envelope' }), 'sim.drop', 'pitcher.drop');
   const height = row('height', (x) => set({ ...shot, height: x })); // ranges from hello (configure)
   const distance = row('distance', (x) =>
     set({ ...shot, distance: x, by: x && shot.by === 'rest' ? 'apex' : shot.by, value: x && shot.by === 'rest' ? shot.height + 1000 : shot.value }));
@@ -103,14 +109,14 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const badge = el('span', { class: 'badge' }, '');
   const readout = el('div', { class: 'readout four' }, el('span', {}, 'release ', outs.speed), el('span', {}, 'flight ', outs.time),
     el('span', {}, 'impact ', outs.impact), el('span', {}, outs.where));
-  const SEL = 'button:not(.grow):not(.close), select, input';
   let gate = null; // why the commands wait (paused, no link), null: they do not
-  // without a world (a real machine) nothing here is on; a command (throw, flick, push, place, the die, take away, the
-  // kind) also waits while gate says so, and says why in its title and on the status line; the aim and presets stay
-  const cmds = [];
+  // without a world (a real machine) nothing here is on; a command (throw, flick, push, place, the die, take away, the kind)
+  // also waits while gate says so, and says why in its title and on the status line; the aim and presets stay under gate
+  const noWorld = () => (world ? null : true); // true: locked for the lack of a world, the control's own title kept
   function paint() {
-    for (const b of w.root.querySelectorAll(SEL)) b.disabled = !world;
-    for (const b of cmds) { b.disabled ||= !!gate; b.title = gate ?? b.dataset.base; }
+    for (const c of [preset, pool, by, arc, height, distance, spin, ...Object.values(rows)]) c.lock(noWorld());
+    for (const b of [throwBtn, flickBtn, pushBtn, placeBtn, die, remove]) lockNode(b, gate ?? noWorld());
+    kind.lock(gate ?? noWorld());
     if (gate) status.set(gate, 'warn');
   }
   const w = desk.add({ id: 'pitcher', kind: 'card', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
@@ -120,8 +126,6 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       el('div', { 'data-only': 'l' }, spin.root), el('div', { class: 'line' }, badge), readout,
       el('div', { class: 'cells four' }, throwBtn,
         flickBtn, pushBtn, placeBtn), status.root] });
-  cmds.push(throwBtn, flickBtn, pushBtn, placeBtn, die, remove, kind.root.querySelector('select'));
-  for (const b of cmds) b.dataset.base ??= b.title ?? '';
 
   function start(b) { // a by's first value for this shot
     if (b === 'apex') return Math.round(shot.height + 1000);
@@ -185,8 +189,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       buildLaunch(L?.range ?? {});
       height.range(L?.height ?? null); distance.range(L?.distance ?? null); spin.range(L?.spin ?? null);
       if (L) pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), listed(Object.keys(L.envelopes), 'drops20'));
-      flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${show(world?.hand?.flick)} mm/s)`;
-      pushBtn.dataset.base = pushBtn.title = `a steady push on the ball for ${show(world?.hand?.pushS)} s`;
+      retitle(flickBtn, `kick the ball sideways (${show(world?.hand?.flick)} mm/s)`);
+      retitle(pushBtn, `a steady push on the ball for ${show(world?.hand?.pushS)} s`);
       envelope = world?.drop ?? null;
       status.set('');
       if (world) {

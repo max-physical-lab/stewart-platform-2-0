@@ -6,6 +6,7 @@
 // ripples. The plate's pose comes from draw.js; the colours are the tokens (TARGETS), never literals.
 import { token } from 'hwc/shared/tokens.js';
 import { RAD_PER_DEG } from '../../shared/units.js';
+import { el } from '../ui.js';
 import { RIM_FRAC } from './gpick.js';
 import { TARGETS } from './gtarget.js';
 
@@ -67,15 +68,11 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
 
   // the line under the view: the one place the hands say a word (a live reading, a result, a refusal); hidden when nothing is said
   // a popover in the top layer (gestui.css): over the desk's windows, which the Time window would cover under the view
-  const line = document.createElement('div');
-  line.className = 'gest-line';
-  line.setAttribute('popover', 'manual');
-  const words = document.createElement('span');
-  words.className = 'gest-words';
-  const meter = document.createElement('span');
-  meter.className = 'gest-meter';
-  const fill = Object.assign(document.createElement('i'), { className: 'fill' });
-  meter.append(fill, Object.assign(document.createElement('b'), { className: 'tick' }));
+  // (the cap's meter is .gest-meter, not the kit's meter: no label, no track or value cell, and a tick; kept as it was)
+  const line = el('div', { class: 'gest-line', popover: 'manual' });
+  const words = el('span', { class: 'gest-words' });
+  const fill = el('i', { class: 'fill' });
+  const meter = el('span', { class: 'gest-meter' }, fill, el('b', { class: 'tick' }));
   line.append(words, meter);
   document.body.append(line);
   const lineOn = (on) => { if (on !== line.matches(':popover-open')) (on ? line.showPopover() : line.hidePopover()); };

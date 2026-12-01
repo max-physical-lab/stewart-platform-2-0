@@ -2,6 +2,7 @@
 // the wheel while dragging or by the ± buttons (touch too), and the last one set is kept for the session. A command
 // (`kind: mass`: host/world/primitive.py); the page only turns a drop into a place. The weight stays until its ✕ (pins.js).
 import { ESC, onEscape } from '../pointer.js';
+import { button, el, put } from '../ui.js';
 import { weightMsg } from './gtarget.js';
 
 const KG = { min: 0.01, max: 1 }; // the mass's range (kg)
@@ -14,20 +15,14 @@ let kept = 0.2; // the session's: the mass last set (kg)
 export function attachWeight(icon, picker, radius, hud, ctx) {
   const ac = new AbortController(), opt = { signal: ac.signal };
   let drag = null; // {id, kg}
-  const ghost = document.createElement('div');
-  ghost.className = 'gest-tip';
-  ghost.hidden = true;
-  ghost.append(Object.assign(document.createElement('span'), { className: 'ic' }), document.createElement('span'));
+  const ghost = el('div', { class: 'gest-tip', hidden: true }, el('span', { class: 'ic' }), el('span'));
   document.body.append(ghost);
-  const step = document.createElement('span'); // the ± row: its own pointer, not the drag's
-  step.className = 'g-step';
-  const kgText = document.createElement('span');
-  kgText.className = 'g-kg';
-  const button = (label, name, dy) => Object.assign(document.createElement('button'), { className: 'g-pm', textContent: label,
-    title: `${name} the weight`, onclick: () => { kept = wheeled(kept, dy); kgText.textContent = `${kept} kg`; } });
-  const minus = button('−', 'Lighter', 1), plus = button('+', 'Heavier', -1);
+  const step = el('span', { class: 'g-step' }); // the ± row: its own pointer, not the drag's
+  const kgText = el('span', { class: 'g-kg' }, `${kept} kg`);
+  const pm = (label, name, dy) => button(label, () => { kept = wheeled(kept, dy); put(kgText, `${kept} kg`); },
+    { variant: 'quiet', title: `${name} the weight`, attrs: { class: 'g-pm' } });
+  const minus = pm('−', 'Lighter', 1), plus = pm('+', 'Heavier', -1);
   step.append(minus, kgText, plus);
-  kgText.textContent = `${kept} kg`;
   step.addEventListener('pointerdown', (e) => e.stopPropagation());
   icon.after(step); // a sibling: the cell itself is a button
 
@@ -64,7 +59,7 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
     if (!drag || e.pointerId !== drag.id) return;
     const on = spot(e);
     kept = drag.kg;
-    kgText.textContent = `${kept} kg`;
+    put(kgText, `${kept} kg`);
     end();
     if (on) ctx.send(weightMsg(on.xy, kept));
   }, opt);
