@@ -17,14 +17,17 @@ LANE = ROOT / "tools" / "lane.sh"
 def test_a_contended_admit_lock_names_its_holder(tmp_path):
     lane = tmp_path / "lane"
     lane.mkdir()
-    holder = subprocess.Popen(["perl", "-e", 'open F, ">>", shift or die; use Fcntl ":flock"; flock(F, LOCK_EX) or die; sleep 30', str(lane / "admit.lock")])
+    holder = subprocess.Popen(["perl", "-e", 'open F, ">>", shift or die; use Fcntl ":flock"; flock(F, LOCK_EX) or die; $| = 1; print "held\\n"; sleep 120',
+                               str(lane / "admit.lock")], stdout=subprocess.PIPE, text=True)
     e = lane_env(tmp_path, SP2_LANE_CONTENDED_S="1", SP2_LANE_CONTENDED_EVERY_S="1", SP2_LANE_ADMIT_S="1")
     err = tmp_path / "err.txt"
     try:
-        time.sleep(0.5)  # the holder has the lock before the lane's first try
+        assert holder.stdout is not None and holder.stdout.readline() == "held\n"  # the holder has the lock before the lane's first try
         with err.open("w") as fh:
             job = subprocess.Popen(["sh", str(LANE), "-m", "0.5", "1", "true"], env=e, stderr=fh, stdout=subprocess.DEVNULL)
-            time.sleep(5)
+            deadline = time.monotonic() + 60  # (a loaded machine: CI ran it beside the whole suite, 12-01)
+            while time.monotonic() < deadline and not ("holders: perl(" in err.read_text() and job.poll() is None):
+                time.sleep(0.2)
             job.terminate()
             job.wait(timeout=10)
     finally:
