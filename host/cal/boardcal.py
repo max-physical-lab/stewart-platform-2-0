@@ -89,6 +89,14 @@ def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera 
     return calibrate(target, [frames[i] for i in pick], through_cover, K0=K0)
 
 
+def write_lens(store, sec: dict, rec_name: str, now: str, expect_rev: int) -> dict:
+    """The lens section into the store, conditioned on `expect_rev` (the rev read before the fit): Conflict if another writer moved it."""
+    from . import boardstore as BS
+
+    return store.update(BS.ACTOR["lens"], f"lens from {rec_name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec_name}),
+                        create=not store.path.exists(), expect_rev=expect_rev)
+
+
 def first_guess(cam0: Camera, ik: CrankIK, target: Target, st: Still, intr: Intrinsics) -> np.ndarray:
     """The 16 parameters' start from one still: the camera turned about the vertical by the turn the board shows at pose 0,
     the board at its design place, then each leg's whole turns read through that (±2–6°, BH.CAD_TOL): Gauss–Newton only
@@ -164,10 +172,13 @@ def main(argv: list[str] | None = None) -> None:
             ap.error("lens takes one recording")
         rec = a.recs[0]
         cam = Camera(json.loads(a.rig.read_text())) if a.fix_f else None
+        basis_rev = store.rev()  # the fit takes minutes: the write is conditioned on the rev it started from
         intr = lens_cal(rec, target, cam=cam)
         sec = BS.lens_section(intr, rec.name, now)
-        store.update(BS.ACTOR["lens"], f"lens from {rec.name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec.name}),
-                     create=not store.path.exists())  # the lens is the first step: it creates the store if there is none
+        try:
+            write_lens(store, sec, rec.name, now, basis_rev)  # the lens is the first step: it creates the store if there is none
+        except Conflict as e:
+            raise SystemExit(f"boardcal: the calibration changed during the lens fit (rev {basis_rev}): run lens again ({e})") from None
         print(f"lens: {intr.views} views, rms {intr.rms:.3f} px ({sec['quality']}) -> {store.path} rev {store.rev()}")
         return
     doc = store.read()

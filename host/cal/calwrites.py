@@ -166,7 +166,7 @@ def restore(live, msg: dict) -> dict:
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
     try:
-        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}")
+        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]))
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
     return {"rev": doc.get("rev")}

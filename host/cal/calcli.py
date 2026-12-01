@@ -3,29 +3,36 @@
     uv run python -m host.cal.calcli [--path P] [--rig R] status
     uv run python -m host.cal.calcli [--path P] history [--sha S]
     uv run python -m host.cal.calcli [--path P] diff A B
-    uv run python -m host.cal.calcli [--path P] restore REV --by NAME --reason R
+    uv run python -m host.cal.calcli [--path P] restore REV --by NAME --reason R --expect-rev N
     uv run python -m host.cal.calcli [--path P] [--rig R] restamp --by NAME
     uv run python -m host.cal.calcli [--path P] trim-discard --by NAME
     uv run python -m host.cal.calcli [--path P] adopt --by NAME
     uv run python -m host.cal.calcli [--path P] bench [-n 200]
 
 Every write names its --by (in the rev's reason; the store records this host and pid). `restamp` moves the geometry stamp to the rig's
-numbers. `--rig` is rig.json (default: web/assets/rig.json, host/served/realtwin.py rig_of). Nothing here opens a serial port."""
+numbers. `restore` takes the rev `status` showed (--expect-rev) and is refused if the file moved since. `--rig` is rig.json (default:
+web/assets/rig.json, host/served/realtwin.py rig_of). Nothing here opens a serial port; a write is refused while a hub holds the port
+(core/owner.py), because the hub has the calibration in memory: its calrun.* verbs are the write then."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import tempfile
 import time
 from pathlib import Path
 
+from core import owner
+
 from . import calgeom, calhist
 from .calib import CalibrationError
 from .calstore import CalStore, Conflict
 from ..served.realtwin import rig_of
+
+WRITES = frozenset({"restamp", "restore", "trim-discard", "adopt"})
 
 
 def _refuse(msg: str) -> int:
@@ -114,9 +121,17 @@ def cmd_diff(st: CalStore, a: int, b: int) -> int:
     return 0
 
 
-def cmd_restore(st: CalStore, rev: int, by: str, reason: str) -> int:
+def _held() -> str | None:
+    """A hub that holds the port has the calibration in memory: a write here would leave it stale (its calrun.* verbs write instead)."""
+    n = owner.SERIAL.read()
+    if n is None or int(n["pid"]) == os.getpid():
+        return None
+    return f"calcli write refused: the serial port is {owner.SERIAL.describe(n)}: write through the hub (calrun.*) or stop it"
+
+
+def cmd_restore(st: CalStore, rev: int, by: str, reason: str, expect_rev: int) -> int:
     try:
-        doc = st.restore(rev, "cal:restore", f"{reason} (by {by})")
+        doc = st.restore(rev, "cal:restore", f"{reason} (by {by})", expect_rev=expect_rev)
     except (Conflict, CalibrationError, KeyError) as e:
         return _refuse(str(e))
     print(f"restored rev {rev} as rev {doc['rev']}: the owner must restart (the rev it holds is stale)")
@@ -202,12 +217,15 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("rev", type=int)
     _by(r)
     r.add_argument("--reason", required=True)
+    r.add_argument("--expect-rev", type=int, required=True, help="the rev `status` showed: refused if the file has moved on since")
     _by(sub.add_parser("trim-discard"))
     _by(sub.add_parser("adopt"))
     sub.add_parser("bench").add_argument("-n", type=int, default=200)
     x = ap.parse_args(argv)
     if getattr(x, "by", "x").strip() == "":
         return _refuse("--by needs a name")
+    if x.cmd in WRITES and (held := _held()):
+        return _refuse(held)
     st = CalStore(x.path)
     try:
         if x.cmd == "status":
@@ -219,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
         if x.cmd == "diff":
             return cmd_diff(st, x.a, x.b)
         if x.cmd == "restore":
-            return cmd_restore(st, x.rev, x.by, x.reason)
+            return cmd_restore(st, x.rev, x.by, x.reason, x.expect_rev)
         if x.cmd == "trim-discard":
             return cmd_trim_discard(st, x.by)
         if x.cmd == "adopt":

@@ -266,8 +266,9 @@ class CalStore:
             doc["last_abort"] = {"id": op_id, "at": calhist.now(), "why": why, "rolled_back": rolled_back}
         return self.update(actor, f"abort: {why}", fn)
 
-    def restore(self, rev: int, actor: str, reason: str) -> dict:
-        """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending."""
+    def restore(self, rev: int, actor: str, reason: str, *, expect_rev: int | None = None) -> dict:
+        """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending.
+        `expect_rev` (the rev the caller read): Conflict if the file moved since, so a newer rev is never replaced unseen."""
         old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending")}  # (its geom too)
 
         def fn(doc: dict) -> None:
@@ -276,4 +277,4 @@ class CalStore:
             for k in [k for k in doc if k not in ("rev", "write", "host_writes")]:
                 del doc[k]  # (the geometry stamp included: the rev's numbers come back with the geometry they were made for)
             doc.update(deepcopy(old))
-        return self.update(actor, reason, fn)
+        return self.update(actor, reason, fn, expect_rev=expect_rev)

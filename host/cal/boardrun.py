@@ -1,5 +1,5 @@
-"""The board calibration's still poses (`plan`). Driving them (`go`) is disabled until P3.6 (U14): it drove the retired legs daemon
-(04 P1.8, 00-R19); P3.6's `calrun.board.record` drives these poses through the hub. The pure functions stay for it.
+"""The board calibration's still poses (`plan`: pure, moves nothing). Driving them is the hub's `calrun.board.record`
+(host/cal/boardrec.py), which uses the pure functions here.
 
 The poses (`design`): pose 0, each axis to + and − of BOX × scale, six mixed corners at 0.7 of it, pose 0 again (21; in the sim
 the cranks' zero comes back to ≤ 0.02° at scale 1, ≤ 0.04° at 0.5). Each is reached by a minimum-jerk move in crank space
@@ -13,14 +13,12 @@ is `stop`ped (brakes, holds) and a person decides.
 Kinematic reach only: legsd checks no plate collision; the box was checked corner by corner for reach and branch (all 64).
 
     uv run python -m host.cal.boardrun plan [--scale 0.5]            the poses, the thetas, the time: moves nothing
-    uv run python -m host.cal.boardrun go …                           disabled until P3.6 (U14)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -35,10 +33,6 @@ CORNER = 0.7
 BOARD_DT, MOVE_S, HOLD_S, PEAK_SOFT, PEAK, GATE = 0.01, 3.0, 1.5, 10.0, 40.0, 4.0
 PER_RUN = 4
 TH_OK = (1.0, 60.0)  # deg: legsd refuses < 0 (horizontal is the hard end)
-
-
-DISABLED = ("host.cal.boardrun go: disabled until P3.6 (U14): the legs daemon it drove is retired (04 P1.8); P3.6's "
-            "calrun.board.record drives the board's poses through the hub")
 
 
 def design(scale: float, seed: int = 7) -> np.ndarray:
@@ -86,8 +80,6 @@ def segment(th0: np.ndarray, targets: np.ndarray) -> np.ndarray:
 
 
 def main() -> None:
-    if sys.argv[1:2] == ["go"]:
-        raise SystemExit(DISABLED)
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("plan",))
     ap.add_argument("--scale", type=float, default=0.5)
@@ -98,15 +90,13 @@ def main() -> None:
     th = thetas(ik, design(a.scale))
     if th.min() < TH_OK[0] or th.max() > TH_OK[1]:
         raise SystemExit(f"theta {th.min():.1f}..{th.max():.1f} outside {TH_OK}: a smaller --scale")
-    if a.step == "plan":
-        P = design(a.scale)
-        for k, (p, t) in enumerate(zip(P, th, strict=True)):
-            print(f"{k:2d} pose {np.round(p, 1).tolist()}  theta {np.round(t, 2).tolist()}")
-        segs = [segment(th[0], th[i:i + PER_RUN]) for i in range(0, len(th), PER_RUN)]
-        v = max(np.abs(np.diff(s, axis=0)).max() / BOARD_DT for s in segs)
-        print(f"{len(segs)} runs, {sum(map(len, segs)) * BOARD_DT:.0f} s of motion, peak {v:.1f} deg/s, crank range "
-              f"{np.abs(th - 16).max():.1f} deg from pose 0")
-        return
+    P = design(a.scale)
+    for k, (p, t) in enumerate(zip(P, th, strict=True)):
+        print(f"{k:2d} pose {np.round(p, 1).tolist()}  theta {np.round(t, 2).tolist()}")
+    segs = [segment(th[0], th[i:i + PER_RUN]) for i in range(0, len(th), PER_RUN)]
+    v = max(np.abs(np.diff(s, axis=0)).max() / BOARD_DT for s in segs)
+    print(f"{len(segs)} runs, {sum(map(len, segs)) * BOARD_DT:.0f} s of motion, peak {v:.1f} deg/s, crank range "
+          f"{np.abs(th - 16).max():.1f} deg from pose 0")
 
 
 if __name__ == "__main__":

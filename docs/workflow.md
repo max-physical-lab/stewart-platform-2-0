@@ -72,6 +72,21 @@
 
 - **沒修的**：① 1470×956 的 CPU 側仍重（renderer 48 %，rAF 內 JS ~230 ms／s；`--profile`：three 的 draw 提交＋圖表＋`batch.intact` 各數 %；240 draw／render，下一個槓桿＝把非批次的身體合併或實例化、陰影 pass 的 draw 數）。② 相機窗格（眼睛視角）每幀再畫一次模型（現 0.15 M 面）。③ live session 的 ws 幀 9.9 kB（disturb 歷史每幀重送；改成只送變動需要 hello／版本號，動 host 與頁面，沒做）。④ 3.2 M 預算與 0.3 %／1.2 % 是量出來的取捨，不是極限。
 
+## 校準模組 CLI（`host/cal/`）
+
+動詞表（`host/verbtable.py`）之外的 `python -m` 入口，逐一分類。「碰機器」＝開序列埠或驅動馬達；「寫校準」＝經 `CalStore` 寫 `calibration.json`。`calrun.*` 動詞在 hub 內執行，寫入前要求租約與 `expect_rev`。
+
+| 模組 | 做什麼 | 碰機器？ | 寫校準？ | 由哪個動詞涵蓋 |
+|---|---|---|---|---|
+| `calcli` | 校準檔：`status`／`history`／`diff`／`bench` 唯讀；`restore`（需 `--expect-rev`）、`restamp`、`trim-discard`、`adopt` 寫入 | 否（hub 持有序列埠時寫入一律拒絕，`core/owner.py`） | 是 | `restore` → `calrun.restore`（hub 內、馬達關閉時）；其餘無 |
+| `boardcal` | 相機資料離線擬合：`lens`（內參）、`turns`（只報告）、`selfcal`（零位、相機、板子） | 否（讀 camd 錄製檔） | `lens`、`selfcal` | `calrun.fit`（job：lens／selfcal）；錄製用 `calrun.lens.record`、`calrun.record` |
+| `boardhome` | 單張靜止影格 → 各曲柄真角度（離線讀取） | 否 | 否（只讀 store） | 無（其函式供 `boardcal` 使用；`calrun.zero.apply` 的來源只有 manual／skip／landing） |
+| `boardrun` | 板子校正靜止姿態與段落規劃（`plan`，純計算） | 否 | 否 | 驅動姿態：`calrun.board.record`（hub） |
+| `skipwatch` | 跳齒監看基線（`baseline`，離線擬合） | 否 | 是（`board.model`，`expect_rev`） | `calrun.fit`（job：baseline）；即時監看 `calrun.skip.watch` |
+| `legmap_pose` | 平台腿映射的探測姿態與指派（純函式；`__main__` 只搜尋） | 否 | 否 | 無（`ident` 的 legmap 步驟與 `calrun.record` 的 legmap 段呼叫它） |
+
+寫入的防護：`CalStore.update` 以 flock 加鎖，`expect_rev` 不符即 `Conflict`。會替換內容的寫入（`restore`、`lens`、`selfcal`、`skipwatch baseline`）必帶讀到的 rev；只改自己鍵的（`restamp`、`trim-discard`、`adopt`）在鎖內讀當下內容，不會覆蓋他人未讀的整段。
+
 ## 鐵律全文（CLAUDE.md 只留摘要）
 
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）保持唯讀，**不准加按鈕、滑桿、OrbitControls 或事件處理器**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者的互動頁是 `web/control.html`（`web/control/`，操作主機與模擬機器），回放頁是 `web/replay.html`（`web/replay/`，播放錄製的模擬），UI 只加在這兩頁；agent 不透過它們做事。各頁共用 `boot.js` 與底層模組，各自一份場景；`viewer.js`、`parts.js`、`ball.js` 等共用模組不加輸入處理。**控制只在主機（`host/`）**：頁面只送命令、畫主機回報的東西，不在瀏覽器裡跑控制。**頁面也不跑 IK**：機台依主機給的關節向量組 FK 畫（frame 的 `q`、`host.targetJoints`，`POST /api/place`，模擬的 `q`，錄製檔的 `q` 與 `extra.setpoint_joints`），沒有例外：控制頁 ghost 拖滑桿時頂板由姿態直接擺（不需要 IK），腿等主機答（`web/control/target.js`，見 `docs/architecture.md`〈頁面不跑 IK〉）。

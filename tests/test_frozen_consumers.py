@@ -1,4 +1,4 @@
-"""04 P1.8 (00-R19, 10-C5): the legs daemon's consumers are disabled, not ported; each entry says why and until when (U14)."""
+"""The legs daemon's consumers never reach its port (tests/test_legs_retired.py). boardrun has only `plan`: its drive is calrun.board.record."""
 
 import sys
 
@@ -8,12 +8,12 @@ from host.cal import boardrun
 from tests.test_legs_retired import LEGSD_PORT
 
 
-@pytest.mark.parametrize(("main", "argv", "step"), [(boardrun.main, ["go", "--name", "plate1"], "P3.6")])
-def test_frozen_consumers_say_why(monkeypatch, main, argv, step):
-    monkeypatch.setattr(sys, "argv", ["x", *argv])
+def test_boardrun_has_no_drive_verb(monkeypatch):
+    """`go` was a disabled stub that drove the retired legs daemon; argparse refuses it (the drive is the hub's calrun.board.record)."""
+    monkeypatch.setattr(sys, "argv", ["x", "go"])
     with pytest.raises(SystemExit) as e:
-        main()
-    assert "U14" in str(e.value) and f"until {step}" in str(e.value) and "legs daemon" in str(e.value)
+        boardrun.main()
+    assert e.value.code == 2 and not hasattr(boardrun, "DISABLED")
 
 
 def test_no_consumer_reaches_the_legs_daemon():
