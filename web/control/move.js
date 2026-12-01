@@ -10,6 +10,7 @@
 // certified and planned off the host's tick, ~0.1 s, seconds for a way out or a worker still building), then the move; the status line
 // says only how it ended or why Go waits.
 import { num } from 'hwc/ui/format.js';
+import { slider } from 'hwc/ui/index.js';
 import { button, el, lockNode, note, progressRow, tag } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
@@ -23,11 +24,10 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
     asked != null && `${((performance.now() - asked) / 1e3).toFixed(1)} s`].filter(Boolean).join(' · ') });
   const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });
-  const range = el('input', { type: 'range', min: 5, max: 100, step: 5, value: 60,
-    title: 'speed: the share of the fastest move the drives allow' });
-  const out = el('output', {}, '60 %');
-  range.addEventListener('input', () => { out.textContent = `${range.value} %`; });
-  const speed = { get: () => +range.value };
+  // the speed: the kit's slider on the 5 % grid (its grid is the range's step, so a drag and the keys land where the native range did)
+  const speed = slider({ label: { text: 'speed', hidden: true }, min: 5, max: 100, step: 5, value: 60, readout: 'output',
+    format: (v) => `${v} %`, onInput: null });
+  speed.retitle('speed: the share of the fastest move the drives allow');
   const goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
   const goBtn = tag(button('Go', go, { variant: 'primary', title: goTitle }), 'move', 'move.go');
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
@@ -47,7 +47,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     send(getTarget(), speed.get() / 100);
   }
 
-  const tail = [el('label', { class: 'speed' }, range, out), goBtn];
+  const tail = [el('label', { class: 'speed' }, speed.range, speed.num), goBtn];
   return {
     // on the Target window's last row, then its lines under it
     tail,

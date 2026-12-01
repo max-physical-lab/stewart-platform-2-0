@@ -6,6 +6,7 @@ import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js'
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { THEME_KEY } from '../shared/theme-key.js';
 import { ESC, onEscape } from './pointer.js';
+import { slider } from 'hwc/ui/index.js';
 import { button, el, put, seg, toggle } from './ui.js';
 // the help: groups of items (a heading and a list each)
 export const HELP = [
@@ -30,9 +31,11 @@ export function viewMenu({ show, feed, onReset }) {
   setThemeKey(THEME_KEY);
   initTheme(paint); // applies the stored choice and paints once
 
-  const span = el('input', { type: 'range', id: 'span', min: 0, max: 1, step: 'any', value: sliderOf(feed.span()), 'aria-label': 'chart window' });
+  // the chart window: the kit's slider (readout none; spanOut shows the span's text beside it, as before)
+  const sp = slider({ label: { text: 'chart window', hidden: true }, min: 0, max: 1, value: sliderOf(feed.span()), readout: 'none',
+    valuetext: (x) => spanText(spanOf(x)), attrs: { id: 'span' }, onInput: (x) => feed.setSpan(spanOf(x)) });
+  const span = sp.range;
   const spanOut = el('output', { id: 'span-out' }, spanText(feed.span()));
-  span.addEventListener('input', () => feed.setSpan(spanOf(+span.value)));
   feed.onSpan((s) => put(spanOut, spanText(s)));
 
   const line = (label, ...c) => el('div', { class: 'vline' }, el('b', {}, label), ...c);
@@ -47,7 +50,6 @@ export function viewMenu({ show, feed, onReset }) {
   const open = (on) => {
     pop.hidden = !on;
     disclose.set(on);
-    disclose.root.classList.toggle('on', on);
     if (!on) return;
     const r = disclose.root.getBoundingClientRect();
     pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`; pop.style.top = `${r.bottom + 8}px`;

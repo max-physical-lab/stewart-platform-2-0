@@ -6,19 +6,18 @@
 // timing; no total: the module graph is not known ahead). Drawn once per
 // animation frame, and every POLL_MS (a stall's clock runs while nothing
 // arrives); finish() logs each stage's time and takes the bar away.
+import { el } from 'hwc/ui/dom.js'; // the kit's dom plumbing alone: this file draws before the page's own code (ui.js) loads
 import { makeStartup, mb } from './startup.js';
 
 const POLL_MS = 500;
 export const startup = makeStartup();
 const root = document.getElementById('loading');
 const fill = /** @type {HTMLElement} */ (root.querySelector('.ld-bar i')), line = root.querySelector('.ld-now'), list = root.querySelector('.ld-stages');
-const rows = new Map(startup.view().stages.map((s) => {
-  const li = document.createElement('li'), label = document.createElement('span');
-  const detail = document.createElement('span'), time = document.createElement('span');
-  label.textContent = s.label;
-  detail.className = 'ld-detail';
-  time.className = 'ld-time';
-  li.append(label, detail, time);
+// the stage rows, made at the first render (not at import: the page's DOM is read then, and an import draws nothing)
+let rows = null;
+const rowsOf = () => rows ??= new Map(startup.view().stages.map((s) => {
+  const label = el('span', {}, s.label), detail = el('span', { class: 'ld-detail' }), time = el('span', { class: 'ld-time' });
+  const li = el('li', {}, label, detail, time);
   list.append(li);
   return [s.id, { li, detail, time }];
 }));
@@ -50,7 +49,7 @@ function render() {
     : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}`
       : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : '';
   for (const s of v.stages) {
-    const r = rows.get(s.id);
+    const r = rowsOf().get(s.id);
     r.li.dataset.state = s.state;
     r.detail.textContent = s.detail;
     r.time.textContent = s.ms === null ? '' : `${(s.ms / 1000).toFixed(2)} s`;

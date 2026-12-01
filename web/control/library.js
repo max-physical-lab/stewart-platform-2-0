@@ -99,7 +99,6 @@ export function libraryMenu(td) {
     if (!it) return;
     r.name.textContent = it.title; // a title is fixed at add() today; refreshed here so a re-added window's new one shows
     r.t.set(it.on);
-    r.t.root.classList.toggle('on', it.on);
     r.t.root.classList.toggle('na', !it.want);
     r.wait.hidden = it.want; // the wait's pill is there only while the window waits
     r.wait.textContent = it.want ? '' : `waits: ${it.why ?? 'its mode'}`;
@@ -125,7 +124,7 @@ export function libraryMenu(td) {
   const open = (t, v) => {
     pop.hidden = !v;
     if (v) from = t;
-    for (const x of [fab, phone]) { x.set(v && x === t); x.root.classList.toggle('on', v && x === t); }
+    for (const x of [fab, phone]) x.set(v && x === t);
     if (!v) return;
     const r = t.root.getBoundingClientRect();
     pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`; pop.style.top = `${r.bottom + 8}px`;

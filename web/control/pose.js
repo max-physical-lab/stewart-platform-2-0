@@ -22,7 +22,7 @@ import { makeTarget } from './target.js';
 import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
-import { button, el, note, put, slider } from './ui.js';
+import { button, el, lockNode, note, put, retitle, slider } from './ui.js';
 
 // The axes; each slider's track spans the machine's reach along it: the motion
 // space's certified extremes (hello.space, motion_space.json extents), from home.
@@ -145,18 +145,17 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   }
 
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');
-  const rest = button('Rest', () => set(home)); // the rest pose as the target (in Stream: the machine goes there)
-  rest.title = 'Rest: sets the target to the rest pose';
+  const rest = button('Rest', () => set(home), { title: 'Rest: sets the target to the rest pose' }); // the rest pose as the target (in Stream: the machine goes there)
   const root = el('section', { class: 'joystick' }, vals,
     el('div', { class: 'axes', 'data-min': 'm', 'data-verb': 'stream', 'data-widget': 'target.sliders' }, ...sliders.map((s) => s.root)), reach.root,
     el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
   // the sliders and Rest are locked while a command would be refused (main.js: why); unlocked: null
   const lock = (why) => {
-    for (const s of sliders) for (const i of s.root.querySelectorAll('input')) i.disabled = !!why;
-    rest.disabled = !!why;
+    for (const s of sliders) s.lock(why || null);
+    lockNode(rest, why || null);
   };
   return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reach.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => put(hint, text),
-    streaming: (on) => { target.streaming(on); rest.title = on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'; },
+    streaming: (on) => { target.streaming(on); retitle(rest, on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'); },
     retell: () => target.retell(), leads: () => target.leads(),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come

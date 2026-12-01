@@ -13,7 +13,8 @@
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { button, el, lockNode, put, seg, toggle } from './ui.js';
+import { slider } from 'hwc/ui/index.js';
+import { button, el, lockNode, put, seg, tag, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 
 const READY = 'ready';
@@ -31,17 +32,20 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   lockNode(endLoads, NO_LOAD); // locked until a load acts (loads(on))
 
   // ---- TIME (a sim's) ----
-  const rate = el('input', { type: 'range', id: 'rate', 'data-verb': 'sim.timescale', 'data-widget': 'bar.rate', min: LO, max: 2, step: 0.01,
-    value: 0, 'aria-label': 'time scale (log2)' });
+  // the range is the kit's slider (readout none: rateOut shows the text, the hatch and the capped class are this file's); the value takes
+  // settle() on each drag (the kit's limit: the user's values only), so the box and the host see the settled value
+  const sl = slider({ label: { text: 'time scale (log2)', hidden: true }, min: LO, max: 2, step: 0.01, value: 0, readout: 'none',
+    valuetext: (x) => rateText(2 ** x), attrs: { id: 'rate' }, limit: (x) => settle(x, logMax),
+    onInput: (x) => show_(2 ** x), onChange: (x) => ask(x) });
+  const rate = tag(sl.range, 'sim.timescale', 'bar.rate');
+  let logMax = 2; // the track's top, log2 of hello.sim.kMax (configure)
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
   let kMax = null, top = 2, asked = null, held = false; // top: the ceiling, log2; asked: sent, until the frames carry it; held: a hand on it
   const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };
-  rate.addEventListener('input', () => { const v = settle(+rate.value, +rate.max); rate.value = String(v); show_(2 ** v); });
   const ask = (v) => { asked = { k: 2 ** v, t: performance.now() }; onRate(2 ** v); };
   rate.addEventListener('pointerdown', () => { held = true; });
   window.addEventListener('pointerup', () => { held = false; });
-  rate.addEventListener('change', () => ask(+rate.value));
-  rate.addEventListener('dblclick', () => { const v = Math.min(0, +rate.max); rate.value = String(v); show_(2 ** v); ask(v); });
+  rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); });
   const time = row('time', 'TIME', pause, rate, rateOut, rateMax);
   time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×';
 
@@ -121,19 +125,20 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       if (machine?.link) machine.link.hidden = !!simInfo;
       if (toolSeg) toolSeg.button('disturb').hidden = !simInfo?.disturb;
       if (!kMax) return;
-      rate.max = String(Math.log2(kMax));
+      logMax = Math.log2(kMax);
+      sl.span(LO, logMax);
       asked = null;
     },
     // every frame of a simulation: k the session's timescale, rtMax its ceiling (null: not measured yet)
     frame(k, rtMax) {
       if (!kMax) return;
       top = ceiling(kMax, rtMax);
-      rate.style.setProperty('--cut', `${cut(top, +rate.max).toFixed(1)}%`);
+      rate.style.setProperty('--cut', `${cut(top, logMax).toFixed(1)}%`);
       put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
       if (asked && (Math.abs(k - asked.k) < 1e-9 || performance.now() - asked.t > 2000)) asked = null;
       if (held) return;
-      const want = Math.min(+rate.max, Math.log2(asked?.k ?? k));
-      if (Math.abs(+rate.value - want) > 1e-6) rate.value = String(want);
+      const want = Math.min(logMax, Math.log2(asked?.k ?? k));
+      if (Math.abs(sl.get() - want) > 1e-6) sl.set(want);
       show_(2 ** want);
     },
     failedRate: () => { asked = null; },

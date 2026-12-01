@@ -1,6 +1,6 @@
 // The Components menu's rows (web/control/library.js update) on tests/fake_dom.mjs: a row for a window this machine cannot use is
 // hidden and shown again when it is offered; a row's wait pill shows its text while the window waits and hides when it does not;
-// a row's pressed look (aria-pressed) and its .on class agree after a press and after the window is taken off or put on the desk;
+// a row's pressed look is its aria-pressed alone (no .on class: the kit's state, the CSS keys on it), after a press and after the window is taken off or put on the desk;
 // a row's title follows its window's (a re-added window's new title shows).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -17,7 +17,7 @@ const { library, libraryMenu } = await import('../web/control/library.js');
 const desk = { add: () => ({ show: () => {}, root: document.createElement('section') }) };
 const rowOf = (m, label) => m.pop.querySelectorAll('button').find((b) => b.textContent === label);
 const waitOf = (row) => row.querySelectorAll('span').find((s) => s.classList.contains('wait'));
-const lit = (row) => [row.getAttribute('aria-pressed'), row.classList.contains('on')];
+const lit = (row) => row.getAttribute('aria-pressed');
 
 test('a row for a window this machine cannot use is hidden, and shown again when it is offered', () => {
   const td = library(desk);
@@ -53,7 +53,7 @@ test('the wait pill shows its text while the window waits, and hides when the wi
   assert.equal(row.classList.contains('na'), false);
 });
 
-test('a row\'s aria-pressed and its .on class agree: after a press, and when the window is taken off or put on the desk', () => {
+test('a row\'s aria-pressed is its look (no .on class): after a press, and when the window is taken off or put on the desk', () => {
   const td = library(desk);
   td.add({ id: 'now', title: 'Now' }); // on the desk by default
   td.add({ id: 'drives', title: 'Drives' }); // waits in the menu
@@ -61,14 +61,14 @@ test('a row\'s aria-pressed and its .on class agree: after a press, and when the
   const m = libraryMenu(td);
   m.fab.dispatch('click');
   const now = rowOf(m, 'Now'), drives = rowOf(m, 'Drives');
-  assert.deepEqual(lit(now), ['true', true]);
-  assert.deepEqual(lit(drives), ['false', false]);
+  assert.equal(lit(now), 'true');
+  assert.equal(lit(drives), 'false');
   drives.dispatch('click');
-  assert.deepEqual(lit(drives), ['true', true], 'pressed: on the desk, both say so');
+  assert.equal(lit(drives), 'true', 'pressed: on the desk, aria-pressed says so');
   td.tabs.away('now', true);
-  assert.deepEqual(lit(now), ['false', false], 'taken off the desk from elsewhere: both say so');
+  assert.equal(lit(now), 'false', 'taken off the desk from elsewhere: aria-pressed says so');
   td.tabs.away('now', false);
-  assert.deepEqual(lit(now), ['true', true], 'put back: both say so');
+  assert.equal(lit(now), 'true', 'put back: aria-pressed says so');
 });
 
 test('a row\'s title follows its window: a re-added window\'s new title shows in its row', () => {

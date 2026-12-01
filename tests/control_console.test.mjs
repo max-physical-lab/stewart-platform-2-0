@@ -130,3 +130,24 @@ test('View ▾ is a disclosure; its Reset layout is a kit button', () => {
   const reset = find(appended.find((n) => cls(n, 'viewpop')), (n) => n.tagName === 'BUTTON' && n.textContent === 'Reset layout');
   assert.ok(reset && cls(reset, 'opt'), 'the kit pill');
 });
+
+// TIME's rate: the kit's slider on the page's id and verb (tagged on its range); a drag past the ceiling settles on a power of two
+// (settle), the readout shows the settled rate, and a change asks the host for it; a double-click asks for 1×
+test('the time scale is a tagged kit range: it settles near a power of two, reads its rate, and a change asks the host', () => {
+  const asked = [];
+  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
+  b.configure({ kMax: 64, disturb: false }, 'sim');
+  const every2 = [b.root, ...b.root.all()];
+  const range = every2.find((n) => n.id === 'rate');
+  const out = every2.find((n) => n.id === 'rate-out');
+  assert.equal(range.getAttribute('data-verb'), 'sim.timescale');
+  assert.equal(range.getAttribute('data-widget'), 'bar.rate');
+  range.value = '0.95'; // of the 0..6 track: a value 0.05 short of 1 settles on 1 (2×)
+  range.dispatch('input');
+  assert.equal(out.textContent, '2.0×');
+  range.dispatch('change');
+  assert.deepEqual(asked, [2]);
+  range.dispatch('dblclick');
+  assert.equal(out.textContent, '1.0×');
+  assert.deepEqual(asked, [2, 1], 'a double-click asks 1×');
+});

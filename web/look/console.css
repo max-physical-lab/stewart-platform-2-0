@@ -151,7 +151,7 @@ body.phone:has(.hubs:not([hidden])) .console { top: calc(max(var(--space-3), env
   height: 34px; padding: 0 var(--space-5) 0 var(--space-4); border: 0; border-radius: var(--radius-card); cursor: pointer;
   font: var(--weight-strong) var(--text-ui) var(--font-mono); color: var(--ink); }
 .lib-fab .ico { font-size: 15px; line-height: 1; color: var(--ink-muted); }
-.lib-fab:hover, .lib-fab.on { background: var(--pill-on); color: var(--pill-on-ink); } .lib-fab.on .ico, .lib-fab:hover .ico { color: inherit; }
+.lib-fab:hover, .lib-fab[aria-expanded="true"] { background: var(--pill-on); color: var(--pill-on-ink); } .lib-fab[aria-expanded="true"] .ico, .lib-fab:hover .ico { color: inherit; }
 body.phone .lib-fab { display: none; }
 .libpop { z-index: 1200; width: 320px; box-sizing: border-box; padding: var(--space-3) var(--space-4) var(--space-4); }
 .libpop h3 { margin: var(--space-3) 0 var(--space-2); font: var(--weight-strong) var(--text-label) var(--font-mono); letter-spacing: 0.14em;
@@ -162,8 +162,8 @@ body.phone .lib-fab { display: none; }
   border-radius: var(--radius-control); background: none; cursor: pointer; text-align: left; font: var(--text-ui-s) var(--font-mono); color: var(--ink); }
 .libitem:hover { background: var(--hover); }
 .libitem .box { width: 11px; height: 11px; flex: none; border-radius: 3px; border: 1.5px solid var(--ink-muted); box-sizing: border-box; }
-.libitem.on { border-color: transparent; background: var(--field); }
-.libitem.on .box { background: var(--accent); border-color: var(--accent); }
+.libitem[aria-pressed="true"] { border-color: transparent; background: var(--field); }
+.libitem[aria-pressed="true"] .box { background: var(--accent); border-color: var(--accent); }
 .libitem.na { grid-column: 1 / -1; border-style: dashed; border-color: var(--warn-ink); } /* (the whole row: its wait fits) */
 .libitem .wait { margin-left: auto; padding: 1px var(--space-2); border-radius: var(--radius-field); font-size: var(--text-label); white-space: nowrap;
   color: var(--warn-ink); background: color-mix(in srgb, var(--warn-ink) 14%, transparent); }

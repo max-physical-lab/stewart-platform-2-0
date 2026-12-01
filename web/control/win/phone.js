@@ -11,7 +11,7 @@
 import { phoneGroups, PLAN } from '../plan.js';
 import { ESC, onEscape } from '../pointer.js';
 import { store } from 'hwc/ui/dom.js';
-import { button, el, seg } from '../ui.js';
+import { el, seg, toggle } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
 // the phone breakpoints: 640 px wide (look/topbar.css, components.css) and 520 px tall, on its side; the same numbers
@@ -33,9 +33,10 @@ export function phoneShell({ desk, bar, onCover }) {
   const keep = () => store.set(KEY, { at, tab });
 
   // ---- the bar: ⋯ opens the rest over the view (no refit); a tap elsewhere or Escape closes it ----
-  const more = button('⋯', () => open(!bar.classList.contains('open')), { shape: 'pill', title: 'more',
-    attrs: { class: 'more', 'aria-label': 'more', 'aria-expanded': 'false' } });
-  const open = (on) => { bar.classList.toggle('open', on); more.classList.toggle('on', on); more.setAttribute('aria-expanded', String(on)); };
+  // a disclosure (aria-expanded): its look is the kit's; the bar's own open class is what the CSS keys on
+  const more = toggle({ label: '⋯', state: 'expanded', shape: 'pill', title: 'more', attrs: { class: 'more', 'aria-label': 'more' },
+    onChange: (on) => open(on) });
+  const open = (on) => { bar.classList.toggle('open', on); more.set(on); };
   document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
   onEscape(() => { open(false); return false; }, ESC.dismiss);
   bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tool')) open(false); }); // a tool picked: the menu shuts
@@ -93,13 +94,13 @@ export function phoneShell({ desk, bar, onCover }) {
     if (!on) {
       head.remove();
       open(false);
-      more.remove();
+      more.root.remove();
       for (const w of desk.querySelectorAll(':scope > .win')) { w.classList.remove('away'); w.style.order = ''; }
       onCover();
       return;
     }
     desk.prepend(head);
-    bar.append(more);
+    bar.append(more.root);
     pick(tab);
     put(ds()[at]);
   }

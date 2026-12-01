@@ -2,14 +2,17 @@
 // of the page's own). Type to filter; Enter or a click on a verb with a control on this page moves to that control (scrolled to, focused,
 // flashed). A verb with no control here shows its summary and its CLI line. The palette never sends a verb: the controls send theirs.
 import { ESC, onEscape } from './pointer.js';
-import { button, el } from './ui.js';
+import { button, el, textField } from './ui.js';
 
 export const verbKey = (v) => (v.action ? `${v.type}.${v.action}` : v.type);
 const leaseWord = (v) => (v.lease === 'free' ? 'free' : v.lease === 'lease' ? 'lease' : v.lease ?? '');
 
 /** @param {{ verbs: () => object[] }} o verbs: the hello's rows (hello.verbs), read at each open */
 export function palette({ verbs }) {
-  const input = el('input', { class: 'pal-q', placeholder: 'Type a verb or a name…', 'aria-label': 'command' });
+  // the kit's text field: its label is hidden (aria-label "command"); the box keeps the palette's own class
+  const field = textField({ label: { text: 'command', hidden: true }, placeholder: 'Type a verb or a name…', attrs: { class: 'pal-q' },
+    onInput: () => { sel = 0; render(); } });
+  const input = field.input;
   const list = el('ul', { class: 'pal-list', role: 'listbox' });
   const info = el('p', { class: 'pal-info' }, '');
   const box = el('div', { class: 'pal-box', role: 'dialog', 'aria-label': 'commands' }, input, list, info);
@@ -35,10 +38,9 @@ export function palette({ verbs }) {
   }
   function open(on) {
     root.hidden = !on;
-    if (on) { rows = verbs() ?? []; input.value = ''; sel = 0; render(); input.focus?.(); }
+    if (on) { rows = verbs() ?? []; field.set(''); sel = 0; render(); input.focus?.(); }
   }
   const close = () => open(false);
-  input.addEventListener('input', () => { sel = 0; render(); });
   input.addEventListener('keydown', (e) => {
     const hits = shown();
     if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }

@@ -2,7 +2,7 @@
 // command and difference; a run (arrive, roundtrip to a theta, pause, resume) and a move of all six. The calibration writes (the trim per
 // leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
 // the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
-import { button, el } from '../ui.js';
+import { button, el, numberField } from '../ui.js';
 import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
 import { show } from 'hwc/ui/format.js';
 import { rowOf } from '../verbmsg.js';
@@ -17,8 +17,9 @@ export function legsPanel(desk, send) {
     rows.push(cells);
     table.append(el('tr', {}, el('th', {}, `leg ${leg}`), cells.th, cells.cmd, cells.err));
   }
-  const to = el('input', { type: 'number', value: '40', step: '0.5', class: 'legs-to' });
-  const peak = el('input', { type: 'number', value: '7', min: '0.1', step: '0.5', class: 'legs-peak' });
+  // typed values are kept as typed (snap false, overflow: the host checks them, not the box); the bounds come with hello (below)
+  const to = numberField({ label: { text: 'to', hidden: true }, unit: 'deg', value: 40, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-to' } });
+  const peak = numberField({ label: { text: 'peak', hidden: true }, unit: 'deg/s', value: 7, min: 0.1, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-peak' } });
   let lim = null; // hello.moveLimits: the bounds the inputs and the move are checked against (none until the first hello)
   const run = el('p', { class: 'legs-run' }, 'no run');
 
@@ -32,12 +33,12 @@ export function legsPanel(desk, send) {
   }
 
   const controls = el('div', { class: 'legs-controls' },
-    button('arrive', () => attempt(() => startMsg({ mode: 'arrive', to: +to.value, peak: +peak.value }))),
-    button('roundtrip', () => attempt(() => startMsg({ mode: 'roundtrip', to: +to.value, peak: +peak.value }))),
-    button('move all', () => attempt(() => moveMsg(rowOf('move'), 'all', +to.value, Math.min(1, +peak.value / (lim?.peakMaxDegS ?? NaN)), lim))),
+    button('arrive', () => attempt(() => startMsg({ mode: 'arrive', to: to.get(), peak: peak.get() }))),
+    button('roundtrip', () => attempt(() => startMsg({ mode: 'roundtrip', to: to.get(), peak: peak.get() }))),
+    button('move all', () => attempt(() => moveMsg(rowOf('move'), 'all', to.get(), Math.min(1, peak.get() / (lim?.peakMaxDegS ?? NaN)), lim))),
     button('pause', () => attempt(() => pauseMsg(false))),
     button('resume', () => attempt(() => pauseMsg(true))));
-  const root = el('div', { class: 'legs-bench' }, table, el('label', {}, 'to ', to, ' deg, peak ', peak, ' deg/s'), controls, run, say);
+  const root = el('div', { class: 'legs-bench' }, table, el('label', {}, 'to ', to.input, ' deg, peak ', peak.input, ' deg/s'), controls, run, say);
   const card = desk.add({ id: 'legs', kind: 'card', title: 'Legs (crank-level)', sizes: ['m'], widths: { m: 300 }, body: [root] });
   let has = false; // the frames carry legs (the crank-level rig): the card wants to show. Through card.show, so its × and Components
   card.show(false); // still decide (it set root.hidden itself every frame: the × did nothing, user 11-30)
@@ -48,8 +49,8 @@ export function legsPanel(desk, send) {
     hello(m) {
       lim = m.moveLimits ?? null;
       if (!lim) return;
-      to.min = String(lim.thetaDeg[0]); to.max = String(lim.thetaDeg[1]);
-      peak.max = String(lim.peakMaxDegS);
+      to.bounds(lim.thetaDeg[0], lim.thetaDeg[1]);
+      peak.bounds(undefined, lim.peakMaxDegS);
     },
     /** the frame's legs block: { state, theta, note, run, … } (host/cranklevel/rigengine.py snapshot) */
     frame(legs) {
