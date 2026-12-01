@@ -79,7 +79,7 @@ def start_pose(prob: Problem, st: Still) -> np.ndarray:
     if st.q is None or prob.ik0 is None:
         raise ValueError("ident: a still whose sources cannot place it and that has no encoder reading (drop it)")
     ik = prob.ik(prob.values)
-    return ik.forward(st.q + MK.zero(prob.values[MECH]["legs"]), guess=home_pose(), chord=False)
+    return ik.forward(st.q, guess=home_pose(), chord=False)
 
 
 def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float = 1e-6, log: Callable[[str], None] | None = None) -> Fit:
@@ -107,7 +107,7 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
             for name in sorted(s.obs):
                 out.append(prob.sources[name].residual(p, vals[name], s.obs[name]))
             if ik is not None and s.q is not None:
-                q, ok = MK.cranks(ik, vals[MECH]["legs"], p)
+                q, ok = ik.reach(p)
                 out.append(np.where(ok, (q - s.q) / prob.sd_q, 1e3))
         out.append((x[:nfree] - prior_mu) / prior_sd)
         return np.concatenate(out)
@@ -164,7 +164,7 @@ def _summarise(prob: Problem, stills: list[Still], fit: Fit) -> None:
             r = prob.sources[name].residual(p, fit.values[name], o) * getattr(o, "sd_px", 1.0)
             acc.setdefault(name, []).append(r)
         if ik is not None and s.q is not None:
-            crank[k] = np.degrees(MK.cranks(ik, fit.values[MECH]["legs"], p)[0] - s.q)
+            crank[k] = np.degrees(ik.reach(p)[0] - s.q)
     fit.px_rms = {n: round(float(np.sqrt(np.mean(np.concatenate(v) ** 2))), 4) for n, v in acc.items()}
     fit.crank_deg = crank if ik is not None else None
 
@@ -173,4 +173,4 @@ def camera_cranks(prob: Problem, values: dict, source: str, obs, guess=None) -> 
     """The encoder angles (rad) the camera implies for one observation: the pose it sees, through the identified mechanism's IK.
     A still's crank error (Follow's, the skip watch's) is this less the encoders' reading."""
     pose, _ = prob.sources[source].estimate(obs, values[source], guess)
-    return MK.cranks(prob.ik(values), values[MECH]["legs"], pose)[0]
+    return prob.ik(values).reach(pose)[0]

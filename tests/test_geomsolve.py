@@ -32,7 +32,7 @@ def _stills(vb, ik0, truth, rng, n, seed, every=2):
         ids = np.arange(0, vb.n, every)
         raw = vb.predict(p, truth["board"], ids)
         ok = (raw[:, 0] > 20) & (raw[:, 0] < 1260) & (raw[:, 1] > 20) & (raw[:, 1] < 940)
-        q = MK.cranks(ikT, truth[ID.MECH]["legs"], p)[0]
+        q = ikT.reach(p)[0]
         out.append(ID.Still({"board": BoardObs(ids[ok], raw[ok] + rng.normal(0, 0.05, (ok.sum(), 2)), 0.1)}, q))
     return out
 

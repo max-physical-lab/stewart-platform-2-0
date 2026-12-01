@@ -1,7 +1,8 @@
 """The mechanism as identified: each leg's 11 geometric deviations from the rig (CAD), and the CrankIK they make.
 
 leg i: pivot dx dy dz (mm), the crank axis tilted about e1 and about e2 (rad), the crank's zero z (rad), crank length dc, rod
-length dL (mm), the plate joint dx dy dz (mm). The plate stands at FK(q + z): an encoder reading q is the crank at q + z.
+length dL (mm), the plate joint dx dy dz (mm). An encoder reading q is the crank at q + z (CAD's angle): `ik_of` turns each crank's
+e1, e2 by z about its axis, so the CrankIK it makes reads and gives encoder angles (FK(q), IK(pose)), the host's frame.
 
 Identifiability (12-01, the real rig's geometry, a camera seeing the full pose): of the 66 and the camera's 6, a board's 4,
 9 combinations are frames (the base with the camera, the plate's in-plane placement with the board) and 1 the overall scale; the
@@ -38,6 +39,9 @@ def ik_of(ik0: CrankIK, d) -> CrankIK:
         if d[i, 3] or d[i, 4]:
             R = rotvec(d[i, 3] * ik0.e1[i] + d[i, 4] * ik0.e2[i])
             w[i], e1[i], e2[i] = R @ w[i], R @ e1[i], R @ e2[i]
+        if d[i, 5]:  # the zero: CAD's crank angle q + z is the encoders' q along e1' = e1 cos z + e2 sin z (e2' = w x e1')
+            cz, sz = np.cos(d[i, 5]), np.sin(d[i, 5])
+            e1[i], e2[i] = cz * e1[i] + sz * e2[i], cz * e2[i] - sz * e1[i]
     ik.w, ik.e1, ik.e2 = w, e1, e2
     ik.pivot = ik0.pivot + d[:, 0:3]
     ik.c = ik0.c + d[:, 6]
@@ -46,16 +50,6 @@ def ik_of(ik0: CrankIK, d) -> CrankIK:
     ik._K = np.ascontiguousarray(np.column_stack([ik.upper, ik.pivot, ik.e1, ik.e2, ik.c, ik.rod]))
     ik._fk_J, ik._fold = None, None  # (the branch stays ik0's: deviations within machining move no leg near the other branch)
     return ik
-
-
-def zero(d) -> np.ndarray:
-    return np.asarray(d, float).reshape(-1, NL)[:, 5]
-
-
-def cranks(ik: CrankIK, d, pose) -> tuple[np.ndarray, np.ndarray]:
-    """(the encoder angles (rad) that hold the plate at `pose`, ok per leg): IK less each crank's zero."""
-    q, ok = ik.reach(np.asarray(pose, float))
-    return q - zero(d), ok
 
 
 def touch(n_legs: int = 6) -> np.ndarray:

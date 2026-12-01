@@ -36,9 +36,9 @@ class GeomModel:
 
         q = np.asarray(q, float)
         obs = BoardObs(np.asarray(ids, int), np.asarray(px_raw, float).reshape(-1, 2))
-        guess = self.ik.forward(q + MK.zero(self.d), guess=self.home, chord=False)
+        guess = self.ik.forward(q, guess=self.home, chord=False)  # (the identified IK reads encoder angles: kin/mech.py ik_of)
         pose, _ = self.vb.estimate(obs, self.p, guess)
-        e = MK.cranks(self.ik, self.d, pose)[0] - q
+        e = self.ik.reach(pose)[0] - q
         lens, cam0 = self.vb.lens(self.p), self.vb.cam0  # rms in the model camera's pixels, as skipwatch.Model's (TRUST_PX's basis)
         r = lens.to_model(self.vb.predict(pose, self.p, obs.ids), cam0) - lens.to_model(obs.raw, cam0)
         return np.degrees(e), float(np.sqrt(np.mean(r ** 2)))

@@ -74,7 +74,7 @@ def _record(vb, ik0, truth, n_train, n_test, seed):
         ids = np.arange(0, vb.n, 2)
         raw = vb.predict(p, truth["board"], ids)
         ok = (raw[:, 0] > 20) & (raw[:, 0] < vb.cam0.w - 20) & (raw[:, 1] > 20) & (raw[:, 1] < vb.cam0.h - 20)
-        q = MK.cranks(ikT, truth["legs"], p)[0]
+        q = ikT.reach(p)[0]
         rows.append({"k": k, "tag": "test" if k >= n_train else "train", "q": q.tolist(), "ids": ids[ok].tolist(),
                      "px": (raw[ok] + rng.normal(0, 0.05, (int(ok.sum()), 2))).tolist()})
     return rows
@@ -164,3 +164,15 @@ def test_the_judge_on_an_accepted_fit_is_the_fits_own_crank_error(rig_json):
         want = np.degrees(ID.camera_cranks(prob, prob.values, "board", s.obs["board"]) - q)
         assert np.allclose(e, want, atol=2e-3) and rms < 0.3, (e, want, rms)
         assert np.allclose(e, [-0.3, 0.2, -0.1, 0, -0.4, 0.1], atol=0.05), e
+
+
+def test_the_identified_ik_reads_encoder_angles(rig_json):
+    """kin/mech.py ik_of: a zero z alone shifts IK by −z and FK takes encoder angles (q + z is CAD's crank)."""
+    ik0, rng = CrankIK(rig_json), np.random.default_rng(5)
+    d = np.zeros((6, MK.NL))
+    d[:, 5] = np.radians(rng.uniform(-12, 12, 6))
+    ik = MK.ik_of(ik0, d)
+    for p in ([0, 0, 40, 0, 0, 0], [10, -15, 55, 5, -4, 12]):
+        q0, q = ik0.reach(np.array(p, float))[0], ik.reach(np.array(p, float))[0]
+        assert np.allclose(q, q0 - d[:, 5], atol=1e-12)
+        assert np.allclose(ik.forward(q, guess=np.array([0, 0, 40, 0, 0, 0.0]), chord=False), p, atol=1e-8)
