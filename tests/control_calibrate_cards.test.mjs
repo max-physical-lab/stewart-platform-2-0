@@ -1,4 +1,4 @@
-// The Calibrate workspace's cards on the control page (web/control/calibrate/; docs/unify-plan/06 P3.8): each control sends its verb in
+// The Calibrate workspace's cards on the control page (web/control/calibrate/): each control sends its verb in
 // the host's argument shape, the cards show the host's status (cal.status, cal.history, cal.diff, cal.job),
 // and the panel's tab shows its windows and polls only while shown. Runs on tests/fake_dom.mjs (no layout).
 import assert from 'node:assert/strict';
@@ -167,4 +167,16 @@ test('Vision Follow asks the host to trim from Live (calrun.vision.follow) and s
   assert.match(v.root.textContent, /Follow on · 2 corrections from 12 trusted rows · last: .* L2 \+3\.97° L4 −0\.31°/);
   btn.dispatch('click');
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: false });
+});
+
+test('the Fit button\'s widget follows the fit step', () => {
+  const card = jobCard({ send: () => {} });
+  const all = [card.root, ...card.root.all()];
+  const sel = all.find((n) => n.attrs?.['aria-label'] === 'fit step');
+  const fit = all.find((n) => n.attrs?.['data-verb'] === 'calrun.fit');
+  for (const s of ['selfcal', 'baseline', 'lens']) {
+    sel.value = s;
+    sel.dispatch('change');
+    assert.equal(fit.attrs['data-widget'], `cal-fit-${s}`);
+  }
 });

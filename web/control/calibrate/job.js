@@ -1,4 +1,4 @@
-// The Calibrate card's job (docs/unify-plan/06 P3.5b, 12 §3.5): the current calibration job (cal.job: jid, state, stage, fraction, log),
+// The Calibrate card's job: the current calibration job (cal.job: jid, state, stage, fraction, log),
 // the fit of recorded boards (calrun.fit: lens | selfcal | baseline over recording names) and the lens record (calrun.lens.record: a name
 // and seconds; no machine moves). The host runs one job at a time and says so (its refusal).
 import { el, tag } from '../ui.js';

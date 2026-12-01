@@ -1,4 +1,4 @@
-"""The two interfaces of one verb table (12-verb-catalog.md §6): every row is reachable from the CLI or says why not."""
+"""The two interfaces of one verb table: every row is reachable from the CLI or says why not."""
 
 from pathlib import Path
 
@@ -79,7 +79,7 @@ def test_every_cli_round_trips():
 
 
 def test_no_handwritten_subcommands():
-    """host/client/cli.py is the only module of the host that builds subcommands of the hub (12 §5, 00-R5; rl/'s research CLIs are not the
+    """host/client/cli.py is the only module of the host that builds subcommands of the hub (rl/'s research CLIs are not the
     host's). host/cal/calcli.py and host/cal/skipwatch.py are the others: the calibration file's offline tools, never hub verbs."""
     from pathlib import Path
 

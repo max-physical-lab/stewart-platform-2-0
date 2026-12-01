@@ -136,10 +136,14 @@ export function tagsIn(dir) {
 }
 
 // the writes of data-verb / data-widget (setAttribute, dataset) in one source text: [{file, line, what}]
-const RAW = /setAttribute\(\s*['"`]data-(?:verb|widget)['"`]|\.dataset\.(?:verb|widget)\s*=/g;
+// the writes of data-verb / data-widget: the attribute calls with a literal name, and the dataset forms (a dynamic attribute name is out of
+// scope: the scanner reads the names written in the source)
+const RAW = /(?:setAttribute|removeAttribute|toggleAttribute)\(\s*['"`]data-(?:verb|widget)['"`]|\.dataset(?:\.(?:verb|widget)\s*=(?!=)|\[\s*['"`](?:verb|widget)['"`]\s*\])/g;
 export function rawWritesOf(text, file) {
   const mask = commentMask(text);
-  return [...text.matchAll(RAW)].filter((m) => !mask[m.index]).map((m) => ({ file, line: text.slice(0, m.index).split('\n').length, what: m[0] }));
+  return [...text.matchAll(RAW)].filter((m) => !mask[m.index]).map((m) => ({
+    file, line: text.slice(0, m.index).split('\n').length, what: /^\w+\(/.test(m[0]) ? `${m[0]})` : m[0],
+  }));
 }
 
 // every write of a data-verb / data-widget outside the tag helper (web/control/ui.js's tag): a write no tag() call makes checkable

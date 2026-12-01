@@ -62,9 +62,10 @@ test('a data-verb hand-typed as a literal in a DYNAMIC file is still read, and m
 
 test('data-verb and data-widget are written only by the tag helper', () => {
   assert.deepEqual(rawErrors(rawWritesIn(root)), []);
-  const bad = "b.setAttribute('data-widget', w); c.dataset.verb = v; d.setAttribute(`data-verb`, x);\n";
-  assert.equal(rawWritesOf(bad, 'x.js').length, 3);
+  const bad = "b.setAttribute('data-widget', w); c.dataset.verb = v; d.setAttribute(`data-verb`, x); e.removeAttribute('data-verb');\n";
+  assert.equal(rawWritesOf(bad, 'x.js').length, 4);
   assert.match(rawErrors(rawWritesOf(bad, 'x.js')).join(), /setAttribute\('data-widget'.*use tag\(\)/);
+  assert.match(rawErrors(rawWritesOf(bad, 'x.js')).join(), /removeAttribute\('data-verb'\) writes the tag/);
   assert.deepEqual(rawWritesOf("tag(b, 'move', 'move.go');", 'x.js'), []);
   // a comment's words are no call: prose naming tag(…) or a setAttribute is not read
   assert.deepEqual(tagsOf("// tag(n, 'move', 'move.go')\n/* setAttribute('data-verb', v) */", 'x.js'), []);
