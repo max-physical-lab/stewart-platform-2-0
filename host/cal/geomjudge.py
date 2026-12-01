@@ -31,7 +31,7 @@ class GeomModel:
         return cls(doc, rig)
 
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float]:
-        """(e deg (6,): the camera-implied crank less the encoders', rms of the raw-pixel residual at the camera's pose)."""
+        """(e deg (6,): the camera-implied crank less the encoders', rms px of the residual at the camera's pose, in the model camera)."""
         from host.sense.board import BoardObs
 
         q = np.asarray(q, float)
@@ -39,5 +39,6 @@ class GeomModel:
         guess = self.ik.forward(q + MK.zero(self.d), guess=self.home, chord=False)
         pose, _ = self.vb.estimate(obs, self.p, guess)
         e = MK.cranks(self.ik, self.d, pose)[0] - q
-        rms = float(np.sqrt(np.mean((self.vb.predict(pose, self.p, obs.ids) - obs.raw) ** 2)))
-        return np.degrees(e), rms
+        lens, cam0 = self.vb.lens(self.p), self.vb.cam0  # rms in the model camera's pixels, as skipwatch.Model's (TRUST_PX's basis)
+        r = lens.to_model(self.vb.predict(pose, self.p, obs.ids), cam0) - lens.to_model(obs.raw, cam0)
+        return np.degrees(e), float(np.sqrt(np.mean(r ** 2)))

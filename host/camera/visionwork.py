@@ -2,7 +2,7 @@
 store holds: its accepted geometric identification (host/cal/geomjudge.py GeomModel, 12-01), else the board model the baseline fit wrote
 (host/cal/skipwatch.py Model). `model_kind` says which.
 
-Only this child imports the models (mujoco, numba, cv2, scipy); the server takes numbers back through host/worker.py, never the model. The
+Only this child imports the models (mujoco, cv2, scipy, and the identified legs' kernels); the server takes numbers back through host/worker.py, never the model. The
 model is built once per store content (the hash of the sections it is made from), so a still costs one crank-error solve, not a rebuild.
 
     w = Worker("host.camera.visionwork:VisionWork", rig, qos=BACKGROUND)

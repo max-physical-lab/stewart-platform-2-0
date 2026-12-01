@@ -17,8 +17,6 @@ from dataclasses import asdict
 
 import numpy as np
 
-from kin import mech as MK
-
 ACTOR = "ident:geom"
 SENSE, MECH, FIT = "sense", "mech", "geomfit"
 
@@ -64,6 +62,8 @@ def board(doc: dict, rig: dict):
 
 
 def legs(doc: dict) -> np.ndarray:
+    from kin import mech as MK  # (kin.crank's numba kernels: not for a reader of `accepted` alone)
+
     m = doc.get(MECH)
     if m is None:
         return np.zeros(6 * MK.NL)
@@ -78,6 +78,8 @@ def accepted(doc: dict) -> bool:
 
 def sections(vb, p: dict, d, fit: dict) -> dict:
     """{sense, mech, geomfit} for a fit's values (the lens correction folded into the lens: host/sense/board.py fold)."""
+    from kin import mech as MK
+
     vb1, p1 = vb.fold(p)
     tgt = {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(vb1.target).items()}
     sense = {"board": {"target": tgt, "through_cover": bool(vb1.through_cover), "lens": vb1.lens0.to_json(),

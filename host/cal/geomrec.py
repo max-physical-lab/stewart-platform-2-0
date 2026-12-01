@@ -87,6 +87,8 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
         if len(rows) % HOME_EVERY == 0:
             rows.append({"home": True, "target": home.tolist(), "pre": home_pre})
         rows.append({"home": False, "target": p.tolist(), "pre": pre})
+    if (n := sum(not r["home"] for r in rows)) < n_train + n_test:
+        raise ValueError(f"plan: {n} poses left of the {n_train + n_test} wanted (a larger spare, or another seed)")
     return rows
 
 
@@ -117,7 +119,7 @@ def _go(c, pose) -> None:
     T = float(plan_.get("T", 3.0))
     time.sleep(T)
     end = time.monotonic() + 10.0
-    while c.frame(fresh=True).get("host", {}).get("move") is not None:  # (a frame made after the call: never one from before the Go)
+    while c.frame(fresh=True, timeout=10.0).get("host", {}).get("move") is not None:  # (a frame made after the call: never one from before the Go)
         if time.monotonic() > end:
             raise TimeoutError(f"the move to {np.round(pose, 2).tolist()} did not end within {T + 10.0:g} s")
         time.sleep(0.05)
