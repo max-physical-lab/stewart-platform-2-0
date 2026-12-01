@@ -56,7 +56,12 @@ class Node {
   append(...cs) { const ks = this._take(cs); this._place(ks); this.children.push(...ks); this._inserted(); }
   prepend(...cs) { const ks = this._take(cs); this._place(ks); this.children.unshift(...ks); this._inserted(); }
   replaceChildren(...cs) { for (const c of this.children) c.parentNode = null; this.children = []; this.append(...cs); }
-  insertBefore(n, ref) { const [k] = this._take([n]); this._place([k]); this.children = this.children.filter((c) => c !== k); const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, k); this._inserted(); return n; }
+  // a fragment moves all its children, in order, before ref (appended when ref is not a child)
+  insertBefore(n, ref) { const ks = this._take([n]); this._place(ks); this.children = this.children.filter((c) => !ks.includes(c)); const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, ...ks); this._inserted(); return n; }
+  // a node is connected when its root is the document body (the page the kit writes its reason nodes into)
+  get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === globalThis.document?.body; }
+  // true for the node itself and any node below it
+  contains(other) { for (let n = other; n; n = n.parentNode) if (n === this) return true; return false; }
   // a browser runs the selectedness algorithm when options are inserted: a select with options and none selected (after value = an
   // unlisted one, or selectedIndex = -1) selects its first option; a selected option stays selected
   _inserted() {
@@ -114,7 +119,8 @@ class DOMParser {
 }
 
 export function install() {
-  globalThis.document = { createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
+  const body = new Node('body');
+  globalThis.document = { body, createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
     createDocumentFragment: () => Object.assign(new Node('#document-fragment'), { nodeType: 11 }) };
   globalThis.DOMParser = DOMParser;
 }
