@@ -1,4 +1,4 @@
-"""The machine's response to one disturbance (host/disturb.py), from samples
+"""The machine's response to one disturbance (host/world/disturb.py), from samples
 of it, every SAMPLE (2 ms) of simulated time.
 
 A sample: t (s), the deviation (6: mm, deg; the true pose less the

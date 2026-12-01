@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from host.emu import emuworld
-from host import world
+from host.world import world
 from host.emu.camwire import TRUTH, CamWire
 from host.emu.process import launch
 from host.link.linkio import Clock
@@ -32,7 +32,7 @@ def _wire(t=0.0):
 def test_a_push_ends_on_the_wires_schedule_and_the_world_stops_there():
     w = _wire(1.0)
     w.plant.placed, w.plant.ball, w.plant.push = True, SimpleNamespace(mass=0.046, k=0.4, radius=0.02), np.zeros(3)
-    w.plant.hits, w.plant.table = np.full(3, np.inf), 0.0  # (the ball never reaches the table: host/world.py fell)
+    w.plant.hits, w.plant.table = np.full(3, np.inf), 0.0  # (the ball never reaches the table: host/world/world.py fell)
     assert world.ball(w.plant, w, np.random.default_rng(0), "push") is None
     assert np.linalg.norm(w.plant.push) > 0 and w.next_event() == pytest.approx(1.0 + world.PUSH_S)  # the world advances no further
     w.plant.t = 1.0 + world.PUSH_S - 1e-6
@@ -127,7 +127,7 @@ def test_a_tap_on_the_emulators_plate_is_tracked_as_the_sims_and_its_world_is_re
         while emu.world is None and time.monotonic() < end:
             time.sleep(0.05)
         assert emu.world is not None and emu.world["ball"] is None and len(emu.world["load"]) == 6
-        time.sleep(0.3 / SCALE)  # the baseline window (host/disturb.py WINDOW)
+        time.sleep(0.3 / SCALE)  # the baseline window (host/world/disturb.py WINDOW)
         eid = emu.disturb({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.08, "at": [90, -30], "dir": [0, 0, -1]})
         assert eid == 1
         ev, end = None, time.monotonic() + 4 / SCALE

@@ -9,7 +9,7 @@
 3. **近奇異是 Type-2**：連桿只能沿自己的線出力，六條連桿線線性相依時無法傳遞缺的那個方向的力。在這些姿態，平台在連桿線退化的方向上變軟，衝擊的位移放大，驅動器的曲柄需求不變；近奇異區內平台可能雙穩（同一設定點停在不同下垂）。
 4. **動作空間加條件邊際（已採用、預設啟用）**：`space/condition.py` 要求誤差球上 σ_min(Ã) ≥ `COND` 0.25，姿態本身的 σ 至少 `COND + FALL`（FALL 0.08，隨誤差 e 縮放）。`COND` 0.25 約等於線性重力下垂 ≤ 0.5 mm。代價是認證體積變小；`SEARCH` 13（`space/space.py`）是它的版本號。
 5. **串流在重力吃掉驅動器餘裕時停下，不崩潰**：`host/streambudget.py` 的 `room` 為驅動器加速上限的一半減去重力轉矩，≤ 0 時丟 `GravityLimit`（`host/streamparts.py`）；`host/setpoint.py` 把目標退回最後一個預算撐得住的姿態煞停，frame 的 `limit` 告訴頁面原因。之後目標要 `StreamBudget.holds` 通過才接受。Move（`host/plan.py`）沿直線被牆擋時正常拒絕。
-6. **衝擊上限**（`host/primitive.py` `HIT`）：扭擊 0.5 N·m·s（原 0.8；roll 的 stall trip 在約 0.8 N·m·s，0.8 已貼在門檻上）。
+6. **衝擊上限**（`host/world/primitive.py` `HIT`）：扭擊 0.5 N·m·s（原 0.8；roll 的 stall trip 在約 0.8 N·m·s，0.8 已貼在門檻上）。
 
 ## 1. 奇異的判準
 
@@ -36,7 +36,7 @@
 | `space/kinematic.py` | 誤差球上的運動學判定 |
 | `host/streambudget.py`、`host/streamparts.py` | 串流的重力餘裕、`GravityLimit` |
 | `host/setpoint.py` | 串流濾波器停在最後一個可行姿態 |
-| `host/response.py` | 失效判定（fault、離開名目動作空間、6 s 內未回到 0.1 mm／0.05° 帶） |
-| `host/primitive.py` | 手勢衝擊上限 `HIT`、串流上限 `STREAM` |
+| `host/world/response.py` | 失效判定（fault、離開名目動作空間、6 s 內未回到 0.1 mm／0.05° 帶） |
+| `host/world/primitive.py` | 手勢衝擊上限 `HIT`、串流上限 `STREAM` |
 
 衝擊響應在 Stream-hold 下與時脈抽樣（seed）無關：目標不變，驅動器時脈與 F5 送達不進迴路，響應只由驅動器內迴路決定。

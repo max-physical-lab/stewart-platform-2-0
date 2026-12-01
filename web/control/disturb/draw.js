@@ -1,4 +1,4 @@
-// The world's loads in the 3D scene, as the host's frames say (sim.disturb: host/disturb.py): an arrow at each acting
+// The world's loads in the 3D scene, as the host's frames say (sim.disturb: host/world/disturb.py): an arrow at each acting
 // force's point, its length by the force it applies now (each event's own `now`; arrowLength: sqrt to the host's limit
 // for its shape and target, hello.sim.disturb.limits), its head on the plate, turned with the load's sign; an arc about
 // each acting couple's axis (its radius a fixed share of the plate's); an arrow under the base for the table's shaking;
@@ -115,7 +115,7 @@ export function makeLoads(v, rig, limits = {}) {
           flash(this.anchor(e, ball), e.size, e.on === 'base' ? 220 : e.on === 'torque' ? 90 : 40, e.on === 'force', limitOf(e, e.on));
         }
         if (!e.live || e.now == null) continue;
-        const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/disturb.py)
+        const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/world/disturb.py)
         const dir = (e.dir ?? []).map((c) => sign * c), lim = limitOf(e, e.on), len = arrowLength(x, lim); // a couple has no dir
         if (e.on === 'force' && i < forces.length) {
           put(forces[i++], onTop(e.at), dir, len, sign < 0, hue(x, lim, 'force'));

@@ -82,7 +82,7 @@ uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py     
 | 偏置（offset） | 球在多遠處靜止放開（板緣 140 mm） |
 | 風（wind） | 球上持續的滾動加速度（m/s²，4 s） |
 | 水平誤差 | 機器零點的隱藏誤差（°，沿該方向） |
-| 敲、推、階躍負載、配重 | 頂板上的外力（`host/disturb.py`，同穩定性電池） |
+| 敲、推、階躍負載、配重 | 頂板上的外力（`host/world/disturb.py`，同穩定性電池） |
 | 桌面搖晃 0.5–8 Hz | 底座的正弦加速度（m/s²，3 s） |
 | 穩態誤差 | 無擾動 5 s，最後 1 s 的 rms |
 | 沉降時間 | 60 mm 偏置進 5 mm 並留住 |
@@ -188,11 +188,11 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 
 ## 穩定性電池（種子 1，`1eda80ba`）
 
-敲側 4.53 N·s、邊緣向下 3.81 N·s、推 135 N、階躍 113 N（110 mm）、配重 10 kg（110 mm）、扭（yaw）0.905 N·m·s、風 37.4 N rms、桌面 3 Hz 9.51 m/s²：與梯子欄一致。頻率響應（Stream 保持在 home 的 chirp 0.5–100 Hz，10 s）：板的共振在 **37–42 Hz**，峰值／靜態 1.3–1.6；到 10 Hz 增益 1、相位 −8°，20 Hz −17°。chirp 長 10 s 是 100 Hz 上每列需 2 個 plant 步、`host/profiles.py` 的列數上限 60000 的結果。
+敲側 4.53 N·s、邊緣向下 3.81 N·s、推 135 N、階躍 113 N（110 mm）、配重 10 kg（110 mm）、扭（yaw）0.905 N·m·s、風 37.4 N rms、桌面 3 Hz 9.51 m/s²：與梯子欄一致。頻率響應（Stream 保持在 home 的 chirp 0.5–100 Hz，10 s）：板的共振在 **37–42 Hz**，峰值／靜態 1.3–1.6；到 10 Hz 增益 1、相位 −8°，20 Hz −17°。chirp 長 10 s 是 100 Hz 上每列需 2 個 plant 步、`host/world/profiles.py` 的列數上限 60000 的結果。
 
 ## 手勢（Disturb 頁）的上限：每個手勢在自己的上限下要撐得住
 
-頁面手勢的上限（`host/primitive.py` STREAM／HIT；球的是 `host/ballcaps.py`）是承諾：手在上限內做什麼，機器都不丟球、不跳脫、能回到靜止。球的上限不能是固定牛頓：風限是滾動加速度，力 = m·(1+k)·a；46 g 高爾夫球 0.05 N 是滾動 0.78 m/s²，超過預設控制的風限 0.476，2.7 g 乒乓球更是 18 m/s²（把球甩出板）。現在：風 = 0.3 · m·g·sin(傾角上限)（高爾夫約 0.024 N，滾動 ≈ 0.4 m/s²），敲 = 0.5 m/s × m；頁面從 hello 與每個 frame 的 `disturb.cap` 取當前球的上限。桌面上限 1.5 m/s²（低於梯子量到的最差桌搖極限 1.68 m/s²），扭擊上限 0.5 N·m·s（roll 的 stall 門檻是 0.795，`docs/impulse-singularity.md`）。
+頁面手勢的上限（`host/world/primitive.py` STREAM／HIT；球的是 `host/world/ballcaps.py`）是承諾：手在上限內做什麼，機器都不丟球、不跳脫、能回到靜止。球的上限不能是固定牛頓：風限是滾動加速度，力 = m·(1+k)·a；46 g 高爾夫球 0.05 N 是滾動 0.78 m/s²，超過預設控制的風限 0.476，2.7 g 乒乓球更是 18 m/s²（把球甩出板）。現在：風 = 0.3 · m·g·sin(傾角上限)（高爾夫約 0.024 N，滾動 ≈ 0.4 m/s²），敲 = 0.5 m/s × m；頁面從 hello 與每個 frame 的 `disturb.cap` 取當前球的上限。桌面上限 1.5 m/s²（低於梯子量到的最差桌搖極限 1.68 m/s²），扭擊上限 0.5 N·m·s（roll 的 stall 門檻是 0.795，`docs/impulse-singularity.md`）。
 
 驗證：每個手勢在上限下 × 機器樣本 × 方向 × 兩種球 × Balance／Stream，`53c8ead`（桌面與扭）**1200/1200 撐住**；先前完整探測 1184 次中，桌面正弦在舊上限 8 m/s² 的 1、2 Hz 每個種子都丟球，所以上限降到 1.5。
 

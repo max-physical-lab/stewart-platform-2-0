@@ -16,7 +16,7 @@ from twin.proxies import DYN
 from hw.ball import BALLS, CONTACT_W, damping_ratio
 from plant.plant import Plant
 from hw.flight import fly
-from host import world
+from host.world import world
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
@@ -104,7 +104,7 @@ def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
     assert px and (p.m.geom_contype[px] & DYN).all()  # each other's, always (twin/proxies.py)
     assert p.hits[3] == 0 and ct() == 0  # parked
     p.place_ball((0, 0))
-    assert ct() == 2  # in play: Python's own checks (host/world.py _let_go) see them
+    assert ct() == 2  # in play: Python's own checks (host/world/world.py _let_go) see them
     p.run(p.s + 100)
     assert p.hits[3] == 0 and ct() == 0  # resting inside the plate: the plate alone
     p.release_ball([2000.0, 0, 3000], [0, 0, 0])  # far out

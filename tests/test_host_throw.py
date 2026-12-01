@@ -1,4 +1,4 @@
-"""The hand on the simulated machine as the emulator runs it (host/world.py, host/emu/camwire.py; in this process:
+"""The hand on the simulated machine as the emulator runs it (host/world/world.py, host/emu/camwire.py; in this process:
 tests/simworld.py): a throw that misses falls to the table and is taken out of the world; a drop that is not one and a throw
 out of reach are refused and change nothing; the dice drop one of Balance's verified drops. (What the pages are told:
 tests/test_emuworld.py.)"""
@@ -23,7 +23,7 @@ def test_a_throw_that_misses_falls_to_the_table_and_is_taken_out_of_the_world(wo
     fell = None
     for _ in range(120):  # 0.4 m above the plate top, the table ~0.27 m below it: ~0.37 s
         w.advance(0.005)
-        if not w.plant.placed:  # it reached the table (host/world.py fell, in the camera wire's pump)
+        if not w.plant.placed:  # it reached the table (host/world/world.py fell, in the camera wire's pump)
             fell = w.plant.t
             break
     assert fell is not None and 0.3 < fell - t0 < 0.4

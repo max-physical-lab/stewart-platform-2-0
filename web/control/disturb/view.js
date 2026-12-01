@@ -1,4 +1,4 @@
-// The world's disturbances on the control page (host/disturb.py): the Disturb card (card.js), the dock (guia.js), the
+// The world's disturbances on the control page (host/world/disturb.py): the Disturb card (card.js), the dock (guia.js), the
 // hands on the plate, its rim, the ball and the table (gesture.js; gpick.js, gtarget.js) with their HUD (ghud.js), the
 // weight (gweight.js), the ✕ of a load that stays (pins.js), and the loads drawn in the scene (draw.js). The tool's state
 // lives here: the kind (Hit | Hold | Sine | Wind), Lift, the cap (a percentage of the host's), the click's direction on the

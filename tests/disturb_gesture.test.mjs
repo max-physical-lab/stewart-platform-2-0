@@ -1,6 +1,6 @@
 // The hand gestures' arithmetic (web/control/disturb/gmodel.js, gtarget.js, gloop.js, gweight.js): a drag's magnitude
 // on the plate's radius, a click's impulse linear in its charge, the levels and their directions, the commands they send
-// (host/primitive.py's fields) and the wiggle read as a frequency.
+// (host/world/primitive.py's fields) and the wiggle read as a frequency.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,4 +1,4 @@
-"""The pitcher: the simulated world's hand throwing the ball (host/world.py),
+"""The pitcher: the simulated world's hand throwing the ball (host/world/world.py),
 from any height, any direction, any distance, the way a person or a
 launcher would. A throw is a release: the ball's center p (world mm), its
 velocity v (mm/s) and spin (rad/s, world), and from there it flies
@@ -13,7 +13,7 @@ A command gives the release either way:
   hand, world), distance (mm, horizontal), and at most one of speed (mm/s,
   or "terminal": the ball's terminal speed; arc: "high" for the lob),
   elevation (deg), time (s to the aim), apex (mm: the bottom's highest point
-  above the plate top), spin?}: solved with drag (host/launch.py). With
+  above the plate top), spin?}: solved with drag (host/world/launch.py). With
   none of the four, a drop from rest (distance 0 only).
 - a drop {xy, height, v [vx, vy]} (plate mm, mm/s sideways): from rest at
   that height, as Balance's drops are given (evals/scenarios.py DROP).
@@ -35,7 +35,7 @@ import numpy as np
 from hw.flight import crossing, fly, terminal
 from hw.drop import DROP, DROP_V
 
-from . import launch
+from host.world import launch
 from host.base.refused import is_number
 
 SPEED_MAX = 80e3  # mm/s: a golf drive's ball speed is ~70 m/s
@@ -72,7 +72,7 @@ ENVELOPES = {
     "drops1": {"label": "drops ≤ 1 m", "height": [DROP_MIN, 1000]},
     "drops20": {"label": "drops ≤ 20 m", "height": [DROP_MIN, SLIDER_MAX]},
     "throws": {"label": "throws", "height": [200, 3000], "distance": [1000, 6000], "apex": [200, 2500]},
-    "verified": {"label": "Balance's drops"},  # rolled by the host (host/world.py), not here
+    "verified": {"label": "Balance's drops"},  # rolled by the host (host/world/world.py), not here
 }
 
 

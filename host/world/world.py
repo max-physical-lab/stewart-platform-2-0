@@ -1,6 +1,6 @@
 """The simulated world's hand (the emulator's `sim` actions, host/emu/camwire.py): what a person
 does on the real machine's side — the ball put down, dropped, thrown from
-anywhere (host/pitch.py), flicked, pushed, taken away — and a script's push
+anywhere (host/world/pitch.py), flicked, pushed, taken away — and a script's push
 on the platform. None of it is the host's: on the real machine these
 happen, the host only sees their effect. Nothing here asks whether the host
 can handle it: a throw may miss, hit a leg or overload the plate.
@@ -15,10 +15,10 @@ import numpy as np
 from hw.drop import drop_case
 from space.runtime import Space
 
-from . import pitch
+from host.world import pitch
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand: the emulator's `sim` actions (the verb table reads it)
-DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
+DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/world/disturb.py)
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
@@ -46,13 +46,13 @@ def _let_go(plant, rel: pitch.Release) -> None:
 
 
 def preview(plant, msg: dict) -> dict:
-    """A throw's release and predicted flight (host/pitch.py describe); nothing is thrown."""
+    """A throw's release and predicted flight (host/world/pitch.py describe); nothing is thrown."""
     return pitch.describe(plant, *pitch.release(plant, msg))
 
 
 def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = None) -> dict | None:
     """One ball action, in a random direction where it has one; a drop where `msg` aims it, a
-    throw as it gives it (host/pitch.py). -> what a drop or throw let go (pitch.describe), else None."""
+    throw as it gives it (host/world/pitch.py). -> what a drop or throw let go (pitch.describe), else None."""
     msg = msg or {}
     a = rng.uniform(0, 2 * np.pi)
     u = np.array([np.cos(a), np.sin(a)])
@@ -112,7 +112,7 @@ def fell(plant) -> bool:
 
 
 def nominal(space: Space, pose: Iterable[float]) -> bool:
-    """Is a pose inside the machine's motion space as it is (host/disturb.py's responses): without the operational error ball
+    """Is a pose inside the machine's motion space as it is (host/world/disturb.py's responses): without the operational error ball
     (space/runtime.py Space's engine: where the machine is, not where a command may go). It closes, every joint and partner range holds,
     and no two parts come closer than the space's margin (the meshes). ~10-25 ms a check (130 ms the first, compiling): a Disturber
     given a Space of its own asks it. `pose` is inside the motion space, from zero (the branch the machine is on)."""

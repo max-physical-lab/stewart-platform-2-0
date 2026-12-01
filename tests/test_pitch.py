@@ -1,4 +1,4 @@
-"""The pitcher (host/pitch.py, host/launch.py, host/world.py): the drag
+"""The pitcher (host/world/pitch.py, host/world/launch.py, host/world/world.py): the drag
 launch lands on its aim, from any height and direction; non-physical input
 is refused, nothing the host could not catch is."""
 
@@ -12,7 +12,7 @@ from hw.ball import BALLS
 from plant.hit import PARTS
 from plant.plant import Plant
 from hw.flight import crossing, fly, terminal
-from host import launch, pitch, world
+from host.world import launch, pitch, world
 
 
 @pytest.fixture(scope="module")

@@ -18,7 +18,8 @@ from hwc.robot import validate_robot
 from hwc.serve.lease import Lease
 from jsonschema import Draft202012Validator
 
-from host import launch, machsel, robotjson
+from host.world import launch
+from host import machsel, robotjson
 from host.modereg import MODES
 from host.opening import Opening
 from host.policy import REAL_POLICY

@@ -4,7 +4,7 @@
 // drag is a level: its magnitude the drag's length over the plate's radius on the screen, its direction the drag, held to
 // the cap. Hit streams it while it is held; Hold keeps it on release (until its ✕); Sine loops a wiggle at its own
 // frequency; Wind sends a gust on release. Shift on release holds in any kind. Every command is a host primitive
-// (host/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
+// (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
 // the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (drag.js) never gets it.
 import { BEAT_MS, DIRS, SEND_MS, axisWord, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
   streamMsg } from './gmodel.js';

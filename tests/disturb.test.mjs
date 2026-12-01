@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 import { arrowLength, command, mark, resultLine, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
 
-// the host's limits (host/kinds.py LIMITS: per shape, then target) and its mass top (MASS_MAX)
+// the host's limits (host/world/recipes.py LIMITS: per shape, then target) and its mass top (MASS_MAX)
 const LIMITS = { tap: { force: 20, torque: 2, base: 2 }, push: { force: 300, torque: 30, base: 50 } };
 LIMITS.wind = LIMITS.push;
 LIMITS.sine = LIMITS.push;

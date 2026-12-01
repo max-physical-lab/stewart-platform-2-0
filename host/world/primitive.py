@@ -1,4 +1,4 @@
-"""The one disturbance primitive the gestures and the recipes share (host/kinds.py are the recipes).
+"""The one disturbance primitive the gestures and the recipes share (host/world/recipes.py are the recipes).
 
     {type: sim, action: disturb, target: plate | ball | base, kind: force | torque | accel | mass,
      profile: impulse | hold | stream | periodic | noise, size, point?, dir?, ...}
@@ -10,7 +10,7 @@
   or, without it, until stopped; `rise` s) | stream (the level is the page's, live: `{action: stream, id, vec}`; ends
   when the page lets go or goes quiet for TTL) | periodic (`size` = amplitude, `f` Hz × `T` s, or a chirp `f0` → `f1`)
   | noise (a recipe's wind: `size` = gust rms, `mean`, `lo`, `hi`, `T`).
-`lower` makes a primitive the recipe-shaped message host/kinds.py `resolve` checks (so the limits are one
+`lower` makes a primitive the recipe-shaped message host/world/recipes.py `resolve` checks (so the limits are one
 set); `expand` is the other way, from a resolved event (the page says what a gesture equals: `phrase`).
 The gestures' own caps (STREAM, HIT) are the verified margins of the stability battery
 (reports/baseline/battery: an edge tap 2.69 N·s, a yaw tap 0.905 N·m·s, a side push 135 N), kept under.
@@ -21,11 +21,11 @@ from __future__ import annotations
 KINDS_P = ("force", "torque", "accel", "mass")
 PROFILES = ("impulse", "hold", "stream", "periodic", "noise")
 OF = {("plate", "force"): "force", ("plate", "torque"): "torque", ("base", "accel"): "base", ("ball", "force"): "ball"}
-# N, N·m, m/s²: a held or streamed level's cap (the ball's: host/ballcaps.py, per ball). The table's is under the table-shake
+# N, N·m, m/s²: a held or streamed level's cap (the ball's: host/world/ballcaps.py, per ball). The table's is under the table-shake
 # ladder's worst margin (1.68 m/s² at 0.5 Hz, golf: it is the plate's cone, g·sin(tilt)): a slide or a loop at 8 m/s²
 # lost the ball at 1 and 2 Hz in every machine sample (measured with a tool since removed, 2026-10-20)
 STREAM = {"force": 60.0, "torque": 3.0, "base": 1.5}
-# N·s, N·m·s, m/s: an impulse's cap (the ball's: host/ballcaps.py). The torque's 0.5 is 63 % of the lowest stall trip
+# N·s, N·m·s, m/s: an impulse's cap (the ball's: host/world/ballcaps.py). The torque's 0.5 is 63 % of the lowest stall trip
 # (roll 0.795, pitch 0.83, yaw 1.08 N·m·s: docs/impulse-singularity.md); 0.8 was on roll's
 HIT = {"force": 2.5, "torque": 0.5, "base": 0.5}
 TTL = 1.0  # s of simulated time: a stream the page stopped feeding ends

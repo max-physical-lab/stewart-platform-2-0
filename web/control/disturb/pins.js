@@ -25,7 +25,7 @@ export function makePins(v, loads, send, controls) {
   controls?.addEventListener('change', onChange);
   window.addEventListener('resize', onResize);
 
-  let stayShapes = []; // the shapes a hand leaves acting: hello.sim.disturb.dock.stays (host/kinds.py STAYS)
+  let stayShapes = []; // the shapes a hand leaves acting: hello.sim.disturb.dock.stays (host/world/recipes.py STAYS)
   const stays = (e) => e.kind === 'weight' || stayShapes.includes(e.shape); // a weight stays too (its id ends it)
 
   return {

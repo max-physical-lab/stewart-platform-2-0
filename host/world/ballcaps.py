@@ -1,4 +1,4 @@
-"""What a hand may do to the ball, per ball (the gestures' caps, host/primitive.py, are the other targets').
+"""What a hand may do to the ball, per ball (the gestures' caps, host/world/primitive.py, are the other targets').
 
 A force on the ball is a wind: the machine holds the ball against it by tilting the plate, so the largest wind it
 can hold is the plate's own: the rolling acceleration g·sin(tilt)/(1 + k) (control/balancer.py a_cap), i.e. a force

@@ -46,7 +46,7 @@ code: the same bits).
   plate's top there: tests/test_hit.py), where only the plate can be hit.
 - `before` and `after` a plant step, on the state `hits` = [the spring's
   ω, touched in the last step, the ball's lowest z since `fell` read it
-  (host/world.py: a ball bouncing off the table is seen there between the
+  (host/world/world.py: a ball bouncing off the table is seen there between the
   session's chunks), the parts in the world (1) or not (0)] and the
   constants B, HB, PXG, PXB (plant/ballworld.py).
 """

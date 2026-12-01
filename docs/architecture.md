@@ -196,8 +196,8 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
   - **拖曳頂板**（`web/control/drag.js`、`dragmath.js`，Stream 與 Move）：水平面上滑，Shift 升降，Alt 繞中心轉 yaw；指標下的姿態成為目標。Stream 裡即時串流，放開後等主機走完（`host.walking` false）再接手主機停的那一點。Move 裡放開是 `set`（設目標、檢查碰撞、問牆）。
   - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `{type: move, target, speed}`，主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min / T；T_min 由轉速 `hw/servo.py` `RPM_MAX` 2500 與轉矩求得）。
   - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`catch/track.js`，與 `evals/scenarios.py` 同門檻；主機不判定接球）。
-- **球**（`catch/pitcher.js`、`catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
-- **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/disturb.py`）：Tap、Push、Step、Weight、Sine、Chirp、Wind、Twist、Shake 等預設，3D 內畫力箭頭與底座加速度，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在下方。
+- **球**（`catch/pitcher.js`、`catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/world/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
+- **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/world/disturb.py`）：Tap、Push、Step、Weight、Sine、Chirp、Wind、Twist、Shake 等預設，3D 內畫力箭頭與底座加速度，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在下方。
 - **碰撞**（Stream／Move）：檢查目標姿態（`POST /api/report`）；放開滑桿後自動檢查，姿態一動就丟掉還在路上的答案。
   - **熱圖**（`POST /api/heat`，`space/heat.py`；頁面 `heat.js` 只上色與畫）：相撞與近距零件依帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃），只取 4 mm 內的面，細分到 1.25 mm（`space/nbrefine.py`，全部零件共用 8 萬面預算）；距離在 `space/nbnear.py`（球樹最近點、角度加權偽法向量）。兩曲面交線畫白線。
   - 清單每一項可點：相機轉到接觸點（報告的 `at`）。

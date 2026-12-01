@@ -1,5 +1,5 @@
 // A throw in the 3D scene: the ball at its release point (see-through), the
-// host's predicted free flight (host/pitch.py describe: drag, spin; no
+// host's predicted free flight (host/world/pitch.py describe: drag, spin; no
 // contacts) as a line in the target / command color --amber, and a ring
 // where it comes down through the plate's top. Before a throw it is the
 // pitcher's preview (dashed); in flight the throw let go (solid), so the

@@ -10,7 +10,7 @@ after it; `pump` then writes each frame that is in (its ready time passed) as on
     ROW  "<5d": t, ready (plant s), u, v (px; NaN: not seen), d (px; NaN: none)
     TRUTH "<7d" (--camera-truth, tests only): the row and the ball's true x, y on the plate (mm)
 
-The ball: `ball <act> [json]`, act one of host/verbtable.py BALL_ACTIONS (host/world.py ball, the page's own actions). A push ends
+The ball: `ball <act> [json]`, act one of host/verbtable.py BALL_ACTIONS (host/world/world.py ball, the page's own actions). A push ends
 on a schedule: this wire is world.ball's runner (`at`), its due actions run on the plant when the world reaches them (the serving
 loop advances no further than `next_event`). The plant is the inner Plant, unpowered as the emulator's is: world.ball's paths
 (pitch.release, _let_go: flush, release_ball, placed, park_ball, kick, push) read only Plant state.
@@ -71,9 +71,9 @@ class CamWire:
         return min(t + 1e-12, ready + 1e-12, self.due[0][0] if self.due else math.inf)
 
     def pump(self) -> int:
-        """The hand's due actions, a ball that reached the table taken out of the world (host/world.py fell), then expose if due
+        """The hand's due actions, a ball that reached the table taken out of the world (host/world/world.py fell), then expose if due
         and write every frame that is in; the number written."""
-        from host import world
+        from host.world import world
 
         while self.due and self.due[0][0] <= self.plant.t:
             heapq.heappop(self.due)[2](self.plant)
@@ -89,9 +89,9 @@ class CamWire:
         return len(out)
 
     def ball(self, act: str, msg: dict) -> dict | None:
-        """The world's hand: host/world.py ball on the inner plant, this wire its runner (a push's end); `preview`: a throw's
+        """The world's hand: host/world/world.py ball on the inner plant, this wire its runner (a push's end); `preview`: a throw's
         release and predicted flight, nothing thrown (world.preview)."""
-        from host import world
+        from host.world import world
 
         return world.preview(self.plant, msg) if act == "preview" else world.ball(self.plant, self, self.rng, act, msg)
 

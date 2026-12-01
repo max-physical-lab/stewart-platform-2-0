@@ -47,7 +47,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from .safety.guard import Safety
     from .scriptrun import ScriptRun
     from .served.realtwin import home_plan
-    from . import world
+    from host.world import world
 
     t_wall = time.perf_counter()
     rng = np.random.default_rng(zlib.crc32(name.encode()))

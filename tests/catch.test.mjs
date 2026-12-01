@@ -179,7 +179,7 @@ test("aim: the host's world points are drawn as they are, so Balance about home 
   }
 });
 
-test('command: the aimed form host/pitch.py takes, one launch setter, backspin lifting', () => {
+test('command: the aimed form host/world/pitch.py takes, one launch setter, backspin lifting', () => {
   const base = { aim: [10, -5], height: 1500, distance: 3000, azimuth: 90, arc: 'low', spin: 0 };
   assert.deepEqual(command({ ...base, by: 'rest', value: 0 }), { aim: [10, -5], height: 1500, azimuth: 90, distance: 0 });
   assert.deepEqual(command({ ...base, by: 'speed', value: 9 }), { aim: [10, -5], height: 1500, azimuth: 90, distance: 3000, speed: 9000, arc: 'low' });

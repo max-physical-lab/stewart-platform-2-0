@@ -1,4 +1,4 @@
-"""The disturbance primitive (host/primitive.py): every recipe is one, lowering it gives the recipe's own event
+"""The disturbance primitive (host/world/primitive.py): every recipe is one, lowering it gives the recipe's own event
 (the battery's numbers cannot move), and the live kinds the gestures use — a streamed hand, a held push, a kick
 and a push on the ball, the table's jolt — act, are capped and end, on the simulated machine as the emulator serves
 them (host/emu/worldwire.py, in this process: tests/simworld.py)."""
@@ -6,11 +6,11 @@ them (host/emu/worldwire.py, in this process: tests/simworld.py)."""
 import numpy as np
 import pytest
 
-from host import disturb
+from host.world import disturb
 from hw.ball import BALLS
-from host.ballcaps import G, hit_cap, stream_cap
-from host.kinds import ALL, resolve
-from host.primitive import STREAM, TTL, expand, lower, phrase
+from host.world.ballcaps import G, hit_cap, stream_cap
+from host.world.recipes import ALL, resolve
+from host.world.primitive import STREAM, TTL, expand, lower, phrase
 from tests.simworld import World
 
 RNG = np.random.default_rng(0)
@@ -129,7 +129,7 @@ def test_gestures_are_held_to_their_caps(live):
 
 
 def test_a_ball_takes_a_wind_and_a_kick_in_proportion_to_its_own_weight():
-    """host/ballcaps.py: the cap is a fraction of the ball's weight (a force of m·g·sin(tilt) is the most the plate's cone
+    """host/world/ballcaps.py: the cap is a fraction of the ball's weight (a force of m·g·sin(tilt) is the most the plate's cone
     holds, whatever the ball's k), a kick's is its speed × its mass: a lighter ball is given less, not the same newtons."""
     golf, pp, tilt = BALLS["golf"], BALLS["pingpong"], 10.9
     assert stream_cap(golf, tilt) == pytest.approx(0.3 * golf.mass * G * np.sin(np.radians(tilt)))

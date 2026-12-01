@@ -92,7 +92,7 @@ OWNERS: dict[str, str | None] = {
     "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/machine/timing.py", "CAN_BIT_RATE": "hw/can.py",
     "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
     "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
-    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "host/cal/boardrun.py",
+    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/world/launch.py", "BOARD_DT": "host/cal/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
     "PEAK": "host/cal/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
     "HOLD_ERR": "host/base/rigdata.py", "RAMP_ERR": "host/base/rigdata.py", "TH_MIN": "host/base/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
@@ -134,7 +134,7 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
      "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "kin/crankkernel.py"},
      "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
-    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/base/refused.py", "host/profiles.py",
+    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/base/refused.py", "host/world/profiles.py",
      "vision/camd_http.py"}, "is-number"),  # (the _num of profiles and camd_http read a field with its range or default)
     ("refusal: one class", _defs("Refused"), {"host/base/refused.py"}, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, "stream-filter"),

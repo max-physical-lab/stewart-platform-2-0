@@ -1,4 +1,4 @@
-"""The live loads of host/disturb.py: a force on the ball (the world's finger, `plant.push`), and a streamed level
+"""The live loads of host/world/disturb.py: a force on the ball (the world's finger, `plant.push`), and a streamed level
 the page sends while it holds (`{action: stream, id, vec}`: a hand dragging), ended when it goes quiet (TTL)."""
 
 from __future__ import annotations
@@ -7,9 +7,9 @@ import math
 
 import numpy as np
 
-from .kinds import Refused
-from .ballcaps import hit_cap as ball_hit, stream_cap as ball_stream
-from .primitive import HIT, STREAM, TTL, phrase
+from host.world.recipes import Refused
+from host.world.ballcaps import hit_cap as ball_hit, stream_cap as ball_stream
+from host.world.primitive import HIT, STREAM, TTL, phrase
 
 
 def ball(self, ev: dict) -> float | None:

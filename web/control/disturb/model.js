@@ -1,9 +1,9 @@
 // The Disturb card's arithmetic, no DOM (tests/disturb.test.mjs): the presets' editable fields, the command a preset
 // sends, the size a percentage of the host's top, an arrow's length and the verdict. The kinds, their defaults and
-// limits are the host's (hello.sim.disturb: host/kinds.py: limits per shape and target, massMax); only how a page
+// limits are the host's (hello.sim.disturb: host/world/recipes.py: limits per shape and target, massMax); only how a page
 // edits them is here.
 
-// field: [key, label, unit, min, max, step] per time shape: the UI's slider ranges, a subset of what host/profiles.py accepts (the host re-validates)
+// field: [key, label, unit, min, max, step] per time shape: the UI's slider ranges, a subset of what host/world/profiles.py accepts (the host re-validates)
 export const FIELDS = {
   tap: [['ms', 'for', 'ms', 0.5, 20, 0.5]],
   push: [['rise', 'rise', 's', 0, 2, 0.05], ['hold', 'hold', 's', 0, 10, 0.1]],
@@ -37,7 +37,7 @@ export function command(name, k, edits) {
 // mm of arrow for a load of `x` in a unit whose top is `top`: 20 mm at nothing, 140 at the top, sqrt between
 export const arrowLength = (x, top) => 20 + 120 * Math.sqrt(Math.min(1, Math.abs(x) / top));
 
-// A response's words (host/response.py metrics).
+// A response's words (host/world/response.py metrics).
 export function verdict(m) {
   if (!m) return '';
   const bits = [`peak ${m.peakMm?.toFixed(3) ?? '–'} mm ${m.peakDeg?.toFixed(3) ?? '–'}°`];
@@ -52,7 +52,7 @@ export function verdict(m) {
 
 export const mark = (m) => (!m?.done ? '…' : m.survived === null ? '?' : m.survived ? '✓' : '✗');
 
-// the result line of a load's response (host/disturb.py frame): mark · duration · peak · settle. The duration is a
+// the result line of a load's response (host/world/disturb.py frame): mark · duration · peak · settle. The duration is a
 // series' T, or a ball push's hold (the only load whose frame carries hold; a ball's T is None).
 export function resultLine(done) {
   const m = done.metrics;

@@ -21,7 +21,7 @@ export function onPlate(world, pose, center, plateTop, r) {
   return { pos: [l[0], l[1]], gap: l[2] - plateTop - r };
 }
 
-// A throw's release height the way the host gives it (host/pitch.py verified: the
+// A throw's release height the way the host gives it (host/world/pitch.py verified: the
 // ball's bottom above the plate's top, in the plate frame, as the plate stands now),
 // from the pose of the last frame; null before any frame has shown the plate.
 export function dropHeight(p, pose, center, plateTop, r) {

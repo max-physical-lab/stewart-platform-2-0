@@ -1,5 +1,5 @@
 // The pitcher's throw as the card holds it, and the command it sends (pure:
-// no DOM). The host solves and checks it (host/pitch.py: release, launch
+// no DOM). The host solves and checks it (host/world/pitch.py: release, launch
 // with drag, physical bounds); nothing here flies a ball.
 //
 // shot: {aim: [x, y] plate mm (where it should land), height mm (the ball's
@@ -14,7 +14,7 @@ import { RAD_PER_DEG } from '../../shared/units.js';
 
 export const BY = ['rest', 'speed', 'elevation', 'time', 'apex'];
 
-// The sim action's fields for a shot (host/pitch.py's aimed form).
+// The sim action's fields for a shot (host/world/pitch.py's aimed form).
 export function command(s) {
   const out = { aim: s.aim, height: s.height, azimuth: s.azimuth, distance: s.by === 'rest' ? 0 : s.distance };
   if (s.by === 'speed') out.speed = s.value === 'terminal' ? 'terminal' : s.value * 1000;

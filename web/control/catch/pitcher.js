@@ -4,7 +4,7 @@
 // direction, flick it, push it, set it down, take it away. Sent to the live
 // session as sim actions (host/emu/camwire.py, link.js sim); it never drives the
 // platform, and nothing here flies a ball: the host solves the launch with
-// drag and answers a preview with its predicted arc (host/pitch.py), drawn
+// drag and answers a preview with its predicted arc (host/world/pitch.py), drawn
 // in the scene (aim.js) with the release speed, flight time and landing.
 // The pad is the plate from above: drag the ball for where it should land,
 // the hand on the rim for the side it comes from. A preset, or the die over
@@ -144,7 +144,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   }
   function roll() {
     status.set('');
-    if (pool.get() === 'verified' && envelope) { // the host rolls it, as Balance's Monte Carlo draws them (host/world.py)
+    if (pool.get() === 'verified' && envelope) { // the host rolls it, as Balance's Monte Carlo draws them (host/world/world.py)
       sim('drop', { roll: 'verified' }); onThrow(); // and drops it: its sideways speed is no field of the card's throw
     } else if (world?.launch) set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate, world.launch));
   }
@@ -170,7 +170,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a hub with no simulated world
     configure(sim_) {
       world = sim_ ?? null;
-      const L = world?.launch ?? null; // the host's launch table: the sliders' ranges and the envelopes (host/pitch.py launch_table)
+      const L = world?.launch ?? null; // the host's launch table: the sliders' ranges and the envelopes (host/world/pitch.py launch_table)
       buildLaunch(L?.range ?? {});
       height.range(L?.height ?? null); distance.range(L?.distance ?? null); spin.range(L?.spin ?? null);
       if (L) pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), 'drops20');
@@ -195,7 +195,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // why the commands wait (a pause, no link; null: they do not): the host refuses a new ball, and no frame would
     // put the old one back in the select. Preview stays (a paused world takes it: host/policy.py TAKEN)
     lock: (why) => { gate = why; paint(); },
-    // the host's answer to this page's preview (host/pitch.py describe)
+    // the host's answer to this page's preview (host/world/pitch.py describe)
     preview(t) {
       status.set('');
       put(outs.speed, `${(t.speed / 1000).toFixed(1)} m/s`);

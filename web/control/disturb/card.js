@@ -35,7 +35,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
     return el('div', { class: 'chart', style: 'height: 64px' }, c); };
   let feed = null; // set by configure (the charts read it)
-  let presets = {}; // the dock's kind → its preset: hello.sim.disturb.dock.presets (host/kinds.py DOCK)
+  let presets = {}; // the dock's kind → its preset: hello.sim.disturb.dock.presets (host/world/recipes.py DOCK)
 
   // the preset as the card edits it, and its range (the host's limit for the shape and target)
   const preset = () => (name ? { ...kinds[name], ...edits } : null);

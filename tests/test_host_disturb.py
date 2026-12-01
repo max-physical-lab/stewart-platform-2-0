@@ -1,4 +1,4 @@
-"""The world's disturbances (host/disturb.py, host/profiles.py, host/response.py) on the simulated machine as the emulator serves
+"""The world's disturbances (host/world/disturb.py, host/world/profiles.py, host/world/response.py) on the simulated machine as the emulator serves
 them (host/emu/worldwire.py, in this process: tests/simworld.py): each kind applies the wrench it says (a tap's impulse, a force's
 moment arm, a torque's couple, a weight's body), the reports carry what was applied and the response, a seed reproduces, refusals
 change nothing."""
@@ -8,10 +8,10 @@ import json
 import numpy as np
 import pytest
 
-from host import profiles
-from host import disturb
-from host.kinds import KINDS
-from host.response import Response
+from host.world import profiles
+from host.world import disturb
+from host.world.recipes import KINDS
+from host.world.response import Response
 from tests.simworld import World
 
 DT = 1e-4
@@ -164,9 +164,9 @@ def test_undisturb_takes_every_load_off():
 
 
 def test_the_sampler_reads_the_plant_without_touching_it(world):
-    """host/readout.py: the same numbers as a synced plant, bit for bit, and no write into d.xmat/xpos (a read at
+    """host/world/readout.py: the same numbers as a synced plant, bit for bit, and no write into d.xmat/xpos (a read at
     another step would change what the next step's plate-frame load rotates by: the trajectory)."""
-    from host.readout import Readout
+    from host.world.readout import Readout
     p = world.plant
     world.sim.runner.advance(p.t + 0.05)
     assert not p.reads.synced  # a step leaves the body poses one step old
@@ -205,7 +205,7 @@ def test_reading_the_plant_does_not_move_it():
 
 def test_the_dock_presets_and_the_shapes_that_stay_are_in_hello():
     """The page's dock opens the host's presets and ends the loads the host says stay (hello.sim.disturb.dock): none copied on the page."""
-    from host.kinds import GESTURES
+    from host.world.recipes import GESTURES
 
     dock = disturb.hello()["dock"]
     assert dock["presets"] == {"hit": "tap", "hold": "press", "sine": "sine", "wind": "wind"}

@@ -1,10 +1,10 @@
 """The ball's place in the world (plant/plant.py's `world`): put on the
-plate, released anywhere (a throw, host/pitch.py), taken away, flicked, and
+plate, released anywhere (a throw, host/world/pitch.py), taken away, flicked, and
 its contact state. Reads of it are plant/reads.py's (`ball_state`). Units: mm, mm/s, rad/s (the API's), MuJoCo's m inside.
 
 The table: the machine stands on it, its top at the lowest point of
 anything fixed to the world (`lowest`); a ball reaching it has left the
-machine (host/world.py fell).
+machine (host/world/world.py fell).
 """
 
 from __future__ import annotations

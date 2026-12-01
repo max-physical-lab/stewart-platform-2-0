@@ -1,6 +1,6 @@
 // What each thing a hand can grab does, no DOM (tests/disturb_gesture.test.mjs): the plate (click: hit, drag: push),
 // its rim (twist: a torque about the plate's z), the ball (a kick, wind) and the table (a jolt, a slide). Each is a host
-// primitive (host/primitive.py): target × kind × profile, and the same press gives all of them by the dock's kind:
+// primitive (host/world/primitive.py): target × kind × profile, and the same press gives all of them by the dock's kind:
 // a click is an impulse, a drag a stream (Hold: kept on release, Sine: looped, Wind: a gust on release).
 // The caps are the host's (hello.sim.disturb.gesture), scaled by the card's percentage.
 import { MIN_PX, magnitude } from './gmodel.js';
@@ -24,7 +24,7 @@ const head = (T, profile) => ({ type: 'sim', action: 'disturb', target: T.target
 export const startMsg = (T, xy) => ({ ...head(T, 'stream'), ...where(T, xy), dir: T.kind === 'torque' ? 'yaw' : [1, 0, 0] });
 // a click: the impulse J along dir (a rim's: [0, 0, ±1], the twist's sign; the plate's hit comes down against its normal)
 export const tapMsg = (T, xy, J, dir) => ({ ...head(T, 'impulse'), size: J, ...where(T, xy), dir: r4(dir) });
-// Hold: the level the hand had, held until its ✕ (the table's has no end without its T: host/primitive.py)
+// Hold: the level the hand had, held until its ✕ (the table's has no end without its T: host/world/primitive.py)
 export function holdMsg(T, xy, vec) {
   const n = Math.hypot(...vec);
   return { ...head(T, 'hold'), size: +n.toPrecision(3), ...where(T, xy), dir: r4(vec.map((x) => x / n)) };

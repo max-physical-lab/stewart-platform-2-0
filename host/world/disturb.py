@@ -2,11 +2,11 @@
 shakes it from outside to test its stability. Not the host's: on the real
 machine these come from outside and the host only sees their effect; the
 plant applies them (plant/external.py), the pages draw them from frames.
-The kinds and their fields: host/kinds.py.
+The kinds and their fields: host/world/recipes.py.
 
     {type: sim, action: disturb, kind, ...fields, seed?}   -> an event, its response tracked
     {type: sim, action: undisturb, id?}                    -> one (none: every one, and the weight) ends now
-    {type: sim, action: disturb, target, kind, profile, ...}   -> the same event as one primitive (host/primitive.py)
+    {type: sim, action: disturb, target, kind, profile, ...}   -> the same event as one primitive (host/world/primitive.py)
     {type: sim, action: stream, id, vec}                   -> a streamed event's level now (the page's hand)
 
 Each is deterministic in its fields and `seed` (the wind's; else drawn from
@@ -30,15 +30,15 @@ import numpy as np
 
 from hw.puck import puck_radius
 
-from .kinds import AXES, DOCK, KINDS, LIMITS, MASS_MAX, STAYS, Refused, check_peak, resolve
-from .world import nominal
-from . import dstream
-from .ballcaps import gesture_caps
-from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
-from .profiles import OPEN, series
+from host.world.recipes import AXES, DOCK, KINDS, LIMITS, MASS_MAX, STAYS, Refused, check_peak, resolve
+from host.world.world import nominal
+from host.world import dstream
+from host.world.ballcaps import gesture_caps
+from host.world.primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
+from host.world.profiles import OPEN, series
 from host.base.rate import HOST_HZ
-from .readout import Readout
-from .response import Response, baseline
+from host.world.readout import Readout
+from host.world.response import Response, baseline
 
 KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
@@ -54,7 +54,7 @@ class Disturber:
         self.plant, self.space = plant, space  # space: a space/runtime.py Space of its own (None: not checked)
         self.events: deque = deque(maxlen=64)
         self.n, self.t_read = 0, plant.t
-        self.rd = None  # the sampler's read of the plate and the ball (host/readout.py; not state)
+        self.rd = None  # the sampler's read of the plate and the ball (host/world/readout.py; not state)
         self.grid = -1  # the SAMPLE multiple it last sampled in
         self.carry = 0.0  # peak load a frame took since the last sample (the plant resets it then)
         self.recent: deque = deque()  # (t, deviation) over WINDOW: the next event's baseline
@@ -64,7 +64,7 @@ class Disturber:
     stream_cap, hit_cap = dstream.stream_cap, dstream.hit_cap  # the caps of a held level and of a tap, per target (the ball's: its own)
 
     def start(self, msg: dict, rng: np.random.Generator, settle_ball=None) -> dict:
-        """An event now (settle_ball: Balance's ball band, host/response.py); raises: refused, nothing changed."""
+        """An event now (settle_ball: Balance's ball band, host/world/response.py); raises: refused, nothing changed."""
         p = self.plant
         cmd = {k: v for k, v in msg.items() if k not in ("type", "action")}
         ev = resolve(lower(msg) if is_primitive(msg) else msg, rng, self.radius)
@@ -182,7 +182,7 @@ class Disturber:
         return None if space is None else (lambda q: nominal(space, q))
 
     def sample(self, t: float, dev, load: float, fault, ball, pose=None) -> None:
-        """One sample of the machine for every open response (host/response.py)."""
+        """One sample of the machine for every open response (host/world/response.py)."""
         self.note(t, dev)
         check = self._check()
         for e in self.events:

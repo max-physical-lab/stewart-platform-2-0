@@ -5,7 +5,8 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
-from host import hostframe, launch, pitch, verbs
+from host import hostframe, verbs
+from host.world import launch, pitch
 from hw.drop import judge_table
 
 ROWS = json.loads((Path(__file__).resolve().parent / "hello_rows.json").read_text())

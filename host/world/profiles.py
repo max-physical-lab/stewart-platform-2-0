@@ -1,4 +1,4 @@
-"""The time shapes of the world's disturbances (host/disturb.py): a unit
+"""The time shapes of the world's disturbances (host/world/disturb.py): a unit
 series s(t) sampled every K plant steps, held between (plant/external.py),
 that a magnitude and a direction make a force, a torque or the base's
 acceleration. Each is deterministic in its parameters (and its seed).
@@ -13,7 +13,7 @@ acceleration. Each is deterministic in its parameters (and its seed).
   faded over 5 %: the magnitude is the amplitude (the chirp of the battery:
   the frequency response, measured with the battery tool since removed).
 - hold: a smoothstep rise over `rise` s, then the level until stopped (a hand that stays pressed).
-- stream: one row, the level the page sends while it is held (host/disturb.py `stream`); starts at 0.
+- stream: one row, the level the page sends while it is held (host/world/disturb.py `stream`); starts at 0.
 - wind: band-limited noise of rms 1 (exactly, before its fades), flat PSD in
   [lo, hi] Hz (1/(hi − lo) per Hz: the magnitude² times it is the level),
   random phases from `seed`, plus `mean` (× the rms), both faded in and out:

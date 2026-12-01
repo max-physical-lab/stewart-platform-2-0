@@ -1,5 +1,5 @@
-"""The kinds of disturbance the world offers (host/disturb.py) and the check
-of a command's fields: a time shape (host/profiles.py: tap, push, sine,
+"""The kinds of disturbance the world offers (host/world/disturb.py) and the check
+of a command's fields: a time shape (host/world/profiles.py: tap, push, sine,
 chirp, wind) × what it acts on — `force` (N, at a point on the plate top
 `at` [x, y] mm in the plate's frame, along `dir`, world), `torque` (N·m, a
 pure couple about `axis`: roll | pitch | yaw or a vector, the plate's frame)
@@ -16,8 +16,8 @@ import math
 
 import numpy as np
 
-from .primitive import STREAM  # the gestures' held and streamed cap, one definition (host/primitive.py)
-from .profiles import OPEN, SHAPES
+from host.world.primitive import STREAM  # the gestures' held and streamed cap, one definition (host/world/primitive.py)
+from host.world.profiles import OPEN, SHAPES
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from host.base.refused import is_number
 
@@ -27,8 +27,8 @@ ON = {"force": "N", "torque": "N·m", "base": "m/s²", "ball": "N"}  # ball: a f
 LIMITS = {"tap": {"force": 20.0, "torque": 2.0, "base": 2.0}, "push": {"force": 300.0, "torque": 30.0, "base": 50.0}}
 for _s in ("sine", "chirp", "wind"):
     LIMITS[_s] = LIMITS["push"]
-# the gestures' own (host/primitive.py STREAM, HIT): under the battery's verified margins; the ball's are per ball
-# (host/ballcaps.py: a wind is a fraction of the ball's weight, a kick its speed × its mass), none here
+# the gestures' own (host/world/primitive.py STREAM, HIT): under the battery's verified margins; the ball's are per ball
+# (host/world/ballcaps.py: a wind is a fraction of the ball's weight, a kick its speed × its mass), none here
 LIMITS["hold"] = LIMITS["stream"] = dict(STREAM)
 MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
@@ -48,7 +48,7 @@ KINDS = {
     "twist": {"label": "Twist", "shape": "tap", "on": "torque", "size": 0.01, "ms": 5.0, "axis": "yaw"},
     "shake": {"label": "Table shake", "shape": "sine", "on": "base", "size": 2.0, "f": 3.0, "T": 4.0, "dir": [1, 0, 0]},
 }
-GESTURES = {  # the primitive's own recipes (host/primitive.py): not offered as presets, not the battery's
+GESTURES = {  # the primitive's own recipes (host/world/primitive.py): not offered as presets, not the battery's
     "press": {"label": "Held push", "shape": "hold", "on": "force", "size": 4.0, "rise": 0.15, "at": [0, 0], "dir": [1, 0, 0]},
     "drag": {"label": "Dragged push", "shape": "stream", "on": "force", "size": 1.0, "at": [0, 0], "dir": [1, 0, 0]},
 }
@@ -121,7 +121,7 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
 
 def check_peak(ev: dict, s: np.ndarray, top: float | None = None) -> None:
     """Refuses a profile whose peak (size × max |s|; a tap's impulse) passes LIMITS (`top`: the limit for it, where it
-    is not the table's: a force on the ball, host/ballcaps.py)."""
+    is not the table's: a force on the ball, host/world/ballcaps.py)."""
     top = LIMITS[ev["shape"]][ev["on"]] if top is None else top
     peak = ev["size"] if ev["shape"] == "tap" else ev["size"] * float(np.abs(s).max())
     if peak > top:

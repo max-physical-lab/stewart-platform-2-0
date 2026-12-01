@@ -52,7 +52,7 @@ class Runner:
         self.next = machine.t  # the next host tick, s
         self.scheduled = machine.t  # with a link: the tick the PC's timer is set for
         self.events: list = []  # [(t, fn(plant))], by time: disturbances
-        self.on_tick: list = []  # fn(plant) after each host tick, on its step (False: it ends): host/disturb.py samples here
+        self.on_tick: list = []  # fn(plant) after each host tick, on its step (False: it ends): host/world/disturb.py samples here
         for t, fn in events:
             self.at(t, fn)
 

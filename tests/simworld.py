@@ -44,5 +44,5 @@ class World:
         return self.wire.command({"action": "undisturb", "id": eid})
 
     def ball(self, act: str, **msg) -> dict | None:
-        """The hand (host/world.py ball, as the emulator's camera wire runs it): what a drop or throw let go, else None."""
+        """The hand (host/world/world.py ball, as the emulator's camera wire runs it): what a drop or throw let go, else None."""
         return self.hand.ball(act, msg)

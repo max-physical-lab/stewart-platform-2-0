@@ -1,4 +1,4 @@
-"""The emulated machine's world report and disturbances: host/disturb.py's Disturber and the frame's `sim` block on
+"""The emulated machine's world report and disturbances: host/world/disturb.py's Disturber and the frame's `sim` block on
 the emulator's plant (the inner plant.plant.Plant: needs --plant mujoco).
 
 `disturb <json>` lines on stdin (host/emu/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's
@@ -17,8 +17,8 @@ from collections.abc import Callable
 import numpy as np
 
 from kin.crank import ZERO
-from host.disturb import SAMPLE, Disturber
-from host.readout import Readout, ball_block
+from host.world.disturb import SAMPLE, Disturber
+from host.world.readout import Readout, ball_block
 
 FRAME = 1 / 30  # plant s between two EMU_WORLD lines (host/served/realframe.py FRAME_HZ: the real hub's frame rate)
 CMD = 19  # the app's count(): leg i's `cmd`, the crank angle its last TARGET was admitted at, in the firmware's own frame (crank + the
@@ -64,7 +64,7 @@ class WorldWire:
                 d.stop(msg.get("id"))
                 return {}
             band = msg.pop("band", None)
-            if (sp := self.setpoint()) is not None:  # the baseline has now in it (host/disturb.py command)
+            if (sp := self.setpoint()) is not None:  # the baseline has now in it (host/world/disturb.py command)
                 d.note(p.t, Readout(p).read()[0] - sp)
             return {"id": d.start(msg, self.rng, None if band is None else (tuple(band[0]), float(band[1])))["id"]}
         except ValueError as e:  # (host/base/refused.py Refused is one: said, the emulator goes on)
@@ -85,7 +85,7 @@ class WorldWire:
             return
         self.next_frame = p.t + FRAME
         load = p.take_load()
-        if (sp := self.setpoint()) is not None:  # the next event's baseline window (host/disturb.py observe)
+        if (sp := self.setpoint()) is not None:  # the next event's baseline window (host/world/disturb.py observe)
             d.note(p.t, Readout(p).read()[0] - sp)
         d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0
         report = {"t": p.t, "ball": ball_block(p), "radius": p.ball.radius_mm, "load": load.tolist(), "disturb": d.frame(), **self.pace()}
