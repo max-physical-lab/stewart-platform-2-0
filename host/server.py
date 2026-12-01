@@ -108,6 +108,11 @@ class MountCtx:
     runs: Path
 
 
+def _place(c: MountCtx) -> None:
+    place.add_routes(c.app)
+    c.app.router.add_post("/api/place", inspect.handler("place", lambda a, body: a[place.PLACER].place(body)))
+
+
 # routetable.ROUTES names each route's mount (Route.mount); make_app mounts by iterating the table, so a route in the table is served
 # and one served is in the table (tests/test_route_mounts.py)
 MOUNTS: dict[str, Callable[[MountCtx], object]] = {
@@ -115,7 +120,7 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
     "deploy": lambda c: deployinfo.add_routes(c.app, c.machine, lambda: c.app[HUB].live, c.rig_kind),  # /api/deploy: what this server is
     "hubs": lambda c: hubs.add_routes(c.app),  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
     "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/inspect.py)
-    "place": lambda c: place.add_routes(c.app),  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
+    "place": _place,  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     # /api/simulate: the agent page's runs (host/simulate.py: in a child process); the simulated hubs serve it, never the real one
     "simulate": lambda c: simulate.add_routes(c.app),
     "runs": lambda c: c.app.router.add_static("/runs/", c.runs),

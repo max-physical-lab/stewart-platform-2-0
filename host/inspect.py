@@ -24,12 +24,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-import math
 import threading
 import traceback
 from typing import TYPE_CHECKING
 
 from aiohttp import web
+from host.poseio import body_pose, number
 from host.refused import Refused  # the one refusal (host/refused.py)
 
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
@@ -62,8 +62,8 @@ class Answers:
         return self._inspector, self._heat
 
     def ask(self, what: str, body: dict):
-        pose = _pose(body) if what in ("report", "heat") else None  # refused before an Inspector is built
-        q = _number(body.get("qDeg"), "qDeg") if what == "joint" else None
+        pose = body_pose(body) if what in ("report", "heat") else None  # refused before an Inspector is built
+        q = number(body.get("qDeg"), "qDeg") if what == "joint" else None
         with self._lock:
             ins, heat = self._get()
             if what == "inspect":
@@ -76,7 +76,7 @@ class Answers:
                     raise Refused(f"leg {leg!r}: an integer 0..{len(ins.rig['legs']) - 1}")
                 if not isinstance(joint, str) or joint not in ins.rig["chain"]:
                     raise Refused(f"joint {joint!r}: one of {ins.rig['chain']}")
-                assert q is not None  # _number above
+                assert q is not None  # number above
                 return ins.joint(leg, joint, q)
             if what == "heat":
                 return heat.field(pose)
@@ -124,19 +124,6 @@ class Remote:
 
 
 INSPECTOR = web.AppKey("inspector", Remote)
-
-
-def _number(x, name: str) -> float:
-    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
-        raise Refused(f"{name} {x!r} is not a finite number")
-    return float(x)
-
-
-def _pose(body: dict) -> list:
-    pose = body.get("pose")
-    if not isinstance(pose, list) or len(pose) != 6:
-        raise Refused(f"pose {pose!r}: want [x, y, z, roll, pitch, yaw] (mm, deg)")
-    return [_number(x, "pose") for x in pose]
 
 
 def handler(what: str, answer):

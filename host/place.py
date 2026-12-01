@@ -33,7 +33,8 @@ import numpy as np
 from aiohttp import web
 
 
-from .inspect import Refused, _number, _pose, handler
+from .poseio import body_pose, number
+from .refused import Refused
 from core import paths
 from core.rig import rig_of
 
@@ -54,7 +55,7 @@ class Placer:
         return self._platform
 
     def place(self, body: dict) -> dict:
-        pose, start = _pose(body), _from(body.get("from"))
+        pose, start = body_pose(body), _from(body.get("from"))
         with self._lock:
             P = self._get()
             if start is None:
@@ -83,15 +84,14 @@ def _from(x) -> tuple[np.ndarray, np.ndarray] | None:
     if not isinstance(x, dict):
         raise Refused(f"from {x!r}: want {{pose, joints}}, the last answer's")
     try:
-        pose = _pose(x)
+        pose = body_pose(x)
     except Refused as e:
         raise Refused(f"from.{e}") from None
     q = x.get("joints")
     if not isinstance(q, list) or len(q) != 6 or not all(isinstance(r, list) and len(r) == 6 for r in q):
         raise Refused(f"from.joints {q!r}: want 6×6 rad, [leg][A, Rc, R1, Rr, R2, R3]")
-    return np.array(pose, float), np.array([[_number(v, "from.joints") for v in r] for r in q], float)
+    return np.array(pose, float), np.array([[number(v, "from.joints") for v in r] for r in q], float)
 
 
 def add_routes(app: web.Application) -> None:
     app[PLACER] = Placer()
-    app.router.add_post("/api/place", handler("place", lambda a, body: a[PLACER].place(body)))
