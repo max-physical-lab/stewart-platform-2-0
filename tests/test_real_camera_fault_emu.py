@@ -62,7 +62,7 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
     with cam.runner.lock:
         assert isinstance(cam.host.mode, Hold)
     rep = cam.report()
-    assert rep["camera_fault"] == "OSError: camera unplugged" and rep["mode"] == "hold" and rep["failed"] is None
+    assert rep["camera_fault"] == "OSError: camera unplugged" and rep["mode"] == "idle" and rep["failed"] is None
     a = _pose(cam)
     cam.clock.sleep(0.5)
     assert np.abs(_pose(cam) - a).max() < 0.5  # held where it stood (mm, deg)

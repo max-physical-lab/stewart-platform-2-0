@@ -15,6 +15,7 @@ from ..cal import calhandlers
 from .. import emureset, emutime, emuworld, leasing, powerverb, rangeverb, scriptverb, streamverb, verbs
 from . import realmachine, realmodes, realmove, realrecord, realscripts
 from ..safety import modegate
+from ..modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
 from ..policy import admit_common
 from ..verbtable import BALL_ACTIONS, DISTURB_ACTIONS
@@ -47,15 +48,15 @@ def refused(msg, why: str, page) -> dict:
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     """A mode (host/safety/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
     switch: modeless, 04 P1.4); balance is a real trial (host/served/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
-    if name in realmodes.TRIAL_MODES:
+    if name in TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})
         return
     if why := modegate.refusal(modegate.report(live), name):
         raise ValueError(why)
     if name == "idle":
-        live.session.set_mode("hold")
+        live.session.set_mode("idle")
         live.hold()
-    elif name in modegate.RUNS:
+    elif name in RUNS:
         live.session.require_on()
         live.hold(keep_label=True)
         live.session.mode = name

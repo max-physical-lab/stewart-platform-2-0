@@ -52,7 +52,7 @@ def test_platform_releases_once_the_rules_pass_and_holds_after():
     m = Machine(state="on")
     s = platform(m, host(reads=(np.zeros(6), np.zeros(6))))
     s.drive_power("release")
-    assert m.calls == [("release", None)] and s.mode == "hold"
+    assert m.calls == [("release", None)] and s.mode == "idle"
 
 
 def test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known():

@@ -34,7 +34,7 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             await a.send_str(json.dumps(_move(z0 + 4, dry=True)))
             p = await next_msg(a, "planned", timeout=90)
             assert p["dry"] is True and p["Tmin"] > 0 and p["T"] == p["Tmin"]
-            assert live.session.mode == "hold" and np.allclose(live.session.host.setpoint, held, atol=1e-6)  # nothing was driven
+            assert live.session.mode == "idle" and np.allclose(live.session.host.setpoint, held, atol=1e-6)  # nothing was driven
             await a.send_str(json.dumps(_move(z0 + 4, speed=0.5)))
             p = await next_msg(a, "planned", timeout=90)
             assert p["dry"] is False and p["T"] == np.float64(p["Tmin"] / 0.5) or abs(p["T"] - 2 * p["Tmin"]) < 1e-6

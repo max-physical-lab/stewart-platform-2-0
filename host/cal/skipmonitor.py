@@ -58,7 +58,7 @@ class Pending:
 
 def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> bool:
     """Check now? (the retired landing checker's due, on θ.) Once per arrival: not again until the state changed or a crank moved more than LEAVE
-    since `last` (the state and θ of the last check). Busy: a run or ramp, a non-hold mode, a script, a board record or a fault: the legs are
+    since `last` (the state and θ of the last check). Busy: a run or ramp, a non-idle mode, a script, a board record or a fault: the legs are
     not at rest, whatever the encoders say."""
     th = np.asarray(theta, float)
     if last is not None and state == last[0] and np.abs(th - last[1]).max() <= LEAVE:
@@ -72,7 +72,7 @@ def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> b
 
 def _busy(live, st) -> bool:
     eng = getattr(getattr(live, "crank", None), "eng", None)
-    return (getattr(eng, "ramp", None) is not None or getattr(live.session, "mode", "hold") != "hold"
+    return (getattr(eng, "ramp", None) is not None or getattr(live.session, "mode", "idle") != "idle"
             or bool(getattr(st, "fault", "")))
 
 

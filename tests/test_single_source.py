@@ -32,6 +32,7 @@ PY = ("*.py",)
 RULES: dict[str, Rule] = {
     "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; the test copy counts too
     "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/modereg.py",)),
+    "mode sets": Rule(r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0),  # derived from MODES' flags (host/modereg.py), never re-listed
     "ACTIONS": Rule(r'^ACTIONS = ', PY, only=("host/link/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash

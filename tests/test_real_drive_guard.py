@@ -45,7 +45,7 @@ def test_a_stop_while_the_script_is_certified_starts_nothing(monkeypatch):
             await until(lambda: live.session.status().state != "on", 30)
             go.set()
             assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]  # the Stop epoch (DV6), before the power check
-            assert isinstance(live.session.host.mode, Hold) and live.session.mode == "hold"
+            assert isinstance(live.session.host.mode, Hold) and live.session.mode == "idle"
             await a.close()
     try:
         run(body(), 300)
@@ -84,7 +84,7 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
             await until(lambda: seen, 10)
             assert "lease moved" in str(seen[0]), (seen[0], live.session.status().fault)
             assert not isinstance(live.session.host.mode, ScriptRun) and live.started_by is None
-            assert live.session.mode == "hold" and live.recording is None
+            assert live.session.mode == "idle" and live.recording is None
     try:
         run(body(), 300)
     finally:

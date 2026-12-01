@@ -18,6 +18,7 @@ from typing import TypedDict
 
 from core import durable
 from host.cal.calfile import Check
+from host.modereg import MODES
 
 FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
 RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end
@@ -95,22 +96,20 @@ def s2_checks(s: Summary) -> list[Check]:
 @dataclass(frozen=True)
 class Stage:
     name: str
-    modes: frozenset[str]
     graded: bool  # runs at a ladder of scales (True) or at FIRST_SCALE (False)
     checks: Callable[[Summary], list[Check]]  # the trial's pass conditions, over Meter.summary()
 
 
 STAGES = {
-    "S1": Stage("S1", frozenset({"balance"}), False, s1_checks),
-    "S2": Stage("S2", frozenset({"balance"}), True, s2_checks),
+    "S1": Stage("S1", False, s1_checks),
+    "S2": Stage("S2", True, s2_checks),
 }
 
 
 def stage_of(mode: str, camera: bool) -> str | None:
-    """The stage a real machine's mode runs under: balance is S2 with a camera, S1 without one; None: not a ball mode."""
-    if mode == "balance":
-        return "S2" if camera else "S1"
-    return next((name for name, st in STAGES.items() if mode in st.modes), None)
+    """The stage a real machine's mode runs under: its modereg stage (host/modereg.py), S2 instead of S1 with a camera; None: no stage."""
+    stage = MODES[mode].stage if mode in MODES else None
+    return "S2" if stage == "S1" and camera else stage
 
 
 def signature(*parts: object) -> str:

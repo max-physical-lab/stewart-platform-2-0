@@ -11,7 +11,7 @@ from host.served.realstream import Stream
 from host.scriptrun import ScriptRun
 
 
-def _s(mode, label="hold"):
+def _s(mode, label="idle"):
     return SimpleNamespace(host=SimpleNamespace(mode=mode), mode=label)
 
 
@@ -20,4 +20,5 @@ def test_the_frame_says_the_mode_that_runs():
     assert mode_of(_s(stream, "move")) == "stream"  # (a Stream after a Move: the label the Move left does not name it)
     assert mode_of(_s(go)) == "move" and mode_of(_s(run)) == "script"
     assert mode_of(_s(object(), "balance")) == "balance"
-    assert mode_of(_s(Hold.__new__(Hold), "stream")) == "stream" and mode_of(_s(Hold.__new__(Hold), "hold")) == "idle"
+    assert mode_of(_s(Hold.__new__(Hold), "stream")) == "stream" and mode_of(_s(Hold.__new__(Hold), "idle")) == "idle"
+    assert mode_of(_s(Hold.__new__(Hold), "balance")) == "idle"  # (a trial's label on a Hold: not a run mode, so idle)

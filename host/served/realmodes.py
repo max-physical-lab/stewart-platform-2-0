@@ -15,7 +15,7 @@ from core import paths
 
 from ..safety import modegate
 from ..safety.ladder import FIRST_SCALE, Evidence, max_scale, scale_ok
-from ..modereg import MODES
+from ..modereg import MODES, TRIAL_MODES
 from .realrecord import NAME
 from ..safety.trialmeter import TRIAL_MAX_S
 
@@ -69,7 +69,6 @@ def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
     return Plan(req, stage, tier, req.scale if stage is not None else None)
 
 
-TRIAL_MODES = ("balance",)  # the real trials: balance (S1, S2). catch, return and rally wait for their stages (P5.7; P5.5b's d-stage)
 MM = 1e-3
 
 

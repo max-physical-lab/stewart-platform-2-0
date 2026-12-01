@@ -94,7 +94,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
             await frame_where(a, lambda m: m["host"]["script"] is not None, 60)  # running (the label is still the first run's)
             await a.close()  # the leader leaves: the certified run goes on to its end and is held there (X79: held mid-way, the setpoint's
             #   speed fell to 0 in one tick): its length and the way home, not the old 10 s
-            await until(lambda: live.session.mode == "hold" and live.started_by is None, 60)
+            await until(lambda: live.session.mode == "idle" and live.started_by is None, 60)
     run(go(), 300)
 
 

@@ -137,7 +137,7 @@ def test_release_retry_retries_a_refused_release_then_holds(cold, refusing):
     r = refusing(refusals=2)
     assert cold.release_retry(tries=6, wait=0.2) is True  # off or fault after it
     assert r.calls == ["release"] * 3  # two refusals, then accepted
-    assert isinstance(cold.host.mode, Hold) and cold.mode == "hold"
+    assert isinstance(cold.host.mode, Hold) and cold.mode == "idle"
 
 
 def test_release_retry_gives_up_after_tries(cold, refusing):

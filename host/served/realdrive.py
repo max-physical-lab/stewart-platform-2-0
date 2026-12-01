@@ -96,7 +96,7 @@ class Drive:
             if rec is not None:
                 rec.detach()  # (under the tick's lock: no tick is half through the tap)
         if not keep_label:
-            s.mode = "hold"
+            s.mode = "idle"
         if tr is not None:
             ended = "done" if trial_done else why or "stopped"
             from . import realmodes

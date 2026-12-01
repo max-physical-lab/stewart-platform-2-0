@@ -45,8 +45,7 @@ if TYPE_CHECKING:
     from ..emu.process import EmuProcess
 
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
-# The modes this session takes itself: hold (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/automodes.py.
-HELD = "hold"
+# The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/automodes.py.
 
 
 class Session:
@@ -59,7 +58,7 @@ class Session:
         self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/cal/calgeom.py geom_of): the real machine's only
-        self.mode, self.applied = "hold", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
+        self.mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
 
@@ -164,7 +163,7 @@ class Session:
                          powerrules.Ctx("real", leg=leg))
         self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):
-            self.mode = "hold"
+            self.mode = "idle"
 
     def reprobe(self, settle: float = 1.0, off_wait: float = 5.0) -> list[int]:
         """At open, control taken back with no person: the legs with no valid read while the G474 is in fault (it gave up on them, "no
@@ -203,7 +202,7 @@ class Session:
         again `wait` link s apart, `tries` times (the last refusal is raised). `release: not while off` is success. True once they are off or faulted (10 s)."""
         with self.runner.lock:
             self.host.mode = Hold(self.host.setpoint)
-        self.mode = "hold"
+        self.mode = "idle"
         for n in range(1, tries + 1):
             try:
                 self.drive_power("release")
@@ -225,15 +224,15 @@ class Session:
             self.runner.sensor = sensor
 
     def set_mode(self, mode: str) -> None:
-        """Hold: the one mode a session sets itself (a page's `mode idle`). The ball modes are built by host/automodes.py from
+        """Idle: the one mode a session sets itself (a page's `mode idle`). The ball modes are built by host/automodes.py from
         host/modectx.py's from_real and started as a trial (host/served/realmodes.py start): not here."""
-        if mode != HELD:
-            raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets {HELD!r}")
+        if mode != "idle":
+            raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets 'idle'")
         self.require_on()
         with self.runner.lock:
             self.host.mode = Hold(self.host.setpoint)
-            self.mode = HELD
-        self.log.add("mode", mode=HELD)
+            self.mode = "idle"
+        self.log.add("mode", mode="idle")
 
     def require_on(self) -> None:
         """What anything that drives needs (ValueError: not): the machine on, and the pose known."""
@@ -264,7 +263,7 @@ class Session:
         with self.runner.lock:
             pose = self.host.measured()
         return {"t": round(self.clock.now(), 3), "state": st.state, "drives": list(st.drives), "fault": st.fault,
-                "clearable": st.clearable, "mode": self.mode if self.runner.sensor_fault is None else "hold",
+                "clearable": st.clearable, "mode": self.mode if self.runner.sensor_fault is None else "idle",
                 "pose": np.round(pose, 3).tolist(), "lost": self.host.lost,
                 "q_deg": np.round(np.degrees(st.q), 3).tolist(), "link": dict(self.machine.stats),
                 "tick": self.runner.jitter(), "failed": self.runner.failed,

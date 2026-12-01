@@ -2,7 +2,7 @@
 
 > Phase 1 measures the real machine and refits the sim; the Balance mode must never be trained or tuned on an uncalibrated sim. The estimators are the package `ident/`: they read **logs** (`host/tapes/runlog.py` `Run`: what the host sent, what the encoders read, what the camera saw) and so run the same on the simulated machine and on the real one. Each was validated against a hidden truth injected into the sim (the `tests/test_ident_*` files); the numbers below are those runs. What is ASSUMED until the real machine says is marked **[assumed]**. Hardware choices that are the user's (CAN address ↔ leg, camera board orientation) are **[open]** and stay open.
 >
-> Scope: Balance only (`host/served/realmodes.py` `TRIAL_MODES`).
+> Scope: Balance only (the `trial` flag in `host/modereg.py` MODES).
 
 ## 0. Rules for every step
 

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 from ..cal.calstore import CalStore
 from .ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
 from ..machine import Status
-from ..modereg import MODES
+from ..modereg import MODES, RUNS, TILT_MODES
 
 # code -> what it means (the `why` a missing entry carries unless it says more).
 CODES = {
@@ -42,10 +42,8 @@ CODES = {
     "lag": "the ball's lag fit failed",
 }
 HINTS: dict[str, str] = {}  # code -> a host.client command line that resolves it (none yet: test_every_hint_parses checks each one)
-RUNS = ("idle", "move", "script", "stream")  # what the real host runs today (Stream, the wall's: host/streamverb.py).
 STEP_NEEDS: dict[str, tuple[str, ...]] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
 BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
-TILT_MODES = ("balance",)  # the modes with a tilt cap (the twin's Balance cone)
 _rev = [0]
 
 
