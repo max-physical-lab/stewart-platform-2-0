@@ -9,5 +9,12 @@ prediction of an observation from the plate's pose (`predict`), and the pose fro
     host/sense/board.py   VisionBoard: lens, camera mount (permanent), target definition, target map (per printed board), placement
     host/sense/imu.py     PlateIMU: the plate's accelerometers at rest (roll and pitch against gravity): the base's level, mounts, biases
 
+A source that cannot place a still by itself (too few corners, an IMU's roll and pitch alone) raises NotPlaceable from `estimate`; the
+core then places it by the next source or the encoders. Any other error is a fault and propagates.
+
 To come with the hardware: the IMUs' capture (a still's mean specific force, the gyros' live stream), manual references (a jig, a level).
 """
+
+
+class NotPlaceable(ValueError):
+    """A source's observation that does not fix the plate's pose by itself."""

@@ -26,9 +26,11 @@ from host.cal.marker import pixels, pose_from_pixels
 from plant.camera import Camera
 from vision.target import Target, nominal, placed
 
+from . import NotPlaceable
 from . import lens as LN
 from .lens import Lens
 
+MIN_PLACE = 4  # corners a pose of its own needs (OpenCV's solvePnP asserts below 4)
 SD = {"lens": LN.SD, "camera": np.array([5.0, 5.0, 5.0, 2.0, 2.0, 2.0]), "map": 0.5, "place": np.array([5.0, 5.0, 2.0])}
 
 
@@ -88,7 +90,9 @@ class VisionBoard:
         return (self.predict(pose, p, obs.ids) - obs.raw).ravel() / obs.sd_px
 
     def estimate(self, obs: BoardObs, p: dict, guess=None) -> tuple[np.ndarray, np.ndarray]:
-        """The plate's pose from one observation (mm, deg) and its covariance."""
+        """The plate's pose from one observation (mm, deg) and its covariance; NotPlaceable below MIN_PLACE corners."""
+        if len(obs.ids) < MIN_PLACE:
+            raise NotPlaceable(f"{len(obs.ids)} corners: a pose of its own needs {MIN_PLACE}")
         px = self.lens(p).to_model(obs.raw, self.cam0)
         cam, L = self.camera(p), self.corners(p)[obs.ids]
         g = pnp_pose(cam, L, px) if guess is None else np.asarray(guess, float)

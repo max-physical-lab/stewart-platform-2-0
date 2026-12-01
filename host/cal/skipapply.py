@@ -21,7 +21,6 @@ from host.refused import Refused
 from host.cranklevel.rigmap import to_target
 from host.cranklevel.rigverbs import legs_of
 from host.cal.rezero import STILL
-from host.camera.visionwork import model_kind
 
 SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second still (06 P3.7)
 
@@ -45,10 +44,11 @@ def apply(live, eng, msg: dict) -> str:
     if moved.max() >= STILL:
         i = int(moved.argmax())
         raise Refused(f"leg {i} moved {moved[i]:.4f} rad since the second still (STILL {STILL:.4f}): not at rest")
-    doc = CalStore(_calib.default_path()).read()
-    kind = model_kind(doc)  # (the model the skip was judged with: host/camera/visionwork.py)
-    if kind is None or (kind == "board" and doc["board"]["model"].get("twin_suspect")):
-        raise Refused("no usable vision model in the store (none, or a board model that is a twin): run calrun.fit baseline or geom first")
+    if getattr(eng.s.applied, "geom", None) is None:  # the skip was judged on the legs the session drives (host/camera/visionwork.py): else the board model
+        bm = CalStore(_calib.default_path()).read().get("board", {}).get("model")
+        if not isinstance(bm, dict) or bm.get("twin_suspect"):
+            raise Refused("no usable vision model (the session drives no identification, and the store's board model is none or a twin): "
+                          "run calrun.fit baseline, or fit geom and restart the hub")
     truth_q = q_now.copy()
     for i in legs:
         truth_q[i] = q_now[i] + np.radians(p.corrections[i])

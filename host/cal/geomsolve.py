@@ -20,6 +20,7 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.sparse import lil_matrix
 
+from host.sense import NotPlaceable
 from kin import mech as MK
 from kin.crank import CrankIK
 from space.scene import home_pose
@@ -74,7 +75,7 @@ def start_pose(prob: Problem, st: Still) -> np.ndarray:
     for name, o in st.obs.items():
         try:
             return prob.sources[name].estimate(o, prob.values[name])[0]
-        except Exception:  # (too few corners for a pose of its own: the next source, else the encoders through FK)
+        except NotPlaceable:  # (too few corners, an IMU: the next source, else the encoders through FK; any other error is a fault)
             continue
     if st.q is None or prob.ik0 is None:
         raise ValueError("ident: a still whose sources cannot place it and that has no encoder reading (drop it)")

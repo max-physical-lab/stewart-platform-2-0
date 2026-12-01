@@ -132,7 +132,9 @@ class Host(FkMixin):
 
     def use_ik(self, ik) -> None:
         """Drive the legs `ik` describes (host/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
-        runs: the host's IK and FK both, its caches dropped."""
+        runs (ValueError after its first tick: the reads, the trim and the pose it holds are the old legs'): the host's IK and FK both."""
+        if self.enc is not None:
+            raise ValueError("use_ik: the host has ticked (its reads and pose are the old legs'): set the legs before the machine runs")
         self.ik, self.center = ik, ik.center
         self.q = ik.solve(ZERO, np.zeros(ik.n))
         self._solved, self._near, self._fk = None, None, ZERO.copy()

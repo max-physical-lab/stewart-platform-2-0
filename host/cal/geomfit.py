@@ -93,14 +93,16 @@ def cad_dev(ik0, ik, poses) -> dict:
         up = k.upper @ R.T + t
         return np.stack([np.broadcast_to(k.pivot, tip.shape), tip, up]), ok
 
-    worst = np.zeros(6)
+    worst, unreached = np.zeros(6), 0
     for p in np.asarray(poses, float):
         (a, oka), (b, okb) = joints(ik0, p), joints(ik, p)
-        if not (oka.all() and okb.all()):
+        if not (oka.all() and okb.all()):  # a pose the machine stood at that a leg (CAD's or the identified) does not reach: not measured
+            unreached += 1
             continue
         worst = np.maximum(worst, np.linalg.norm(a - b, axis=2).max(0))
     mx = float(worst.max())
-    return {"max_mm": round(mx, 3), "leg_max_mm": worst.round(3).tolist(), "ball_mm": float(ERR["e"]), "recertify": bool(mx > ERR["e"])}
+    return {"max_mm": round(mx, 3), "leg_max_mm": worst.round(3).tolist(), "ball_mm": float(ERR["e"]), "poses": len(poses),
+            "unreached": unreached, "recertify": bool(mx > ERR["e"] or unreached > 0)}  # (unreached: no claim either way, so no pass)
 
 
 def verdict(held: dict, dev: dict) -> tuple[bool, list[str]]:

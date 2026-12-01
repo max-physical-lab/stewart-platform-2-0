@@ -43,6 +43,7 @@ def test_the_encoders_and_three_imus_give_back_level_mounts_and_biases(rig_json)
     prob = ID.Problem({"imu": imu}, {"imu": imu.zeros(), ID.MECH: {"legs": np.zeros(66)}},
                       [("imu", "level"), ("imu", "mount"), ("imu", "bias")], ik0)
     fit = ID.solve(prob, stills, max_nfev=100)
+    assert fit.status > 0, fit.status
     got = fit.values["imu"]
     assert np.degrees(np.abs(got["level"] - truth["level"])).max() < 0.05, np.degrees(got["level"] - truth["level"])
     # a mount and its bias trade against each other: ±12° of tilt swings the horizontal gravity by ~0.2 g, so 1 mg of noise per still

@@ -53,3 +53,20 @@ def test_a_leg_that_moved_since_the_second_still_is_refused():
 
 def test_the_ttl_is_ten_seconds():
     assert skipapply.SKIP_TTL == 10.0
+
+
+def test_the_gate_takes_the_legs_the_session_drives_not_the_stores_newest_fit(tmp_path, monkeypatch):
+    """The skip was judged on the session's legs (host/camera/visionwork.py applied_geom): with none, the store's board model must be
+    usable; with an identification applied, the store's board model does not matter."""
+    import json
+
+    store = tmp_path / "calibration.json"
+    store.write_text(json.dumps({"rev": 1, "geomfit": {"accepted": True}}))  # a newer accepted fit, no board model
+    monkeypatch.setattr(skipapply._calib, "default_path", lambda: store)
+    monkeypatch.setattr(skipapply.calwrites, "zero_apply", lambda *a, **k: "applied")
+    eng = _eng()
+    eng.s.applied = SimpleNamespace(geom=None)
+    with pytest.raises(Refused, match="no usable vision model"):
+        skipapply.apply(_live(_pending()), eng, {"legs": "2", "expect_rev": 1})
+    eng.s.applied = SimpleNamespace(geom={"mech": {}})
+    assert skipapply.apply(_live(_pending()), eng, {"legs": "2", "expect_rev": 1}) == "applied"

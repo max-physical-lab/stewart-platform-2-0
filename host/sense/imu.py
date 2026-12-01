@@ -21,6 +21,8 @@ import numpy as np
 from core.rot import rotvec
 from kin.crank import pose_rotation
 
+from . import NotPlaceable
+
 SD = {"level": np.radians(2.0), "mount": np.radians(3.0), "bias": 0.05}
 EZ = np.array([0.0, 0.0, 1.0])
 
@@ -75,4 +77,4 @@ class PlateIMU:
 
     def estimate(self, obs: ImuObs, p: dict, guess=None) -> tuple[np.ndarray, np.ndarray]:
         """Not a pose: an IMU sees roll and pitch only (the core then places the still by the next source or the encoders)."""
-        raise ValueError("an IMU sees the plate's roll and pitch against gravity, not its pose")
+        raise NotPlaceable("an IMU sees the plate's roll and pitch against gravity, not its pose")

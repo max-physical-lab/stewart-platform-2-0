@@ -55,7 +55,7 @@ class VisionWork:
         if kind is None:
             raise ValueError("no vision model: the session drives no identification and the store has no board.model"
                              + (" (an identification accepted after the session opened is applied at the hub's next start)" if model_kind(doc) else ""))
-        held = geom if kind == "geom" else doc["board"]["model"]
+        held = {k: geom[k] for k in (GS.SENSE, GS.MECH)} if geom is not None else doc["board"]["model"]  # (the model's numbers only)
         key = hashlib.sha256(json.dumps([kind, held], sort_keys=True, default=str).encode()).hexdigest()
         if key != self._key or self._model is None:  # a new model (a new session's legs, a baseline run, a restore): rebuilt once
             if geom is not None:
