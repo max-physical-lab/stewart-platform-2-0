@@ -63,6 +63,7 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
       if (b) paintBand();
       else k.range.style.removeProperty('--band-bg');
     },
+    // span no longer clamps the value into the new ends: overflow keeps it (the thumb sits at the nearer end); pose.js re-places the value right after
     span(a, b) {
       k.span(a, b); // first: a refused span (lo above hi) throws with both the kit and this wrapper unchanged
       lo = a;

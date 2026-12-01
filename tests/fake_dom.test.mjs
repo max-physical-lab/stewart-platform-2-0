@@ -62,3 +62,13 @@ test('removeAttribute("hidden") clears .hidden', () => {
   assert.equal(n.hidden, false);
   assert.equal(n.getAttribute('hidden'), null);
 });
+
+test('options appended to a select with no selection select its first option, as a browser does on insertion', () => {
+  const s = make('select');
+  s.append(make('option', { value: 'a' }));
+  s.value = 'nope'; // none picked
+  assert.equal(s.selectedIndex, -1);
+  s.append(make('option', { value: 'b' }));
+  assert.equal(s.selectedIndex, 0);
+  assert.equal(s.value, 'a');
+});

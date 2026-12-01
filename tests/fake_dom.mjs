@@ -42,10 +42,15 @@ class Node {
   removeAttribute(k) { delete this.attrs[k]; if (k === 'class') this.className = ''; if (k === 'id') this.id = ''; if (k === 'hidden') this.hidden = false; }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   dispatch(type) { for (const fn of this.listeners[type] ?? []) fn({ type, target: this }); }
-  append(...cs) { this.children.push(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); }
-  prepend(...cs) { this.children.unshift(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); }
+  append(...cs) { this.children.push(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); this._inserted(); }
+  prepend(...cs) { this.children.unshift(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); this._inserted(); }
   replaceChildren(...cs) { this.children = []; this.append(...cs); }
-  insertBefore(n, ref) { this.children = this.children.filter((c) => c !== n); const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, n); return n; }
+  insertBefore(n, ref) { this.children = this.children.filter((c) => c !== n); const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, n); this._inserted(); return n; }
+  // a browser runs the selectedness algorithm when options are inserted: a select with options and none selected (after value = an
+  // unlisted one, or selectedIndex = -1) selects its first option; a selected option stays selected
+  _inserted() {
+    if (this.tagName === 'SELECT' && this.children.length && (this._sel == null || !this.children.includes(this._sel))) this._sel = this.children[0];
+  }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
   set textContent(t) { this.children = []; this._text = String(t); }
   // classList over className (the one state): add, remove, toggle(name, force) and contains keep className in sync

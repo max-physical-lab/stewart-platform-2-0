@@ -16,12 +16,11 @@
 import { show } from 'hwc/ui/format.js';
 import { svg } from 'hwc/ui/dom.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
+import { button, el, note, put, select, tag } from '../ui.js';
+import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
 const listed = (list, v) => (v != null && list.includes(v) ? v : null);
-
-import { button, el, note, put, select, tag } from '../ui.js';
-import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
 // Keep (x, y) within R: the axis being moved gives way.
 export function clampDisc(xy, R, moved) {
@@ -59,7 +58,8 @@ function row(label, onInput) {
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
   const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
-  const kind = select('', [], null, (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
+  let shownKind = null; // the ball kind the select and the mini view show (a frame's kind is written only when it differs from this)
+  const kind = select('', [], null, (k) => { status.set(''); shownKind = k; sim('kind', { kind: k }); ask(); });
   const remove = tag(el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×'), 'sim.remove', 'pitcher.remove');
   const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
   const flickBtn = tag(act('Flick', 'flick', ''), 'sim.flick', 'pitcher.flick'); // titles from the host's hand (configure)
@@ -142,6 +142,13 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     arc.root.hidden = shot.by !== 'speed';
   }
   function set(s) { shot = s; draw(); ask(); }
+  // the kind shown, written only when it changes: a frame that repeats an unlisted kind (null) finds the select and the mini view as they are
+  function showKind(k) {
+    if (k === shownKind) return;
+    shownKind = k;
+    kind.set(k);
+    put(mini, k ?? '');
+  }
   function ask() { // the host's preview of this shot, at most every PREVIEW_MS
     if (!world || timer) return;
     timer = setTimeout(() => { timer = 0; sim('preview', command(shot)); }, PREVIEW_MS);
@@ -187,6 +194,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
         kind.options(world.balls.map((b) => [b, b === 'pingpong' ? 'ping-pong' : b]), chosen);
         kind.set(chosen);
         put(mini, chosen ?? '');
+        shownKind = chosen;
       } // none: a hub with no simulated world (the window is hidden: main.js, hello.verbs)
       env.setAttribute('r', envelope?.r_mm ?? 0);
       envText.setAttribute('y', String(-(envelope?.r_mm ?? 0) - P * 0.04));
@@ -195,7 +203,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       if (world) ask(); else onPreview(null);
     },
     frame(f) { // chosen on another page
-      if (f.sim && kind.get() !== f.sim.kind) { const k = listed(world?.balls ?? [], f.sim.kind); kind.set(k); put(mini, k ?? ''); }
+      if (f.sim && kind.get() !== f.sim.kind) showKind(listed(world?.balls ?? [], f.sim.kind));
     },
     // why the commands wait (a pause, no link; null: they do not): the host refuses a new ball, and no frame would
     // put the old one back in the select. Preview stays (a paused world takes it: host/session/policy.py TAKEN)
