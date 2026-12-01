@@ -1,5 +1,6 @@
 // The phone's top-bar menu (web/control/win/phone.js): the ⋯ button opens the rest of the bar and every close path shuts it, and the
-// button's aria-expanded follows each one (the kit's disclosure). Runs on tests/fake_dom.mjs with a phone-sized window.
+// button's aria-expanded follows each one (the kit's disclosure). Runs on tests/fake_dom.mjs with a phone-sized window; the tool pick
+// (a press on the tools row) is on a real DOM in control_phone_tools.test.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { install } from './fake_dom.mjs';
@@ -50,15 +51,6 @@ test('Escape shuts the menu and aria-expanded follows', () => {
   const { bar, more } = setup();
   more.dispatch('click');
   pressEscape();
-  assert.equal(expanded(more), 'false');
-  assert.ok(!bar.classList.contains('open'));
-});
-
-test('a tool picked in the bar shuts the menu and aria-expanded follows', () => {
-  const { bar, more } = setup();
-  more.dispatch('click');
-  const tool = { closest: (s) => (s === '.tool' ? {} : null) };
-  (bar.listeners.click ?? []).forEach((fn) => fn({ type: 'click', target: tool }));
   assert.equal(expanded(more), 'false');
   assert.ok(!bar.classList.contains('open'));
 });

@@ -14,6 +14,8 @@ export function palette({ verbs }) {
     onInput: () => { sel = 0; render(); } });
   const input = field.input;
   const list = el('ul', { class: 'pal-list' }); // the rows are kit buttons (a listbox of options would need the option role, which a kit button cannot take)
+  // a press on a row keeps the focus in the input (no focus moves to the row): ↑/↓ and typing go on working after a click
+  list.addEventListener('mousedown', (e) => e.preventDefault());
   const info = el('p', { class: 'pal-info' }, '');
   const box = el('div', { class: 'pal-box', role: 'dialog', 'aria-label': 'commands' }, input, list, info);
   const root = el('div', { class: 'pal', hidden: '' }, box);
@@ -24,8 +26,9 @@ export function palette({ verbs }) {
     sel = Math.min(sel, Math.max(0, hits.length - 1));
     list.replaceChildren(...hits.map((v, i) => {
       const label = el('span', { class: 'pal-text' }, el('span', {}, el('b', {}, verbKey(v)), ' ', v.summary ?? ''), el('small', { class: 'pal-lease' }, leaseWord(v)));
-      return el('li', { class: i === sel ? 'sel' : '' }, button(label, () => pick(v), { variant: 'quiet',
-        attrs: { class: 'pal-row', 'data-verb': verbKey(v), 'data-widget': v.widget ?? '' } }));
+      const on = i === sel; // the highlighted row: aria-current says so; the rows are out of the tab order (the input is the only tab stop)
+      return el('li', { class: on ? 'sel' : '' }, button(label, () => pick(v), { variant: 'quiet',
+        attrs: { class: 'pal-row', tabindex: -1, 'aria-current': on ? 'true' : null, 'data-verb': verbKey(v), 'data-widget': v.widget ?? '' } }));
     }));
     info.textContent = '';
   }

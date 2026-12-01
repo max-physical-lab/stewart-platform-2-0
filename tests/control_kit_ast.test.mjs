@@ -201,3 +201,26 @@ test('the known limits are read as limits: a destructured builtin and a markup v
   assert.deepEqual(kinds('const {toFixed} = Number.prototype'), [], 'a destructured toFixed is a known limit');
   assert.deepEqual(kinds('x.innerHTML = html'), [], 'innerHTML from a variable is a known limit');
 });
+
+// The property and reflected-property forms of a tab stop (role), of a lock by aria-disabled or inert (lock-bypass), and of a
+// Object.assign / toggleAttribute write: one case per form, each read as the attribute form's kind. A tabindex of -1 is not a tab stop.
+test('[role / lock-bypass] the property forms, toggleAttribute and Object.assign are read like the attribute forms; each form is its own case', () => {
+  const cases = [
+    ['x.tabIndex = 0', 'role'], ['x.tabIndex = y', 'role'], ["x.role = 'button'", 'role'], ["x.ariaRole = 'option'", 'role'],
+    ['x.ariaDisabled = "true"', 'lock-bypass'], ['x.inert = closed', 'lock-bypass'],
+    ["Object.assign(n, {tabIndex: 0})", 'role'], ["Object.assign(n, {role: 'menuitem'})", 'role'],
+    ["Object.assign(n, {inert: true})", 'lock-bypass'], ["Object.assign(n, {ariaDisabled: 'true'})", 'lock-bypass'],
+    ["n.toggleAttribute('inert', on)", 'lock-bypass'], ["n.toggleAttribute('aria-disabled', on)", 'lock-bypass'],
+    ["n.toggleAttribute('tabindex', on)", 'role'], ["n.toggleAttribute('disabled', on)", 'setAttribute'],
+  ];
+  for (const [src, kind] of cases) assert.deepEqual(kinds(src), [kind], `${src} is a ${kind} hit`);
+});
+
+test('[role] a tabindex of -1 in a kit control attrs is not a tab stop (the row leaves the tab order); a hand-made node keeps every tabindex a hit', () => {
+  assert.deepEqual(kinds("button('x', f, {attrs: {tabindex: -1}})"), [], 'a kit button out of the tab order passes');
+  assert.deepEqual(kinds("button('x', f, {attrs: {tabIndex: -1, class: 'pal-row'}})"), [], 'the key in any case');
+  assert.deepEqual(kinds("button('x', f, {attrs: {tabindex: 0}})"), ['kit-attrs'], 'a tab stop in a kit attrs is still a hit');
+  assert.deepEqual(kinds("el('li', {tabindex: -1})"), ['role'], 'a hand-made node: any tabindex is a hit');
+  assert.deepEqual(kinds('x.tabIndex = -1'), ['role'], 'the property form too');
+  assert.deepEqual(kinds("n.setAttribute('tabindex', '-1')"), ['role']);
+});

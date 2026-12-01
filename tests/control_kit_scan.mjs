@@ -91,6 +91,13 @@ function strings(n) {
   }
   return out;
 }
+// a static -1 (a number, or the string) on a kit control's attrs takes the control out of the tab order (the palette rows: the input is the
+// only tab stop); on a hand-made node a tabindex is always a hit
+function isNegOne(n) {
+  if (!n) return false;
+  if (n.type === 'UnaryExpression' && n.operator === '-' && n.argument.type === 'Literal' && n.argument.value === 1) return true;
+  return (n.type === 'Literal' && (n.value === -1 || n.value === '-1')) || staticStr(n) === '-1';
+}
 const hasOn = (strs) => strs.some((s) => s.split(/\s+/).some((t) => ON.test(t)));
 const noPointer = (strs) => strs.some((s) => NO_POINTER.test(s));
 /** The object literals an argument may be: itself, or a branch of a ?: or a ||/&&. A call or a variable is not one (a known limit). */
@@ -141,7 +148,7 @@ export function scanSource(rel, src) {
       if (keyName(p) !== 'attrs') continue;
       for (const a of objectsOf(p.value)) for (const q of a.properties) {
         const k = keyName(q);
-        if (k === 'disabled' || k === 'title' || k === 'aria-disabled' || k === 'role' || k === 'tabindex' || (k && HANDLER.test(k))
+        if (k === 'disabled' || k === 'title' || k === 'aria-disabled' || k === 'role' || (k === 'tabindex' && !isNegOne(q.value)) || (k && HANDLER.test(k))
           || (k === 'class' && hasOn(strings(q.value)))) add(q, 'kit-attrs');
       }
     }
@@ -155,7 +162,8 @@ export function scanSource(rel, src) {
       else if (arg0 === 'class' && hasOn(strings(n.arguments[1] ?? n))) add(n, 'on-class');
       else if (name === 'setAttribute' && arg0 === 'role' && ROLES.has(staticStr(n.arguments[1]))) add(n, 'role');
       else if (name === 'setAttribute' && arg0 === 'tabindex') add(n, 'role');
-      else if (name === 'setAttribute' && (LOCK_ATTRS.has(arg0) || (arg0 === 'style' && noPointer(strings(n.arguments[1] ?? n))))) add(n, 'lock-bypass');
+      else if (name === 'toggleAttribute' && arg0 === 'tabindex') add(n, 'role');
+      else if (name !== 'removeAttribute' && (LOCK_ATTRS.has(arg0) || (arg0 === 'style' && noPointer(strings(n.arguments[1] ?? n))))) add(n, 'lock-bypass');
     } else if (name === 'setProperty' && arg0 === 'pointer-events' && staticStr(n.arguments[1]) === 'none') {
       add(n, 'lock-bypass');
     } else if (name === 'addEventListener' && arg0 !== undefined && CLICK_EVENTS.has(arg0)) {
@@ -169,6 +177,10 @@ export function scanSource(rel, src) {
       for (const o of n.arguments.slice(1).flatMap(objectsOf)) for (const p of o.properties) {
         const k = keyName(p);
         if (k === 'disabled' || k === 'title' || (k === 'class' && hasOn(strings(p.value)))) add(n, 'Object.assign');
+        else if (k === 'tabindex') add(p, 'role');
+        else if (k === 'role' && ROLES.has(staticStr(p.value))) add(p, 'role');
+        else if (k === 'ariarole' && ROLES.has(staticStr(p.value))) add(p, 'role');
+        else if (k === 'inert' || k === 'ariadisabled') add(p, 'lock-bypass');
       }
     }
   }
@@ -192,6 +204,9 @@ export function scanSource(rel, src) {
     else if (name && CLICK_PROPS.has(name.toLowerCase())) add(n, 'clickable');
     else if (name === 'pointerEvents' && staticStr(n.right) === 'none') add(n, 'lock-bypass');
     else if (name === 'cssText' && noPointer(strings(n.right))) add(n, 'lock-bypass');
+    else if (name === 'tabIndex') add(n, 'role');
+    else if ((name === 'role' || name === 'ariaRole') && ROLES.has(staticStr(n.right))) add(n, 'role');
+    else if (name === 'inert' || name === 'ariaDisabled') add(n, 'lock-bypass');
   }
 
   for (const n of walk(ast)) {

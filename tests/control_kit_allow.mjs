@@ -18,7 +18,7 @@ export const ALLOW = {
   ],
   "web/control/console.js": [
     { kind: "clickable", text: "rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); })",
-      why: "the TIME row's range: a double-click on the track sets 1× (the kit slider has no reset control); its keyboard path is the range's arrow keys (step 0.01 log2), which reach 0 by steps" },
+      why: "the TIME track's double-click sets 1× (the kit slider has no reset control). The keyboard path is slow, stated plainly: the range's arrow keys step 0.01 log2 per press and Home goes to the range minimum, not to 1×, so a key reaches 1× only by many presses. A visible 1× button was not added: the tag rule allows one control per verb and widget (sim.timescale, bar.rate, the slider's), so a button would break it" },
     { kind: "title write", text: "time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×'",
       why: "the TIME row's div: a text node, not a kit control; its title explains the time ratio and the hatched past-max range" },
     { kind: "title write", text: "status.title = t",
@@ -56,9 +56,13 @@ export const ALLOW = {
     { kind: "attr key", text: "title: `L${i} ${d}`",
       why: "the per-leg drive dots: <i> marks, not kit controls; each title names its leg's drive state" },
   ],
+  "web/control/ui.js": [
+    { kind: "lock-bypass", text: "region.inert = closed",
+      why: "shut(): a fold region's whole body is inert (no focus, no clicks, while it closes), not a kit control; the fold is a section of the page, so the kit's lock (one control, its reason) does not fit it; its caller is web/replay/eyecam.js" },
+  ],
   "web/control/viewcube.js": [
     { kind: "role", text: "tabindex: 0",
-      why: "the cube's keyboard focus stop: the root takes the arrow keys (turn by 45°) and Home (the starting view), its keydown below; the cells are pointer targets, the kit has no 3D picker" },
+      why: "the cube's keyboard focus stop: the root takes the arrow keys (turn by 45°) and Home (the starting view), its keydown below; the root's role is group (not a control role) for the cube's named focus region, and its arrows are the documented keyboard path (the cells are pointer targets; the kit has no 3D picker)" },
     { kind: "clickable", text: "root.addEventListener('keydown', (e) => {\n    if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;\n    if (e.key === 'Home') orbit.home();\n    else if (KEYS[e.key]) {\n      // a step from where the turn under way ends (quick presses add up); a held key\n      // steps once each turn has ended, not on every repeat\n      if (!(e.repeat && orbit.turning())) {\n        const n = orbit.aim();\n        orbit.look(...nextView(n.az, n.el, ...KEYS[e.key]));\n      }\n    } else return;\n    e.preventDefault(); // the arrows would scroll\n  })",
       why: "the cube's keyboard path: the root's keydown takes the arrow keys (turn by 45°) and Home; the cells are pointer targets (click turns, drag orbits), so no hand-made node is clickable by key" },
     { kind: "attr key", text: "title: cellName(f, i, j)",
@@ -73,8 +77,8 @@ export const ALLOW = {
       why: "pointer drag moves the window and Shift snaps it while dragging; no keyboard alternative: moving a window is a desktop pointer feature (resizing too), and the kit has no drag handle" },
   ],
   "web/control/win/phone.js": [
-    { kind: "clickable", text: "bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tool')) open(false); })",
-      why: "a delegated dismiss: a click in the bar shuts the ⋯ menu when a tool is picked; the tools are the page's own controls, and Escape (onEscape above) closes the menu by key" },
+    { kind: "clickable", text: "bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tools button')) open(false); })",
+      why: "a delegated dismiss: a click on a button of the console's tools row (.tools: the Move | Hand seg, a kit seg whose options are buttons) shuts the ⋯ menu; the kit seg takes the press and the bar hears it, and Escape (onEscape above) closes the menu by key; not a kit control's own handler" },
     { kind: "attr key", text: "title: 'drag, or tap to step its height'",
       why: "pointer-only: a drag or a tap on the grabber steps the sheet between its detents; no keyboard path to the height (the segbar above picks the half, not the height), so the sheet's height has no key" },
   ],

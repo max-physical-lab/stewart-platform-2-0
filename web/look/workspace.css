@@ -14,7 +14,8 @@
 .pal-text { display: flex; justify-content: space-between; gap: 10px; }
 .pal-list li b { font-family: var(--font-mono); font-weight: var(--weight-strong); font-size: var(--text-data); }
 .pal-list li small { color: var(--ink-muted); }
-.pal-list li.sel > .pal-row { background: var(--accent); color: var(--accent-ink); }
+/* the highlighted row keeps the accent on hover and focus-visible too: the kit hover tint (.btn:hover, 0,4,0) would win the plain rule */
+.pal-list li.sel > .pal-row, .pal-list li.sel > .pal-row:hover, .pal-list li.sel > .pal-row:focus-visible { background: var(--accent); color: var(--accent-ink); }
 .pal-list li.sel small { color: var(--accent-ink); }
 .pal-info { margin: 0; padding: 8px 14px; color: var(--ink-muted); font-size: var(--text-ui-s); border-top: 1px solid var(--card-line); }
 .flash { outline: 2px solid var(--accent); outline-offset: 2px; }
