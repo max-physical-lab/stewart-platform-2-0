@@ -367,6 +367,9 @@ class RealMachine:
             link._write(wire.PowerCmd(seq, "stop"), resync=True)
         except LinkClosed as e:
             raise LinkError(f"power stop: {e}") from e
+        except LinkBusy as e:  # (the loss in progress holds the line: it writes its own stop and lets the pipe go)
+            link.log.add("stop_failed", why=str(e))
+            raise LinkError(f"link lost ({link.lost}): this stop not sent ({e}); the loss writes its own stop, and the G474 holds after 250 ms") from e
         link.log.add("stop", why=f"operator, link lost ({link.lost})")  # (no answer is waited for: the pipe is being dropped)
 
     # ---- the console read (fw.log) ----

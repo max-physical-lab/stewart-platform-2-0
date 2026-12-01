@@ -45,8 +45,13 @@ if [ -n "$all" ]; then
 else
   base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
   # the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it
-  changed=$( { git diff --name-only --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
-  [ -z "$changed" ] || changed=$(uv run python -I tools/pyright_scope.py $changed)
+  # (--no-renames: a moved module's old path comes as deleted, so the files still importing it are checked)
+  changed=$( { git diff --name-only --no-renames --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
+  if [ -n "$changed" ]; then
+    # shellcheck disable=SC2086 — paths in this repo have no spaces
+    scoped=$(uv run python -I tools/pyright_scope.py $changed) || { echo "lint: tools/pyright_scope.py failed: the type check's scope is unknown" >&2; failed="$failed pyright-scope"; }
+    changed=${scoped:-$changed}
+  fi
   if [ -z "$changed" ]; then
     echo "lint: basedpyright skipped: no .py changed since $(echo "$base" | cut -c1-8) (npm run lint:all checks everything)" >&2
   else

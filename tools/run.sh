@@ -139,7 +139,7 @@ if [ -n "${SP2_LOCAL:-}${SP2_LANE_HELD:-}" ] || [ -z "$peer" ]; then go_local "p
 why= pin=
 if timing_cmd; then pin="timing or serving command"; elif may_pin; then pin=$why; fi
 if [ -n "$pin" ]; then
-  if [ "$me" = oscar ] && [ $forced = 0 ]; then place=felix forced=1  # heavy work lives on felix: oscar never runs a timing or serving command
+  if [ "$me" = oscar ] && [ "$place" != oscar ]; then place=felix forced=1  # heavy work lives on felix: oscar never runs a timing or serving command (only SP2_PLACE=oscar keeps one here)
   else go_local "pinned here ($pin)"; fi
 fi
 if [ $forced = 1 ] && [ "$place" = "$me" ]; then go_local "SP2_PLACE=$me"; fi
