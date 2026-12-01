@@ -10,7 +10,7 @@ import math
 import numpy as np
 
 from host.link import wire
-from host.cal.calib import Calib
+from host.link.calmodel import Calib
 
 from host.emu import applib as A
 

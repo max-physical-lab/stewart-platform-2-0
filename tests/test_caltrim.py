@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from host.cal import calib, caltrim
+from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
@@ -55,7 +56,7 @@ def test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pend
         caltrim.trim(live, 0, -2.0)  # 12° > MAX_ZERO (11.5°)
     caltrim.flush()
     doc = json.loads(cal_file.read_text())
-    assert abs(doc["zero"][0]) <= calib.MAX_ZERO and doc["trim_pending"]["legs"] == [0]  # (its last zero in range, as the writes saw it)
+    assert abs(doc["zero"][0]) <= calmodel.MAX_ZERO and doc["trim_pending"]["legs"] == [0]  # (its last zero in range, as the writes saw it)
     assert doc["trim_pending"]["zero"][0] == pytest.approx(np.radians(12.0))
 
 
@@ -72,7 +73,7 @@ def test_a_pending_trim_from_before_a_restart_is_not_stacked_on(cal_file):
 
 
 def test_without_a_file_the_trim_is_the_sessions():
-    s = session(calib.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
+    s = session(calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
     msg = caltrim.trim(SimpleNamespace(session=s), 1, 0.3)
     assert "this session only" in msg and s.host.cal[1] == pytest.approx(-np.radians(0.3))
 
@@ -83,7 +84,7 @@ def _move(trim_at: float | None) -> np.ndarray:
     host = Host(m.plant.rig, 800.0)
     m.calibrate_host(host)
     run = Runner(host, m)
-    s = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), calib=calib.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))
+    s = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * np.sin(np.pi * min(t, 1.0))], 1.0)
     t0 = m.plant.t
     if trim_at is not None:

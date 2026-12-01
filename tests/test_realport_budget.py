@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host import machsel
-from host.cal.calib import IDENTITY
+from host.link.calmodel import IDENTITY
 from host.link import linkio
 
 

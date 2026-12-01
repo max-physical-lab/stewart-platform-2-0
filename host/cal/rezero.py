@@ -31,8 +31,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import calib as _calib
-from .calib import TURN, Calib, CalibrationError  # (one crank turn, the motor's through the 1:16 belt: host/cal/calib.py has the one definition)
+from ..link import calmodel
+from ..link.calmodel import TURN, Calib, CalibrationError  # (one crank turn, the motor's through the 1:16 belt: host/link/calmodel.py has the one definition)
 from . import zerocheck
 from .calstore import CalStore, origin_of
 from ..link.wire import N, QOK_ALL
@@ -56,7 +56,7 @@ def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
         k_of[i] = math.floor(frame / TURN)  # its whole turn, ORIGIN's number (the G474 keeps the fraction it reads)
         turns[i], zero[i] = k_of[i], float(truth[i] - frame)
     new = replace(calib, turns=tuple(turns), zero=tuple(zero))
-    _calib.validate(new.to_json())
+    calmodel.validate(new.to_json())
     return k_of, new
 
 

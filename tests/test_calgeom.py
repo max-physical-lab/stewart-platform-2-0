@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 
 from host.cal import calcli, calgeom, calib
+from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.cal import calwrites
 from core.rig import rig_of
@@ -17,7 +18,7 @@ GEOM_B = {**GEOM_A, "crank_len_mm": [108.6] * 6, "rig_sha": "b"}
 
 
 def saved(path) -> None:
-    seed_cal(calib.validate(GOOD), path)  # rev 1: no stamp
+    seed_cal(calmodel.validate(GOOD), path)  # rev 1: no stamp
 
 
 def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):

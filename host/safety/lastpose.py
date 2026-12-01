@@ -26,7 +26,7 @@ from numpy.typing import NDArray
 
 from . import continuity as c
 from ..link import wire
-from ..cal.calib import TURN, Calib
+from ..link.calmodel import TURN, Calib
 from ..link.linkio import LinkError
 from ..link.wiremsg import Status
 

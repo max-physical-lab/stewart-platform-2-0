@@ -4,7 +4,7 @@ refused as before. A scripted G474 on a pty (tests/fake_g474.py)."""
 
 import pytest
 
-from host.cal.calib import Calib
+from host.link.calmodel import Calib
 from host.link.linkio import Clock, EventLog, LinkError
 from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474

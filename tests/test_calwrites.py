@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from host.cal import calhist, calib, rezero
+from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.cal import calwrites
 from host.refused import Refused
@@ -59,7 +60,7 @@ class Machine:
 
     def __init__(self, state="on", q=None):
         self.state, self.q, self.calls, self.msg = state, np.zeros(6) if q is None else q, [], None
-        self.calib: calib.Calib | None = None
+        self.calib: calmodel.Calib | None = None
         self.expect, self.cfg_sent = 0, 0.0
 
     def status(self):
@@ -80,7 +81,7 @@ class Machine:
         self.calib, self.expect, self.cfg_sent = new, new.config().crc, -1e9
 
 
-def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
+def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
     e = Engine.__new__(Engine)
     e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock(), attach=lambda host: None, period=LoopStats(800.0)), host=SimpleNamespace(cal=None),
@@ -111,7 +112,7 @@ def test_trim_within_max_zero_saves_zero_only(tmp_path, cal_file):
     after = file_of(cal_file)
     changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
     assert changed == {"zero", "write", "host_writes", "rev"}
-    assert after["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(after["zero"][0]) <= calib.MAX_ZERO
+    assert after["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(after["zero"][0]) <= calmodel.MAX_ZERO
     assert "trim_pending" not in after
     assert after["host_writes"]["zero"]["actor"] == "host:trim" and after["host_writes"]["turns"] == before["host_writes"]["turns"]
 
@@ -122,9 +123,9 @@ def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
     assert trim_deg(e, 0, 20.0)  # 20° of theta moves leg 0's zero beyond MAX_ZERO (0.2 rad)
     doc = file_of(cal_file)
     tp = doc["trim_pending"]
-    assert tp["legs"] == [0] and tp["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(tp["zero"][0]) > calib.MAX_ZERO
+    assert tp["legs"] == [0] and tp["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(tp["zero"][0]) > calmodel.MAX_ZERO
     assert tp["base_rev"] == doc["rev"] - 1  # (the last trim's base: one rev per step)
-    assert all(abs(z) <= calib.MAX_ZERO for z in doc["zero"])  # the file keeps its last zero in range (the last step that was)
+    assert all(abs(z) <= calmodel.MAX_ZERO for z in doc["zero"])  # the file keeps its last zero in range (the last step that was)
     assert CalStore(cal_file).read()["trim_pending"] == tp  # (reloaded, the same)
     assert not (tmp_path / "zero-unbounded.json").exists()
     assert e.s.calib.zero[0] == pytest.approx(math.radians(e.zero_deg[0])) and e.s.calib.rev == doc["rev"]  # memory holds it too
@@ -235,7 +236,7 @@ def test_emulator_session_never_writes_the_file(tmp_path, cal_file):
     """The emulator's IDENTITY has no file (rev None): its trim and current are refused, and the real file stays byte-identical."""
     raw = cal_file.read_bytes()
     m = Machine(state="on")
-    e = engine(tmp_path, m, calib.IDENTITY)
+    e = engine(tmp_path, m, calmodel.IDENTITY)
     assert verb(calwrites.trim, e, 0, 2.0) == {"ok": False, "msg": str(calwrites._no_file())}
     m.state = "off"
     assert verb(calwrites.current, e, CUR_LEG0)["ok"] is False

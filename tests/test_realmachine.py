@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.cal.calib import IDENTITY, Calib
+from host.link.calmodel import IDENTITY, Calib
 from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
 from host.served.realmachine import RealMachine
 from tests.waiting import holds_within

@@ -83,7 +83,7 @@ def sha(path: str | Path | None = None) -> str | None:
 
 
 def _error(msg: str) -> Exception:
-    from .calib import CalibrationError  # host.cal.calib imports this module lazily too
+    from ..link.calmodel import CalibrationError  # host.cal.calib imports this module lazily too
     return CalibrationError(msg)
 
 
@@ -333,7 +333,7 @@ class CalStore:
             if bad:
                 raise ValueError(f"{actor} may not change {sorted(bad)}")
             if all(k in doc for k in ("legmap", "sign", "turns", "zero")):
-                from .calib import validate
+                from ..link.calmodel import validate
                 validate(doc)
             elif not actor.startswith(_PARTIAL_OK):
                 raise _error(f"{actor}: a calibration needs legmap, sign, turns and zero")

@@ -3,7 +3,7 @@
 import numpy as np
 
 from host.link import wire
-from host.cal.calib import Calib
+from host.link.calmodel import Calib
 from tests.test_g474c_app import TURN, go, machine, stream
 
 

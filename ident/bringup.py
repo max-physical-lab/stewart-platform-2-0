@@ -81,10 +81,11 @@ def status(f: CalFile, as_json: bool) -> int:
 def _host_says(f: CalFile) -> str:
     """What host.cal.calib makes of this file: the host starts the real machine only when this says valid."""
     from host.cal import calib
+    from host.link import calmodel
     try:
         calib.load(f.path)
         return "valid: the host can start the real machine with this file"
-    except calib.CalibrationError as e:
+    except calmodel.CalibrationError as e:
         return str(e).splitlines()[0].replace(str(f.path) + ": ", "") + " (the host refuses the real machine until it validates)"
 
 

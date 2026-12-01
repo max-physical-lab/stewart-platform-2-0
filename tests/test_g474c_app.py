@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.cal.calib import TURN, Calib
+from host.link.calmodel import TURN, Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
 from host.emu.settings import SettingsWorld

@@ -15,7 +15,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Callable
 
 from . import wire
-from ..cal.calib import TURN, Calib
+from .calmodel import TURN, Calib
 from .linkio import WRITE_STALL_S, Clock, EventLog, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
 from .rtt import Rtt

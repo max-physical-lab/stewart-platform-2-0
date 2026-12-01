@@ -18,7 +18,7 @@ import psutil
 import pytest
 
 from core import owner, paths
-from host.cal import calib
+from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
 from tests.calfixtures import seed_cal
 
@@ -34,7 +34,7 @@ def state(tmp_path, monkeypatch):
 
 def _cal(tmp_path):
     path = tmp_path / "cal.json"
-    seed_cal(calib.validate(GOOD), path)  # rev 1
+    seed_cal(calmodel.validate(GOOD), path)  # rev 1
     return path
 
 

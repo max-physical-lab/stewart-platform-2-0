@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from host.cal import calib as C
+from host.link import calmodel
 from host import machsel
 from host.cal import rezero
 from host.cal.calstore import CalStore, Conflict
@@ -15,7 +16,7 @@ from host.cal.rezero import TURN
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 
-BASE = C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
+BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 
 
 def test_plan_takes_the_nearest_whole_turn_and_leaves_the_least_zero():
@@ -32,7 +33,7 @@ def test_plan_takes_the_nearest_whole_turn_and_leaves_the_least_zero():
 
 
 def test_keep_fraction_changes_only_the_whole_turn_and_keeps_the_calibrated_zero():
-    cal = C.Calib(BASE.legmap, BASE.sign, BASE.turns, (0.05, -0.1, 0.12, 0.0, -0.08, 0.0))
+    cal = calmodel.Calib(BASE.legmap, BASE.sign, BASE.turns, (0.05, -0.1, 0.12, 0.0, -0.08, 0.0))
     q = np.array([0.30, -0.10, 1.2, 0.0, 0.5, -0.9])
     truth = q + cal.zero_error + np.array([0, 0, 2, 0, 0, 0]) * TURN + 0.03  # the truth is good to ~2°
     have = q + cal.zero_error

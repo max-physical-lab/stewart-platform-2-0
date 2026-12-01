@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from host.cal import calib
+from host.link import calmodel
 from host import machsel
 from host.cal.calstore import CalStore, Conflict
 from ident import bringup
@@ -35,7 +36,7 @@ def test_the_hosts_four_fields_come_from_the_sections_and_the_host_loads_the_fil
     f.record("legmap", ok(sections=leg_map()), "real")
     assert f.data["legmap"] == [PERM.index(leg) + 1 for leg in range(6)]  # legmap[leg] = the address that drives it
     assert [f.data["sign"][PERM[a]] for a in range(6)] == SIGN
-    with pytest.raises(calib.CalibrationError, match="turns"):
+    with pytest.raises(calmodel.CalibrationError, match="turns"):
         calib.load(f.path)  # incomplete: the host refuses, naming the step
     f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
     f.record("level", ok(sections={"zero": [0.01, -0.02, 0, 0.03, 0, -0.01], "zero_cov": np.eye(6).tolist()}), "real")

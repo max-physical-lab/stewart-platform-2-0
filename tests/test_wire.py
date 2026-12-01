@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.link import fwcfg, wire
-from host.cal.calib import IDENTITY
+from host.link.calmodel import IDENTITY
 from host.link.wiremsg import Status
 
 

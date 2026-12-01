@@ -4,7 +4,7 @@
                      C firmware over the MuJoCo plant)
     real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/served/realmachine.py
 
-`real` is refused unless the machine's calibration is present and valid (host/cal/calib.py: the CAN leg map and
+`real` is refused unless the machine's calibration is present and valid (host/link/calmodel.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
 or the right one the wrong way. The refusal names the bring-up step that makes the missing part; a file made for another geometry is
 refused too (host/cal/calgeom.py). `emu` is wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
@@ -21,8 +21,9 @@ from pathlib import Path
 from core import paths
 from .emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
 from .cal import calib as calibration
+from .link import calmodel
 from .cal import calgeom
-from .cal.calib import Calib, CalibrationError
+from .link.calmodel import Calib, CalibrationError
 from .link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .opening import Opening
 from .served.realmachine import RealMachine
@@ -100,7 +101,7 @@ def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
 
 def add_argument(ap) -> None:
     ap.add_argument("--machine", default="emu", metavar="emu|real:<device>",
-                    help="the machine to drive (default emu: the simulated one); real needs a valid calibration (host/cal/calib.py)")
+                    help="the machine to drive (default emu: the simulated one); real needs a valid calibration (host/link/calmodel.py)")
 
 
 def add_real_arguments(ap) -> None:
@@ -139,7 +140,7 @@ def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
     """What the machine must have before it starts: the calibration for `real` (MachineRefused if it is absent, invalid, or made for another
     geometry than `rig`, rig.json's; no stamp is a warning, in its `warnings`), IDENTITY for `emu`."""
     if spec.kind == "emu":
-        return calibration.IDENTITY
+        return calmodel.IDENTITY
     try:
         p = Path(path) if path else calibration.default_path()
         data = p.read_bytes() if p.is_file() else b""  # one read: the calibration and its geometry stamp are judged on the same bytes

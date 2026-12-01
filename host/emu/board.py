@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from host.link import wire
-from host.cal.calib import IDENTITY, TURN, Calib
+from host.link.calmodel import IDENTITY, TURN, Calib
 from host.machine import machine_clocks
 
 from . import applib as A

@@ -25,7 +25,8 @@ import numpy as np
 
 from ..link import wire
 from . import realdiag
-from ..cal.calib import MAX_TURNS, Calib
+from ..link.calmodel import Calib
+from ..link.wiremsg import MAX_TURNS
 from ..link.linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT
 from ..link.linkio import Clock, EventLog, LinkClosed, LinkError, Transport
 from ..link.linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported

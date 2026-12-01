@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from host.link import wire
-from host.cal.calib import IDENTITY
+from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, LinkClosed
 from host.served.realmachine import RealMachine
 

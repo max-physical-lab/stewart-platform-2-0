@@ -14,7 +14,7 @@ import threading
 
 import numpy as np
 
-from host.cal import calib as _calib
+from host.link import calmodel
 from host.tapes import tape as record, tapestat as runstat
 from source import provenance
 
@@ -245,7 +245,7 @@ class Engine:
             if u >= 1.0:
                 self.note = f"at {fmt(self.ramp_deg['th_deg'])}: theta " + fmt(self.theta(r))
                 self.ramp_deg, self.task = None, "holding"
-        over = [j for j in range(6) if abs(np.radians(self.zero_deg[j])) > _calib.MAX_ZERO]
+        over = [j for j in range(6) if abs(np.radians(self.zero_deg[j])) > calmodel.MAX_ZERO]
         if over and self.ramp_deg is None and not (run and run.live):
             fold_zero(self, over)
             return np.radians(r), True

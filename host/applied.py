@@ -66,7 +66,7 @@ class Applied:
             path = Path(path)
             if not path.exists():
                 return cls()
-            if (kind := _kind(path)) is None:  # a flat file (the hubs' store: host/cal/calib.py's, no bring-up steps): its identification only
+            if (kind := _kind(path)) is None:  # a flat file (the hubs' store: host/link/calmodel.py's, no bring-up steps): its identification only
                 ap = cls(geom=_geom_of(json.loads(path.read_text())))
                 if log is not None:
                     log.add("applied", text=ap.describe())

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.cal.calib import IDENTITY
+from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
 from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, Clock, EventLog, LinkClosed
 from tests.linkkit import StubPipe

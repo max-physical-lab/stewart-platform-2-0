@@ -14,7 +14,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from host.cal.calib import Calib
+from host.link.calmodel import Calib
 from host.link.linkio import Clock, shared_clock
 
 READY_TIMEOUT = 300.0  # s launch() waits for the build (a cold one is 5-20 s; a loaded computer more); an asked line, a dead child

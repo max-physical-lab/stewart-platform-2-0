@@ -29,7 +29,7 @@ from ..safety import powerrules, powerview
 from ..opening import Opening
 from ..absent import AbsentMachine
 from ..applied import Applied
-from ..cal.calib import IDENTITY
+from ..link.calmodel import IDENTITY
 from ..cal.calstore import CalStore
 from ..host import Hold, Host
 from ..safety.lastpose import Keeper

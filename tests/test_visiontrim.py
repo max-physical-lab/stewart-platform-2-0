@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.cal import calib, caltrim
+from host.cal import caltrim
+from host.link import calmodel
 from host.camera import visiontrim as VT
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
@@ -19,7 +20,7 @@ RATE = 15.0  # camd's detections, Hz
 
 def _session(host):
     return SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()),
-                           calib=calib.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
+                           calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
 
 
 def _row(t, e_deg, trusted=True):

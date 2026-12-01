@@ -37,7 +37,7 @@ import numpy as np
 from hw.camera import Camera
 from kin.crank import CrankIK
 from core.rig import rig_bytes
-from host.cal.calib import TURN  # one crank turn of the motor (host/cal/calib.py has the one definition)
+from host.link.calmodel import TURN  # one crank turn of the motor (host/link/calmodel.py has the one definition)
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, detect
 

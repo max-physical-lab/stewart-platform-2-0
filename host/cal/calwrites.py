@@ -16,6 +16,7 @@ import numpy as np
 from host.cal import calhist, rezero
 from host.link import wire
 from host.cal import calib as _calib
+from host.link import calmodel
 from host.cal.calreads import store
 from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from core.profile import min_jerk
@@ -28,7 +29,7 @@ MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/
 ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/cal/skipapply.py); landing (the reads confirmed)
 
 
-def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> _calib.Calib:
+def _save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
     """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
     doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom,
                              origin=origin)

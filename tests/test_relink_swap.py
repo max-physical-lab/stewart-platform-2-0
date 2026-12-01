@@ -14,7 +14,7 @@ import pytest
 
 from core import owner
 from host import machsel
-from host.cal import calib
+from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
 from host.link import relink as relink_mod
 from host.served.reallive import RealLive
@@ -32,7 +32,7 @@ DEMOTE = "demote-under-test"
 def state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    seed_cal(calib.validate(GOOD), tmp_path / "cal.json")  # rev 1: the file the claim's marker sits beside
+    seed_cal(calmodel.validate(GOOD), tmp_path / "cal.json")  # rev 1: the file the claim's marker sits beside
     monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: REAL)
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)

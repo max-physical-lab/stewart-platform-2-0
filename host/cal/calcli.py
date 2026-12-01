@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from . import calgeom, calhist
-from .calib import CalibrationError
+from ..link.calmodel import CalibrationError
 from .calstore import CalStore, Conflict
 from core.rig import rig_of
 

@@ -1,0 +1,104 @@
+"""The calibration's structure: the fields, their bounds, the Calib both ends read and the validation that makes one from a parsed
+file. Plain data: no file I/O (host/cal/calib.py reads and writes the file; the link's CONFIG frame is built from a Calib)."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
+from .wiremsg import MAX_TURNS, N, RATIO  # MAX_TURNS: fw_cfg.h via fwcfg.const; RATIO: the gearbox (wiremsg owns both)
+
+VERSION = 1
+TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
+MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
+FIELDS = {  # field -> (the bring-up step that makes it)
+    "legmap": "docs/bringup.md §1 (CAN address <-> leg: ident/legmap.py, signed off by the user against the wiring)",
+    "sign": "docs/bringup.md §1 (which way +q turns each leg: ident/legmap.py)",
+    "turns": "docs/bringup.md §1.1 (which motor turn each crank is on: ident/turns.py)",
+    "zero": "docs/bringup.md §2 (the encoders' zero error: host/cal/homing.py, host/cal/calibrate.py)",
+}
+
+
+class CalibrationError(ValueError):
+    """A calibration that is missing or does not validate; the message names the bring-up step to run."""
+
+
+@dataclass(frozen=True)
+class Calib:
+    legmap: tuple
+    sign: tuple[int, ...]
+    turns: tuple[int, ...]
+    zero: tuple
+    meta: dict = field(default_factory=dict)
+    current_ma: tuple = (CURRENT_DEFAULT,) * N
+    rev: int | None = field(default=None, compare=False)  # the file's rev this was read at (None: built in code, never loaded; host/cal/calstore.py)
+    warnings: tuple = field(default=(), compare=False)  # what the load noticed and let pass (host/machsel.py gate: no geometry stamp)
+
+    def config(self, seq: int = 0) -> ConfigCmd:
+        return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma)
+
+    @property
+    def zero_error(self) -> np.ndarray:
+        return np.array(self.zero, float)
+
+    @property
+    def expected_fw(self) -> int | None:
+        """The firmware hash the G474 must report (meta.fw), or None: then the host only logs it."""
+        fw = self.meta.get("fw")
+        return None if fw is None else int(fw, 16) if isinstance(fw, str) else fw
+
+    @property
+    def is_identity(self) -> bool:
+        return (self.legmap, self.sign, self.turns) == (IDENTITY_MAP, (1,) * N, (0,) * N) and not any(self.zero)
+
+    def to_json(self) -> dict:
+        return {"version": VERSION, "legmap": list(self.legmap), "sign": list(self.sign), "turns": list(self.turns),
+                "zero": list(self.zero), "current_ma": list(self.current_ma), "meta": self.meta}
+
+
+IDENTITY_MAP = tuple(range(1, N + 1))
+IDENTITY = Calib(tuple(range(1, N + 1)), (1,) * N, (0,) * N, (0.0,) * N, {"note": "the emulator's wiring (identity)"})
+
+
+def validate(raw) -> Calib:
+    """The calibration in `raw` (a parsed JSON value), or CalibrationError naming what is wrong and the step that fixes it."""
+    if not isinstance(raw, dict):
+        raise CalibrationError(f"a calibration is a JSON object, not {type(raw).__name__}")
+    if raw.get("version") != VERSION:
+        raise CalibrationError(f"version {raw.get('version')!r}: this host reads version {VERSION}")
+    for name, step in FIELDS.items():
+        v = raw.get(name)
+        if not isinstance(v, list) or len(v) != N:
+            raise CalibrationError(f"{name}: want a list of {N} (one per leg), got {v!r}. Made by {step}")
+    legmap, sign, turns, zero = (raw[k] for k in ("legmap", "sign", "turns", "zero"))
+    if any(type(a) is not int for a in legmap) or sorted(legmap) != list(range(1, N + 1)):
+        raise CalibrationError(f"legmap {legmap!r}: want each CAN address 1-{N} once (a permutation). Made by {FIELDS['legmap']}")
+    if any(s not in (1, -1) or type(s) is not int for s in sign):
+        raise CalibrationError(f"sign {sign!r}: want +1 or -1 per leg. Made by {FIELDS['sign']}")
+    if any(type(k) is not int or abs(k) > MAX_TURNS for k in turns):
+        raise CalibrationError(f"turns {turns!r}: want whole numbers within ±{MAX_TURNS}. Made by {FIELDS['turns']}")
+    if any(isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or abs(z) > MAX_ZERO for z in zero):
+        raise CalibrationError(f"zero {zero!r}: want finite crank rad within ±{MAX_ZERO} (a larger one is a wrong turn count). "
+                               f"Made by {FIELDS['zero']}")
+    current = raw.get("current_ma", [CURRENT_DEFAULT] * N)
+    if (not isinstance(current, list) or len(current) != N
+            or any(type(c) is not int or not CURRENT_MIN <= c <= CURRENT_MAX for c in current)):
+        raise CalibrationError(f"current_ma {current!r}: want {N} whole mA (one per leg) within {CURRENT_MIN}-{CURRENT_MAX}, or leave it out "
+                               f"for {CURRENT_DEFAULT}")
+    meta = raw.get("meta", {})
+    if not isinstance(meta, dict):
+        raise CalibrationError("meta: want an object (or leave it out)")
+    fw = meta.get("fw")
+    if fw is not None:
+        try:
+            ok = isinstance(fw, str) or (isinstance(fw, int) and not isinstance(fw, bool))
+            ok = ok and 0 <= (int(fw, 16) if isinstance(fw, str) else fw) <= 0xFFFFFFFF
+        except ValueError:
+            ok = False
+        if not ok:
+            raise CalibrationError(f"meta.fw {fw!r}: want the firmware hash as an int below 2**32 or a hex string")
+    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"))
+

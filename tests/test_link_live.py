@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from host.link import wire
-from host.cal.calib import IDENTITY
+from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, FdTransport, LinkError
 from host.link.linklog import DOWN, UP, replay
 from host.served.realmachine import LINK_TIMEOUT, RealMachine

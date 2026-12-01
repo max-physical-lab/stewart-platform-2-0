@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from host import machsel
-from host.cal import calhist, calib as C, rezero
+from host.cal import calhist, rezero
+from host.link import calmodel
 from host.cal.calstore import CalStore, origin_of
 from host.cal.rezero import TURN
 from host.served.realsession import Session
@@ -25,7 +26,7 @@ def _index(path):
 def test_store_write_records_the_origin_it_is_given_or_its_actor(tmp_path):
     path = tmp_path / "cal.json"
     s = CalStore(path, fullsync=False)
-    seed_cal(C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 0, 0, 0, 0, 0), (0.0,) * 6), path)  # rev 1
+    seed_cal(calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 0, 0, 0, 0, 0), (0.0,) * 6), path)  # rev 1
     asked = origin_of("trim", verb="calrun.trim", who="alice", client="page #2")
     doc = s.update("host:trim", "asked", lambda d: d.update(zero=[0.1] * 6), origin=asked)
     assert doc["write"]["origin"] == asked
@@ -67,7 +68,7 @@ def test_rollback_keeps_who_asked_and_names_the_undo(tmp_path, monkeypatch):
 
         def wrong_zero(calib, q, want, legs):
             k, new = real_plan(calib, q, want, legs)
-            return k, C.Calib(new.legmap, new.sign, new.turns, tuple(z + math.radians(2.0) for z in new.zero))
+            return k, calmodel.Calib(new.legmap, new.sign, new.turns, tuple(z + math.radians(2.0) for z in new.zero))
         monkeypatch.setattr(rezero, "plan", wrong_zero)
         asked = origin_of("landing", verb="calrun.zero.apply", who="bob", client="page #3")
         with pytest.raises(ValueError, match="off after three tries"):
@@ -83,7 +84,7 @@ def test_vision_names_the_camera_model_by_rev_and_digest(tmp_path, monkeypatch):
     from host.camera import visionzero
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    seed_cal(C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0,) * 6, (0.0,) * 6), path)
+    seed_cal(calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0,) * 6, (0.0,) * 6), path)
     CalStore(path, fullsync=False).update("boardcal:lens", "lens", lambda d: d.update(lens={"f": 1.0}))
     m = visionzero.camera_model()
     assert m["rev"] == CalStore(path).read()["rev"] and len(m["key"]) == 16

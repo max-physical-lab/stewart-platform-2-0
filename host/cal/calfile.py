@@ -1,15 +1,15 @@
-"""calibration.json: the ONE file the bring-up writes and the host reads (host/cal/calib.py is its schema; docs/bringup.md "Runbook").
+"""calibration.json: the ONE file the bring-up writes and the host reads (host/link/calmodel.py is its schema; docs/bringup.md "Runbook").
 
-The host's own keys, at the top level, exactly as host/cal/calib.py validates them (never a parallel copy):
+The host's own keys, at the top level, exactly as host/link/calmodel.py validates them (never a parallel copy):
   version   1
   legmap    legmap[leg] = the CAN address (1-6) of that leg        (step legmap)
   sign      sign[leg] = +1/-1, which way +q turns the leg          (step legmap)
   turns     turns[leg] = whole crank turns the boot is off         (step homing)
   zero      zero[leg] = the encoders' zero error, crank rad        (steps level, level-final: Cal.zero, Host.cal); `zero_cov` its 6x6
-The four are derived from the steps' sections whenever those exist, and `host.cal.calib.validate` runs on them at every save
+The four are derived from the steps' sections whenever those exist, and `host.link.calmodel.validate` runs on them at every save
 (a step whose result would not validate fails its gate, naming the field). The rest is the bring-up's own and the host
 ignores it: `can`, `leg_map` (address -> leg, as measured), `homing` (landing cranks, margins, the H5 result), `level`,
-`servo`, `latency`, `camera`, `ball` ({name: law}), `validation`; `meta` (host/cal/calib.py's free-form) says who/when.
+`servo`, `latency`, `camera`, `ball` ({name: law}), `validation`; `meta` (host/link/calmodel.py's free-form) says who/when.
 `steps` is the provenance: per step the status, `seq` (a counter, so "after" never depends on a clock), when, the run
 files it read, the estimator version, the gate's checks and the numbers. A step is STALE when something it was fitted
 on was redone after it (`DEPENDS`) or the host wrote a field it produced after it did (`PRODUCES`: a rezero); `status` says which.
@@ -32,7 +32,7 @@ from host.cal.calstore import HOST_KEYS, CalStore, Conflict
 # the step list is host/cal/bringup_steps.py (the one definition); STEPS is its id tuple under the name the callers know
 from host.cal.bringup_steps import DEPENDS, PRODUCES, STEP_IDS as STEPS
 
-VERSION = 1  # host/cal/calib.py's
+VERSION = 1  # host/link/calmodel.py's
 
 
 @dataclass
@@ -107,16 +107,16 @@ def _derived(sections: dict) -> tuple[str, ...]:
 
 
 def _measured(d: dict, *keys: str) -> None:
-    """Note which of host/cal/calib.py's four fields a step measured (meta.measured). Only a record."""
+    """Note which of host/link/calmodel.py's four fields a step measured (meta.measured). Only a record."""
     meta = d.setdefault("meta", {})
     have = meta.get("measured")
     meta["measured"] = sorted({*(have if isinstance(have, (list, tuple)) else ()), *keys})  # (felix's file has `measured: false`)
 
 
 def derive_host(d: dict, sections: dict) -> str | None:
-    """Fill host/cal/calib.py's fields in `d` from the sections of ONE outcome (leg_map -> legmap, sign; homing.turns -> turns; zero); once the file
+    """Fill host/link/calmodel.py's fields in `d` from the sections of ONE outcome (leg_map -> legmap, sign; homing.turns -> turns; zero); once the file
     has all four, validate them there. -> None, or host.cal.calib's message (what is wrong and which step makes it)."""
-    from host.cal.calib import CalibrationError, validate
+    from host.link.calmodel import CalibrationError, validate
     if lm := sections.get("leg_map"):
         legmap, sign = [0] * 6, [0] * 6
         for a, (leg, sg) in enumerate(zip(lm["leg_of_address"], lm["sign_of_address"], strict=True)):
@@ -190,7 +190,7 @@ class CalFile:
             if out.ok:
                 d.update(sections)
                 if problem := derive_host(d, sections):
-                    out.check("host/cal/calib.py accepts the file", problem, "valid", False)
+                    out.check("host/link/calmodel.py accepts the file", problem, "valid", False)
                     d.clear()
                     d.update(snapshot)
             d["seq"] = d.get("seq", 0) + 1

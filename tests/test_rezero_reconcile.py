@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from host.cal import calib as C
+from host.link import calmodel
 from host.cal import rezero
 from host.link import wire
 from host.cal.calstore import CalStore
@@ -15,8 +16,8 @@ from host.served.realmachine import RealMachine
 from tests.calfixtures import seed_cal
 
 
-BASE = C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
-NEW = C.Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0, 0.0, 0.0, 0.0, 0.0, 0.01))  # leg 5: one turn more, a zero of 0.01
+BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
+NEW = calmodel.Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0, 0.0, 0.0, 0.0, 0.0, 0.01))  # leg 5: one turn more, a zero of 0.01
 WANT = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.5])  # what leg 5 was asked to read
 Q_OK = WANT - NEW.zero_error  # the G474's reads when the operation landed right
 Q_BAD = Q_OK + np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1.0])  # a leg a turn off

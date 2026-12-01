@@ -5,7 +5,7 @@ SIGHUP run close() (which stops the drives). The host is the real one (IK/FK fro
 import numpy as np
 import pytest
 
-from host.cal.calib import IDENTITY
+from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
 from host.link.wiremsg import Status
 from host.served.realsession import Session

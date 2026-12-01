@@ -12,6 +12,7 @@ from dataclasses import replace
 import pytest
 
 from host.cal import calhist, calib, calstore
+from host.link import calmodel
 from host.cal.calstore import HOST_KEYS, STORE_KEYS, CalStore, Conflict, ForeignWrite
 from host.cal.calfile import CalFile, Outcome
 from tests.calfixtures import seed_cal
@@ -28,7 +29,7 @@ def store(path, **kw):
 def written(tmp_path, name="c.json"):
     """A file the store wrote once (rev 1), and the Calib that wrote it, as loaded."""
     path = tmp_path / name
-    seed_cal(calib.validate(GOOD), path)
+    seed_cal(calmodel.validate(GOOD), path)
     return path, calib.load(path)
 
 
@@ -189,19 +190,19 @@ def test_foreign_write_detected(tmp_path):
 
 def test_write_host_creates_file_when_absent(tmp_path):
     path = tmp_path / "sub" / "c.json"
-    c = calib.validate(GOOD)
+    c = calmodel.validate(GOOD)
     got = calib.write_host(c, ("zero",), "host:trim", "first", path)
     doc = json.loads(path.read_text())
     assert got.rev == 1 and doc["version"] == 1 and doc["meta"] == {"by": "test"} and all(k in doc for k in HOST_KEYS)
     assert calib.load(path) == c
-    with pytest.raises(calib.CalibrationError, match="no calibration"):
+    with pytest.raises(calmodel.CalibrationError, match="no calibration"):
         store(tmp_path / "other.json").update("host:trim", "x", lambda d: None)
 
 
 def test_unloaded_calib_writes_unguarded_but_logged(tmp_path):
     path, c = written(tmp_path)
     store(path).update("host:trim", "other", lambda d: d.__setitem__("zero", [0.02] * 6))
-    unloaded = calib.validate(GOOD)
+    unloaded = calmodel.validate(GOOD)
     assert unloaded.rev is None
     got = calib.write_host(replace(unloaded, zero=(0.07,) * 6), ("zero",), "host:trim", "from code", path)
     w = store(path).read()["write"]
@@ -276,4 +277,4 @@ def test_old_validate_loads_a_store_written_file(tmp_path):
     path, c = written(tmp_path)
     raw = json.loads(path.read_text())
     assert {"rev", "write", "host_writes"} <= set(raw)
-    assert calib.validate(raw) == c and calib.validate(raw).rev == 1 and calib.load(path).rev == 1
+    assert calmodel.validate(raw) == c and calmodel.validate(raw).rev == 1 and calib.load(path).rev == 1
