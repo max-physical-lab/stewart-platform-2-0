@@ -102,10 +102,10 @@ def test_run_sh_sends_never_here_to_the_other_mac_even_when_it_is_full_too(tmp_p
     dry = ("--dry", "-m", "0.5", "2", "true")
     remote(b, 1, 0)
     r = b.run(*dry)
-    assert place(r) == "felix" and "can never run here, 2.0 GB short even with the lane empty" in r.stdout, r.stdout
+    assert place(r) == "felix" and "felix fits now" in r.stdout, r.stdout  # (felix first: asked before here, which could never run it)
     remote(b, 0, 9.0)  # full there, a long way: queued there all the same (here, waiting cannot help)
     r = b.run(*dry)
-    assert place(r) == "felix" and "queued there" in r.stdout, r.stdout
+    assert place(r) == "felix" and "here can never run it (2.0 GB short even empty); queued on felix" in r.stdout, r.stdout
 
 
 def test_run_sh_does_not_queue_a_job_on_a_mac_where_it_never_fits(tmp_path):
@@ -120,7 +120,7 @@ def test_never_on_both_macs_is_the_lanes_refusal(tmp_path):
     b.set_avail("1.0")
     remote(b, 2, 0.5)
     r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert place(r) == "here" and "refused by the lane" in r.stdout, r.stdout
+    assert place(r) == "here" and "never fits on either Mac: here 2.0 GB short even empty, felix 0.5" in r.stdout, r.stdout
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran", SP2_LANE_NEVER_S="0")  # the lane here refuses it, with the numbers
     assert r.returncode == 76 and not (tmp_path / "ran").exists() and "lane: refused (exit 76)" in r.stderr, r.stderr
     assert b.ssh_calls() and b.stub_args() == []
