@@ -2,7 +2,7 @@
 # deploy/harvest-assets.sh <lane dir> <sha12>: take the build products of a lane run (a felix-run checkout, or any checkout whose
 # web/assets and cad/out were built: the stamp-day lane) into the staged deploy ~/deploy/sp2-<sha12>, instead of rebuilding them
 # (npm run assets: about an hour). An APFS clone (cp -c: no extra disk). Then the staged checkout judges them with its own code
-# (source.provenance.report()): a stale product is exit 4, and nothing is switched. Run it before tools/felix-gc.sh removes
+# (source/assetsfresh.py: the provenance's stale products): a stale product is exit 4, and nothing is switched. Run it before tools/felix-gc.sh removes
 # the lane dir. deploy-felix.sh calls it for --assets-from; it may be run by itself too. Refuses a deploy a service runs now.
 set -u
 lane=${1:-} sha12=${2:-}
@@ -23,10 +23,10 @@ rm -rf "$dest/web/assets" && cp -cRH "$lane/web/assets" "$dest/web/" || exit 1
 if [ -d "$lane/cad/out" ]; then
   rm -rf "$dest/cad/out" && cp -cRH "$lane/cad/out" "$dest/cad/" || exit 1
 fi
-stale=$(cd "$dest" && uv run --frozen python -c "from host.deployinfo import stale_assets; from source import provenance; print('\n'.join(stale_assets(provenance.report())))") || exit 1
-if [ -n "$stale" ]; then
+# the freshness judgement is source/assetsfresh.py's alone (the deploy asks the same): its refusals, provenance's and the push gate's, are stale
+if ! fresh=$(cd "$dest" && uv run --frozen python -m source.assetsfresh 2>&1); then
   echo "harvest: stale for $sha12 (deploy with --build-assets):" >&2
-  printf '%s\n' "$stale" >&2
+  printf '%s\n' "$fresh" >&2
   exit 4
 fi
 mkdir -p "$state"

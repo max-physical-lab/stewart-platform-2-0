@@ -15,6 +15,7 @@ def ok(monkeypatch):
     """Every check passes; each test then breaks one of them."""
     monkeypatch.setattr(plant, "_constrained", lambda xml: ("sig", None, None))
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: None)
+    monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
     monkeypatch.setattr(delivery, "spread", lambda path=delivery.OUT: 0.0)
 
 
@@ -74,3 +75,11 @@ def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):
 
 def test_cli_fresh_is_zero(ok, capsys):
     assert assetsfresh.main() == 0 and capsys.readouterr().err == ""
+
+
+def test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes(ok, monkeypatch, capsys):
+    """The deploy and the harvest judge freshness with this one main(): a product provenance calls stale is refused here, with the checks passing."""
+    monkeypatch.setattr(provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"])
+    assert assetsfresh.main() == 1
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "motion_space.json  stale: rig.json" in err and "npm run space" in err

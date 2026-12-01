@@ -8,8 +8,8 @@
 #   2 gate (real, camd): host.deploygate; real is also refused when it would be newer than what the sim hub serves (real may only lag)
 #   3 the worktree (reused if there), uv sync --frozen; it must be clean (a dirty one would serve a `-dirty` commit)
 #   4 assets: --assets-from (deploy/harvest-assets.sh), else an APFS clone of the running deploy's; stale -> exit 4 (rerun with
-#     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done). Stale is two checks:
-#     source.provenance.report() and the push gate's own (source.assetsfresh: contacts, motion space, build hashes), the same ones a test would trip on
+#     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done). Judged by source.assetsfresh alone
+#     (the provenance's stale products, then the push gate's checks: motion space, build hashes, delivery), the same ones a test would trip on
 #   5 host.server --check in the staged directory (no port, no session)
 #   6 a rollback target before the switch: the directory the symlink points at now (`prev_dir`), or none (a service's first
 #     deploy with no sp2-live either). A target that is gone is refused (exit 2): nothing is switched that cannot go back
@@ -137,10 +137,8 @@ else
     done
   fi
 fi
-stale=$(cd "$staging" && uv run --frozen python -c "from host.deployinfo import stale_assets; from source import provenance; print('\n'.join(stale_assets(provenance.report())))")
-if ! x2=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1); then  # the push gate's check: contacts, motion space, build hashes
-  stale=$(printf '%s\n%s' "$stale" "$x2" | sed '/^$/d')
-fi
+stale=
+if ! fresh=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1); then stale=$fresh; fi  # the one freshness judgement (harvest-assets.sh asks the same)
 if [ -n "$stale" ]; then
   log refused gate "$(jq -nc --arg m "$stale" '{code: "stale_assets", msg: $m}')"
   say "stale assets: rerun with --build-assets"
@@ -149,7 +147,8 @@ if [ -n "$stale" ]; then
 fi
 
 # 5
-machine=$(sed -n 's/^SP2_MACHINE=//p' "$state/env/$svc.env" 2>/dev/null | tail -n 1 | tr -d "\"'")
+# the machine as sp2-host.sh gets it: it sources the env file (`export SP2_MACHINE=…` and quoted values count), in a clean environment
+machine=$(unset SP2_MACHINE; set -a; [ -r "$state/env/$svc.env" ] && . "$state/env/$svc.env"; set +a; printf '%s' "${SP2_MACHINE:-}")
 check=$(cd "$staging" && SP2_STATE_DIR=$state uv run --frozen python -m host.server --check --machine "${machine:-emu}")
 rc=$?
 checked=$(printf '%s' "$check" | jq -c . 2>/dev/null || echo null)

@@ -3,13 +3,15 @@
 A test that loads the plant is refused, in this order, by plant/plant.py Plant.__init__:
   1. the motion space: _constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
   2. the build: source.provenance.check("build") — content hashes of its inputs (`npm run assets`);
+     and the provenance's own stale products (source.provenance.report(): the same lines `npm run assets` prints);
 then a session (the planner's chatter budget) by host/delivery.py spread():
   3. the delivery: delivery.json measured on this timing model — the G474 firmware's every line, the plant, the link (`npm run delivery`).
 A firmware commit makes 3 stale: its own gate then says so once, instead of every plant test erroring (11-30/12-01: 100+ per run).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
 
-    uv run python -m source.assetsfresh     # 0 fresh | 1 refused: one line on stderr naming the check and the fix
+    uv run python -m source.assetsfresh     # 0 fresh | 1 refused: a line on stderr per refusal, naming the check and the fix
+The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
 """
 
 from __future__ import annotations
@@ -44,12 +46,18 @@ def stale(xml: Path | None = None) -> str | None:
     return None
 
 
-def main() -> int:
+def refusals() -> list[str]:
+    """Every refusal, in the order a deploy reads them: the provenance's stale products, then the first check that refuses."""
+    out = provenance.stale_lines(provenance.report())
     line = stale()
-    if line is None:
-        return 0
-    print(line, file=sys.stderr)
-    return 1
+    return out if line is None else [*out, line]
+
+
+def main() -> int:
+    lines = refusals()
+    for line in lines:
+        print(line, file=sys.stderr)
+    return 1 if lines else 0
 
 
 if __name__ == "__main__":

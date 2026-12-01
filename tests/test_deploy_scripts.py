@@ -177,7 +177,8 @@ def harvest(tmp: Path, stale: str, linked: bool = False):
         (lane / "cad/out").symlink_to(src / "cad/out")
     (dep / "web").mkdir(parents=True)
     (dep / "cad").mkdir()
-    env = {**shims(tmp, uv=f"printf '%s' '{stale}'"), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
+    uv = (f'case "$*" in *assetsfresh*) if [ -n \'{stale}\' ]; then echo \'{stale}\' >&2; exit 1; fi ;; esac\nexit 0')
+    env = {**shims(tmp, uv=uv), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
     return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True,
                           text=True, timeout=30), dep
 
@@ -185,6 +186,20 @@ def harvest(tmp: Path, stale: str, linked: bool = False):
 def test_harvest_refuses_stale(tmp_path):
     r, dep = harvest(tmp_path, "motion_space.json  stale: rig.json")
     assert r.returncode == 4 and "stale" in r.stderr and not (tmp_path / "s/deploy.log").exists()
+
+
+def test_harvest_and_deploy_judge_freshness_by_assetsfresh_alone():
+    """Harvest and deploy asked two questions and disagreed (harvest printed fresh, the deploy then refused). Both ask only
+    source.assetsfresh, which owns the provenance's stale lines and the push gate's checks."""
+    for f in ("harvest-assets.sh", "deploy-felix.sh"):
+        text = (DEPLOY / f).read_text()
+        assert "python -m source.assetsfresh" in text and "host.deployinfo" not in text and "provenance.report()" not in text, f
+
+
+def test_harvest_asks_only_assetsfresh(tmp_path):
+    r, _ = harvest(tmp_path, "")
+    assert r.returncode == 0, r.stderr
+    assert "uv run --frozen python -m source.assetsfresh" in (tmp_path / "calls").read_text()
 
 
 def test_harvest_clones_and_logs(tmp_path):
@@ -278,6 +293,14 @@ def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path):
     r, deploys, _ = felix_deploy(tmp_path, fresh_rc=1)
     assert r.returncode == 4 and "stale assets" in r.stdout, r.stdout + r.stderr
     assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+
+
+def test_the_check_reads_the_machine_the_way_sp2_host_does(tmp_path):
+    """C: sp2-host.sh sources the service's env file, so `export SP2_MACHINE=…` is the machine it serves; the deploy's --check must ask that one."""
+    (tmp_path / "state/env").mkdir(parents=True)
+    (tmp_path / "state/env/sim.env").write_text('export SP2_MACHINE="real:/dev/x"\n')
+    felix_deploy(tmp_path)
+    assert "--check --machine real:/dev/x" in (tmp_path / "calls").read_text()
 
 
 def test_a_deploy_that_answers_goes_live(tmp_path):
