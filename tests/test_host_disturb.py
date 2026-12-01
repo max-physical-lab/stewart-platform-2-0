@@ -169,11 +169,11 @@ def test_the_sampler_reads_the_plant_without_touching_it(world):
     from host.readout import Readout
     p = world.plant
     world.sim.runner.advance(p.t + 0.05)
-    assert not p.synced  # a step leaves the body poses one step old
+    assert not p.reads.synced  # a step leaves the body poses one step old
     rd = Readout(p)
     xmat, xpos = p.d.xmat.copy(), p.d.xpos.copy()
     pose, ball = rd.read()
-    assert not p.synced and np.array_equal(p.d.xmat, xmat) and np.array_equal(p.d.xpos, xpos)
+    assert not p.reads.synced and np.array_equal(p.d.xmat, xmat) and np.array_equal(p.d.xpos, xpos)
     assert np.array_equal(pose, p.pose())  # the plant's own read (plant/reads.py: a scratch copy, the same numbers)
     if p.placed:
         assert ball is not None

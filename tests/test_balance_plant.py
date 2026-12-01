@@ -64,7 +64,7 @@ def test_ball_state_follows_a_moving_plate():
             q = ik.solve([0, 0, 0, 8 * np.sin(2 * np.pi * 3 * p.t), 0, 0], q)
             p.f5(p.ratio * (q - p.q0), RIGID_SPEED, 0)
         p.step()
-        if p.t > 0.25 and not p._lag():  # in full swing; MuJoCo's own states (within a macro reads are carried)
+        if p.t > 0.25 and not p.mr.lag():  # in full swing; MuJoCo's own states (within a macro reads are carried)
             rows.append(p.ball_state())
             ts.append(p.t)
     pos = np.array([r["pos"] for r in rows])

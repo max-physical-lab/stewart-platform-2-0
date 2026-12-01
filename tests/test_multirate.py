@@ -53,7 +53,7 @@ def test_the_trajectory_does_not_depend_on_the_calls_or_the_reads():
 def test_within_a_macro():
     p, one = _drive(Plant(None, macro=5), 2003), _drive(Plant(None, macro=1), 2003)
     mr = p.mr
-    assert 0 < mr.pending() < 5 and p._lag() == mr.pending() * p._dt
+    assert 0 < mr.pending() < 5 and p.mr.lag() == mr.pending() * p._dt
     q, _ = p.cranks()
     assert bits(q, mr.MV[MR.QP]) and not bits(q, p.d.qpos[p.a_adr])  # the encoders: the predicted shafts
     assert np.abs(q - one.cranks()[0]).max() < 5e-5  # rad of crank (2.5e-5: 0.0014°), against the single-rate plant

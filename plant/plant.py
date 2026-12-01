@@ -75,7 +75,10 @@ def macro_steps() -> int:
 
 
 
-class Plant(BallWorld, Reads):
+class Plant:
+    """The machine's plant. It composes its collaborators: `reads` (plant/reads.py: the poses, the ball's state) and
+    `world` (plant/ballworld.py: the ball's contact state and its writes). It keeps the stepping, the clock and the drives."""
+
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True, abs0=None,
                  clocks=None, fast=True, vdc: float | None = MACHINE_VDC, macro: int | None = None, servo: dict | None = None,
                  mech: np.ndarray | None = None, lash: np.ndarray | None = None):
@@ -141,7 +144,7 @@ class Plant(BallWorld, Reads):
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
         self.ext = External(self.m, dt, self.plate_top * MM)  # the world's loads, the weight (plant/external.py)
-        self._ball_world()  # the table, the ball's contact state and constants (plant/ballworld.py)
+        self.world = BallWorld(self.m, self.d, self.ball, self.table, self.plate_top, self._drag)  # the ball's contact state and constants
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         abs0 = np.zeros(self.n) if abs0 is None else abs0
         clocks = [None] * self.n if clocks is None else clocks  # (period, phase) each: clocked drives (CAN)
@@ -158,6 +161,7 @@ class Plant(BallWorld, Reads):
         self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C),  # read once
                                 macro=macro_steps() if macro is None else macro) if fast else None  # step_py: every DT
         self.mr = self._stepper.mr if self._stepper else Macro(self.n, 1, 0.0, dt)  # plant/macro.py
+        self.reads = Reads(self.m, self.d, self.mr, self._plate, self.center, self.plate_top, self.ball)
         self._forward()
 
     @property
@@ -198,14 +202,86 @@ class Plant(BallWorld, Reads):
             return self.mr.cranks()
         return self.d.qpos[self.a_adr].copy(), self.d.qvel[self.a_dof].copy()
 
-    def _lag(self) -> float:  # s d is behind the clock: a coarse macro's pending steps (Reads.view)
-        return self.mr.lag()
-
     def flush(self) -> None:
         """MuJoCo stepped over a coarse macro's pending steps now: d is the clock's state."""
         if self._stepper is not None and self.mr.arm_flush():
             self._stepper.run(self.s, self.s)
-            self.synced = False
+            self.reads.mark_stale()
+
+    # the reads (plant/reads.py)
+
+    def view(self) -> mujoco.MjData:
+        """An MjData whose body poses and velocities are those of the current state (Reads.view)."""
+        return self.reads.view()
+
+    def plate_frame(self) -> tuple[np.ndarray, np.ndarray]:
+        """(R, origin m) of the plate body (Reads.plate_frame)."""
+        return self.reads.plate_frame()
+
+    def pose(self) -> np.ndarray:
+        """Actual platform pose [mm, deg] relative to pose 0 (Reads.pose)."""
+        return self.reads.pose()
+
+    def ball_state(self) -> dict:
+        """The ball in the plate frame and the world (Reads.ball_state)."""
+        return self.reads.ball_state()
+
+    # the ball (plant/ballworld.py)
+
+    @property
+    def hits(self) -> np.ndarray:
+        """The ball's contact state (plant/hit.py, impact.py): BallWorld's."""
+        return self.world.hits
+
+    def ball_consts(self) -> tuple[np.ndarray, np.ndarray]:
+        """The ball's constants for plant/hit.py and impact.py (BallWorld.consts)."""
+        return self.world.consts
+
+    @property
+    def placed(self) -> bool:
+        """The ball is in play (place_ball), not parked."""
+        return self.world.placed
+
+    def contact(self) -> tuple:
+        """The ball's contact state (BallWorld.contact): for `set_contact`."""
+        return self.world.contact()
+
+    def set_contact(self, c: tuple) -> None:
+        """Back to a `contact` state (BallWorld.set_contact)."""
+        self.world.set_contact(c)
+
+    def penetration(self) -> tuple[float, str | None]:
+        """(mm, geom) of the ball's deepest contact (BallWorld.penetration)."""
+        return self.world.penetration()
+
+    def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
+        """Put the ball at (x, y) on the plate top (plate frame), `height_mm` above touching it, moving at v (world, mm/s),
+        not spinning. Until then it is parked: no contact, no weight (plant/ballbody.py)."""
+        self.flush()  # d at the clock before it is set
+        ball = self.world.unpark_ball()
+        R, x = self.plate_frame()
+        self.world.put_on_plate(ball, R, x, xy_mm, height_mm, v_mm_s)
+        self._forward()
+
+    def release_ball(self, p_mm, v_mm_s, spin=(0.0, 0.0, 0.0)) -> None:
+        """Let the ball go anywhere: its center at p (world mm), moving at v (mm/s), spinning at `spin` (rad/s)."""
+        self.flush()  # d at the clock before it is set
+        self.world.unpark_ball()
+        self.world.release(p_mm, v_mm_s, spin)
+        self._forward()
+
+    def park_ball(self) -> None:
+        """Take the ball out of the world again (BallWorld.park_ball)."""
+        self.flush()  # d at the clock before it is set
+        self.world.park_ball()
+        self._forward()
+
+    def kick(self, dv_mm_s) -> None:
+        """Add dv (plate frame, mm/s; (2,) or (3,)) to the ball's velocity: a flick."""
+        self.flush()  # d at the clock before it is set
+        R, _ = self.plate_frame()
+        self.world.kick(R, dv_mm_s)
+        self.reads.mark_stale()  # d's velocities are now stale for the reads (step_py's rule)
 
     def take_load(self) -> np.ndarray:
         """Peak |α_cmd| of each drive's ceiling (1 = saturated) since the last call (zeroed in place: the
@@ -232,7 +308,8 @@ class Plant(BallWorld, Reads):
             return
         self._sync_backlash()
         if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
-            self.s, self.synced = s, False
+            self.s = s
+            self.reads.mark_stale()
 
     def _sync_backlash(self) -> None:
         """The drives' backlash (kin/lash.py): a crank sits beta/2 to the side its load holds it on, so its encoder reads the crank less
@@ -253,7 +330,7 @@ class Plant(BallWorld, Reads):
 
     def step_py(self) -> None:
         """Plant.step in Python: the reference plant/stepper.py is checked against (fast=False)."""
-        t, N, d = self.t, self.drive["ratio"], self.d
+        t, N, d, hits = self.t, self.drive["ratio"], self.d, self.world.hits
         self._sync_backlash()
         q, qd = (d.qpos[self.a_adr] - self.q0 - self.off).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
         passive = None  # motor N·m: a disabled drive's detent and friction (not in alpha)
@@ -268,9 +345,9 @@ class Plant(BallWorld, Reads):
         d.ctrl[:] = self.j0 * self.alpha
         k, dg = 1, self._drag  # plant/hit.py, as the kernel: the contact spring, sub-steps, the air
         if dg:
-            B, HB, fb = *self._ball_b, self._fb
-            k = hit.before(self.hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_solref, self.m.geom_contype,
-                           self.m.body_contype, B, HB, *self._px, self._dt, self.push, fb)
+            B, HB, fb = *self.world.consts, self._fb
+            k = hit.before(hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_solref, self.m.geom_contype,
+                           self.m.body_contype, B, HB, *self.world.px, self._dt, self.push, fb)
             d.xfrc_applied[dg.body, :3] = fb[:3]
         d.qfrc_applied[:], d.xfrc_applied[self._plate], x = 0, 0.0, self.ext
         if total(self.s, x.X, x.T, d.xmat[self._plate], self.wrench, self.m.opt.gravity, x.E, self._dt):  # the world's loads
@@ -281,9 +358,9 @@ class Plant(BallWorld, Reads):
         try:
             for j in range(k):
                 if j and dg:  # (j > 0 only with a drag: k = 1 without)
-                    hit.sub_air(self.hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
+                    hit.sub_air(hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
                     d.xfrc_applied[dg.body, :3] = fb[6:9]
-                fired = dg and impact.strike(self.hits, d.qpos, d.qvel, self.m.geom_condim,
+                fired = dg and impact.strike(hits, d.qpos, d.qvel, self.m.geom_condim,
                                              d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15])
                 mujoco.mj_step(self.m, d)
                 if fired:  # the plate's reaction was this step's only (plant/impact.py)
@@ -291,9 +368,9 @@ class Plant(BallWorld, Reads):
         finally:
             self.m.opt.timestep = self._dt
         if dg:
-            hit.after(self.hits, d.qpos, d.qvel, B, HB, self._dt, fb, self.m.opt.gravity)
+            hit.after(hits, d.qpos, d.qvel, B, HB, self._dt, fb, self.m.opt.gravity)
         self.s += 1
-        self.synced = False
+        self.reads.mark_stale()
 
     def snapshot(self) -> tuple:
         """(time, qpos, qvel, each drive's shaft, the ball's contact state): enough to restore an
@@ -322,4 +399,4 @@ class Plant(BallWorld, Reads):
             self._stepper.open()  # its gated pairs are for the configurations it bounds (plant/gate.py)
             self.mr.reset()  # Python set the state (flushed first, by whoever set it: d at the clock)
         mujoco.mj_forward(self.m, self.d)
-        self.synced = True
+        self.reads.mark_synced()

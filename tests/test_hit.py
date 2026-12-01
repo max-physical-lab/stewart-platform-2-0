@@ -99,8 +99,8 @@ def test_nothing_of_the_machine_is_above_the_plate_inside(powered):
 
 def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
     p = Plant("golf")
-    ct = lambda: int((p.m.geom_contype[p._px[0]] & hit.PARTS).max())  # the ball's bit
-    px = [g for g in p._px[0] if p.m.geom(int(g)).name.startswith("px_")]  # (the table besides)
+    ct = lambda: int((p.m.geom_contype[p.world.px[0]] & hit.PARTS).max())  # the ball's bit
+    px = [g for g in p.world.px[0] if p.m.geom(int(g)).name.startswith("px_")]  # (the table besides)
     assert px and (p.m.geom_contype[px] & DYN).all()  # each other's, always (twin/proxies.py)
     assert p.hits[3] == 0 and ct() == 0  # parked
     p.place_ball((0, 0))
@@ -152,7 +152,7 @@ def test_a_restored_contact_state_rewrites_the_parts():
     p.run(p.s + 100)  # resting inside: out
     assert p.hits[3] == 0
     p.restore(*snap)
-    assert p.hits[3] == 1 and p.m.geom_contype[p._px[0]].min() == 2
+    assert p.hits[3] == 1 and p.m.geom_contype[p.world.px[0]].min() == 2
 
 
 def test_a_bounce_off_the_table_between_looks_is_seen():

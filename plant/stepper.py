@@ -232,12 +232,13 @@ class Stepper:
         L[PRE], L[END], L[POST], L[READY] = pre, end, post, ready
         while True:
             x = p.ext
-            args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
+            args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p.world.px, p.world.hits, self.fb, p.push, p.wrench,
                     x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
                     p.alpha, p.load, self.lrec, self.passive, L, C, *self._gate, self._qacc, *self.mr.arrays)
             self._call(args)
             i = int(C[RESUME])
             if i < 0:
                 return int(C[S])
-            p.s, p.synced = int(C[S]), False  # the plant as the callback's step finds it
+            p.s = int(C[S])  # the plant as the callback's step finds it
+            p.reads.mark_stale()
             b.callback(i, int(C[CBID]))
