@@ -1,4 +1,4 @@
-"""Calibration provenance (D73): every version the store writes names its source, its verb, the lease holder who asked and the page; a
+"""Calibration provenance: every version the store writes names its source, its verb, the lease holder who asked and the page; a
 re-zero's journal and history index carry it, and a vision re-zero names the camera model it measured the legs by."""
 
 import math

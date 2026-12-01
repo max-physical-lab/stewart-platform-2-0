@@ -13,8 +13,10 @@ from host.cal.bringup_steps import next_info, step_list
 from host.cal.calstore import CalStore
 
 
-def store() -> CalStore:
-    return CalStore(_calib.default_path())
+def store(session=None) -> CalStore:
+    """The calibration store the writes use: the session's own file (realsession `calib_path`), else the environment default."""
+    path = getattr(session, "calib_path", None) or _calib.default_path()
+    return CalStore(path, geom=getattr(session, "geom", None))
 
 
 def jsonable(x: object) -> object:

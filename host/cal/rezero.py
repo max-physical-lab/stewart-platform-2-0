@@ -161,7 +161,8 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     if state not in ("off", "stopped"):
         raise ValueError(f"rezero: not while {state} (off or stopped)")
     base = m.calib
-    store = CalStore(path, geom=getattr(session, "geom", None), lock_timeout=lock_timeout)
+    store = CalStore(path if path is not None else getattr(session, "calib_path", None), geom=getattr(session, "geom", None),
+                     lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
     q0 = _still(session)
     floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
     op_id, moved = None, False  # (moved: an ORIGIN the G474 may have applied, in this operation)

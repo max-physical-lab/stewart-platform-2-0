@@ -60,7 +60,7 @@ def _run(vc, issuer: tuple) -> dict:
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
     out = calwrites._zero(s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0],
-                                                                                       client=issuer[1], model=camera_model()))
+                                                                                       client=issuer[1], model=camera_model(s)))
     after = _still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
@@ -68,12 +68,12 @@ def _run(vc, issuer: tuple) -> dict:
             "msg": words + (f"; legs {off} still off by {LIMIT}° or more" if off else f"; every leg now within {LIMIT}°")}
 
 
-def camera_model() -> dict:
+def camera_model(session=None) -> dict:
     """The camera model the legs were measured by, named by the store: the rev of the file it is in, and a digest of its sections (lens,
     board, camera). The verify still judges by this model, so a re-zero made by a model that is wrong names that model."""
     from host.cal import calhist
     from host.cal.calreads import store
-    doc = store().read()
+    doc = store(session).read()
     sections = {k: doc.get(k) for k in ("lens", "board", "camera")}
     return {"rev": doc.get("rev"), "key": calhist.digest(calhist.canonical(sections))[:16]}
 

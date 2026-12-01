@@ -62,6 +62,7 @@ class Session:
         self.mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
+        self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
@@ -116,6 +117,7 @@ class Session:
             if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                 machine.adoptable = frozenset()
         s = cls(machine, calib, clock, log, emulator, rate, ball)
+        s.calib_path = calib_path
         s._twin, s.geom = twin, geom
         s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
         if spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None:  # the simulated machine's legs: the file its emulator is built on

@@ -1,5 +1,5 @@
-"""The zeros check (D74): a re-zero leaves the zeros unverified in the file and on the machine; a still taken after it, within the
-threshold on every leg, verifies them; a restart reads the state back. Enable and driving are refused meanwhile, naming what is missing."""
+"""The zeros check: a re-zero leaves the zeros unverified in the file and on the machine; a still taken after it, within the threshold on
+every leg, verifies them; a restart reads the state back. Enable and driving are refused meanwhile, naming what is missing."""
 
 from types import SimpleNamespace
 
@@ -10,7 +10,6 @@ from host.cal import calib as C, rezero, zerocheck
 from host.cal.calstore import CalStore
 from host.cal.rezero import TURN
 from host.served.realsession import Session
-from host.cal.skiprule import LIMIT
 
 
 def _session():
@@ -28,9 +27,13 @@ def _rezero_once(tmp_path, monkeypatch):
     return s, path
 
 
-def test_threshold_is_the_skip_rules_limit_and_reason_names_it():
-    assert zerocheck.threshold() == LIMIT
-    assert f"{LIMIT:g}°" in zerocheck.reason({"rev": 7})
+def test_threshold_is_the_model_residual_plus_three_noise_sd_and_clears_the_incident_by_a_wide_margin():
+    t = zerocheck.threshold()
+    assert t == 2.5  # 2.0 (the store camera's residual, §9) + 3 × 0.16 (one still's noise), rounded up to 0.1°
+    assert zerocheck.MODEL_RESIDUAL_DEG + 3 * 0.16 <= t < zerocheck.MODEL_RESIDUAL_DEG + 3 * 0.16 + 0.1
+    assert 17.5 > 5 * t and 63.1 > 5 * t  # the 12-01 errors (legs 2 and 3) are far past it
+    assert 22.5 > 5 * t  # a whole turn too
+    assert f"{t:g}°" in zerocheck.reason({"rev": 7})
 
 
 def test_rezero_leaves_zeros_unverified_in_file_and_machine(tmp_path, monkeypatch):
@@ -82,11 +85,34 @@ def test_a_leg_past_the_threshold_keeps_the_zeros_unverified(tmp_path, monkeypat
     s, path = _rezero_once(tmp_path, monkeypatch)
     try:
         from host.camera import visionzero
-        vc, row = _vc(s, [0.05, LIMIT + 0.1, 0.0, 0.0, 0.0, 0.0])
+        vc, row = _vc(s, [0.05, zerocheck.threshold() + 0.1, 0.0, 0.0, 0.0, 0.0])
         monkeypatch.setattr(visionzero, "_still", lambda vc_, label: row)
         out = zerocheck.run(vc)
         assert not out["ok"] and out["legs"] == [1]
         assert s.machine.zeros_unverified is not None
         assert CalStore(path).read()["zeros"]["checked"] is False
+    finally:
+        s.close()
+
+
+def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_path, monkeypatch):
+    env_path = tmp_path / "env.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(env_path))
+    own = tmp_path / "sim" / "cal.json"
+    own.parent.mkdir()
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        s.calib_path = own
+        C.save(s.calib, own)
+        q0 = s.machine.status().q.copy()
+        rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])  # writes the session's file, not the environment's
+        assert not env_path.exists()
+        assert CalStore(own).read()["zeros"]["checked"] is False
+        from host.camera import visionzero
+        vc, row = _vc(s, [0.0] * 6)
+        monkeypatch.setattr(visionzero, "_still", lambda vc_, label: row)
+        assert zerocheck.run(vc)["ok"] is True
+        assert CalStore(own).read()["zeros"]["checked"] is True and not env_path.exists()
     finally:
         s.close()

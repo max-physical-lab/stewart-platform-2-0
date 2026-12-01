@@ -1,27 +1,33 @@
-"""The zeros check (D74): a re-zero leaves the machine's zeros unverified, and nothing that drives or enables on them runs until a still
-taken AFTER that re-zero reads every leg within the threshold of the camera (camera minus read, the crank's degrees).
+"""The zeros check: a re-zero leaves the machine's zeros unverified, and nothing that drives or enables on them runs until a still taken
+AFTER that re-zero reads every leg within the threshold of the camera (camera minus read, the crank's degrees).
 
 The state is in the calibration file (`zeros`: the rev the re-zero made, and `checked`), so a hub restart reads it back (realsession open).
 The check is the hub's own: the vision thread takes one trusted still when camd is up (visioncal `zerocheck` job); nothing waits for a person.
+The store is the session's own calibration file (realsession `calib_path`), never the environment default.
 
-The threshold is skiprule.LIMIT (0.6°), derived from the camera model's measured error: one still's per-leg sd is SIGMA_STILL (0.16°, the 38-still
-baseline's upper end), so LIMIT is 3.75 sd, and the worst single baseline still (0.53°) is inside it. A leg past it on a fresh still is
-outside what the camera's noise explains, the same line the skip rule draws. The unmodelled residual (geometric identification §4.4) is
-not in this bound; a check that passes says the zeros agree with the camera to within noise, not that the model is exact."""
+The threshold is derived in threshold(): the camera model's own per-leg residual plus the noise of one still, rounded up."""
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
 from host.cal.calstore import CalStore, Conflict, origin_of
 
 ACTOR = "host:zerocheck"
+# The store camera's residual: the largest |camera − read| a correctly zeroed leg shows on a verification still, measured at rev 92 with the
+# drives off (docs/geometric-identification.md §9: leg 5 at pose 0, +2.0°). It is the model's error, not the zero's, so a check that
+# requires less than this fails a correct zero forever (the deadlock the check must not have).
+MODEL_RESIDUAL_DEG = 2.0
 
 
 def threshold() -> float:
-    """The check's bound, deg (the module docstring): skiprule's LIMIT, read here because skiprule imports the re-zero, which imports this."""
-    from host.cal.skiprule import LIMIT
-    return LIMIT
+    """The bound per leg, deg: the model's residual (MODEL_RESIDUAL_DEG) plus three noise sd of one still (3 × 0.16° = 0.48°), rounded up
+    to 0.1°: 2.5°. The incident's errors are 17.5° and 63.1° (7× and 25× over it), and a whole turn, 22.5°, is 9× over it. A zero the
+    camera merely sees within noise and the model's own error passes; a wrong whole turn cannot."""
+    from host.cal.camnoise import SIGMA_STILL_DEG
+    return math.ceil((MODEL_RESIDUAL_DEG + 3 * SIGMA_STILL_DEG) * 10) / 10
 
 
 def reason(z: dict) -> str:
@@ -68,11 +74,12 @@ def kick(live) -> None:
 
 
 def run(vc) -> dict:
-    """The check, on the vision thread: one trusted still taken now, its camera-minus-read per leg against the threshold. Verified: the file's zeros
-    are checked (for the rev they name) and the machine is free. Never raises."""
-    from host.cal import calreads  # (the store the writes use)
+    """The check, on the vision thread: one trusted still taken now, its camera-minus-read per leg against the threshold. Verified: the file's
+    zeros are checked (for the rev they name) and the machine is free. Never raises."""
+    from host.cal import calreads  # (the session's store: the writes' own file)
     from host.camera import visionzero  # (imported here: visionzero reaches the re-zero through the writes)
-    store = calreads.store()
+    s = vc.live.session
+    store = calreads.store(s)
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
@@ -90,7 +97,7 @@ def run(vc) -> dict:
         _mark(store, z["rev"], e)
     except Conflict as err:  # (a newer re-zero came since this still: its own check runs)
         return {"ok": False, "rev": z["rev"], "msg": f"a newer re-zero came since this check: {err}"}
-    vc.live.session.machine.zeros_unverified = None
+    s.machine.zeros_unverified = None
     return {"ok": True, "rev": z["rev"], "e_deg": [round(float(x), 3) for x in e], "msg": "zeros verified against the camera"}
 
 
