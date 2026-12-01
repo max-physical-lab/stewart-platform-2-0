@@ -1,4 +1,4 @@
-"""The study's figures (ident/geomstudy), from main.json only, in the academic style (bench/plot_style.py)."""
+"""The study's figures (ident/geomstudy), from main.json and jumps.json, in the academic style (bench/plot_style.py)."""
 
 from __future__ import annotations
 
@@ -58,9 +58,37 @@ def lash(st: dict, path: Path) -> None:
     fig.savefig(path, dpi=300, facecolor="white")
 
 
-def draw(st: dict, out: Path) -> list[Path]:
+def jumps(j: dict, path: Path) -> None:
+    """Each scanned leg's crank error as the camera sees it (deg; less its own negative side's mean) against its load: the jump, fit-free."""
+    from bench.plot_style import apply_common_style, create_figure, style_axes
+
+    apply_common_style()
+    fig, ax, _ = create_figure()
+    for x in j["jumps"]:
+        if x["jump"] is None:
+            continue
+        sel = sorted((r for r in j["rows"] if r["scan"] == x["scan"] and r["leg"] == x["leg"]), key=lambda r: r["load"])
+        s, lim = x["step"], j["jump_load"]
+        ax.plot([r["load"] for r in sel], [r["e"] - x["minus"]["mean"] for r in sel], "o-", ms=3.5, lw=0.8, color=COLORS[x["leg"]],
+                label=rf"leg {x['leg']}: jump ${x['jump']:.2f}^\circ$, $\beta = {s['beta']:.2f}^\circ$")
+        for sgn in (-1, 1):  # (the step-and-slope fit on its side, |load| >= the band)
+            L = np.linspace(lim, max(sgn * r["load"] for r in sel), 20) * sgn  # (over that side's own scan only)
+            ax.plot(L, s["c"] + s["k"] * L + sgn * s["beta"] / 2 - x["minus"]["mean"], "--", lw=1.0, color=COLORS[x["leg"]])
+    lim = j["jump_load"]
+    ax.plot([], [], "k--", lw=1.0, label=r"$c + kL + \frac{\beta}{2}\,\mathrm{sign}\,L$")
+    ax.axvspan(-lim, lim, color="0.5", alpha=0.12, label=rf"$|L| < {lim:g}$: not fitted")
+    ax.set_xlabel(r"leg load (J$^{-T}$ of a unit force down)")
+    ax.set_ylabel(r"crank error less its negative side ($^{\circ}$)")
+    ax.set_title("Backlash as the camera sees it")
+    ax.legend(loc="upper left", frameon=False, fontsize=8)
+    style_axes(ax, grid=True)
+    fig.savefig(path, dpi=300, facecolor="white")
+
+
+def draw(st: dict, out: Path, j: dict) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
-    paths = [out / "distance.png", out / "lash.png"]
+    paths = [out / "distance.png", out / "lash.png", out / "jumps.png"]
     distance(st, paths[0])
     lash(st, paths[1])
+    jumps(j, paths[2])
     return paths

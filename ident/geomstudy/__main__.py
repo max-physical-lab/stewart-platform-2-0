@@ -28,6 +28,10 @@ def run() -> None:
             from .anchor import anchor
 
             D.write("anchor", anchor(a.data), a.data)
+        elif step == "jumps":
+            from .jumps import jumps
+
+            D.write("jumps", jumps(a.data), a.data)
         elif step == "variants":
             X.variants(a.data, a.jobs, a.max_nfev, only=None if a.only is None else a.only.split(","))
         elif step == "load":
@@ -39,7 +43,7 @@ def run() -> None:
         elif step == "plots":
             from .plots import draw
 
-            draw(D.read("main", a.data), a.data / "plots")
+            draw(D.read("main", a.data), a.data / "plots", D.read("jumps", a.data))
         elif step == "summary":
             from .summary import render
 

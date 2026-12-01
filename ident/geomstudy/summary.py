@@ -11,6 +11,7 @@ import numpy as np
 
 from . import DATA
 from . import data as D
+from .jumps import summary as jumps_table
 
 BINS = {  # the error map's bins (doc §4.4): the worst leg's |crank error| per still against the pose
     "rxy mm": (lambda r, h: float(np.hypot(r["pose"][0], r["pose"][1])), (0, 10, 20, 30, 40, 60)),
@@ -176,7 +177,7 @@ def parts(data: Path = DATA) -> dict[str, str]:
     m = D.read("main", data)
     return {"records": records(data), "models": models(data), "region": region(m), "legs": legs(m), "bins": bins(m),
             "noise": noise(m, D.read("rep", data)), "load": load(D.read("load", data)), "vision": vision(m), "gauge": gauge(m, data), "anchor": anchor(D.read("anchor", data)),
-            "scan": scan(m), "pilot": pilot(D.read("pilot", data))}
+            "scan": scan(m), "jumps": jumps_table(D.read("jumps", data)), "pilot": pilot(D.read("pilot", data))}
 
 
 def render(data: Path = DATA) -> str:
