@@ -154,6 +154,36 @@ def test_verdict_is_the_error_ball_on_the_crank_tip_and_takes_no_nan():
     assert not GF.verdict({**good, "lash_seen": [5, 5, 1, 5, 5, 5]}, lash)[0]  # leg 2's backlash never seen from its other side
 
 
+def test_a_move_refused_for_the_moment_is_asked_again(monkeypatch):
+    from host.client.api import Refused
+
+    monkeypatch.setattr(GR.time, "sleep", lambda s: None)
+    calls = []
+
+    class C:
+        def move(self, pose, speed):
+            calls.append(pose)
+            if len(calls) < 3:
+                raise Refused("not run: the machine moved while it was certified", re="move")
+            return {"T": 0.0}
+
+        def frame(self, fresh, timeout):
+            return {"host": {"move": None}}
+
+    GR._go(C(), np.zeros(6))
+    assert len(calls) == 3
+    calls.clear()
+
+    class D(C):
+        def move(self, pose, speed):
+            calls.append(pose)
+            raise Refused("the target is outside the motion space (z)", re="move")
+
+    with pytest.raises(Refused):
+        GR._go(D(), np.zeros(6))
+    assert len(calls) == 1  # (the space's refusal is the pose's: not asked again)
+
+
 def test_only_the_spaces_refusal_skips_a_pose():
     from host.client.api import Refused
 

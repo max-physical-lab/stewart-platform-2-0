@@ -140,9 +140,28 @@ def _space_refusal(e: Exception) -> bool:
     return isinstance(e, Refused) and "motion space" in str(e)
 
 
+MOVE_TRIES = 3  # a move the hub refused for what happened while it was certified (a link loss re-aims the hold): asked again, 1 s apart
+
+
+def _retryable(e: Exception) -> bool:
+    """A refusal for the moment, not the move (host/served/realdrive.py drive: the setpoint moved, or a Stop came, while it was certified:
+    12-01, geom-1201e stopped at still 13 when a link loss on the loaded felix resynced the hold)."""
+    from host.client.api import Refused
+
+    return isinstance(e, Refused) and "while it was certified" in str(e)
+
+
 def _go(c, pose) -> None:
-    """A certified move, returned once the hub's Go is over (the frame's host.move gone: a next move sent at T would still find it)."""
-    plan_ = c.move([float(x) for x in pose], SPEED)
+    """A certified move, returned once the hub's Go is over (the frame's host.move gone: a next move sent at T would still find it).
+    Refused for the moment (`_retryable`): asked again, up to MOVE_TRIES in all."""
+    for k in range(MOVE_TRIES):
+        try:
+            plan_ = c.move([float(x) for x in pose], SPEED)
+            break
+        except Exception as e:
+            if not _retryable(e) or k == MOVE_TRIES - 1:
+                raise
+            time.sleep(1.0)
     T = float(plan_.get("T", 3.0))
     time.sleep(T)
     end = time.monotonic() + 10.0
