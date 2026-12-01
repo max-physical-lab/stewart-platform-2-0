@@ -104,6 +104,19 @@ def _rule(actor: str) -> tuple[str, frozenset[str] | None]:
     return p, ACTOR_KEYS[p]
 
 
+def _changed_keys(before: dict, doc: dict) -> list[str]:
+    """The top-level keys a write changes, the store's own excluded (STORE_KEYS[:3])."""
+    return sorted({k for k in doc.keys() | before.keys() if doc.get(k) != before.get(k)} - set(STORE_KEYS[:3]))
+
+
+def _check_allowed(actor: str, prefix: str, allowed: frozenset[str] | None, keys: list[str], before: dict) -> None:
+    """An actor may change only its own keys (its rule in _rule); a first version of a file may set the host keys."""
+    changed = set(keys) - (set() if before else _CREATED)
+    bad = changed - allowed if allowed is not None else changed & _DENY.get(prefix, frozenset())
+    if bad:
+        raise ValueError(f"{actor} may not change {sorted(bad)}")
+
+
 def origin_of(source: str, verb: str | None = None, who: str | None = None, client: str | None = None, **extra) -> dict:
     """Who wrote a calibration version, recorded on it (`write.origin`, the history index row, a journal entry): `source` is what the
     write is for (manual, landing, vision, trim, skip, fold, restore, reconcile, rollback, or an actor for the bring-up's writers); `verb` the
@@ -308,54 +321,69 @@ class CalStore:
             before = self._parse(raw)
             if not before and not create:
                 raise _error(f"no calibration at {self.path}")
-            hdir, last = self.history_dir, calhist.last_rev(self.history_dir)
-            if before and "rev" not in before and last > 0 and not accept_foreign:
-                raise ForeignWrite(f"{self.path} was rewritten by a program that does not know the calibration store (it has no rev; its history "
-                                   f"reaches rev {last}): look with `calcli diff`, then `calcli adopt`", "foreign", None, last)
-            have = int(before["rev"]) if "rev" in before else last
-            if have < last:
-                if not accept_foreign:
-                    raise ForeignWrite(f"{self.path} is at rev {have} but its history reaches rev {last}: an older copy was put back; look with "
-                                       f"`calcli diff`, then `calcli adopt`", "foreign", have, last)
-                have = last  # (adopted: the next rev goes after everything in the history, never over a snapshot)
+            have = self._base_rev(before, accept_foreign)
             self._check_guard(before, have, expect_rev, tuple(guard))
             doc = deepcopy(before)
             fn(doc)
-            keys = sorted({k for k in doc.keys() | before.keys() if doc.get(k) != before.get(k)} - set(STORE_KEYS[:3]))
-            changed = set(keys) - (set() if before else _CREATED)  # (the first version of a file may set the host keys)
-            bad = changed - allowed if allowed is not None else changed & _DENY.get(prefix, frozenset())
-            if bad:
-                raise ValueError(f"{actor} may not change {sorted(bad)}")
+            keys = _changed_keys(before, doc)
+            _check_allowed(actor, prefix, allowed, keys, before)
             if all(k in doc for k in ("legmap", "sign", "turns", "zero")):
                 validate(doc)
             elif not actor.startswith(_PARTIAL_OK):
                 raise _error(f"{actor}: a calibration needs legmap, sign, turns and zero")
             new_rev, at = have + 1, calhist.now()
-            doc["host_writes"] = deepcopy(before.get("host_writes", {}))
-            for k in keys:
-                if k in HOST_KEYS:
-                    doc["host_writes"][k] = {"rev": new_rev, "actor": actor, "at": at}
-            own_geom = prefix in ("cal:restore", "adopt")  # (they write the geometry of the content they take in, as it was)
-            if not own_geom and "geom" not in keys and (prefix == "cal:restamp" or any(k in keys for k in ("legmap", "sign", "turns", "zero"))):
-                if self.geom is not None:
-                    doc["geom"] = deepcopy(self.geom)  # (the geometry the new numbers were made for; a restamp says so on its own)
-                    if doc["geom"] != before.get("geom") and prefix == "cal:restamp":
-                        keys = sorted({*keys, "geom"})
-                else:  # a writer with no rig (emu, sim, a tool): the stamp would now describe numbers it did not make, so it goes (the gate warns)
-                    doc.pop("geom", None)
-            doc["rev"] = new_rev
-            doc["write"] = {"rev": new_rev, "actor": actor, "reason": reason, "at": at, "keys": keys, "host": socket.gethostname(), "pid": os.getpid(),
-                            "origin": org}
-            if raw is not None and "rev" not in before and not calhist.has_rev(hdir, 0):  # (a legacy file: keep its own bytes as rev 0)
-                snap0 = calhist.write_snapshot(hdir, 0, "adopt", at, raw, fsync=self.fullsync)
-                calhist.append_index(hdir, {"rev": 0, "at": at, "actor": "adopt", "reason": "a legacy file, as it was", "keys": sorted(before),
-                                            "sha256": calhist.digest(raw), "bytes": len(raw), "file": snap0.name}, fsync=self.fullsync)
-            data = canonical(doc)
-            snap = calhist.write_snapshot(hdir, new_rev, actor, at, data, fsync=self.fullsync)
-            durable.replace_file(self.path, data, fullsync=self.fullsync)
-            calhist.append_index(hdir, {"rev": new_rev, "at": at, "actor": actor, "reason": reason, "keys": keys, "origin": org,
-                                        "sha256": calhist.digest(data), "bytes": len(data), "file": snap.name}, fsync=self.fullsync)
-            return doc
+            doc, keys = self._stamp(doc, before, keys, actor, prefix, reason, new_rev, at, org)
+            return self._persist(raw, before, doc, keys, actor, reason, at, org)
+
+    def _base_rev(self, before: dict, accept_foreign: bool) -> int:
+        """The rev the next write goes after: the file's own, unless the file was rewritten by a program that does not know the store
+        (ForeignWrite, unless adopted: then after everything in the history)."""
+        last = calhist.last_rev(self.history_dir)
+        if before and "rev" not in before and last > 0 and not accept_foreign:
+            raise ForeignWrite(f"{self.path} was rewritten by a program that does not know the calibration store (it has no rev; its history "
+                               f"reaches rev {last}): look with `calcli diff`, then `calcli adopt`", "foreign", None, last)
+        have = int(before["rev"]) if "rev" in before else last
+        if have < last:
+            if not accept_foreign:
+                raise ForeignWrite(f"{self.path} is at rev {have} but its history reaches rev {last}: an older copy was put back; look with "
+                                   f"`calcli diff`, then `calcli adopt`", "foreign", have, last)
+            have = last  # (adopted: the next rev goes after everything in the history, never over a snapshot)
+        return have
+
+    def _stamp(self, doc: dict, before: dict, keys: list[str], actor: str, prefix: str, reason: str, new_rev: int, at: str,
+               org: dict) -> tuple[dict, list[str]]:
+        """The write's own record: who changed which host keys, the geometry the numbers were made for, rev and the write's entry.
+        -> the document and the keys it changed (a restamp adds `geom`)."""
+        doc["host_writes"] = deepcopy(before.get("host_writes", {}))
+        for k in keys:
+            if k in HOST_KEYS:
+                doc["host_writes"][k] = {"rev": new_rev, "actor": actor, "at": at}
+        own_geom = prefix in ("cal:restore", "adopt")  # (they write the geometry of the content they take in, as it was)
+        if not own_geom and "geom" not in keys and (prefix == "cal:restamp" or any(k in keys for k in ("legmap", "sign", "turns", "zero"))):
+            if self.geom is not None:
+                doc["geom"] = deepcopy(self.geom)  # (the geometry the new numbers were made for; a restamp says so on its own)
+                if doc["geom"] != before.get("geom") and prefix == "cal:restamp":
+                    keys = sorted({*keys, "geom"})
+            else:  # a writer with no rig (emu, sim, a tool): the stamp would now describe numbers it did not make, so it goes (the gate warns)
+                doc.pop("geom", None)
+        doc["rev"] = new_rev
+        doc["write"] = {"rev": new_rev, "actor": actor, "reason": reason, "at": at, "keys": keys, "host": socket.gethostname(), "pid": os.getpid(),
+                        "origin": org}
+        return doc, keys
+
+    def _persist(self, raw: bytes | None, before: dict, doc: dict, keys: list[str], actor: str, reason: str, at: str, org: dict) -> dict:
+        """Write the new rev: its history snapshot and index entry, then the file (durably), so the file never has a rev the history lacks."""
+        hdir, new_rev = self.history_dir, doc["rev"]
+        if raw is not None and "rev" not in before and not calhist.has_rev(hdir, 0):  # (a legacy file: keep its own bytes as rev 0)
+            snap0 = calhist.write_snapshot(hdir, 0, "adopt", at, raw, fsync=self.fullsync)
+            calhist.append_index(hdir, {"rev": 0, "at": at, "actor": "adopt", "reason": "a legacy file, as it was", "keys": sorted(before),
+                                        "sha256": calhist.digest(raw), "bytes": len(raw), "file": snap0.name}, fsync=self.fullsync)
+        data = canonical(doc)
+        snap = calhist.write_snapshot(hdir, new_rev, actor, at, data, fsync=self.fullsync)
+        durable.replace_file(self.path, data, fullsync=self.fullsync)
+        calhist.append_index(hdir, {"rev": new_rev, "at": at, "actor": actor, "reason": reason, "keys": keys, "origin": org,
+                                    "sha256": calhist.digest(data), "bytes": len(data), "file": snap.name}, fsync=self.fullsync)
+        return doc
 
     def _check_guard(self, before: dict, have: int, expect_rev: int | None, guard: tuple[str, ...]) -> None:
         if expect_rev is None:

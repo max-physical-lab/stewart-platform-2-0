@@ -16,6 +16,7 @@ from +X by crank azimuth; nothing in CAD says which CAN id drives which leg.
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 import numpy as np
 
@@ -117,7 +118,22 @@ def top(p: Part) -> str:
 
 
 def build_catalog(all_parts: list[Part]) -> dict:
-    parts = [p for p in all_parts if not p.ns]  # main STEP; accessories below
+    main = [p for p in all_parts if not p.ns]  # main STEP; accessories below
+    legs = _arm_legs(main)
+    names: dict[str, str] = {}
+    _name_legs(legs, main, names)
+    _name_frame(main, names)
+    _name_cameras(all_parts, names)
+    _check_names(all_parts, names)
+    entries = {p.id: {"name": names[p.id], "color": _srgb(p.color), "cad_body": p.body,
+                      "finish": finish_of(names[p.id], p.body)}
+               for p in all_parts}
+    return {"finishes": FINISHES, "parts": entries, "legs": legs}
+
+
+def _arm_legs(parts: list[Part]) -> list[dict]:
+    """One leg per arm: its hub, the gearbox whose bore points at that hub, and the motor axis
+    A (foot, direction gearbox -> hub). Legs are sorted CCW by hub azimuth."""
     arms: dict[int, list] = {}
     for p in parts:
         if top(p) == "Arms":
@@ -142,20 +158,20 @@ def build_catalog(all_parts: list[Part]) -> dict:
         legs.append({"arm": arms[k], "hub": hub, "gearbox": gear, "output_ids": [gear.id],
                      "A": (gax[id(gear)]["foot"], d)})
     legs.sort(key=lambda g: np.arctan2(*center(g["hub"])[1::-1]) % (2 * np.pi))
+    return legs
 
-    names: dict[str, str] = {}
-    def a_dist(x: Part, g: dict) -> float:
-        return line_dist(center(x), *g["A"])
 
+def _name_legs(legs: list[dict], parts: list[Part], names: dict) -> None:
+    """Drive group (gearbox, motor block, stepper motor) and arm parts of each leg."""
     motors: dict[tuple, list[Part]] = {}
     for p in parts:
         if top(p) == "Motors":
             motors.setdefault(p.idx[:3], []).append(p)
     steppers = {k: _only([p for p in v if base(p.path[-1]) == "42_Steeper"], f"stepper {k}")
                 for k, v in motors.items()}
-    m_of = assign(list(steppers.values()), legs, a_dist)
     blocks = [p for p in parts if top(p) == "Bases"]
-    b_of = assign(blocks, legs, a_dist)
+    m_of = assign(list(steppers.values()), legs, _axis_dist)
+    b_of = assign(blocks, legs, _axis_dist)
 
     for i, g in enumerate(legs):
         root = f"legs/leg_{i}"
@@ -168,11 +184,22 @@ def build_catalog(all_parts: list[Part]) -> dict:
                 _name_motor(motors[key], f"{root}/drive/motor", names)
         _name_arm(g, root, names)
 
+
+def _axis_dist(x: Part, leg: dict) -> float:
+    """Distance from a part's center to the leg's motor axis."""
+    return line_dist(center(x), *leg["A"])
+
+
+def _name_frame(parts: list[Part], names: dict) -> None:
+    """Static frame (base plate, top plate, center ring, cover, walls), the moving plate."""
     walls = []
     for p in parts:
         if top(p) == "Supports":
             name = by_volume(SUPPORT_RULES, p.solid.volume, "Supports")[1]
-            (walls.append(p) if name == "wall" else names.__setitem__(p.id, f"frame/{name}"))
+            if name == "wall":
+                walls.append(p)
+            else:
+                names[p.id] = f"frame/{name}"
         elif top(p) == "" and len(p.path) == 2:  # unnamed top-level compound
             # named in Shapr3D: "moving plate" (platform) and "cover" (on the base)
             names[p.id] = {"moving_plate": "platform/moving_plate",
@@ -181,23 +208,25 @@ def build_catalog(all_parts: list[Part]) -> dict:
     for i, w in enumerate(walls):
         names[w.id] = f"frame/walls/wall_{i}"
 
+
+def _name_cameras(all_parts: list[Part], names: dict) -> None:
     cam: dict[str, list[Part]] = {}
     for p in all_parts:
         if p.ns == "cam":
             cam.setdefault(by_volume(CAMERA_RULES, p.solid.volume, "camera")[1], []).append(p)
     for leaf, items in cam.items():
         _numbered(items, f"frame/camera/{leaf}", names)
-    parts = all_parts
+
+
+def _check_names(parts: list[Part], names: dict) -> None:
+    """Every solid has exactly one name and a CAD color, or the build fails."""
     missing = [p.id for p in parts if p.id not in names]
-    dups = [n for n in set(names.values()) if list(names.values()).count(n) > 1]
+    counts = Counter(names.values())
+    dups = [n for n, c in counts.items() if c > 1]
     if missing or dups:
         raise ValueError(f"unnamed parts {missing[:5]}, duplicate names {dups[:5]}")
     if any(p.color is None for p in parts):
         raise ValueError("solids without CAD color")
-    entries = {p.id: {"name": names[p.id], "color": _srgb(p.color), "cad_body": p.body,
-                      "finish": finish_of(names[p.id], p.body)}
-               for p in parts}
-    return {"finishes": FINISHES, "parts": entries, "legs": legs}
 
 
 def _only(items: list, what: str):

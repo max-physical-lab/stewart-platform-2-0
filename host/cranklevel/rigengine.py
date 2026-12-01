@@ -225,53 +225,77 @@ class Engine:
 
     def _tick_on(self, t: float, st, r) -> tuple[np.ndarray, bool]:
         """One tick while on: (the angles (rad) to send, whether this tick folded a zero). A fold sends what the legs read."""
-        clock = self.clock
         if self.c_deg is None and self.held_deg is not None:  # a stop pending, the drives on still: its command again, never the reads (one a turn off is a jump)
             return np.radians(self.held_deg), False
         if self.c_deg is None:
-            self.c_deg = r.copy()
-            self.log("on: holding at theta", fmt(self.theta(r)))
-            if self.enabling is not None:
-                self.enabling, self.task = None, "holding"
-        c, run, th_cmd = self.c_deg, self.run, None
+            self._hold_here(r)
+        run = self.run
         if run and run.phase == "arming":
             self._begin_run()
-        if run and run.active:
-            th_cmd, self.task = run.step(clock.now())
-            c = self.c_deg = to_crank("crank", th_cmd) - self.zero_deg
-        if self.stream_rad is not None and self.ramp_deg is None and not (run and run.live) and self.c_deg is not None:
-            self.c_deg = c = np.degrees(self.stream_rad.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
-        if self.ramp_deg:
-            if self.ramp_deg["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
-                self.ramp_deg["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration
-            u = min(1.0, max(t - self.ramp_deg["t0"], 0.0) / self.ramp_deg["T"])
-            c = self.c_deg = self.ramp_deg["c0_deg"] + self.ramp_deg["dq_deg"] * min_jerk(u)[0]
-            if u >= 1.0:
-                self.note = f"at {fmt(self.ramp_deg['th_deg'])}: theta " + fmt(self.theta(r))
-                self.ramp_deg, self.task = None, "holding"
+        th_cmd = self._command(t, r, run)
         over = [j for j in range(6) if abs(np.radians(self.zero_deg[j])) > calmodel.MAX_ZERO]
         if over and self.ramp_deg is None and not (run and run.live):
             fold_zero(self, over)
             return np.radians(r), True
+        c = self.c_deg
         assert c is not None
         err = np.abs(r - c)
+        breach = self._first_breach(err, run)
+        if breach is not None:
+            i, lim = breach
+            self.do_stop(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
+        else:
+            self._record_tick(t, st, r, c, run, th_cmd)
+        return np.radians(c), False  # (a stop: the last command again, whatever the legs read: no step, the drives are told stop)
+
+    def _record_tick(self, t: float, st, r, c, run, th_cmd) -> None:
+        """A tick that stayed within its limits: the run's file takes it, and a run ends `done` at its last tick."""
+        if run and run.recording:
+            run.tick(t, th_cmd, self.theta(r), c_deg=c.tolist(), r_deg=r.tolist(), state=st.state, drives=list(st.drives),
+                     fault=st.fault, g474_t=[None if x != x else x for x in st.t.tolist()])
+        if run and run.active and run.prog >= run.dur:
+            self.run_end("done")
+
+    def _hold_here(self, r) -> None:
+        """Enabled with no command yet: the command is what the legs read."""
+        self.c_deg = r.copy()
+        self.log("on: holding at theta", fmt(self.theta(r)))
+        if self.enabling is not None:
+            self.enabling, self.task = None, "holding"
+
+    def _command(self, t: float, r, run) -> np.ndarray | None:
+        """This tick's command (self.c_deg, deg) from its source: the run's step, else a stream's pose, else a min-jerk ramp.
+        Returns the run's target theta when a run stepped."""
+        th_cmd = None
+        if run and run.active:
+            th_cmd, self.task = run.step(self.clock.now())
+            self.c_deg = to_crank("crank", th_cmd) - self.zero_deg
+        if self.stream_rad is not None and self.ramp_deg is None and not (run and run.live) and self.c_deg is not None:
+            self.c_deg = np.degrees(self.stream_rad.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
+        if self.ramp_deg:
+            self._ramp_tick(t, self.ramp_deg, r)
+        return th_cmd
+
+    def _ramp_tick(self, t: float, ramp: dict, r) -> None:
+        """One tick of the min-jerk move or trim `ramp` (ramp_deg); the ramp ends at its last tick."""
+        if ramp["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
+            ramp["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration
+        u = min(1.0, max(t - ramp["t0"], 0.0) / ramp["T"])
+        self.c_deg = ramp["c0_deg"] + ramp["dq_deg"] * min_jerk(u)[0]
+        if u >= 1.0:
+            self.note = f"at {fmt(ramp['th_deg'])}: theta " + fmt(self.theta(r))
+            self.ramp_deg, self.task = None, "holding"
+
+    def _first_breach(self, err, run) -> tuple[int, float] | None:
+        """The first leg whose error exceeds its limit (admit.err_limit), with that limit; None while every leg is within."""
         ramp_legs = self.ramp_deg["legs"] if self.ramp_deg else ()
         phase = run.phase if run else None
         gate = run.start.gate if run else None
-        q = np.radians(c)  # a stop: the last command again (no step; the drives are told stop), whatever the legs read
         for i in range(6):
             lim = err_limit(ramp_legs, i, phase, gate)
             if lim is not None and err[i] > lim:
-                self.do_stop(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
-                break
-        else:
-            q = np.radians(c)
-            if run and run.recording:
-                run.tick(t, th_cmd, self.theta(r), c_deg=c.tolist(), r_deg=r.tolist(), state=st.state, drives=list(st.drives),
-                         fault=st.fault, g474_t=[None if x != x else x for x in st.t.tolist()])
-            if run and run.active and run.prog >= run.dur:
-                self.run_end("done")
-        return q, False
+                return i, lim
+        return None
 
     def _tick_off(self, t: float, st, r) -> np.ndarray:
         if self.c_deg is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)

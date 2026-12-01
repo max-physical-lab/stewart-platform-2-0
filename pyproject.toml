@@ -60,7 +60,12 @@ target-version = "py313"
 extend-exclude = [".claude", "firmware", "web", "node_modules", "typings"]
 
 [tool.ruff.lint]
-select = ["E9", "F", "B", "BLE", "RUF100"]
+select = ["E9", "F", "B", "BLE", "RUF100", "C901"]
+
+[tool.ruff.lint.mccabe]
+# Ratchet: a function whose McCabe score exceeds this fails. Set to the worst score in the repo when C901 was enabled
+# (vision/camd_http.py make_handler, 28); lower it as the worst functions are split. Never raise it.
+max-complexity = 28
 
 [tool.ruff.lint.per-file-ignores]
 # BLE001 classifies non-test code only; tests assert on exceptions and may catch broadly

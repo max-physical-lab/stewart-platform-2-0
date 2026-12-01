@@ -74,21 +74,39 @@ def validate(raw) -> Calib:
         if not isinstance(v, list) or len(v) != N:
             raise CalibrationError(f"{name}: want a list of {N} (one per leg), got {v!r}. Made by {step}")
     legmap, sign, turns, zero = (raw[k] for k in ("legmap", "sign", "turns", "zero"))
+    _check_wiring(legmap, sign, turns)
+    _check_zero(zero)
+    current = raw.get("current_ma", [CURRENT_DEFAULT] * N)
+    _check_current(current)
+    meta = raw.get("meta", {})
+    _check_meta(meta)
+    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"))
+
+
+def _check_wiring(legmap, sign, turns) -> None:
+    """The CAN address permutation, each leg's sign and its whole-turn count."""
     if any(type(a) is not int for a in legmap) or sorted(legmap) != list(range(1, N + 1)):
         raise CalibrationError(f"legmap {legmap!r}: want each CAN address 1-{N} once (a permutation). Made by {FIELDS['legmap']}")
     if any(s not in (1, -1) or type(s) is not int for s in sign):
         raise CalibrationError(f"sign {sign!r}: want +1 or -1 per leg. Made by {FIELDS['sign']}")
     if any(type(k) is not int or abs(k) > MAX_TURNS for k in turns):
         raise CalibrationError(f"turns {turns!r}: want whole numbers within ±{MAX_TURNS}. Made by {FIELDS['turns']}")
+
+
+def _check_zero(zero) -> None:
     if any(isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or abs(z) > MAX_ZERO for z in zero):
         raise CalibrationError(f"zero {zero!r}: want finite crank rad within ±{MAX_ZERO} (a larger one is a wrong turn count). "
                                f"Made by {FIELDS['zero']}")
-    current = raw.get("current_ma", [CURRENT_DEFAULT] * N)
+
+
+def _check_current(current) -> None:
     if (not isinstance(current, list) or len(current) != N
             or any(type(c) is not int or not CURRENT_MIN <= c <= CURRENT_MAX for c in current)):
         raise CalibrationError(f"current_ma {current!r}: want {N} whole mA (one per leg) within {CURRENT_MIN}-{CURRENT_MAX}, or leave it out "
                                f"for {CURRENT_DEFAULT}")
-    meta = raw.get("meta", {})
+
+
+def _check_meta(meta) -> None:
     if not isinstance(meta, dict):
         raise CalibrationError("meta: want an object (or leave it out)")
     fw = meta.get("fw")
@@ -100,5 +118,3 @@ def validate(raw) -> Calib:
             ok = False
         if not ok:
             raise CalibrationError(f"meta.fw {fw!r}: want the firmware hash as an int below 2**32 or a hex string")
-    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"))
-
