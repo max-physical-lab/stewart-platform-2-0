@@ -174,11 +174,46 @@ test('the Fit button\'s widget follows the fit step', () => {
   const all = [card.root, ...card.root.all()];
   const sel = all.find((n) => n.attrs?.['aria-label'] === 'fit step');
   const fit = all.find((n) => n.attrs?.['data-verb'] === 'calrun.fit');
-  // the options are the fit row's enum (the hello's rows): a browser selects only an option that is there
-  sel.replaceChildren(...['selfcal', 'baseline', 'lens'].map((v) => Object.assign(document.createElement('option'), { value: v })));
+  // the options are the fit row's enum (the hello's rows, filled by the card's update): a browser selects only an option that is there
+  card.update(null);
   for (const s of ['selfcal', 'baseline', 'lens']) {
     sel.value = s;
     sel.dispatch('change');
     assert.equal(fit.attrs['data-widget'], `cal-fit-${s}`);
   }
+});
+
+test('the run current is a number box that keeps what is typed: 1025 is sent as typed, 3500 is refused with the host’s words and not sent', () => {
+  const sent = [];
+  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  card.update(STATUS); // the hello's row: the bounds (100..3000) and the default (1000)
+  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const set = byWidget(card.root, 'cal-current');
+  ma.value = '1025';
+  ma.dispatch('change');
+  set.dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 1025 });
+  ma.value = '3500';
+  ma.dispatch('change');
+  const before = sent.length;
+  set.dispatch('click');
+  assert.equal(sent.length, before, 'out of range: not sent');
+  assert.match(card.root.textContent, /ma.*3000/, 'the page says the bound the host gave');
+});
+
+test('a running measurement locks Measure and Calibrate with a reason (kit lock, not a disabled property): a click is not sent', () => {
+  const sent = [];
+  const v = visionCal({ send: (m) => sent.push(m) });
+  const measure = byVerb(v.root, 'cal.vision.measure')[0];
+  const apply = byVerb(v.root, 'calrun.vision.apply')[0];
+  v.update({ live: false, busy: true, last: null, rows: [], trust_px: 2, progress: null });
+  assert.equal(measure.getAttribute('aria-disabled'), 'true');
+  assert.equal(apply.getAttribute('aria-disabled'), 'true');
+  assert.ok(measure.getAttribute('aria-describedby'), 'the reason is named');
+  measure.dispatch('click');
+  assert.equal(sent.filter((m) => m.action === 'vision.measure').length, 0);
+  v.update({ live: false, busy: false, last: null, rows: [], trust_px: 2, progress: null });
+  assert.equal(measure.getAttribute('aria-disabled'), null, 'unlocked when the host is idle');
+  measure.dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.measure' });
 });

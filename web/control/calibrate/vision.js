@@ -16,7 +16,7 @@ import { LEGS } from '../common.js';
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
-import { el, progressRow, put, tag } from '../ui.js';
+import { button, el, lockNode, progressRow, put, tag, toggle } from '../ui.js';
 import { sendVerb } from '../verbmsg.js';
 
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
@@ -39,13 +39,13 @@ export function visionCal({ send }) {
   const sw = liveSwitch({ titles: { live: 'measure back to back: the timeline', off: 'measure on a press' },
     onChange: (on) => sendVerb(send, 'cal', 'vision.live', { on }) });
   tag(sw.root, 'cal.vision.live', 'cal-vision-live');
-  let following = false;
-  const follow = tag(el('button', { class: 'btn sm cal-follow', type: 'button', 'aria-pressed': 'false',
+  let following = false; // the host's: the button shows it on each reply (paintFollow); a press only asks for the change
+  const follow = toggle({ label: 'Follow', size: 'sm', attrs: { class: 'cal-follow' },
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
-    onclick: () => sendVerb(send, 'calrun', 'vision.follow', { on: !following }) }, 'Follow'), 'calrun.vision.follow', 'cal-vision-follow');
+    onChange: (on) => { follow.set(following); sendVerb(send, 'calrun', 'vision.follow', { on }); } });
+  tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow');
   const followLine = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
-  const measure = tag(el('button', { class: 'btn primary', type: 'button', onclick: () => sendVerb(send, 'cal', 'vision.measure') },
-    'Measure'), 'cal.vision.measure', 'cal-vision-measure');
+  const measure = tag(button('Measure', () => sendVerb(send, 'cal', 'vision.measure'), { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
@@ -56,16 +56,14 @@ export function visionCal({ send }) {
     .concat(rows.map((r) => [new Date(r.at * 1000).toISOString(), r.ok, JSON.stringify(r.why ?? ''), ...LEGS.map((i) => r.e_deg?.[i] ?? ''),
       r.rms_deg ?? '', r.rms_px ?? '', r.corners, r.trusted].join(','))).join('\n');
   const dl = el('span', { class: 'cal-row' },
-    el('button', { class: 'btn sm', type: 'button', title: 'every row this page has seen', onclick: () => save(`vision-${stamp()}.json`, 'application/json', JSON.stringify(rows, null, 1)) }, 'JSON'),
-    el('button', { class: 'btn sm', type: 'button', title: 'every row this page has seen', onclick: () => save(`vision-${stamp()}.csv`, 'text/csv', csv()) }, 'CSV'));
+    button('JSON', () => save(`vision-${stamp()}.json`, 'application/json', JSON.stringify(rows, null, 1)), { size: 'sm', title: 'every row this page has seen' }),
+    button('CSV', () => save(`vision-${stamp()}.csv`, 'text/csv', csv()), { size: 'sm', title: 'every row this page has seen' }));
 
-  const calib = tag(el('button', { class: 'btn primary', type: 'button', hidden: '',
-    title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)',
-    onclick: () => sendVerb(send, 'calrun', 'vision.apply') }, 'Calibrate'), 'calrun.vision.apply', 'cal-vision-apply');
+  const calib = tag(button('Calibrate', () => sendVerb(send, 'calrun', 'vision.apply'), { variant: 'primary', attrs: { hidden: '' },
+    title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply');
   const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
-  const tauBtn = tag(el('button', { class: 'btn sm', type: 'button',
-    title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press",
-    onclick: () => sendVerb(send, 'cal', 'vision.tau') }, 'Measure τ'), 'cal.vision.tau', 'cal-vision-tau');
+  const tauBtn = tag(button('Measure τ', () => sendVerb(send, 'cal', 'vision.tau'), { size: 'sm',
+    title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau');
   const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
   const busy = progressRow();
   const outcome = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
@@ -75,7 +73,7 @@ export function visionCal({ send }) {
   const when = el('p', { class: 'cal-note' }, 'no measurement yet');
   const off = el('section', { class: 'cal-vision-off' }, table, when);
   const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
-  const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, follow, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
+  const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, follow.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
     board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome, live, rowNote, off);
 
   const paintBoard = (r, busy) => {
@@ -113,8 +111,7 @@ export function visionCal({ send }) {
   const sgn = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}°`;
   const paintFollow = (f) => {
     following = !!f?.on;
-    follow.classList.toggle('on', following);
-    follow.setAttribute('aria-pressed', String(following));
+    follow.set(following);
     followLine.hidden = !f || (!following && !f.events?.length);
     if (followLine.hidden) return;
     const ev = f.events?.[f.events.length - 1];
@@ -142,7 +139,10 @@ export function visionCal({ send }) {
       sw.show(d.live);
       live.hidden = rowNote.hidden = tauBtn.hidden = !d.live;
       off.hidden = !!d.live;
-      measure.disabled = calib.disabled = !!d.busy;
+      // a measurement the host is running: Measure and Calibrate wait for it (the host has no words of its own for it)
+      const busyWhy = d.busy ? 'a measurement is running' : null;
+      lockNode(measure, busyWhy);
+      lockNode(calib, busyWhy);
       const r = d.last, over = r?.ok && r.trusted ? LEGS.filter((i) => Math.abs(r.e_deg[i]) >= limit) : [];
       calib.hidden = !over.length && d.progress?.job !== 'calibrate';
       if (over.length) put(calib, `Calibrate legs ${over.join(', ')}`);

@@ -2,7 +2,7 @@
 // the fit of recorded boards (calrun.fit: step over recording names) and the lens record (calrun.lens.record: a name and seconds; no
 // machine moves). The host runs one job at a time and says so (its refusal). The fit's steps and the record's seconds are the host's
 // (hello.verbs: the row's choices, bounds and default), read when the card updates: the card is built before the hello arrives.
-import { el, tag } from '../ui.js';
+import { button, el, select, tag, textField } from '../ui.js';
 import { heading } from './legs.js';
 import { rowOf, sendVerb } from '../verbmsg.js';
 
@@ -17,21 +17,23 @@ const FIT_TAG = {
 /** @param {{ send: (m: object) => void }} o */
 export function jobCard({ send }) {
   const line = el('p', { class: 'cal-note' }, 'no calibration job');
-  const step = el('select', { 'aria-label': 'fit step', class: 'cal-field' });
-  const recs = el('input', { 'aria-label': 'recordings', placeholder: 'recordings, comma-separated', class: 'cal-field grow' });
-  const fit = FIT_TAG.lens(el('button', { class: 'btn sm', type: 'button',
-    onclick: () => sendVerb(send, 'calrun', 'fit', { step: step.value, recs: recs.value }) }, 'Fit'));
-  step.addEventListener('change', () => FIT_TAG[step.value]?.(fit));
-  const name = el('input', { 'aria-label': 'lens name', placeholder: 'lens name', class: 'cal-field grow' });
-  const rec = tag(el('button', { class: 'btn sm', type: 'button', onclick: () => sendVerb(send, 'calrun', 'lens.record', { name: name.value }) },
-    'Record lens'), 'calrun.lens.record', 'cal-lens-record');
-  const root = el('section', { class: 'cal-job' }, heading('Fit'), line, el('div', { class: 'cal-row' }, step, recs, fit), el('div', { class: 'cal-row' }, name, rec));
-  // the step list is the fit row's enum: filled once the hello's rows are there (a no-op after, and while the list is unchanged)
+  const step = select({ text: 'fit step', hidden: true }, [], null, (v) => FIT_TAG[v]?.(fit), { attrs: { class: 'cal-field' } });
+  const recs = textField({ label: { text: 'recordings', hidden: true }, placeholder: 'recordings, comma-separated', attrs: { class: 'cal-field grow' } });
+  const fit = FIT_TAG.lens(button('Fit', () => sendVerb(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }), { size: 'sm' }));
+  const name = textField({ label: { text: 'lens name', hidden: true }, placeholder: 'lens name', attrs: { class: 'cal-field grow' } });
+  const rec = tag(button('Record lens', () => sendVerb(send, 'calrun', 'lens.record', { name: name.get() }), { size: 'sm' }), 'calrun.lens.record', 'cal-lens-record');
+  const root = el('section', { class: 'cal-job' }, heading('Fit'), line, el('div', { class: 'cal-row' }, step.root, recs.root, fit),
+    el('div', { class: 'cal-row' }, name.root, rec));
+  // the step list is the fit row's enum: filled once the hello's rows are there (a no-op after, and while the list is unchanged);
+  // the first step is chosen when the list is filled (as a browser selects the first option)
+  let listed = '';
   const steps = () => {
     const list = rowOf('calrun', 'fit')?.choices?.step ?? [];
-    if (list.length === step.children.length) return;
-    step.replaceChildren(...list.map((s) => el('option', { value: s }, s)));
-    if (list.length) FIT_TAG[step.value]?.(fit);
+    const key = list.join('\n');
+    if (key === listed) return;
+    listed = key;
+    step.options(list.map((s) => [s, s]), list[0] ?? null);
+    if (list.length) FIT_TAG[step.get()]?.(fit);
   };
   return {
     root,
