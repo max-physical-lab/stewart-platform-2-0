@@ -50,8 +50,6 @@ from core.rig import rig_of
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
 
 
-GOVERN = 0.010  # plant s behind the clock past which the emulator slows the shared clock (Emulator._govern)
-SLOWEST = 1 / 16  # the most it slows it: this fraction of the scale it found
 USB_ONE_WAY = 0.0005  # s: a host frame's way to the board (the real link's round trip, p50 1.06 ms on the REAL hub 11-30: half of it)
 UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ring), held while a host reads
 # bytes the pty's input queue (the host's side) is filled to at most, the rest held in `pending` (USB's NAK: a real G474's bytes wait in
@@ -66,11 +64,10 @@ class Emulator:
         self.room = room  # bytes the host's side takes now without a loss (pty_room: what the pty's queue has left of PTY_HELD)
         self.world = world  # a host/emu/worldwire.py WorldWire (the disturbances, the world report), or None (the crude plant)
         self.wires = [x for x in (cam, world) if x is not None]  # each: next_event() (the world stops there), pump() after
-        self.base, self.c0 = board.world.p.t, clock.now()  # plant s at serving's start
+        self.base, self.c0 = board.world.p.t, clock.linear()  # plant s and link s at serving's start (the mapping both ways: _plant_now, _stamp)
         self.mute = self.deaf = False
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
-        self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0, "slowed": 0}  # behind_max: plant s the clock ran ahead
-        self.gov: tuple[float, float] | None = None  # while it slows the shared clock: (the scale it found, the scale it set)
+        self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
         self._rx_lock, self._rx_buf, self._rx_last = threading.Lock(), bytearray(), -math.inf  # the receive (`_drain`)
         self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
         self.window = [board.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
@@ -127,8 +124,13 @@ class Emulator:
                              "(--camera-fd) | disturb <json>")
 
     def _plant_now(self) -> float:
-        """The plant s the clock is at now (where the world should be)."""
-        return self.base + self.clock.now() - self.c0
+        """The plant s the segment's line is at (where the world should be). Uncapped on purpose: a world that the cap holds back still paces
+        toward the line, so it never chases its own progress record."""
+        return self.base + self.clock.linear() - self.c0
+
+    def publish(self) -> None:
+        """The world's time, in link s (the inverse of _plant_now), to the clock's progress record: the hub's cap and liveness read it."""
+        self.clock.publish(self.c0 + self.board.world.p.t - self.base)
 
     def _advance(self, until: float | None = None, want: float | None = None) -> float:
         """The world on toward the clock's time (`want`: the caller's, else now; or `until`, earlier) by at most CHUNK; how far behind the
@@ -159,7 +161,7 @@ class Emulator:
             self.timing.lag(behind)
             self._deliver(inbox, stalled=self.board.world.p.t <= was, want=want)
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
-            self._govern(behind)
+            self.publish()
             out = self.board.app.up_bytes()
             if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then the ring (set_room above)
                 if self.board.ghost is not None:
@@ -201,32 +203,6 @@ class Emulator:
                 w._emit()
                 self.stats["down"] += len(data)
 
-
-    def _govern(self, behind: float) -> None:
-        """Link time is one clock for the host and this world (a shared file: --clock), and a Python plant cannot always keep it: ~0.37x
-        real time flat out on oscar for the 0.25 a test asks, 0.14 with a certify worker on a core. Behind by more than GOVERN, the
-        world's time and the host's came apart (its frames late, its silence budgets spent by the emulator's pace: a follow fault, a lost
-        link, a deaf G474 that was only slow). So it slows the clock for both, halving the scale (to SLOWEST of it) while it stays behind,
-        and gives the scale it found back once it has caught up. Never a pause (scale 0 is the user's: sim.pause, the hub refuses while
-        paused), and a scale anyone else set meanwhile (a pause, sim.timescale) is theirs: kept. Without a shared clock it does nothing."""
-        c = self.clock
-        if c.path is None:
-            return
-        if self.gov is None:
-            if behind > GOVERN and (k := c.scale) > 0:
-                self.gov = (k, k / 2)
-                c.set_scale(k / 2)
-                self.stats["slowed"] += 1
-            return
-        found, mine = self.gov
-        if c.scale != mine:  # (someone else set it)
-            self.gov = None
-        elif behind <= 0:
-            c.set_scale(found)
-            self.gov = None
-        elif behind > 2 * GOVERN and mine / 2 >= found * SLOWEST:
-            self.gov = (found, mine / 2)
-            c.set_scale(mine / 2)
 
     def _usb_rx(self, tp: FdTransport, stop: threading.Event) -> queue.SimpleQueue:
         """The G474's USB receive: on the board an interrupt puts the PC's packets in a ring while the main loop runs, so a write from the
@@ -349,15 +325,13 @@ def main(argv=None) -> None:
     signal.signal(signal.SIGUSR2, lambda *_: setattr(emu, "deaf", not emu.deaf))
     threading.Thread(target=lambda: [emu.command(line) for line in sys.stdin], daemon=True).start()
     c = board.calib
+    emu.publish()  # the hub's cap has its first world before the device is announced
     print(f"EMU_DEVICE={device}", flush=True)
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
     sys.setswitchinterval(5e-4)  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/realrun.py does the same)
     try:
-        emu.c0, emu.base = clock.now(), board.world.p.t  # serving starts now
         emu.serve(tp, stop)
     finally:
-        if emu.gov is not None and clock.scale == emu.gov[1]:  # (stopped while it slowed the shared clock: the host gets its scale back)
-            clock.set_scale(emu.gov[0])
         tp.close()
         os.close(slave)
         print(f"EMU_DONE {emu.stats}", flush=True)

@@ -49,13 +49,13 @@ class LinkError(RuntimeError):
 
 PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
 MAX_K = 4.0  # the fastest timescale a simulated machine takes (sim.timescale: the SIM's and the emulator's)
-AHEAD = 0.1  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Derived from the D26 soak
-# on felix (host/emu/timing.py, 2026-12-01): unloaded, the world's lag was at most 15.4 ms in 99 966 passes (every one under 16 ms), so
-# 0.1 is 6.5 times the worst normal lag and the cap does not bind on a box that is not overloaded. Under overload (8 spinners on felix) the
-# lag reached 150 ms: there the cap holds the time, which is what it is for.
+AHEAD = 0.1  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Derived from measurements of
+# the emulator's pass timing (host/emu/timing.py) on felix, 2026-12-01: unloaded, the lag was at most 15.4 ms over 99 966 passes; 0.1 is 6.5
+# times that, so the cap does not bind on a machine that is not overloaded. With 8 extra CPU spinners the lag reached 150 ms: there the cap
+# holds the time. The load average of those runs was not recorded: re-derive under a stated load before relying on the number.
 EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link is lost (the emulator stopped running). Derived from the same
-# soak: the worst pass gap measured was 2.49 s (one stall in a run on an overloaded felix; 110 ms with 8 spinners, 15.6 ms unloaded), and
-# 8 s is 3.2 times that, rounded up to whole seconds. A SIGSTOP shorter than this is latency, not a loss.
+# measurements: the worst pass gap was 2.49 s (one run on an overloaded felix; 110 ms with 8 spinners, 15.6 ms unloaded); 8 s is about 3.2 times
+# that, rounded up. A SIGSTOP shorter than this is latency, not a loss. Same caveat: re-derive under a stated load.
 
 
 REBASE_LAG = AHEAD  # link s: the hub restarts its segment at the capped time once the cap has held its link time this far behind the segment (a
@@ -95,6 +95,7 @@ class Clock:
         self.path, self.k, self._mono = path, float(scale), mono
         self._lock = threading.Lock()  # this process's writers (set_scale, a rebase); each record still has one writer across processes
         self._last = -math.inf  # the last link time this process returned: now() never goes back
+        self._held = False  # the last now() was capped (the owner's release restarts the segment at it)
         if path is None:
             self._s = np.zeros(_N)
             self.owner = True
@@ -145,11 +146,17 @@ class Clock:
         _, link0, wall0, scale = self._read(0)
         return link0 + (self._mono() - wall0) * scale
 
+    def _cap(self, m: float) -> float | None:
+        """The cap on link time at monotonic m: the emulator's world + AHEAD while it published within EMU_HANG, else None. A silent emulator
+        holds nothing: link time runs on, so the hub can lose the link and reconnect (a dead emulator never holds the hub's clock)."""
+        w = self._world()
+        return None if w is None or m - w[1] > EMU_HANG else w[0] + AHEAD
+
     def _capped(self, m: float) -> float:
         _, link0, wall0, scale = self._read(0)
         lin = link0 + (m - wall0) * scale
-        world = self._world()
-        return lin if world is None else min(lin, world[0] + AHEAD)
+        cap = self._cap(m)
+        return lin if cap is None else min(lin, cap)
 
     def now(self) -> float:
         """Link seconds since the clock was made, held while the emulator's world is behind (see the class docstring)."""
@@ -157,11 +164,15 @@ class Clock:
             m = self._mono()
             _, link0, wall0, scale = self._read(0)
             lin = link0 + (m - wall0) * scale
-            world = self._world()
-            t = lin if world is None else min(lin, world[0] + AHEAD)
-            if self.owner and world is not None and lin - t > REBASE_LAG:  # the hub: the cap held the time, so the segment restarts at it
+            cap = self._cap(m)
+            t = lin if cap is None else min(lin, cap)
+            if self.owner and cap is None and self._held:  # the emulator went silent: the segment restarts at the held time, so the release does not jump
+                t = self._last
+                self._write(0, (t, m, scale))
+            elif self.owner and cap is not None and lin - t > REBASE_LAG:  # the hub: the cap held the time, so the segment restarts at it
                 self._write(0, (t, m, scale))  # (a stall's time is not repaid when the emulator runs again)
             t = max(t, self._last)
+            self._held = cap is not None and lin > cap
             self._last = t
             return t
 
@@ -169,8 +180,8 @@ class Clock:
         """The emulator's world holds link time (the segment is ahead of the cap): time stands still while the machine catches up."""
         m = self._mono()
         _, link0, wall0, scale = self._read(0)
-        world = self._world()
-        return world is not None and link0 + (m - wall0) * scale > world[0] + AHEAD
+        cap = self._cap(m)
+        return cap is not None and link0 + (m - wall0) * scale > cap
 
     def publish(self, world: float) -> None:
         """The emulator's world in link time (its plant time mapped by base and c0) and the instant it was published. Emulator only."""
