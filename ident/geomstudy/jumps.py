@@ -56,13 +56,16 @@ def jumps(data: Path = DATA) -> dict:
             continue
         s = GF.still(r)
         pose, _ = vb.estimate(s.obs["board"], p)
-        try:
-            e = np.degrees(ik.reach(pose)[0] - s.q)
-        except ValueError:  # (a pose the CAD legs do not reach)
+        q, ok = ik.reach(pose)
+        try:  # (the commanded pose's statics: the side the drive was pushed to)
+            L = load(geo, np.asarray(r.get("target") or r["pose"], float))
+        except (ValueError, np.linalg.LinAlgError):  # (a target the CAD legs do not reach, or a singular one)
+            L = None
+        if not ok.all() or L is None:  # (the camera's pose or the target out of CAD's reach: not judged, counted)
             skipped += 1
             continue
+        e = np.degrees(q - s.q)
         leg = int(r["leg"])
-        L = load(geo, np.asarray(r.get("target") or r["pose"], float))  # (the commanded pose's statics: the side the drive was pushed to)
         rows.append({"rec": r["rec"], "scan": r.get("scan") or r["rec"], "leg": leg, "s": r["s"], "load": round(float(L[leg]), 2),
                      "e": round(float(e[leg]), 3), "e_deg": np.round(e, 3).tolist(), "pose": np.round(pose, 3).tolist()})
     out = []

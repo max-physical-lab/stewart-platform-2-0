@@ -11,7 +11,6 @@ import numpy as np
 
 from . import DATA
 from . import data as D
-from .jumps import summary as jumps_table
 
 BINS = {  # the error map's bins (doc §4.4): the worst leg's |crank error| per still against the pose
     "rxy mm": (lambda r, h: float(np.hypot(r["pose"][0], r["pose"][1])), (0, 10, 20, 30, 40, 60)),
@@ -174,6 +173,8 @@ def pilot(p: dict) -> str:
 
 def parts(data: Path = DATA) -> dict[str, str]:
     """The doc's blocks by key (docs/geometric-identification.md: <!-- geomstudy:KEY --> ... <!-- /geomstudy:KEY -->)."""
+    from .jumps import summary as jumps_table  # (here: the light steps do not load the IK at import)
+
     m = D.read("main", data)
     return {"records": records(data), "models": models(data), "region": region(m), "legs": legs(m), "bins": bins(m),
             "noise": noise(m, D.read("rep", data)), "load": load(D.read("load", data)), "vision": vision(m), "gauge": gauge(m, data), "anchor": anchor(D.read("anchor", data)),

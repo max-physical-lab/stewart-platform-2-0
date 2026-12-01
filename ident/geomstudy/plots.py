@@ -65,7 +65,7 @@ def jumps(j: dict, path: Path) -> None:
     apply_common_style()
     fig, ax, _ = create_figure()
     for x in j["jumps"]:
-        if x["jump"] is None:
+        if x["jump"] is None or not x["step"]:
             continue
         sel = sorted((r for r in j["rows"] if r["scan"] == x["scan"] and r["leg"] == x["leg"]), key=lambda r: r["load"])
         s, lim = x["step"], j["jump_load"]
