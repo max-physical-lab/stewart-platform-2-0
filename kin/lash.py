@@ -4,8 +4,10 @@ each drive's backlash). Leg i's crank sits beta_i/2 to the side its gravity load
     crank = encoder + beta/2 · tanh(load(pose) / BAND)
 
 load: the crank torque that holds a downward force on the plate, J^-T [0, 0, -1, 0, 0, 0] (J = dq/dpose, rad per mm and deg; its sign is
-the side, its size how firmly). Measured against the full gravity model (plate and legs, mech/dynamics.py) over the record geom-1201d's
-poses and 300 drawn from the task box: the same side for 99.8%, the others within 0.025 N·m of none (no side either way).
+the side, its size how firmly), by statics: each rod a two-force member (a U joint at the crank, a ball at the plate), the six rod forces
+balance a unit force down at the plate's center (one 6×6 solve), a crank's torque its rod's force on the crank's arm about its axis
+(equal to J^-T of the finite-difference Jacobian to 1e-8, at a twelfth of its IK calls). Measured against the full gravity model
+(plate and legs, mech/dynamics.py) over the record geom-1201d's and 300 drawn from the task box: the same side for 99.8%, the others within 0.025 N·m of none (no side either way).
 The tanh: a side's change is a ramp, not a step (a step of beta in one tick is an acceleration the guard stops: host/safety/accel.py);
 the controlled scan along a load's reversal (geom-1201d, legs 3-5) had each change within |load| < ~5 (leg 3's not repeatable inside).
 
@@ -16,14 +18,28 @@ from __future__ import annotations
 
 import numpy as np
 
+from .crank import pose_rotation
+
 BAND = 2.0  # load units: a side's change spread over about ±2·BAND (the scan's ±4)
 SD = float(np.radians(3.0))  # the identification's prior on a leg's beta (rad): about its measured 0.7-2.3 deg
 DOWN = np.array([0.0, 0.0, -1.0, 0.0, 0.0, 0.0])
 
 
-def load(ik, pose) -> np.ndarray:
-    """(6,) the crank torque holding a downward force on the plate at `pose` (sign: the side), by `ik`'s legs."""
-    return np.linalg.solve(np.asarray(ik.jacobian(np.asarray(pose, float)), float).T, DOWN)
+def load(ik, pose, q=None) -> np.ndarray:
+    """(6,) the crank torque holding a downward force on the plate at `pose` (sign: the side), by `ik`'s legs (a CrankIK: its own crank
+    angles q at the pose, reached here when not given). ValueError where a leg does not reach; LinAlgError at a singular pose."""
+    pose = np.asarray(pose, float)
+    if q is None:
+        q, ok = ik.reach(pose)
+        if not ok.all():
+            raise ValueError(f"load: a leg does not reach {np.round(pose, 2).tolist()}")
+    R, o = pose_rotation(pose[3], pose[4], pose[5]), ik.center + pose[:3]
+    u = (ik.upper - ik.center) @ R.T + o  # the plate joints
+    arm = ik.c[:, None] * (np.cos(q)[:, None] * ik.e1 + np.sin(q)[:, None] * ik.e2)  # crank tip − pivot
+    n = u - ik.pivot - arm
+    n /= np.sqrt((n * n).sum(1))[:, None]  # each rod's direction, crank to plate
+    s = np.linalg.solve(np.vstack([n.T, np.cross(u - o, n).T]), DOWN)  # the rod forces on the plate that balance the unit force
+    return s * (n * np.cross(ik.w, arm)).sum(1)
 
 
 class LashIK:
@@ -35,19 +51,21 @@ class LashIK:
     def __getattr__(self, name):  # (center, n, pivot, c, e1, e2, upper, w, branch: the legs' geometry)
         return getattr(self.geo, name)
 
-    def offset(self, pose) -> np.ndarray:
-        """(6,) crank − encoder (rad) at `pose`: zero where a leg does not reach (no load there to rest on)."""
+    def offset(self, pose, q=None) -> np.ndarray:
+        """(6,) crank − encoder (rad) at `pose` (q: the legs' crank angles there, if known): zero where a leg does not reach or the pose
+        is singular (no load there to rest on)."""
         try:
-            return self.beta / 2 * np.tanh(load(self.geo, pose) / BAND)
+            return self.beta / 2 * np.tanh(load(self.geo, pose, q) / BAND)
         except (ValueError, np.linalg.LinAlgError):
             return np.zeros_like(self.beta)
 
     def reach(self, pose, prev=None, branch=None) -> tuple[np.ndarray, np.ndarray]:
         q, ok = self.geo.reach(pose, prev, branch)
-        return (q - self.offset(pose), ok) if ok.all() else (q, ok)
+        return (q - self.offset(pose, q), ok) if ok.all() else (q, ok)
 
     def solve(self, pose, prev=None, branch=None) -> np.ndarray:
-        return self.geo.solve(pose, prev, branch) - self.offset(pose)
+        q = self.geo.solve(pose, prev, branch)
+        return q - self.offset(pose, q)
 
     def jacobian(self, pose, prev=None, branch=None) -> np.ndarray:
         """The legs' dq/dx (the backlash's own slope left out: beta/2 over a load change of ~2·BAND, against the crank's)."""

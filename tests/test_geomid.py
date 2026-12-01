@@ -46,7 +46,7 @@ def test_tags_hold_out_the_share_spread_through_the_run():
 
 def test_design_keeps_poses_in_view_and_in_reach(rig_json):
     vb, ik = _board(rig_json), CrankIK(rig_json)
-    P = GR.design(vb, vb.zeros(), ik, 10, seed=2)
+    P = GR.design(vb, vb.zeros(), ik, 10, seed=2, reversed_min=0)
     assert P.shape == (10, 6) and ((P >= GR.BOX_LO) & (P <= GR.BOX_HI)).all()
     for p in P:
         px = vb.predict(p, vb.zeros(), np.arange(vb.n))
@@ -73,16 +73,27 @@ def test_store_sections_give_back_the_board_and_legs(rig_json):
         GS.lash(doc)
 
 
-def _record(vb, ik0, truth, n_train, n_test, seed):
+def test_design_sees_every_legs_load_reversed_and_none_at_its_change(rig_json):
+    """A backlash is told from a zero only by stills on both of its sides; where the side changes, where it rests is not repeatable."""
+    vb, ik = _board(rig_json), CrankIK(rig_json)
+    P = GR.design(vb, vb.zeros(), ik, 40, seed=3, reversed_min=4)
+    L = np.array([LA.load(ik, p) for p in P])
+    assert (np.abs(L) >= GR.CLEAR_LOAD).all()
+    assert ((np.sign(L) != np.sign(LA.load(ik, GR.home_pose()))).sum(0) >= 4).all()
+
+
+def _record(vb, ik0, truth, n_train, n_test, seed, reversed_min=0):
+    """Rows of a record of the hidden rig `truth`; the test stills every k-th (spread through it, as host/cal/geomrec.py tag)."""
     ikT, rng = MK.identified(ik0, truth), np.random.default_rng(seed)
-    P = GR.design(vb, truth["board"], ikT, n_train + n_test, seed=seed, min_corners=40)
+    P = GR.design(vb, truth["board"], ikT, n_train + n_test, seed=seed, min_corners=40, reversed_min=reversed_min)
+    every = (n_train + n_test) // max(n_test, 1)
     rows = []
     for k, p in enumerate(P):
         ids = np.arange(0, vb.n, 2)
         raw = vb.predict(p, truth["board"], ids)
         ok = (raw[:, 0] > 20) & (raw[:, 0] < vb.cam0.w - 20) & (raw[:, 1] > 20) & (raw[:, 1] < vb.cam0.h - 20)
         q = ikT.reach(p)[0]
-        rows.append({"k": k, "tag": "test" if k >= n_train else "train", "q": q.tolist(), "ids": ids[ok].tolist(), "pose": p.tolist(),
+        rows.append({"k": k, "tag": "test" if n_test and k % every == every - 1 and k // every < n_test else "train", "q": q.tolist(), "ids": ids[ok].tolist(), "pose": p.tolist(),
                      "px": (raw[ok] + rng.normal(0, 0.05, (int(ok.sum()), 2))).tolist()})
     return rows
 
@@ -97,14 +108,12 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
     truth["legs"][5::MK.NL] = np.radians(rng.uniform(-3, 3, 6))
     doc = {"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}  # the store's start: CAD, the nominal camera and lens
     doc = json.loads(json.dumps(doc))
-    rows = _record(vb, ik0, truth, 24, 8, seed=7)
+    rows = _record(vb, ik0, truth, 24, 8, seed=7, reversed_min=6)
     res = GF.fit(doc, rig_json, rows, max_nfev=40, log=lambda s: None)
     assert res["before"]["crank_deg"][2] > 1.0, res["before"]  # the hidden rig is far from CAD
-    assert res["held"]["tip_mm"][1] < 0.1, res["held"]
-    for i in range(6):  # a backlash is seen only where a leg's load takes both sides in the train stills (else a zero's share)
-        sides = {np.sign(LA.load(ik0, np.asarray(r["pose"]))[i]) for r in rows if r["tag"] == "train"}
-        if sides == {-1.0, 1.0}:
-            assert abs(np.degrees(res["lash"][i] - truth["lash"][i])) < 0.05, (i, np.degrees(res["lash"]), np.degrees(truth["lash"]))
+    assert min(res["held"]["lash_seen"]) >= GF.LASH_SEEN_MIN, res["held"]  # (the record saw every backlash from both sides)
+    assert res["held"]["tip_mm"][1] < 0.1 and res["accepted"], res["held"]
+    assert np.allclose(np.degrees(res["lash"]), np.degrees(truth["lash"]), atol=0.05), (np.degrees(res["lash"]), np.degrees(truth["lash"]))
     # only an ended record is written: the sections go in as a new rev that the store gives back
     path = tmp_path / "calibration.json"
     path.write_text(json.dumps(doc))
