@@ -1,4 +1,4 @@
-"""X41b (tools/lanewatch.sh): while the legs are energized (state enabling/on/stopped, or a drive on), a run is under way, or the daemon does not
+"""X41b (tools/lanewatch.sh): while the legs are energized (the hub's `energized`, the one predicate: host/deployinfo.py), a run is under way, or the daemon does not
 answer (unsafe: it may be stalling), every lane job tree is demoted (taskpolicy -b -p, descendants included: -p on a parent does not reach its
 running children, measured on macOS 25); back to normal (-B) once neither holds. The unreachable edge is logged once each way. Nothing is stopped
 or held: the job keeps running (--continue-stopped's one-time SIGCONT is the only signal, and is not on this path). The status comes from a fake legs daemon; taskpolicy is a fake that logs its calls."""
@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WATCH = ROOT / "tools" / "lanewatch.sh"
 ENDPOINTS = ROOT / "deploy" / "endpoints.json"
-OFF = {"state": "off", "drives": ["off"] * 6, "fault": "", "run": {"phase": "done"}}
+OFF = {"state": "off", "drives": ["off"] * 6, "energized": False, "fault": "", "run": {"phase": "done"}}
 
 
 class Legs:
@@ -98,7 +98,7 @@ def _watch_while(tmp: Path, status: dict | None, change_at: float | None = None,
 def test_a_driving_legs_demote_the_job_tree_including_its_child_and_release_it_when_safe(tmp_path):
     job, children = _job(tmp_path)
     try:
-        on = {"state": "on", "drives": ["on"] * 6, "fault": "", "run": {"phase": "running"}}
+        on = {"state": "on", "drives": ["on"] * 6, "energized": True, "fault": "", "run": {"phase": "running"}}
         calls = _watch_while(tmp_path, on, change_at=0.8, after=OFF)
         assert f"-b -p {job.pid}" in calls, calls
         for c in children:
@@ -112,8 +112,9 @@ def test_a_driving_legs_demote_the_job_tree_including_its_child_and_release_it_w
 
 
 def test_stopped_legs_and_an_enabled_drive_both_demote(tmp_path):
-    for status in ({"state": "stopped", "drives": ["off"] * 6, "run": {"phase": "done"}},
-                   {"state": "off", "drives": ["off", "on", "off", "off", "off", "off"], "run": {"phase": "done"}}):
+    for status in ({"state": "stopped", "drives": ["off"] * 6, "energized": True, "run": {"phase": "done"}},
+                   {"state": "off", "drives": ["off", "on", "off", "off", "off", "off"], "energized": True, "run": {"phase": "done"}},
+                   {"state": "fault", "drives": ["off", "tripped", "off", "off", "off", "off"], "energized": True, "run": {"phase": "done"}}):
         job, _ = _job(tmp_path)
         try:
             calls = _watch_while(tmp_path, status)
@@ -218,16 +219,15 @@ def _shape(tmp: Path, name: str, body: dict) -> str:
     return f"file://{f}"
 
 
-def test_both_status_shapes_decide_the_same_way(tmp_path):
-    """A top-level state (the retired legs daemon's shape, still accepted) and the real hub's /api/deploy (its power block, no run) are read alike:
-    energized is unsafe, off is safe, and an answer with no state (no session yet) is unsafe."""
-    _fake_taskpolicy(tmp_path)
+def test_the_hub_energized_key_decides_and_nothing_else(tmp_path):
+    """The one predicate is served as /api/deploy's `energized`; the watchdog reads that key and no other: a fault with a tripped drive is
+    energized (demoted), off is safe, and an answer whose `energized` is absent or not a bool (no session yet) is unsafe."""
     cases = {
-        "legsd-off": (OFF, False),
-        "legsd-on": ({"state": "on", "drives": ["on"] * 6, "fault": "", "run": {"phase": "running"}}, True),
-        "real-off": ({"sha": "abc", "power": {"state": "off", "drives": ["off"] * 6}}, False),
-        "real-on": ({"sha": "abc", "power": {"state": "on", "drives": ["on", "off", "off", "off", "off", "off"]}}, True),
-        "real-no-session": ({"sha": "abc", "uptime_s": 3.0}, True),
+        "hub-off": ({"sha": "abc", "energized": False, "power": {"state": "off", "drives": ["off"] * 6}}, False),
+        "hub-on": ({"sha": "abc", "energized": True, "power": {"state": "on", "drives": ["on", "off", "off", "off", "off", "off"]}}, True),
+        "hub-fault-tripped": ({"sha": "abc", "energized": True, "power": {"state": "fault", "drives": ["off", "tripped", "off", "off", "off", "off"]}}, True),
+        "hub-no-session": ({"sha": "abc", "uptime_s": 3.0}, True),
+        "hub-not-a-bool": ({"sha": "abc", "energized": "false"}, True),
     }
     for name, (body, unsafe) in cases.items():
         d = tmp_path / name

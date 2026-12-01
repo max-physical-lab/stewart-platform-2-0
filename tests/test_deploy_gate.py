@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from core import paths
-from host import deploygate
+from host import deployinfo, deploygate
 from host.deploygate import NOT_LOADED, PID, QUERY_FAILED, verdict
 
 DEPLOY = Path(__file__).resolve().parent.parent / "deploy"
@@ -16,8 +16,8 @@ DEPLOY = Path(__file__).resolve().parent.parent / "deploy"
 OFF6, ON6 = ["off"] * 6, ["on"] * 6
 
 
-def info(state, drives):
-    return {"power": {"state": state, "drives": drives}}
+def info(state, drives):  # the hub's answer: its power, and the one predicate it serves
+    return {"power": {"state": state, "drives": drives}, "energized": deployinfo.energized(state, drives)}
 
 
 NONE = (NOT_LOADED, None)
@@ -35,7 +35,9 @@ NONE = (NOT_LOADED, None)
     ("real", info("on", ON6), NONE, False, "drives_on"),
     ("real", info("stopped", ON6), NONE, False, "drives_on"),
     ("real", info("enabling", OFF6), NONE, False, "drives_on"),
-    ("real", {}, NONE, False, "drives_on"),
+    ("real", info("fault", ["off", "tripped"] + ["off"] * 4), NONE, False, "drives_on"),  # a tripped leg is running (fw_power.c)
+    ("real", {"power": {"state": "off", "drives": OFF6}}, NONE, False, "unknown_power"),  # no `energized`: not known, not off
+    ("real", {}, NONE, False, "unknown_power"),
     ("camd", None, None, True, "ok"),
     ("camd", {"camera_in_use": True}, None, False, "camera_in_use"),
     ("nope", None, None, False, "unknown_service"),
@@ -134,7 +136,7 @@ def test_a_labelled_service_without_a_rule_is_refused_not_a_keyerror(monkeypatch
     paths.endpoints.cache_clear()
     try:
         monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
-        monkeypatch.setattr(deploygate, "label_state", lambda label: NONE)
+        monkeypatch.setattr(deploygate, "label_pid", lambda label: None)
         assert "spare" in paths.deployable()
         assert deploygate.main(["spare"]) == deploygate.REFUSED
         assert '"no_rule"' in capsys.readouterr().out

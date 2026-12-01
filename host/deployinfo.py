@@ -1,6 +1,6 @@
 """GET /api/deploy (sp2.deploy/1): what this server is — which service, which commit, which machine, its calibration and assets,
 where its state lives, and (emu/real) the drives' power. deploy/deploy-felix.sh polls `sha` to know the new one answers;
-host/deploygate.py reads `power` before a real deploy; the pill shows the two hubs' `sha` side by side.
+host/deploygate.py reads `energized` (the one power predicate, `energized()` below) before a real deploy; the pill shows the two hubs' `sha` side by side.
 
 `git` is source.provenance.commit() as it is (`git describe --always --dirty --abbrev=12`, the string the runs carry); with 19 tags
 it is not a bare sha, so `sha` (its 12 hex digits) and `dirty` are parsed out of it: compare `sha` with `git rev-parse --short=12`.
@@ -80,6 +80,15 @@ def facts(spec, rig: str | None = None, started: float | None = None) -> dict:
             "machine": describe(spec, rig), "calibration": calibration(spec), "assets": assets(), "state_dir": str(paths.state_dir())}
 
 
+DRIVING = ("on", "tripped", "clearing")  # drives that may hold power (a tripped one counts as running: firmware/g474/core/fw_power.c)
+
+
+def energized(state: str | None, drives) -> bool:
+    """Whether the legs may hold power: the one predicate, served as /api/deploy's `energized` and read by the deploy gate and the lane
+    watchdog (tools/lanewatch.sh). Unknown counts as energized: any state but off or fault, or any drive that is on, tripped or clearing."""
+    return any(d in DRIVING for d in drives) or state not in ("off", "fault")
+
+
 def power_info(live) -> dict | None:
     """The drives as the machine reports them (emu/real: a RealLive's session); None for the simulated one or before it is built."""
     session = getattr(live, "session", None)
@@ -100,6 +109,7 @@ def add_routes(app: web.Application, spec, live: Callable[[], object], rig: str 
         out = {**cached[0], "uptime_s": round(time.time() - started, 1)}
         if (p := power_info(live())) is not None:
             out["power"] = p
+            out["energized"] = energized(p["state"], p["drives"])  # absent when the power is not known (no session yet)
         return web.json_response(out)
 
     app.router.add_get("/api/deploy", handler)

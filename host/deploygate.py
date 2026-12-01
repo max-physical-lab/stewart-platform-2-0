@@ -5,7 +5,7 @@ deploy/install.sh asks it before (re)loading com.stewart2.real. One gate, one fo
     exit 0 ok | 2 refused | 3 refused: the owner holds the label but does not answer
 
 A restart releases nothing by itself (the hub stops the drives on SIGTERM), but restarting a machine that is on, under a person's hand,
-is the person's call: real is refused unless its /api/deploy says the drives are off (or faulted with all six off). A real owner that
+is the person's call: real is refused unless its /api/deploy says `energized` is false (host/deployinfo.py, the one predicate). A real owner that
 does not answer while launchd shows its pid is not known to be safe: refused, and only a person at the machine overrides it
 (`--force-human` with the reason, which the deploy log keeps). stdlib only."""
 
@@ -67,10 +67,12 @@ def _real(info: dict | None, svc: str, label: LabelState | None) -> tuple[bool, 
             return True, "no_owner", "no real owner is running (launchd: not loaded)"
         return False, "query_failed", ("launchd did not say whether com.stewart2.real runs (no answer, or an unreadable one) and the owner does "
                                        "not answer: a person must check at the machine that the drives are off, then deploy with --force-human '<reason>'")
+    energized = info.get("energized")  # the hub's one predicate (host/deployinfo.py energized); absent: its power is not known
     power = info.get("power") or {}
     state, drives = power.get("state"), list(power.get("drives") or [])
-    all_off = len(drives) == 6 and all(d == "off" for d in drives)
-    if state == "off" or (state == "fault" and all_off):
+    if energized is None:
+        return False, "unknown_power", f"the real machine answers without its power (state {state or '?'}): a person must check it"
+    if energized is False:
         return True, "ok", f"the drives are off (state {state})"
     return False, "drives_on", f"the real machine is {state or 'unknown'} (drives {drives or '?'}): release it first"
 

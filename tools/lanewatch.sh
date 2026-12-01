@@ -1,9 +1,9 @@
 #!/bin/sh
 # Not tools/lane-mem.sh: that is the memory watchdog, which SIGSTOPs jobs.
 # sh tools/lanewatch.sh [--continue-stopped] — felix's watchdog for the lanes (X41b; the repo copy of ~/tmp/sp2/lanewatch.sh, which ran on felix
-# from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy:
-# `state`, `drives`; source below). The legs are energized when the state is enabling, on or stopped (a stopped crank still
-# holds power: release is allowed from it, host/safety/powerrules.py), or any drive is "on" (host/link/wiremsg.py DRIVES): lane-legs.sh's rule. While the
+# from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy). The legs
+# are energized when the hub says so: its `energized` key, the one predicate (host/deployinfo.py energized: a stopped crank still holds
+# power, and a tripped drive counts as running). While the
 # legs are energized, or a run is under way, or the daemon does not answer within 1 s (unsafe: it may be stalling), every lane job tree (the processes whose command line holds /tmp/sp2-run-, and their descendants) runs under background QoS
 # (`taskpolicy -b -p`, efficiency cores, throttled I/O), every tick, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
 # once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped or held; only QoS changes (except the one-time SIGCONT of --continue-stopped).
@@ -17,13 +17,13 @@
 # run.sh's jobs and every job lane.sh admits, whose lockf on the lane dir's slot locks is in its command line: the CI runner's too, 12-01),
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
-# The status is read with the shell alone (grep/sed on the JSON's two fields): no python, no jq, in the watchdog's own path.
+# The status is read with jq (the one JSON reader the deploy scripts use; /opt/homebrew/bin is on the plist's PATH).
 #   sh tools/lanewatch.sh            (the persistent run: see deploy/launchd/com.stewart2.lanewatch.plist)
 #   sh tools/lanewatch.sh --print-url   (the status URL it would read, and nothing else)
 #
-# The source of the status: the real hub (GET /api/deploy: its `power` block, state and drives; the hub has no run phase over HTTP, so a
-# run shows only through the drives; a top-level state is read the same way). An answer with no state is
-# unknown, so unsafe. Override: SP2_LEGS_STATUS_URL (any URL answering either shape).
+# The source of the status: the real hub (GET /api/deploy: `energized`, a bool; the hub has no run phase over HTTP, so a run shows only
+# through `energized`). An answer without a boolean `energized` is unknown (no session yet), so unsafe. Override: SP2_LEGS_STATUS_URL
+# (any URL answering with `energized` as a bool, and optionally `run.phase`).
 # A demotion leaves $dir/lanewatch.demoted: a watchdog that starts with one (the previous instance, or a retired ad hoc one) releases the
 # jobs at its first safe tick.
 
@@ -33,10 +33,9 @@ dir=${SP2_LANEWATCH_DIR:-$HOME/tmp/sp2}
 ep=${SP2_ENDPOINTS:-$(dirname "$0")/../deploy/endpoints.json}
 # service_url <name> <path>: http://<the service's address>:<its port><path>, both from the one host table (empty when it has none)
 service_url() {
-  h=$(sed -n "s/.*\"$1\": *{[^}]*\"host\": *\"\([a-z]*\)\".*/\1/p" "$ep" 2>/dev/null)
-  p=$(sed -n "s/.*\"$1\": *{[^}]*\"port\": *\([0-9]*\).*/\1/p" "$ep" 2>/dev/null)
-  ip=$(sed -n "s/.*\"${h:-none}\": *{\"ip\": *\"\([0-9.]*\)\".*/\1/p" "$ep" 2>/dev/null)
-  [ -n "$ip" ] && [ -n "$p" ] && echo "http://$ip:$p$2"
+  jq -r --arg n "$1" --arg p "$2" '
+    (.services[$n].host // "") as $h | (.hosts[$h].ip // "") as $ip | (.services[$n].port // "") as $port
+    | if $ip != "" and $port != "" then "http://\($ip):\($port)\($p)" else empty end' "$ep" 2>/dev/null
   return 0
 }
 url=${SP2_LEGS_STATUS_URL:-$(service_url real /api/deploy)}
@@ -63,25 +62,15 @@ tree() {
     }' | sort -u
 }
 
-# field <json> <key>: the first "<key>": "<value>" in the text (the status is flat strings; `state` precedes the run object)
-field() { printf '%s' "$1" | tr ',{}' '\n\n\n' | sed -n "s/.*\"$2\": *\"\\([a-z_]*\\)\".*/\\1/p" | head -1; }
-
-# energized <json>: 0 when the legs are energized (state enabling, on or stopped, or a drive "on"); the drives are the array's own text
-energized() {
-  st=$(field "$1" state)
-  case "$st" in enabling | on | stopped) return 0 ;; esac
-  drives=$(printf '%s' "$1" | sed -n 's/.*"drives": *\[\([^]]*\)\].*/\1/p')
-  case "$drives" in *'"on"'*) return 0 ;; esac
-  return 1
-}
+# energized <json>: 0 when the hub says the legs may hold power (its `energized`: host/deployinfo.py, the one predicate)
+energized() { [ "$(printf '%s' "$1" | jq -r '.energized' 2>/dev/null)" = true ]; }
 # unsafe <json>: 0 when the legs must not share the CPU with a job: energized, a run under way, no answer (an unreachable daemon is unsafe),
-# or an answer with no state (the real hub before its session is built: its power is unknown)
+# or an answer whose `energized` is not a bool (the real hub before its session is built: its power is unknown)
 unsafe() {
   [ -n "$1" ] || return 0
-  [ -n "$(field "$1" state)" ] || return 0
+  printf '%s' "$1" | jq -e '.energized | type == "boolean"' >/dev/null 2>&1 || return 0
   energized "$1" && return 0
-  ph=$(field "$1" phase)
-  ph=${ph:-done}
+  ph=$(printf '%s' "$1" | jq -r '.run.phase // "done"' 2>/dev/null)
   case "$ph" in done | aborted | failed | stopped) return 1 ;; *) return 0 ;; esac
 }
 
