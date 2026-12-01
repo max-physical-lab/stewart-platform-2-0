@@ -44,7 +44,7 @@ KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
 SAMPLE = 2.5e-3  # s between the live session's samples of an open response (a host slower than 400 Hz: every tick)
 DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axis", "mass", "puck", "f", "f0", "f1",
-         "T", "hold", "seed", "t0", "t1", "off", "open", "say", "cmd", "last")  # what a frame says of an event: T is a series' duration, hold a ball push's
+         "T", "seed", "t0", "t1", "off", "open", "say", "cmd", "last")  # what a frame says of an event (a ball push's hold: frame())
 
 
 class Disturber:
@@ -215,7 +215,10 @@ class Disturber:
         evs = []
         for e in list(self.events)[-KEEP:]:
             live = self.running(e) and self._acting(e)
-            evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "now": dstream.now(p, e) if live else None,
+            row = {k: e[k] for k in DRAWN if k in e}
+            if e.get("on") == "ball" and e.get("shape") == "push":  # a ball's push has no series T: its hold is its duration
+                row["hold"] = e.get("hold")
+            evs.append({**row, "live": live, "now": dstream.now(p, e) if live else None,
                         "metrics": e["response"].metrics()})
         puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and self.running(e)
                      and "puck" in e), None)

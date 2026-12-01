@@ -14,7 +14,7 @@ import { mountDock } from './guia.js';
 import { handsOn } from './gmodel.js';
 import { makePicker } from './gpick.js';
 import { makePins } from './pins.js';
-import { mark } from './model.js';
+import { resultLine } from './model.js';
 
 const PAUSED = 'Resume to disturb';
 
@@ -89,9 +89,8 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
       const done = (d?.events ?? []).filter((e) => e.metrics?.done).pop(); // the newest load that has its response
       if (done && done.id !== shownDone) { // the release's result, from the host: ✓ duration · peak · settled
         shownDone = done.id;
-        const m = done.metrics, secs = done.T ?? done.hold; // a series' duration, else a ball push's hold
-        hud.result(`${mark(m)} ${secs != null ? `${secs.toFixed(1)} s` : done.label} · peak ${m.peakMm?.toFixed(2) ?? '–'} mm · ${m.settle != null ? `settled ${m.settle.toFixed(1)} s` : 'not settled'}`,
-          m.survived === false ? 'bad' : 'ok');
+        const { text, tone } = resultLine(done);
+        hud.result(text, tone);
       }
     },
     sample(f) {

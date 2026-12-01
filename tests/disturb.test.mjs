@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { arrowLength, command, mark, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
+import { arrowLength, command, mark, resultLine, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
 
 // the host's limits (host/kinds.py LIMITS: per shape, then target) and its mass top (MASS_MAX)
 const LIMITS = { tap: { force: 20, torque: 2, base: 2 }, push: { force: 300, torque: 30, base: 50 } };
@@ -53,4 +53,14 @@ test('the verdict says what the host measured', () => {
   const unk = { ...m, survived: null, inSpace: null, fault: null, ball: 'none' }; // the space check never answered
   assert.equal(mark(unk), '?');
   assert.ok(verdict(unk).includes('space unknown'));
+});
+
+test('the result line: a series reads its T, a ball push its hold, a ball tap its label', () => {
+  const m = { done: true, survived: true, peakMm: 1.234, settle: 0.5 };
+  const push = resultLine({ shape: 'push', on: 'ball', T: null, hold: 1.5, label: 'Hand push', metrics: m });
+  assert.deepEqual(push, { text: '✓ 1.5 s · peak 1.23 mm · settled 0.5 s', tone: 'ok' });
+  const tap = resultLine({ shape: 'tap', on: 'ball', T: null, label: 'Hammer tap', metrics: { ...m, survived: false, settle: null } });
+  assert.deepEqual(tap, { text: '✗ Hammer tap · peak 1.23 mm · not settled', tone: 'bad' });
+  const series = resultLine({ shape: 'push', on: 'force', T: 2.2, hold: 1.5, label: 'Hand push', metrics: m });
+  assert.equal(series.text, '✓ 2.2 s · peak 1.23 mm · settled 0.5 s');
 });

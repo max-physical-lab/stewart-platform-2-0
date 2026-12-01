@@ -51,3 +51,12 @@ export function verdict(m) {
 }
 
 export const mark = (m) => (!m?.done ? '…' : m.survived === null ? '?' : m.survived ? '✓' : '✗');
+
+// the result line of a load's response (host/disturb.py frame): mark · duration · peak · settle. The duration is a
+// series' T, or a ball push's hold (the only load whose frame carries hold; a ball's T is None).
+export function resultLine(done) {
+  const m = done.metrics;
+  const secs = done.T ?? (done.on === 'ball' && done.shape === 'push' ? done.hold : null);
+  const text = `${mark(m)} ${secs != null ? `${secs.toFixed(1)} s` : done.label} · peak ${m.peakMm?.toFixed(2) ?? '–'} mm · ${m.settle != null ? `settled ${m.settle.toFixed(1)} s` : 'not settled'}`;
+  return { text, tone: m.survived === false ? 'bad' : 'ok' };
+}

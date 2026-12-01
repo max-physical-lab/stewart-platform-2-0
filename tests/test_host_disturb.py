@@ -11,6 +11,7 @@ import pytest
 from host import profiles
 from host import disturb
 from host.kinds import KINDS
+from host.response import Response
 from tests.simworld import World
 
 DT = 1e-4
@@ -212,3 +213,33 @@ def test_the_dock_presets_and_the_shapes_that_stay_are_in_hello():
     assert dock["stays"] == ["hold", "sine", "chirp"]
     assert dock["windS"] == KINDS["wind"]["T"]
 
+
+
+def last_frame(report) -> dict:
+    assert report is not None
+    return report["disturb"]["events"][-1]
+
+
+def test_a_ball_push_holds_for_its_hold_and_has_no_series_duration():
+    """A ball's push: its hold is its duration (the frame's `hold`), T is None; a series keeps T and carries no `hold`."""
+    w = World(seed=5)
+    w.advance(0.2)
+    w.plant.place_ball(xy_mm=(0.0, 0.0))
+    w.advance(0.3)
+    assert "id" in w.disturb(target="ball", kind="force", profile="hold", size=0.02, dir=[1, 0, 0], T=1.5)
+    ev = w.wire.d.events[-1]
+    assert ev["T"] is None and ev["hold"] == 1.5
+    frame = last_frame(w.advance(0.01))
+    assert frame["hold"] == 1.5 and frame["T"] is None
+    w.undisturb()
+    assert "id" in w.disturb(kind="push", size=2.0, rise=0, hold=0.2, at=[100, 0], dir=[0, 0, -1])
+    assert w.wire.d.events[-1]["T"] == pytest.approx(0.2)
+    frame = last_frame(w.advance(0.3))
+    assert frame["T"] == pytest.approx(0.2) and "hold" not in frame
+
+
+def test_a_ball_is_kept_only_when_one_was_placed():
+    r = Response(0.0, 1.0, placed=False, settle=((0.0, 0.0), 5.0))
+    assert r.fate == "none" and r.settle_ball is None
+    r = Response(0.0, 1.0, placed=True, settle=((0.0, 0.0), 5.0))
+    assert r.fate == "kept" and r.settle_ball == ((0.0, 0.0), 5.0)
