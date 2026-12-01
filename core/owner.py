@@ -20,7 +20,7 @@ from pathlib import Path
 
 import psutil
 
-from . import paths
+from . import durable, paths
 
 START_TOLERANCE = 1.0  # s: a process's start time as psutil reports it is compared to the note's, within this
 
@@ -100,13 +100,7 @@ class Note:
             raise Owned(f"{device}: {self.describe(n)}")
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(f".{p.name}.{os.getpid()}")
-        try:
-            tmp.write_text(json.dumps(draft if draft is not None else self.draft(device, label)))
-            os.replace(tmp, p)
-        except BaseException:
-            tmp.unlink(missing_ok=True)
-            raise
+        durable.replace_file(p, json.dumps(draft if draft is not None else self.draft(device, label)).encode(), fullsync=False)  # (a liveness note: atomic through the one writer, not flushed)
 
     def release(self, token: str | None = None) -> None:
         """The note goes, if it is this process's own and, given `token`, that claim's. Another's is never removed."""

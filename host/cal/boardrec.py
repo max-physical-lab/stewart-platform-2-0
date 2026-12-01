@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from host.camera import camproxy
-from core import paths
+from core import durable, paths
 from host.cranklevel.rigengine import Engine
 from kin.crank import CrankIK
 from source import provenance
@@ -165,8 +165,10 @@ class Record:
             except OSError:
                 pass
             self.dir.mkdir(parents=True, exist_ok=True)
-            (self.dir / "link.json").write_text(json.dumps(link_doc(self.runs, {"poses": self.poses, "blocks": len(self.blocks)},
-                                                                   self.scale, self.rig_sha, self.calib_rev, "operator", self.ended), indent=1))
+            # the record's provenance (rig, calibration rev, how it ended): evidence, written whole through the one writer
+            durable.replace_file((self.dir / "link.json"), json.dumps(link_doc(self.runs, {"poses": self.poses, "blocks": len(self.blocks)},
+                                                                             self.scale, self.rig_sha, self.calib_rev, "operator", self.ended),
+                                                                     indent=1).encode())
 
 
 def board_dir_of(name: str) -> Path:

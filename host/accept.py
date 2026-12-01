@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import durable
 from kin.crank import ZERO
 
 DATA = Path(__file__).with_name("accept_motions.json")
@@ -52,7 +53,7 @@ def write_data(path: Path = DATA) -> None:
     """Rebuild the motions from the pinned sequence and baseline in the file (the pin itself is tools/accept_pin.py's)."""
     doc = load(path)
     doc["motions"] = motions(doc["sequence"]["poses"], doc["baseline"])
-    path.write_text(json.dumps(doc, indent=1) + "\n")
+    durable.replace_file(path, (json.dumps(doc, indent=1) + "\n").encode())  # the pinned sequence and baseline: the record later runs are judged by
 
 
 def load(path: Path = DATA) -> dict:
@@ -249,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     for r in rows:
         print(json.dumps(r))
     if ns.out:
-        ns.out.write_text(json.dumps(rows, indent=1) + "\n")
+        durable.replace_file(ns.out, (json.dumps(rows, indent=1) + "\n").encode())  # a hardware run's verdicts: evidence, not reproducible
     return 0 if all(r.get("verdict") == "pass" for r in rows) else 1
 
 

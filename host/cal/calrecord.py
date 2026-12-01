@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from core import paths
+from core import durable, paths
 from host.cal.bringup_steps import H5_REPEATS
 from host.cal.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
 from .calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
@@ -92,7 +92,7 @@ def _write(name: str, doc: dict) -> Path:
     d = runs_dir()
     d.mkdir(parents=True, exist_ok=True)
     p = d / name
-    p.write_text(json.dumps(doc))
+    durable.replace_file(p, json.dumps(doc).encode())  # a run the identification reads back: evidence, written whole through the one writer
     return p
 
 

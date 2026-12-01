@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import gzip
+import io
 import json
-import os
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 
+from core import durable
 from host.tapes.tape import json_safe
 
 LEGS_CHANNELS = {"tick": [
@@ -77,22 +79,21 @@ def _sent(sent) -> list[dict]:
 def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) -> Path:
     """The run as one tape (`sp2.tape/1`, gzip): the header; a tick line per tick (unrounded, NaN as null); a frame and a health event
     per camera frame and HEALTH frame; the runner's sent samples when given; the end line (`ended`, the loop over the run, the trim).
-    Written to <path>.part and renamed: an existing <path> is FileExistsError, never replaced (a recording is not overwritten)."""
+    Written through core/durable.py (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced (a recording
+    is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"{path}: a recording of that name is there")
-    part = path.with_name(path.name + ".part")
     end = {"kind": "end", "ended": ended, "trim": None if trim is None else _row(trim), "loop": loop, "ticks": len(run.tick_t),
            "frames": len(run.frame_t), "dropped": 0, "sent_samples": None if sent is None else len(sent)}  # (null: no sender was tapped)
-    try:
-        with gzip.open(part, "wt") as f:
+
+    def body(raw: BinaryIO) -> None:
+        with gzip.GzipFile(fileobj=raw, mode="wb") as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:
             f.write(json.dumps({"kind": "header", **header, "health_present": bool(run.health.present)}, allow_nan=False) + "\n")
             for i in range(len(run.tick_t)):
                 f.write(json.dumps(_tick(run, i), allow_nan=False) + "\n")
             for line in [*_frames(run), *_health(run), *_sent(sent), end]:
                 f.write(json.dumps(line, allow_nan=False) + "\n")
-        os.replace(part, path)
-    except BaseException:
-        part.unlink(missing_ok=True)
-        raise
+
+    durable.write_file(path, body)
     return path
