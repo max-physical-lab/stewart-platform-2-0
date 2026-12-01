@@ -41,7 +41,7 @@ N_BOX, SEED = 300, 0  # the load experiment's poses drawn from the recorder's bo
 
 
 def rig():
-    from host.served.realtwin import rig_of
+    from core.rig import rig_of
 
     return rig_of()
 
