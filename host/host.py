@@ -129,12 +129,17 @@ class Host(FkMixin):
         self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/level.py ramp
         self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
+        self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
 
     def use_ik(self, ik) -> None:
         """Drive the legs `ik` describes (host/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
-        runs (ValueError after its first tick: the reads, the trim and the pose it holds are the old legs'): the host's IK and FK both."""
+        runs (ValueError after its first tick: the reads, the trim and the pose it holds are the old legs'): the host's IK and FK both.
+        A backlash (kin/lash.py LashIK) is not driven through the IK: its offset at the setpoint is part of the trim's target, so it
+        moves at the trim's ramp, within the trim's share of the acceleration cap (`_retrim`)."""
         if self.enc is not None:
             raise ValueError("use_ik: the host has ticked (its reads and pose are the old legs'): set the legs before the machine runs")
+        self.lash = ik if hasattr(ik, "offset") else None
+        ik = getattr(ik, "geo", ik)
         self.ik, self.center = ik, ik.center
         self.q = ik.solve(ZERO, np.zeros(ik.n))
         self._solved, self._near, self._fk = None, None, ZERO.copy()
@@ -212,16 +217,17 @@ class Host(FkMixin):
         return self.q
 
     def _retrim(self, t: float) -> None:
-        """The trim toward the calibrated zero error `cal` (None: none) while the mode allows a change (`may_trim()`, default yes):
+        """The trim toward its target (`_trim_target`: the calibrated zero error, the backlash at the setpoint) while the mode allows a
+        change (`may_trim()`, default yes):
         host/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
         dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
         self._trim_t = t
-        if self.trim is None and self.cal is None:
+        want = self._trim_target()
+        if self.trim is None and want is None:
             self._trim_v = None
             return
         may = getattr(self.mode, "may_trim", None)
         if may is None or may():
-            want = self.cal
             if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
                 self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
                 self._trim_v = None  # (2026-11-27, real machine: 2-6° in 4 s)
@@ -229,6 +235,19 @@ class Host(FkMixin):
             self.trim, self._trim_v = ramp(self.trim, want, dt, self._trim_v)
         else:
             self._trim_v = None
+
+    def _trim_target(self) -> np.ndarray | None:
+        """The trim's target: the calibrated zero error, plus the drives' backlash where it rests at the setpoint (kin/lash.py: the
+        crank past the encoder toward its load's side). A setpoint whose load cannot be told (a leg not reaching it, a singular pose)
+        keeps the backlash's last share (the trim as it is, less the zero error), not a guess."""
+        if self.lash is None:
+            return self.cal
+        cal = np.zeros(self.ik.n) if self.cal is None else np.asarray(self.cal, float)
+        try:
+            off = self.lash.offset(self.setpoint, self.ik.reach(self.setpoint)[0])
+        except ValueError:
+            off = (np.zeros(self.ik.n) if self.trim is None else self.trim - cal)
+        return cal + off
 
     def frame(self, f) -> None:
         """A camera frame reached the host (plant/sensor.py Frame); an external camera's view (`external`) goes to the mode's `ext`, if it takes them."""

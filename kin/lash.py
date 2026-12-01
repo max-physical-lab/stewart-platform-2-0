@@ -11,8 +11,12 @@ balance a unit force down at the plate's center (one 6×6 solve), a crank's torq
 The tanh: a side's change is a ramp, not a step (a step of beta in one tick is an acceleration the guard stops: host/safety/accel.py);
 the controlled scan along a load's reversal (geom-1201d, legs 3-5) had each change within |load| < ~5 (leg 3's not repeatable inside).
 
-LashIK wraps the legs' CrankIK (kin/mech.py ik_of: zeros and geometry) so that every reader of encoder angles sees the backlash:
-reach/solve give the encoders' angles for a pose, forward the pose for the encoders' (the host, the judge, the identification)."""
+LashIK wraps the legs' CrankIK (kin/mech.py ik_of: zeros and geometry) so that a reader of a still's encoder angles sees the backlash:
+reach/solve give the encoders' angles for a pose, forward the pose for the encoders' (the judge, the identification, the recorder). The
+host does not drive through it: it takes the backlash as part of its trim's target (host/host.py use_ik, _retrim), ramped within the
+trim's share of the acceleration cap (host/level.py; at speed a static load is not the drive's, and a ramp crossing the band at a fast
+move's pace would ask ~2500 deg/s² of the cap's 5000). Statics needs every rod: a pose where a leg does not reach, or a singular one, is
+unreachable for every leg here (no load to say where a backlash rests)."""
 
 from __future__ import annotations
 
@@ -23,6 +27,7 @@ from .crank import pose_rotation
 BAND = 2.0  # load units: a side's change spread over about ±2·BAND (the scan's ±4)
 SD = float(np.radians(3.0))  # the identification's prior on a leg's beta (rad): about its measured 0.7-2.3 deg
 DOWN = np.array([0.0, 0.0, -1.0, 0.0, 0.0, 0.0])
+GEOMETRY = ("center", "n", "pivot", "c", "e1", "e2", "w", "rod", "upper", "branch")  # what LashIK reads through to its legs
 
 
 def load(ik, pose, q=None) -> np.ndarray:
@@ -48,20 +53,29 @@ class LashIK:
     def __init__(self, ik, beta):
         self.geo, self.beta = ik, np.asarray(beta, float)
 
-    def __getattr__(self, name):  # (center, n, pivot, c, e1, e2, upper, w, branch: the legs' geometry)
-        return getattr(self.geo, name)
+    def __getattr__(self, name):  # the legs' geometry only: an IK method not here would read encoder angles as the legs' own
+        if name in GEOMETRY:
+            return getattr(self.geo, name)
+        raise AttributeError(f"LashIK has no {name!r} (the legs' CrankIK: .geo)")
 
     def offset(self, pose, q=None) -> np.ndarray:
-        """(6,) crank − encoder (rad) at `pose` (q: the legs' crank angles there, if known): zero where a leg does not reach or the pose
-        is singular (no load there to rest on)."""
+        """(6,) crank − encoder (rad) at `pose` (q: the legs' crank angles there, if known). ValueError where a leg does not reach or
+        the pose is singular (no load there to rest on)."""
         try:
             return self.beta / 2 * np.tanh(load(self.geo, pose, q) / BAND)
-        except (ValueError, np.linalg.LinAlgError):
-            return np.zeros_like(self.beta)
+        except np.linalg.LinAlgError as e:
+            raise ValueError(f"backlash: a singular pose {np.round(np.asarray(pose, float), 2).tolist()} (no load to rest on)") from e
 
     def reach(self, pose, prev=None, branch=None) -> tuple[np.ndarray, np.ndarray]:
+        """(encoder angles, ok per leg); ok False for every leg where any one does not reach or the pose is singular (the backlash's side
+        needs every rod's force), the angles then the legs' own (prev's fallback where one does not close)."""
         q, ok = self.geo.reach(pose, prev, branch)
-        return (q - self.offset(pose, q), ok) if ok.all() else (q, ok)
+        if not ok.all():
+            return q, np.zeros_like(ok)
+        try:
+            return q - self.offset(pose, q), ok
+        except ValueError:
+            return q, np.zeros_like(ok)
 
     def solve(self, pose, prev=None, branch=None) -> np.ndarray:
         q = self.geo.solve(pose, prev, branch)
@@ -79,5 +93,4 @@ class LashIK:
             x = self.geo.forward(q + self.offset(x), x, tol, iters, chord)
         return x
 
-    def folded(self, q, guesses, tol: float = 1e-10, steps: int = 40):
-        return self.geo.folded(np.asarray(q, float) + self.offset(guesses[0]), guesses, tol, steps)
+    # (no `folded`: legs past their toggle are off the branch the statics is on)

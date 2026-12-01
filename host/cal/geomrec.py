@@ -52,7 +52,10 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     from kin.lash import load
 
     geo = getattr(ik, "geo", ik)
-    side0 = np.sign(load(geo, home_pose()))
+    L0 = load(geo, home_pose())
+    if np.abs(L0).min() < CLEAR_LOAD:
+        raise ValueError(f"design: a leg's load at home {np.round(L0, 1).tolist()} is within {CLEAR_LOAD} of its side's change")
+    side0 = np.sign(L0)
     rng, ids = np.random.default_rng(seed), np.arange(vb.n)
     w, h = vb.cam0.w, vb.cam0.h
     out: list[np.ndarray] = []
@@ -214,12 +217,9 @@ def main() -> None:
     from host.client.api import Client
     from host.client.cli import hub_url
     from host.served.realtwin import rig_of
-    from kin import mech as MK
-    from kin.crank import CrankIK
-
     doc, rig = store().read(), rig_of()
     vb, values = GS.board(doc, rig)
-    ik = MK.ik_of(CrankIK(rig), GS.legs(doc))
+    ik = GS.ik(doc, rig)  # (the legs as the store has them, backlash included: the frame the encoders read)
     rows = plan(vb, values, ik, a.train, a.test, a.seed)
     if a.plan:
         json.dump(rows, sys.stdout, indent=1)

@@ -45,3 +45,28 @@ def test_the_sides_change_is_a_ramp(rig_json):
     assert flips, "the line reverses no leg's load: pick another"
     d = np.abs(np.diff([ik.reach(p)[0] - ik0.reach(p)[0] for p in P], axis=0))
     assert d.max() < 0.05 * beta[0], np.degrees(d.max())
+
+
+def test_the_host_takes_the_backlash_into_its_trim_at_its_ramp(rig_json):
+    """host/host.py: a LashIK given (use_ik) drives the legs' own IK; the backlash at the setpoint is the trim's target, ramped at
+    host/level.py's rate (a step in it would be the acceleration a ramp exists to avoid), so the angles sent at rest are the encoders'
+    the LashIK gives for the pose."""
+    from host.host import Hold, Host
+    from host.machine import Status
+
+    ik0 = CrankIK(rig_json)
+    beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
+    lik = MK.identified(ik0, {"legs": np.zeros(66), "lash": beta})
+    h = Host(rig_json)
+    h.use_ik(lik)
+    assert type(h.ik) is CrankIK and h.lash is lik
+    pose = np.array([36.9, 18.0, 43.3, -6.7, -10.2, 28.2])
+    h.mode = Hold(pose)
+    sent, steps = [], []
+    for _ in range(3000):
+        q = h.q if not sent else sent[-1]
+        sent.append(h.tick(h.t + 1 / h.rate, Status(np.full(6, h.t), np.array(q))).copy())
+        if len(sent) > 1:
+            steps.append(np.abs(sent[-1] - sent[-2]).max())
+    assert np.allclose(sent[-1], lik.reach(pose)[0], atol=1e-9)
+    assert max(steps[5:]) < 0.05 * float(np.radians(2.2))  # (after the move's own first ticks: a ramp, not a step of beta/2)

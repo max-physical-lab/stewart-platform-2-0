@@ -59,11 +59,6 @@ def still(r: dict, sd_px: float = SD_PX):
     return ID.Still({"board": BoardObs(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2), sd_px)}, np.asarray(r["q"], float))
 
 
-def crank_errors(prob: ID.Problem, values: dict, stills: list) -> np.ndarray:
-    """(n, 6) deg: the camera-implied crank angle less the encoders' (host/cal/geomsolve.py camera_cranks)."""
-    return np.array([np.degrees(ID.camera_cranks(prob, values, "board", s.obs["board"]) - s.q) for s in stills]).reshape(-1, 6)
-
-
 def budget(prob: ID.Problem, values: dict, stills: list) -> dict:
     """The scorecard of `stills` (the held-out ones): the crank error (deg), the crank tip's displacement it is (mm: the error ball's
     quantity, space/error.py), and the plate pose error it makes (the encoders' pose less the camera's: J^-1 e, mm and deg), each as
@@ -87,15 +82,6 @@ def budget(prob: ID.Problem, values: dict, stills: list) -> dict:
         return [round(float(np.median(a)), 4), round(float(np.percentile(a, 95)), 4), round(float(a.max()), 4)]
     return {"n": len(stills), "crank_deg": pct(E), "tip_mm": pct(tip), "plate_mm": pct(tr), "plate_deg": pct(rot),
             "leg_rms_deg": np.sqrt(np.mean(E ** 2, 0)).round(4).tolist()}
-
-
-def stats(e: np.ndarray) -> dict:
-    if not e.size:
-        return {"n": 0}
-    a = np.abs(e)
-    return {"n": int(len(e)), "median_deg": round(float(np.median(a)), 4), "p95_deg": round(float(np.percentile(a, 95)), 4),
-            "max_deg": round(float(a.max()), 4), "rms_deg": round(float(np.sqrt(np.mean(e ** 2))), 4),
-            "leg_rms_deg": np.sqrt(np.mean(e ** 2, 0)).round(4).tolist()}
 
 
 def deviations(d) -> dict:
@@ -145,7 +131,7 @@ def lash_seen(ik0, poses) -> list[int]:
 
 def verdict(card: dict, lash_deg) -> tuple[bool, list[str]]:
     """(accepted, why not): the held-out crank tip's p95 within the error ball (space/error.py ERR e), each backlash within LASH_MAX
-    and seen from both sides (card lash_seen, LASH_SEEN_MIN; absent: not judged). A bound holds only for a finite value at or under it
+    and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under it
     (NaN: a leg that does not reach, is not accepted)."""
     from space.error import ERR
 
@@ -156,7 +142,7 @@ def verdict(card: dict, lash_deg) -> tuple[bool, list[str]]:
         [] if within(card["tip_mm"][1], ERR["e"]) else [f"held-out crank tip p95 {card['tip_mm'][1]} mm > {ERR['e']} mm (space/error.py ERR e)"])
     why += [f"leg {i} backlash {b:.2f} deg > {LASH_MAX}" for i, b in enumerate(np.abs(lash_deg)) if not within(b, LASH_MAX)]
     why += [f"leg {i} backlash seen in {n} train stills with its load reversed (< {LASH_SEEN_MIN}): not measured"
-            for i, n in enumerate(card.get("lash_seen", [LASH_SEEN_MIN] * 6)) if n < LASH_SEEN_MIN]
+            for i, n in enumerate(card["lash_seen"]) if n < LASH_SEEN_MIN]
     return not why, why
 
 

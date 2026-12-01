@@ -108,7 +108,7 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
     truth["legs"][5::MK.NL] = np.radians(rng.uniform(-3, 3, 6))
     doc = {"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}  # the store's start: CAD, the nominal camera and lens
     doc = json.loads(json.dumps(doc))
-    rows = _record(vb, ik0, truth, 24, 8, seed=7, reversed_min=6)
+    rows = _record(vb, ik0, truth, 24, 8, seed=7, reversed_min=4)
     res = GF.fit(doc, rig_json, rows, max_nfev=40, log=lambda s: None)
     assert res["before"]["crank_deg"][2] > 1.0, res["before"]  # the hidden rig is far from CAD
     assert min(res["held"]["lash_seen"]) >= GF.LASH_SEEN_MIN, res["held"]  # (the record saw every backlash from both sides)
@@ -145,12 +145,12 @@ def test_a_line_being_written_is_not_read(tmp_path):
 def test_verdict_is_the_error_ball_on_the_crank_tip_and_takes_no_nan():
     from space.error import ERR
 
-    good, lash = {"n": 5, "tip_mm": [0.3, ERR["e"], 2.0]}, np.ones(6)
+    good, lash = {"n": 5, "tip_mm": [0.3, ERR["e"], 2.0], "lash_seen": [5] * 6}, np.ones(6)
     assert GF.verdict(good, lash) == (True, [])  # p95 at the ball: in (the max past it is not the bound)
     assert not GF.verdict({**good, "tip_mm": [0.3, ERR["e"] + 0.01, 2.0]}, lash)[0]
     assert not GF.verdict({**good, "tip_mm": [0.3, float("nan"), 2.0]}, lash)[0]
     assert not GF.verdict(good, np.r_[1, 1, GF.LASH_MAX + 0.1, 1, 1, 1])[0]
-    assert GF.verdict({"n": 0}, lash) == (False, ["no held-out stills"])
+    assert GF.verdict({"n": 0, "lash_seen": [5] * 6}, lash) == (False, ["no held-out stills"])
     assert not GF.verdict({**good, "lash_seen": [5, 5, 1, 5, 5, 5]}, lash)[0]  # leg 2's backlash never seen from its other side
 
 
@@ -225,7 +225,8 @@ def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_fro
     host = Host(rig_json)
     host.use_ik(ap.legs_ik(rig_json))
     pose = np.array([5.0, -8.0, 50.0, 3.0, -2.0, 6.0])
-    assert np.allclose(host.ik.reach(pose)[0], MK.identified(ik0, {"legs": d, "lash": beta}).reach(pose)[0], atol=1e-12)
+    assert np.allclose(host.ik.reach(pose)[0], MK.ik_of(ik0, d).reach(pose)[0], atol=1e-12)  # (the backlash: the trim's, test_lash.py)
+    assert host.lash is not None and np.allclose(host.lash.beta, beta)
     assert "identified" in ap.describe()
     poses = [pose, np.array([0.0, 0, 40, 0, 0, 0])]
     assert cad_dev(ik0, ik0, poses)["max_mm"] == 0.0
