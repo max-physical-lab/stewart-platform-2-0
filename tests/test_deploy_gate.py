@@ -1,10 +1,17 @@
 """host/deploygate.py: may a service be (re)started now? Real only with its drives off; an owner that holds the label but does not
 answer is refused; a person overrides only with a reason."""
 
+import json
+import subprocess
+from pathlib import Path
+
 import pytest
 
+from core import paths
 from host import deploygate
 from host.deploygate import verdict
+
+DEPLOY = Path(__file__).resolve().parent.parent / "deploy"
 
 OFF6, ON6 = ["off"] * 6, ["on"] * 6
 
@@ -61,3 +68,40 @@ def test_label_pid_parses_launchctl(monkeypatch):
     assert deploygate.label_pid("com.stewart2.real") == 5150
     R.stdout = "com.stewart2.real = {\n\tstate = not running\n}"
     assert deploygate.label_pid("com.stewart2.real") is None
+
+
+def test_the_gate_names_are_the_names_endpoints_sh_accepts():
+    """One table, two readers: the shell's sp2_services (deploy-felix.sh, sp2-host.sh, install.sh) and the gate's argparse choices."""
+    sh = subprocess.run(["sh", "-c", f'. "{DEPLOY}/endpoints.sh"; sp2_services "{DEPLOY}/endpoints.json"'],
+                        capture_output=True, text=True, check=True).stdout.strip().split("|")
+    choices = next(a.choices for a in deploygate.parser()._actions if a.dest == "svc")
+    assert tuple(sh) == tuple(choices or ()) == paths.deployable() == ("sim", "real", "camd")
+
+
+def test_every_gated_name_has_a_rule():
+    for svc in paths.deployable():
+        assert verdict(None, svc, None, None)[1] != "no_rule", svc
+
+
+def test_a_name_outside_the_table_is_refused_by_argparse():
+    with pytest.raises(SystemExit) as e:
+        deploygate.main(["bogus"])
+    assert e.value.code == deploygate.REFUSED
+    assert verdict(None, "bogus", None, None)[:2] == (False, "unknown_service")
+
+
+def test_a_labelled_service_without_a_rule_is_refused_not_a_keyerror(monkeypatch, tmp_path, capsys):
+    table = json.loads((DEPLOY / "endpoints.json").read_text())
+    table["services"]["spare"] = {"host": "felix", "port": 8752, "bind": "loopback", "label": "com.stewart2.spare"}
+    path = tmp_path / "endpoints.json"
+    path.write_text(json.dumps(table))
+    monkeypatch.setenv("SP2_ENDPOINTS", str(path))
+    paths.endpoints.cache_clear()
+    try:
+        monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
+        monkeypatch.setattr(deploygate, "label_pid", lambda label: None)
+        assert "spare" in paths.deployable()
+        assert deploygate.main(["spare"]) == deploygate.REFUSED
+        assert '"no_rule"' in capsys.readouterr().out
+    finally:
+        paths.endpoints.cache_clear()

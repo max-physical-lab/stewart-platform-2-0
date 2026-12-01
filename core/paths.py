@@ -76,6 +76,14 @@ def _service(name: str) -> dict:
         raise KeyError(f"no service {name!r} in the endpoint table (have: {', '.join(endpoints()['services'])})") from None
 
 
+def deployable() -> tuple[str, ...]:
+    """The names deploy/endpoints.sh accepts (sp2_services): the services with a launchd label, in table order. Its jq test is
+    truthiness, where only null and false are false: the same test here."""
+    def has_label(s: dict) -> bool:
+        return s.get("label") is not None and s.get("label") is not False
+    return tuple(n for n, s in endpoints()["services"].items() if has_label(s))
+
+
 def port(service: str) -> int:
     return int(_service(service)["port"])
 

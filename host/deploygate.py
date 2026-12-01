@@ -37,14 +37,27 @@ def verdict(info: dict | None, svc: str, force_human: str | None, label_pid: int
 
 
 def _rule(info: dict | None, svc: str, label_pid: int | None) -> tuple[bool, str, str]:
-    if svc == "sim":
-        return True, "ok", "the simulated machine: nothing physical to stop"
-    if svc == "camd":
-        if info is not None and info.get("camera_in_use"):
-            return False, "camera_in_use", "the real machine is running a mode that watches the ball: stop it first"
-        return True, "ok", "the camera is not in use by the real machine"
-    if svc != "real":
-        return False, "unknown_service", f"no gate for service {svc!r} (sim, real, camd)"
+    """The names come from the table (paths.deployable); the policy per name is _RULES. A name the table has but no rule
+    covers is refused (no_rule), never a KeyError: a new labelled service is refused until its policy is written."""
+    if svc not in paths.deployable():
+        return False, "unknown_service", f"no service {svc!r} with a launchd label in deploy/endpoints.json (have: {', '.join(paths.deployable())})"
+    rule = _RULES.get(svc)
+    if rule is None:
+        return False, "no_rule", f"{svc!r} has a launchd label in deploy/endpoints.json but no gate rule in host/deploygate.py: refused"
+    return rule(info, svc, label_pid)
+
+
+def _sim(info: dict | None, svc: str, label_pid: int | None) -> tuple[bool, str, str]:
+    return True, "ok", "the simulated machine: nothing physical to stop"
+
+
+def _camd(info: dict | None, svc: str, label_pid: int | None) -> tuple[bool, str, str]:
+    if info is not None and info.get("camera_in_use"):
+        return False, "camera_in_use", "the real machine is running a mode that watches the ball: stop it first"
+    return True, "ok", "the camera is not in use by the real machine"
+
+
+def _real(info: dict | None, svc: str, label_pid: int | None) -> tuple[bool, str, str]:
     if info is None:
         if label_pid is not None:
             return False, "owner_unreachable", (f"com.stewart2.real runs (pid {label_pid}) but does not answer: a person must check at the "
@@ -56,6 +69,9 @@ def _rule(info: dict | None, svc: str, label_pid: int | None) -> tuple[bool, str
     if state == "off" or (state == "fault" and all_off):
         return True, "ok", f"the drives are off (state {state})"
     return False, "drives_on", f"the real machine is {state or 'unknown'} (drives {drives or '?'}): release it first"
+
+
+_RULES = {"sim": _sim, "real": _real, "camd": _camd}  # the policy per name; the names themselves are the table's
 
 
 def fetch(url: str, timeout: float = 3.0) -> dict | None:
@@ -77,12 +93,16 @@ def label_pid(label: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def main(argv: list[str]) -> int:
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m host.deploygate", description="May this service be (re)started now?")
-    ap.add_argument("svc", choices=("sim", "real", "camd"))
+    ap.add_argument("svc", choices=paths.deployable(), help="a service with a launchd label in deploy/endpoints.json")
     ap.add_argument("--url", default=None, help="the real owner's address (default: deploy/endpoints.json `real`)")
     ap.add_argument("--force-human", default=None, metavar="REASON", help="a person at the machine overrides a refusal (logged)")
-    a = ap.parse_args(argv)
+    return ap
+
+
+def main(argv: list[str]) -> int:
+    a = parser().parse_args(argv)
     info = pid = None
     if a.svc != "sim":
         info = fetch(a.url or paths.url("real"))

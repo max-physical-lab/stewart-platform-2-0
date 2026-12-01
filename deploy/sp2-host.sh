@@ -19,6 +19,7 @@ set -u
 svc=${1:-}
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/endpoints.sh"
+# jq is required here (first use: sp2_services reads the table through it); launchd's PATH (deploy/launchd/*.plist.in) includes /opt/homebrew/bin, where Homebrew's jq is.
 services=$(sp2_services "$here/endpoints.json") || { echo "sp2-host: needs jq and $here/endpoints.json" >&2; exit 78; }
 sp2_has "$services" "$svc" || { echo "usage: sh deploy/sp2-host.sh $services" >&2; exit 64; }
 root=$(dirname "$here")
