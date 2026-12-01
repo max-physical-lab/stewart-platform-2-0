@@ -166,3 +166,17 @@ test('a double-click on the time scale resets the slider to 1× (range value 0) 
   assert.equal(range.value, '0', 'the slider is at 1×');
   assert.equal(asked.at(-1), 1, 'and 1× is what the host is asked for');
 });
+
+// a machine that cannot run 1× (kMax < 1: logMax < 0): the double-click asks for its fastest, 2^logMax, not 1×
+test('a double-click on the time scale on a machine that cannot run 1× asks for its fastest (2^logMax), not 1×', () => {
+  const asked = [];
+  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
+  b.configure({ kMax: 0.5, disturb: false }, 'sim');
+  const every2 = [b.root, ...b.root.all()];
+  const range = every2.find((n) => n.id === 'rate');
+  const out = every2.find((n) => n.id === 'rate-out');
+  range.dispatch('dblclick');
+  assert.deepEqual(asked, [0.5], 'asks for kMax (2^-1), the fastest this machine runs');
+  assert.equal(out.textContent, '0.50×', 'the readout shows the fastest');
+  assert.notEqual(asked.at(-1), 1, 'not 1×');
+});

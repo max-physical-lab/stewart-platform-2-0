@@ -77,8 +77,8 @@ export const ALLOW = {
       why: "pointer drag moves the window and Shift snaps it while dragging; no keyboard alternative: moving a window is a desktop pointer feature (resizing too), and the kit has no drag handle" },
   ],
   "web/control/win/phone.js": [
-    { kind: "clickable", text: "bar.addEventListener('click', (e) => {\n    const tool = /** @type {Element} */ (e.target).closest?.('.tools button');\n    if (tool && tool.getAttribute('aria-disabled') !== 'true') open(false);\n  })",
-      why: "a delegated dismiss: a click on an enabled button of the console's tools row (a locked tool, aria-disabled, is refused and keeps the menu open with its reason) (.tools: the Move | Hand seg, a kit seg whose options are buttons) shuts the ⋯ menu; the kit seg takes the press and the bar hears it, and Escape (onEscape above) closes the menu by key; not a kit control's own handler" },
+    { kind: "clickable", text: "bar.addEventListener('click', (e) => {\n    if (/** @type {Element} */ (e.target).closest?.('.tools button')) open(false);\n  })",
+      why: "a delegated dismiss: a click on a button of the console's tools row (.tools: the Move | Hand seg, a kit seg whose options are buttons) shuts the ⋯ menu; the kit seg takes the press and the bar hears it, and Escape (onEscape above) closes the menu by key; not a kit control's own handler" },
     { kind: "attr key", text: "title: 'drag, or tap to step its height'",
       why: "pointer-only: a drag or a tap on the grabber steps the sheet between its detents; no keyboard path to the height (the segbar above picks the half, not the height), so the sheet's height has no key" },
   ],
@@ -87,8 +87,8 @@ export const ALLOW = {
       why: "the ⌘K / Ctrl-K shortcut to the command palette: a keyboard alias of the palette's own kit button, a document key listener, not a clickable node" },
   ],
   "web/control/palette.js": [
-    { kind: "clickable", text: "input.addEventListener('keydown', (e) => {\n    const hits = shown();\n    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }\n    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }\n    else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);\n    else if (e.key === 'Tab') e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)\n  })",
-      why: "the palette's keyboard path: the input (a kit text field) takes ↑/↓ to move the highlight and Enter to pick it; Tab is held in the input (a modal, focus does not leave for the page behind); Escape closes it (onEscape). The rows are kit buttons; no combobox pattern is claimed" },
+    { kind: "clickable", text: "input.addEventListener('keydown', (e) => {\n    if (e.isComposing) return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's\n    const hits = shown();\n    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }\n    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }\n    else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);\n    else if (e.key === 'Tab') e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)\n  })",
+      why: "the palette's keyboard path: the input (a kit text field) takes ↑/↓ to move the highlight and Enter to pick it; Tab is held in the input (a modal, focus does not leave for the page behind); an IME composition (isComposing) is left to the IME; Escape closes it (onEscape). The rows are kit buttons; no combobox pattern is claimed" },
     { kind: "clickable", text: "root.addEventListener('click', (e) => { if (e.target === root) close(); })",
       why: "the palette's backdrop: a click on the dim area outside the box closes it (a pointer dismiss); Escape closes it too, the keyboard path; no kit element is an overlay" },
   ],

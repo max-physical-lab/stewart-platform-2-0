@@ -19,7 +19,7 @@ export function palette({ verbs }) {
   const info = el('p', { class: 'pal-info' }, '');
   const box = el('div', { class: 'pal-box', role: 'dialog', 'aria-label': 'commands' }, input, list, info);
   const root = el('div', { class: 'pal', hidden: '' }, box);
-  let rows = [], sel = 0;
+  let rows = [], sel = 0, back = null; // back: the element that had the focus when the palette opened
   const shown = () => rows.filter((v) => `${verbKey(v)} ${v.summary ?? ''}`.toLowerCase().includes(input.value.trim().toLowerCase()));
   function render() {
     const hits = shown();
@@ -39,12 +39,18 @@ export function palette({ verbs }) {
     if (c) { close(); c.scrollIntoView({ block: 'center' }); c.focus(); c.classList.add('flash'); return; }
     info.textContent = `${verbKey(v)}: no control on this page · CLI: ${v.cli ?? '–'}`;
   }
+  // opening remembers the focus (the ⌘K button, or the body); closing gives it back when that node is still on the page
   function open(on) {
+    if (on && root.hidden) back = document.activeElement;
     root.hidden = !on;
-    if (on) { rows = verbs() ?? []; field.set(''); sel = 0; render(); input.focus?.(); }
+    if (on) { rows = verbs() ?? []; field.set(''); sel = 0; render(); input.focus?.(); return; }
+    const was = back;
+    back = null;
+    if (was?.isConnected) was.focus?.();
   }
   const close = () => open(false);
   input.addEventListener('keydown', (e) => {
+    if (e.isComposing) return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's
     const hits = shown();
     if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }
     else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }

@@ -39,11 +39,9 @@ export function phoneShell({ desk, bar, onCover }) {
   const open = (on) => { bar.classList.toggle('open', on); more.set(on); };
   document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
   onEscape(() => { open(false); return false; }, ESC.dismiss);
-  // a tool picked (the console's Move | Hand seg in .tools): the menu shuts; a locked tool is refused (aria-disabled, the click guard), so the menu stays
-  // open and shows the reason. Any other press in the bar (a button of the menu, a range) leaves the menu as it is
+  // a tool picked (the console's Move | Hand seg in .tools) shuts the menu. Any other press in the bar (a button of the menu, a range) leaves it as it is
   bar.addEventListener('click', (e) => {
-    const tool = /** @type {Element} */ (e.target).closest?.('.tools button');
-    if (tool && tool.getAttribute('aria-disabled') !== 'true') open(false);
+    if (/** @type {Element} */ (e.target).closest?.('.tools button')) open(false);
   });
 
   // ---- Control | Monitor: which windows the sheet holds ----

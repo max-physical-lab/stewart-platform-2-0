@@ -75,3 +75,53 @@ test('Tab and Shift+Tab in the input are prevented: the palette stays open and t
     assert.equal(globalThis.document.activeElement, input, 'the focus stays on the input');
   }
 });
+
+// an IME's composition is the IME's: while isComposing, Enter, the arrows and Tab neither move the selection, pick a verb, nor
+// are default-prevented
+test('while an IME composes (isComposing), the input keys are not the palette\'s: no preventDefault, no move, no pick', () => {
+  globalThis.document.querySelector ??= () => null; // the pick looks for the page's control; none here, so it says so in the info line
+  const p = palette({ verbs: () => ROWS });
+  p.open(true);
+  const input = [...p.root.all()].find((n) => n.tagName === 'INPUT');
+  const info = [...p.root.all()].find((n) => n.className === 'pal-info');
+  const composing = (k) => {
+    let prevented = 0;
+    for (const fn of input.listeners.keydown) fn({ type: 'keydown', key: k, isComposing: true, target: input, preventDefault: () => { prevented++; } });
+    return prevented;
+  };
+  for (const k of ['Enter', 'ArrowDown', 'Tab']) assert.equal(composing(k), 0, `${k} is not default-prevented while composing`);
+  assert.equal(items(p).findIndex((li) => li.className === 'sel'), 0, 'the selection did not move');
+  assert.equal(info.textContent, '', 'Enter did not pick the first verb');
+  assert.equal(p.isOpen(), true);
+});
+
+// the focus: opening remembers the element that had it (the ⌘K button, or the body); closing gives it back while that node is on the page
+test('closing the palette gives the focus back to the element that had it when it opened', () => {
+  const p = palette({ verbs: () => ROWS });
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  opener.focus();
+  p.open(true);
+  assert.notEqual(document.activeElement, opener, 'the input has the focus while open');
+  p.close();
+  assert.equal(document.activeElement, opener, 'the opener has the focus again');
+});
+
+test('with no element of its own (the body had the focus), closing puts the focus back on the body', () => {
+  const p = palette({ verbs: () => ROWS });
+  document.activeElement = document.body;
+  p.open(true);
+  p.close();
+  assert.equal(document.activeElement, document.body);
+});
+
+test('an opener that has left the page is not focused on close', () => {
+  const p = palette({ verbs: () => ROWS });
+  const gone = document.createElement('button');
+  document.body.append(gone);
+  gone.focus();
+  p.open(true);
+  gone.remove();
+  p.close();
+  assert.notEqual(document.activeElement, gone, 'a node no longer on the page is not focused');
+});
