@@ -38,8 +38,10 @@ def errors(definition: str, doc) -> list[str]:
 
 @pytest.fixture(scope="module")
 def session():
+    """(hello, a frame with the simulated world, the live session, its frames' list, its lease)."""
     out: list = []
-    live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu"), out.append, Lease(REAL_POLICY))
+    lease = Lease(REAL_POLICY)
+    live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu"), out.append, lease)
     live.start()
     live.gate.watch(True)
     try:
@@ -48,13 +50,13 @@ def session():
             assert time.monotonic() < end, "no frame with the simulated world"
             time.sleep(0.05)
         frame = next(m for m in list(out) if m.get("type") == "frame" and "sim" in m)
-        yield json.loads(json.dumps(live.hello())), json.loads(json.dumps(frame))
+        yield json.loads(json.dumps(live.hello())), json.loads(json.dumps(frame)), live, out, lease
     finally:
         live.stop()
 
 
 def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
-    hello, frame = session
+    hello, frame = session[:2]
     robot = robotjson.robot_of(rig_json)
     assert wire.check(hello, frame, robot) == []
     assert not validate_robot(robot), "host/robotjson.py must read the rig as a valid hwc.robot/1"
@@ -64,15 +66,44 @@ def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
 
 
 def test_hello_extension_matches_the_schema(session):
-    hello, _ = session
+    hello, _ = session[:2]
     assert errors("hello_ext", hello) == []
     assert "sim" in hello, "the emulated machine's hello carries hello.sim"
 
 
 def test_frame_extension_matches_the_schema(session):
-    _, frame = session
+    _, frame = session[:2]
     assert errors("frame_ext", frame) == []
     assert frame["type"] == "frame"
+
+
+def test_a_running_script_frame_matches_the_schema(session):
+    """A script run through the emulated session (its frames say frame.host.script while it runs): every frame that comes meanwhile
+    validates, one of them with script non-null, then the run is stopped. The Go's move and the certifying keys have no run here; their
+    shapes are checked by the schema's own properties (and the static scan below)."""
+    _, _, live, out, lease = session
+    lease.take(7, {"type": "claim"})
+    since = len(out)
+    assert live.command({"type": "script", "name": "sway"}, 7) is True
+    checked, running, idx = 0, False, since
+    end = time.monotonic() + 90
+    while not running:
+        assert time.monotonic() < end, "no frame with frame.host.script"
+        msgs = list(out)
+        refused = [m for m in msgs[since:] if m.get("type") == "refused"]
+        assert not refused, refused
+        for m in msgs[idx:]:
+            if m.get("type") != "frame":
+                continue
+            doc = json.loads(json.dumps(m))
+            assert errors("frame_ext", doc) == [], doc["host"].get("script")
+            checked += 1
+            running = running or doc["host"]["script"] is not None
+        idx = len(msgs)
+        time.sleep(0.05)
+    assert checked >= 1 and running
+    assert live.command({"type": "stopScript"}, 7) is True
+    lease.leave(7)
 
 
 def test_the_pages_word_defaults_hold_no_copy_of_the_host():
@@ -88,7 +119,7 @@ def test_the_pages_word_defaults_hold_no_copy_of_the_host():
 
 def test_the_pages_enumerations_are_the_hosts(session):
     """The control page's modes are hello.modes (plan.js modeNames: no copy of them); its throw-spec keys are launch.LAUNCH_MODES."""
-    hello, _ = session
+    hello, _ = session[:2]
     js = ("Promise.all([import('./web/control/plan.js'), import('./web/control/catch/throwspec.js')])"
           ".then(([a, b]) => { const hello = JSON.parse(process.argv[1]); console.log(JSON.stringify({ modes: a.modeNames(hello), by: b.BY })); })")
     out = subprocess.run(["node", "-e", js, json.dumps({"modes": hello["modes"]})], cwd=ROOT, capture_output=True, text=True, check=True).stdout
@@ -126,9 +157,27 @@ def _exists(node: dict, parts: list[str]) -> bool:
     return True
 
 
+SUBS = ("move", "script", "est", "certifying")  # frame.host's nullable objects (page.schema.json frame_host)
+
+
+def _inner_reads(text: str) -> list[tuple[str, str]]:
+    """(sub, key) for every read of frame.host's nullable objects in one page file: `host.script.name` chains, and the names a file
+    binds to one (`const s = f.host.script;` then `s.elapsed`, read up to the end of its top-level function: a `}` at column 0).
+    A block is the frame's host object: `host`, or a name bound to it."""
+    blocks = "|".join(sorted({"host", *re.findall(r"\b(\w+)\s*=\s*(?:\w+\??\.)*host\s*[;,)]", text)}))
+    subs = "|".join(SUBS)
+    out = [(m.group(1), m.group(2)) for m in re.finditer(rf"\b(?:{blocks})\??\.({subs})\??\.([A-Za-z_]\w*)", text)]
+    for m in re.finditer(rf"\b(\w+)\s*=\s*(?:\w+\??\.)*(?:{blocks})\??\.({subs})\s*[;,)]", text):
+        end = text.find("\n}", m.end())
+        scope = text[m.end(): len(text) if end < 0 else end]
+        out += [(m.group(2), r.group(1)) for r in re.finditer(rf"\b{re.escape(m.group(1))}\??\.([A-Za-z_]\w*)", scope)]
+    return out
+
+
 def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract():
     """Every `hello.X` and `frame.host|sim` read in web/ names a key the contract has, or one of hwc/1's core keys (hwc.wire.check checks
-    those). A read the schema does not name fails here; a producer rename then shows as a red schema test, not as a blank panel."""
+    those). A read the schema does not name fails here; a producer rename then shows as a red schema test, not as a blank panel. The
+    keys inside frame.host's move, script, est and certifying are read through aliases too (`_inner_reads`)."""
     hello_core = set(schemas.load("wire")["$defs"]["hello"]["properties"])
     missing: list[str] = []
     for path in sorted((ROOT / "web").rglob("*.js")):
@@ -141,4 +190,7 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract():
         for parts in _chains(READ_FRAME, text):
             if not _exists(SCHEMA["$defs"]["frame_ext"], parts):
                 missing.append(f"{path.relative_to(ROOT)}: frame.{'.'.join(parts)}")
+        for sub, key in _inner_reads(text):
+            if not _exists(SCHEMA["$defs"]["frame_host"], [sub, key]):
+                missing.append(f"{path.relative_to(ROOT)}: frame.host.{sub}.{key}")
     assert missing == [], "\n".join(missing)

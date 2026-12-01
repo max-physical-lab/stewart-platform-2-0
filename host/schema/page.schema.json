@@ -521,6 +521,7 @@
           ]
         },
         "move": {
+          "description": "a Go's progress (host/served/realmove.py Go.state): 0..1 of its length T s.",
           "type": [
             "object",
             "null"
@@ -528,19 +529,90 @@
           "required": [
             "progress",
             "T"
-          ]
+          ],
+          "properties": {
+            "progress": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "T": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
         },
         "script": {
+          "description": "the running script (host/scriptrun.py ScriptRun.state): its name, s into it (negative: going home) and its length T s.",
           "type": [
             "object",
             "null"
-          ]
+          ],
+          "required": [
+            "name",
+            "elapsed",
+            "T"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "elapsed": {
+              "type": "number"
+            },
+            "T": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
         },
         "est": {
+          "description": "Balance's ball estimate (control/estimator.py BallKF.state): {ok: false} while there is no estimate, else the plate-frame pos and vel (mm, mm/s) and the rest. No mode sets it in a served frame today (hostframe.no_mode).",
           "type": [
             "object",
             "null"
-          ]
+          ],
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "pos": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "vel": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "bias": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "sigma": {
+              "type": "number"
+            },
+            "seen": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
         },
         "limit": {
           "type": [
@@ -552,10 +624,36 @@
           "type": "boolean"
         },
         "certifying": {
+          "description": "a move or script being certified and planned (host/safety/certify.py Watch.state): what, its mode, and its stage and percent once a walk reports them.",
           "type": [
             "object",
             "null"
-          ]
+          ],
+          "required": [
+            "move",
+            "mode"
+          ],
+          "properties": {
+            "move": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "mode": {
+              "type": "string"
+            },
+            "stage": {
+              "type": "string"
+            },
+            "percent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
         },
         "targetBy": {},
         "link": {
