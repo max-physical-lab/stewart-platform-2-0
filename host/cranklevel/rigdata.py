@@ -10,21 +10,30 @@ from here, so one definition per number. Theta is a leg's crank angle as the ben
   EASE                  s: the ramp a pause or a resume takes to reach full rate
 """
 
+# Tracking-error stops, from the rig's own runs (196 runs, all on the real port /dev/cu.usbmodem101, read from felix, 2026-11-29).
+# Held (speed < 0.5 deg/s): per-run max |e| median 0.112, p99 0.228, max 0.276 deg; MAD sigma 0.037 deg. The derived bound
+# T_hold = 2 x q99 = 0.46 deg; 4.0 is 8.7 x that, so a held leg stuck at 0.5-4 deg is not seen. 0 of 196 held runs trip 4.0.
+# Ramped (speed >= 0.5 deg/s): per-run max median 1.08, p99 2.32, max 4.73 deg (a mid-speed turn: acceleration-related model error).
+# The derived bound T_ramp = 2 x q99 = 4.6 deg; 1 of 196 ramp runs exceeds 4.0. The values stay 4.0; the derived ones are not applied.
 HOLD_ERR, RAMP_ERR = 4.0, 4.0
+# deg: the crank range a move may ask for. Open: not yet compared with the crank angles the full space reaches (-2.5..+1.5 rad, host/link/linkcore.py Q_MAX).
 TH_MIN, TH_MAX = 0.0, 95.0
-MOVE_PEAK_MAX = 15.0
+MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 # A `move`'s speed is one share (0,1] of the rig's budget. The platform's default is the Move page's slider (60 %, web/control/move.js).
 # The crank's default reproduces the old PEAK of 7 deg/s: the move's peak is speed · W (host/cranklevel/rigverbs.py move), W = MOVE_PEAK_MAX = 15 deg/s,
 # so the share is 7 / 15 and 7/15 · 15 = 7 deg/s.
 MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}
-RUN_PEAK = 600.0
+RUN_PEAK = 600.0  # deg/s: chosen, no derivation (the physical candidate is the drive's rpm_max x RPM / N, host/plan.py; not applied)
 TRIM_PEAK = 60.0
 TRAJ_TH_MAX = 100.0
 TRAJ_START_TOL = 0.5
 TRAJ_DT = (0.002, 0.1)
 TRAJ_MIN_N = 3
-EASE = 0.8
-ENABLE_TIMEOUT = 6.0  # s: an Enable not on by then is a failed one (the crank rig's; the platform's Enable is held to its own wait)
+EASE = 0.8  # s: chosen, not derived (the ramp time v_peak / a_max, with a_max from the servo fit, is not applied)
+# s: an Enable not on by then is a failed one (the crank rig's; the platform's Enable is held to its own wait). Measured power enable -> on
+# (71 runs in the jsonl record): p99 and max 52 ms; W-C raw (14): p50 1.5 ms. Firmware bound FW_SETTLE x FW_ENABLE_TRIES ~= 0.1 s.
+# 6.0 is 100 x the measured max and has no written source; 0.5 s is the proposed value and is not applied.
+ENABLE_TIMEOUT = 6.0
 
 # The crank-level rig's map (the one definition, host/cranklevel/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
 # (90 = vertical up). Even legs are mirrored (16 − θ), odd legs are not (θ − 16); the map is its own inverse per leg.

@@ -60,6 +60,7 @@ class StreamBudget:
     def __init__(self, dyn: Dynamics, rate: float):
         B = self.B = budget(dyn, rate)
         self.dyn = dyn
+        # 0.5 is the share held back for chatter: chosen, not measured (the chatter torque actually taken is unmeasured).
         self.W = min(B.w_max, 0.5 * B.a_max / B.chatter, np.sqrt(0.5 * B.p_max / (B.ratio * B.chatter)))
         self.C = B.chatter * self.W
         self.a_crank = B.a_crank  # the transmission's cap (X68): the stream's crank acceleration too, not only the drives' room

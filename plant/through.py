@@ -19,6 +19,7 @@ FAR_MM = 5.0  # mj_geomDistance's cutoff: farther proxies read as this far
 # The contacts are soft (twin/proxies.py CONTACT): a press sinks proxies into each other, and the parts no deeper
 # (each proxy contains its part). At most SINK_MM anywhere (the page's hand, 60 N: 1.6 mm), REST_MM at rest (the
 # machine's own weight: 0.26 mm, leg 2's mount plate on its rod yoke clamp after a power cut at -30° pitch).
+# SINK_MM has no derivation yet: it needs the per-pair proxy gap sequence of a contact sweep (SINK = 2 x q99.9 of it), and no sweep output exists.
 SINK_MM, REST_MM = 2.0, 0.5
 
 

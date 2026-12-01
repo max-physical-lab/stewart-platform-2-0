@@ -27,7 +27,7 @@ from host.rate import FIRMWARE_HZ
 from kin.crank import ZERO
 
 DATA = Path(__file__).with_name("accept_motions.json")
-SPEEDS = (60, 150, 200, 250)  # deg/s, the peak each motion is run at (a test-design grid: de89ea1d)
+SPEEDS = (60, 150, 200, 250)  # deg/s, the peak each motion is run at: a test grid (de89ea1d), not a derived limit; 250 is a test point
 ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and back
     ("x+62", [62, 0, 0, 0, 0, 0]), ("x-62", [-62, 0, 0, 0, 0, 0]), ("y+68", [0, 68, 0, 0, 0, 0]), ("y-54", [0, -54, 0, 0, 0, 0]),
     ("z+120", [0, 0, 120, 0, 0, 0]), ("z-19", [0, 0, -19, 0, 0, 0]), ("roll+33", [0, 0, 0, 33, 0, 0]), ("roll-33", [0, 0, 0, -33, 0, 0]),
@@ -36,7 +36,8 @@ ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and
 STEP_DEG = 0.5  # the reported first-step time: the crank has moved this far from where it stood
 STATUS_HZ = FIRMWARE_HZ  # the real machine's STATUS rate (host/link/wire.py: fixed in every state): its quantization is one step per side
 LAG_SAMPLES = 2  # the lag tolerance: the baseline plus two host sample periods, one quantization step per side (16 §5)
-MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 deg/s is ~3 s)
+MOVE_TIMEOUT = 60.0  # s a move may take to finish. Planned times at 60 deg/s (model): longest 4.23 s (yaw +-57 round trip), 14-point sequence
+# 3.46 s. 60 s is 14 x the longest with no written source; a 1.5 x planned-time bound is unmeasured (the acceptance runner's elapsed is not on felix).
 
 
 def motions(seq_poses, baseline: dict) -> list[dict]:
@@ -80,7 +81,9 @@ def lag_ms(t, cmd_deg, read_deg) -> tuple[float | None, list[int]]:
 
 def pin_max(per_run_max_deg) -> float:
     """The max_err pin of a group of runs (deg, unrounded): 1.5 x the 99th percentile of the runs' own max errors. The quantile keeps one
-    outlier run from setting the bar; the factor is the margin over the group's spread."""
+    outlier run from setting the bar; the factor is the margin over the group's spread. Derived from 66 provenance runs (52 roundtrip,
+    14 sequence): per-run max error roundtrip median 0.63, p99 2.40, max 2.50 deg; sequence median 0.50, p99 0.65, max 0.65 deg. The
+    max-of-the-rest rule false-alarmed 1/52 and 1/14 under leave-one-out; 1.5 x q99 gives 0/66 (tests/test_accept.py)."""
     return 1.5 * float(np.quantile(np.asarray(per_run_max_deg, float), 0.99))
 
 

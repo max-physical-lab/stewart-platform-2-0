@@ -44,6 +44,7 @@ from .machine import ACC, RPM_MAX  # noqa: F401 (RPM_MAX re-exported:) the defau
 
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).
+# 0.8 is chosen, not derived: the three headroom terms above were never measured (a sweep of 0.6-1.0 on the emulator would show the knee).
 TORQUE_SHARE = 0.8
 
 

@@ -17,11 +17,16 @@ from numpy.typing import ArrayLike, NDArray
 
 A_MOTOR_BOUND = 86650.0  # deg/s²: the motor's bound (0.8·amax/N, the drive model's row 6)
 A_CLEAN_OBS = 5000.0  # deg/s²: the largest camera-checked clean level
-A_SLIP_OBS = 6000.0  # deg/s²: the lowest observed slip (stochastic)
+A_SLIP_OBS = 6000.0  # deg/s²: the lowest observed slip (stochastic). Camera-judged z pulses (V 150 deg/s, 10 cosines per turn, visual home after
+# each): 3,000, 4,500 and 5,000 clean (<= 0.21 deg); 6,000 slipped leg 0 by 36.2 deg and leg 1 by 2.6 deg; 6,500 leg 3 slipped every turn;
+# 9,500 leg 0 by 17.65 deg; a 20k step leg 0 by 29.5 deg. The threshold is random (leg 0 survived 9.5k and slipped at 6k): friction clamping,
+# not a fixed strength; the weak legs are 0, 3, 1. Encoder-only readings (9,719 'safe') see no belt slip and are not evidence. The motor's own
+# bound (86,650) lies above it.
 A_LIM = min(A_MOTOR_BOUND, A_CLEAN_OBS)  # deg/s²: the user's cap, at the clean level, under the lowest slip
 A_LIM_NOTE = "transmission slips from 6,000 deg/s² (camera, 2026-11-29); clean at 5,000; user cap 5,000"
 A_TRIM = math.degrees(1.0)  # deg/s² (1 rad/s²): the cap's share the host's trim ramp holds (host/level.py RAMP_ACC); the guard reads plan + trim
-A_PLAN = A_LIM - A_TRIM  # deg/s²: the room every plan, admission and certification is held to; a plan at it under a ramping trim stays
+A_PLAN = A_LIM - A_TRIM  # deg/s²: the room every plan, admission and certification is held to (4,943); a plan at it under a ramping trim stays
+# 11-30: a move planned at the full A_LIM under a Vision Follow trim read 5,057 deg/s² and the host stopped; hence this split.
 # within A_LIM (the trim adds to the plan's own acceleration at the guard, so the plan keeps this much room)
 MIN_JERK_PEAK = 10 / 3**0.5  # |u''| max over τ ∈ [0, 1] of the min-jerk profile u = 10τ³ − 15τ⁴ + 6τ⁵ (at τ = ½ ± 1/(2√3))
 CAP_ITERS = 20  # CrankCap's bisection steps on λ (lo is always the feasible end: fewer steps only leave 2⁻²⁰ of the change unused)

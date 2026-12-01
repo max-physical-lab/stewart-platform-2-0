@@ -64,7 +64,12 @@ def chain():
     return sim.chain_delay()
 
 
-# the F5 hold is not in the fit's cascade: kp reads 8-11 % low on these drives
+# The F5 hold is not in the fit's cascade, so kp reads 8-11 % low on the C-firmware drives. The drive takes the G474's F5 hold (a 3.0 ms
+# lock, 3.75 ms timer; measured 12-01), not the host's per-tick target, and ident/cascade.py models pure delay only, so the hold's attenuation
+# of the multisine's high band (79 Hz about -12 %) lands in kp. Deviations vs the sim's truth (the section 3 tolerance): nominal kp -8.9 %,
+# kp*kv -5.1 %; heavy kp -10.7 %; j0_up kp -10.4 %, J0 +0.072, td -0.23 ms; kp_high kp -11.4 %, td -0.29 ms; light stiffness -6.1 %
+# (kv_low and slow inside tolerance). The td share from the G474's playout delay (2.94 ms, sim.chain_delay) is already removed.
+# Tried 12-01: a fixed-phase, centred hold brings kp to -5..-7 %, but td scatters 0.58 ms and nominal kv reads +8.05 %; not adopted.
 HOLD_BIASED = {"nominal", "heavy", "j0_up", "light", "kp_high"}
 
 

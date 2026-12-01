@@ -23,8 +23,11 @@ from .rtt import Rtt
 if TYPE_CHECKING:
     from ..shadow.wiretap import WireTap
 
-LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost (40 of the G474's 1.25 ms reports)
-REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY
+LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STATUS gaps in a W-C session (1,324,244 within a connection): p50 1.25,
+# p99 1.65, p99.99 6.84 ms, max 108.6 ms; over 10 ms 57, over 20 ms 9, over 50 ms 2 (both host stalls, 87.6 and 108.6 ms). All 146 W-C
+# disconnects were write timeouts; none was a STATUS silence. 50 ms is about 7 x p99.99 (k = 8 would give 55 ms).
+REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-to-REPLY (214 samples): p50 0.37, p90 0.77, p99 1.22, max 1.36 ms.
+# 0.5 s has no derivation (0.1 s was proposed, not applied).
 Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
 CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another CRC while off/booting)
 CONFIG_STATES = ("off", "booting")  # the G474 takes a CONFIG only here (host/link/wire.py: the CONFIG rule)

@@ -11,8 +11,10 @@ power rules (host/safety/powerrules.py). A probe would bypass a rule, so there i
 frame exists.
 
 Not used: a count-based TARGET source. STATUS.tgt cannot tell a lost TARGET from one in flight while the
-in-flight depth is 0 to 1, and the depth floor drifts with the clocks, so a loss cannot be inferred from it (the replay: ~2,300 false steps
-per streaming hour, no undo ever fired).
+in-flight depth is 0 to 1, and the depth floor drifts with the clocks, so a loss cannot be inferred from it. Replay of 8.32 h over 124
+sessions: 19,206 'losses' (~2,300 per streaming hour), 18,474 of them unrelated to stalls or batches, and no undo ever right; a replay
+with late writes runs away (87.8 M corrections), and nothing depends on it. The G474 applies TARGETs about 6 writes behind the host (D/RES):
+without a witness a count-based source had 1,500 of 1,999 samples one period off (first version's measurement), and bad_crc frames leave holes in it.
 """
 
 from __future__ import annotations

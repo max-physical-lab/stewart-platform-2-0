@@ -26,7 +26,9 @@ NUMBERS = "theta (one, or six) and peak speed (deg/s, > 0) are numbers"
 
 
 def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None) -> float | None:
-    """deg that `leg` may read from its command before Stop. None: not gated (a run without a `gate` is only recorded)."""
+    """deg that `leg` may read from its command before Stop. None: not gated (a run without a `gate` is only recorded). The gate is the
+    caller's number: the bench runner passes 8 deg and also self-gates at 4 deg after each leg's own lag. The derived bounds for a held and
+    a ramped leg are in host/cranklevel/rigdata.py (HOLD_ERR / RAMP_ERR)."""
     if phase in ACTIVE:
         return gate if gate else None
     return RAMP_ERR if leg in ramp_legs else HOLD_ERR

@@ -31,7 +31,9 @@ from core.angle import wrap
 from core.rot import rot
 
 Err = Mapping[str, float]  # the operational error: {e: mm, rho: mm/rad}
-ERR: Err = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
+# e: tracking measured in the sim (0.9-1.5 mm at a 12 deg balance tilt). rho 150 mm/rad has no source (chosen).
+# Both are to be replaced by the real-machine residual fit, which is not yet run.
+ERR: Err = MappingProxyType({"e": 1.5, "rho": 150})
 
 
 def extremes(pose, center, err) -> np.ndarray:

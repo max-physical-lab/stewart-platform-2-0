@@ -186,7 +186,11 @@ class RealRunner:
 
 # ---- the tick's statistics (one timing model: folded in from the former looptime module, P1.14b2): the period between ticks, histogram and p99, life and
 # a window; the runner feeds it each tick (`period.observe`), the crank rig's run takes its own window (`period.mark`, `period.window`) ----
-OVERRUN = 1.5  # x the nominal period: a period above it is an overrun
+# x the nominal period: a period above it is an overrun. Measured on the real loop (105 runs, W-A and W-C): effective period median 6.25 ms
+# (not 1/HZ = 5), MAD 1.05 ms (sigma ~1.55), p99.9 11.4 ms. 1.5 x 5 = 7.5 ms sits 0.8 sigma above the median: the loop's own count is
+# 308 of 25,215 ticks (1.2 %) over it, while 4.2 % of per-tick periods exceed it (unresolved: the count keeps no per-loop distribution).
+# Derived bound median + 3.09 x 1.4826 x MAD = 11.0 ms (alpha 1e-3); not applied.
+OVERRUN = 1.5
 BIN_MS = 0.01  # the percentile's resolution (ms)
 TOP_MS = 100.0  # bins cover [0, TOP_MS); a period at or beyond it lands in the overflow bin, reported as TOP_MS
 BINS = round(TOP_MS / BIN_MS)  # 10000 bins; index BINS is the overflow bin

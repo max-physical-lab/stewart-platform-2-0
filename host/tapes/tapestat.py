@@ -25,7 +25,8 @@ from host.tapes.tape import REPLAY_DT, TapeFile
 COUNT_DEG = 360 / 2**18  # deg: one encoder count (18 bits per turn; the roll+ run's readback steps are multiples of it: 0.001373)
 FINE_STEP = 1e-4  # s: the fine delay search's grid (its 0.1 ms resolution, stat below)
 MIN_PEAK = COUNT_DEG / FINE_STEP  # deg/s: 13.7
-MAX_DELAY = 0.060  # s
+MAX_DELAY = 0.060  # s: the search bound. Measured per-leg lag 10.9-14.8 ms (W-B), 11.8-14.6 ms over 66 provenance runs; 60 ms is not
+# derived; a best lag that sits on this bound means the bound is too small.
 MIN_PEAK_LEG = MIN_PEAK  # deg/s (13.7): the same bound per leg. A leg that moves less than one count per fine step cannot show its
 # delay above the readback's quantisation; its fit is the quantised readback's bias, not an estimate (the roll+ run: legs 2-5 at 1.6-5.1 deg/s
 # gave 26-53 ms, legs 0-1 at 61 deg/s gave 12 ms). Derived, not tuned: the run's MIN_PEAK stays as the whole run's gate.
