@@ -4,26 +4,29 @@ worker's answer is the in-process fit (the statistics worker was removed with th
 
 from __future__ import annotations
 
-import inspect
 import time
 
 import numpy as np
 import pytest
 
-from host.link import linkio
 from host import machsel
+from host.cal.calib import IDENTITY
+from host.link import linkio
 
 
 class StallPort:
-    """A pyserial port: a write that the OS takes `stall` seconds late, and pyserial's own timeout (raises past `write_timeout`)."""
+    """A pyserial port: a write that the OS takes `stall` seconds late, and pyserial's own timeout (raises past `write_timeout`).
+    `written` holds the bytes that went out."""
 
     def __init__(self, stall: float, write_timeout: float):
         self.stall, self.write_timeout = stall, write_timeout
+        self.written: list[bytes] = []
 
     def write(self, data: bytes) -> int:
         time.sleep(self.stall)
         if self.stall > self.write_timeout:
             raise TimeoutError("write timeout")
+        self.written.append(bytes(data))
         return len(data)
 
 
@@ -34,17 +37,44 @@ def _transport(stall: float, budget: float) -> linkio.SerialTransport:
     return tp
 
 
+class _RecordingSerial:
+    def __init__(self, device, write_timeout=None):
+        self.device, self.write_timeout = device, write_timeout
+
+
+class _OpenOnly:
+    """Stands in for RealMachine: `open` builds the transport the way the machine does, and nothing more."""
+
+    def __init__(self, transport_factory, *args, **kwargs):
+        self.transport_factory, self.adoptable, self.transport = transport_factory, None, None
+
+    def open(self):
+        self.transport = self.transport_factory()
+        return self
+
+
+@pytest.fixture
+def real_write_timeout(monkeypatch) -> float:
+    """The write timeout host/machsel gives a real spec, read off the transport it builds."""
+    monkeypatch.setattr(machsel, "SerialTransport", _RecordingSerial)
+    monkeypatch.setattr(machsel, "RealMachine", _OpenOnly)
+    machine, emulator = machsel.open_machine(machsel.parse("real:/dev/stub"), IDENTITY, linkio.Clock())
+    assert emulator is None
+    return machine.transport.write_timeout  # pyright: ignore[reportAttributeAccessIssue] — the stand-in's own attribute
+
+
 @pytest.mark.parametrize("stall", [0.005, 0.0058, 0.0075, 0.008])
-def test_a_5_to_8_ms_stalled_write_on_the_real_port_is_not_a_dead_link(stall):
-    tp = _transport(stall, linkio.REAL_WRITE_TIMEOUT)
-    tp.write(b"\x00" * 37)  # a TARGET: it goes, late; no LinkClosed
+def test_a_5_to_8_ms_stalled_write_on_the_real_port_is_not_a_dead_link(stall, real_write_timeout):
+    tp = _transport(stall, real_write_timeout)
+    target = b"\x00" * 37  # a TARGET: it goes, late; no LinkClosed
+    tp.write(target)
+    assert tp.port.written == [target]  # pyright: ignore[reportAttributeAccessIssue] — the stub port records what went out
 
 
-def test_the_real_port_budget_is_80_ms_and_the_machine_selection_uses_it():
-    assert linkio.REAL_WRITE_TIMEOUT == pytest.approx(0.08)
-    assert "REAL_WRITE_TIMEOUT if spec.kind == \"real\"" in inspect.getsource(machsel)
+def test_the_real_port_budget_is_80_ms_and_a_stall_past_it_is_a_dead_link(real_write_timeout):
+    assert real_write_timeout == pytest.approx(0.08)
     with pytest.raises(linkio.LinkClosed):
-        _transport(0.10, linkio.REAL_WRITE_TIMEOUT).write(b"\x00")  # a stall past the budget is still a dead link
+        _transport(0.10, real_write_timeout).write(b"\x00")
 
 
 def _buf(n: int = 400, delay: int = 10) -> list:

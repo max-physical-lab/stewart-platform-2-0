@@ -10,6 +10,7 @@ from host import client as hc
 from host.client import cli
 from hwc.serve import lease as hwc_lease
 
+from tests.linkkit import until
 from tests.realws import emu_server, run
 
 
@@ -70,9 +71,10 @@ def test_the_lease_is_renewed_and_a_second_client_is_refused_while_it_is_held():
                 await off_loop(a.claim)
                 with pytest.raises(hc.Refused):
                     await off_loop(b.claim)
-                hub.lease.last -= hwc_lease.LEASE - 1.5  # 1.5 s short of the lease running out: only a's renewal keeps it
-                await asyncio.sleep(2.2)
-                assert hub.lease.holder == a.you and hub.lease.last > time.monotonic() - 1.6 and a.lost is None
+                hub.lease.last -= hwc_lease.LEASE - 1.5  # 1.5 s short of the lease running out: only a's renewal moves it on
+                stale = hub.lease.last
+                assert await off_loop(until, lambda: hub.lease.last > stale, 3.0)  # a's renewal lands whatever the phase
+                assert hub.lease.holder == a.you and a.lost is None
                 await off_loop(a.close)  # leaves: b takes it
                 await off_loop(b.claim)
                 assert hub.lease.holder == b.you

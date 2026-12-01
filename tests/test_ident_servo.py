@@ -68,13 +68,18 @@ def chain():
 HOLD_BIASED = {"nominal", "heavy", "j0_up", "light", "kp_high"}
 
 
-@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(strict=True, reason="the F5 hold is not in the fit's cascade"))
-                                  if n in HOLD_BIASED else n for n in CASES])
+@pytest.mark.parametrize("name", CASES)
 def test_the_drive_is_recovered(name, fits, chain):
     j0, td, p, kp, kv = fits[name]
     mod = CASES[name]
     assert abs(j0 - mod.get("j0", 1.0)) < J0_TOL, fits[name]
     assert abs(td - chain - (p["td"] + mod.get("td", 0.0))) < TD_TOL, (chain, fits[name])
-    assert abs(kp / (p["kp"] * mod.get("kp", 1.0)) - 1) < GAIN_TOL, fits[name]
     assert abs(kv / (p["kv"] * mod.get("kv", 1.0)) - 1) < GAIN_TOL, fits[name]
     assert abs(kp * kv / (p["kp"] * mod.get("kp", 1.0) * p["kv"] * mod.get("kv", 1.0)) - 1) < STIFF_TOL, fits[name]
+
+
+@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(strict=True, reason="kp reads 8-11 % low: the F5 hold is not in the fit's cascade"))
+                                  if n in HOLD_BIASED else n for n in CASES])
+def test_the_kp_is_recovered(name, fits):
+    _, _, p, kp, _ = fits[name]
+    assert abs(kp / (p["kp"] * CASES[name].get("kp", 1.0)) - 1) < GAIN_TOL, fits[name]
