@@ -22,6 +22,7 @@ REGISTRY: dict[str, str] = {
     "SP2_FELIX_HEARTBEAT_S": "seconds between the heartbeats of a live felix run (default 600) (tools/felix-run.sh)",
     "SP2_FELIX_SYNC_S": "time bound in seconds for the felix venv's uv sync (default 900) (tools/felix-venv.sh)",
     "SP2_IDENTIFIED": "identified legs file the simulated machine is built on (default <state>/identified.json) (core/paths.py)",
+    "SP2_JUNIT": "the push gate's pytest junit report, read by tools/test-changed.sh to record which test files failed (CI, .github/workflows/tests.yml)",
     "SP2_LANEWATCH_DIR": "lanewatch's state directory: pid file and log (default ~/tmp/sp2) (tools/lanewatch.sh)",
     "SP2_LANEWATCH_MATCH": "the command-line mark that identifies lane jobs (default /tmp/sp2-run-) (tools/lanewatch.sh)",
     "SP2_LANEWATCH_PERIOD": "seconds between lanewatch ticks (default 1) (tools/lanewatch.sh)",
@@ -93,6 +94,7 @@ REGISTRY: dict[str, str] = {
     "SP2_STAGED": "set by tools/stages.py for a job already under a runner, so only one watcher runs",
     "SP2_STATE_DIR": "the state root, an absolute path (default design/out) (core/paths.py; felix: ~/sp2-state)",
     "SP2_SWAP_PAGES": "swapouts per second that count as paging (default 256) (tools/plat.sh)",
+    "SP2_TESTS_STATE": "path of the push gate's state (the commit covered, its failed test files, the C unit result): CI sets it, tools/test-changed.sh records it",
     "SP2_WAIT_S": "seconds sp2-host.sh waits for its tailnet address before it exits 75 (default 180)",
     "SP2_WORKERS": "worker processes a job may use; the lane grants the count (space/cores.py, tools/lane.sh)",
 }
