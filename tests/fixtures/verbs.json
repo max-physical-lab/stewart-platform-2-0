@@ -395,6 +395,15 @@
   "args": {}
  },
  {
+  "verb": "cal.vision.still",
+  "widget": null,
+  "args": {
+   "frames": {
+    "type": "int"
+   }
+  }
+ },
+ {
   "verb": "cal.vision.tau",
   "widget": "cal-vision-tau",
   "args": {}
@@ -437,7 +446,8 @@
     "choices": [
      "lens",
      "selfcal",
-     "baseline"
+     "baseline",
+     "geom"
     ]
    },
    "recs": {
