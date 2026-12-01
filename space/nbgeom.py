@@ -72,7 +72,9 @@ def carry(R, t, c, r, sw, f, g, h, rr):
 @njit()
 def rel_into(R, t, i, k, Rr, tr, d, lo, hi):
     """k's placement in i's frame at states lo..hi−1 into Rr, tr; d scratch 3.
-    Allocation-free: the probe's hot path (rel is the allocating wrapper)."""
+    Allocation-free: the probe's hot path (rel is the allocating wrapper).
+    Outputs must not alias the inputs: Rr/tr are written while R/t are still read, so in-place use is wrong.
+    """
     for s in range(lo, hi):
         A, B = R[s, i], R[s, k]
         for a in range(3):
@@ -93,7 +95,9 @@ def rel(R, t, i, k):
 
 @njit()
 def inverse_into(R, t, Ri, ti):
-    """Each state's inverse placement (Rᵀ, −Rᵀ·t) into Ri, ti (inverse is the allocating wrapper)."""
+    """Each state's inverse placement (Rᵀ, −Rᵀ·t) into Ri, ti (inverse is the allocating wrapper).
+    Outputs must not alias the inputs: each state writes Ri before reading R, so in-place use is wrong.
+    """
     for s in range(R.shape[0]):
         for a in range(3):
             for b in range(3):
