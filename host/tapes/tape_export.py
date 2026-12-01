@@ -117,8 +117,7 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
     drawn = "verified crank mapping" if check is not None and check <= G_E1_TOL else "unverified crank mapping"
     meta = {"kind": "tape-legs", "machine": rec.header.get("machine"), "tape": _tape_meta(rec, path), "stat": st, "identity": ident,
             "lossy": tapestat.lossy(rec), "drawn": drawn, "crank_check_deg": check,
-            "header": {k: rec.header.get(k) for k in ("fw", "cfg", "mode", "dur", "to", "zero_deg", "turns", "scale", "hz", "git",
-                                                      "calibration_sha", "gate")}}
+            "header": {k: rec.header.get(k) for k in (*tape.PROVENANCE_KEYS, "mode", "dur", "to", "zero_deg", "turns", "scale", "hz", "gate")}}
     doc = run_doc(rig, name=name, label=label, fps=float(FPS), t=np.round(t - t[0], 5).tolist(),
                   pose=[ZERO.tolist()] * len(T), setpoint=[ZERO.tolist()] * len(T), q=q.tolist(),
                   setpoint_joints=np.tile(home, (len(T), 1, 1)).tolist(), meta=meta)
@@ -165,9 +164,6 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     return doc
 
 
-PROVENANCE_META = ("machine", "fw", "cfg", "git", "calibration_sha")  # the header's top-level provenance keys, in the document's meta as they were
-
-
 def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """A script tape's document: script_document of the tape's RunLog, with the meta its recording made (tape.run_meta: the header's
     `meta`, or the run keys of a tape written before it), the provenance keys from the header, `ended` and `loop` from the end line, and
@@ -176,7 +172,7 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
     from host.tapes.runlog import RunLog
 
     h, end = rec.header, rec.end or {}
-    prov = {k: h[k] for k in PROVENANCE_META if k in h}
+    prov = {k: h[k] for k in tape.PROVENANCE_KEYS if k in h}
     rate = {} if h.get("hz") is None else {"rate": h["hz"]}  # (no sender, no rate: the key is absent, not null)
     meta = {**prov, **rate, **run_meta(h), "ended": end.get("ended"), "tape": _tape_meta(rec, path)}
     if end.get("loop") is not None:

@@ -13,6 +13,7 @@ import json
 import math
 import os
 import queue
+import re
 import socket
 import threading
 from collections.abc import Callable
@@ -28,6 +29,9 @@ from host.cal import calstore
 from source import provenance as code
 
 SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
+# the header's provenance keys: the one list. A document echoes them in its meta (tape_export, realrecord) and a legs document in its header
+# echo; a key added here must be in every header (tests/test_provenance_keys.py pins it).
+PROVENANCE_KEYS = ("machine", "fw", "cfg", "git", "calibration_sha")
 REPLAY_DT = 0.005  # s: the sampling of a replayed command (prog axis)
 QUEUE = 8192  # lines: about 40 s of 200 Hz ticks in hand before a line is dropped (the drop is counted, never silent)
 
@@ -225,18 +229,30 @@ def calibration_identity() -> dict:
     return {"calibration_sha": calstore.sha()}
 
 
-def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None) -> dict:
-    """The flat provenance keys of a header: the static part, the calibration's, and what this run ran on (`rig`: SP2_RIG if not given)."""
-    return {**static_provenance(), **calibration_identity(), "machine": machine, "scale": scale, "hz": hz, "fw": fw, "cfg": cfg,
+def sha1_label(v: object) -> bool:
+    """A run's identity label (`cmd_sha1`, `replay_of`): 40 lowercase hex digits, a sha1 (command_hash, identity)."""
+    return isinstance(v, str) and _SHA1_LABEL.fullmatch(v) is not None
+
+
+_SHA1_LABEL = re.compile("[0-9a-f]{40}")
+
+
+def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None,
+               calibration_sha: str | None = None) -> dict:
+    """The flat provenance keys of a header: the static part, the calibration's, and what this run ran on (`rig`: SP2_RIG if not given).
+    `calibration_sha` is the calibration the run used, as read when it armed (a run's calibration is the one it started with, not the
+    file's at write time); None reads the file now, for a caller that arms nothing."""
+    cal = calibration_identity()["calibration_sha"] if calibration_sha is None else calibration_sha
+    return {**static_provenance(), "calibration_sha": cal, "machine": machine, "scale": scale, "hz": hz, "fw": fw, "cfg": cfg,
             "rig": rig if rig is not None else os.environ.get("SP2_RIG")}
 
 
 def header(run_kind: str, *, channels: dict, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None,
-           rig: str | None = None, **fields) -> dict:
+           rig: str | None = None, calibration_sha: str | None = None, **fields) -> dict:
     """The first line of a tape (the writer adds its `kind`): the schema, the run's kind and channels, the provenance, the caller's fields
     (a script recording's `meta`: the run's own meta, see run_meta)."""
     return {"schema": SCHEMA, "run_kind": run_kind, "channels": channels,
-            **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig), **fields}
+            **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig, calibration_sha=calibration_sha), **fields}
 
 
 RUN_KEYS_BEFORE_META = ("script", "params", "script_t0")  # what a script tape written before the header's `meta` kept at the top level

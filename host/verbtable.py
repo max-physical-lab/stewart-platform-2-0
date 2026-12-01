@@ -58,7 +58,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb("move", None, drives=True, rigs=BOTH, args=args("target:pose|deg6|num legs?:legs speed?:num[0,1] dry?:bool"), widget="move.go",
          cli="move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
          summary="Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only"),
-    Verb("script", None, drives=True, rigs=BOTH, args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str params?:params record?:slug"),
+    Verb("script", None, drives=True, rigs=BOTH, args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str params?:params record?:slug"),
          widget="script.run", cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID]",
          summary="run a script: a registry script (its params), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it)"),
     Verb("script", "pause", drives=True, rigs=BOTH, cli="script pause",

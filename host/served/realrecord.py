@@ -26,7 +26,7 @@ from host.tapes.runlog import Recorder, RunLog
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 RESERVED = {"index"}  # the run list's own file (index.json)
-TAPE_OWNED = ("machine", "fw", "cfg", "git", "calibration_sha", "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
+TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
 
 
 def tape_path(name: str) -> Path:
@@ -60,7 +60,8 @@ class ServedRecording:
         self._host = host
         self._tap.attach(host, machine)
         msg = getattr(machine, "msg", None)
-        self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg)}
+        self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg),
+                      "calibration_sha": tape.calibration_identity()["calibration_sha"]}  # the calibration the run starts with (as the legs' arm)
         if runner is not None:
             self._runner, self._mark = runner, runner.mark()
             runner.sent_log = self.sent
@@ -84,8 +85,8 @@ def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, An
          sent: Sequence[object] | None = None, tapes: str | None = None) -> dict[str, object]:
     """The recording's files, made in the certify worker (host/safety/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/tapes/tape_export.py export; the run list, index.json,
-    made again) -> {name, path, samples}. meta.git and meta.calibration_sha (the source's commit, the calibration file as it is now) come
-    from the tape's provenance builder, the same as a legs run's header. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
+    made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
+    is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
     session's folders, passed in: the certify worker is a process started once, its environment the first session's (2026-11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
     from host.tapes.tape import json_safe
@@ -95,12 +96,11 @@ def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, An
     tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
     tpath.parent.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
-    meta = {**meta, "git": tape.static_provenance()["git"], "calibration_sha": tape.calibration_identity()["calibration_sha"]}
     # each key once: the provenance keys go to tape.header's top level, `ended` and `loop` to the end line, the rest of the recording's meta
     # to the header's `meta` (tape.run_meta reads it back; the export composes the document's meta from all three)
     run_meta = json_safe({k: v for k, v in meta.items() if k not in TAPE_OWNED})
     hdr = tape.header("script", channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
-                      cfg=meta.get("cfg"), name=name, label=label, meta=run_meta)
+                      cfg=meta.get("cfg"), calibration_sha=meta.get("calibration_sha"), name=name, label=label, meta=run_meta)
     write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent)
     res = export(tpath, out_dir, name)
     return {"name": name, "path": res["path"], "samples": res["samples"]}

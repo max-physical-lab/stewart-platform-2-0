@@ -10,12 +10,12 @@ A traj must start where the legs are (TRAJ_START_TOL) and is sampled uniformly (
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 import numpy as np
 
 from host.safety import accel
+from host.tapes import tape
 
 from host.refused import Refused
 from host.cranklevel.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/cranklevel/rigdata.py)
@@ -75,10 +75,10 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
             raise Refused(f"traj: acceleration {a:.0f} deg/s² at sample {k} leg {leg} > a plan's room {accel.A_PLAN:.0f}")
         to = traj[-1]
     label = args.get("cmd_sha1")
-    if label is not None and not (isinstance(label, str) and re.fullmatch("[0-9a-f]{40}", label)):
+    if label is not None and not tape.sha1_label(label):
         raise Refused("cmd_sha1: 40 hex digits (tape.command_hash)")
     root = args.get("replay_of")
-    if root is not None and not (isinstance(root, str) and re.fullmatch("[0-9a-f]{40}", root)):
+    if root is not None and not tape.sha1_label(root):
         raise Refused("replay_of: 40 hex digits (tapestat.identity)")
     if to is None or not (np.all(np.isfinite(to)) and np.shape(to) in ((), (6,)) and np.isfinite(peak) and peak > 0 and (gate is None or gate > 0)):
         raise Refused(NUMBERS)
