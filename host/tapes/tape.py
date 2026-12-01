@@ -9,21 +9,21 @@ from __future__ import annotations
 
 import gzip
 import hashlib
-import io
 import json
 import math
 import os
 import queue
 import socket
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
 
 import numpy as np
 
+from core import paths
 from host.cal import calstore
-from core import durable, paths
 from source import provenance as code
 
 SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
@@ -32,32 +32,36 @@ QUEUE = 8192  # lines: about 40 s of 200 Hz ticks in hand before a line is dropp
 
 
 class RunWriter:
-    """One tape's file. The control tick only queues lines (`line`, `close`); a writer thread serializes and writes them, so the tick
-    never waits on the disk. A full queue drops the line and counts it; the end line carries the count as `dropped`. The file is written as
-    a hidden temporary beside its name (core/durable.py AtomicWriter) and committed by the writer thread after the last line: a run's file
-    appears whole or not at all, and a name that exists is never replaced. The name is checked here, so a run does not start on a taken name."""
+    """One tape's file, written as a stream: created exclusively at start (`open(path, "x")`: a taken name is refused before the run
+    begins), then one line appended and flushed at a time by a writer thread, so a crash keeps every line written before it (the tape is
+    the raw record: "keep all raw data"). The control tick only queues lines (`line`, `close`) and never waits on the disk; a full queue
+    drops the line and counts it. A write that fails is recorded in `error` and passed to `on_error` (ScriptRun's run state): the rest of
+    the lines are dropped and counted, and the end line is still tried, carrying `write_error`. `join` returns the error."""
 
-    def __init__(self, path: str):
-        if os.path.exists(path):
-            raise FileExistsError(path)
+    def __init__(self, path: str, on_error: Callable[[str], None] | None = None):
         self.path = path
-        self._w = durable.AtomicWriter(path, exclusive=True)
-        self._fh = io.TextIOWrapper(self._w.f, encoding="utf-8")
+        self._fh = open(path, "x", encoding="utf-8")  # FileExistsError: a taken name is refused here, before the run starts
         self.dropped = 0
-        self.error = ""  # a write that failed: the rest of the lines are dropped (and counted), the end line names it
+        self.error = ""  # the first write that failed (repr); "" while the file is whole
+        self._on_error = on_error
         self._q: queue.Queue = queue.Queue(maxsize=QUEUE)
         self._closing = threading.Event()
         self._final: tuple[str, dict] = ("end", {})
         self._thread = threading.Thread(target=self._write, name="run-writer", daemon=True)
-        self._thread.start()
+        try:
+            self._thread.start()
+        except BaseException:  # a run that never started leaves no record: the empty file is ours
+            self._fh.close()
+            os.unlink(path)
+            raise
 
     @classmethod
-    def create(cls, directory: str, stamp: str) -> RunWriter:
+    def create(cls, directory: str, stamp: str, on_error: Callable[[str], None] | None = None) -> RunWriter:
         """`run-<stamp>.jsonl` in `directory`; a second run in the same second gets `-2`, `-3`... (never overwrites a record)."""
         for n in range(1, 1000):
             path = os.path.join(directory, f"run-{stamp}.jsonl" if n == 1 else f"run-{stamp}-{n}.jsonl")
             try:
-                return cls(path)
+                return cls(path, on_error)
             except FileExistsError:
                 continue
         raise FileExistsError(f"no free run file name for {stamp} in {directory}")
@@ -74,22 +78,37 @@ class RunWriter:
         self._final = (kind, fields)
         self._closing.set()
 
-    def join(self, timeout: float | None = None) -> bool:
-        """Wait for the writer thread to finish (after `close`); True if it has."""
+    def join(self, timeout: float | None = None) -> str:
+        """Wait for the writer to finish (after `close`). Returns the write error ('' when every line is on the file); 'still writing'
+        when the writer has not finished by the timeout."""
         self._thread.join(timeout)
+        return self.error if self.done else "still writing"
+
+    @property
+    def done(self) -> bool:
         return not self._thread.is_alive()
 
-    def _emit(self, kind: str, fields: dict) -> None:
-        if self.error:  # after a failed write the lines are not written (the thread goes on consuming so the tick never waits)
+    def _fail(self, err: str) -> None:
+        if self.error:
+            return
+        self.error = err
+        if self._on_error is not None:
+            try:
+                self._on_error(err)
+            except Exception:  # a callback never stops the writer
+                pass
+
+    def _emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
+        if self.error and not final:  # after a failed write the lines are dropped and counted; the end line is still tried
+            self.dropped += 1
             return
         try:
             self._fh.write(json.dumps({"kind": kind, **fields}) + "\n")
             self._fh.flush()
         except Exception as e:
-            self.error = repr(e)
+            self._fail(repr(e))
 
     def _write(self) -> None:
-        done = False
         try:
             while True:
                 try:
@@ -100,17 +119,12 @@ class RunWriter:
                     continue
                 self._emit(kind, fields)
             kind, fields = self._final
-            self._emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})})
-            done = True
+            self._emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})}, final=True)
         finally:
             try:
-                if done:
-                    self._fh.flush()
-                    self._w.commit()  # the file appears whole, exclusively (FileExistsError is named in `error`, never hidden)
-                else:
-                    self._w.abort()
+                self._fh.close()
             except Exception as e:
-                self.error = self.error or repr(e)
+                self._fail(repr(e))
 
 
 def append_stat(path: str, res: dict) -> None:

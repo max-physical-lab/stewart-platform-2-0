@@ -22,7 +22,7 @@ from dataclasses import asdict
 import cv2
 import numpy as np
 
-from core import paths
+from core import durable, paths
 
 from . import camowner
 from .source import CameraError, Grab, Source, UsbSource
@@ -210,7 +210,7 @@ class Camd:
             d.mkdir(parents=True)
             info = {"name": name, "mode": mode, "seconds": seconds, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
                     "camera": self.src.info, "target": asdict(self.target)}
-            (d / "info.json").write_text(json.dumps(info, indent=1))
+            durable.replace_file(d / "info.json", json.dumps(info, indent=1).encode())
             self.rec = {"name": name, "mode": mode, "dir": d, "fh": open(d / "rows.jsonl", "w"), "count": 0, "last_img": -1e9,
                         "until": time.monotonic() + seconds}
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s ({mode})"}

@@ -118,7 +118,7 @@ class Engine:
         run = self.run
         if run is None or not run.end(phase, why, self.clock.now(), loop=self.runner.period.window()):
             return
-        self.s.log.add("run", phase=phase, why=why, prog=run.prog, file=run.file)
+        self.s.log.add("run", phase=phase, why=why, prog=run.prog, file=run.file, tape_error=run.tape_error)
         if run.file:  # the delay and the error after it: off the tick (the fit is ~0.1 s of numpy)
             threading.Thread(target=self._run_stat, args=(run,), daemon=True).start()
 

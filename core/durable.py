@@ -1,16 +1,22 @@
-"""The one atomic-replace writer: a whole file written to a hidden temporary file in its directory, flushed to the platter, then renamed over
-the target (a reader sees the old file or the new one, never half). Every production file written this way goes through AtomicWriter,
-write_file or replace_file: records that are safety, calibration or run evidence (the calibration file and its history, the stage ladder,
-the last-pose reference, tapes, board and accept records, the bench's npz and json), build products (fullsync=False), and the owner note.
+"""The one atomic writer for a WHOLE document: a file written to a hidden temporary file in its directory, flushed to the platter, then
+renamed over the target (a reader sees the old file or the new one, never half). Whole-document evidence and calibration files go through
+AtomicWriter, write_file or replace_file: the calibration file and its history, the stage ladder, the last-pose reference, board and accept
+records, the bench's npz and json, the owner note. Regenerable build products go through them too, with fullsync=False.
 
-The one deliberate exception is calhist.append_index: an append-only log with a torn-tail repair, where an append plus fsync is the right
-pattern (a rename would rewrite the whole log for each row). tests/test_durable.py scans for any other rename over a file.
+STREAMING writers are the deliberate exceptions: they append as they go, so a crash keeps every record written before it (a rename at the
+end would lose the whole stream). They are not whole-document writes, and each keeps its own flush discipline:
+  - host/tapes/tape.py RunWriter: the run tape, created exclusively at start, one line appended and flushed at a time;
+  - host/link/linklog.py: the raw link log, appended by its writer thread (rotated by size);
+  - vision/camd.py rows.jsonl: one row per frame, appended;
+  - host/cal/calhist.py append_index: an append-only log with a torn-tail repair, an append plus fsync (a rename would rewrite the log per row).
+tests/test_durable.py scans production code for any rename over a file outside this module.
 
 stdlib only: the shell tools and the real-machine path both import it.
 """
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import os
 import stat
@@ -20,17 +26,20 @@ from pathlib import Path
 from typing import IO, BinaryIO
 
 DEFAULT_MODE = 0o644  # a new file's mode; an existing target keeps its own
+_NO_FULLSYNC = {errno.ENOTTY, errno.EINVAL, errno.ENOTSUP}  # F_FULLFSYNC refused by the filesystem (exFAT): fsync instead; any other error raises
 
 
 def _flush(fd: int, *, full: bool) -> None:
-    """Push a file's bytes to the platter: F_FULLFSYNC on macOS (fsync alone does not reach it), fsync elsewhere or when refused."""
+    """Push a file's bytes to the platter: F_FULLFSYNC on macOS (fsync alone does not reach it); fsync elsewhere, or where the filesystem
+    refuses F_FULLFSYNC with one of _NO_FULLSYNC. Any other failure is the caller's (the write is not durable, so it must not pass)."""
     f_full = getattr(fcntl, "F_FULLFSYNC", None)
     if full and f_full is not None:
         try:
             fcntl.fcntl(fd, f_full)
             return
-        except OSError:  # a filesystem that refuses it (exFAT): the fsync below
-            pass
+        except OSError as e:
+            if e.errno not in _NO_FULLSYNC:
+                raise
     os.fsync(fd)
 
 
@@ -53,12 +62,22 @@ class AtomicWriter:
         self.fullsync, self.exclusive = fullsync, exclusive
         fd, name = tempfile.mkstemp(dir=self.path.parent, prefix=f".{self.path.name}.", suffix=".tmp")
         self._tmp: Path | None = Path(name)
-        self.f: BinaryIO = os.fdopen(fd, "wb")
         try:
-            mode = stat.S_IMODE(self.path.stat().st_mode)
-        except FileNotFoundError:
-            mode = DEFAULT_MODE
-        os.chmod(name, mode)  # (mkstemp makes it 0600)
+            self.f: BinaryIO = os.fdopen(fd, "wb")
+        except BaseException:
+            os.close(fd)
+            self._discard()
+            raise
+        try:
+            try:
+                mode = stat.S_IMODE(self.path.stat().st_mode)
+            except FileNotFoundError:
+                mode = DEFAULT_MODE
+            os.chmod(name, mode)  # (mkstemp makes it 0600)
+        except BaseException:  # the fd and the temporary never outlive a failed start
+            self.f.close()
+            self._discard()
+            raise
 
     def commit(self) -> None:
         if self._tmp is None:
@@ -80,6 +99,9 @@ class AtomicWriter:
 
     def abort(self) -> None:
         self.f.close()
+        self._discard()
+
+    def _discard(self) -> None:
         if self._tmp is not None:
             self._tmp.unlink(missing_ok=True)
             self._tmp = None

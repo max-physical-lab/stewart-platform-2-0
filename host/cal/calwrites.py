@@ -39,7 +39,8 @@ def _conflict(e: Conflict) -> Refused:
         return Refused("calibration busy: retry")
     if e.kind == "held":
         return Refused(str(e))
-    return Refused(f"calibration changed on disk by {e.by or 'another writer'}: reload the page")
+    return Refused(f"calibration changed on disk by {e.by or 'another writer'}: this page holds the file as it was, so a change made from it "
+                   "would overwrite that writer's. Reload the page, then repeat the change")
 
 
 def _no_file() -> Refused:
@@ -48,60 +49,65 @@ def _no_file() -> Refused:
 
 def trim(eng: Engine, leg: int, deg: float) -> str:
     """Leg `leg`'s theta moves by deg now: its raw command shifts by dq and its zero by -dq, so the theta it is called stays and the leg
-    really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it."""
+    really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it.
+    The checks, the store write and the memory update are one step under eng.lock (calstore's lock is taken inside it, waited on up to
+    LOCK_WAIT_S): a refusal comes before the file changes, and no other writer can change the zero between the check and the save."""
     s = eng.s
-    if eng.m.status().state != "on" or eng.c_deg is None:
-        raise Refused(f"the machine is {eng.m.status().state}: Enable first (the leg moves when you press)")
-    if s.calib.rev is None:
-        raise _no_file()
-    if eng.run_live():
-        raise Refused("a run is under way")
-    if eng.ramp_deg and not eng.ramp_deg.get("trim"):
-        raise Refused("a move is under way")
-    if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
-        raise Refused("trim: a leg (0-5) and a step in degrees (not 0)")
-    dq = to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]  # the raw change of +deg in theta: even -deg, odd +deg
-    z = eng.zero_deg.copy()
-    z[leg] -= dq
-    try:
-        new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", getattr(s, "geom", None))
-    except Conflict as e:
-        raise _conflict(e) from e
-    s.calib = eng.m.calib = new
-    with s.runner.lock:
+    with eng.lock:
+        if eng.m.status().state != "on" or eng.c_deg is None:
+            raise Refused(f"the machine is {eng.m.status().state}: Enable first (the leg moves when you press)")
+        if s.calib.rev is None:
+            raise _no_file()
+        if eng.run_live():
+            raise Refused("a run is under way")
+        if eng.ramp_deg and not eng.ramp_deg.get("trim"):
+            raise Refused("a move is under way")
+        if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
+            raise Refused("trim: a leg (0-5) and a step in degrees (not 0)")
+        dq = to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]  # the raw change of +deg in theta: even -deg, odd +deg
+        z = eng.zero_deg.copy()
+        z[leg] -= dq
+        try:
+            new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", getattr(s, "geom", None))
+        except Conflict as e:
+            raise _conflict(e) from e
+        s.calib = eng.m.calib = new
         s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
-    eng.zero_deg = z
-    target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else eng.c_deg.copy()
-    target[leg] += dq
-    eng.ramp_deg = {"c0_deg": eng.c_deg.copy(), "dq_deg": target - eng.c_deg, "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
-                "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9], "th_deg": None, "trim": True}
-    eng.task = f"trim id{leg + 1} {deg:+g}"
-    eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
+        eng.zero_deg = z
+        target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else eng.c_deg.copy()
+        target[leg] += dq
+        eng.ramp_deg = {"c0_deg": eng.c_deg.copy(), "dq_deg": target - eng.c_deg,
+                        "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
+                        "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9], "th_deg": None, "trim": True}
+        eng.task = f"trim id{leg + 1} {deg:+g}"
+        eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
     return f"id{leg + 1} {deg:+g}°"
 
 
 def current(eng: Engine, ma: list[float]) -> str:
     """The drives' working current (calibration `current_ma`, mA, six legs). The G474 takes it in a CONFIG, and a CONFIG only while it is off
-    (firmware rule: the wiring is never re-mapped under power), so only then; the Enable after boots the drives with it (RAM only)."""
+    (firmware rule: the wiring is never re-mapped under power), so only then; the Enable after boots the drives with it (RAM only).
+    The check, the store write and the CONFIG are one step under eng.lock: a refusal comes before the file changes."""
     s, m = eng.s, eng.m
-    st = m.status()
-    if st.state != "off":
-        raise Refused(f"the machine is {st.state}: the G474 takes a current only while off (release first)")
-    if s.calib.rev is None:
-        raise _no_file()
-    vals = [int(round(x)) for x in ma]
-    if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
-        raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
-    try:
-        doc = _calib.store_write(s.calib, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",),
-                                 lock_timeout=LOCK_WAIT_S)
-    except Conflict as e:
-        raise _conflict(e) from e
-    new = _calib.adopt(s.calib, doc, s.calib.zero)
-    s.calib = m.calib = new
-    m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib)
-    eng.task = f"current {vals}"
-    eng.log("current", vals)
+    with eng.lock:
+        st = m.status()
+        if st.state != "off":
+            raise Refused(f"the machine is {st.state}: the G474 takes a current only while off (release first)")
+        if s.calib.rev is None:
+            raise _no_file()
+        vals = [int(round(x)) for x in ma]
+        if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
+            raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
+        try:
+            doc = _calib.store_write(s.calib, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",),
+                                     lock_timeout=LOCK_WAIT_S)
+        except Conflict as e:
+            raise _conflict(e) from e
+        new = _calib.adopt(s.calib, doc, s.calib.zero)
+        s.calib = m.calib = new
+        m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib)
+        eng.task = f"current {vals}"
+        eng.log("current", vals)
     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it"
 
 
@@ -112,6 +118,10 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
     as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
     one, or one lost; host/safety/lastpose.py seed)."""
+    # KNOWN TICK STALL (follow-up M2, not fixed here): zero_apply holds eng.lock (the tick's lock) through rezero, and the store write is
+    # inside it. Measured on oscar, 2026-12-01 (calstore's CalStore.update, fullsync): median 10-14 ms, p99 16 ms quiet and 39-66 ms at
+    # load ~110, max 143 ms under load. So the 1 kHz tick waits for the write each time a zero is applied; rezero's own compute is not timed.
+    # The 0.05 s here is the wait for calstore's lock only (a contended lock is refused, not waited on).
     out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05)
     eng.zero_deg = np.degrees(eng.s.calib.zero_error)
     eng.log(f"zero.apply source={source}: legs {legs}")
@@ -188,11 +198,13 @@ def crank_write(live, action: str, msg: dict) -> str:
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank
+    if action == "trim":  # takes eng.lock itself: the check, the store write and the memory update are one step (see trim)
+        return trim(eng, int(msg["leg"]), float(msg["deg"]))
+    if action == "current":  # likewise (see current)
+        return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
+    # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.
+    # The tick stalls for that write (the known stall: see calwrites.zero_apply, and the follow-up M2)
     with eng.lock:
-        if action == "trim":
-            return trim(eng, int(msg["leg"]), float(msg["deg"]))
-        if action == "current":
-            return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
         if msg.get("source") == "skip":
             from host.cal import skipapply  # 06 P3.7: the skip's zero, from the monitor's pending decision
 

@@ -9,6 +9,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from core import durable
 from host.cal import calibrate as C
 from host.cal import levelhold as level
 from host.cal.calfile import Outcome
@@ -41,7 +42,7 @@ def record_level(ctx: Ctx, step: str) -> None:
     cal = ctx.zero if step == "level-final" else None  # the host trims by what the coarse pass found: the final one corrects it
     jobs = [(replace(w, seed=w.seed + 1000 * (k + 1)), k, cal) for k in range(n)]
     for k, log in enumerate(ctx.pool.map(hold_job, jobs)):
-        np.savez_compressed(ctx.path(f"hold_{tag(step)}_{k}.npz"), **log, trim=np.zeros(6) if cal is None else cal)
+        durable.write_file(ctx.path(f"hold_{tag(step)}_{k}.npz"), lambda f, log=log: np.savez_compressed(f, **log, trim=np.zeros(6) if cal is None else cal))
 
 
 def analyse_level(ctx: Ctx, step: str) -> Outcome:

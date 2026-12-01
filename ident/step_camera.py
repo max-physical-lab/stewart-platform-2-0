@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from core import durable
 from host.cal import calibrate as C
 from host.cal import extrinsics as X
 from host.cal.calfile import Outcome
@@ -32,7 +33,8 @@ def record_camera(ctx: Ctx) -> None:
     w, z = ctx.world, ctx.zero
     obs, _, _ = sim.hold_markers(w, C.CAM_POSES, cal=z)
     frames = np.full(len(obs), max(1, int(0.65 * w.camera.fps)))  # (the hold's last 0.65 s at the camera's rate)
-    np.savez_compressed(ctx.path("camera_holds.npz"), poses=np.array([sp for sp, _ in obs]), px=np.array([px for _, px in obs]), frames=frames)
+    durable.write_file(ctx.path("camera_holds.npz"),
+                       lambda f: np.savez_compressed(f, poses=np.array([sp for sp, _ in obs]), px=np.array([px for _, px in obs]), frames=frames))
     run, _, _ = sim.stream_marked(w, lambda t: C.HOME * smoothstep(t), 3.0, MARKS, z)
     run.save(ctx.path("camera_still.npz"))
 

@@ -27,8 +27,9 @@ from core.paths import calibration_path
 # 2026-12-01 on oscar: at load ~110 (4 runs) median 14 ms, p99 39–66 ms, max 48–143 ms; at load 1.5 (1 run) median 10 ms, p99 16 ms,
 # max 17 ms. The old 0.05 s is under the loaded p99; 0.25 s is ~4× the worst loaded p99 and ~1.7× the worst loaded max. A waiter waits
 # only while the lock is held (a free lock is taken at once). Who waits for how long: caltrim's worker and the crank rig's trim and current
-# (outside the runner lock) use LOCK_WAIT_S; calwrites.zero_apply, the one store write under the tick's lock, uses 0.05 s (the tick waits at
-# most that long, and a contended lock is refused, not waited on); the CLI uses the default.
+# under the runner lock (the check and the save are one step: correctness over tick latency) use LOCK_WAIT_S, so the 1 kHz tick may wait
+# that long for a contended calhist lock; calwrites.zero_apply's store write under the tick's lock uses 0.05 s (a contended lock is refused,
+# not waited on; its measured stall is in calwrites.zero_apply); the CLI uses the default.
 LOCK_WAIT_S = 0.25
 HOST_KEYS = ("legmap", "sign", "turns", "zero", "current_ma")
 STORE_KEYS = ("rev", "write", "host_writes", "geom")  # (the store's own: an actor's change to `geom` is counted, see update)

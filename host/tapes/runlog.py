@@ -17,10 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
-from host.tapes import tape as _tape
-
-from host.link import reads as rd
 from core import durable
+from host.link import reads as rd
+from host.tapes import tape as _tape
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame

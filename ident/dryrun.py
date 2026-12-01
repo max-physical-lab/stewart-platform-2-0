@@ -20,10 +20,10 @@ from pathlib import Path
 import numpy as np
 
 from core import procpool
+from core import durable
 from . import bringup
 from core import paths
 from host.cal.calfile import CalFile
-from core import durable
 from core.rig import rig_of
 from space.cores import workers
 

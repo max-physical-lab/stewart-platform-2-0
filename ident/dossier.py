@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import durable
 from host.cal.calibrate import Cal
 from host.tapes.runlog import RunLog
 
@@ -37,7 +38,7 @@ class Dossier:
         return RunLog.load(self.path / f"{name}.npz")
 
     def put_balance(self, name: str, log: dict) -> None:
-        np.savez_compressed(self.path / f"balance_{name}.npz", t=log["t"], est_pos=log["est_pos"], cmd=log["cmd"])
+        durable.write_file(self.path / f"balance_{name}.npz", lambda f: np.savez_compressed(f, t=log["t"], est_pos=log["est_pos"], cmd=log["cmd"]))
 
     def balance(self, name: str) -> dict:
         d = np.load(self.path / f"balance_{name}.npz")

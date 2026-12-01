@@ -8,10 +8,10 @@ from __future__ import annotations
 import json
 import numpy as np
 
+from core import durable
 from host.cal.calfile import Outcome
 from host.cal.calibrate import HOME
 from .ctx import Ctx
-from core import durable
 
 STEP_DEG = 3.0  # deg of crank: the legmap step (others held, <= 1 A on the real drive)
 COS_MIN, GAP_MIN, CONFUSABLE_MIN = 0.97, 0.15, 20.0  # a leg's column explains the step; its runner-up is this far below; legs this far apart (deg)
@@ -50,7 +50,7 @@ def record_legmap(ctx: Ctx) -> None:
     t = ctx.truth
     assert t is not None
     px = np.array(list(ctx.pool.map(leg_job, [(ctx.world, list(t.perm), list(t.sign), a) for a in range(6)])))
-    np.savez_compressed(ctx.path("legmap.npz"), px=px, step_deg=STEP_DEG)
+    durable.write_file(ctx.path("legmap.npz"), lambda f: np.savez_compressed(f, px=px, step_deg=STEP_DEG))
 
 
 def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:

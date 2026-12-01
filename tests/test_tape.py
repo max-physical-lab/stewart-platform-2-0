@@ -23,7 +23,7 @@ def test_run_writer_lines_are_byte_identical_to_the_old_format(tmp_path):
     w.line("header", wall=1.5, t=2.0, th0=[1.0, 2.0])
     w.line("tick", t=2.005, theta_cmd=None, g474_t=[None, 3.25])
     w.close("end", phase="done", why="", wall=9.0, t=3.0, prog=1.0)
-    assert w.join(10)
+    assert w.join(10) == ""  # the file is whole: no write error
     text = open(tmp_path / "run.jsonl").read()
     head = json.dumps({"kind": "header", "wall": 1.5, "t": 2.0, "th0": [1.0, 2.0]}) + "\n"
     tick = json.dumps({"kind": "tick", "t": 2.005, "theta_cmd": None, "g474_t": [None, 3.25]}) + "\n"
@@ -50,7 +50,7 @@ def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch
     dropped_before_close = w.dropped
     gate.set()
     w.close("end", phase="aborted", why="test")
-    assert w.join(10)
+    assert w.join(10) == ""  # the file is whole: no write error
     rows = [json.loads(x) for x in open(tmp_path / "run.jsonl")]
     assert rows[-1]["kind"] == "end" and rows[-1]["dropped"] == dropped_before_close
     assert len(rows) - 1 + dropped_before_close == 50  # every tick line is written or counted as dropped
@@ -122,3 +122,53 @@ def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="disk gone"):
         write_run(other, HDR, run, trim=None, loop=None, ended="done")
     assert not other.exists() and os.listdir(tmp_path) == ["x.tape.jsonl.gz"]  # no hidden temporary left behind
+
+
+def test_a_run_file_stays_readable_after_a_crash_mid_run(tmp_path):
+    """The tape is a stream: a crash before `close` keeps every line the writer had written (the raw record is never lost to a rename)."""
+    path = tmp_path / "run.jsonl"
+    w = tape.RunWriter(str(path))
+    w.line("header", schema=tape.SCHEMA, run_kind="t", channels={})
+    w.line("tick", t=0.0, theta_cmd=[0.0] * 6, theta_read=[0.0] * 6, phase="running", prog=0.0, rate=1.0, wall=0.0)
+    deadline = time.time() + 5
+    while sum(1 for ln in open(path) if ln.strip()) < 2 and time.time() < deadline:
+        time.sleep(0.01)
+    rec = tape.read(str(path))  # no close: the process is gone; the file as it stands is the record
+    assert rec.header["run_kind"] == "t" and len(rec.ticks) == 1 and rec.end is None
+    w.close("end", phase="aborted", why="crash", wall=0.0, t=0.0, prog=0.0)
+    assert w.join(10) == ""
+
+
+def test_a_write_error_is_recorded_passed_on_and_returned_by_join(tmp_path, monkeypatch):
+    """A failed write: the error is in the file's end line (write_error), passed to on_error, and join returns it; the lines after it are
+    dropped and counted, never silently."""
+    seen = []
+
+    class Flaky:
+        def __init__(self, fh):
+            self.fh, self.n = fh, 0
+
+        def write(self, text):
+            self.n += 1
+            if self.n == 2:
+                raise OSError("disk gone")
+            return self.fh.write(text)
+
+        def flush(self):
+            return self.fh.flush()
+
+        def close(self):
+            return self.fh.close()
+
+    path = tmp_path / "run.jsonl"
+    w = tape.RunWriter(str(path), on_error=seen.append)
+    monkeypatch.setattr(w, "_fh", Flaky(w._fh))  # (swapped before any line is queued)
+    w.line("header", schema=tape.SCHEMA, run_kind="t", channels={})
+    w.line("tick", t=0.0, theta_cmd=None, theta_read=[0.0] * 6)  # the second write: refused
+    w.line("tick", t=0.005, theta_cmd=None, theta_read=[0.0] * 6)  # dropped, counted
+    w.close("end", phase="done", why="", wall=0.0, t=0.0, prog=0.0)
+    err = w.join(10)
+    assert "disk gone" in err and seen == [err]
+    lines = [json.loads(ln) for ln in open(path) if ln.strip()]
+    assert [ln["kind"] for ln in lines] == ["header", "end"]
+    assert "disk gone" in lines[-1]["write_error"] and lines[-1]["dropped"] >= 1

@@ -14,10 +14,10 @@ from pathlib import Path
 
 import numpy as np
 
+from core import durable
 from plant.sensor import CameraSpec
 
 from .sim import World
-from core import durable
 
 BALL_NAMES = ("golf", "pingpong", "tennis")
 WALL = {"distance": 0.30, "azimuth": 270.0}  # the wall's setup: where the tape says it stands

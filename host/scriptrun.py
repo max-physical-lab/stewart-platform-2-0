@@ -57,6 +57,7 @@ class ScriptRun:
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
         self._w: tape.RunWriter | None = None  # open while the run records
         self._closed_w: tape.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
+        self.tape_error = ""  # the run's file stopped being written (the writer's error): the run goes on, the record is not whole
 
     # ---- the platform's: the way home, then the script about it (host/served/realscripts.py, host/scriptverb.py)
     def elapsed(self, t: float) -> float:
@@ -114,7 +115,7 @@ class ScriptRun:
         self.th0, self.phase = th0, "running"
         self.progress = Progress(self.dur)
         self.progress.last = now
-        self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
+        self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"), on_error=self._tape_failed)
         self.file = self._w.path
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
         if st.replay_of is not None:
@@ -163,6 +164,13 @@ class ScriptRun:
             self._closed_w, self._w = self._w, None
         return True
 
+    def _tape_failed(self, err: str) -> None:
+        """The writer thread's callback: the file is not whole from here on (the run itself goes on)."""
+        self.tape_error = err
+
     def settle(self, timeout: float | None = None) -> bool:
         """Wait until the file's writer has written its end line (the stat line goes after it); True when it has (or there is none)."""
-        return True if self._closed_w is None else self._closed_w.join(timeout)
+        if self._closed_w is None:
+            return True
+        self._closed_w.join(timeout)
+        return self._closed_w.done

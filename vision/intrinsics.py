@@ -20,6 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from core import durable
 from .target import Target, detect, detector
 
 MIN_CORNERS = 12  # a view with fewer corners does not constrain its own pose: dropped
@@ -47,7 +48,7 @@ class Intrinsics:
                           float(d["rms"]), int(d["views"]), bool(d["through_cover"]))
 
     def save(self, path: Path) -> None:
-        Path(path).write_text(json.dumps(self.to_json(), indent=1))
+        durable.replace_file(path, json.dumps(self.to_json(), indent=1).encode())
 
     @staticmethod
     def load(path: Path) -> Intrinsics:

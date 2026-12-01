@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from core import durable
 from host.posehold import windows
 
 
@@ -61,5 +62,5 @@ def collect_holds(tape: str, dest) -> str:
     run = RunLog.from_tape(tape)
     px, count = holds(run.frame_t, run.frame_px, float(t0), par["poses"], float(par["dwell"]), float(par["move"]))
     poses = np.asarray(par["poses"], float) + HOME
-    np.savez_compressed(dest, poses=poses, px=px, frames=count)
+    durable.write_file(dest, lambda f: np.savez_compressed(f, poses=poses, px=px, frames=count))
     return str(dest)
