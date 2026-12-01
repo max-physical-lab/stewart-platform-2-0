@@ -77,6 +77,9 @@ class RealLive(Stops, Drive):
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
         self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop thread's (one at a time)
+        # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
+        # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
+        self.swap, self.serial_token = threading.Lock(), None
         self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
@@ -106,21 +109,38 @@ class RealLive(Stops, Drive):
         silence handling holds the drives, R38). The host commands nothing while absent. The device is looked for again, as live.opening says
         (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""
         from ..link.relink import Relink
-        old = self.session
-        self.session = Session.absent(why)
-        old.close(stop=True)
-        for c in (done := [c for c in self.companions if isinstance(c, Relink)]):  # (an earlier one has adopted: connected now)
-            c.stop()  # (asked to stop before the release; a try past its last halt check can still finish its claim, the join waits 2 s at most)
-        CalStore().release_serial()  # the port is let go with the old session: its marker and note go (the claim used the same file)
+        done = [c for c in self.companions if isinstance(c, Relink)]  # (an earlier one has adopted: connected now)
+        for c in done:
+            c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
+        with self.swap:  # waits for an adoption under way (it holds `swap`); no join is made while it is held
+            old, self.session = self.session, Session.absent(why)
+            try:
+                old.close(stop=True)
+            finally:
+                self._let_go_port()  # the port is let go with the old session: its marker and note go, even if its close raised
+        for c in done:
+            c.stop()  # the tries end (a try past its last halt check finishes under `swap`, and its session is closed there, not adopted)
+        if self._closed or self._stop.is_set():  # a stop under way: no new try
+            self.companions = [c for c in self.companions if c not in done]
+            return
         relink = Relink(self, self.spec, first)
         self.companions = [c for c in self.companions if c not in done] + [relink]
         if self.thread.is_alive():
             relink.start()
 
-    def adopt(self, session: Session, spec: machsel.MachineSpec) -> None:
-        """The device an absent hub waited for is here (host/link/relink.py): its session takes over, and a crank-level rig's loop is made for it
-        and started with the session's threads. The absent session is closed (it has nothing to stop)."""
-        old, self.session, self.spec = self.session, session, spec
+    def _let_go_port(self) -> None:
+        """The port's claim of the session that held it goes (its marker and its note), once."""
+        token, self.serial_token = self.serial_token, None
+        if token is not None:
+            CalStore().release_serial(token)
+
+    def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
+        """The device an absent hub waited for is here (host/link/relink.py): its session takes over, with the port claim `token` it was
+        opened under, and a crank-level rig's loop is made for it and started with the session's threads. The absent session is closed (it
+        has nothing to stop). Called by the relink under `swap`, after its halt check."""
+        if self.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
+            raise RuntimeError("adopt over a live port claim")
+        old, self.session, self.spec, self.serial_token = self.session, session, spec, token
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
             from .realbuild import attach
@@ -187,9 +207,12 @@ class RealLive(Stops, Drive):
                 return
             self._closed = True
             for c in self.companions:
-                c.stop()
-            self.session.close(stop=True)
-            CalStore().release_serial()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py)
+                c.stop()  # (the tries end first, joined outside `swap`: none adopts after this)
+            with self.swap:
+                try:
+                    self.session.close(stop=True)
+                finally:
+                    self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()
 

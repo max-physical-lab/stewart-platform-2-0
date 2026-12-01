@@ -105,7 +105,7 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))  # rev 2
     closed: list = []
     live = connected_live(FakeMachine(), closed)
-    CalStore(path).claim_serial("/dev/cu.usbmodem11301", "host.server real:D6B0C1")  # the hub's claim, as realbuild makes it
+    live.serial_token = CalStore(path).claim_serial("/dev/cu.usbmodem11301", "host.server real:D6B0C1")  # the hub's claim, as realbuild makes it
     assert _calcli_trim_discard(path).returncode == 2  # held while connected
     assert owner.read() is not None and CalStore(path).held_path().exists()
 

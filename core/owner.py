@@ -1,9 +1,12 @@
-"""Who holds a single-owner device: `<state>/run/<name>.owner`, a JSON note {pid, label, device, since, git}.
+"""Who holds a single-owner device: `<state>/run/<name>.owner`, a JSON note {pid, label, device, since, started, token, git}.
 
 Two devices have one: the G474's serial port (`SERIAL`, 04 P1.9, 13 §A3; the lock itself is the port's, pyserial `exclusive=True` in
 host/link/linkio.py SerialTransport, the note only names the holder so the loser says who won) and the board camera (vision/camowner.py,
-13 §A9, written by camd). A second opener refuses before it opens the device. A note whose pid is dead (or unreadable) is no owner: a
-crash leaves nothing held. A process removes only its own note. stdlib only (the bench and lab tools import it)."""
+13 §A9, written by camd). A second opener refuses before it opens the device. A note whose process is dead (or unreadable) is no owner: a
+crash leaves nothing held. A pid reused by another process is dead too: the note records the holder's start time (`started`), and a
+process that does not start when the note says is not its holder (`alive`). `token` names one claim: a release removes the note only when
+the token matches, so an older claim from this same process cannot remove a newer one's note. A process removes only its own note.
+stdlib plus psutil (already a project dependency; the bench and lab tools import this module)."""
 
 from __future__ import annotations
 
@@ -11,22 +14,38 @@ import json
 import os
 import subprocess
 import time
+import uuid
 from pathlib import Path
 
+import psutil
+
 from . import paths
+
+START_TOLERANCE = 1.0  # s: a process's start time as psutil reports it is compared to the note's, within this
 
 
 class Owned(RuntimeError):
     """Another live process holds the device (its describe() in the message)."""
 
 
-def _alive(pid: int) -> bool:
+def alive(note: dict) -> bool:
+    """Whether the process a note names is still the one that wrote it: the pid exists, it started at the time the note recorded
+    (`started`), and not after the note's `since` (a pid reused by a later process is dead). A note without `started` (written before
+    this check) is judged by its pid alone. A process whose start time psutil cannot read (another user's) counts as alive."""
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
+        pid = int(note["pid"])
+    except (KeyError, TypeError, ValueError):
         return False
-    except PermissionError:  # alive, another user's
+    try:
+        start = psutil.Process(pid).create_time()
+    except psutil.NoSuchProcess:
+        return False
+    except psutil.Error:  # (access denied: alive, its start time not ours to read)
         return True
+    if "started" in note and abs(start - float(note["started"])) > START_TOLERANCE:
+        return False
+    if "since" in note and start > float(note["since"]) + START_TOLERANCE:
+        return False
     return True
 
 
@@ -46,13 +65,13 @@ class Note:
         return paths.run_dir() / f"{self.name}.owner"
 
     def read(self) -> dict | None:
-        """The live owner's note, or None (no file, unreadable, or its pid is gone)."""
+        """The live owner's note, or None (no file, unreadable, or its process is gone)."""
         try:
             note = json.loads(self.path().read_text())
-            pid = int(note["pid"])
+            int(note["pid"])
         except (OSError, ValueError, KeyError, TypeError):
             return None
-        return note if _alive(pid) else None
+        return note if alive(note) else None
 
     def describe(self, note: dict | None = None) -> str:
         n = self.read() if note is None else note
@@ -62,26 +81,34 @@ class Note:
         return f"held by {n.get('label')} pid {n.get('pid')} since {since}"
 
     def draft(self, device: str, label: str) -> dict:
-        """The note this process would write. Its git sha (a subprocess, up to 2 s) is read here: a caller holding a lock takes this first."""
-        return {"pid": os.getpid(), "label": label, "device": device, "since": time.time(), "git": _git()}
+        """The note this process would write. Its git sha (a subprocess, up to 2 s) is read here: a caller holding a lock takes this first.
+        The start time is this process's own (read now, not cached: a forked child is its own process)."""
+        return {"pid": os.getpid(), "label": label, "device": device, "since": time.time(),
+                "started": psutil.Process().create_time(), "token": uuid.uuid4().hex, "git": _git()}
 
     def claim(self, device: str, label: str, draft: dict | None = None) -> None:
         """This process holds `device` now (Owned when another live process does). `draft`: the note from draft() (taken before the caller's
-        lock), else made here. Written whole (a rename): never half a note."""
+        lock), else made here. Written whole (a rename): never half a note; a failed write leaves no temporary file."""
         n = self.read()
         if n is not None and int(n["pid"]) != os.getpid():
             raise Owned(f"{device}: {self.describe(n)}")
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_name(f".{p.name}.{os.getpid()}")
-        tmp.write_text(json.dumps(draft if draft is not None else self.draft(device, label)))
-        os.replace(tmp, p)
-
-    def release(self) -> None:
-        """The note goes, if it is this process's (another's is never removed)."""
         try:
-            if int(json.loads(self.path().read_text())["pid"]) == os.getpid():
-                self.path().unlink()
+            tmp.write_text(json.dumps(draft if draft is not None else self.draft(device, label)))
+            os.replace(tmp, p)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+
+    def release(self, token: str | None = None) -> None:
+        """The note goes, if it is this process's own and, given `token`, that claim's. Another's is never removed."""
+        try:
+            n = json.loads(self.path().read_text())
+            if int(n["pid"]) != os.getpid() or (token is not None and n.get("token") != token):
+                return
+            self.path().unlink()
         except (OSError, ValueError, KeyError, TypeError):
             pass
 

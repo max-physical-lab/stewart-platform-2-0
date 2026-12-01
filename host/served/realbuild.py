@@ -103,19 +103,22 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     # The port is claimed BEFORE Session.opened reads the calibration, under the calibration store's lock (CalStore.claim_serial): every write
     # is checked under that same lock (CalStore._refuse_if_held), so one either landed before the claim (this open reads it) or is refused.
     # Released on any failure.
+    token = None  # the claim's token (CalStore.claim_serial): the live session holds it, and whoever lets the port go passes it
     if spec.device is not None:
         try:
-            CalStore().claim_serial(spec.device, f"host.server {spec}")
+            token = CalStore().claim_serial(spec.device, f"host.server {spec}")
         except Conflict as e:  # the calibration's lock stayed taken (a write under way): refused for now, the page retries as for a busy port
             raise machsel.MachineRefused(f"the calibration is being written; try again: {e}") from e
     try:
         s = Session.opened(spec, opening)
     except BaseException:
-        CalStore().release_serial()
+        if token is not None:
+            CalStore().release_serial(token)
         raise
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
+        live.serial_token = token
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/link/relink.py)
             from ..link.relink import Unplug
@@ -127,6 +130,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         try:
             s.close()
         finally:
-            CalStore().release_serial()
+            if token is not None:
+                CalStore().release_serial(token)
         raise
     return live

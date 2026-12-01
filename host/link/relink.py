@@ -30,51 +30,63 @@ class Relink:
     def start(self) -> None:
         self._thread.start()
 
-    def stop(self) -> None:
+    def request_stop(self) -> None:
+        """Asks the try to end, without waiting: from here no session is adopted (the halt check is made under RealLive.swap, the lock that
+        also serialises the swap of the session), and a claim already made is let go by the try itself."""
         self._halt.set()
+
+    def stop(self) -> None:
+        self.request_stop()
         if self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(2.0)
+
+    def _let_go(self, token: str | None) -> None:
+        if token is not None:
+            CalStore().release_serial(token)
 
     def _run(self) -> None:
         wait = BACKOFF[0] if self.first is None else self.first
         while not self._halt.wait(wait):
             self.tries += 1
+            token = None
             try:
                 spec = machsel.resolve(self.spec)
                 # the same order as realbuild.build: the port is claimed under the calibration store's lock before the gate reads the calibration.
                 # A try with no device claims nothing (resolve raises first). A try that claims and then fails its open releases the claim, so the
                 # note names the port's holder only while a session of this hub is open on it.
                 if spec.device is not None:
-                    CalStore().claim_serial(spec.device, f"host.server {spec}")
+                    token = CalStore().claim_serial(spec.device, f"host.server {spec}")
                 if self._halt.is_set():  # stop() came during the claim: nothing is opened, the claim goes
-                    CalStore().release_serial()
+                    self._let_go(token)
                     return
                 try:
                     session = Session.opened(spec, self.live.opening)
                 except BaseException:
-                    CalStore().release_serial()
+                    self._let_go(token)
                     raise
-                if self._halt.is_set():  # stop() came during the open: the session is not adopted, and the port goes
-                    try:
-                        session.close()
-                    finally:
-                        CalStore().release_serial()
-                    return
             except (machsel.MachineRefused, LinkError, owner.Owned, Conflict) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
                 self.live.session.machine.update(str(e))
                 wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
                 continue
-            try:
-                self.live.adopt(session, spec)
-            except BaseException:
-                # adopt takes the session as its first step: a session it already holds is the live hub's (closed and its claim released by
-                # RealLive._shutdown); only one it did not take is this try's to let go.
-                if self.live.session is not session:
+            with self.live.swap:  # the halt check and the adoption are one step against RealLive.demote and its shutdown, which swap the session
+                # under the same lock: a try halted before this point never adopts, and one that adopted is closed by the swap, never left unmarked
+                if self._halt.is_set():  # stop() came during the open: the session is not adopted, and the port goes
                     try:
                         session.close()
                     finally:
-                        CalStore().release_serial()
-                raise
+                        self._let_go(token)
+                    return
+                try:
+                    self.live.adopt(session, spec, token)
+                except BaseException:
+                    # adopt installs the session and the claim as its first step: one it did not take is this try's to close and let go
+                    # (one it took is RealLive's, closed and released by its shutdown or demote)
+                    if self.live.session is not session:
+                        try:
+                            session.close()
+                        finally:
+                            self._let_go(token)
+                    raise
             return
 
 
