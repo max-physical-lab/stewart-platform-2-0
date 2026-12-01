@@ -16,7 +16,6 @@ import numpy as np
 from host.link import wire
 from host.emulator import USB_ONE_WAY, Emulator
 from host.link.linkcore import DEAF_FRAMES, DEAF_STALL, LinkCore
-from host.link.linkio import AHEAD
 
 
 class Log:
