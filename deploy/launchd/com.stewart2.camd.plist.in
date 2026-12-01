@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Rendered by deploy/install.sh camd (@HOME@ = $HOME); do not edit the installed copy. Every service: deploy/sp2-host.sh.
-     The camera needs a TCC grant a launchd job may not get: an app-bundle variant (`open -W -a`) is P3.10 / U6. -->
+     The camera needs a TCC grant a launchd job may not get: an app-bundle variant (`open -W -a`) is not implemented. -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>

@@ -63,7 +63,7 @@ if [ -d "$deploys" ]; then
   live=$(for l in "$deploys"/*; do [ -L "$l" ] && readlink "$l" | sed 's|.*/||'; done)
   ls -dt "$deploys"/sp2-* 2>/dev/null | while IFS= read -r d; do
     name=${d##*/}
-    [ "$name" != sp2-live ] || continue  # com.stewart2.twin's rollback (removed by hand once sim has run 7 days: 00-R28)
+    [ "$name" != sp2-live ] || continue  # com.stewart2.twin's rollback (removed by hand once sim has run 7 days)
     printf '%s\n' "$live" | grep -qxF "$name" && continue
     echo "$d"
   done | tail -n +4 | while IFS= read -r d; do
