@@ -219,7 +219,7 @@ def static_provenance() -> dict:
         raw = rig_bytes()
     except FileNotFoundError:  # a tree never built: the header says so (None), it does not fail
         raw = None
-    hw = json.loads((paths.ROOT / "cad" / "hardware.json").read_text())
+    hw = json.loads(paths.hardware_json().read_text())
     return {"git": code.commit(), "host_role": _role(), "rig_sha": hashlib.sha256(raw).hexdigest() if raw else None,
             "robot_hash": robotjson.robot_hash(json.loads(raw)) if raw else None, "crank_mm": hw["crank_len"]}
 
