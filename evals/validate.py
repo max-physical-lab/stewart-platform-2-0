@@ -33,7 +33,7 @@ from host.session.scripts import SCRIPTS
 from twin.massmodel import mech_model
 from kin.crank import CrankIK
 from mech.rigid import simulate
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 
 from hw.ball import BALLS

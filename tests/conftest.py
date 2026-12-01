@@ -174,12 +174,12 @@ def mjcf_path() -> Path:
 
 @pytest.fixture(scope="session")
 def platform_ik(rig_json):
-    """The host's IK (space/platform.py, the only one: no IK in the browser),
+    """The host's IK (space/tracked_platform.py, the only one: no IK in the browser),
     as the tests read it: poses -> {homeQ, solved: [{pose, ok, legs,
     crankDeg, Tp, plate, q, bodies}]}, each pose from pose 0 (as a user
     commands it); transforms {R: row-major 9, t} mm, bodies[leg][k] the chain
     body k (crank … mount) on its forward chain."""
-    from space.platform import Platform
+    from space.tracked_platform import Platform
     P = Platform(rig_json)
     T = lambda R, t: {"R": np.asarray(R).reshape(9).tolist(), "t": np.asarray(t).tolist()}
 

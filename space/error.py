@@ -26,7 +26,7 @@ import numpy as np
 
 from . import ikpose, nbfall, reach
 from kin.crank import euler_of
-from .kin import pose_T
+from .legkin import pose_T
 from core.angle import wrap
 from core.rot import rot
 
@@ -129,7 +129,7 @@ def ratios(c, d, err) -> dict:
 def slack(P, err: Err) -> dict:
     """P at a solved pose -> {dq: 6×6 rad, ratio: 6×6 each body's (crank …
     mount; ratios), rigid: the plate's, ball: the IK at the ball's states
-    (space/platform.py Ball)}, or {stop} if within the error a leg can leave
+    (space/tracked_platform.py Ball)}, or {stop} if within the error a leg can leave
     its IK or its branch (at a state, or between them: its reach residuals'
     fall) or come near a singularity (a joint's series over the ball not
     shrinking: ratio ≥ 1). P is left as it was."""

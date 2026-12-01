@@ -26,9 +26,9 @@ import numpy as np
 
 from . import terms
 from .collide import CLEAR, ZONE, Collider
-from .kin import bearing
+from .legkin import bearing
 from .limits import Limits, swept_state
-from .platform import Platform
+from .tracked_platform import Platform
 from .scene import Scene, load_scene
 
 NEAR = 12  # near misses reported (the closest)

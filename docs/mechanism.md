@@ -49,7 +49,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 
 ## 逆運動學（closed-form，沒有迭代）
 
-解只在主機：`space/ik.py`（numba 核心）、`space/platform.py`（分支追蹤；性質測試 `tests/test_space_platform.py`）。頁面不跑 IK，依主機給的關節向量組 FK（`web/shared/kin/placement.js` `jointState`），控制頁 ghost 的頂板與頂座由姿態直接擺（`bolted`），見 [`architecture.md`](architecture.md)〈頁面不跑 IK〉。
+解只在主機：`space/ik.py`（numba 核心）、`space/tracked_platform.py`（分支追蹤；性質測試 `tests/test_space_tracked_platform.py`）。頁面不跑 IK，依主機給的關節向量組 FK（`web/shared/kin/placement.js` `jointState`），控制頁 ghost 的頂板與頂座由姿態直接擺（`bolted`），見 [`architecture.md`](architecture.md)〈頁面不跑 IK〉。
 
 1. A：`|T(upper) − L(θ)| = rod_len`，L 繞 A 旋轉 → `a·cosθ + b·sinθ = k`，有兩個解。
 2. Rc、R1：讓連桿方向對準 upper（Paden–Kahan 子問題 2）。

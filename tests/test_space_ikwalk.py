@@ -7,15 +7,15 @@ space jumps at the real ones), the same jump failures."""
 import numpy as np
 import pytest
 
-import space.platform as platform
-from space.kin import MAX_DEPTH, MAX_JOINT_STEP, pose_T
+import space.tracked_platform as tracked_platform
+from space.legkin import MAX_DEPTH, MAX_JOINT_STEP, pose_T
 from core.angle import wrap
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 
 
 def _reference(P, pose, max_step, max_depth):
-    """The Python walk Platform.solve ran before (space/platform.py at 4c619b8)."""
+    """The Python walk Platform.solve ran before (space/tracked_platform.py at 4c619b8)."""
     def walk(pose, depth):
         _, r = P._attempt(pose, P.qs, P.branches)
         if not r["ok"].all():
@@ -39,8 +39,8 @@ def _reference(P, pose, max_step, max_depth):
 
 @pytest.mark.parametrize("max_step, max_depth", [(MAX_JOINT_STEP, MAX_DEPTH), (np.radians(10), 4)])
 def test_the_compiled_walk_is_the_recursion(monkeypatch, max_step, max_depth):
-    monkeypatch.setattr(platform, "MAX_JOINT_STEP", max_step)
-    monkeypatch.setattr(platform, "MAX_DEPTH", max_depth)
+    monkeypatch.setattr(tracked_platform, "MAX_JOINT_STEP", max_step)
+    monkeypatch.setattr(tracked_platform, "MAX_DEPTH", max_depth)
     rig = load_scene().rig
     new, ref = Platform(rig), Platform(rig)
     rng = np.random.default_rng(7)

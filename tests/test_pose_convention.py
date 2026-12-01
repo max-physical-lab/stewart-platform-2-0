@@ -1,5 +1,5 @@
 """The pose convention R = Rz(yaw)·Ry(pitch)·Rx(roll) (kin/crank.py) against the space package: the forward (kin's pose_rotation
-against space/kin.py's pose_T, the numba ikpose kernel) and the inverse (kin's euler_of on the space forward, and the pose_of round
+against space/legkin.py's pose_T, the numba ikpose kernel) and the inverse (kin's euler_of on the space forward, and the pose_of round
 trip), on random poses inside the crank workspace. Both packages build R through the one kernel (kin/crankkernel.py rpy_matrix);
 this test keeps them meeting, and the one inverse (euler_rpy) is checked against the forward it inverts."""
 
@@ -8,7 +8,7 @@ import pytest
 
 from core.rig import rig_of
 from kin.crank import CrankIK, euler_of, pose_of, pose_rotation
-from space.kin import pose_T
+from space.legkin import pose_T
 from space.scene import ASSETS
 
 

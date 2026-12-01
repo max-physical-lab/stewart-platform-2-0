@@ -1,4 +1,4 @@
-"""plant/external.py: the world's loads on the plant — the impulse a profile
+"""plant/loads.py: the world's loads on the plant — the impulse a profile
 gives is its rows' (ZOH), a force at a point is that force plus its moment
 about the plate's origin, a plate-frame load turns with the plate, a base
 profile is gravity g − a and gives g back, the weight is a body whose weight
@@ -10,7 +10,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from plant.external import NSLOT
+from plant.loads import NSLOT
 from plant.plant import Plant
 from tests.helpers import bits
 
@@ -73,7 +73,7 @@ def test_plate_frame_turns_and_base_is_gravity(plant):
     assert not x.active(j) and bits(p.m.opt.gravity, g0)  # g back, exactly
     R = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])  # a quarter turn about z: x -> y
     E = np.zeros(29)
-    from plant.external import FRAME, W, total
+    from plant.loads import FRAME, W, total
     X = np.zeros((NSLOT, 11))
     X[0, :4], X[0, FRAME] = (1, 0, 1, 1), 1
     T = _rows(F=(1.0, 0, 0), M=(0, 0, 0.5))

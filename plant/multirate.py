@@ -43,7 +43,7 @@ from numba import types
 
 from source.jitcache import fresh
 
-from plant import external, gate, hit, impact
+from plant import gate, hit, impact, loads
 from plant.mjlib import LIBMUJOCO
 from source.terms import MULTIRATE_DEFAULTS
 
@@ -154,16 +154,16 @@ def shafts(F, MV, ratio, q0, theta, omega):
 
 @numba.njit(cache=True)
 def load(MW, E, on, grav, R):
-    """One DT's world loads into the macro's sums (external.total just wrote them; R: the plate's
+    """One DT's world loads into the macro's sums (loads.total just wrote them; R: the plate's
     xmat), and as the plate's xfrc this DT (the predictor's)."""
     if on:
         for c in range(6):
-            MW[c] += E[external.W + c]
+            MW[c] += E[loads.W + c]
         MW[WON] = 1.0
-        external.to_xfrc(R, E, MW[XNOW:XNOW + 6])
+        loads.to_xfrc(R, E, MW[XNOW:XNOW + 6])
     else:
         MW[XNOW:XNOW + 6] = 0.0
-    if E[external.MOVING] != 0.0:
+    if E[loads.MOVING] != 0.0:
         MW[WMOV] = 1.0
     for c in range(3):
         MW[6 + c] += grav[c]
@@ -201,15 +201,15 @@ def close(MI, MV, MW, ctrl, qfrc, xfrc_plate, E, R, grav, dof, dt):
         qfrc[dof[i]] += MV[SPASS, i] / j
     if MW[WON] != 0.0:
         for c in range(6):
-            E[external.W + c] = MW[c] / j
-        external.to_xfrc(R, E, xfrc_plate)
+            E[loads.W + c] = MW[c] / j
+        loads.to_xfrc(R, E, xfrc_plate)
     else:
         for c in range(6):
             xfrc_plate[c] = 0.0
-    if MW[WMOV] != 0.0:  # the base moved within the macro: its mean for MuJoCo, and external.total writes
+    if MW[WMOV] != 0.0:  # the base moved within the macro: its mean for MuJoCo, and loads.total writes
         for c in range(3):  # g anew next DT (the base's now, or g itself once it stopped: a mean never stays)
             grav[c] = MW[6 + c] / j
-        E[external.MOVING] = 1.0
+        E[loads.MOVING] = 1.0
     MW[:XNOW] = 0.0
     return j * dt
 

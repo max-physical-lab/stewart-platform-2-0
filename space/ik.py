@@ -2,7 +2,7 @@
 (numba), so a solve costs microseconds, not numpy's per-call
 overhead (~150 small array operations: ~0.9 ms).
 
-Arrays per leg (space/kin.Legs builds them): P, W 6×3 joint points and unit
+Arrays per leg (space/legkin.Legs builds them): P, W 6×3 joint points and unit
 axes (A Rc R1 Rr R2 R3), lower, upper, d0 (rod direction at zero), pivot,
 e1, e2, ref (3), rod, c (scalars). A transform is R 3×3, t 3.
 """

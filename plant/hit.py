@@ -127,7 +127,7 @@ def air(qpos, qvel, o, a, kd, km, push, out):
 @numba.njit(cache=True)
 def touched(v_before, qvel, o, f, mass, g, dt):
     """The step from v_before changed the ball's velocity by more than gravity (g, all three axes: a base
-    pushed sideways tilts it, plant/external.py) and f (N) can."""
+    pushed sideways tilts it, plant/loads.py) and f (N) can."""
     e0 = qvel[o] - v_before[0] - (f[0] / mass + g[0]) * dt
     e1 = qvel[o + 1] - v_before[1] - (f[1] / mass + g[1]) * dt
     e2 = qvel[o + 2] - v_before[2] - (f[2] / mass + g[2]) * dt
@@ -203,7 +203,7 @@ def sub_air(hits, qpos, qvel, B, HB, push, out):
 
 @numba.njit(cache=True)
 def after(hits, qpos, qvel, B, HB, dt, fb, grav):
-    """After a plant step: touched (grav: gravity now, the vector: the base's shaking moves it, plant/external.py),
+    """After a plant step: touched (grav: gravity now, the vector: the base's shaking moves it, plant/loads.py),
     the lowest z."""
     hits[1] = 1.0 if touched(fb[3:6], qvel, HB[DOF], fb, B[MASS], grav, dt) else 0.0
     hits[2] = min(hits[2], qpos[HB[QADR] + 2])

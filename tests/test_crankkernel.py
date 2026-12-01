@@ -10,7 +10,7 @@ import pytest
 from kin import crank as kin, crankkernel as kinkernel
 from kin.crank import ZERO, CrankIK, pose_rotation
 from core.angle import wrap as _wrap
-from source.platform import mirrors_accelerate
+from source.float_env import mirrors_accelerate
 from tests.floatcmp import EPS, same
 
 # off Accelerate's order: sum-order noise (1e-16 relative) through a Newton solve that stops at its tolerance;

@@ -9,7 +9,7 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the drives at the servo's DT (1e-4 s), as fitted; MuJoCo at `macro` DTs where nothing fast is near (multirate.py);
 - a ball (hw/ball.py) on the plate collider, with quadratic air drag; its impacts an event (plant/impact.py);
-- the world's loads (xfrc_applied on the plate) and a weight's body on it (plant/external.py);
+- the world's loads (xfrc_applied on the plate) and a weight's body on it (plant/loads.py);
 - without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
   model of their own, built on its first ray (`visual`), the table's height comes from the full
   model's world body (plant/visual.py); MuJoCo's asset cache off.
@@ -58,7 +58,7 @@ from hw.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from plant.bank import DriveBank
 from plant.gate import Gate
 from hw.drive import Drive
-from plant.external import External, add_load, to_xfrc, total
+from plant.loads import External, add_load, to_xfrc, total
 from plant.fresh import admit
 from hw.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
@@ -131,7 +131,7 @@ class Plant:
         self._fb = np.zeros(15)  # step_py's plant/hit.py, impact.py scratch (the kernel's: Stepper.fb)
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
-        self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= space/kin.py q[0] = 0)
+        self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= space/legkin.py q[0] = 0)
         if lash is not None and mech is None:
             raise ValueError("lash is the identified machine's: give mech too")
         self._lash: LashIK | None = None  # (its offset is the drives' backlash at a pose)
@@ -142,7 +142,7 @@ class Plant:
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
-        self.ext = External(self.m, dt, self.plate_top * MM)  # the world's loads, the weight (plant/external.py)
+        self.ext = External(self.m, dt, self.plate_top * MM)  # the world's loads, the weight (plant/loads.py)
         self.world = BallWorld(self.m, self.d, self.ball, self.table, self.plate_top, self._drag)  # the ball's contact state and constants
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         abs0 = np.zeros(self.n) if abs0 is None else abs0

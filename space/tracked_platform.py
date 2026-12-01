@@ -21,7 +21,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from . import ikpose, ikwalk, nbgeom
-from .kin import MAX_DEPTH, MAX_JOINT_STEP, Legs, compose, mv, pose_T
+from .legkin import MAX_DEPTH, MAX_JOINT_STEP, Legs, compose, mv, pose_T
 from kin.crank import ZERO
 from core.angle import wrap
 

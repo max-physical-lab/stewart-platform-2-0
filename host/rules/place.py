@@ -6,7 +6,7 @@ vector that comes back (web/shared/kin/placement.js jointState).
 
 pose: [x, y, z mm, roll, pitch, yaw deg] about pose 0. joints: 6×6 rad,
 [leg][A, Rc, R1, Rr, R2, R3] (rig.json's chain), the IK solution at pose
-(space/platform.py Platform.solve: every crank on its pose-0 branch, the
+(space/tracked_platform.py Platform.solve: every crank on its pose-0 branch, the
 gimbals nearest the previous q, a step that would jump a joint halved), at
 full precision (the agent page's screenshots close exactly); on failure (ok
 false) the joints it started from, `failed` the legs that failed on the way
@@ -47,7 +47,7 @@ class Placer:
         self._lock = threading.Lock()
 
     def _get(self):
-        from space.platform import Platform  # lazy: defers numba
+        from space.tracked_platform import Platform  # lazy: defers numba
         st = paths.rig_json().stat()  # the cache key only; the content is read by rig_of
         now = st.st_mtime_ns, st.st_size, st.st_ino  # the only build product it reads
         if self._platform is None or now != self._built:

@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from space.kin import compose, pose_T
-from space.platform import Platform
+from space.legkin import compose, pose_T
+from space.tracked_platform import Platform
 from space.trajectory import Walker, place
 
 

@@ -1,11 +1,11 @@
-"""The bearing zones sit on the bearings (space/kin.py bearing): A's on its
+"""The bearing zones sit on the bearings (space/legkin.py bearing): A's on its
 pivot, the hub, not on its axis's foot nearest the machine's origin (rig
 point, ~163 mm off); the other joints' on their points."""
 
 import numpy as np
 
 from space.collide import Collider
-from space.kin import Legs, bearing
+from space.legkin import Legs, bearing
 from space.scene import load_scene
 
 

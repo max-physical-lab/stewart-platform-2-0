@@ -131,7 +131,7 @@ class Drift:
 
     def at_ball(self, st, R, t, ratio, rigid):
         """The ball around state st, its other states as slot arrays (R B×slots×3×3, t B×slots×3:
-        space/platform.py Placement.ball_states; ratio: each body's 6×6, rigid: the plate's,
+        space/tracked_platform.py Placement.ball_states; ratio: each body's 6×6, rigid: the plate's,
         space/error.py slack) -> self, ready for pad/slab/least."""
         if len(R) + 1 != NS:  # the kernels' scratch (nbscreen, nbgeom) holds NS states
             raise ValueError(f"Drift: {len(R) + 1} states, want the pose and its ball's {NS - 1}")

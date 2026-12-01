@@ -44,7 +44,7 @@ def rows(a: np.ndarray, digits: int = 4) -> list:
 def setpoint_joints(rig: dict, cmd) -> np.ndarray:
     """The joint vector of each setpoint (n×6×6 rad), one IK branch tracked along the run (each from the
     last), unwrapped in time: the page interpolates between samples."""
-    from space.platform import Platform  # (the numba kernels: imported where a run is built)  # lazy: defers numba
+    from space.tracked_platform import Platform  # (the numba kernels: imported where a run is built)  # lazy: defers numba
 
     P, out = Platform(rig), []
     for pose in cmd:

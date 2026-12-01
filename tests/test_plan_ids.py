@@ -24,7 +24,7 @@ PLAN_ID = re.compile(r"(?<![A-Za-z0-9_])(?:[DWMA]\d{1,3}[a-z]?|unify-plan)(?![A-
 # Genuine tokens that match the pattern, by reason. Global: they mean the same thing wherever they occur.
 ALLOW_TOKENS: dict[str, str] = {
     "M3": "ISO metric thread M3: screw size of the clearance holes, socket heads and seats",
-    "M12": "M12 lens mount: the camera's focal lengths (plant/extcam.py)",
+    "M12": "M12 lens mount: the camera's focal lengths (plant/cameras.py)",
     "A4": "ISO A4 sheet: the backing's printed target (vision/backing.py)",
     "A2": "pin A2 of the G474 board's header, and the debug console's UART (firmware/g474/include/board.h)",
     "A3": "pin A3 of the G474 board's header (firmware/g474/include/board.h)",

@@ -1,7 +1,7 @@
 """The world's disturbances on the machine: what pushes, taps, loads and
 shakes it from outside to test its stability. Not the host's: on the real
 machine these come from outside and the host only sees their effect; the
-plant applies them (plant/external.py), the pages draw them from frames.
+plant applies them (plant/loads.py), the pages draw them from frames.
 The kinds and their fields: host/world/recipes.py.
 
     {type: sim, action: disturb, kind, ...fields, seed?}   -> an event, its response tracked

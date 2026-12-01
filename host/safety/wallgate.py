@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from multiprocessing.connection import PipeConnection
     from multiprocessing.process import BaseProcess
 
-    from space.platform import Platform
+    from space.tracked_platform import Platform
 
 Reply = tuple[object, ...]  # a wall message, its tag first (the forms listed in the docstring above)
 Walk = Generator[object, None, Reply]  # a ranges walk: yields between samples, returns its reply

@@ -7,7 +7,7 @@ import numpy as np
 
 from space import terms
 from space.collide import CLEAR, Collider, on_meshes
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 from twin.tessellation import SLACK_MAX
 

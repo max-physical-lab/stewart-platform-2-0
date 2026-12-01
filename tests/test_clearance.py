@@ -15,7 +15,7 @@ from space import clearance as cl
 from space.cleartables import FILE, Tables, build, require, signature
 from space.collide import CLEAR, Collider
 from space.nbclear import clear
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import ASSETS, load_scene
 from tests.built import _built
 

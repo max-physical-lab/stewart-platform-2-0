@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from kin.crank import CrankIK, pose_of
-from space.platform import Platform
+from space.tracked_platform import Platform
 
 SEED, N = 0, 40
 
@@ -35,8 +35,8 @@ def pair(rig_json):
     return CrankIK(rig_json), Platform(rig_json)
 
 
-def test_space_platform_cranks_agree_with_crankik(pair, rig_json) -> None:
-    """space.platform's walk gives the crank of every leg that CrankIK gives, to float noise."""
+def test_tracked_platform_cranks_agree_with_crankik(pair, rig_json) -> None:
+    """space.tracked_platform's walk gives the crank of every leg that CrankIK gives, to float noise."""
     ik, plat = pair
     for p in _poses(rig_json):
         rep = plat.solve(p)

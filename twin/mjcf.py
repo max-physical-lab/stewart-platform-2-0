@@ -9,7 +9,7 @@ gimbal's two small bodies turn on their own joints, so contacts see the
 yoke spin about Rr and the fork about R3.
 
 Every body is laid out at home (twin/home.py), so qpos0 closes the loops.
-Joint `ref` is the home angle: qpos equals space/kin.py's q (A = crank angle).
+Joint `ref` is the home angle: qpos equals space/legkin.py's q (A = crank angle).
 Body frames are the CAD frame carried to home, so meshes stay in CAD
 coordinates and joint axes are rig.json's as they are. Units: m, kg.
 

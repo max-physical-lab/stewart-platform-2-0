@@ -26,7 +26,7 @@ from core.tol import G2_TOL
 from .ik import _add, _dot, _mtm, _mtv, _mv, g2_form, rot_into, _sc, _sub, _wrap, forward, njit
 
 if TYPE_CHECKING:
-    from .platform import Platform
+    from .tracked_platform import Platform
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 

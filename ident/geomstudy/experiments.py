@@ -152,7 +152,7 @@ def load(data: Path = DATA) -> dict:
     recorder's box; where they differ, the gravity torque's size there. And the gravity torque's size over the stills."""
     from host.analysis.geomrec import BOX_HI, BOX_LO  # lazy: defers numba/scipy
     from mech.dynamics import Dynamics  # lazy: defers numba
-    from space.platform import Platform  # lazy: defers numba
+    from space.tracked_platform import Platform  # lazy: defers numba
     from space.scene import load_scene
 
     s = load_scene(meshes="render")

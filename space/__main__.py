@@ -34,7 +34,7 @@ from .collide import CLEAR, Collider
 from .jsjson import pretty
 from .limits import leg_signature, partner_signature, sweep_limits, sweep_partners
 from .terms import limits_terms
-from .platform import Placement, Platform
+from .tracked_platform import Placement, Platform
 from .scene import load_scene
 
 DEFAULT_LIMITS = joint_limits_json()
@@ -95,7 +95,7 @@ def limits(args: list) -> None:
 def reach(args: list) -> None:
     from .error import ERR
     from .jsjson import fixed
-    from .kinematic import stop_text
+    from .stops import stop_text
     from .space import Space
 
     flags = {"--kinematic", "--no-err"}

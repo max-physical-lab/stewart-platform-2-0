@@ -2,7 +2,7 @@
 
 A golden is a value (a digest, a number, a list) a test compares against what an earlier run produced.
 Floating-point last bits differ between machines (Accelerate vs OpenBLAS, Darwin libm vs glibc, LLVM
-codegen: source/platform.py), so goldens live under tests/goldens/<source.platform.key()>/ and a
+codegen: source/float_env.py), so goldens live under tests/goldens/<source.float_env.key()>/ and a
 platform is compared with its own. A platform with none FAILS (never skips):
 
     record with --force-regen on this platform      # e.g. on felix: sh tools/run.sh 1 'uv run pytest --force-regen tests/test_x.py'
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from source import platform as float_env
+from source import float_env
 
 DIR = Path(__file__).resolve().parent / "goldens"
 

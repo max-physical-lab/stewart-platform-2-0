@@ -40,7 +40,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 if TYPE_CHECKING:
-    from .platform import Platform
+    from .tracked_platform import Platform
     from .space import Space as Engine
 
 COVER = 2 * (1 - 1e-9)  # consecutive samples at most this many e apart: their balls meet on the segment
@@ -175,7 +175,7 @@ def ranges(sp: Engine, P: Platform, pose: NDArray[np.float64], box: Sequence[Arr
     box ([lo, hi], 6 each: no walk past them; None: SPAN): {pose, lo, hi (6
     each), why: {lo, hi} (each axis's stop, text; None: free to the end)},
     or {refused} where `pose` itself is not on it. P is reset and ends at `pose`."""
-    from .kinematic import stop_text
+    from .stops import stop_text
     from .space import FAST, TOL
     P.reset()
     c = sp.check(P, np.asarray(pose, float), FAST)

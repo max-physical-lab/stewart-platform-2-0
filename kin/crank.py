@@ -1,13 +1,13 @@
-"""Pose <-> crank angles in Python for the host: the platform's crank solve (space/platform.py), and FK.
+"""Pose <-> crank angles in Python for the host: the platform's crank solve (space/tracked_platform.py), and FK.
 
 Pose = [x, y, z mm, roll, pitch, yaw deg] relative to pose 0 (零位), rotating about
-the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (as space/kin.py).
+the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (as space/legkin.py).
 Only the crank angle is needed to drive a leg; it is space/ik.py's crank
 solve (the RUS distance equation, two branches; each leg keeps the branch it
-has at pose 0, by name, as space/platform.py does). Angles are the
+has at pose 0, by name, as space/tracked_platform.py does). Angles are the
 platform's q[0], i.e. the MJCF A joint's
 qpos: 0 at pose 0 (the crank at its CAD angle). tests/test_balance_parts.py
-pins it to space/platform.py.
+pins it to space/tracked_platform.py.
 
 `forward` inverts it (crank angles -> pose: what the host reads from the
 encoders), by Newton on the IK with a finite-difference Jacobian.
@@ -72,7 +72,7 @@ class CrankIK:
             c.append(np.linalg.norm(r0))
             w.append(wi)
             e1.append(r0 / c[-1])
-            rod.append(np.linalg.norm(up - lower))  # derived, as space/kin.py
+            rod.append(np.linalg.norm(up - lower))  # derived, as space/legkin.py
             upper.append(np.asarray(g["mount"]["R"]) @ up + g["mount"]["t"])
         self.w, self.pivot, self.e1 = np.array(w), np.array(pivot), np.array(e1)
         self.e2 = np.cross(self.w, self.e1)
@@ -81,7 +81,7 @@ class CrankIK:
         self._K = np.ascontiguousarray(np.column_stack([self.upper, self.pivot, self.e1, self.e2, self.c, self.rod]))
         self.fk_jacobian = None  # the last Newton Jacobian (forward)
         self.fold_chord = None  # (branch, Jacobian) of the last folded FK: the next one's chord
-        # pose 0: the branch nearest the CAD crank angle (q = 0), as space/kin.py
+        # pose 0: the branch nearest the CAD crank angle (q = 0), as space/legkin.py
         self.branch = np.abs(self.candidates(ZERO)[0]).argmin(0)
 
     def candidates(self, pose) -> tuple[np.ndarray, np.ndarray]:

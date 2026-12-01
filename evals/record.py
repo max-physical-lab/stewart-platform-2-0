@@ -9,7 +9,7 @@ Each run is <runs_dir>/<ball>-<scenario>.json (core/paths.py: design/out/runs un
     q (the machine's joints, rad, read off the MuJoCo state: 36 per sample, leg-major [leg][A, Rc, R1, Rr, R2, R3], the wire's q),
     base [{pose: [x, y, z mm, roll, pitch, yaw deg]}] (the plate's true pose),
     extra (one entry per sample): setpoint (the host's setpoint pose), setpoint_joints (6×6 rad: the setpoint's, solved on the
-    host (space/platform.py) along the run, one IK branch tracked from the last, unwrapped in time: what the page draws for the
+    host (space/tracked_platform.py) along the run, one IK branch tracked from the last, unwrapped in time: what the page draws for the
     ghost, no IK there; the page interpolates them), ball_pos (world mm), ball_quat (w, x, y, z), truth, est (the ball and the
     host's estimate of it, plate frame mm; null before the filter has a frame),
     meta: case, metrics (evals/scenarios.py), target (mm), ball: {kind, radius mm}, plate_top (mm above the platform center

@@ -19,7 +19,7 @@ from space.error import ERR, curves, fall, ratios, states
 from core.angle import wrap
 from space.nbfall import FORM, FORM_REACH
 from space.oracle import ball
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 
 RIGID = ERR["e"] / ERR["rho"]

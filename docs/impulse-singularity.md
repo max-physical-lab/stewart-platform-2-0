@@ -33,7 +33,7 @@
 | 模組 | 內容 |
 |---|---|
 | `space/condition.py` | σ 與條件邊際（認證用） |
-| `space/kinematic.py` | 誤差球上的運動學判定 |
+| `space/stops.py` | 誤差球上的運動學判定 |
 | `host/rules/streambudget.py`、`host/rules/streamparts.py` | 串流的重力餘裕、`GravityLimit` |
 | `host/rules/setpoint.py` | 串流濾波器停在最後一個可行姿態 |
 | `host/world/response.py` | 失效判定（fault、離開名目動作空間、6 s 內未回到 0.1 mm／0.05° 帶） |

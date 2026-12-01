@@ -33,7 +33,7 @@ import numpy as np
 from .collide import CLEAR, Collider
 from .error import ERR, Err, extremes
 from kin.crank import euler_of
-from .kin import pose_T
+from .legkin import pose_T
 from core.angle import wrap
 from .limits import Limits
 from .scene import load_scene

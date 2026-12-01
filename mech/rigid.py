@@ -23,7 +23,7 @@ from __future__ import annotations
 import numpy as np
 
 from hw.servo import Servo, ceiling
-from space.platform import Platform
+from space.tracked_platform import Platform
 
 from .dynamics import SI, Dynamics
 from twin.massmodel import Mech

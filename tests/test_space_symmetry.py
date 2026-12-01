@@ -13,7 +13,7 @@ from space.error import ERR
 from space.explore import explore
 from space.extent import AxisObjective, climb
 from space.limits import Limits
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import ASSETS, load_scene
 from space.space import SCAN, Space, run
 from space.symmetry import crank_at, symmetries

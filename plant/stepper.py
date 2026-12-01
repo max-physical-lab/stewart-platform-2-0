@@ -1,7 +1,7 @@
 """plant/plant.py's step in numba: the drives (plant/kernel.py over a
 plant/bank.py bank), the glue Plant.step does around them (crank reads,
 a disabled drive's passive torque, the load, ctrl, air drag, the platform
-wrench and the world's loads: plant/external.py) and MuJoCo's mj_step, called by symbol on the plant's own
+wrench and the world's loads: plant/loads.py) and MuJoCo's mj_step, called by symbol on the plant's own
 mjModel and mjData (the same C function the bindings call). Pure
 performance: Plant.step's operations in its order, bit for bit
 (tests/test_stepper.py against the Python plant step) at macro 1. Reference: Plant.step_py (plant/plant.py), which is the model;
@@ -26,13 +26,13 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from plant import external
+from plant import loads
 from plant import kernel as K
 from plant import multirate as MR
 from plant.gate import Gate
 from plant.macro import Macro
 
-fresh(__file__)  # compiled in: kernel's, drive's, external's, multirate's (gate's, hit's) code and constants
+fresh(__file__)  # compiled in: kernel's, drive's, loads', multirate's (gate's, hit's) code and constants
 
 # G (float constants)
 RATIO, J0, EFF, DETENT, DETENTS, FRICTION, OMEGA_C, DT, Q0 = range(9)
@@ -105,7 +105,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim
                 passive[i] = (-G[DETENT] * math.sin(G[DETENTS] * (F[i, K.THETA] + F[i, K.ABS0]))
                               - G[FRICTION] * math.tanh(om / G[OMEGA_C]))
         if MI[MR.COARSE]:  # the world's loads metered every step, MuJoCo at the macro's end on its means
-            MR.load(MW, E, external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt), grav, xmat[H[PLATE]])
+            MR.load(MW, E, loads.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt), grav, xmat[H[PLATE]])
             if MR.tick(MI, MF, MV, MA, MW, alpha, passive, G[J0], G[RATIO], G[EFF], dt):
                 span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], grav, dof, dt)
                 MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, dt, H[BALL],
@@ -116,8 +116,8 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim
             for i in range(n):
                 ctrl[i] = G[J0] * alpha[i]
             qfrc[:] = 0.0
-            if external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt):  # the world's loads (plant/external.py)
-                external.to_xfrc(xmat[H[PLATE]], E, xfrc[H[PLATE]])
+            if loads.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt):  # the world's loads (plant/loads.py)
+                loads.to_xfrc(xmat[H[PLATE]], E, xfrc[H[PLATE]])
             else:
                 xfrc[H[PLATE], 0], xfrc[H[PLATE], 1], xfrc[H[PLATE], 2] = 0.0, 0.0, 0.0
                 xfrc[H[PLATE], 3], xfrc[H[PLATE], 4], xfrc[H[PLATE], 5] = 0.0, 0.0, 0.0

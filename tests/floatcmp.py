@@ -1,6 +1,6 @@
 """Comparisons for kernels that deliberately mirror this Mac's Accelerate summation order.
 
-Class (b) tests (source/platform.py): a numba kernel against the numpy it replaced, in one process.
+Class (b) tests (source/float_env.py): a numba kernel against the numpy it replaced, in one process.
 Where `mirrors_accelerate()` the hand-written sums are numpy's BLAS bit for bit and the assertion is
 exact; elsewhere (OpenBLAS orders its sums differently) the kernel is a correct evaluation of the same
 expression and the assertion is a forward-error bound, which the test states.
@@ -8,7 +8,7 @@ expression and the assertion is a forward-error bound, which the test states.
 
 import numpy as np
 
-from source.platform import mirrors_accelerate
+from source.float_env import mirrors_accelerate
 
 EPS = np.finfo(float).eps
 

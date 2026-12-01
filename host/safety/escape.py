@@ -223,6 +223,6 @@ def _walk(mover: Space, a: NDArray[np.float64], seq: list[NDArray[np.float64]], 
             progress((j * PIECES + k - 1) / n)
             walk = mover.segment(x + (w - x) * k / PIECES, meshes=True)
             if walk.stop is not None:
-                return str(walk.stop["text"])  # the stop's text: a str (space/kinematic.py stop_text)
+                return str(walk.stop["text"])  # the stop's text: a str (space/stops.py stop_text)
         x = w
     return None

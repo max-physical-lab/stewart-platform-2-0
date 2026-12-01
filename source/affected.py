@@ -11,7 +11,7 @@ A test file depends on every repo file it reaches, transitively, through
     repo (every *.py) declares what it reads.
 The distance is the steps: 0 the test file itself, 1 what it imports or names,
 2 what those do, … Every import closure is wide (a camera change reaches 39
-test files through the plant, a space/kin.py change 85), so a merge runs
+test files through the plant, a space/legkin.py change 85), so a merge runs
 DEPTH 1: the changed test files and the ones that import or name a changed
 file (rule 8's "the changed modules' pytest files"); --depth -1 lists the
 whole reach.

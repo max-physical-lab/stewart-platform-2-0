@@ -1,4 +1,4 @@
-"""The equidistant (f-θ) fisheye of the external cameras: r = f·θ from the optical axis (plant/extcam.py `ExtSpec.fisheye`).
+"""The equidistant (f-θ) fisheye of the external cameras: r = f·θ from the optical axis (plant/cameras.py `ExtSpec.fisheye`).
 
 `ExtSpec.fisheye` is the full field of view in degrees along the sensor's long side, so f = (w / 2) / θmax px per rad with
 θmax = half of it; the image circle (θ ≤ θmax) is cropped by the sensor's rectangle (the short side reaches (h/2)/f rad). The

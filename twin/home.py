@@ -3,7 +3,7 @@
 Home is defined by the crank at its CAD angle (A = 0, rig.home_heave), but
 the bolted mounts leave every passive joint off its CAD angle (the upper
 gimbal by ~45°). The MJCF bodies are laid out at home, so their frames need
-this q. Mirrors the home attempt of space/platform.py (the leg solve from q = 0,
+this q. Mirrors the home attempt of space/tracked_platform.py (the leg solve from q = 0,
 same Paden–Kahan subproblems and nearest-branch rule); tests pin the two equal.
 
 Transforms are (R, t) with x' = R x + t, mm, home world = STEP coordinates.

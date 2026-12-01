@@ -1,4 +1,4 @@
-"""Steel pucks: the weights the machine's plate can carry (plant/external.py loads them, the same size on the real plate)."""
+"""Steel pucks: the weights the machine's plate can carry (plant/loads.py loads them, the same size on the real plate)."""
 
 import math
 

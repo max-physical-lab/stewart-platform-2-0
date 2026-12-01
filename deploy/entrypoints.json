@@ -46,7 +46,7 @@
     "source/affected.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/assetsfresh.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/jitdir.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
-    "source/platform.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "source/float_env.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/provenance.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "space/__main__.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "space/audit.py": {"role": "study", "hardware": false, "owner_check": "n/a"},

@@ -5,7 +5,7 @@ scalar and per-part pads, over all pairs and over a subset."""
 import numpy as np
 
 from space.collide import Collider
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 
 

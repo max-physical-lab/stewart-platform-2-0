@@ -9,7 +9,7 @@ import pytest
 
 from space.collide import Collider
 from space.error import ERR
-from space.kinematic import stop_text
+from space.stops import stop_text
 from space.limits import Limits
 from space.oracle import Oracle
 from space.scene import ASSETS, load_scene

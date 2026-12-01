@@ -12,7 +12,7 @@ import numpy as np
 from .collide import CLEAR, Collider
 from .error import ERR
 from .home import tilt
-from .kinematic import stop_text
+from .stops import stop_text
 from .limits import Limits, sweep_limits, sweep_partners
 from .scene import load_scene
 from .space import Space, run, space_signature

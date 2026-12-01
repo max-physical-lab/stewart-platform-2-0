@@ -1,6 +1,6 @@
 """The motion space: every pose the platform can take,
 reached continuously from zero (pose 0).
-  feasible = the kinematic constraints (space/kinematic.py)
+  feasible = the kinematic constraints (space/stops.py)
            ∧ no part contact outside a joint's bearing zone
            ∧ clearance ≥ margin between parts that do not touch by design
 checked cheap first: IK and joint tables (µs), then the meshes (probe, ms).
@@ -33,11 +33,11 @@ import numpy as np
 from . import limits as tables  # the module (Space takes a Limits named limits)
 from .collide import CLEAR
 from .jsjson import stringify
-from .kin import rot_dist
-from .kinematic import kinematic
+from .legkin import rot_dist
+from .stops import kinematic
 from .limits import fnv, partner_signature
 from .need import finish
-from .platform import Platform
+from .tracked_platform import Platform
 from .probe import Probe
 from .project import walk as fast_walk
 

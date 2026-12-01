@@ -7,8 +7,8 @@ import numpy as np
 
 from space import condition
 from space.error import ERR
-from space.kinematic import kinematic, stop_text
-from space.platform import Platform
+from space.stops import kinematic, stop_text
+from space.tracked_platform import Platform
 from tests.built import home, rig
 
 NEAR = np.array([-38.75, 122.31, -36.72, 3.71, 4.63, -9.94])  # SEARCH 12's +y extreme: σ_min 0.039

@@ -6,7 +6,7 @@ rod lines u_i, upper joints p_i, the platform center c, L 100 mm) → 0 at a
 type-2 singularity, where the drives' stiffness along the gap direction
 vanishes: at σ 0.077 the plant sags 7.8 mm under its own weight from < 1 mrad
 of crank error and its lowest mode drops from 40 to 10 Hz. The machine's
-space (the one with the operating error, space/kinematic.py) keeps σ_min ≥
+space (the one with the operating error, space/stops.py) keeps σ_min ≥
 COND over its whole error ball: the pose's own σ must clear COND + FALL, FALL
 the most σ falls over the ball (sampled: over 11,728 poses with σ 0.15–0.6,
 its 27 states fell at most 0.056 below the pose's near the margin (σ 0.25–0.35),

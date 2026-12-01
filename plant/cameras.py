@@ -5,7 +5,7 @@ f = 648 px; plant/sensor.py CameraSpec is the same module under the plate) watch
 They are MOUNTED ON THE PLATE'S RIM (`ExtRig.mounted`, the default: a mount is a pose in the plate frame: origin at
 the platform center, z along the normal, the top face 43 mm up) and move with it; the world pose of a camera is the
 plate's pose at the exposure × its mount. (`mounted=False`: fixed in the world, a ring around the machine, the
-comparison.) Modelled: the pinhole or equidistant projection (plant/extfish.py), the mount's pose, occlusion by the plate,
+comparison.) Modelled: the pinhole or equidistant projection (plant/fisheye.py), the mount's pose, occlusion by the plate,
 the leg mounts, the machine and the other cameras, the smallest apparent diameter (`min_px`), and the centroid noise per
 axis (`noise_px`, the host's `sigma`). Calibration of the mount is perfect unless the tracker is given a perturbed truth.
 Not modelled: lens distortion (ASSUMED: the listing does not say), clock-rate skew between the cameras and the host,
@@ -20,7 +20,7 @@ that can be bought (2.8 / 3.6 / 6 / 8 mm; 3.6 mm is 79.6° diagonal, near the li
 1280×960@120 are ASSUMED (a UVC module bins to them); angular noise is taken 1.4× at 640×480 (binning).
 
 A ball is seen by a camera when its center projects into the image, it is ≥ `min_px` across, and no
-occluder is in the way (plant/extvis.py).
+occluder is in the way (plant/occlusion.py).
 """
 
 from __future__ import annotations
@@ -30,9 +30,9 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from plant import extfish
-from plant.extfish import FISHEYES
-from plant.extvis import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
+from plant import fisheye
+from plant.fisheye import FISHEYES
+from plant.occlusion import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
 LENSES = {"2.4mm/102°": 2.43, "2.8mm": 2.8, "3.6mm": 3.6, "6mm": 6.0, "8mm": 8.0}  # M12 focal lengths, mm
@@ -57,13 +57,13 @@ class ExtSpec:
     fov_diag: float = 102.0  # deg
     min_px: float = 4.0  # the smallest apparent diameter a detector finds
     assume_px: float | None = None  # the noise the host's filter assumes (None: max(1.5 · noise_px, 0.25))
-    fisheye: float | None = None  # full field of view (deg) along the long side of an equidistant lens (plant/extfish.py); None: pinhole
+    fisheye: float | None = None  # full field of view (deg) along the long side of an equidistant lens (plant/fisheye.py); None: pinhole
 
     @property
     def f(self) -> float:
         """px: focal length (a fisheye: px/rad)."""
         if self.fisheye is not None:
-            return extfish.focal(self.w, self.fisheye)
+            return fisheye.focal(self.w, self.fisheye)
         return 0.5 * math.hypot(self.w, self.h) / math.tan(math.radians(self.fov_diag) / 2)
 
     @property
@@ -113,7 +113,7 @@ class ExtCam:
         c = (np.asarray(P, float) - self.pos) @ self.rot.T
         s = self.spec
         if s.fisheye is not None:
-            return extfish.project(c, s.f, s.w, s.h), np.linalg.norm(c, axis=-1)
+            return fisheye.project(c, s.f, s.w, s.h), np.linalg.norm(c, axis=-1)
         with np.errstate(divide="ignore", invalid="ignore"):
             uv = np.stack([s.w / 2 + s.f * c[..., 0] / c[..., 2], s.h / 2 + s.f * c[..., 1] / c[..., 2]], -1)
         return uv, c[..., 2]
@@ -123,7 +123,7 @@ class ExtCam:
         c = (np.asarray(P, float) - self.pos) @ self.rot.T
         dist = np.linalg.norm(c, axis=-1)
         if self.spec.fisheye is not None:
-            return extfish.diameter(dist, radius, self.spec.f)
+            return fisheye.diameter(dist, radius, self.spec.f)
         sa, ct = np.minimum(radius / dist, 1.0), c[..., 2] / dist
         with np.errstate(invalid="ignore", divide="ignore"):
             return 2 * self.spec.f * sa / np.sqrt(ct * ct - sa * sa)
@@ -134,7 +134,7 @@ class ExtCam:
         s = self.spec
         if s.fisheye is not None:
             c = (np.asarray(P, float) - self.pos) @ self.rot.T
-            return extfish.in_image(c, s.f, s.w, s.h, s.fisheye) & (self.diameter(P, radius) >= s.min_px)
+            return fisheye.in_image(c, s.f, s.w, s.h, s.fisheye) & (self.diameter(P, radius) >= s.min_px)
         with np.errstate(invalid="ignore"):
             ok = (z > 1.0) & (uv[..., 0] >= 0) & (uv[..., 0] <= s.w) & (uv[..., 1] >= 0) & (uv[..., 1] <= s.h)
             return ok & (self.diameter(P, radius) >= s.min_px)
@@ -143,7 +143,7 @@ class ExtCam:
         """The unit direction (in the mount's frame) of pixel(s) uv (..., 2)."""
         uv, s = np.asarray(uv, float), self.spec
         if s.fisheye is not None:
-            return extfish.ray(uv, s.f, s.w, s.h) @ self.rot
+            return fisheye.ray(uv, s.f, s.w, s.h) @ self.rot
         d = np.stack([(uv[..., 0] - s.w / 2) / s.f, (uv[..., 1] - s.h / 2) / s.f, np.ones(uv.shape[:-1])], -1)
         d = d @ self.rot
         return d / np.linalg.norm(d, axis=-1, keepdims=True)
@@ -235,7 +235,7 @@ RIM_PRESETS = {
     "ext3_best": {"mode": "320x240@480", "az0": 7.5, "elev": 45.0, "roll": 90.0},
     # cheap/robust: only the module's LISTED mode (1280x960@120, 3 USB buses), 30 deg from each leg mount
     "ext3_listed": {"mode": "1280x960@120", "az0": 15.0, "elev": 45.0, "roll": 90.0},
-    # equidistant fisheyes (plant/extfish.py): the rim cameras look up, tilted
+    # equidistant fisheyes (plant/fisheye.py): the rim cameras look up, tilted
     # 30° in from the zenith; 1280x960@120 (the ball is too small at 320x240 beyond ~1.2 m), 3 USB buses
     "ext3_fish160": {"mode": "1280x960@120", "lens": "fish160", "az0": 30.0, "elev": 60.0, "roll": 0.0},
     "ext3_fish180": {"mode": "1280x960@120", "lens": "fish180", "az0": 30.0, "elev": 60.0, "roll": 0.0},

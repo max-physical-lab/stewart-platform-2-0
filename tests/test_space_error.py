@@ -14,7 +14,7 @@ from space.collide import CLEAR, Collider
 from space.drift import Drift
 from space.error import ERR, slack
 from kin.crank import euler_of
-from space.kin import pose_T
+from space.legkin import pose_T
 from core.rot import rot
 from space.limits import Limits
 from space.scene import load_scene

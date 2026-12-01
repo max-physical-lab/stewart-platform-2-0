@@ -7,7 +7,7 @@ tables (space/limits.py).
 
 k's placement in i's frame is C0·Sa(σa·qa)·C1·Sb(σb·qb)·C2: the two
 joints' screws (about their CAD axes) between constants, read off each
-part's chain from its anchor (S: the frame, P: the plate; space/kin.py's
+part's chain from its anchor (S: the frame, P: the plate; space/legkin.py's
 product of exponentials, the mounts bolted) with the shared factors
 cancelled. A cell of half-width h (rad) about (qa, qb) moves any point of k
 relative to i by at most h·Lb (turning b: its distance from b's axis) plus
@@ -34,7 +34,7 @@ from numpy.typing import NDArray
 
 from . import nbclear
 from .drift import _sphere, hull_points
-from .kin import compose
+from .legkin import compose
 from .pairs import rel_dof
 
 DEPTH = 12  # levels inside the reachable box: cells 2π/2^12 = 0.088° wide
@@ -183,7 +183,7 @@ def specs(C, margin):
 
 def reach_box(rig, seed=0):
     """Per joint (6×6 rad, lo and hi) the angles IK samples reach in BOX, widened by WIDEN (clipped to ±π)."""
-    from .platform import Platform
+    from .tracked_platform import Platform
     P = Platform(rig)
     rng = np.random.default_rng(seed)
     poses = rng.uniform(-1, 1, (SAMPLES, 6)) * BOX

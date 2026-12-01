@@ -49,7 +49,7 @@
 - **幾何不要先四捨五入再拿去算**。特徵與軸線一律保留 float，只在寫 JSON 時才取位數（曾經因此讓「交會 0.001 mm」淪為取整噪音）。
 
 <a id="json-rounded"></a>
-- **JSON 裡的點經過取整，彼此不再一致**：`rodLen`、`pivot`（頁面的 `web/shared/kin/`、Python 的 `space/kin.py`）要從關節點重新推導，不要直接讀檔案裡的值。
+- **JSON 裡的點經過取整，彼此不再一致**：`rodLen`、`pivot`（頁面的 `web/shared/kin/`、Python 的 `space/legkin.py`）要從關節點重新推導，不要直接讀檔案裡的值。
 
 <a id="cad-not-assembly"></a>
 - **CAD 擺放不等於組裝**：Shapr3D 檔裡的頂座只是順著連桿擺著，沒有鎖上頂板。曾因此誤判「home 處 gimbal lock」。物理約束（螺栓孔、貼合面）要自己求（`twin/mating.py`），不要相信 CAD 的擺位。
@@ -140,7 +140,7 @@
 ## 跨平台與測試
 
 <a id="cross-platform"></a>
-- **專案不依賴 macOS，平台差只在浮點最後一位**（Accelerate vs OpenBLAS 的加總順序、Darwin libm／`__sincos_stret` vs glibc、LLVM codegen）。`source/platform.py` 的 `fingerprint()`（os、arch、BLAS、numpy／numba／llvmlite／mujoco／python 版本）與 `key()`（`darwin-arm64-accelerate`、`linux-aarch64-openblas`）是唯一的環境識別，每個生成物的 provenance 記一筆 `platform`（資訊用，過期判斷仍只雜湊輸入）。測試分三類，**不再有 `pinned`**：(a) 正確性只用容差（`assert_allclose`，或 `assert_array_max_ulp` 且 ulp 上限附理由），到處都跑；(b)「行為不變」只做同機 A/B（同一行程內核 vs 參考、改前 vs 改後逐位元比），天生跨平台；刻意照抄 Accelerate 順序的核心（`host/rules/setpoint_kernel.py`、`kin/crankkernel.py`）在 `mirrors_accelerate()` 為真時斷言逐位元相等，其他平台斷言 ≤ N ulp 並在測試裡寫明；(c) golden（trace digest 等）用 `tests/goldens.py` 存 `tests/goldens/<key()>/`，缺該平台的 golden 一律失敗並提示「在這個平台用 `--force-regen` 錄」，**絕不 skip**，各平台的 golden 在該平台錄（linux-aarch64-openblas 與 darwin-arm64-accelerate 各自一份）。marker 只剩 `golden` 與 `timing`。確定性環境：`tests/conftest.py` 與 `tools/run.sh` 設 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=VECLIB_MAXIMUM_THREADS=1`（多執行緒 BLAS 的加總順序依執行緒數而變），核心沒有 prange 所以 `NUMBA_NUM_THREADS` 不管；**`nproc` 會服從 `OMP_NUM_THREADS`（=1 時回報 1 核），腳本一律走 `tools/plat.sh`（`plat_ncpu`/`plat_memgb`/`plat_loadavg`/`plat_pcores`/`plat_mtime`，Darwin 與 Linux 同名；BSD `stat -f` 在 Linux 是檔案系統報告）**，別直接呼叫 sysctl/stat -f/nproc。
+- **專案不依賴 macOS，平台差只在浮點最後一位**（Accelerate vs OpenBLAS 的加總順序、Darwin libm／`__sincos_stret` vs glibc、LLVM codegen）。`source/float_env.py` 的 `fingerprint()`（os、arch、BLAS、numpy／numba／llvmlite／mujoco／python 版本）與 `key()`（`darwin-arm64-accelerate`、`linux-aarch64-openblas`）是唯一的環境識別，每個生成物的 provenance 記一筆 `platform`（資訊用，過期判斷仍只雜湊輸入）。測試分三類，**不再有 `pinned`**：(a) 正確性只用容差（`assert_allclose`，或 `assert_array_max_ulp` 且 ulp 上限附理由），到處都跑；(b)「行為不變」只做同機 A/B（同一行程內核 vs 參考、改前 vs 改後逐位元比），天生跨平台；刻意照抄 Accelerate 順序的核心（`host/rules/setpoint_kernel.py`、`kin/crankkernel.py`）在 `mirrors_accelerate()` 為真時斷言逐位元相等，其他平台斷言 ≤ N ulp 並在測試裡寫明；(c) golden（trace digest 等）用 `tests/goldens.py` 存 `tests/goldens/<key()>/`，缺該平台的 golden 一律失敗並提示「在這個平台用 `--force-regen` 錄」，**絕不 skip**，各平台的 golden 在該平台錄（linux-aarch64-openblas 與 darwin-arm64-accelerate 各自一份）。marker 只剩 `golden` 與 `timing`。確定性環境：`tests/conftest.py` 與 `tools/run.sh` 設 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=VECLIB_MAXIMUM_THREADS=1`（多執行緒 BLAS 的加總順序依執行緒數而變），核心沒有 prange 所以 `NUMBA_NUM_THREADS` 不管；**`nproc` 會服從 `OMP_NUM_THREADS`（=1 時回報 1 核），腳本一律走 `tools/plat.sh`（`plat_ncpu`/`plat_memgb`/`plat_loadavg`/`plat_pcores`/`plat_mtime`，Darwin 與 Linux 同名；BSD `stat -f` 在 Linux 是檔案系統報告）**，別直接呼叫 sysctl/stat -f/nproc。
 
 <a id="missing-product"></a>
 - **缺建置產物（`web/assets/` 的 rig、motion_space、stewart.xml 等）與缺 golden 一樣失敗、絕不 skip**：skip 讓斷言整段消失卻顯示綠燈。`tests/built.py` 的 `_built()` 以 `pytest.fail` 給出該跑的 `npm run …`；平台限定的 skip 只留給確實只在某平台存在的工具（如 macOS 的 `plutil`）。

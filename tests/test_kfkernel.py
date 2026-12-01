@@ -1,5 +1,5 @@
 """control/kfkernel.py and estimator.ball_accel against the numpy they replaced (`_numpy_step` here, pose_rotation's
-transpose times −g): bit for bit where a kernel follows Accelerate's sums (source/platform.py
+transpose times −g): bit for bit where a kernel follows Accelerate's sums (source/float_env.py
 mirrors_accelerate), elsewhere within a few ulp of each entry's scale. Steps from the first frame's diagonal P
 (zeros: their signs too) and from covariances any run reaches; poses at and about level."""
 
@@ -11,7 +11,7 @@ import pytest
 from control.estimator import BallKF, KFSpec, ball_accel
 from core.units import G_MM
 from kin.crank import pose_rotation
-from source.platform import mirrors_accelerate
+from source.float_env import mirrors_accelerate
 
 ULP = 0 if mirrors_accelerate() else 8
 

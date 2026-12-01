@@ -30,9 +30,9 @@ from __future__ import annotations
 import numpy as np
 
 from .collide import Collider
-from .kin import compose, pose_T
+from .legkin import compose, pose_T
 from .limits import Limits
-from .platform import Placement, Platform
+from .tracked_platform import Placement, Platform
 from .scene import load_scene
 from core.rig import rig_of
 

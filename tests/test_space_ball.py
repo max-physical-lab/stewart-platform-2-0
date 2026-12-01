@@ -1,4 +1,4 @@
-"""The error ball's states batched (space/platform.py solve_ball, ball_states)
+"""The error ball's states batched (space/tracked_platform.py solve_ball, ball_states)
 are solve_many's and pose_state's bit for bit: the batched IK keeps every
 state's solve, its residuals are space/reach.py's, and numpy's stacked
 matmul and einsum sum each 3×3 as the 2-D ones (a numpy that stopped doing
@@ -17,7 +17,7 @@ from space.collide import Collider
 from space.drift import Drift
 from space.error import ERR, states
 from space.limits import Limits
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 from space.space import Space
 

@@ -8,7 +8,7 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from mech.dynamics import Dynamics as RigidDynamics
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 from twin.massmodel import mech_model
 

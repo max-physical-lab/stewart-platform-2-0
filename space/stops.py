@@ -1,6 +1,6 @@
 """The kinematic side of the motion space: what
 needs no meshes.
-  IK closes on the tracked branch (space/platform.py, no branch jump)
+  IK closes on the tracked branch (space/tracked_platform.py, no branch jump)
   every joint inside its swept range, and every partner range (space/limits.py)
 With the operational error (space/error.py) every pose of its ball must pass.
 A stop (the violation that ends a move) is {type, …}:

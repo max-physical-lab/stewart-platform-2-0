@@ -41,7 +41,7 @@ import numpy as np
 
 from kin.crank import pose_rotation
 
-from .kinematic import stop_text
+from .stops import stop_text
 from .project import LADDER, ladder
 from .space import FAST
 

@@ -1,4 +1,4 @@
-"""twin/home.py must reproduce the host's home branch (space/platform.py)."""
+"""twin/home.py must reproduce the host's home branch (space/tracked_platform.py)."""
 
 import numpy as np
 

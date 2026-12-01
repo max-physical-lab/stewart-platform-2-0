@@ -12,7 +12,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from host.tools.inspect import Refused
 from host.rules.place import Placer
 from host.server import make_app
-from space.platform import Platform
+from space.tracked_platform import Platform
 
 MM = 1e-3
 PATH = [[0, 0, 0, 0, 0, 0], [10, -5, 12, 3, -2, 6], [20, 0, 30, 8, 0, 30], [-30, 20, -10, -5, 6, -40]]

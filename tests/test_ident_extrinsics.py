@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from hw.camera import Camera
-from plant.extcam import preset
+from plant.cameras import preset
 from host.cal import extrinsics as X
 from host.cal.calibrate import CAM_POSES
 from host.sense.marker import MARKS, pixels

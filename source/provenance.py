@@ -4,7 +4,7 @@ per product, written by its producer as it writes the product —
     {"producer", "rerun", "commit" (git describe --dirty), "roots",
      "code" (the hash of the producer's import closure, source/closure.py),
      "inputs" {repo path: content hash}, "terms" {the constants it depends on},
-     "platform" (source/platform.py key(): where it was made; informational, never part of staleness)}
+     "platform" (source/float_env.py key(): where it was made; informational, never part of staleness)}
 
 Readers `check` a product before use: inputs or terms that differ from now
 refuse it (stale for certain). A code difference does not: the closures run
@@ -43,7 +43,7 @@ from functools import cache
 from pathlib import Path
 
 from . import closure
-from . import platform as float_env
+from . import float_env
 from core import durable
 
 ROOT = closure.ROOT

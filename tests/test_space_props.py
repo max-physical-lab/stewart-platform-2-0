@@ -15,12 +15,12 @@ from space.bvh import BVHs
 from space.collide import CLEAR, Collider
 from space.error import ERR, slack
 from space.extent import CrankObjective, climb
-from space.kin import apply, pose_T, rot_dist, screw
+from space.legkin import apply, pose_T, rot_dist, screw
 from kin.crank import ZERO
 from core.angle import DEG
 from space.limits import Limits, partner_signature, partner_state, sweep_partners
 from space.pairs import decider
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import ASSETS, Mesh, Scene, load_scene
 from space.space import TOL, Space, run
 

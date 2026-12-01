@@ -2,7 +2,7 @@
 
 Segments from the camera to the ball's center (mm), vectorised over any leading shape.
 
-Cameras ON THE PLATE (the rim cameras; plant/extcam.py `ExtRig.mounted`) work in the plate frame (origin
+Cameras ON THE PLATE (the rim cameras; plant/cameras.py `ExtRig.mounted`) work in the plate frame (origin
 at the platform center, z along its normal; the top face 43 mm up, rig.json camera.acrylic): the occluders
 are the plate disc (radius 140, 6 thick: a camera below the top face sees nothing above it), the six leg
 mounts that clamp the plate's rim (catalog.json legs/leg_i/mount/*: at radius 163 mm, azimuths 75°, 105° and 120° steps on,

@@ -1,9 +1,9 @@
-"""space/platform.py Platform.solve_many: each pose solved from the state the platform started in."""
+"""space/tracked_platform.py Platform.solve_many: each pose solved from the state the platform started in."""
 
 import numpy as np
 import pytest
 
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 
 pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)

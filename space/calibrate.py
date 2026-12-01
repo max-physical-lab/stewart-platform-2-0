@@ -44,7 +44,7 @@ from .error import ERR, curves, ratios, slack, states
 from core.angle import wrap
 from .oracle import STEP, WALK, ball
 from .pipeline import tasks_path
-from .platform import Platform
+from .tracked_platform import Platform
 from .scene import ASSETS, load_scene
 
 CLASSES = ("joint", "reach", "body", "pair")

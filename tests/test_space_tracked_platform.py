@@ -1,11 +1,11 @@
-"""The host's IK (space/platform.py; the pages draw from its joints) on the built rig: closure, branch continuity and failure handling.
+"""The host's IK (space/tracked_platform.py; the pages draw from its joints) on the built rig: closure, branch continuity and failure handling.
 Ported from f4a4b872^:tests/kin.test.mjs, deleted with the JS IK it tested (its leg.js and platform.js; see git history)."""
 
 import numpy as np
 
-from space.kin import apply, mv
+from space.legkin import apply, mv
 from core.angle import wrap
-from space.platform import Platform
+from space.tracked_platform import Platform
 
 
 def _poses(n: int, seed: int = 7) -> np.ndarray:

@@ -5,7 +5,7 @@ import pytest
 
 from mech.dynamics import Dynamics, ReachBoundary
 from twin.massmodel import ASSUMED, mech_model
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 from tests.built import _built
 

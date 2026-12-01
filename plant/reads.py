@@ -2,7 +2,7 @@
 the ball's state read from them (`Reads.ball_state`, plant/ballworld.py's ball in the plate frame).
 
 mj_step leaves d.xpos/xmat/cvel of the state BEFORE the integration (one step old), and the next step's
-pre-step code reads them: a plate-frame load rotates by d.xmat[plate] (plant/external.py `total`), the ball's
+pre-step code reads them: a plate-frame load rotates by d.xmat[plate] (plant/loads.py `total`), the ball's
 contact by xpos/xmat (plant/hit.py). A read that refreshed them in place (the old `_sync`) therefore
 moved the trajectory by whoever read, whenever (~1e-11, measured by a page frame every 0.5 ms vs none with a
 tap, push or twist acting). Reads compute on a private MjData instead: the kernel always sees the poses its

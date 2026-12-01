@@ -1,7 +1,7 @@
 """The pages draw a pose from the joint vector the host sends (CLAUDE.md
 rule 6: no IK in the browser): hwc's tree FK (hwc/shared/kin/fk.js) over rig.json read by the v1 adapter
 (rigv1.js fromRigV1), run by node,
-puts every part where space/platform.py Placement puts it from the same
+puts every part where space/tracked_platform.py Placement puts it from the same
 joints (the plate at the pose, each leg body on its forward chain, the
 gearbox pulleys at their gains)."""
 
@@ -11,8 +11,8 @@ import subprocess
 import numpy as np
 from hwc import serve
 
-from space.kin import compose, pose_T
-from space.platform import Placement, Platform
+from space.legkin import compose, pose_T
+from space.tracked_platform import Placement, Platform
 from tests.conftest import ROOT, _built
 
 SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this (source/depchange.py)

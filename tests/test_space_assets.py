@@ -13,9 +13,9 @@ from host.session.scripts import SCRIPTS
 from space.collide import CLEAR, Collider
 from space.error import ERR
 from space.home import DIRECTIONS, best, tilt
-from space.kin import compose
+from space.legkin import compose
 from space.limits import Limits, swept_state
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import ASSETS, load_scene
 from space.space import FAST, Space, run, space_signature
 

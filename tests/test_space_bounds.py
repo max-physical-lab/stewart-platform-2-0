@@ -18,7 +18,7 @@ from space.error import ERR, extremes, slack, states
 from core.angle import wrap
 from space.nbgeom import lowest
 from space.oracle import ball, fib
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import load_scene
 from core.rot import rot, rotvec
 

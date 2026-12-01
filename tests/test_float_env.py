@@ -1,9 +1,9 @@
-"""source/platform.py: the float environment's key and fingerprint."""
+"""source/float_env.py: the float environment's key and fingerprint."""
 
 import json
 import re
 
-from source import platform as float_env
+from source import float_env
 
 
 def test_the_key_is_a_slug_of_os_arch_and_blas():
@@ -25,7 +25,7 @@ def test_a_provenance_record_carries_the_key_and_staleness_ignores_it(tmp_path):
     src = tmp_path / "in.txt"
     src.write_text("x")
     path = tmp_path / "provenance.json"
-    e = provenance.record("p.json", "maker", "rerun", ["source/platform.py"], [src], path=path)
+    e = provenance.record("p.json", "maker", "rerun", ["source/float_env.py"], [src], path=path)
     assert e["platform"] == float_env.key()
     doc = provenance.read(path)
     doc["p.json"]["platform"] = "elsewhere"

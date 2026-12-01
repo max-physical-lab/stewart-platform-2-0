@@ -2,7 +2,7 @@
 the filter's x and v after every tick on real budgets (a sway, a jumping slider, a takeover past W that
 brakes, a held target settling to still, a clock going back, a long gap), and the two reductions it writes
 out by hand (numpy's BLAS: A·u and (y∘c)·Vᵀ) on random data of wide dynamic range. Class (b), tests/floatcmp.py:
-the hand-written sums copy Accelerate's order, so where source.platform.mirrors_accelerate() everything is
+the hand-written sums copy Accelerate's order, so where source.float_env.mirrors_accelerate() everything is
 bit for bit; on another BLAS (OpenBLAS orders its sums differently) the primitives are within the forward-error
 bound n·eps·Σ|terms| and each filter tick within TRAJ of numpy's from the SAME state (_run hands numpy's filter
 the kernel's x and v before every tick: free-running, a one-ulp difference crosses a branch, the brake or a cap, and
@@ -20,7 +20,7 @@ from host.rules.dynamics import Dynamics
 from host.rules.streambudget import Local, StreamBudget
 from host.session.scripts import SCRIPTS
 from host.rules.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
-from source.platform import mirrors_accelerate
+from source.float_env import mirrors_accelerate
 from tests.floatcmp import EPS, same
 
 RATE = 800

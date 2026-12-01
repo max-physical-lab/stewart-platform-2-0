@@ -35,10 +35,10 @@ import numpy as np
 from . import nbbroad
 from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
-from .kin import bearing
+from .legkin import bearing
 from .mounted import carried
 from .pairs import classifier, decider, pair_kind
-from .platform import Placement
+from .tracked_platform import Placement
 from .scene import Scene
 from .tritri import segments
 

@@ -56,7 +56,7 @@ def _init():
 
 
 def _audit(job):
-    from .platform import Platform
+    from .tracked_platform import Platform
     pose, (qs, last), k, n = job
     assert _oracle is not None
     P = Platform(_oracle.C.rig)

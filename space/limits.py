@@ -32,7 +32,7 @@ from . import terms
 from .terms import SLACK_RULE, STEP, TOL, limits_terms  # (space/terms.py: the sweep's constants, read by the judge without this module)
 from .ik import njit
 from .jsjson import fixed, stringify
-from .kin import compose, farthest, screw
+from .legkin import compose, farthest, screw
 from kin.crank import ZERO
 from core import paths
 from core.angle import DEG

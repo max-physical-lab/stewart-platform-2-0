@@ -61,7 +61,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 配件 STEP | `twin/model.py` 的 `ACCESSORIES` | 必須與主 CAD 同座標系（名稱＋體積＋bbox 對得上）；< 0.01 mm³ 碎片載入時丟棄 |
 | 零件分類 | `twin/catalog.py`（`ARM_RULES`、`SUPPORT_RULES`、`MOTOR_PARTS`、`CAMERA_RULES`） | 子組件名 + 體積指紋（±1%）；每個 solid 必須恰好命中一條規則，否則 build 失敗 |
 | 關節軸、RUS 幾何 | `twin/rig.py`（從 CAD 量） → `rig.json` | JS 不寫死任何幾何常數 |
-| 運動學 | `space/ik.py`、`space/platform.py`（IK、分支追蹤）；頁面 `web/shared/kin/` 只有 FK | 性質測試 `tests/test_space_platform.py`；頁面 FK 對 Python 1e-9（`tests/test_web_fk.py`） |
+| 運動學 | `space/ik.py`、`space/tracked_platform.py`（IK、分支追蹤）；頁面 `web/shared/kin/` 只有 FK | 性質測試 `tests/test_space_tracked_platform.py`；頁面 FK 對 Python 1e-9（`tests/test_web_fk.py`） |
 | 物理模型 | `twin/mjcf.py`（拓撲、伺服、阻尼）、`twin/mass.py`、`twin/proxies.py` | `stewart.xml` 是生成物；細節 [`simulation.md`](simulation.md) |
 | 主機 | `host/`（唯一控制器）；機器經 `host/machine/machine.py` 的 `Machine` 介面 | `tests/test_host.py`、`test_wire*.py`、`test_realmachine.py`、`test_real_emu.py` |
 | 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑）；`rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | 頂板半徑是規格 Ø280，build 量出寫進 `rig.json` `platform.radius`；`design/` 的 e 是總延伸 |
@@ -96,7 +96,7 @@ cad/simplified.step ─ twin/step_parts.py  OCAF 直讀（不用 import_step：�
 
 ## 頁面不跑 IK（主機給關節向量）
 
-IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用主機給的關節向量（6×6 rad，`[leg][A, Rc, R1, Rr, R2, R3]`），經 `web/shared/kin/placement.js` 的 `jointState` 組 FK：頂板 = poseT(pose)·home，每個剛體在自己的鏈上。沒有 IK 的頁面不會與主機的解分歧。
+IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機台只用主機給的關節向量（6×6 rad，`[leg][A, Rc, R1, Rr, R2, R3]`），經 `web/shared/kin/placement.js` 的 `jointState` 組 FK：頂板 = poseT(pose)·home，每個剛體在自己的鏈上。沒有 IK 的頁面不會與主機的解分歧。
 
 | 來源 | 關節 | 實作 |
 |---|---|---|
@@ -131,7 +131,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 ### 定義
 
-可行 = IK 在追蹤的分支上閉合（不跳分支）∧ 每個關節在掃出的範圍內 ∧ 每個夥伴範圍成立 ∧ 沒有軸承區外的接觸 ∧ 非同腿零件間隙 ≥ `CLEAR`（1.5 mm，`space/collide.py`）。便宜的先判（IK、查表：µs），網格最後（ms）。平台物件 `space/platform.py` 帶 IK 分支，每個查詢從它的姿態沿連續路徑走過去。**判定不依查詢歷史**：探針的記憶只用來省工，每條捷徑都能推得「重算也會通過」（`tests/test_space_history.py`），所以結果可重現。
+可行 = IK 在追蹤的分支上閉合（不跳分支）∧ 每個關節在掃出的範圍內 ∧ 每個夥伴範圍成立 ∧ 沒有軸承區外的接觸 ∧ 非同腿零件間隙 ≥ `CLEAR`（1.5 mm，`space/collide.py`）。便宜的先判（IK、查表：µs），網格最後（ms）。平台物件 `space/tracked_platform.py` 帶 IK 分支，每個查詢從它的姿態沿連續路徑走過去。**判定不依查詢歷史**：探針的記憶只用來省工，每條捷徑都能推得「重算也會通過」（`tests/test_space_history.py`），所以結果可重現。
 
 零件對依**相對自由度**（兩剛體間最短路徑上的關節數；靜止件合為 S、頂板與頂座合為 P，`space/pairs.py`）決定由誰判：
 
@@ -156,7 +156,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 - `slice(P, axis, sign)`：沿一軸的連通可行區間（運動學 → 網格 4 mm → 網格認證步長）。
 - `path(P, poses)` / `certify`：折線逐段走，回傳停在哪一段。
 - `ranges(P, pose, box)`：每軸在其他五軸固定時包含 pose 的連通區間（兩方向各走一次，永不跳牆）；`climb` 由粗到細，球半徑依 `LADDER` 加倍（`space/project.py`），對 walk 的每點 e 球覆蓋論證同一條。
-- **停止原因** `stop`：`reach | branch {legs} | joint {leg, joint, qDeg, limitDeg, slackDeg, a, b} | collision | clearance {kind, a, b, need} | singular {moved}`；`space/kinematic.py` `stop_text` 給一行文字。
+- **停止原因** `stop`：`reach | branch {legs} | joint {leg, joint, qDeg, limitDeg, slackDeg, a, b} | collision | clearance {kind, a, b, need} | singular {moved}`；`space/stops.py` `stop_text` 給一行文字。
 - **極值**（`space/extent.py`、`pipeline.py`、`reseed.py`）：最大化某軸或某腿曲柄角，沿梯度推到邊界，對每座標 ± 滑動再推，取最好；卡住就橫移同時往目標反方向退；h 減半。每步都是 walk，所以極值從零位連續可達。區域最佳 → 再以隨機樹（`explore.py`）與對稱像（`symmetry.py`，至多 6 個）當種子重爬，得到全域的下界。
 - **home**（`space/home.py`）：(0, 0, z0) 中傾斜錐最寬的那個（沿 24 個 (roll, pitch) 方向走，取錐最寬、0.1° 內面積最大）。`home.balance`（`control/envelope.py`）是球在 home 繞樞軸平衡時的傾斜上限。
 - **版本**：`space/space.py` 的 `SEARCH` 只要對相同輸入的結果改變就加一，然後重跑 `npm run space`。

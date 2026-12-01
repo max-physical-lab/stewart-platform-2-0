@@ -23,7 +23,7 @@ from hwc import wire
 from plant import joints
 from hw.drop import judge_table
 from core.paths import hardware_json
-from space.platform import Platform
+from space.tracked_platform import Platform
 
 from host.link.fwcfg import const
 from host.cal import calib
@@ -43,7 +43,7 @@ REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
 
 
 class Aim:
-    """The target's full IK on the host (space/platform.py, not the control loop's crank IK), its branch tracked from call to call (the
+    """The target's full IK on the host (space/tracked_platform.py, not the control loop's crank IK), its branch tracked from call to call (the
     gimbals nearest the last's). Only the rig: a recording's file is made off the plant (host/served/realrecord.py, in the certify worker)."""
 
     def __init__(self, rig: dict):

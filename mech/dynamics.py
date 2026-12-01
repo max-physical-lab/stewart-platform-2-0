@@ -26,9 +26,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from space.kin import compose, pose_T
+from space.legkin import compose, pose_T
 from core.angle import DEG
-from space.platform import Platform
+from space.tracked_platform import Platform
 
 from twin.massmodel import Mech
 from core.units import G_M as G
@@ -52,7 +52,7 @@ def _vee(D):
 
 class Dynamics:
     """M, g, h at a pose of platform P (its IK branch and last joint vector: each
-    pose is solved from P's state, as space/kin.py's IK from P's last q)."""
+    pose is solved from P's state, as space/legkin.py's IK from P's last q)."""
 
     def __init__(self, P: Platform, mech: Mech):
         self.P, self.mech = P, mech

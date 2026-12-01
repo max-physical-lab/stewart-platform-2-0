@@ -17,7 +17,7 @@ from __future__ import annotations
 import numpy as np
 
 from hw.camera import Camera
-from plant.extcam import ExtCam
+from plant.cameras import ExtCam
 
 from ..sense.marker import pixels
 from ..sense.geometry import moved

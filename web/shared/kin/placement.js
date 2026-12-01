@@ -13,7 +13,7 @@ const T = ({ R, t }) => ({ R: R.flat(), t });
 // One leg as a 6R serial chain in product-of-exponentials form: body k
 // (crank … mount) moves by T_k(q) = screw(J1,q1)·…·screw(Jk,qk), the joint
 // axes rig.json's (home world coordinates), so meshes exported there are
-// placed by T_k directly (space/kin.py Legs.forward).
+// placed by T_k directly (space/legkin.py Legs.forward).
 export function chain(leg, q) {
   const out = [];
   let Tk = T_ID;
@@ -33,7 +33,7 @@ export const rigidSets = (rig) => setsOf(fromRigV1(rig));
 
 // The plate and its mounts at `pose`, no joints needed: the plate is
 // poseT(pose)·home and mount i, bolted to it, poseT(pose)·M_i (rig.json
-// legs[i].mount: from its CAD placement to pose 0), as space/platform.py
+// legs[i].mount: from its CAD placement to pose 0), as space/tracked_platform.py
 // Placement puts them at a solved pose (the control page's slider ghost draws
 // these at once, the legs when the host answers: control/ghost.js).
 export function bolted(rig, pose) {

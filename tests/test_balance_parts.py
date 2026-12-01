@@ -1,6 +1,6 @@
 """The plant's parts against the models they port: servo, crank IK, drive, masses.
 
-The servo against the JS it was frozen from (deleted in f116335d; tests/jsfixture.py), the crank IK against space/platform.py's,
+The servo against the JS it was frozen from (deleted in f116335d; tests/jsfixture.py), the crank IK against space/tracked_platform.py's,
 the drive and the masses against the rigid model's mass model (twin/massmodel.py,
 itself pinned to that JS: tests/test_mech_dynamics.py).
 """

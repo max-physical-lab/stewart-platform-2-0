@@ -17,8 +17,8 @@ each (control/envelope.py): coal holds the GIL.
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
 
-Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, space/kin.py; home, the rest pose, is motion_space.json's).
-A stop is the violation that ends a walk (space/kinematic.py), with
+Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, space/legkin.py; home, the rest pose, is motion_space.json's).
+A stop is the violation that ends a walk (space/stops.py), with
 'text', a one-line description (stop_text); None means the target was reached.
 """
 
@@ -38,10 +38,10 @@ from numpy.typing import ArrayLike, NDArray
 from space.cleartables import require
 from space.collide import CLEAR, Collider
 from space.error import ERR
-from space.kinematic import stop_text
+from space.stops import stop_text
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import clear as clear_scenes
 from space.signature import assets_signature
 from space.space import Meshes
@@ -55,7 +55,7 @@ class SpaceError(RuntimeError):
     pass
 
 
-# A violation that ends a walk: the engine's stop dict (its `type` and fields, space/kinematic.py) plus its one-line `text`.
+# A violation that ends a walk: the engine's stop dict (its `type` and fields, space/stops.py) plus its one-line `text`.
 Stop = dict[str, object]
 
 
@@ -262,7 +262,7 @@ class Space:
     def nominal(self, pose: Iterable[float]) -> bool:
         """`pose` inside the motion space as the machine is, from zero: it closes, every joint and partner range holds, and no two
         parts come closer than the margin (the meshes). No operational error ball: that is `check`'s, for where a command may go."""
-        from space.kinematic import kinematic  # the engine's process only
+        from space.stops import kinematic  # the engine's process only
         sp = self.srv.space
         if sp.collider is None:  # SpaceState builds the full space
             raise RuntimeError("the space is not built: no collider")
@@ -276,7 +276,7 @@ class Space:
             return not rep["collisions"] and not rep["near"]
 
     def crank_deg(self) -> NDArray[np.float64]:
-        """Crank angles (space/kin.py q[0], deg) at the current pose."""
+        """Crank angles (space/legkin.py q[0], deg) at the current pose."""
         with self.srv.lock:
             return np.degrees(self._platform().last_q()[:, 0])
 

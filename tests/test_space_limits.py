@@ -18,7 +18,7 @@ from space.limits import (
     sweep_limits,
     sweep_partners,
 )
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.scene import ASSETS, load_scene
 
 pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)

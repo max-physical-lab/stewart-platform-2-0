@@ -15,7 +15,7 @@ from space.home import TIE, best, tilt
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
 from core.angle import DEG
-from space.platform import Platform
+from space.tracked_platform import Platform
 from space.space import TOL, Space, run, space_signature
 
 

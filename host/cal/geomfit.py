@@ -184,7 +184,7 @@ def cad_dev(ik0, ik, poses) -> dict:
     error ball (space/error.py ERR, e mm of part motion): a machine whose joints sit farther than e from CAD's is outside what that
     certificate covers (`recertify`), whichever IK the host drives it with."""
     from space.error import ERR  # lazy: defers numba
-    from space.kin import pose_T  # lazy: defers numba
+    from space.legkin import pose_T  # lazy: defers numba
 
     def joints(k, p):
         k = crank_ik(k)  # (the legs' geometry: a backlash moves no joint, kin/lash.py)

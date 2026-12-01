@@ -49,7 +49,7 @@ from .explore import explore, path_to
 from .extent import AxisObjective, CrankObjective, climb, follow
 from .home import best, tilt
 from .jsjson import fixed, pretty
-from .kinematic import stop_text
+from .stops import stop_text
 from .limits import Limits
 from .scene import ASSETS, load_scene
 from .reseed import EXPLORE_N, EXPLORERS, name, reseed
