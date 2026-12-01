@@ -65,6 +65,11 @@ def key(owner) -> str | None:
     return h.hexdigest()
 
 
+def keyed() -> dict[str, str | None]:
+    """Each module keyed so far (its resolved file) -> its closure's key at its import (None: unknown); a copy."""
+    return dict(_KEYS)
+
+
 def fresh(owner: str) -> None:
     """Key the module's cached kernels to its import closure (call before its first @njit)."""
     _KEYS[str(Path(owner).resolve())] = key(owner)

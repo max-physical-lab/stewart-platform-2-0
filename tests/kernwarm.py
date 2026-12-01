@@ -68,7 +68,7 @@ def warm() -> None:
             ld.frame(i / HOST_HZ, np.array([0.0, 450.0 * (i / HOST_HZ) ** 2]), np.zeros(2), 0.25)
     assert ld.on
     closure = imports(ROOTS)
-    keys = {f: k for f, k in jitcache._KEYS.items() if relative(f) in closure}
+    keys = {f: k for f, k in jitcache.keyed().items() if relative(f) in closure}
     good = {f: k for f, k in keys.items() if k is not None}
     if len(good) != len(keys) or _stamp() != s:  # private kernels, or the sources moved meanwhile
         return

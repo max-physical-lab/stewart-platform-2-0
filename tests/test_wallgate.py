@@ -171,17 +171,20 @@ def test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_boun
         def join(self, timeout=None):
             pass
 
+    class Conn:  # a pipe with nothing to read
+        def poll(self):
+            return False
+
     def gate(silent_s):
         g: Any = object.__new__(W.WallGate)  # (a stand-in process and pipe: only _watch runs)
-        g.background, g.proc, g.conn, g.proven = True, Proc(), object(), False
+        g.background, g.proc, g.conn, g.proven = True, Proc(), Conn(), False
         g.credit, g.ranges_out, g.outbox, g.inline, g.sent, g.answered, g.gen = True, {}, [], deque(), 1, 0, 0  # a walk is owed
         g.silent_max, g.first_max = W.SILENT_MAX_S, W.FIRST_ANSWER_MAX_S
         g.quiet = time.monotonic() - silent_s
         return g
 
     slow = gate(W.SILENT_MAX_S + 60)  # past the warm bound, within the first-answer one: a slow compile, waited for
-    slow._watch(False)
-    assert slow.conn is not None and not slow.inline
+    assert slow.poll() == [] and slow.conn is not None
     hung = gate(W.FIRST_ANSWER_MAX_S + 1)
-    hung._watch(False)
-    assert hung.conn is None and hung.inline[0][:2] == ("error", "gate")
+    said = hung.poll()
+    assert hung.conn is None and said and said[0][:2] == ("error", "gate")
