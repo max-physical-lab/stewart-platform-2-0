@@ -213,7 +213,9 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | `emu`（預設） | `RealMachine` 接 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | playground（felix SIM hub）、沒有硬體時把實機路徑從頭測到尾 |
 | `real:<device>` | `RealMachine`（`host/served/realmachine.py`）寫到真的串列／CDC（pyserial，`exclusive=True`），讀 G474 的 STATUS | 實機 |
 
-- **行程內的同一台機器**：研究與批次（`host/simulate.py`、`host/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/emu/inproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。 運動請求的判定與 served 同一個函式（`host/safety/admission.py`）：腳本在 `simulate` 被拒或被 k 減速，與 served 的 `realscripts` 一致；`simtrial` 的底座移動過加速度界。不經判定的：`ident/sim.py` 與 `host/delivery.py` 的原始階躍／掃掠（量測本身即實驗，理由寫在各檔），`host/shadow/` 只重放真機已准入的位元組。Balance 的準入（`modegate`）需要真機的狀態與階梯證據，行程內沒有，不在此判定。
+- **行程內的同一台機器**：研究與批次（`host/simulate.py`、`host/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/emu/inproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。不經判定的：`ident/sim.py` 與 `host/delivery.py` 的原始階躍／掃掠（量測本身即實驗，理由寫在各檔），`host/shadow/` 只重放真機已准入的位元組。Balance 的準入（`modegate`）需要真機的狀態與階梯證據，行程內沒有，不在此判定。
+
+  運動請求的判定與 served 共用同一套規則（`host/safety/admission.py`）：腳本的拒絕條件與 k 減速相同（行程內的 vmax 取主機上限），`simulate` 依 k 把同一條路徑放慢。但結果不等於 served：`host/scripts.py` 的 `_FIXED`（heave、tilt、sway、fast、hold、push…）只在行程內跑，served hub 從不執行它們；served 的腳本由 `host/served/realscripts.py` 生成。`simtrial` 的底座移動過加速度界。
 - **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。行程內 `CMachine` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。
 - **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `RATE`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
 - **連線監督與安全停機**（`host/served/realmachine.py`、`host/link/linkcore.py` 幀層、`host/link/linksup.py` 握手與看門狗；對照 [`hardware/controller-g474.md`](hardware/controller-g474.md) §5–6）：
