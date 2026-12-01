@@ -1,7 +1,8 @@
 """The real link's frame layer: the pipe, what is written and read, the newest STATUS and the replies waited for.
 
-`LinkCore` is the half of host/machine/realmachine.py that knows nothing of supervision (host/link/linksup.py: connect, watchdog,
-loss, reconnect) or of the Machine calls (host/machine/realmachine.py). Everything is shared state under `lock`/`cond` (the
+`LinkCore` owns the link: the pipe, the frames, the connection state, `lost`/`up` and the calibration it expects. It knows nothing of
+supervision (host/link/linksup.py: the Supervisor holds a LinkCore and runs connect, watchdog, loss, reconnect) or of the Machine
+calls (host/machine/realmachine.py: RealMachine holds both). Everything is shared state under `lock`/`cond` (the
 reader thread, the host's tick and the operator's commands all touch it); a write has its own lock and a short timeout
 (host/link/linkio.py WRITE_TIMEOUT), so no thread waits long on another's.
 """

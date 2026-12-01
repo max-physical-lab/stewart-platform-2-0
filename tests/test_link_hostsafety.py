@@ -32,9 +32,9 @@ class Full:
 def primed(state="on", drives=("on",) * 6, qok=wire.QOK_ALL, pipe=None, log=None, ack=0):
     pipe = pipe or StubPipe()
     m = RealMachine(lambda: pipe, IDENTITY, Clock(), log or EventLog(), link_timeout=0.05)
-    m.tp, m.lost, m.up = pipe, None, True
-    m.msg = wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), state, drives, None, False, 0.0, 0.0), 0xF00D, IDENTITY_CRC, ack=ack, qok=qok)
-    m.rx = m.clock.now()
+    m.link.tp, m.link.lost, m.link.up = pipe, None, True
+    m.link.msg = wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), state, drives, None, False, 0.0, 0.0), 0xF00D, IDENTITY_CRC, ack=ack, qok=qok)
+    m.link.rx = m.clock.now()
     return m, pipe
 
 
@@ -70,7 +70,7 @@ def test_a_loss_still_writes_the_stop_and_lets_the_pipe_go_when_the_log_is_full(
     m, pipe = primed("on", log=full_log(tmp_path, raw=True))
     m.log.raw.file = Full()  # type: ignore[union-attr]
     m.supervisor._lose("no status for 80 ms")
-    assert len(stops(pipe)) == 1 and pipe.closed and m.tp is None
+    assert len(stops(pipe)) == 1 and pipe.closed and m.link.tp is None
 
 
 def test_a_log_that_raises_whatever_the_contract_still_costs_neither_the_stop_nor_the_fd():
@@ -80,7 +80,7 @@ def test_a_log_that_raises_whatever_the_contract_still_costs_neither_the_stop_no
     m, pipe = primed("on", log=Boom())
     with pytest.raises(OSError):
         m.supervisor._lose("x")
-    assert len(stops(pipe)) == 1 and pipe.closed and m.tp is None  # (written first, dropped in a finally)
+    assert len(stops(pipe)) == 1 and pipe.closed and m.link.tp is None  # (written first, dropped in a finally)
 
 
 def test_the_reader_survives_a_reader_error_with_a_dead_log():
@@ -93,7 +93,7 @@ def test_the_reader_survives_a_reader_error_with_a_dead_log():
             raise RuntimeError("a bug")
     pipe = Bad()
     m, _ = primed("on", pipe=pipe, log=Boom())
-    m.connect = lambda: (_ for _ in ()).throw(LinkError("down"))  # (reconnects fail: the loop just keeps going)
+    m.link.connect = lambda: (_ for _ in ()).throw(LinkError("down"))  # (reconnects fail: the loop just keeps going)
     t = threading.Thread(target=m.supervisor._run, daemon=True)
     t.start()
     try:
@@ -124,7 +124,7 @@ def test_a_command_is_written_before_it_is_logged(monkeypatch):
 def test_a_stop_after_a_partial_target_is_decoded_on_the_far_side():
     m, pipe = primed("on", pipe=StubPipe(partial=20))
     m.send(np.zeros(6), 1.0)  # the write times out after 20 of its 36 bytes: the link is lost, the stop goes on the same pipe
-    assert m.lost is not None
+    assert m.link.lost is not None
     dec = wire.Decoder()
     got = dec.feed(b"".join(pipe.written))
     assert [type(x).__name__ for x in got] == ["PowerCmd"] and got[0].action == "stop" and dec.bad == 1  # the prefix was one bad frame
@@ -134,11 +134,11 @@ def test_a_stop_after_a_partial_target_is_decoded_on_the_far_side():
 def test_close_and_the_operators_loss_stop_resync_too():
     m, pipe = primed("on", pipe=StubPipe(partial=20))
     with pytest.raises(Exception, match="stub"):
-        m._write(wire.Target(1.0, np.zeros(6)))  # (a stuck write that left a prefix)
+        m.link._write(wire.Target(1.0, np.zeros(6)))  # (a stuck write that left a prefix)
     m.close()
     assert len(stops(pipe)) == 1 and pipe.written[-1][0] == 0
     m2, pipe2 = primed("on")
-    m2.lost, m2.msg = "x", m2.msg
+    m2.link.lost, m2.link.msg = "x", m2.link.msg
     m2.power("stop")
     assert pipe2.written[-1][0] == 0 and len(stops(pipe2)) == 1
 
@@ -192,10 +192,10 @@ def test_config_not_sent_to_booting_g474_with_drive_on():
         m.close()
         g.close()
     m, pipe = primed("booting", drives=("on", *("off",) * 5))
-    m.msg = wire.StatusMsg(2, Status(np.zeros(6), np.zeros(6), "booting", ("on", *("off",) * 5), None, False, 0.0, 0.0), 0xF00D, 0)
-    m.cfg_sent = -1e9
-    m._supervise_status(m.msg, m.clock.now())
-    assert not m.log.events("config") and m.cfg_note.startswith("powered:")
+    m.link.msg = wire.StatusMsg(2, Status(np.zeros(6), np.zeros(6), "booting", ("on", *("off",) * 5), None, False, 0.0, 0.0), 0xF00D, 0)
+    m.link.cfg_sent = -1e9
+    m.link._supervise_status(m.link.msg, m.clock.now())
+    assert not m.log.events("config") and m.link.cfg_note.startswith("powered:")
 
 
 # ---- M-4: the raw log is not on the tick ----
@@ -233,18 +233,18 @@ def test_a_loss_after_an_enable_without_a_reply_stops_though_the_last_status_sai
     m, pipe = primed("off", drives=("off",) * 6)
     with pytest.raises(LinkError):
         m.power("enable")  # (STATUS flows and says off, the enable got no REPLY)
-    assert m.lost is not None and len(stops(pipe)) == 1 and pipe.sent()[0].action == "enable"
+    assert m.link.lost is not None and len(stops(pipe)) == 1 and pipe.sent()[0].action == "enable"
 
 
 def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_after_the_ack_it_does_not():
     m, pipe = primed("off", drives=("off",) * 6)
-    m.enable_seq = 7  # (written; the newest STATUS is older than it)
+    m.link.enable_seq = 7  # (written; the newest STATUS is older than it)
     m.supervisor._lose("no status for 80 ms")
     assert len(stops(pipe)) == 1
     m, pipe = primed("off", drives=("off",) * 6)
-    m.enable_seq = 7
-    m._on(wire.StatusMsg(2, m.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]
-    assert m.enable_seq is None
+    m.link.enable_seq = 7
+    m.link._on(wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]
+    assert m.link.enable_seq is None
     m.supervisor._lose("no status for 80 ms")
     assert stops(pipe) == []  # off, and the enable is accounted for
 
@@ -270,7 +270,7 @@ def test_a_reboot_the_g474_refuses_is_a_refusal_with_its_reason():
     try:
         with pytest.raises(ValueError, match="not implemented"):
             m.power("reboot", 3)
-        assert g.reboots == [3] and m.lost is None
+        assert g.reboots == [3] and m.link.lost is None
     finally:
         m.close()
         g.close()

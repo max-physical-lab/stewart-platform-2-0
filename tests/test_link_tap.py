@@ -57,10 +57,10 @@ def test_no_tap_is_free():
     pipe = StubPipe()
     m = RealMachine(lambda: pipe, IDENTITY, Clock(), EventLog(), link_timeout=0.05)
     assert m.tap is None
-    m.tp, m.lost, m.up = pipe, None, True
+    m.link.tp, m.link.lost, m.link.up = pipe, None, True
     st = Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
-    m.msg = wire.StatusMsg(1, st, 0xF00D, IDENTITY_CRC)
-    m.rx = m.clock.now()
+    m.link.msg = wire.StatusMsg(1, st, 0xF00D, IDENTITY_CRC)
+    m.link.rx = m.clock.now()
     m.send(np.zeros(6), m.clock.now())
     assert [type(x) for x in pipe.sent()] == [wire.Target]
     m.tap = tap = WireTap(m.clock)  # attached: the same write, now also in the tap

@@ -36,7 +36,7 @@ def test_open_sends_the_calibrations_config_and_waits_for_a_status_that_holds_it
         assert fake.configs[-1].addr == calib.legmap and fake.configs[-1].sign == calib.sign and fake.configs[-1].turns == calib.turns
         assert fake.cfg == calib.config().crc == m.expect
         st = m.status()
-        assert st.state == "off" and st.fault is None and m.fw == 0xF00D
+        assert st.state == "off" and st.fault is None and m.link.fw == 0xF00D
         kinds = [e["kind"] for e in m.log.events()]
         assert kinds[0] == "connect" and kinds.index("firmware") < kinds.index("config") < kinds.index("up")  # (the config only after a STATUS)
     finally:

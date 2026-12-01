@@ -70,7 +70,7 @@ def test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link(rig):
     m = rig.m
     assert rig.state("off", 20), m.status()  # booted from CONFIG's wiring: the origins found, the drives disabled
     st = m.status()
-    assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"} and m.fw == 0xC0DE
+    assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"} and m.link.fw == 0xC0DE
     with pytest.raises(ValueError, match="stop: not while off"):
         m.power("stop")  # the firmware's refusal, as the simulator raises it
     rig.hold = st.q.copy()

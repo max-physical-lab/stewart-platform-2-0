@@ -54,7 +54,7 @@ def test_a_silent_g474_is_a_loss_within_a_few_timeouts(make):
         assert holds_within(lambda: m.status().state == "on")
         t0 = time.monotonic()
         g.mute = True
-        assert holds_within(lambda: m.lost is not None, 2)
+        assert holds_within(lambda: m.link.lost is not None, 2)
         assert time.monotonic() - t0 < 0.25  # (the 50 ms, the reader's period, this computer's threads)
         assert holds_within(lambda: "stop" in g.powers and g.state == "stopped")
     finally:
@@ -125,7 +125,7 @@ def test_a_g474_that_stops_applying_targets_is_caught_in_any_state_before_its_ow
             assert holds_within(lambda: m.log.events("deaf"), 1.0)
             assert time.monotonic() - t0 < 0.2
         ev = m.log.events("deaf")[0]
-        assert ev["sent"] >= 16 and holds_within(lambda: m.lost is not None)
+        assert ev["sent"] >= 16 and holds_within(lambda: m.link.lost is not None)
         st = m.status()
         assert st.state == "fault" and "hears nothing" in (st.fault or "")
         with pytest.raises(LinkError):
@@ -141,7 +141,7 @@ def test_a_command_the_g474_does_not_process_is_told_apart_from_a_lost_reply(mak
         g.deaf = True
         with pytest.raises(LinkError, match="no reply"):
             m.power("enable")
-        assert "never processed" in m.log.events("no_reply")[0]["note"] and m.lost
+        assert "never processed" in m.log.events("no_reply")[0]["note"] and m.link.lost
     finally:
         m.close()
     g2 = make(hz=400.0)

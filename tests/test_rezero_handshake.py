@@ -31,7 +31,7 @@ def test_a_journaled_new_config_is_accepted_at_the_handshake_and_not_overwritten
     m = _machine(stopped_on_new, frozenset({NEW.config().crc})).open()
     try:
         assert stopped_on_new.configs == []  # no CONFIG over it: reconcile decides from what it holds
-        assert m.msg is not None and m.msg.cfg == NEW.config().crc and m.holds(NEW.config().crc)
+        assert m.link.msg is not None and m.link.msg.cfg == NEW.config().crc and m.holds(NEW.config().crc)
         assert m.adopt(NEW) and m.expect == NEW.config().crc
     finally:
         m.close()

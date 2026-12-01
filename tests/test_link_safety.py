@@ -34,10 +34,10 @@ def primed(state="on", cfg=None, pipe=None, link_timeout=0.05):
     """A RealMachine in the middle of a healthy connection to a stub pipe (no thread): for the gates."""
     pipe = pipe or StubPipe()
     m = RealMachine(lambda: pipe, IDENTITY, Clock(), EventLog(), link_timeout=link_timeout)
-    m.tp, m.lost, m.up = pipe, None, True
+    m.link.tp, m.link.lost, m.link.up = pipe, None, True
     st = Status(np.zeros(6), np.zeros(6), state, ("on",) * 6, None, False, 0.0, 0.0)
-    m.msg = wire.StatusMsg(1, st, 0xF00D, IDENTITY_CRC if cfg is None else cfg)
-    m.rx = m.clock.now()
+    m.link.msg = wire.StatusMsg(1, st, 0xF00D, IDENTITY_CRC if cfg is None else cfg)
+    m.link.rx = m.clock.now()
     return m, pipe
 
 
@@ -51,7 +51,7 @@ def test_config_is_never_sent_to_a_powered_g474_the_host_refuses_to_connect(make
     assert state in str(e.value) and "power-cycle" in str(e.value)
     time.sleep(0.1)
     assert g.configs == [] and g.targets == [] and g.powers == []  # nothing at all was sent to it
-    assert m.log.events("open_failed") and m.tp is None
+    assert m.log.events("open_failed") and m.link.tp is None
 
 
 @pytest.mark.parametrize("state", ["off", "booting"])
@@ -115,7 +115,7 @@ def test_reconnecting_to_a_machine_still_on_after_a_short_loss_stops_it(make):
         m.supervisor._lose("test: a short loss")
         time.sleep(0.05)
         g.deaf = False
-        assert holds_within(lambda: m.stats["reconnects"] == 1 and m.lost is None, 10)
+        assert holds_within(lambda: m.stats["reconnects"] == 1 and m.link.lost is None, 10)
         assert g.state == "stopped" and g.powers == ["enable", "stop"]  # the stop is the handshake's; nothing enabled it again
     finally:
         m.close()
@@ -127,11 +127,11 @@ def test_replies_nobody_waits_for_do_not_pile_up(make):
     try:
         for i in range(3):
             g.cfg = 0  # it reset: the runtime resend, whose REPLY nobody collects
-            assert holds_within(lambda i=i: len(m.log.events("config_reply")) == i + 1 and m.msg is not None and m.msg.cfg == m.expect)
+            assert holds_within(lambda i=i: len(m.log.events("config_reply")) == i + 1 and m.link.msg is not None and m.link.msg.cfg == m.expect)
         m.power("enable")
         m.power("stop")
         time.sleep(0.1)
-        assert m.replies == {} and m.waiting == set() and len(m.log.events("config_reply")) >= 3
+        assert m.link.replies == {} and m.link.waiting == set() and len(m.log.events("config_reply")) >= 3
     finally:
         m.close()
 
@@ -155,36 +155,36 @@ def test_a_crank_angle_that_is_not_a_pose_is_never_written_in_any_state():
 # ---- the gates on send and power ----
 def test_send_is_gated_by_a_stale_status_a_foreign_config_and_a_lost_link_even_with_lost_unset():
     m, pipe = primed("on")
-    assert m.msg is not None
-    m.rx = m.clock.now() - 1.0  # stale, and the watchdog has not judged yet (lost is None)
+    assert m.link.msg is not None
+    m.link.rx = m.clock.now() - 1.0  # stale, and the watchdog has not judged yet (lost is None)
     m.send(np.zeros(6), 1.0)
-    m.rx = m.clock.now()
-    m.msg = wire.StatusMsg(2, m.msg.status, 0xF00D, 0x1234)  # another config
+    m.link.rx = m.clock.now()
+    m.link.msg = wire.StatusMsg(2, m.link.msg.status, 0xF00D, 0x1234)  # another config
     m.send(np.zeros(6), 1.0)
-    m.msg = wire.StatusMsg(3, m.msg.status, 0xF00D, IDENTITY_CRC)
-    m.lost = "x"
+    m.link.msg = wire.StatusMsg(3, m.link.msg.status, 0xF00D, IDENTITY_CRC)
+    m.link.lost = "x"
     m.send(np.zeros(6), 1.0)
     assert pipe.sent() == [] and m.stats["dropped"] == 3 and m.stats["sent"] == 0
-    m.lost = None
+    m.link.lost = None
     m.send(np.zeros(6), 1.0)
     assert m.stats["sent"] == 1
 
 
 def test_enable_needs_a_live_link_a_matching_config_and_a_fresh_status():
     m, pipe = primed("off")
-    assert m.msg is not None
-    m.rx = m.clock.now() - 1.0
+    assert m.link.msg is not None
+    m.link.rx = m.clock.now() - 1.0
     with pytest.raises(LinkError, match="ms old"):
         m.power("enable")
-    m.rx = m.clock.now()
-    m.msg = wire.StatusMsg(2, m.msg.status, 0xF00D, 0x1234)
+    m.link.rx = m.clock.now()
+    m.link.msg = wire.StatusMsg(2, m.link.msg.status, 0xF00D, 0x1234)
     with pytest.raises(LinkError, match="does not hold our config"):
         m.power("release")
-    m.msg = wire.StatusMsg(3, m.msg.status, 0xF00D, IDENTITY_CRC)
-    m.deaf, m.trouble = True, "tgt stands still"
+    m.link.msg = wire.StatusMsg(3, m.link.msg.status, 0xF00D, IDENTITY_CRC)
+    m.link.deaf, m.link.trouble = True, "tgt stands still"
     with pytest.raises(LinkError, match="not applying our TARGETs"):
         m.power("clear")
-    m.deaf, m.lost = False, "link lost"
+    m.link.deaf, m.link.lost = False, "link lost"
     with pytest.raises(LinkError, match="link is down"):
         m.power("enable")
     assert pipe.sent() == []
@@ -192,10 +192,10 @@ def test_enable_needs_a_live_link_a_matching_config_and_a_fresh_status():
 
 def test_stop_goes_out_while_lost_as_long_as_a_pipe_is_open_and_is_an_error_without_one():
     m, pipe = primed("on")
-    m.lost = "no status for 60 ms"
+    m.link.lost = "no status for 60 ms"
     m.power("stop")  # (no answer is waited for)
     assert [x.action for x in pipe.sent() if isinstance(x, wire.PowerCmd)] == ["stop"]
-    m.tp = None
+    m.link.tp = None
     with pytest.raises(LinkError, match="no pipe"):
         m.power("stop")
 
@@ -205,7 +205,7 @@ def test_a_write_that_fails_is_a_loss_the_stop_attempt_is_bounded_and_logged():
     m, pipe = primed("on", pipe=StubPipe(fail_writes=True, write_delay=0.005))
     t0 = time.monotonic()
     m.send(np.zeros(6), 1.0)
-    assert time.monotonic() - t0 < 0.2 and m.lost and "write" in m.lost
+    assert time.monotonic() - t0 < 0.2 and m.link.lost and "write" in m.link.lost
     assert m.log.events("lost") and m.log.events("stop_failed") and pipe.closed
 
 
@@ -224,36 +224,36 @@ def test_a_stream_that_does_not_parse_is_a_loss_counted_per_connection():
     junk = [b"\x01\x02\x03 garbage \x00" * 5] * 40
     m, pipe = primed("off", pipe=StubPipe(reads=junk))
     m.stats["status"] = 10_000  # (earlier connections' good frames must not excuse this one)
-    m.conn_status = 0
+    m.link.conn_status = 0
     for _ in range(5):
         m.supervisor._watch()
-    assert m.lost and "does not parse" in m.lost
+    assert m.link.lost and "does not parse" in m.link.lost
 
 
 def test_a_backlog_read_after_a_stall_is_not_a_silent_g474():
     st = Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
     frames = [wire.encode(wire.StatusMsg(i, st, 0xF00D, IDENTITY_CRC)) for i in range(40)]
     m, pipe = primed("on", pipe=StubPipe(reads=[b"".join(frames[:20]), b"".join(frames[20:])]))
-    m.rx = m.clock.now() - 0.5  # the host stalled for half a second; the frames waited in the pipe
+    m.link.rx = m.clock.now() - 0.5  # the host stalled for half a second; the frames waited in the pipe
     m.supervisor._watch()
-    assert m.lost is None and m.stats["status"] == 40 and m.clock.now() - m.rx < 0.05
+    assert m.link.lost is None and m.stats["status"] == 40 and m.clock.now() - m.link.rx < 0.05
 
 
 def test_an_exception_in_the_reader_is_a_loss_with_a_traceback_then_a_reconnect(make):
     g = make(state="off")
     m = machine(g, link_timeout=0.5).open()
     try:
-        real, calls = m._pump, []
+        real, calls = m.link._pump, []
 
         def bad(timeout):
             calls.append(1)
             if len(calls) == 3:
                 raise RuntimeError("boom")
             return real(timeout)
-        m._pump = bad
+        m.link._pump = bad
         assert holds_within(lambda: m.log.events("reader_error"))
         assert "boom" in m.log.events("reader_error")[0]["tb"] and m.log.events("lost")
-        assert holds_within(lambda: m.stats["reconnects"] == 1 and m.lost is None, 10)  # the reader thread lived
+        assert holds_within(lambda: m.stats["reconnects"] == 1 and m.link.lost is None, 10)  # the reader thread lived
     finally:
         m.close()
 
