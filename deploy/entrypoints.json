@@ -34,6 +34,8 @@
     "host/cal/boardcal.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/cal/boardhome.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/cal/boardrun.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
+    "host/cal/geomrec.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
+    "host/cal/geomfit.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "ident/bringup.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "ident/dryrun.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "host/cal/legmap_pose.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
