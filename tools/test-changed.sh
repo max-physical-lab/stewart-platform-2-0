@@ -63,9 +63,13 @@ rm -f "$log"
 echo "test:changed: $n pytest files in $(($(date +%s) - t0)) s (exit $py), node --test (exit $nd)" >&2
 # The G474 core's C unit tests (firmware/g474, plain C, no pytest) when a file under it changed, or every test is named: the same gate
 cu=0
-if uv run python -m source.affected --c-units "$@"; then
-  make -s -C firmware/g474 test || cu=$?
-  echo "test:changed: G474 C unit tests (make -C firmware/g474 test) exit $cu" >&2
-fi
+uv run python -m source.affected --c-units "$@" || sel=$?
+case ${sel:-0} in
+  0) make -s -C firmware/g474 test || cu=$?
+     echo "test:changed: G474 C unit tests (make -C firmware/g474 test) exit $cu" >&2 ;;
+  1) ;;  # not selected: no firmware change, no whole-suite run
+  *) echo "test:changed: source.affected --c-units failed (exit ${sel}): the C unit tests cannot be selected: failed" >&2
+     cu=$sel ;;
+esac
 [ $py -eq 0 ] && [ $nd -eq 0 ] && [ $cu -eq 0 ] || exit 1
 uv run python -m source.affected --stamp

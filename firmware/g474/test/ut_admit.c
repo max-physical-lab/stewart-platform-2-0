@@ -64,6 +64,20 @@ static void nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason(void) {
     }
 }
 
+/* The certified crank range, pinned as literals: motion_space.json "crank" is [-135.785, 115.138] deg, rounded outward at 1e-5 rad
+ * into FW_Q_LO_EVEN / FW_Q_HI_EVEN (c5c74051). The literals come from that file, not from fw_cfg.h, so a change to the constants
+ * fails here until it is made on purpose. The odd legs are the mirror of the even ones: leg 1 = [-hi, -lo]. */
+#define CERTIFIED_LO_EVEN (-2.36990)
+#define CERTIFIED_HI_EVEN 2.00954
+static void the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it(void) {
+    double lo0, hi0, lo1, hi1;
+    fw_q_range(0, &lo0, &hi0);
+    fw_q_range(1, &lo1, &hi1);
+    CHECK(fabs(lo0 - CERTIFIED_LO_EVEN) < 1e-9 && fabs(hi0 - CERTIFIED_HI_EVEN) < 1e-9);
+    CHECK(fabs(lo1 + CERTIFIED_HI_EVEN) < 1e-9 && fabs(hi1 - (-CERTIFIED_LO_EVEN)) < 1e-9);
+    CHECK(fabs(lo1 + hi0) < 1e-12 && fabs(hi1 + lo0) < 1e-12); /* leg 1 == -reverse(leg 0), whatever the constants */
+}
+
 static void the_envelope_edges_are_inside_and_the_mirror_legs_mirror(void) {
     double q[FW_N] = {1.5, -1.5, 1.5, -1.5, 1.5, -1.5}, r[FW_N];
     on();
@@ -175,15 +189,18 @@ static void the_playout_never_extrapolates_past_the_certified_range(void) {
     for (int i = 0; i < FW_N; i++) q[i] = i % 2 ? -0.2 : 0.0; /* (odd legs mirrored: their range is the other way up) */
     q[0] = 1.0;
     for (; k < 60; k++) send(q, k); /* leg 0 walks to 1.0 */
-    /* then rises to the very edge of its range, at a constant rate under the certified FW_SLEW (no cut, no fault). The steps are equal:
-     * a short last step would make the quadratic playout decelerate and reverse once the host goes quiet (fw_play_at). */
+    /* then rises to the very edge of its range, at a constant rate of at most 12 rad/s (about 11.9 with equal steps), under the
+     * certified FW_SLEW: no cut, no fault. The steps are equal: a short last step would make the quadratic playout decelerate
+     * and reverse once the host goes quiet (fw_play_at). */
     int n = (int)ceil((hi - 1.0) / (12.0 * 1.25e-3));
     double st = (hi - 1.0) / n;
     CHECK(st < FW_SLEW * 1.25e-3);
+    uint32_t slewed0 = w.f.usb_slewed;
     for (int j = 1; j <= n; j++, k++) {
         q[0] = fmin(1.0 + st * j, hi);
         send(q, k);
     }
+    CHECK(w.f.usb_slewed == slewed0); /* the ramp itself is never cut */
     CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - hi) < 1e-9);
     int n0 = w.n;
     ud_run(&w, &b, w.now + 0.02); /* the host goes quiet: the playout carries on from the last frames, up to 25 ms */
@@ -198,6 +215,7 @@ static void the_playout_never_extrapolates_past_the_certified_range(void) {
 }
 
 void ut_admit(void) {
+    the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it();
     the_return_value_is_what_tgt_counts();
     the_playout_never_extrapolates_past_the_certified_range();
     nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason();

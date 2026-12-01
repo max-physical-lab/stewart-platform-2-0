@@ -300,9 +300,15 @@ def main(argv: list[str]) -> None:
     p.add_argument("--why", action="store_true", help="each file's distance and the change it reaches (stderr)")
     p.add_argument("--c-units", action="store_true", help="exit 0 when the G474 C unit tests are selected (no pytest files)")
     a = p.parse_args(argv)
+    if a.c_units:  # tri-state for tools/test-changed.sh: 0 selected, 1 not selected, 2 an error (the gate fails, never skips)
+        try:
+            base = a.base or git("merge-base", "HEAD", "origin/main").strip()
+            picked = c_units(base, a.paths)
+        except Exception as e:
+            print(f"source.affected --c-units: {e}", file=sys.stderr)
+            sys.exit(2)
+        sys.exit(0 if picked else 1)
     base = a.base or git("merge-base", "HEAD", "origin/main").strip()
-    if a.c_units:
-        sys.exit(0 if c_units(base, a.paths) else 1)
     for t in select(base, a.paths, a.depth, a.why):
         print(t)
 

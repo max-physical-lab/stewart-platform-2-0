@@ -210,3 +210,16 @@ def test_every_measured_test_file_exists() -> None:
     deleted file's row charges nothing and hides that its successor was never measured (12-01: 5 of its 6 rows were gone)."""
     rows = [ln.split() for ln in (ROOT / "tools" / "test-gb.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
     assert rows and not [r[0] for r in rows if not (ROOT / r[0]).is_file()]
+
+
+GATE_SH = ROOT / "tools/test-changed.sh"
+
+
+def test_the_push_gate_fails_on_the_c_unit_result() -> None:
+    """tools/test-changed.sh runs the G474 C unit tests when `source.affected --c-units` selects them, and its exit code (not a
+    skip) decides the gate: an error (2) fails it. Removing the block or its clause in the final test fails no other check."""
+    text = GATE_SH.read_text()
+    assert "source.affected --c-units" in text
+    assert "make -s -C firmware/g474 test" in text
+    assert "cu=$sel" in text  # an error from the selection fails the gate
+    assert re.search(r"\[ \$py -eq 0 \] && \[ \$nd -eq 0 \] && \[ \$cu -eq 0 \] \|\| exit 1", text), "the final gate lacks $cu"

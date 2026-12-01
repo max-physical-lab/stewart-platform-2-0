@@ -3,6 +3,7 @@ which distance, through imports, named files, node scripts, fixtures, deleted
 modules, declared globs and rebuilt build products."""
 
 import subprocess
+import sys
 
 import pytest
 
@@ -180,3 +181,17 @@ def test_the_c_unit_tests_run_when_the_g474_firmware_changes(repo):
     assert not affected.c_units("HEAD")
     (repo / "firmware/g474/core/fw_admit.c").unlink()
     assert affected.c_units("HEAD")  # a deletion counts
+
+
+def run_c_units(*args: str) -> int:
+    """The CLI's exit code, from the real checkout's history (fixed commits: c5c74051 changed firmware/g474)."""
+    return subprocess.run([sys.executable, "-m", "source.affected", "--c-units", *args], cwd=affected.ROOT,
+                          capture_output=True, text=True).returncode
+
+
+def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
+    """0: a firmware/g474 change in the range (selected); 1: none (not selected); 2: the range does not resolve (an error,
+    which tools/test-changed.sh fails on; 1 would read as a skip)."""
+    assert run_c_units("c5c74051^..c5c74051") == 0
+    assert run_c_units("HEAD..HEAD") == 1
+    assert run_c_units("no-such-ref-d58..HEAD") == 2
