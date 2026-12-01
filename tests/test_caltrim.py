@@ -16,6 +16,7 @@ from host.emu.cmachine import CMachine
 from host.host import Follow, Host
 from host.runner import Runner
 from space.scene import ASSETS
+from tests.calfixtures import write_cal_file
 
 GOOD = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 0, 0, 0, 0, 0],
         "zero": [0.0] * 6, "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -23,10 +24,7 @@ GOOD = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1
 
 @pytest.fixture
 def cal_file(tmp_path, monkeypatch):
-    path = tmp_path / "calibration.json"
-    monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    calib.save(calib.validate(GOOD), path)
-    return path
+    return write_cal_file(tmp_path, monkeypatch, GOOD)
 
 
 def session(cal):

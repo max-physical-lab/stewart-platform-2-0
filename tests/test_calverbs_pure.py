@@ -9,21 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.cal import calib, calreads, calwrites
+from host.cal import calreads, calwrites
 from host import verbs
 from host.served import realcmd
 from host.cal.calstore import CalStore
+from tests import calfixtures
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
-
-
-@pytest.fixture
-def cal_file(tmp_path, monkeypatch):
-    path = tmp_path / "calibration.json"
-    monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    calib.save(calib.validate(GOOD), path)
-    return path
+cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)
 
 
 def live_in(state: str, out: list):

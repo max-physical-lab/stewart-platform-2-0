@@ -14,6 +14,10 @@ from host.cal import calwrites
 from host.refused import Refused
 from host.cranklevel.rigengine import Engine, fold_zero
 from host.served.realrun import LoopStats
+from tests import calfixtures
+from tests.calfixtures import GOOD
+
+cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)
 
 
 def _step(eng):
@@ -21,8 +25,6 @@ def _step(eng):
     t = eng.clock.now()
     eng.m.send(eng.tick(t, eng.m.status()), t)
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
 
 
 class Clock:
@@ -95,14 +97,6 @@ def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     e.log = lambda *a: None
     return e
 
-
-@pytest.fixture
-def cal_file(tmp_path, monkeypatch):
-    """A calibration the store wrote (rev 1), the path in SP2_CALIBRATION, and the Calib as loaded."""
-    path = tmp_path / "calibration.json"
-    monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    calib.save(calib.validate(GOOD), path)
-    return path
 
 
 def file_of(path) -> dict:
