@@ -41,6 +41,7 @@ import tty
 
 
 from .emu import board as B
+from .emu.timing import PassTiming
 from .emu.worldwire import WorldWire
 from .link import wire
 from .link.linkio import Clock, FdTransport, LinkClosed
@@ -73,6 +74,7 @@ class Emulator:
         self._rx_lock, self._rx_buf, self._rx_last = threading.Lock(), bytearray(), -math.inf  # the receive (`_drain`)
         self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
         self.window = [board.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
+        self.timing = PassTiming()  # the pass gaps and the lag, cumulative (reported in every EMU_WORLD line: pace())
         if world is not None:
             world.pace = self.pace
 
@@ -91,7 +93,7 @@ class Emulator:
         t, wall = self.board.world.p.t, time.perf_counter()
         sim, dt, waited = t - self.window[0], wall - self.window[1], self.window[2]
         self.window = [t, wall, 0.0]
-        return {"rt": sim / dt if dt > 0 else 0.0, "rtMax": sim / (dt - waited) if dt - waited > 0 else None}
+        return {"rt": sim / dt if dt > 0 else 0.0, "rtMax": sim / (dt - waited) if dt - waited > 0 else None, "timing": self.timing.report()}
 
     def command(self, line: str) -> None:
         """`fault <leg> <kind> [off]` or `reboot <cause>`, applied by the serving thread."""
@@ -145,6 +147,7 @@ class Emulator:
         rx = self._usb_rx(tp, stop)
         inbox: deque = deque()  # (plant s it came in, bytes): taken from the receive, applied when the world reaches it
         while not stop.is_set():
+            self.timing.start_pass(time.perf_counter())
             while not self.cmds.empty():
                 self._apply(self.cmds.get())
             self._ring()
@@ -153,6 +156,7 @@ class Emulator:
             inbox.extend(self._take(rx, 0.0))
             was = self.board.world.p.t
             behind = self._advance(inbox[0][0] if inbox else None, want=want)  # one CHUNK at most, never past the next packet
+            self.timing.lag(behind)
             self._deliver(inbox, stalled=self.board.world.p.t <= was, want=want)
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
             self._govern(behind)
@@ -180,6 +184,7 @@ class Emulator:
                 t0 = time.perf_counter()
                 inbox.extend(self._take(rx, min(self.clock.wall(-behind), 0.005)))
                 self.window[2] += time.perf_counter() - t0  # (waiting for the clock: not the loop's work)
+                self.timing.waited += time.perf_counter() - t0
 
     def _deliver(self, inbox: deque, stalled: bool, want: float) -> None:
         """The packets the world has reached, each at its plant s (the board stamps a packet in its interrupt). One CHUNK a pass and the

@@ -48,6 +48,13 @@ class LinkError(RuntimeError):
 
 PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
 MAX_K = 4.0  # the fastest timescale a simulated machine takes (sim.timescale: the SIM's and the emulator's)
+AHEAD = 0.1  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Derived from the D26 soak
+# on felix (host/emu/timing.py, 2026-12-01): unloaded, the world's lag was at most 15.4 ms in 99 966 passes (every one under 16 ms), so
+# 0.1 is 6.5 times the worst normal lag and the cap does not bind on a box that is not overloaded. Under overload (8 spinners on felix) the
+# lag reached 150 ms: there the cap holds the time, which is what it is for.
+EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link is lost (the emulator stopped running). Derived from the same
+# soak: the worst pass gap measured was 2.49 s (one stall in a run on an overloaded felix; 110 ms with 8 spinners, 15.6 ms unloaded), and
+# 8 s is 3.2 times that, rounded up to whole seconds. A SIGSTOP shorter than this is latency, not a loss.
 
 
 def shared_clock() -> str:
