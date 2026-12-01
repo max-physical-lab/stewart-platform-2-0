@@ -133,6 +133,8 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     if not cap > 0:  # k = peak / cap would turn negative, and the max below would hide it as k = 1
         raise ValueError(f"speed: cap {cap!r} deg/s is not positive")
     peak, acc = crank_motion(script, home, rate, dyn.crank_q)
+    if not (math.isfinite(peak) and math.isfinite(acc)):  # max() below would read a NaN as "no slow-down" (k = 1)
+        raise ValueError(f"speed: {script.label}: non-finite crank motion (peak {peak!r} deg/s, acceleration {acc!r} deg/s²)")
     # 2026-11-30: the speed rule alone certified scripts: the acceleration cap is the script's too. Slowing by k divides the
     # continuous peaks by k and k² exactly (the same path in k times the time)
     return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_PLAN))), "accel": acc}

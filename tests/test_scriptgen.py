@@ -64,6 +64,15 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
     assert scriptgen.speed(fast, HOME, 200, 1e9)["cap"] < 1e9  # never above the host's ceiling
 
 
+def test_a_non_finite_crank_motion_is_refused_not_slowed_by_one():
+    """A NaN peak would make max(1.0, peak/cap, …) read as k = 1 (no slow-down): the speed rule refuses it instead."""
+    from host.scripts import Script
+
+    nanpeak = Script("nan", lambda t: np.full(6, np.nan), 1.0)
+    with pytest.raises(ValueError, match="non-finite"):
+        scriptgen.speed(nanpeak, HOME, 200, 250)
+
+
 def test_a_negative_or_non_finite_vmax_is_refused_not_certified_with_no_limit():
     fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
     for bad in (-10, -1e-9, float("nan"), float("inf")):
