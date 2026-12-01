@@ -1,7 +1,7 @@
 """The geometric identification's record and fit (host/cal/geomrec.py, geomfit.py, geomstore.py): the poses are approached from below on
 every crank and are in view; the tags hold out the asked share; the store's sections give back the board and legs they were made from; a
 record of a hidden rig (camera, lens, legs, board placement off) fitted gives the camera-implied cranks on the held-out stills, and is
-written to the store only once the record has ended."""
+written to the store only once the record has ended. The model fitted: CAD's legs, each crank's zero, each drive's backlash (kin/lash.py)."""
 
 import json
 
@@ -15,6 +15,7 @@ from host.cal import geomsolve as ID
 from host.cal.calstore import CalStore
 from host.sense.board import VisionBoard
 from host.sense.lens import Lens
+from kin import lash as LA
 from kin import mech as MK
 from kin.crank import CrankIK
 from plant.camera import Camera
@@ -63,11 +64,17 @@ def test_store_sections_give_back_the_board_and_legs(rig_json):
     assert vb2.target == vb.target and np.allclose(vb2.lens0.K, vb.lens0.K)
     for k in ("camera", "map", "place"):
         assert np.allclose(p2[k], p[k])
-    assert np.allclose(GS.legs(doc), d) and GS.accepted(doc)
+    assert np.allclose(GS.legs(doc), d) and GS.accepted(doc) and GS.lash(doc) is None
+    beta = np.radians(rng.uniform(0.5, 2.5, 6))
+    doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": True}, beta)))
+    assert (got := GS.lash(doc)) is not None and np.allclose(got, beta)
+    doc[GS.MECH]["lash_band"] = 3.0  # fitted with another band: refused, not read as this code's
+    with pytest.raises(ValueError, match="lash_band"):
+        GS.lash(doc)
 
 
 def _record(vb, ik0, truth, n_train, n_test, seed):
-    ikT, rng = MK.ik_of(ik0, truth["legs"]), np.random.default_rng(seed)
+    ikT, rng = MK.identified(ik0, truth), np.random.default_rng(seed)
     P = GR.design(vb, truth["board"], ikT, n_train + n_test, seed=seed, min_corners=40)
     rows = []
     for k, p in enumerate(P):
@@ -75,7 +82,7 @@ def _record(vb, ik0, truth, n_train, n_test, seed):
         raw = vb.predict(p, truth["board"], ids)
         ok = (raw[:, 0] > 20) & (raw[:, 0] < vb.cam0.w - 20) & (raw[:, 1] > 20) & (raw[:, 1] < vb.cam0.h - 20)
         q = ikT.reach(p)[0]
-        rows.append({"k": k, "tag": "test" if k >= n_train else "train", "q": q.tolist(), "ids": ids[ok].tolist(),
+        rows.append({"k": k, "tag": "test" if k >= n_train else "train", "q": q.tolist(), "ids": ids[ok].tolist(), "pose": p.tolist(),
                      "px": (raw[ok] + rng.normal(0, 0.05, (int(ok.sum()), 2))).tolist()})
     return rows
 
@@ -86,22 +93,27 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
     rng = np.random.default_rng(5)
     truth = {"board": {"lens": np.array([0.004, 0.004, 4, -3, 0.02, -0.01, 0, 0, 0.0]), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]),
                        "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])},
-             "legs": rng.normal(0, np.tile([.4, .4, .4, np.radians(.4), np.radians(.4), np.radians(1.5), .2, .4, .4, .4, .4], 6))}
+             "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.5, 6))}  # CAD's legs, zeros off, each drive's backlash
+    truth["legs"][5::MK.NL] = np.radians(rng.uniform(-3, 3, 6))
     doc = {"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}  # the store's start: CAD, the nominal camera and lens
     doc = json.loads(json.dumps(doc))
     rows = _record(vb, ik0, truth, 24, 8, seed=7)
     res = GF.fit(doc, rig_json, rows, max_nfev=40, log=lambda s: None)
-    assert res["before"]["max_deg"] > 1.0, res["before"]  # the hidden rig is far from CAD
-    assert res["held"]["rms_deg"] < 0.05 and res["held"]["max_deg"] < 0.15, res["held"]
+    assert res["before"]["crank_deg"][2] > 1.0, res["before"]  # the hidden rig is far from CAD
+    assert res["held"]["tip_mm"][1] < 0.1, res["held"]
+    for i in range(6):  # a backlash is seen only where a leg's load takes both sides in the train stills (else a zero's share)
+        sides = {np.sign(LA.load(ik0, np.asarray(r["pose"]))[i]) for r in rows if r["tag"] == "train"}
+        if sides == {-1.0, 1.0}:
+            assert abs(np.degrees(res["lash"][i] - truth["lash"][i])) < 0.05, (i, np.degrees(res["lash"]), np.degrees(truth["lash"]))
     # only an ended record is written: the sections go in as a new rev that the store gives back
     path = tmp_path / "calibration.json"
     path.write_text(json.dumps(doc))
     store = CalStore(path, fullsync=False)
     f = res["fit"]
-    secs = GS.sections(res["vb"], f.values["board"], f.values[ID.MECH]["legs"], {"accepted": res["accepted"]})
+    secs = GS.sections(res["vb"], f.values["board"], res["legs"], {"accepted": res["accepted"]}, res["lash"])
     rev = GS.write(store, secs, "test").get("rev")
     back = store.read()
-    assert rev == 2 and np.allclose(GS.legs(back), f.values[ID.MECH]["legs"])
+    assert rev == 2 and np.allclose(GS.legs(back), res["legs"]) and (lb := GS.lash(back)) is not None and np.allclose(lb, res["lash"])
 
 
 def test_load_reads_the_rows_and_whether_the_record_ended(tmp_path):
@@ -121,13 +133,16 @@ def test_a_line_being_written_is_not_read(tmp_path):
     assert [r["k"] for r in GF.load([d])[1]] == [0]
 
 
-def test_verdict_takes_no_nan_and_needs_held_out_stills():
-    good = {"n": 5, "median_deg": 0.02, "max_deg": 0.1}
-    dev = {"pivot_mm": 0.5, "axis_deg": 0.2, "length_mm": 0.3, "upper_mm": 0.4}
-    assert GF.verdict(good, dev) == (True, [])
-    assert not GF.verdict({**good, "max_deg": float("nan")}, dev)[0]
-    assert not GF.verdict(good, {**dev, "axis_deg": float("nan")})[0]
-    assert GF.verdict({"n": 0}, dev) == (False, ["no held-out stills"])
+def test_verdict_is_the_error_ball_on_the_crank_tip_and_takes_no_nan():
+    from space.error import ERR
+
+    good, lash = {"n": 5, "tip_mm": [0.3, ERR["e"], 2.0]}, np.ones(6)
+    assert GF.verdict(good, lash) == (True, [])  # p95 at the ball: in (the max past it is not the bound)
+    assert not GF.verdict({**good, "tip_mm": [0.3, ERR["e"] + 0.01, 2.0]}, lash)[0]
+    assert not GF.verdict({**good, "tip_mm": [0.3, float("nan"), 2.0]}, lash)[0]
+    assert not GF.verdict(good, np.r_[1, 1, GF.LASH_MAX + 0.1, 1, 1, 1])[0]
+    assert GF.verdict({"n": 0}, lash) == (False, ["no held-out stills"])
+    assert not GF.verdict({**good, "lash_seen": [5, 5, 1, 5, 5, 5]}, lash)[0]  # leg 2's backlash never seen from its other side
 
 
 def test_only_the_spaces_refusal_skips_a_pose():
@@ -149,15 +164,16 @@ def test_the_judge_on_an_accepted_fit_is_the_fits_own_crank_error(rig_json):
     rng = np.random.default_rng(2)
     p = {"lens": np.zeros(9), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])}
     d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(1), .2, .3, .3, .3, .3], 6))
-    doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": False})))
+    beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
+    doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": False}, beta)))
     assert model_kind(doc) is None
     with pytest.raises(ValueError):
         GeomModel(doc, rig_json)
     doc[GS.FIT]["accepted"] = True
     assert model_kind(doc) == "geom"
     m = GeomModel(doc, rig_json)
-    prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": d}}, [], ik0)
-    for r in _record(vb, ik0, {"board": p, "legs": d}, 3, 0, seed=4):
+    prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": d, "lash": beta}}, [], ik0)
+    for r in _record(vb, ik0, {"board": p, "legs": d, "lash": beta}, 3, 0, seed=4):
         q = np.asarray(r["q"]) + np.radians([0.3, -0.2, 0.1, 0, 0.4, -0.1])  # encoders off by a known amount
         e, rms = m.crank_error(q, np.asarray(r["ids"]), np.asarray(r["px"]))
         s = GF.still({**r, "q": q.tolist()})
@@ -190,7 +206,8 @@ def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_fro
     p = {"lens": np.zeros(9), "camera": np.zeros(6), "map": np.zeros(3 * vb.n), "place": np.zeros(3)}
     d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(2), .2, .3, .3, .3, .3], 6))
     path = tmp_path / "calibration.json"
-    doc = {"rev": 1, "zero": [0.0] * 6, **GS.sections(vb, p, d, {"accepted": False})}
+    beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
+    doc = {"rev": 1, "zero": [0.0] * 6, **GS.sections(vb, p, d, {"accepted": False}, beta)}
     path.write_text(json.dumps(doc))
     assert Applied.load(path).legs_ik(rig_json) is None
     doc[GS.FIT]["accepted"] = True
@@ -199,7 +216,7 @@ def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_fro
     host = Host(rig_json)
     host.use_ik(ap.legs_ik(rig_json))
     pose = np.array([5.0, -8.0, 50.0, 3.0, -2.0, 6.0])
-    assert np.allclose(host.ik.reach(pose)[0], MK.ik_of(ik0, d).reach(pose)[0], atol=1e-12)
+    assert np.allclose(host.ik.reach(pose)[0], MK.identified(ik0, {"legs": d, "lash": beta}).reach(pose)[0], atol=1e-12)
     assert "identified" in ap.describe()
     poses = [pose, np.array([0.0, 0, 40, 0, 0, 0])]
     assert cad_dev(ik0, ik0, poses)["max_mm"] == 0.0

@@ -1,11 +1,14 @@
 """The geometric identification's fit (plan S4): host/cal/geomrec.py's stills -> the vision blocks (lens, camera, map, place) and the
-mechanism's 66 (host/cal/geomsolve.py), judged on the stills it never saw.
+mechanism as CAD's legs with each crank's zero and each drive's backlash (host/cal/geomsolve.py zero, lash; kin/lash.py), judged on
+the stills it never saw. The legs' 66 geometric deviations stay at the store's (CAD's): fitted free (12-01, geom-1201d), they moved the
+joints 12-19 mm off CAD to absorb the backlash, a machine no part could make, outside the motion space's certificate.
 
-    train   the stills tagged train and home: every block free, from the store's values (host/cal/geomstore.py board, legs)
+    train   the stills tagged train and home: the free blocks (FREE) from the store's values (host/cal/geomstore.py board, legs, lash)
     test    the stills tagged test: each one's pose from the camera alone (the fitted vision model), through the fitted legs' IK, less
-            what the encoders read = the crank error a consumer of the model would see (Follow, the skip watch): its median, p95, max
-    accept  ACCEPT's held-out bounds and PLAUSIBLE's bounds on the legs' deviations from CAD (a fit that bends the geometry past what
-            machining allows to buy pixels is not taken)
+            what the encoders read = the crank error a consumer of the model would see (Follow, the skip watch); as the crank tip's
+            displacement (mm) and the plate pose error it makes (mm, deg): the scorecard (`budget`)
+    accept  the held-out crank tip's p95 within the operational error ball (space/error.py ERR e: the motion space is certified for
+            parts that far off), and each backlash within LASH_MAX
 
 The store is written (actor ident:geom, host/cal/geomstore.py sections) only when the fit is accepted and every record has ended (its
 link.json): a fit of a record still going on (the data is live: analyse it as it comes) reports and leaves fit.json in the last record's
@@ -27,11 +30,11 @@ from host.cal import geomstore as GS
 from host.cal import geomsolve as ID
 from kin import mech as MK
 
-ACCEPT = {"median_deg": 0.05, "max_deg": 0.15}  # the held-out crank error (plan S4)
-PLAUSIBLE = {"pivot_mm": 2.0, "axis_deg": 1.0, "length_mm": 1.0, "upper_mm": 2.0}  # |deviation| from CAD (plan S4)
+LASH_MAX = 5.0  # deg: a drive's backlash past this is a broken drive, not one to compensate (measured 0.7-2.3, 12-01)
+LASH_SEEN_MIN = 2  # train stills with a leg's load on its other side than at home: fewer, its backlash is the prior's, not measured
 MIN_CORNERS = 20  # a still with fewer corners is not used
 SD_PX = 0.3  # the model's pixel sigma (host/sense/board.py BoardObs)
-FREE = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place"), (ID.MECH, "legs")]
+FREE = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place"), (ID.MECH, "zero"), (ID.MECH, "lash")]
 
 
 def progress(stage: str, f: float) -> None:
@@ -61,6 +64,31 @@ def crank_errors(prob: ID.Problem, values: dict, stills: list) -> np.ndarray:
     return np.array([np.degrees(ID.camera_cranks(prob, values, "board", s.obs["board"]) - s.q) for s in stills]).reshape(-1, 6)
 
 
+def budget(prob: ID.Problem, values: dict, stills: list) -> dict:
+    """The scorecard of `stills` (the held-out ones): the crank error (deg), the crank tip's displacement it is (mm: the error ball's
+    quantity, space/error.py), and the plate pose error it makes (the encoders' pose less the camera's: J^-1 e, mm and deg), each as
+    p50 / p95 / max; per leg the rms crank error."""
+    if not stills:
+        return {"n": 0}
+    ik = prob.ik(values)
+    E, tip, tr, rot = [], [], [], []
+    for s in stills:
+        q, pose = ID.camera_view(prob, values, "board", s.obs["board"])
+        e = q - s.q
+        dx = np.linalg.solve(ik.jacobian(pose), e)
+        E.append(np.degrees(e))
+        tip.append(np.abs(e) * getattr(ik, "geo", ik).c)
+        tr.append(np.linalg.norm(dx[:3]))
+        rot.append(np.linalg.norm(dx[3:]))
+    E = np.array(E)
+
+    def pct(a) -> list[float]:
+        a = np.abs(np.asarray(a, float))
+        return [round(float(np.median(a)), 4), round(float(np.percentile(a, 95)), 4), round(float(a.max()), 4)]
+    return {"n": len(stills), "crank_deg": pct(E), "tip_mm": pct(tip), "plate_mm": pct(tr), "plate_deg": pct(rot),
+            "leg_rms_deg": np.sqrt(np.mean(E ** 2, 0)).round(4).tolist()}
+
+
 def stats(e: np.ndarray) -> dict:
     if not e.size:
         return {"n": 0}
@@ -87,6 +115,7 @@ def cad_dev(ik0, ik, poses) -> dict:
     from space.kin import pose_T
 
     def joints(k, p):
+        k = getattr(k, "geo", k)  # (the legs' geometry: a backlash moves no joint, kin/lash.py)
         q, ok = k.reach(p)
         tip = k.pivot + k.c[:, None] * (np.cos(q)[:, None] * k.e1 + np.sin(q)[:, None] * k.e2)
         R, t = pose_T(p, k.center)
@@ -105,16 +134,29 @@ def cad_dev(ik0, ik, poses) -> dict:
             "unreached": unreached, "recertify": bool(mx > ERR["e"] or unreached > 0)}  # (unreached: no claim either way, so no pass)
 
 
-def verdict(held: dict, dev: dict) -> tuple[bool, list[str]]:
-    """(accepted, why not). A bound holds only for a finite value at or under it (NaN: a leg that does not reach, is not accepted)."""
+def lash_seen(ik0, poses) -> list[int]:
+    """Per leg, how many of `poses` have its load on the other side than at home (kin/lash.py load, CAD's legs)."""
+    from kin.lash import load
+    from space.scene import home_pose
+
+    s0 = np.sign(load(ik0, home_pose()))
+    return np.sum([np.sign(load(ik0, p)) != s0 for p in np.asarray(poses, float)], axis=0).astype(int).tolist()
+
+
+def verdict(card: dict, lash_deg) -> tuple[bool, list[str]]:
+    """(accepted, why not): the held-out crank tip's p95 within the error ball (space/error.py ERR e), each backlash within LASH_MAX
+    and seen from both sides (card lash_seen, LASH_SEEN_MIN; absent: not judged). A bound holds only for a finite value at or under it
+    (NaN: a leg that does not reach, is not accepted)."""
+    from space.error import ERR
+
     def within(x, v) -> bool:
         return bool(np.isfinite(x) and x <= v)
 
-    if held.get("n", 0) == 0:
-        why = ["no held-out stills"]
-    else:
-        why = [f"held-out {k} {held[k]} > {v}" for k, v in ACCEPT.items() if not within(held[k], v)]
-    why += [f"{k} {dev[k]} > {v}" for k, v in PLAUSIBLE.items() if not within(dev[k], v)]
+    why = ["no held-out stills"] if card.get("n", 0) == 0 else (
+        [] if within(card["tip_mm"][1], ERR["e"]) else [f"held-out crank tip p95 {card['tip_mm'][1]} mm > {ERR['e']} mm (space/error.py ERR e)"])
+    why += [f"leg {i} backlash {b:.2f} deg > {LASH_MAX}" for i, b in enumerate(np.abs(lash_deg)) if not within(b, LASH_MAX)]
+    why += [f"leg {i} backlash seen in {n} train stills with its load reversed (< {LASH_SEEN_MIN}): not measured"
+            for i, n in enumerate(card.get("lash_seen", [LASH_SEEN_MIN] * 6)) if n < LASH_SEEN_MIN]
     return not why, why
 
 
@@ -128,15 +170,27 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print) 
     te = [still(r) for r in rows if r["tag"] == "test"]
     if len(tr) < 12:
         raise ValueError(f"geomfit: {len(tr)} train stills (want at least 12)")
-    prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: {"legs": GS.legs(doc)}}, FREE, CrankIK(rig))
-    before = stats(crank_errors(prob, prob.values, te))
+    lash = GS.lash(doc)
+    mech = {"legs": GS.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6) if lash is None else lash}
+    prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: mech}, FREE, CrankIK(rig))
+    before = budget(prob, prob.values, te)
     log(f"geomfit: {len(tr)} train, {len(te)} test stills; held-out before: {before}")
     f = ID.solve(prob, tr, max_nfev=max_nfev, ftol=1e-5, log=log)
-    held, dev = stats(crank_errors(prob, f.values, te)), deviations(f.values[ID.MECH]["legs"])
-    ok, why = verdict(held, dev)
+    card, legs = budget(prob, f.values, te), folded_legs(f.values)
+    dev, lash_deg = deviations(legs), np.degrees(f.values[ID.MECH]["lash"])
+    card["lash_deg"], card["zero_deg"], card["lash_seen"] = lash_deg.round(3).tolist(), dev["zero_deg"], lash_seen(prob.ik0, f.poses)
+    ok, why = verdict(card, lash_deg)
     cad = cad_dev(prob.ik0, prob.ik(f.values), f.poses)
-    return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": held, "before": before, "dev": dev,
-            "cad": cad, "accepted": ok, "why": why}
+    return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": card, "before": before, "dev": dev,
+            "cad": cad, "legs": legs, "lash": f.values[ID.MECH]["lash"], "accepted": ok, "why": why}
+
+
+def folded_legs(values: dict) -> np.ndarray:
+    """The legs' 66 with each fitted zero added to its leg's (the store's form: host/cal/geomstore.py legs)."""
+    m = values[ID.MECH]
+    d = np.array(m["legs"], float).reshape(6, MK.NL)
+    d[:, MK.NAMES.index("z")] += np.asarray(m.get("zero", np.zeros(6)), float)
+    return d.ravel()
 
 
 def report(res: dict, heads: list[dict], dirs: list[Path]) -> dict:
@@ -171,12 +225,12 @@ def main() -> None:
     progress("judge", 0.9)
     rep = report(res, heads, a.dirs)
     f = res["fit"]
-    secs = GS.sections(res["vb"], f.values["board"], f.values[ID.MECH]["legs"], rep)
+    secs = GS.sections(res["vb"], f.values["board"], res["legs"], rep, res["lash"])
     (a.dirs[-1] / "fit.json").write_text(json.dumps({**secs, "poses": f.poses.round(4).tolist()}, indent=1))
     wrote = None
     if ended and rep["accepted"] and not a.no_write:  # (a fit not accepted never replaces the sections a consumer reads)
         wrote = GS.write(store, secs, f"geometric identification {','.join(d.name for d in a.dirs)}: "
-                                      f"held-out median {rep['held_out'].get('median_deg')} deg, accepted {rep['accepted']}").get("rev")
+                                      f"held-out crank tip p95 {(rep['held_out'].get('tip_mm') or [None] * 2)[1]} mm, accepted {rep['accepted']}").get("rev")
     print(json.dumps({"held_out": rep["held_out"], "before": rep["held_out_before"], "deviation": rep["deviation"], "cad": rep["cad"],
                       "px_rms": rep["px_rms"], "accepted": rep["accepted"], "why": rep["why"], "ended": ended, "rev": wrote}), flush=True)
     progress("done", 1.0)

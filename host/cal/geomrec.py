@@ -1,10 +1,12 @@
 """The geometric identification's stills (plan S3), driven through the hub as a client (host/client): every move is the hub's certified Go
 under this client's lease, every still the hub's `cal.vision.still` (camd's detections paired with the encoders at their exposures).
 
-The poses (`design`): random in BOX (the pilot's pool, 12-01), kept when the stored vision model sees at least MIN_CORNERS corners there;
-taken in random order (a tour would correlate the poses with the path between them: the 12-01 repeatability test). A pose the hub does
-not certify is skipped. Each pose is approached from below: first the pose where every crank is APPROACH_DEG lower (`approach`), then the
-pose, so each transmission's backlash (0.1-0.2 deg p-p) is taken up the same way at every still. Every HOME_EVERY-th still is home
+The poses (`design`): random in BOX (the pilot's pool, 12-01), kept when the stored vision model sees at least MIN_CORNERS corners there
+and every leg's load is clear of its side's change (|load| >= CLEAR_LOAD: kin/lash.py, where a drive's backlash rests is not repeatable
+inside it); at least REVERSED_MIN of them with a leg's load on its other side than at home, for each leg (a backlash is told from a zero
+only by stills on both of its sides). Taken in random order (a tour would correlate the poses with the path between them: the 12-01
+repeatability test). A pose the hub does not certify is skipped. Each pose is approached from below: first the pose where every crank is
+APPROACH_DEG lower (`approach`), then the pose: the same way into every still (where the backlash then rests is the load's: kin/lash.py). Every HOME_EVERY-th still is home
 (drift and repeatability). Stills are tagged train or test (held out by the fit, host/cal/geomfit.py) to N_TEST of N_TRAIN + N_TEST.
 
 Out: <board dir>/geom/<name>/stills.jsonl, a header line {header: ...} (the store's rev and zero: the encoders' frame the stills are in)
@@ -32,7 +34,9 @@ from space.scene import home_pose  # (the motion space's home: rig-derived, not 
 BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose box sampled (the motion space certifies)
 BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
 MIN_CORNERS = 70  # of the board's corners in the image (20 px in from its edge) at the pose
-APPROACH_DEG = 2.0  # deg every crank is below the pose before it: ten times the backlash (0.1-0.2 deg p-p)
+APPROACH_DEG = 2.0  # deg every crank is below the pose before it
+CLEAR_LOAD = 4.0  # load units (kin/lash.py): a pose with a leg's load nearer its side's change than this is not taken (2 BAND)
+REVERSED_MIN = 4  # poses per leg with its load on the other side than at home
 HOME_EVERY = 8
 NO_STILL_MAX = 3  # stills in a row that the camera does not give: the record stops (the board out of view, camd down)
 SPEED, SETTLE, FRAMES = 0.5, 1.5, 24  # the moves' share of the fastest; s held before a still; frames a still is made of (~1.6 s)
@@ -40,21 +44,41 @@ N_TRAIN, N_TEST = 40, 16
 DIR = "geom"
 
 
-def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_CORNERS, margin: float = 20.0) -> np.ndarray:
-    """(n, 6) poses in BOX that every leg reaches and the camera sees at least min_corners corners of, in the order drawn."""
-    rng, out, ids = np.random.default_rng(seed), [], np.arange(vb.n)
+def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_CORNERS, margin: float = 20.0,
+           reversed_min: int = REVERSED_MIN) -> np.ndarray:
+    """(n, 6) poses in BOX that every leg reaches, the camera sees at least min_corners corners of, and no leg's load is within CLEAR_LOAD
+    of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
+    those is kept first while a leg lacks them, the rest fill the others' places). In the order drawn."""
+    from kin.lash import load
+
+    geo = getattr(ik, "geo", ik)
+    side0 = np.sign(load(geo, home_pose()))
+    rng, ids = np.random.default_rng(seed), np.arange(vb.n)
     w, h = vb.cam0.w, vb.cam0.h
-    for _ in range(200 * n):
+    out: list[np.ndarray] = []
+    rev = np.zeros(6, int)
+    for _ in range(2000 * n):
         if len(out) == n:
             break
         p = BOX_LO + (BOX_HI - BOX_LO) * rng.random(6)
         if not ik.reach(p)[1].all():
             continue
+        L = load(geo, p)
+        if np.abs(L).min() < CLEAR_LOAD:
+            continue
+        other = np.sign(L) != side0
+        lacking = np.maximum(reversed_min - rev, 0)
+        if not (other & (lacking > 0)).any() and len(out) + int(lacking.sum()) >= n:  # (the places left are the reversed ones')
+            continue
         px = vb.predict(p, values, ids)
         if int(((px[:, 0] > margin) & (px[:, 0] < w - margin) & (px[:, 1] > margin) & (px[:, 1] < h - margin)).sum()) >= min_corners:
             out.append(p)
+            rev += other
     if len(out) < n:
-        raise ValueError(f"design: {len(out)} of {n} poses found in the box with {min_corners} corners in view")
+        raise ValueError(f"design: {len(out)} of {n} poses found in the box with {min_corners} corners in view and the loads clear")
+    if (rev < reversed_min).any():
+        raise ValueError(f"design: legs {np.flatnonzero(rev < reversed_min).tolist()} have fewer than {reversed_min} poses with the load "
+                         f"on its other side (per leg {rev.tolist()})")
     return np.array(out)
 
 

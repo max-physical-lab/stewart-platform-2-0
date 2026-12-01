@@ -99,14 +99,12 @@ class Applied:
 
     # the host
     def legs_ik(self, rig: dict):
-        """The IK of the legs the host drives: the identified ones (kin/mech.py ik_of: it reads encoder angles) when the store's
-        identification is accepted, else None (the host keeps CAD's)."""
+        """The IK of the legs the host drives: the identified ones (host/cal/geomstore.py ik: zeros and backlash, encoder angles in and
+        out) when the store's identification is accepted, else None (the host keeps CAD's)."""
         if self.geom is None:
             return None
         from host.cal import geomstore as GS
-        from kin import mech as MK
-        from kin.crank import CrankIK
-        return MK.ik_of(CrankIK(rig), GS.legs(self.geom))
+        return GS.ik(self.geom, rig)
 
     def trim(self, host) -> None:
         if self.zero is not None:

@@ -4,8 +4,9 @@ starting values a fit or a design reads from the store. Pure but for `write` (Ca
     sense.board   the vision source's blocks (host/sense/board.py), each absolute, with what the fit saw:
                   target {squares, square, marker, surface, dictionary}, through_cover, lens {K, dist} (the correction folded in),
                   camera [6] (eye mm, turn deg about the rig's camera through the slabs), map [3N] (mm), place [3] (x, y mm, yaw deg)
-    mech          legs [66] (kin/mech.py NAMES per leg, mm and rad), names
-    geomfit       how they were made: recs, stills, held-out crank errors (deg), px rms, `accepted` (host/cal/geomfit.py ACCEPT),
+    mech          legs [66] (kin/mech.py NAMES per leg, mm and rad, each crank's zero in its leg's z), names, lash [6] (each drive's
+                  backlash, rad: kin/lash.py; absent: none), lash_band (kin/lash.py BAND it was fitted with)
+    geomfit       how they were made: recs, stills, the held-out scorecard (host/cal/geomfit.py budget), px rms, `accepted`,
                   rig_sha, code, at; a consumer (Follow, the skip watch, the host's IK: plan S6) reads sense/mech only when accepted
 
 Where there is no sense.board yet, the start is the store's `lens` (the hand-held calibration) and the board model the vision fit wrote
@@ -72,11 +73,32 @@ def legs(doc: dict) -> np.ndarray:
     return np.array(m["legs"], float)
 
 
+def lash(doc: dict) -> np.ndarray | None:
+    """Each drive's backlash (rad, 6) as the store has it, None: none. A store fitted with another BAND is refused (refit)."""
+    from kin import lash as LA
+
+    m = doc.get(MECH) or {}
+    if m.get("lash") is None:
+        return None
+    if float(m.get("lash_band", LA.BAND)) != LA.BAND:
+        raise ValueError(f"mech.lash_band {m.get('lash_band')}: this code's is {LA.BAND} (refit)")
+    return np.array(m["lash"], float)
+
+
+def ik(doc: dict, rig: dict):
+    """The legs a store's identification describes, encoder angles in and out (kin/mech.py identified): the host's (host/applied.py
+    legs_ik) and the judge's (host/cal/geomjudge.py)."""
+    from kin import mech as MK
+    from kin.crank import CrankIK
+
+    return MK.identified(CrankIK(rig), {"legs": legs(doc), "lash": lash(doc)})
+
+
 def accepted(doc: dict) -> bool:
     return bool(doc.get(FIT, {}).get("accepted"))
 
 
-def sections(vb, p: dict, d, fit: dict) -> dict:
+def sections(vb, p: dict, d, fit: dict, lash=None) -> dict:
     """{sense, mech, geomfit} for a fit's values (the lens correction folded into the lens: host/sense/board.py fold)."""
     from kin import mech as MK
 
@@ -84,7 +106,12 @@ def sections(vb, p: dict, d, fit: dict) -> dict:
     tgt = {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(vb1.target).items()}
     sense = {"board": {"target": tgt, "through_cover": bool(vb1.through_cover), "lens": vb1.lens0.to_json(),
                        **{k: np.asarray(p1[k], float).tolist() for k in ("camera", "map", "place")}}}
-    return {SENSE: sense, MECH: {"legs": np.asarray(d, float).tolist(), "names": list(MK.NAMES)}, FIT: fit}
+    from kin import lash as LA
+
+    mech = {"legs": np.asarray(d, float).tolist(), "names": list(MK.NAMES)}
+    if lash is not None:
+        mech |= {"lash": np.asarray(lash, float).tolist(), "lash_band": LA.BAND}
+    return {SENSE: sense, MECH: mech, FIT: fit}
 
 
 def write(store, secs: dict, reason: str) -> dict:

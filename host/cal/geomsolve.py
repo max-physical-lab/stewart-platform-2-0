@@ -1,8 +1,10 @@
 """The identification core: every still's plate pose and the chosen parameter blocks, fitted to what the sources saw and (when the
 mechanism takes part) to what the encoders read, by robust nonlinear least squares (scipy least_squares, trf, sparse Jacobian).
 
-    unknowns  each free block (a source's: host/sense/; the mechanism's 66: kin/mech.py) and each still's pose (6)
-    factors   a source's residuals at the still's pose (its own sigma); the crank factor IK(pose) - q_encoder (sd_q) per leg (the identified IK reads encoder angles: kin/mech.py ik_of);
+    unknowns  each free block (a source's: host/sense/; the mechanism's: `legs` 66 kin/mech.py, `zero` 6 (each crank's, on top of
+              legs'), `lash` 6 kin/lash.py) and each still's pose (6)
+    factors   a source's residuals at the still's pose (its own sigma); the crank factor IK(pose) - q_encoder (sd_q) per leg (the identified
+              IK reads encoder angles: kin/mech.py ik_of, kin/lash.py LashIK);
               a prior per free entry (its block's sd) that also settles the frames the data cannot see
     loss      soft_l1 at f_scale sigmas: a leg that misreads in one still is an outlier on its own crank factor only
 
@@ -21,6 +23,7 @@ from scipy.optimize import least_squares
 from scipy.sparse import lil_matrix
 
 from host.sense import NotPlaceable
+from kin import lash as LA
 from kin import mech as MK
 from kin.crank import CrankIK
 from space.scene import home_pose
@@ -40,18 +43,20 @@ class Problem:
     sources: dict  # name -> source (host/sense/)
     values: dict  # owner (a source's name, or MECH) -> block -> value (np.ndarray)
     free: list  # (owner, block) fitted; the rest held at values
-    ik0: CrankIK | None = None  # the rig's legs: the mechanism takes part when given (values[MECH]["legs"]: 66 deviations)
+    ik0: CrankIK | None = None  # the rig's legs: the mechanism takes part when given (values[MECH]: legs 66, and zero 6, lash 6 if any)
     sd_q: float = float(np.radians(0.05))  # rad: a crank factor's sigma (the transmission's backlash ~0.1 deg p-p, 12-01)
     f_scale: float = 3.0
 
     def sd(self, owner: str, block: str) -> np.ndarray:
-        return np.tile(MK.SD, 6) if owner == MECH else self.sources[owner].sd(block)
+        if owner != MECH:
+            return self.sources[owner].sd(block)
+        return {"legs": np.tile(MK.SD, 6), "zero": np.full(6, MK.SD[MK.NAMES.index("z")]), "lash": np.full(6, LA.SD)}[block]
 
-    def ik(self, values: dict) -> CrankIK:
-        """The identified legs at `values` (the mechanism must take part)."""
+    def ik(self, values: dict):
+        """The identified legs at `values` (the mechanism must take part): a CrankIK, a LashIK when the values have a `lash`."""
         if self.ik0 is None:
             raise ValueError("ident: the mechanism does not take part in this problem (no ik0)")
-        return MK.ik_of(self.ik0, values[MECH]["legs"])
+        return MK.identified(self.ik0, values[MECH])
 
 
 @dataclass
@@ -132,9 +137,9 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
         if mech and s.q is not None:
             rows = r + np.arange(6)
             blocks.append((rows, pc))
-            for (ow, _b), a in zip(free, offs[:-1], strict=True):
+            for (ow, blk), a in zip(free, offs[:-1], strict=True):
                 if ow == MECH:
-                    t = MK.touch()
+                    t = MK.touch() if blk == "legs" else np.eye(6, dtype=bool)  # (zero, lash: each leg's own crank)
                     for j in range(t.shape[1]):
                         blocks.append((rows[t[:, j]], np.array([a + j])))
             r += 6
@@ -173,5 +178,10 @@ def _summarise(prob: Problem, stills: list[Still], fit: Fit) -> None:
 def camera_cranks(prob: Problem, values: dict, source: str, obs, guess=None) -> np.ndarray:
     """The encoder angles (rad) the camera implies for one observation: the pose it sees, through the identified mechanism's IK.
     A still's crank error (Follow's, the skip watch's) is this less the encoders' reading."""
+    return camera_view(prob, values, source, obs, guess)[0]
+
+
+def camera_view(prob: Problem, values: dict, source: str, obs, guess=None) -> tuple[np.ndarray, np.ndarray]:
+    """(encoder angles rad, pose mm deg): camera_cranks and the pose it is of."""
     pose, _ = prob.sources[source].estimate(obs, values[source], guess)
-    return prob.ik(values).reach(pose)[0]
+    return prob.ik(values).reach(pose)[0], pose

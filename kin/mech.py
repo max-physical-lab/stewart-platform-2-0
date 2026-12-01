@@ -52,6 +52,19 @@ def ik_of(ik0: CrankIK, d) -> CrankIK:
     return ik
 
 
+def identified(ik0: CrankIK, m: dict):
+    """The legs of a mechanism's values {legs 66, zero 6?, lash 6?} (host/cal/geomsolve.py, host/cal/geomstore.py ik): ik0 with the
+    legs' deviations, each zero added to its leg's, wrapped for the drives' backlash when there is one (kin/lash.py LashIK). The one place
+    the identified legs are built: the host's, the judge's and the identification's."""
+    from .lash import LashIK
+
+    d = np.array(m["legs"], float).reshape(ik0.n, NL)
+    if m.get("zero") is not None:
+        d[:, NAMES.index("z")] += np.asarray(m["zero"], float)
+    ik = ik_of(ik0, d)
+    return ik if m.get("lash") is None else LashIK(ik, m["lash"])
+
+
 def touch(n_legs: int = 6) -> np.ndarray:
     """(legs, 66) bool: a leg's crank residual moves with that leg's own 11 entries only."""
     t = np.zeros((n_legs, n_legs * NL), bool)

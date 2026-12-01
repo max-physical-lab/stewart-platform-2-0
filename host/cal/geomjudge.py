@@ -12,8 +12,6 @@ from __future__ import annotations
 import numpy as np
 
 from host.cal import geomstore as GS
-from kin import mech as MK
-from kin.crank import CrankIK
 from space.scene import home_pose
 
 
@@ -22,8 +20,7 @@ class GeomModel:
         if not GS.accepted(doc):
             raise ValueError("the store has no accepted geometric identification (geomfit.accepted)")
         self.vb, self.p = GS.board(doc, rig)
-        self.d = GS.legs(doc)
-        self.ik = MK.ik_of(CrankIK(rig), self.d)
+        self.ik = GS.ik(doc, rig)
         self.home = home_pose()
 
     @classmethod
