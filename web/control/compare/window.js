@@ -3,12 +3,12 @@
 // the anchor's age, coverage and lag, what the shadow does not model, a 10 s chart of the shadow's residual and the command lag, and
 // Shadow on/off (the `shadow` verb, free, 12 §3.1). Shown only where the host has a shadow (configure); a sim page never builds it.
 // Angles arrive in radians (metrics.py) and are shown in degrees.
+import { DEG } from '../common.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
 import { num } from '../readout.js';
 import { el, put } from '../ui.js';
 
-const DEG = 180 / Math.PI;
 const LEG_SCALE = 0.5; // deg: a leg's residual bar's full width
 const TONE = { tracking: 'ok', drift: 'alarm', uncal: 'hot', warming: 'hot', paused: 'hot', lost: 'muted', off: 'muted' };
 const deg = (x) => (x == null ? null : x * DEG);

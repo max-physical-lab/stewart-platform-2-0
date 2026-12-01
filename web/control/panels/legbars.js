@@ -4,10 +4,10 @@
 // simulated frame and a real one (both carry the host block); none while
 // either side is unknown (a machine still booting). legBars draws six rows
 // (the Tracking panel's; the shadow's residual reuses them).
+import { DEG } from '../common.js';
 import { num } from '../readout.js';
 import { el, put } from '../ui.js';
 
-const DEG = 180 / Math.PI;
 
 /** @param {{ qTarget?: number[] | null, q?: number[] | null } | null | undefined} host
  *  @returns {{ deg: number[], rms: number } | null} per leg, deg; their rms */

@@ -3,10 +3,10 @@
 // per leg (calrun.trim: an increment taken in any state, a move, Stream, Balance or Auto too: host/cal/caltrim.py; presses add up, each
 // one sent as it is pressed). Calibration writes live here only (the Legs card owns motion). Each message is built by
 // verbMsg from the host's verb row (its bounds and defaults, never copied here); a refusal comes back as the host's words (refusals.js).
+import { LEGS } from '../common.js';
 import { el, tag } from '../ui.js';
 import { rowOf, verbMsg } from '../verbmsg.js';
 
-const LEGS = [0, 1, 2, 3, 4, 5];
 const TRIM = 0.1; // deg a press (calrun.trim)
 const at = (a, i) => (Array.isArray(a) ? a[i] : a);
 // each column its own form: the zero signed to 0.01°, the counts whole (a map, turns, mA are integers in the file)

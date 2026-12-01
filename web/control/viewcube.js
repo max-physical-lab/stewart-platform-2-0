@@ -13,9 +13,9 @@
 // view, the keyboard's next view — is exported and tested
 // (tests/viewcube.test.mjs); nothing touches the DOM until viewCube() is
 // called.
+import { DEG } from './common.js';
 import { el } from './ui.js';
 
-const DEG = 180 / Math.PI;
 const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
 const DRAG = 5; // px: pointer travel that makes a press a drag
 const ORBIT = 0.6; // deg per px dragged on the cube

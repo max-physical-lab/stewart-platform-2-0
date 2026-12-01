@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { readFileSync } from 'node:fs';
-import { LEGS, currentMsg, legRows, moveMsg, pauseMsg, runText, startMsg, trimMsg } from '../web/control/bench/legs.js';
+import { currentMsg, legRows, moveMsg, pauseMsg, runText, startMsg, trimMsg } from '../web/control/bench/legs.js';
+import { LEGS } from '../web/control/common.js';
 import { rowOf, setVerbs } from '../web/control/verbmsg.js';
 
 // the host's rows (tests/verb_rows.json: hello.verbs of the crank-level rig, pinned by tests/test_verbs.py): every bound comes from them

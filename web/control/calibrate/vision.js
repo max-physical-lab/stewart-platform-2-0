@@ -12,12 +12,12 @@
 //             increments in any state (a move, Stream, Balance, Auto); the line under it says its last increments
 //   Download  every row this page has seen, as JSON or CSV
 // The page computes nothing: the rows are the host's (cal.vision {since}), polled while the window shows this mode.
+import { LEGS } from '../common.js';
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from '../readout.js';
 import { el, progressRow, put, tag } from '../ui.js';
 
-const LEGS = [0, 1, 2, 3, 4, 5];
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
 const FAST_MS = 250; // the reads while the host is busy (its progress), instead of the window's poll
 const GAP = 5; // s: Live measures every ~1 s (FRAMES at 10 Hz and a judge); rows further apart are separate measurements, not one line

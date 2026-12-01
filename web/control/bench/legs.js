@@ -4,9 +4,9 @@
 // what no verb row declares: a theta (the rig-typed `target`), a script's peak (deg/s), the run shapes. The move's limits are the host's
 // (hello.moveLimits, host/hostframe.py), passed in.
 
+import { LEGS } from '../common.js';
 import { verbMsg } from '../verbmsg.js';
 
-export const LEGS = [0, 1, 2, 3, 4, 5];
 export const TRIM_STEPS = [-1, -0.1, 0.1, 1]; // deg: the trim buttons (a ± step each)
 export const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
 

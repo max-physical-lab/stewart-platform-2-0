@@ -5,8 +5,9 @@
 // pitcher's preview (dashed); in flight the throw let go (solid), so the
 // real ball (web/shared/ball.js) can be seen against what was predicted. Nothing
 // here computes a flight: the points are the host's (world mm).
+import { token } from '../common.js';
+
 const MAX = 2048; // arc points (the host sends ≤ 1200: 12 s at 10 ms)
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // The line's points (flat, world mm) of a throw's arc [[t, x, y, z] …], at most MAX.
 export function arcPoints(arc) {

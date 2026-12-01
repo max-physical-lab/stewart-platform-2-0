@@ -9,6 +9,7 @@
 // parts at the target pose, i.e. on the ghost; nothing of the model or the
 // ghost is changed. A part hidden on the model (the Show card) hides its heat
 // too (sync).
+import { token } from './common.js';
 import { ask } from '../shared/inspect.js';
 
 const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside)
@@ -18,7 +19,6 @@ const ALPHA = 0.95;
 const XRAY = 0.55; // opacity of the heat seen through the parts
 // base64 of little-endian float32 (space/heat.py) -> Float32Array
 const floats = (b64) => new Float32Array(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function makeHeat(app) {
   const { v, catalog, parts } = app, { THREE } = v;

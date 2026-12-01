@@ -19,13 +19,13 @@
 // One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
 // instead of 145), since the parts of a body share one placement (checked
 // when the ghost is built).
+import { token } from './common.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { simplifyGeometry } from 'hwc/shared/simplify.js';
 import { bolted, chain, jointState } from '../shared/kin/placement.js';
 
 const OPACITY = 0.28;
 const COARSE = 0.012; // a faint copy needs no detail: each body's merged geometry simplified within this bound (of the body's extent)
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY, name = 'ghost', order = 2, solid = false, parent = null } = {}) {
   const { v, rig, parts } = app, { THREE } = v;

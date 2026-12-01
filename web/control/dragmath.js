@@ -1,3 +1,4 @@
+import { DEG } from './common.js';
 // The plate drag's arithmetic (control/drag.js), pure: where the pointer's
 // ray meets the drag's plane, the pose that puts the grabbed point there,
 // and when the host's target has settled after a drop. Poses are
@@ -5,7 +6,6 @@
 // world is the scene's (mm, z up); yaw turns about the platform's center
 // (rig.platform.center moved by the pose's xyz: kin/math.js poseT).
 
-const DEG = 180 / Math.PI;
 const PARALLEL = 1e-6; // |ray·normal| below this: the ray runs along the plane, no hit
 
 // The point where the ray (origin, dir) meets the plane through `point` with

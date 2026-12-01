@@ -6,12 +6,12 @@
 // (the acrylic plate, the cover) at its own opacity is a part like any
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
+import { token } from './common.js';
 import { BATCHED } from 'hwc/shared/batch.js';
 import { button, el } from './ui.js';
 
 const PICKABLE = 0.5; // opacity below which a part is clicked through, unless it is its own
 const GLOW = 0.35; // emissive intensity of the picked part
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // show(pattern, label): what Show displays (inspect.js); shown(): its pattern.
 export function attachPick(app, router, { show, shown }) {
