@@ -143,7 +143,8 @@ def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
 
 
 def test_turn_single_source():
-    """One definition of a crank turn (host/cal/calib.py), equal to the rig's gearbox: every other module imports it (a second `TURN =` is a second unit)."""
+    """One definition of a crank turn (host/link/calmodel.py, the layer below host/cal: calib.py imports it), equal to the rig's gearbox:
+    every other module imports it (a second `TURN =` is a second unit)."""
     root = Path(__file__).resolve().parent.parent
     defs = []
     for d in ("host", "ident", "vision", "tests"):
@@ -151,5 +152,5 @@ def test_turn_single_source():
             for node in ast.parse(f.read_text(encoding="utf-8")).body:
                 if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TURN" for t in node.targets):
                     defs.append(f.relative_to(root).as_posix())
-    assert defs == ["host/cal/calib.py"]
+    assert defs == ["host/link/calmodel.py"]
     assert calmodel.TURN == pytest.approx(2 * math.pi / rig_of()["gearbox"]["ratio"])

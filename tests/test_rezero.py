@@ -268,9 +268,9 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
             failed.append(op_id)
             raise OSError("disk: input/output error")
 
-        def read(self):
+        def read(self):  # (CalStore.read on an unreadable file raises CalibrationError: host/cal/calstore.py _bytes, _error)
             if failed:
-                raise OSError("unreadable")
+                raise calmodel.CalibrationError("cal.json: cannot be read (input/output error)")
             return real_read(self)
 
         def no_abort(self, *a, **k):

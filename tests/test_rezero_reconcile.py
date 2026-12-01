@@ -9,6 +9,7 @@ import pytest
 
 from host.cal import calib as C
 from host.link import calmodel
+from host.link.linkio import Clock
 from host.calrun import rezero
 from host.link import wire
 from host.cal.calstore import CalStore
@@ -25,11 +26,13 @@ FLOOR0 = {5: 4}  # leg 5 read whole turn 4 before the operation (the file says 5
 
 
 class Fake:
-    """A machine as reconcile sees it: its newest STATUS (CRC, read), and an ORIGIN it applies or refuses."""
+    """A machine as reconcile sees it (host/machine/realmachine.py): its newest STATUS (CRC, read), its link clock, and an ORIGIN it applies
+    or refuses."""
 
     def __init__(self, cfg, q, origin_ok=True):
         self.msg = None if cfg is None else SimpleNamespace(cfg=cfg, qok=wire.QOK_ALL)
         self._q, self.origin_ok, self.calib, self.hold_enable, self.origins = np.asarray(q, float), origin_ok, BASE, None, []
+        self.clock = Clock()  # (RealMachine.clock: every real link has one)
 
     def status(self):
         return SimpleNamespace(q=self._q, state="off")
@@ -40,7 +43,7 @@ class Fake:
         self.calib = calib
         return True
 
-    def origin(self, turns):
+    def origin(self, turns, origin=None):
         if not self.origin_ok:
             raise ValueError("origin refused")
         self.origins.append(dict(turns))
