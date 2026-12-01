@@ -37,6 +37,7 @@ def cold(zero=None, ball=None):
     from plant.plant import Plant
     from host.emu.cmachine import CMachine
     from host.host import Host
+    from host.rate import RATE
     from host.runner import Runner
     p = Plant(ball, powered=False)
     p.advance(1.5)
@@ -44,7 +45,7 @@ def cold(zero=None, ball=None):
     m = CMachine(plant=p, booted=False)
     if zero is not None:
         m.set_zero(zero)
-    host = Host(p.rig, 800.0)
+    host = Host(p.rig, RATE)
     return p, host, Runner(host, m.configure()), land
 
 

@@ -50,15 +50,21 @@ def plant_of(w: World) -> Plant:
     return p
 
 
+def _machine(machine, host, w: World, cal, sensor=None) -> None:
+    """The hidden truth set on a run's machine and its host's calibration: the encoders' zero error (`w.zero`), the camera
+    that sees off the rig's by `w.cam` (`sensor`, when the run has one), and the host trimmed by `cal` (None: untrimmed)."""
+    machine.set_zero(w.zero)
+    if sensor is not None and w.cam is not None:  # the camera that sees is off the rig's (the host's `host_cam` is the nominal, or the fitted one)
+        from host.cal.extrinsics import moved
+        sensor.cam = moved(sensor.cam, w.cam)
+    if cal is not None:
+        host.cal = np.asarray(cal, float)
+        host.trim = host.cal.copy()
+
+
 def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=None) -> Trial:
     t = Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam)
-    t.machine.set_zero(w.zero)
-    if w.cam is not None:  # the camera that sees is off the rig's (the host's `host_cam` is the nominal, or the fitted one)
-        from host.cal.extrinsics import moved
-        t.sensor.cam = moved(t.sensor.cam, w.cam)
-    if cal is not None:
-        t.host.cal = np.asarray(cal, float)
-        t.host.trim = t.host.cal.copy()
+    _machine(t.machine, t.host, w, cal, t.sensor)
     return t
 
 
@@ -113,17 +119,11 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
 
     p = plant_of(w)
     machine = CMachine(plant=p)  # the G474's own firmware, booted at pose 0 (its magnets' error none: the host's cal is `cal`'s)
-    machine.set_zero(w.zero)
     host = Host(p.rig, RATE)
-    if cal is not None:
-        host.cal = np.asarray(cal, float)
-        host.trim = host.cal.copy()
+    sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
+    _machine(machine, host, w, cal, sensor)
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host, machine)
-    sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
-    if sensor is not None and w.cam is not None:
-        from host.cal.extrinsics import moved
-        sensor.cam = moved(sensor.cam, w.cam)
     t0 = p.t
     events = [(t0 + t, fn) for t, fn in taps]
     Runner(host, machine, sensor, events).advance(t0 + seconds)
