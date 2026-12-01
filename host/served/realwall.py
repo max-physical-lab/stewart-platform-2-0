@@ -3,7 +3,7 @@ the fast mesh wall, in the wallgate's child process), so every kind certifies a 
 MIL, SIL and HIL share one format and one state).
 
 The host ticks on the G474's clock, so this companion's thread polls the Safety: each certified stream pose (the target, or where the walk stopped short) is handed in order
-to the host's Stream mode (host/served/realstream.py), never a target the wall did not pass; ranges go to the page that asked; a refused
+to the host's Stream mode (host/session/streammode.py), never a target the wall did not pass; ranges go to the page that asked; a refused
 start or a failed walk ends the stream (the host holds where it is) and every page is told.
 """
 
@@ -22,7 +22,7 @@ class RealWall:
     def __init__(self, live):
         self.live = live
         self.lock = threading.Lock()  # the Safety's gate is not thread-safe: the command thread sends, this thread polls
-        self.mode = None  # the Stream mode the wall's stream feeds (host/served/realstream.py), None: no stream
+        self.mode = None  # the Stream mode the wall's stream feeds (host/session/streammode.py), None: no stream
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="real-wall", daemon=True)
 

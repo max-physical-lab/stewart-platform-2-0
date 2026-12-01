@@ -6,7 +6,8 @@ import pytest
 
 from host.safety.accel import A_PLAN
 from host.safety.accel import crank_path, peak_accel, ticks
-from host.served.realtwin import home_plan, twin_of
+from host.session.homeplan import home_plan
+from host.served.realtwin import twin_of
 from host.cal.calibrate import HOME
 from core.rig import rig_of
 

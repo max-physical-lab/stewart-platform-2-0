@@ -103,12 +103,22 @@ def mode_verb(live, page, msg: dict) -> None:
 
 
 def script(live, page, msg: dict) -> None:
-    """A script, or with `record` (a slug, or "" for a stamped name) the platform's recorded run (its file is the platform's;
-    host/session/scriptverb.py takes the rest)."""
-    if msg.get("record") is not None and live.crank is None and msg.get("action") is None:
+    """A script: the platform's start (host/served/realscripts.py), or the crank-level rig's (host/session/scriptverb.py, which also takes a
+    pause and a resume on either rig). `record` (a slug, or "" for a stamped name) is the platform's recorded run (its file is the platform's)."""
+    if live.crank is None and msg.get("action") is None and msg.get("record") is not None:
         record(live, page, msg)
+    elif live.crank is None and msg.get("action") not in ("pause", "resume"):
+        realscripts.start(live, page, msg.get("name"), msg)
     else:
         scriptverb.script(live, page, msg)
+
+
+def stop_script(live, page, msg: dict) -> None:
+    """`stopScript`: the platform's running script stops where the machine is (host/served/realscripts.py), or the crank-level rig's does."""
+    if live.crank is None:
+        realscripts.stop(live)
+    else:
+        scriptverb.stop_script(live, page, msg)
 
 
 def move(live, page, msg: dict) -> None:
@@ -146,7 +156,7 @@ REAL_HANDLERS = {
     "ladder": ladder,
     "readiness": readiness,
     "script": script,
-    "stopScript": lambda live, page, msg: scriptverb.stop_script(live, page, msg),
+    "stopScript": stop_script,
     "move": move,
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),

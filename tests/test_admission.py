@@ -119,7 +119,7 @@ class _Move:
 
 
 def test_a_path_within_the_room_passes_and_one_over_it_is_refused(home):
-    # The served way home (host/served/realtwin.py home_plan) runs plan_path, which needs the delivery asset refreshed
+    # The served way home (host/session/homeplan.py home_plan) runs plan_path, which needs the delivery asset refreshed
     # (`host.session.delivery` says it is stale in this checkout), so the cases here are hand-built plans of the same profile.
     rig = rig_of()
     target = home + np.array([0, 0, 0, 10, 0, 0])

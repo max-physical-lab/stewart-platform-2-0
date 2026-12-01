@@ -4,7 +4,7 @@ simulated USB (host/emu/cmachine.py wired: the G474's C firmware), the MuJoCo pl
   GET  /api/simulate               {scripts: {name: label}}
   POST /api/simulate {scenario}    {name, label, T, k, fps, ratio, frames, ms}   (k: the slow-down the speed cap took; 1: as asked)
 
-frames: from the script's start (after the host's certified move home: host/served/realtwin.py home_plan) to its end, FPS a second:
+frames: from the script's start (after the host's certified move home: host/session/homeplan.py home_plan) to its end, FPS a second:
 {t s, pose (the plate's true pose), joints (the machine's joint vector there, 6×6 rad: what the page draws, no IK), setpoint (the
 host's), q, qTarget, qd (rad, rad/s at the cranks: the encoders, the host's command), load (each drive's share of its torque
 ceiling)}. Each run is a new machine, booted and on at pose 0, its draws (magnets, clocks, USB jitter) seeded by the script's name: a
@@ -40,13 +40,13 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from plant import joints
 
     from host.rules.dynamics import model_for
-    from host.served.siminproc import assemble
+    from host.session.siminproc import assemble
     from host.session.hostframe import block, drawn
     from host.base.rate import HOST_HZ
     from host.safety import admission
     from host.safety.guard import Safety
     from host.session.scriptrun import ScriptRun
-    from host.served.realtwin import home_plan
+    from host.session.homeplan import home_plan
     from host.world import world
 
     t_wall = time.perf_counter()

@@ -6,7 +6,8 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 from __future__ import annotations
 
 from host.session import leasing
-from host.calrun import calreads, calwrites, skipapply, zerocheck
+from host.calrun import calreads, calwrites, skipapply
+from host.cal import zerogate
 
 
 def read(live, page, msg: dict) -> None:
@@ -28,7 +29,7 @@ def write(action: str):
     def handler(live, page, msg: dict) -> None:
         who, client = issuer(live, page)
         out = calwrites.crank_write(live, action, msg, who=who, client=client, skip=skipapply.apply)
-        zerocheck.kick(live)  # a zero the page set is checked by a still once camd is up (host/calrun/zerocheck.py)
+        zerogate.kick(live)  # a zero the page set is checked by a still once camd is up (host/calrun/zerocheck.py)
         calreads.answer(live, page, msg, out)
     return handler
 

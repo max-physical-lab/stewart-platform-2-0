@@ -22,7 +22,7 @@ from host.session import modegate
 from ..shadow import plantver
 from host.session.host import Hold
 from .realmove import Go
-from .realstream import Stream
+from host.session.streammode import Stream
 from host.session.scriptrun import ScriptRun
 from ..tapes.tape import json_safe
 from host.base.buildid import BUILD

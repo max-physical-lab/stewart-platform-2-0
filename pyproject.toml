@@ -184,7 +184,7 @@ source_modules = [
     "host.served.realmove",
     "host.served.realscripts",
     "host.session.streamverb",
-    "host.served.realstream",
+    "host.session.streammode",
     "host.served.realcmd",
     "host.served.realsession",
     "host.tapes.tape",
@@ -210,14 +210,24 @@ source_modules = ["host"]
 forbidden_modules = ["ident", "evals"]
 allow_indirect_imports = false
 
-# host's internal layers, low to high: base < link < machine < pure < session < service. A higher layer may import a lower one;
+# host's internal layers, listed high to low: a layer may import the layers below it, never above. "a : b" puts packages in one
+# floor that may import each other (import-linter does not check that pair); "a | b" would make them independent (no imports either way).
+# The floors, from the top: the command table and the real machine's served session (served) > the shadow beside the machine (shadow)
+# > calibration writers and the camera's calibration (calrun : camera, which import each other) > the session's modes and scripts
+# (session) > the crank-level rig's engine (cranklevel) > the calibration store and rules (cal : contract : rules : safety : tapes)
+# > the emulated and real machine's wiring and the world (emu : machine : sense : world) > link > base.
+# The command-line tools, clients, analysis and server sit above served (analysis : client : server : tools).
 [[tool.importlinter.contracts]]
-name = "host is layered: base < link < machine < pure < session < service"
+name = "host is layered: served > shadow > calrun : camera > session > cranklevel > cal > emu > link > base"
 type = "layers"
 containers = ["host"]
 layers = [
     "analysis : client : server : tools",
-    "calrun : camera : cranklevel : served : session : shadow",
+    "served",
+    "shadow",
+    "calrun : camera",
+    "session",
+    "cranklevel",
     "cal : contract : rules : safety : tapes",
     "emu : machine : sense : world",
     "link",

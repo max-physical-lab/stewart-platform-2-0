@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.served import realcmd
 from host.session import scriptverb
 
 
@@ -35,8 +36,8 @@ def test_a_crank_script_refuses_a_record_before_anything_runs(monkeypatch):
 
 def test_a_platform_script_goes_to_the_real_start(monkeypatch):
     seen = []
-    monkeypatch.setattr(scriptverb.realscripts, "start", lambda live, page, name, msg: seen.append((page, name)))
-    scriptverb.script(platform_live(), 3, {"type": "script", "name": "sway"})
+    monkeypatch.setattr(realcmd.realscripts, "start", lambda live, page, name, msg: seen.append((page, name)))
+    realcmd.script(platform_live(), 3, {"type": "script", "name": "sway"})
     assert seen == [(3, "sway")]
 
 
@@ -52,7 +53,7 @@ def test_a_pause_on_the_platform_with_no_run_is_refused_and_the_crank_pause_reac
 
 def test_a_stop_on_each_backend(monkeypatch):
     calls = []
-    monkeypatch.setattr(scriptverb.realscripts, "stop", lambda live: calls.append("platform"))
+    monkeypatch.setattr(realcmd.realscripts, "stop", lambda live: calls.append("platform"))
     scriptverb.stop_script(crank_live(calls), 1, {"type": "stopScript"})
-    scriptverb.stop_script(platform_live(), 1, {"type": "stopScript"})
+    realcmd.stop_script(platform_live(), 1, {"type": "stopScript"})
     assert calls == [("script_stop", "the script was stopped"), "platform"]

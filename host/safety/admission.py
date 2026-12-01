@@ -6,7 +6,7 @@
 - move(rig, plan, rate, what): a planned path's crank acceleration at the tick, held to a plan's room (host/safety/accel.py): ValueError
   where it is over, refused, not smoothed.
 
-Served: host/served/realscripts.py `certified` (through the certify worker's Walks) and host/served/realtwin.py `home_plan`.
+Served: host/served/realscripts.py `certified` (through the certify worker's Walks) and host/session/homeplan.py `home_plan`.
 In-process: host/session/simulate.py (a script and its way home) and host/session/simtrial.py (the base move).
 
 Not judged here, by design: the readiness gate and the ladder (host/session/modegate.py, ladder.py) read the real machine's state and its

@@ -9,7 +9,7 @@ roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
 there first as the live machine does (host/rules/plan.py plan_move at half speed,
 the camera and filter running), done at `t_base`.
 
-fit_lag: the platform's tilt lag on the emulated machine (host/served/siminproc.py: drawn
+fit_lag: the platform's tilt lag on the emulated machine (host/session/siminproc.py: drawn
 from a fixed seed as a session draws its own, booted, the F5 speed at the
 firmware's, the host's 800 Hz ticks over USB, host/emu/cmachine.py wired; the
 phase of the pose against a streamed sine about the pose origin, as a
@@ -33,7 +33,7 @@ from host.machine.timing import check_rate
 from host.safety import admission
 from host.rules.dynamics import Dynamics, model_for
 from host.session.host import Follow
-from host.served.siminproc import assemble
+from host.session.siminproc import assemble
 from host.session.modes import Balance, Policy
 from host.rules.plan import plan_move
 from host.base.rate import HOST_HZ
@@ -64,9 +64,9 @@ class Trial:
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
     host_ball: Ball | None = None  # the ball the host plans with (None: the plant's; evals/perturb.py)
     host_cam: Camera | None = None  # the camera the host reads frames with (None: the sensor's)
-    zero: np.ndarray | None = None  # crank rad: the encoders' zero error hidden from the host (host/served/siminproc.py assemble)
-    cam_off: np.ndarray | None = None  # the sensor's hidden offset from the rig's (host/served/siminproc.py assemble)
-    host_cal: np.ndarray | None = None  # the host's calibration (None: the machine's own, host/served/siminproc.py assemble)
+    zero: np.ndarray | None = None  # crank rad: the encoders' zero error hidden from the host (host/session/siminproc.py assemble)
+    cam_off: np.ndarray | None = None  # the sensor's hidden offset from the rig's (host/session/siminproc.py assemble)
+    host_cal: np.ndarray | None = None  # the host's calibration (None: the machine's own, host/session/siminproc.py assemble)
 
     def __post_init__(self):
         check_rate(self.rate)  # the Host's budget rests on the delivery measured at one rate
@@ -127,7 +127,7 @@ LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
 def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4,
             seed: int = LAG_SEED, rate: float = HOST_HZ, servo: dict | None = None, j0: float | None = None) -> dict:
     """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
-    machine with `ball` (drawn from `seed` in host/served/siminproc.py's order: magnets,
+    machine with `ball` (drawn from `seed` in host/session/siminproc.py's order: magnets,
     clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf). `servo`, `j0`: a refit
     machine's drive (Plant(servo=…), plant/whatif.py set_j0; ident/sim.py World)."""
     fit = None if servo is None and j0 is None else {"servo": servo, "j0": j0}

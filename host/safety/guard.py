@@ -18,7 +18,7 @@ geometry is certified before execution and timing only chooses when:
   is the host's, each walked from the last. A stream is anchored where the
   host comes to rest (start): a refused start or a dead gate leaves it
   unanchored, the next target starts it anew; a move under the stream holds
-  its targets until it ends (host/served/realstream.py). The stream filter's path
+  its targets until it ends (host/session/streammode.py). The stream filter's path
   between two certified poses is not a straight line while it turns
   (ASSUMED within the space's margin, motion_space.json `margin`).
 - move: the straight line from the setpoint on the same fast wall, at Go
@@ -48,7 +48,7 @@ geometry is certified before execution and timing only chooses when:
   A stream does not start outside the space: entering Stream there takes the
   way out only into it (`enter`: to its first sample in the space, no route:
   a stream needs only to be inside; a sag past a stream's limit moves one
-  sample), its targets waiting until it is in (host/served/realstream.py). In is inside
+  sample), its targets waiting until it is in (host/session/streammode.py). In is inside
   the fast wall too, where a stream may start (in on the meshes alone it
   was refused there).
 Scripts are certified once (host/session/scripts.py walked through the machine's

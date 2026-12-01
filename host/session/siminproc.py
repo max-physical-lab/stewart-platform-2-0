@@ -30,6 +30,20 @@ class Sim:
     runner: Runner
 
 
+def make_plant(ball, fit: dict | None, **kw):
+    """The sim hub's plant: nominal for fit None, else Plant with the calibration's servo fit and inertia (host/shadow/plantver.py
+    fit_from_calibration reads the fit)."""
+    from plant.plant import Plant  # MuJoCo: loaded by whoever assembles one, not at this module's import
+    from plant.whatif import set_j0
+
+    if fit is None:
+        return Plant(ball, **kw)
+    p = Plant(ball, servo=fit["servo"], **kw)
+    if fit["j0"] is not None:
+        set_j0(p, fit["j0"])
+    return p
+
+
 def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = None, booted: bool = True,
              rate: float = HOST_HZ, belief: str = "lagged", sensor=None, *, plant: Plant | None = None,
              level: tuple | None = None, events=(), usb: bool = True, zero=None, cam_off=None, host_cal=None) -> Sim:
@@ -44,8 +58,6 @@ def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = No
     the sensor's hidden offset from the rig's (host/cal/extrinsics.py moved), applied to `sensor` likewise. Both are the truth an
     identification run is judged against (ident/sim.py World); with neither, this is the machine as the host has it."""
     if plant is None:
-        from ..shadow.plantver import plant as make_plant  # MuJoCo: loaded by whoever assembles one
-
         abs0 = rng.uniform(0, 2 * np.pi, 6)  # each drive's magnet at pose 0 (0x35)
         clocks, tim = machine_clocks(rng)
         p = make_plant(ball, fit, clocks=clocks, abs0=abs0, powered=booted)

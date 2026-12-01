@@ -24,7 +24,7 @@ On every transition into "on" the mode becomes Hold(the measured pose)
 (`resynced` counts them, so the caller can tell its own mode was dropped).
 
 Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
-as it is, Balance (host/session/modes.py), Stream and Go (host/served/realstream.py, realmove.py). Units: mm, deg, s; crank angles rad.
+as it is, Balance (host/session/modes.py), Stream and Go (host/session/streammode.py, realmove.py). Units: mm, deg, s; crank angles rad.
 """
 
 from __future__ import annotations

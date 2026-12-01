@@ -11,6 +11,7 @@ an exception. A run's file (host/tapes/tape.py) gets every tick; its stat (host/
 from __future__ import annotations
 
 import threading
+from typing import Any
 
 import numpy as np
 
@@ -33,7 +34,6 @@ from host.rules.admit import err_limit, parse_start, size_run
 from host.tapes import tape
 from host.base.refused import Refused
 
-from host.session.scriptrun import ScriptRun
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
 
@@ -42,13 +42,16 @@ from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold 
 class Engine:
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
 
-    def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None):
+    def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
         `persist_zero(eng, legs, theta_deg)`: the one writer of a whole-turn fold's zero (host/calrun/calwrites.py fold_zero_apply); the
-        engine does not write calibration itself, and a fold without one fails safe (host/cranklevel/rigfold.py)."""
+        engine does not write calibration itself, and a fold without one fails safe (host/cranklevel/rigfold.py).
+        `make_run(start, dur, n)`: the constructor of a crank-level run (host/session/scriptrun.py ScriptRun.for_start), given by the hub;
+        a run cannot be armed without one."""
         self.s, self.m, self.clock = session, session.machine, session.clock
         self.runs_dir, self.link_log, self.machine = runs_dir, link_log, machine
         self.persist_zero = persist_zero
+        self.make_run = make_run
         self.runner = session.runner  # the one tick and its timing (host/served/realrun.py: period)
         self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
         self.mode = None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
@@ -61,7 +64,7 @@ class Engine:
         self.last_stat, self.rebased, self.held_deg = 0.0, 0, None  # rebased: the times the command let go (realrun's guard); held_deg: below
         self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
         self.task = "idle"
-        self.run: ScriptRun | None = None
+        self.run: Any = None  # the crank-level run (make_run's ScriptRun), None between runs
         self.run_seq = 0
         self.snap: dict = {}
         self.git = provenance.commit()  # the code that runs: every run's header carries it
@@ -96,8 +99,10 @@ class Engine:
         if st.state not in ("on", "stopped"):
             raise Refused(f"the machine is {st.state}: Enable it first")
         dur = size_run(req, th)
+        if self.make_run is None:
+            raise RuntimeError("no run maker wired to this rig")
         self.run_seq += 1
-        self.run = ScriptRun.for_start(req, dur, self.run_seq)
+        self.run = self.make_run(req, dur, self.run_seq)
         self._calib_sha = tape.calibration_identity()["calibration_sha"]
         if st.state == "stopped":
             self.begin_enable()
@@ -122,7 +127,7 @@ class Engine:
         if run.file:  # the delay and the error after it: off the tick (the fit is ~0.1 s of numpy)
             threading.Thread(target=self._run_stat, args=(run,), daemon=True).start()
 
-    def _run_stat(self, run: ScriptRun) -> None:
+    def _run_stat(self, run: Any) -> None:
         """runstat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file."""
         try:
             res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])

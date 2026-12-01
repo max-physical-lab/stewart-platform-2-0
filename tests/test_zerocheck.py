@@ -7,6 +7,7 @@ import numpy as np
 
 from host.session import machsel
 from host.calrun import rezero, zerocheck
+from host.cal import zerogate
 from host.cal.calstore import CalStore
 from host.calrun.rezero import TURN
 from host.served.realsession import Session
@@ -53,10 +54,10 @@ def test_gate_names_camd_when_it_is_not_running(tmp_path, monkeypatch):
     s, _ = _rezero_once(tmp_path, monkeypatch)
     try:
         live = SimpleNamespace(session=s, vision=None)
-        why = zerocheck.gate(live)
+        why = zerogate.gate(live)
         assert why and "camd is not running" in why
         s.machine.zeros_unverified = None
-        assert zerocheck.gate(live) is None
+        assert zerogate.gate(live) is None
     finally:
         s.close()
 

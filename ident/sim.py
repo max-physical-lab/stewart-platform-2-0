@@ -22,7 +22,7 @@ from host.session.simtrial import Trial
 from plant.plant import Plant
 from evals.scenarios import WARMUP, lag
 from hw.camera import CameraSpec
-from host.shadow.plantver import plant as make_plant
+from host.session.siminproc import make_plant
 from host.rules.applied import TAU_NOMINAL
 from host.session.host import Follow
 from core.profile import smoothstep
@@ -44,7 +44,7 @@ class World:
 
 
 def plant_of(w: World) -> Plant:
-    """The plant of the hidden truth: the host's plant factory (host/shadow/plantver.py), the fit as the host's fit is built."""
+    """The plant of the hidden truth: the host's plant factory (host/session/siminproc.py make_plant), the fit as the host's fit is built."""
     fit = None if w.servo is None and w.j0 is None else {"servo": w.servo, "j0": w.j0}
     return make_plant(w.ball, fit)
 
@@ -96,7 +96,7 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
 
 def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     from host.emu.markersensor import MarkerSensor
-    from host.served.siminproc import assemble
+    from host.session.siminproc import assemble
     from host.tapes.runlog import Recorder
 
     p = plant_of(w)

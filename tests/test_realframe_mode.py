@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from host.session.host import Hold
 from host.served.realframe import mode_of
 from host.served.realmove import Go
-from host.served.realstream import Stream
+from host.session.streammode import Stream
 from host.session.scriptrun import ScriptRun
 
 

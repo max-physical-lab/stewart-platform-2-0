@@ -1,7 +1,7 @@
 """The `stream` verb's one handler: a pose or theta target, followed as it comes.
 
 The backend is the rig (host/session/backends.py `rig_kind_of`): the crank-level rig (host/cranklevel/rigverbs.py stream: the one stream filter on the rig's
-budget) or the platform (host/served/realstream.py: the simulation's stream filter, host/rules/streambudget.py stream_filter; a pose with no budget, the edge of reach
+budget) or the platform (host/session/streammode.py: the simulation's stream filter, host/rules/streambudget.py stream_filter; a pose with no budget, the edge of reach
 or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired).
 """
 
@@ -11,7 +11,7 @@ from host.cranklevel import rigverbs
 from host.contract import verbs
 from host.session.backends import rig_kind_of
 from host.base.poseio import as_pose
-from host.served.realstream import Stream
+from host.session.streammode import Stream
 
 
 def stream(live, page, msg: dict) -> None:

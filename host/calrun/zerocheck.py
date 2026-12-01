@@ -51,29 +51,6 @@ def frame_block(live) -> dict:
     return {"unverified": why is not None, "reason": why}
 
 
-def gate(live) -> str | None:
-    """Why a zero-dependent act (enable, a move that drives, a script) is refused now, or None. Asks for the check when camd is up; the
-    refusal names what is missing when it is not."""
-    why = live.session.machine.zeros_unverified
-    if why is None:
-        return None
-    kick(live)
-    if live.vision is None:
-        return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
-    return f"{why}; the hub takes the check still itself"
-
-
-def kick(live) -> None:
-    """Ask the vision thread for the check when the machine is unverified; a busy thread takes the next ask."""
-    vc = live.vision
-    if vc is None or live.session.machine.zeros_unverified is None:
-        return
-    try:
-        vc.check_zeros()
-    except ValueError:  # (busy: the next gate or the next job asks again)
-        pass
-
-
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now, its camera-minus-read per leg against the threshold. Verified: the file's
     zeros are checked (for the rev they name) and the machine is free. Never raises."""

@@ -1,4 +1,4 @@
-"""host/served/realstream.py and the platform branch of host/session/streamverb.py: the real platform's stream follows its target through the simulation's
+"""host/session/streammode.py and the platform branch of host/session/streamverb.py: the real platform's stream follows its target through the simulation's
 own stream filter (host/rules/streambudget.py stream_filter: StreamBudget at the setpoint's pose), and refuses, before anything changes, a machine not
 on or a pose where the machine rests that the budget does not hold. The unit tests stub the filter's budget (CrankBudget, or a stub that holds
 nothing); the last test builds the real one on the built assets (the 6-D table it replaces held no cell at all)."""
@@ -12,7 +12,7 @@ import pytest
 
 from host.rules import streambudget
 from host.session import streamverb
-from host.served.realstream import Stream
+from host.session.streammode import Stream
 from host.rules.setpoint import StreamFilter
 from host.rules.streamparts import CrankBudget, GravityLimit
 
