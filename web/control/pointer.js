@@ -29,7 +29,12 @@ export function onEscape(fn, prio = 0) {
   escapes.sort((a, b) => b.prio - a.prio); // stable: registration order within a prio
   return () => { const i = escapes.indexOf(entry); if (i >= 0) escapes.splice(i, 1); };
 }
-function escape() { for (const e of [...escapes]) if (e.fn()) return; }
+// A handler that throws counts as declining: one broken dismissal must not skip the press cancel or a pending Go.
+function escape() {
+  for (const e of [...escapes]) {
+    try { if (e.fn()) return; } catch (err) { console.error('Escape handler failed; the walk goes on', err); }
+  }
+}
 
 export function makeRouter(canvas, { controls = null, canMove = /** @type {() => boolean} */ (() => true),
   why = /** @type {() => string | null} */ (() => null), say = /** @type {(text: string) => void} */ (() => {}) } = {}) {

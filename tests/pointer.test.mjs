@@ -2,7 +2,7 @@
 // press is the orbit's (and a tap), Escape cancels, the tool cannot change under a live press.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { makeRouter } from '../web/control/pointer.js';
+import { ESC, makeRouter, onEscape } from '../web/control/pointer.js';
 
 // a bare event system: handlers by element and type; fire() runs them like the browser (capture on the host first)
 function rig({ canMove = () => true } = {}) {
@@ -54,6 +54,15 @@ test('a higher owner that declines passes the press down; the tool decides which
   assert.ok(r.router.use('disturb'));
   r.press(); r.up();
   assert.deepEqual([sling.claimed, hands.heard, pose.heard], [1, ['up'], ['up']]); // Disturb: the sling declined, the hands took it
+});
+
+test('a throwing Escape handler does not stop a later one: the walk goes on past a broken dismissal', () => {
+  const r = rig(), ran = [], logged = [], err = console.error;
+  console.error = (...a) => logged.push(a);
+  const unsub = [onEscape(() => { throw new Error('broken dismissal'); }, ESC.dismiss), onEscape(() => { ran.push('later'); return true; }, ESC.dismiss - 1)];
+  try { r.key('Escape'); } finally { console.error = err; unsub.forEach((f) => f()); }
+  assert.deepEqual(ran, ['later'], 'the handler after the throwing one ran and claimed the key');
+  assert.equal(logged.length, 1, 'the throw is reported once');
 });
 
 test('the window losing the keyboard or the pointer cancels the live press and frees the orbit and the tool', () => {
