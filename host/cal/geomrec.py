@@ -106,8 +106,12 @@ def _space_refusal(e: Exception) -> bool:
 
 
 def _go(c, pose) -> None:
+    """A certified move, returned once the hub's Go is over (the frame's host.move gone: a next move sent at T would still find it)."""
     plan_ = c.move([float(x) for x in pose], SPEED)
-    time.sleep(float(plan_.get("T", 3.0)))
+    T = float(plan_.get("T", 3.0))
+    time.sleep(T)
+    if not c.wait_for(lambda f: f.get("host", {}).get("move") is None, timeout=T + 10.0):
+        raise TimeoutError(f"the move to {np.round(pose, 2).tolist()} did not end within {T + 10.0:g} s")
 
 
 def _state(c) -> str:
