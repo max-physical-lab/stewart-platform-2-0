@@ -44,7 +44,7 @@ class Problem:
     values: dict  # owner (a source's name, or MECH) -> block -> value (np.ndarray)
     free: list  # (owner, block) fitted; the rest held at values
     ik0: CrankIK | None = None  # the rig's legs: the mechanism takes part when given (values[MECH]: legs 66, and zero 6, lash 6 if any)
-    sd_q: float = float(np.radians(0.05))  # rad: a crank factor's sigma (the transmission's backlash ~0.1 deg p-p, 12-01)
+    sd_q: float = float(np.radians(0.05))  # rad: a crank factor's sigma (the camera's own crank-equivalent noise ~0.03 deg, 12-01)
     f_scale: float = 3.0
 
     def sd(self, owner: str, block: str) -> np.ndarray:

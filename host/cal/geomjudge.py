@@ -38,7 +38,7 @@ class GeomModel:
             raise NotPlaceable(f"{len(ids)} corners: a still is judged on {MIN_IDS} or more")
         q = np.asarray(q, float)
         obs = BoardObs(np.asarray(ids, int), np.asarray(px_raw, float).reshape(-1, 2))
-        guess = self.ik.forward(q, guess=self.home, chord=False)  # (the identified IK reads encoder angles: kin/mech.py ik_of)
+        guess = self.ik.forward(q, guess=self.home, chord=False)  # (the identified IK reads encoder angles: kin/mech.py identified)
         pose, _ = self.vb.estimate(obs, self.p, guess)
         e = self.ik.reach(pose)[0] - q
         lens, cam0 = self.vb.lens(self.p), self.vb.cam0  # rms in the model camera's pixels, as skipwatch.Model's (TRUST_PX's basis)
