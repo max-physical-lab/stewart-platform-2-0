@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -33,6 +34,7 @@ BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
 MIN_CORNERS = 70  # of the board's corners in the image (20 px in from its edge) at the pose
 APPROACH_DEG = 0.5  # deg every crank is below the pose before it (> the backlash, 0.1-0.2 deg p-p)
 HOME_EVERY = 8
+NO_STILL_MAX = 3  # stills in a row that the camera does not give: the record stops (the board out of view, camd down)
 SPEED, SETTLE, FRAMES = 0.5, 1.5, 24  # the moves' share of the fastest; s held before a still; frames a still is made of (~1.6 s)
 N_TRAIN, N_TEST = 40, 16
 DIR = "geom"
@@ -56,12 +58,18 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     return np.array(out)
 
 
-def approach(ik, pose, deg: float = APPROACH_DEG) -> np.ndarray:
-    """The pose with every crank `deg` below `pose`'s (FK from the pose itself): moving from it to `pose` turns every crank up."""
-    q, ok = ik.reach(np.asarray(pose, float))
+def approach(ik, pose, deg: float = APPROACH_DEG, samples: int = 11) -> np.ndarray:
+    """The pose with every crank `deg` below `pose`'s (FK from the pose itself). The hub's move from it to `pose` is a straight line in
+    pose space; every crank is checked to rise along it (sampled), else ValueError."""
+    pose = np.asarray(pose, float)
+    q, ok = ik.reach(pose)
     if not ok.all():
         raise ValueError(f"approach: a leg does not reach {np.round(pose, 2).tolist()}")
-    return ik.forward(q - np.radians(deg), guess=np.asarray(pose, float), chord=False)
+    pre = ik.forward(q - np.radians(deg), guess=pose, chord=False)
+    Q = np.array([ik.reach(pre + s * (pose - pre))[0] for s in np.linspace(0, 1, samples)])
+    if not (np.diff(Q, axis=0) > 0).all():
+        raise ValueError(f"approach: a crank does not rise all the way into {np.round(pose, 2).tolist()}")
+    return pre
 
 
 def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, seed: int = 1, spare: float = 1.5) -> list[dict]:
@@ -91,8 +99,10 @@ def out_dir(name: str) -> Path:
 
 
 def _space_refusal(e: Exception) -> bool:
-    m = str(e)
-    return any(w in m for w in ("certif", "space", "outside", "collid", "reach"))
+    """The hub refused the move for the motion space (host/safety/guard.py: "... the motion space ..."), not for anything else."""
+    from host.client.api import Refused
+
+    return isinstance(e, Refused) and "motion space" in str(e)
 
 
 def _go(c, pose) -> None:
@@ -108,6 +118,7 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
     """Take the stills (the client `c` holds the lease, the machine on). -> how it ended: done | short | stopped: <why>."""
     out.parent.mkdir(parents=True, exist_ok=True)
     done: dict = {}
+    missed = 0
     with out.open("a") as fh:
         for k, r in enumerate(rows):
             t = "home" if r["home"] else tag(done, n_train, n_test)
@@ -128,7 +139,11 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
                 return f"stopped: power {s}"
             if not isinstance(st, dict) or "q" not in st:
                 log(json.dumps({"k": k, "no_still": st}))
+                missed += 1
+                if missed >= NO_STILL_MAX:
+                    return f"stopped: {missed} stills in a row not taken ({st})"
                 continue
+            missed = 0
             done[t] = done.get(t, 0) + 1
             row = {"k": k, "tag": t, "target": r["target"], "pre": r["pre"], "at": time.strftime("%H:%M:%S"), "s": round(time.time() - t0, 2), **st}
             fh.write(json.dumps(row) + "\n")
@@ -147,6 +162,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="the rows only (moves nothing)")
     a = ap.parse_args()
+    if not os.environ.get("SP2_STATE_DIR"):
+        raise SystemExit("geomrec: run with the hub's state, SP2_STATE_DIR=~/sp2-state (real) or ~/sp2-state/sim (sim): its store and board dir")
     from host.cal import geomstore as GS
     from host.cal.calreads import store
     from host.client.api import Client
@@ -163,25 +180,36 @@ def main() -> None:
         json.dump(rows, sys.stdout, indent=1)
         return
     d = out_dir(a.name)
-    if (d / "stills.jsonl").exists():
+    if d.exists():
         raise SystemExit(f"{d}: already recorded (a new name)")
-    d.mkdir(parents=True, exist_ok=True)
+    c = Client(hub_url(a.hub), who="geomrec")
+    c.claim()  # (before the record's directory: a claim refused leaves no name taken)
+    d.mkdir(parents=True)
     header = {"rev": doc.get("rev"), "zero": doc.get("zero"), "turns": doc.get("turns"), "seed": a.seed, "train": a.train, "test": a.test,
               "approach_deg": APPROACH_DEG, "frames": FRAMES, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (d / "stills.jsonl").write_text(json.dumps({"header": header}) + "\n")
-    c = Client(hub_url(a.hub), who="geomrec")
-    c.claim()
-    if _state(c) != "on":
-        c.power("enable", timeout=20)
-        time.sleep(1.0)
-    ended = record(c, rows, d / "stills.jsonl", a.train, a.test, log=lambda s: print(s, flush=True))
-    if not ended.startswith("stopped"):
-        _go(c, home_pose())
-        _go(c, np.zeros(6))
-        time.sleep(1.0)
-        c.power("release", timeout=20)
-    (d / "link.json").write_text(json.dumps({"ended": ended, **header}, indent=1))
-    print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
+    ended = "stopped: did not start"
+    try:
+        if _state(c) != "on":
+            c.power("enable", timeout=20)
+            time.sleep(1.0)
+        ended = record(c, rows, d / "stills.jsonl", a.train, a.test, log=lambda s: print(s, flush=True))
+        if not ended.startswith("stopped"):
+            _go(c, home_pose())
+            _go(c, np.zeros(6))
+            time.sleep(1.0)
+            c.power("release", timeout=20)
+    except BaseException as e:  # (anything the record or the way home raised: the drives stopped and held, a person decides)
+        ended = f"stopped: {type(e).__name__}: {e}"
+        raise
+    finally:
+        if ended.startswith("stopped"):
+            try:
+                c.power("stop", timeout=10)
+            except Exception as e:
+                ended += f"; the stop not confirmed: {type(e).__name__}: {e}"
+        (d / "link.json").write_text(json.dumps({"ended": ended, **header}, indent=1))
+        print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,9 @@ mechanism's 66 (host/cal/geomsolve.py), judged on the stills it never saw.
     accept  ACCEPT's held-out bounds and PLAUSIBLE's bounds on the legs' deviations from CAD (a fit that bends the geometry past what
             machining allows to buy pixels is not taken)
 
-The store is written (actor ident:geom, host/cal/geomstore.py sections) only when every record has ended (its link.json): a fit of a
-record still going on (the data is live: analyse it as it comes) reports and leaves fit.json beside the stills, nothing else.
+The store is written (actor ident:geom, host/cal/geomstore.py sections) only when the fit is accepted and every record has ended (its
+link.json): a fit of a record still going on (the data is live: analyse it as it comes) reports and leaves fit.json in the last record's
+directory, nothing else.
 
     uv run python -m host.cal.geomfit geom <record dir> [<record dir> ...] [--no-write]
     (calrun.fit geom NAME[,NAME]: the same, as a job of the hub: host/cal/caljobs.py)"""
@@ -41,7 +42,9 @@ def load(dirs: list[Path]) -> tuple[list[dict], list[dict], bool]:
     """(headers, rows, ended): every record's stills.jsonl; ended: each has its link.json (the record is over)."""
     heads, rows = [], []
     for d in dirs:
-        for line in (d / "stills.jsonl").read_text().splitlines():
+        text = (d / "stills.jsonl").read_text()
+        lines = text.splitlines() if text.endswith("\n") else text.splitlines()[:-1]  # (a line being written is not read yet)
+        for line in lines:
             r = json.loads(line)
             (heads if "header" in r else rows).append(r["header"] if "header" in r else {**r, "rec": d.name})
     return heads, rows, all((d / "link.json").exists() for d in dirs)
@@ -76,10 +79,15 @@ def deviations(d) -> dict:
 
 
 def verdict(held: dict, dev: dict) -> tuple[bool, list[str]]:
-    why = [f"held-out {k} {held.get(k)} > {v}" for k, v in ACCEPT.items() if held.get("n", 0) == 0 or held[k] > v]
+    """(accepted, why not). A bound holds only for a finite value at or under it (NaN: a leg that does not reach, is not accepted)."""
+    def within(x, v) -> bool:
+        return bool(np.isfinite(x) and x <= v)
+
     if held.get("n", 0) == 0:
         why = ["no held-out stills"]
-    why += [f"{k} {dev[k]} > {v}" for k, v in PLAUSIBLE.items() if dev[k] > v]
+    else:
+        why = [f"held-out {k} {held[k]} > {v}" for k, v in ACCEPT.items() if not within(held[k], v)]
+    why += [f"{k} {dev[k]} > {v}" for k, v in PLAUSIBLE.items() if not within(dev[k], v)]
     return not why, why
 
 
@@ -138,7 +146,7 @@ def main() -> None:
     secs = GS.sections(res["vb"], f.values["board"], f.values[ID.MECH]["legs"], rep)
     (a.dirs[-1] / "fit.json").write_text(json.dumps({**secs, "poses": f.poses.round(4).tolist()}, indent=1))
     wrote = None
-    if ended and not a.no_write:
+    if ended and rep["accepted"] and not a.no_write:  # (a fit not accepted never replaces the sections a consumer reads)
         wrote = GS.write(store, secs, f"geometric identification {','.join(d.name for d in a.dirs)}: "
                                       f"held-out median {rep['held_out'].get('median_deg')} deg, accepted {rep['accepted']}").get("rev")
     print(json.dumps({"held_out": rep["held_out"], "before": rep["held_out_before"], "deviation": rep["deviation"],

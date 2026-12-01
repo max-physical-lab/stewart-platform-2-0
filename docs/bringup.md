@@ -241,10 +241,10 @@ Core: `host/cal/geomsolve.py` (robust sparse bundle adjustment: still poses and 
 
 **Record** (`host/cal/geomrec.py`, a hub client: every move is the hub's certified Go, every still the free verb `cal.vision.still`). Random poses in the box that the stored model sees ≥ 70 corners of (no tour: a tour correlates pose with path). Each pose is approached with every crank 0.5° below it first (the same backlash side at every still). Home is every 8th still. 40 train + 16 test; a pose the space refuses is skipped. `stills.jsonl` grows one line per still, so it can be fitted mid-run.
 
-    uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--plan]
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--plan]
     uv run python -m host.cal.geomfit geom <board dir>/geom/NAME [--no-write]      (or calrun.fit geom NAME)
 
-**Fit and accept** (`host/cal/geomfit.py`). Train and home are fitted; test is judged by the camera-implied crank error that a consumer would see. Accepted when the held-out median is ≤ 0.05° and the max ≤ 0.15°, and the legs stay within machining (pivot and plate joint ≤ 2 mm, axis ≤ 1°, lengths ≤ 1 mm). The store's `sense`, `mech` and `geomfit` sections (actor `ident:geom`, `host/cal/geomstore.py`) are written only once the record has ended. A fit of a running record leaves `fit.json` beside the stills and nothing else. Consumers read the sections only when `geomfit.accepted`.
+**Fit and accept** (`host/cal/geomfit.py`). Train and home are fitted; test is judged by the camera-implied crank error that a consumer would see. Accepted when the held-out median is ≤ 0.05° and the max ≤ 0.15°, and the legs stay within machining (pivot and plate joint ≤ 2 mm, axis ≤ 1°, lengths ≤ 1 mm). The store's `sense`, `mech` and `geomfit` sections (actor `ident:geom`, `host/cal/geomstore.py`) are written only when the fit is accepted and the record has ended. Any other fit (a running record, a rejected fit) leaves `fit.json` in the last record's directory and nothing else. Consumers read the sections only when `geomfit.accepted`.
 
 ## 5. Ball: restitution and friction (not measured)
 

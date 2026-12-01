@@ -112,3 +112,27 @@ def test_load_reads_the_rows_and_whether_the_record_ended(tmp_path):
     assert heads == [{"rev": 3}] and rows == [{"k": 0, "tag": "train", "rec": "r1"}] and not ended
     (d / "link.json").write_text("{}")
     assert GF.load([d])[2]
+
+
+def test_a_line_being_written_is_not_read(tmp_path):
+    d = tmp_path / "r2"
+    d.mkdir()
+    (d / "stills.jsonl").write_text(json.dumps({"header": {}}) + "\n" + json.dumps({"k": 0, "tag": "train"}) + "\n" + '{"k": 1, "ta')
+    assert [r["k"] for r in GF.load([d])[1]] == [0]
+
+
+def test_verdict_takes_no_nan_and_needs_held_out_stills():
+    good = {"n": 5, "median_deg": 0.02, "max_deg": 0.1}
+    dev = {"pivot_mm": 0.5, "axis_deg": 0.2, "length_mm": 0.3, "upper_mm": 0.4}
+    assert GF.verdict(good, dev) == (True, [])
+    assert not GF.verdict({**good, "max_deg": float("nan")}, dev)[0]
+    assert not GF.verdict(good, {**dev, "axis_deg": float("nan")})[0]
+    assert GF.verdict({"n": 0}, dev) == (False, ["no held-out stills"])
+
+
+def test_only_the_spaces_refusal_skips_a_pose():
+    from host.client.api import Refused
+
+    assert GR._space_refusal(Refused("the target is outside the motion space (z)", re="move"))
+    assert not GR._space_refusal(Refused("still moving: Stop it, or wait for it to end", re="move"))
+    assert not GR._space_refusal(OSError("host unreachable"))
