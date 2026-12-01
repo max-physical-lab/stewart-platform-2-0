@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.lane_harness import stderr
-from tests.test_lane_watch import LANE, ROOT, WHERE, env, hold, job_pids, wait_for
+from tests.test_lane_mem_watchdog import LANE, ROOT, WHERE, env, hold, job_pids, wait_for
 
 TOOLS = ROOT / "tools"
 

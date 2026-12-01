@@ -1,5 +1,6 @@
 #!/bin/sh
 # Sourced by tools/lane.sh: what the lane's jobs HOLD, not what they declared (-m).
+# Its watchdog (lane.sh --memguard) SIGSTOPs jobs under memory pressure. Not tools/lanewatch.sh: that one only demotes QoS, never stops.
 # 2026-10-24, oscar 16 GB: four frontier jobs declared 5 slots (2.5 GB) and held ~3.3 GB each, plus a montecarlo; every admission
 # passed (plat_availgb 3.6 GB, pressure level 1, swapouts under the rate gate: the jobs grew AFTER they were admitted) and the machine
 # ended at load 128, 8.9 GB swap, 0 % idle. Two parts:

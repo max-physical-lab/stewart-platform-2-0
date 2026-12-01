@@ -25,6 +25,13 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決：現在放不放得進�
 
 **讀數與 `--room`**：`lane.sh --room [-m GB] <n>`（`lane-mem.sh` 的 `room_report`）用准入同一組讀數——`scan`（空槽 − 舊 lane − 超出宣告的槽）、隊首的需求（`ahead`）、`memok`（可用 − unreal − n/2 ≥ 下限、沒在換頁）——只出一行 `room <fit> <score> <p> <GB> <n> <N> <spare> <queued> <unreal> <avail> <swapping>`，不啟動任何東西、不拿鎖。`score`＝放不下時還差的 GB（槽數缺與記憶體缺取大，至少 0.1；放得下為 0）。`scan` 兩次取大（別的等待者探測鎖的瞬間會讀成被佔）。
 
+**兩個看門狗（名字相近，動作不同）**：
+
+| 看門狗 | 何時觸發 | 做什麼 |
+|---|---|---|
+| `tools/lanewatch.sh`（felix 的 launchd `com.stewart2.lanewatch`，每 1 s） | 腿通電中（G474 為 enabling／on／stopped，或任一驅動器 on）、有 run 在跑、或 real hub 不回應 | 把 lane 工作樹降為背景 QoS（`taskpolicy -b -p`）；安全後還原（`-B`）。**不停、不殺、不發訊號** |
+| `lane.sh --memguard`（由 `tools/lane-mem.sh` 提供，每 lane 一個，每 10 s） | 可用記憶體 < 下限、機器在換頁、或 swap 60 s 內長 ≥ 512 MB | `SIGSTOP` 最新放行工作的行程樹；有空間就 `SIGCONT` 最老的停住工作。只碰已登記的 lane 行程樹 |
+
 **實測記帳與記憶體看門狗**（`tools/lane-mem.sh`）：放行時的「可用記憶體」看不到事後成長（工作是放行*之後*才長大的）。**記帳**：每個在跑的工作登記 `$SP2_LANE_DIR/jobs/<lane.sh pid>`（槽數、放行時間、行程啟動時間；pid 被回收或已死的條目丟掉），每次 scan 對每個工作收 max(宣告槽, 量到的記憶體)（lane.sh 行程樹加總，折成半 GB 槽；macOS 用 `phys_footprint`，見〈放置〉）；放行後前 `SP2_LANE_RAMP_S`（60）s 的工作至少收「宣告 + `SP2_LANE_RAMP_PCT`（50）%（至少 1 槽）」——載入 numba／plant 要數十秒，RSS 一路在爬。超出宣告的槽（`over`）從空槽扣；收了但還沒真正佔用的 GB（`unreal`）從可用記憶體扣。**scan 到登記是一個臨界區**（`$SP2_LANE_DIR/admit.lock`，fd 7，perl `flock(2)`，`SP2_LANE_ADMIT_S` 5 s 拿不到下一輪再試）：沒鎖時兩個等待者各自 scan、各自通過、一起進。
 
 **看門狗**（`lane.sh --memguard`，每個 lane 一個、自成 session、由任何工作或等待者啟動，lane 清空 `SP2_LANE_WATCH_IDLE_S` s 後退出）每 `SP2_LANE_WATCH_TICK`（10）s 讀可用記憶體、換出率（`plat_swapping`）與已用 swap（`plat_swapused`）；可用 < 下限、或機器在換頁、或 swap 在 `SP2_LANE_SWAPWIN_S`（60）s 內長了 `SP2_LANE_SWAPGROW_MB`（512）MB，就對**最近放行**的 lane 工作的整棵行程樹 SIGSTOP（兩輪，抓中途 fork 的；兩次停之間隔 `SP2_LANE_SETTLE_S`（30）s）；可用 ≥ 下限 + 要換回來的量（停住時的 RSS 減現在的 RSS，下限 0）且沒在換頁時，對**最老**的停住工作 SIGCONT；停滿 `SP2_LANE_MAXPAUSE_S`（900）後，只要可用 ≥ 下限就繼續（工作不該在不是它造成的壓力下永遠等；但可用一直低於下限時仍停著）。只停已登記的 lane.sh 行程樹，**不殺、不碰 lane 外的任何行程**；lane.sh 被 -9 殺掉而留下孤兒時，看門狗對它記錄的（pid＋啟動時間相符、仍是 stopped 的）行程 SIGCONT。`paused/<pid>` 記停了誰與原因，`sh tools/where.sh` 顯示 PAUSED 與原因；`$SP2_LANE_DIR/memguard.log` 記每個動作。**對停住的工作取消**要等它被繼續才生效；**工作裡的牆鐘計時器**（`timeout`、`sleep` 倒數、heartbeat 逾時）在停住期間照走，繼續後立刻觸發，別對可能被停的工作用緊的牆鐘逾時。lane.sh、lane-mem.sh、plat.sh 任一個與主 checkout 不同就移交給主 checkout 的 lane.sh。
