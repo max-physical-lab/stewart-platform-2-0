@@ -10,6 +10,7 @@ import pytest
 
 from tests.lane_box import Box, is_stale, mark_stale, remote_copy
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
+from tests.waiting import path_appears
 
 
 
@@ -19,7 +20,8 @@ def pull(b: Box, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def staged(b: Box) -> list[Path]:
-    return sorted((b.repo / "design" / "out").glob(".assets-pull.*")) if (b.repo / "design" / "out").exists() else []
+    """The staging dirs left under design/out (the lock file is there too, and is not one)."""
+    return sorted(p for p in (b.repo / "design" / "out").glob(".assets-pull.*") if p.is_dir()) if (b.repo / "design" / "out").exists() else []
 
 
 def test_fresh_local_assets_are_left_alone_with_no_ssh(tmp_path):
@@ -153,7 +155,7 @@ def test_a_lane_job_running_in_this_checkout_blocks_the_swap(tmp_path):
     remote_copy(b)
     b.hold_lane(b.repo)  # a job of this Mac's lane with its working directory in this checkout
     r = pull(b)
-    assert r.returncode == 1 and "a lane job of this checkout is running: nothing taken" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 75 and "a lane job of this checkout is running: nothing taken" in r.stdout, (r.stdout, r.stderr)
     assert is_stale(b) and not (b.repo / "cad" / "out").exists() and staged(b) == []
 
 
@@ -167,3 +169,90 @@ def test_a_lane_job_running_elsewhere_does_not_block_the_swap(tmp_path):
     r = pull(b)
     assert r.returncode == 0 and "pulled felix's" in r.stdout, (r.stdout, r.stderr)
     assert not is_stale(b)
+
+
+def test_two_lane_jobs_in_this_checkout_block_the_swap(tmp_path):
+    """Two jobs of the lane in one checkout: the busy scan must see both (their pids go to awk as one space-separated list)."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    b.hold_lane(b.repo)
+    b.hold_more(b.repo)
+    r = pull(b)
+    assert r.returncode == 75 and "nothing taken" in r.stdout and is_stale(b) and not (b.repo / "cad" / "out").exists(), (r.stdout, r.stderr)
+    assert "awk:" not in r.stderr and staged(b) == [], r.stderr
+
+
+def test_a_busy_checkout_sends_the_job_to_felix_in_run_and_in_the_dry_verdict(tmp_path):
+    """The peer's copy is fresh but a job of this checkout runs here: run.sh places the job on felix (fits now, or queued there when it is
+    full) and never runs it here on the stale products."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    b.hold_lane(b.repo)
+    r = b.run("--dry", "-m", "0.5", "2", "true")
+    assert r.returncode == 0 and "place: felix" in r.stdout and "its copy is fresh" in r.stdout, (r.stdout, r.stderr)
+    r = b.run("-m", "0.5", "2", "sh", "-c", "true")
+    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and "lane: 2 of" not in r.stderr, (r.stdout, r.stderr)
+    assert is_stale(b)
+    b.set_remote(0, 2.0)  # felix full: the job queues there, not here
+    r = b.run("--dry", "-m", "0.5", "2", "true")
+    assert r.returncode == 0 and "place: felix" in r.stdout and "queued there" in r.stdout, (r.stdout, r.stderr)
+
+
+def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
+    """Two pulls of one checkout are one critical section: while another holds the checkout's lock, a pull neither judges nor swaps."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    lock = b.repo / "design" / "out" / ".assets-pull.lock"
+    lock.parent.mkdir(parents=True)
+    held, release = tmp_path / "lock-held", tmp_path / "lock-release"
+    holder = subprocess.Popen(["lockf", "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {release} ]; do sleep 0.05; done"])
+    try:
+        path_appears(held, 20)
+        p = subprocess.Popen(["sh", str(b.t / "tools" / "assets-pull.sh"), "felix"], cwd=b.repo, env=b.env, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, text=True)
+        with pytest.raises(subprocess.TimeoutExpired):
+            p.wait(timeout=1.5)  # blocked on the lock
+        release.touch()
+        out, err = p.communicate(timeout=30)
+    finally:
+        release.touch()
+        holder.wait(10)
+    assert p.returncode == 0 and "pulled felix's" in out and not is_stale(b), (out, err)
+
+
+def test_a_rollback_move_that_fails_does_not_nest_the_old_copy(tmp_path):
+    """cad/out cannot be moved, so web/assets is rolled back; its first move (the placed copy out of web/assets) fails. The replaced copy must
+    not then move into the placed one, and the staging dir (which holds the replaced copy) is kept."""
+    if os.geteuid() == 0:
+        pytest.skip("root moves through a read-only directory")
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    (b.repo / "cad" / "out").mkdir(parents=True)
+    (b.repo / "cad" / "out" / "local.step").write_text("local\n")
+    Box.write(b.t / "bin" / "mv", 'case "$*" in *new-web-assets*) echo "mv: refused (test)" >&2; exit 1 ;; esac\nexec /bin/mv "$@"\n')
+    cad = b.repo / "cad"
+    os.chmod(cad, 0o555)
+    try:
+        r = pull(b)
+    finally:
+        os.chmod(cad, 0o755)
+    assert r.returncode == 1 and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
+    web = b.repo / "web" / "assets"
+    assert (web / "rig.json").read_text() == "peer\n" and not (web / "old-web-assets").exists(), sorted(p.name for p in web.iterdir())
+    kept = [d for d in staged(b) if d.is_dir()]
+    assert len(kept) == 1 and (kept[0] / "old-web-assets" / "rig.json").read_text() == "{}\n", (r.stdout, r.stderr)
+
+
+def test_a_transfer_cut_midway_is_not_reported_as_no_built_assets(tmp_path):
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    Box.write(b.t / "bin" / "ssh", f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\n'
+              f'case "$*" in *"tar -cf"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n')
+    r = pull(b)
+    assert r.returncode == 1 and "did not transfer" in r.stdout and "no built assets" not in r.stdout, (r.stdout, r.stderr)
+    assert is_stale(b) and staged(b) == []

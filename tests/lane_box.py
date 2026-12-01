@@ -21,6 +21,7 @@ class Box:
     def __init__(self, tmp: Path, me: str = "oscar") -> None:
         self.t = tmp
         self.holder: subprocess.Popen[bytes] | None = None
+        self.more: list[subprocess.Popen[bytes]] = []  # hold_more's extra lane jobs, released and reaped with the holder
         track(self)
         (tmp / "tools").mkdir()
         (tmp / "bin").mkdir()
@@ -37,7 +38,7 @@ exit $(cat {tmp}/stub-rc 2>/dev/null || echo 0)
 echo "$*" >> {tmp}/ssh-calls
 cat > {tmp}/ssh-stdin.tar
 [ ! -e {tmp}/ssh-down ] || exit 255
-case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 1 ;; esac
+case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; esac  # 3: the peer has no built assets (tools/assets-pull.sh's remote check)
 """)
         # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space.json reads STALE
         self.write(tmp / "judge.sh", 'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0' + "\n")
@@ -62,13 +63,14 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-as
 
     def close(self) -> None:
         """Release the holder (its job ends), wait for it, and kill it if it does not: the sweep in lane_harness.reaped reaps the rest."""
-        if self.holder is not None:
+        if self.holder is not None or self.more:
             (self.t / "release").touch()
-            try:
-                self.holder.wait(10)
-            except subprocess.TimeoutExpired:
-                self.holder.kill()
-                self.holder.wait()
+            for p in ([self.holder] if self.holder is not None else []) + self.more:
+                try:
+                    p.wait(10)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
 
     @staticmethod
     def write(path: Path, body: str) -> None:
@@ -102,6 +104,14 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-as
         self.holder = subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "1", "sh", "-c", hold], env=self.env, cwd=cwd,
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         path_appears(self.t / "held", 20)
+
+    def hold_more(self, cwd: Path) -> None:
+        """Another lane job of this Mac in `cwd` (two jobs at once in one checkout), until close(): waits for its marker, so it is registered."""
+        marker = self.t / f"held-{len(self.more) + 2}"
+        hold = f"touch {marker}; while [ ! -e {self.t}/release ]; do sleep 0.05; done"
+        self.more.append(subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "1", "sh", "-c", hold], env=self.env, cwd=cwd,
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        path_appears(marker, 20)
 
     def set_remote(self, fit: int, score: float) -> None:
         (self.t / "remote-room").write_text(f"room {fit} {0.0 if fit else score} 2 0.5 2 8 {0 if fit else 1} 0 0.00 3.0 0\n")

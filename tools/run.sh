@@ -12,8 +12,9 @@
 # goes to the other one; a job that can never run on either is refused by the lane here, with the numbers (exit 76).
 # Assets first: a job on a Mac ships or reads that Mac's built products (web/assets, cad/out; gitignored). Before anything is placed, this
 # checkout's are judged (tools/assets-pull.sh): stale ones are replaced by the other Mac's copy when it is fresh for this checkout's code;
-# when no fresh copy exists the job runs here (a remote run would refuse the stale assets), with the reason on the line. Absent assets
-# (never built here) are neutral. A run where the other Mac is not answering ssh keeps its local assets as they are.
+# when no fresh copy exists the job runs here (a remote run would refuse the stale assets), with the reason on the line. When the fresh copy
+# cannot be taken because a lane job of this checkout runs here (assets-pull exit 75), the job goes to the other Mac, never here on the
+# stale products. Absent assets (never built here) are neutral. A run where the other Mac is not answering ssh keeps its local assets as they are.
 # Pinned here, never moved (tools/lane-pin.sh): SP2_LOCAL=1 (an RTF measurement), a job inside a lane job (SP2_LANE_HELD), a Mac that is neither
 # oscar nor felix, and on felix a timing or serving command or pytest that may run timing tests. On oscar those last go to felix (forced: queued
 # there when it is full, never run on oscar). SP2_PLACE=local|felix|oscar forces a Mac (the other one refused: exit 69 where it would have fallen back).
@@ -144,14 +145,29 @@ if [ -n "$pin" ]; then
 fi
 if [ $forced = 1 ] && [ "$place" = "$me" ]; then go_local "SP2_PLACE=$me"; fi
 # the assets first (header): a stale copy here is replaced by the other Mac's when that is fresh for this checkout; the verdict line
-# (note) is said in the placement's reason. Status 0: fresh here, or absent with nothing fresh there; 1 / 69: stale here, nothing to take.
+# (note) is said in the placement's reason. Status 0: fresh here, or absent with nothing fresh there; 75: the other Mac's copy is fresh but
+# a lane job of this checkout runs here (busy_peer); 1 / 69: stale here, nothing to take.
 av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$?
 [ -z "$av" ] || note=$av
 if [ $forced = 1 ]; then
   shippable || { echo "run: SP2_PLACE=$place: $why_not" >&2; exit 69; }
   go_remote "SP2_PLACE=$place"
 fi
-[ "$ap" = 0 ] || go_local "assets stale here, no fresh copy on $peer to take"
+case $ap in
+  0) ;;
+  75) busy_peer=1 ;;
+  *) go_local "assets stale here, no fresh copy on $peer to take" ;;
+esac
+if [ -n "$busy_peer" ]; then  # the job goes to the other Mac: here it would run on the stale products while the swap waits for the job here
+  shippable || go_local "assets stale here, $peer's copy is fresh but a lane job of this checkout runs here, and $peer cannot take it: $why_not" "$peer not asked: $why_not"
+  room r "$(remote_room)"
+  case $r_fit in
+    0 | 1) ;;
+    *) go_local "assets stale here, $peer's copy is fresh but a lane job of this checkout runs here, and $peer $([ -n "$r_fit" ] && echo "can never run it" || echo "is not answering")" ;;
+  esac
+  if [ "$r_fit" = 1 ]; then go_remote "$peer fits now (its copy is fresh; a lane job of this checkout runs here)"; fi
+  go_remote "$peer $(shortof "$r_fit" "$r_score"); queued there (its copy is fresh; a lane job of this checkout runs here)"
+fi
 
 here_line=$(SP2_LANE_MAIN=1 sh "$here/lane.sh" --room ${gb:+-m "$gb"} "$p" 2>/dev/null)
 room l "$here_line"

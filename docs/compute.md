@@ -48,7 +48,7 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決：現在放不放得進�
 
 從 felix 起跑則兩台對調（本機先、再 oscar、再排本機）。`SP2_HEAVY_HERE` 已移除：felix 優先已取代它，設了也不影響放置。
 
-**素材先於放置**（`tools/assets-pull.sh`）：任何放置前先判斷本 checkout 的 `web/assets`、`cad/out`（gitignored 建置產物）。過期時，felix 的副本若對本 checkout 的程式是新鮮的，就先拉過來：先只拉四個小檔判斷（leaf judge），過了才拉整份並跑 pair 檢查，暫存後才換入，本地新鮮的從不覆寫。兩邊都過期則本機跑，理由寫在 `--dry` 的 `place:` 行（`assets stale here`）。
+**素材先於放置**（`tools/assets-pull.sh`）：任何放置前先判斷本 checkout 的 `web/assets`、`cad/out`（gitignored 建置產物）。過期時，felix 的副本若對本 checkout 的程式是新鮮的，就先拉過來：先只拉四個小檔判斷（leaf judge），過了才拉整份並跑 pair 檢查，暫存後才換入，本地新鮮的從不覆寫。整個拉取在 `design/out/.assets-pull.lock` 下序列化（同一 checkout 一次只一個）。兩邊都過期則本機跑，理由寫在 `--dry` 的 `place:` 行（`assets stale here`）。對面的副本新鮮、但本 checkout 有 lane 工作在跑、換不進來（exit 75）時，工作改放對面（felix 有空就跑、滿了排隊），不在本機用過期素材跑。
 
 **怎麼讀「放得下」**：用 `lane.sh --room`（上節），不另外重造。對面則把**本 checkout 的** `lane.sh`、`lane-mem.sh`、`plat.sh` 以 tar 經 ssh 丟到它的暫存目錄執行（`SP2_LANE_MAIN=1`）。
 
