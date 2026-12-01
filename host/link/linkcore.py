@@ -92,6 +92,89 @@ class LinkCore:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
         return cfg == self.expect or cfg == self.expect_was or cfg in self.adoptable
 
+    # ---- the link's state, changed by the supervisor and the machine (each method takes the lock its change always took) ----
+    def _count(self, key: str, n: int = 1) -> None:
+        self.stats[key] = self.stats.get(key, 0) + n
+
+    def _begin_connection(self, tp: Transport) -> None:
+        """A new pipe: the connection's state starts empty; the handshake runs on it next."""
+        with self.lock:
+            self.bad_done += self.dec.bad
+            self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = tp, wire.Decoder(), 0, None, set(), {}
+            self.up, self.deaf, self.trouble, self.cfg_note = False, False, None, ""
+            self.enable_seq = None
+            self.rtt.reset()  # X47b: a new connection re-aligns the TARGET count and drops the old seqs (host/link/rtt.py)
+            self._bad_crc = None
+            self.sent_times.clear()
+            self.tgt_last, self.tgt_changed = -1, self.clock.now()
+
+    def _mark_up(self) -> None:
+        """The handshake is through: the link is up and its runtime rules apply."""
+        with self.lock:
+            self.lost, self.up = None, True
+
+    def _mark_lost(self, why: str) -> tuple[bool, wire.StatusMsg | None]:
+        """The link is lost (the first call wins). (True, the newest STATUS) if this call declared it, (False, None) if it was lost already."""
+        with self.lock:
+            if self.lost is not None:
+                return False, None
+            self.lost, self.up = why, False
+            self.stats["losses"] += 1
+            return True, self.msg
+
+    def _drop_pipe(self) -> None:
+        tp, self.tp = self.tp, None
+        if tp is not None:
+            tp.close()
+
+    def _mark_waiting(self, seq: int) -> None:
+        self.waiting.add(seq)
+
+    def _unmark_waiting(self, seq: int) -> None:
+        self.waiting.discard(seq)
+
+    def _set_enable_pending(self, seq: int) -> None:
+        """An `enable` went out: until a STATUS acknowledges it, the state it left is unknown (a loss before that stops)."""
+        self.enable_seq = seq
+
+    def _target_sent(self, now: float) -> None:
+        """A TARGET was written at link time `now`."""
+        self.last_send = now
+        self.sent_times.append(now)
+        self.stats["sent"] += 1
+
+    def _restamp_rx(self) -> None:
+        """The silence of a diagnosis read was its own: the reader resumes with a fresh stamp (host/machine/realmachine.py diag)."""
+        self.rx = self.clock.now()
+
+    def _adopt_reported(self, calib: Calib) -> bool:
+        """`calib` becomes the calibration iff the G474 reports its CRC; False and nothing changed otherwise."""
+        with self.cond:
+            if self.msg is None or self.msg.cfg != calib.config().crc:
+                return False
+            self.calib, self.expect, self.expect_was, self.cfg_note = calib, calib.config().crc, None, ""
+        return True
+
+    def _expect_calib(self, calib: Calib, cfg_sent: float) -> None:
+        """`calib` is the calibration from now on; `cfg_sent` is when the CONFIG was last sent (the supervision's resend clock)."""
+        with self.cond:
+            self.calib, self.expect = calib, calib.config().crc
+            self.cfg_sent = cfg_sent
+
+    def _begin_origin(self, seq: int, new: Calib, old: Calib) -> None:
+        """An ORIGIN is in flight: `new` is expected, the CRC before it is still accepted until it is applied."""
+        with self.cond:
+            self.waiting.add(seq)
+            self.calib, self.expect, self.expect_was = new, new.config().crc, old.config().crc
+            self.cfg_sent = self.clock.now()  # (a STATUS before the G474 has applied it must not look like a reset to send our CONFIG over)
+
+    def _end_origin(self, old: Calib, applied: bool) -> None:
+        """The ORIGIN is answered: refused (or lost in flight) keeps `old` as the calibration, applied keeps `new`."""
+        with self.cond:
+            if not applied and self.lost is None:  # refused: ours stays what it was
+                self.calib, self.expect = old, old.config().crc
+            self.expect_was = None
+
     # ---- writing ----
     def _next(self) -> int:
         with self.lock:

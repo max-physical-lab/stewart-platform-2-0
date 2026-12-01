@@ -59,15 +59,7 @@ class Supervisor(LinkCore):
             tp = self.connect()
         except OSError as e:  # (LinkClosed from a transport; a factory's own FileNotFoundError, …)
             raise LinkError(f"cannot open the device: {e}") from e
-        with self.lock:
-            self.bad_done += self.dec.bad
-            self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = tp, wire.Decoder(), 0, None, set(), {}
-            self.up, self.deaf, self.trouble, self.cfg_note = False, False, None, ""
-            self.enable_seq = None
-            self.rtt.reset()  # X47b: a new connection re-aligns the TARGET count and drops the old seqs (host/link/rtt.py)
-            self._bad_crc = None
-            self.sent_times.clear()
-            self.tgt_last, self.tgt_changed = -1, self.clock.now()
+        self._begin_connection(tp)
         self.log.add("connect")
         self.watch.connected()
         try:
@@ -76,8 +68,7 @@ class Supervisor(LinkCore):
             self._drop_pipe()
             self.log.add("connect_refused", why=str(e))
             raise (e if isinstance(e, LinkError) else LinkError(str(e))) from e
-        with self.lock:
-            self.lost, self.up = None, True
+        self._mark_up()
         self.log.add("up", fw=self.fw, cfg=self.expect)
 
     def _wait(self, what, done) -> None:
@@ -92,11 +83,11 @@ class Supervisor(LinkCore):
 
     def _reply(self, seq: int, what: str):
         """The REPLY to command `seq` sent during the handshake (LinkError if none comes)."""
-        self.waiting.add(seq)
+        self._mark_waiting(seq)
         deadline = self.clock.now() + REPLY_TIMEOUT
         while seq not in self.replies and self.clock.now() < deadline:
             self._pump(self.clock.wall(0.01))
-        self.waiting.discard(seq)
+        self._unmark_waiting(seq)
         rep = self.replies.pop(seq, None)
         if rep is None:
             raise LinkError(f"the G474 did not answer {what} within {REPLY_TIMEOUT:g} s (its USB receive may be deaf)")
@@ -124,7 +115,7 @@ class Supervisor(LinkCore):
         st = self.msg.status if self.msg else st
         if running(self.msg):  # found powered (a short loss, a host that was killed): brake and hold it; never resume
             seq = self._next()
-            self.waiting.add(seq)
+            self._mark_waiting(seq)
             self._write(wire.PowerCmd(seq, "stop"), resync=True)
             self.log.add("stop", why=f"found {st.state} at connect")
             rep = self._reply(seq, "stop")
@@ -146,7 +137,7 @@ class Supervisor(LinkCore):
                     break
                 try:
                     self._connect()
-                    self.stats["reconnects"] += 1
+                    self._count("reconnects")
                     wait = RECONNECT[0]
                 except LinkError as e:
                     self.log.add("reconnect_failed", why=str(e))
@@ -202,13 +193,10 @@ class Supervisor(LinkCore):
     def _lose(self, why: str, force_stop: bool = False) -> None:
         """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go. The stop is written before
         anything is logged (a log that fails must not cost it). `force_stop`: say it whatever the last STATUS was."""
-        with self.lock:
-            if self.lost is not None:
-                return
-            self.lost, self.up = why, False
-            msg = self.msg
-            was = None if msg is None else msg.status.state
-            self.stats["losses"] += 1
+        declared, msg = self._mark_lost(why)
+        if not declared:
+            return
+        was = None if msg is None else msg.status.state
         due, stop_err = self.stop_due(msg, force_stop) and not self.closing, None
         if due:
             try:
@@ -227,7 +215,3 @@ class Supervisor(LinkCore):
             with self.cond:
                 self.cond.notify_all()
 
-    def _drop_pipe(self) -> None:
-        tp, self.tp = self.tp, None
-        if tp is not None:
-            tp.close()

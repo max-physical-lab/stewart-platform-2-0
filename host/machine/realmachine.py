@@ -52,11 +52,7 @@ class RealMachine(Supervisor):
     def adopt(self, calib: Calib) -> bool:
         """Take `calib` as this machine's calibration, if and only if the G474 reports its CRC (ORIGIN applied, the host died before the file
         was written). False: the G474 holds another config, and nothing changed."""
-        with self.cond:
-            if self.msg is None or self.msg.cfg != calib.config().crc:
-                return False
-            self.calib, self.expect, self.expect_was, self.cfg_note = calib, calib.config().crc, None, ""
-        return True
+        return self._adopt_reported(calib)
 
     # ---- lifecycle ----
     def open(self) -> RealMachine:
@@ -105,22 +101,20 @@ class RealMachine(Supervisor):
         q = np.asarray(q, float)
         msg = self.msg
         if msg is not None and msg.qok != wire.QOK_ALL:  # a leg's position is unknown: nothing derived from the reads is a target
-            self.stats["dropped_qok"] = self.stats.get("dropped_qok", 0) + 1
+            self._count("dropped_qok")
             return
         if q.shape != (wire.N,) or not np.isfinite(q).all() or np.abs(q).max() > Q_MAX:
-            self.stats["bad_q"] += 1  # (the host follows the encoders while it is not driving, and a booting machine has none)
+            self._count("bad_q")  # (the host follows the encoders while it is not driving, and a booting machine has none)
             if msg is not None and msg.status.state == "on":
                 raise ValueError(f"crank angles {np.round(q, 3).tolist()} are not a pose (|q| > {Q_MAX} rad or not finite)")
             return
         now = self.clock.now()
         if self.lost is not None or msg is None or not self.holds(msg.cfg) or now - self.rx > self.link_timeout:
-            self.stats["dropped"] += 1  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
+            self._count("dropped")  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
             return
         try:
             self._write(wire.Target(now if t is None else t, q))
-            self.last_send = now
-            self.sent_times.append(now)
-            self.stats["sent"] += 1
+            self._target_sent(now)
         except LinkClosed as e:
             self._lose(f"write: {e}")
 
@@ -179,9 +173,7 @@ class RealMachine(Supervisor):
     def set_calib(self, new) -> None:
         """The calibration the host holds from now (a `calrun.current`: the file's new keys). Its CONFIG is expected from now on, and an off
         G474 holding another is sent ours at once (the supervision: cfg_sent in the past)."""
-        with self.cond:
-            self.calib, self.expect = new, new.config().crc
-            self.cfg_sent = -1e9
+        self._expect_calib(new, cfg_sent=-1e9)
 
     def origin(self, turns: dict[int, int], origin: dict | None = None) -> None:
         """ORIGIN (host/link/wire.py): set each leg's whole crank turn (`turns`: leg -> k) in the G474's frame, live: nothing moves. Only while off
@@ -196,10 +188,7 @@ class RealMachine(Supervisor):
         old = self.calib
         new = replace(old, turns=tuple(turns.get(i, old.turns[i]) for i in range(wire.N)))
         seq = self._next()
-        with self.cond:
-            self.waiting.add(seq)
-            self.calib, self.expect, self.expect_was = new, new.config().crc, old.config().crc
-            self.cfg_sent = self.clock.now()  # (a STATUS before the G474 has applied it must not look like a reset to send our CONFIG over)
+        self._begin_origin(seq, new, old)
         ok = False
         try:
             self._write(wire.OriginCmd(seq, tuple(turns.get(i, wire.NO_TURN) for i in range(wire.N))))
@@ -210,7 +199,7 @@ class RealMachine(Supervisor):
             if not rep.ok:
                 raise ValueError(rep.text or "origin refused")
         except LinkClosed as e:
-            self.waiting.discard(seq)
+            self._unmark_waiting(seq)
             self._lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
         except LinkError as e:
@@ -218,10 +207,7 @@ class RealMachine(Supervisor):
                 self._lose(f"no reply to origin: {self._ack_note(seq)}")
             raise LinkError(f"origin: {e}") from e
         finally:
-            with self.cond:
-                if not ok and self.lost is None:  # refused: ours stays what it was
-                    self.calib, self.expect = old, old.config().crc
-                self.expect_was = None
+            self._end_origin(old, applied=ok)
 
     def _require_live(self, what: str) -> None:
         msg, now = self.msg, self.clock.now()
@@ -236,13 +222,13 @@ class RealMachine(Supervisor):
 
     def _command(self, action: str, leg: int | None = None) -> None:
         seq = self._next()
-        self.waiting.add(seq)
+        self._mark_waiting(seq)
         if action == "enable":
-            self.enable_seq = seq  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
+            self._set_enable_pending(seq)  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
         try:
             self._write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
         except LinkClosed as e:
-            self.waiting.discard(seq)
+            self._unmark_waiting(seq)
             self.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
             self._lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
@@ -305,7 +291,7 @@ class RealMachine(Supervisor):
         except LinkClosed as e:
             raise DiagRefused("no_link", str(e)) from e
         finally:
-            self.rx = self.clock.now()  # (the silence was this read's: the reader resumes with a fresh stamp)
+            self._restamp_rx()  # (the silence was this read's: the reader resumes with a fresh stamp)
             self.pump_lock.release()
         text = realdiag.text_of(bytes(raw))
         return {"text": text, "complete": realdiag.END.decode() in text, "wait": wait}
