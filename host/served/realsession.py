@@ -112,6 +112,8 @@ class Session:
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin, s.geom = twin, geom
         s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
+        if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
+            s.host.use_ik(ik)
         if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
             s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
         log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))

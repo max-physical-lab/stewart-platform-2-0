@@ -31,7 +31,7 @@ from host.cal.skipmonitor import FRAMES, _default_store, acquire
 from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
 from host.camera.visiontrim import VisionTrim
-from host.camera.visionwork import model_kind
+from host.camera.visionwork import applied_geom
 from host.worker import Worker
 from host.cal.skiprule import LIMIT, TRUST_PX
 
@@ -65,7 +65,7 @@ class VisionCal:
     def start(self) -> None:
         self._thread.start()
         try:  # the child and its board model built now, in the background: a Live started later had no row for the build's seconds
-            self._judge().call("warm", self.store_path)
+            self._judge().call("warm", self.store_path, applied_geom(self.live))
         except Exception as e:  # (a warm-up only: the first still builds it)
             print(f"vision: the judge not warmed ({type(e).__name__}: {e})", flush=True)
 
@@ -86,7 +86,7 @@ class VisionCal:
         if on and self.stream is None:
             reads = machine_feed(lambda: self.live.session)
             self.stream = VisionStream(reads=reads, store_path=self.store_path, rig=self._rig, on_row=self.record, tau_s=self.tau[0],
-                                       tau_sd_s=self.tau[1], worker=self._judge())
+                                       tau_sd_s=self.tau[1], worker=self._judge(), geom=lambda: applied_geom(self.live))
             self.stream.start()
         elif not on:
             self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
@@ -175,14 +175,15 @@ class VisionCal:
         """A measurement's row (never raises: what went wrong is its `why`)."""
         row: dict = {"at": time.time(), "ok": False, "why": None, "e_deg": None, "rms_deg": None, "rms_px": None, "corners": 0, "trusted": False}
         try:
-            if model_kind(CalStore(Path(self.store_path)).read()) is None:
-                return {**row, "why": "no vision model in the calibration store (no accepted geometric identification, no board model)"}
+            geom = applied_geom(self.live)
+            if geom is None and not isinstance(CalStore(Path(self.store_path)).read().get("board", {}).get("model"), dict):
+                return {**row, "why": "no vision model: the session drives no identification and the store has no board model"}
             label = (self.progress or {}).get("step") or "still"
             st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES), tau=self.tau[0])
             if "q" not in st:
                 return {**row, "corners": st["corners"], "why": no_still(st)}
             self.step(f"{label}: judging", FRAMES, FRAMES)
-            v = self._judge().call("judge", self.store_path, st).result()
+            v = self._judge().call("judge", self.store_path, st, geom).result()
         except Exception as e:  # camd down, the judge failed: a row that says so; the thread lives
             return {**row, "why": f"{type(e).__name__}: {e}"}
         e_deg = [round(float(x), 4) for x in v["e_deg"]]

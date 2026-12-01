@@ -51,6 +51,8 @@ class Applied:
     wall: dict | None = None
     model: dict | None = None  # board.model, when the baseline is done and the model is neither stale nor a twin's case
     lens: dict | None = None  # the lens section the model was fitted through (vision/intrinsics json)
+    geom: dict | None = None  # the accepted geometric identification's sections {sense, mech, geomfit} (host/cal/geomstore.py): the legs the
+                              # host drives and the vision judge reads (`legs_ik`); None: CAD's
     done: tuple = ()  # the steps whose results are in here
 
     @classmethod
@@ -62,8 +64,13 @@ class Applied:
             f = path
         else:
             path = Path(path)
-            if not path.exists() or (kind := _kind(path)) is None:  # none, or a flat file (legmap/sign/zero: host/cal/calib.py's, no steps)
+            if not path.exists():
                 return cls()
+            if (kind := _kind(path)) is None:  # a flat file (the hubs' store: host/cal/calib.py's, no bring-up steps): its identification only
+                ap = cls(geom=_geom_of(json.loads(path.read_text())))
+                if log is not None:
+                    log.add("applied", text=ap.describe())
+                return ap
             f = CalFile(path, kind)
         ap = cls._from(f)
         if log is not None:
@@ -80,6 +87,7 @@ class Applied:
         cam, lat = pick("camera", "camera"), pick("latency", "latency")
         z = d.get("zero") if "level-final" in ok else None
         rally, balls = None, None  # (ball and wall fits: no step produces them since the ball modes left)
+        geom = _geom_of(d)
         bm = (d.get("board") or {}).get("model")
         base = (d.get("steps") or {}).get("baseline", {}).get("status") == "done"
         model_ok = base and isinstance(bm, dict) and not bm.get("stale") and not bm.get("twin_suspect")
@@ -87,9 +95,19 @@ class Applied:
                    None if lat is None else lat["tau_use"], None if cam is None else cam["noise_px"],
                    None if sv is None else {k: sv[k] for k in ("kp", "kv", "td")}, None if sv is None else sv["j0"],
                    balls or None, None if rally is None else rally["wall"], bm if model_ok else None,
-                   d.get("lens") if model_ok else None, tuple(sorted(ok)))
+                   d.get("lens") if model_ok else None, geom, tuple(sorted(ok)))
 
     # the host
+    def legs_ik(self, rig: dict):
+        """The IK of the legs the host drives: the identified ones (kin/mech.py ik_of: it reads encoder angles) when the store's
+        identification is accepted, else None (the host keeps CAD's)."""
+        if self.geom is None:
+            return None
+        from host.cal import geomstore as GS
+        from kin import mech as MK
+        from kin.crank import CrankIK
+        return MK.ik_of(CrankIK(rig), GS.legs(self.geom))
+
     def trim(self, host) -> None:
         if self.zero is not None:
             host.cal = self.zero.copy()
@@ -152,10 +170,26 @@ class Applied:
                 f"  latency {self.tau}  noise {self.noise_px}",
                 f"drive                  {'nominal' if self.servo is None else {k: round(v, 5) for k, v in self.servo.items()}}  J0 {self.j0}",
                 f"balls fitted           {sorted(self.balls or {})}",
-                f"wall                   {self.wall}"]
+                f"wall                   {self.wall}",
+                f"legs                   {_legs_text(self.geom)}"]
         return "\n".join(rows)
 
 
+def _geom_of(doc: dict) -> dict | None:
+    """The store's accepted geometric identification's sections (host/cal/geomstore.py), or None."""
+    from host.cal import geomstore as GS
+    return {k: doc.get(k) for k in (GS.SENSE, GS.MECH, GS.FIT)} if GS.accepted(doc) else None
+
+
+def _legs_text(geom: dict | None) -> str:
+    if geom is None:
+        return "CAD"
+    fit = geom.get("geomfit") or {}
+    cad = fit.get("cad") or {}
+    return (f"identified ({','.join(fit.get('recs') or [])} {fit.get('at')}: held-out {(fit.get('held_out') or {}).get('median_deg')} deg, "
+            f"{cad.get('max_mm')} mm from CAD{'; the motion space wants recertifying on them' if cad.get('recertify') else ''})")
+
+
 def _kind(path) -> str | None:
-    """The bring-up file's kind (sim | emu | real); None for a flat calibration (no bring-up steps in it: nothing to apply)."""
+    """The bring-up file's kind (sim | emu | real); None for a flat calibration (no bring-up steps in it: its identification only)."""
     return json.loads(Path(path).read_text()).get("kind")

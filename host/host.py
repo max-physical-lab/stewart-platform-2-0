@@ -130,6 +130,13 @@ class Host(FkMixin):
         self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
 
+    def use_ik(self, ik) -> None:
+        """Drive the legs `ik` describes (host/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
+        runs: the host's IK and FK both, its caches dropped."""
+        self.ik, self.center = ik, ik.center
+        self.q = ik.solve(ZERO, np.zeros(ik.n))
+        self._solved, self._near, self._fk = None, None, ZERO.copy()
+
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
         self._retrim(t)

@@ -174,5 +174,36 @@ def test_the_identified_ik_reads_encoder_angles(rig_json):
     ik = MK.ik_of(ik0, d)
     for p in ([0, 0, 40, 0, 0, 0], [10, -15, 55, 5, -4, 12]):
         q0, q = ik0.reach(np.array(p, float))[0], ik.reach(np.array(p, float))[0]
-        assert np.allclose(q, q0 - d[:, 5], atol=1e-12)
+        assert np.allclose(np.angle(np.exp(1j * (q - q0 + d[:, 5]))), 0, atol=1e-12)
         assert np.allclose(ik.forward(q, guess=np.array([0, 0, 40, 0, 0, 0.0]), chord=False), p, atol=1e-8)
+
+
+def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_from_cad(rig_json, tmp_path):
+    """host/applied.py: a store's accepted identification (a flat store, the hubs') is the host's IK from the session's start
+    (host/host.py use_ik); not accepted: CAD's. host/cal/geomfit.py cad_dev: the joints' distance from CAD's against the error ball."""
+    from host.applied import Applied
+    from host.cal.geomfit import cad_dev
+    from host.host import Host
+
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    rng = np.random.default_rng(3)
+    p = {"lens": np.zeros(9), "camera": np.zeros(6), "map": np.zeros(3 * vb.n), "place": np.zeros(3)}
+    d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(2), .2, .3, .3, .3, .3], 6))
+    path = tmp_path / "calibration.json"
+    doc = {"rev": 1, "zero": [0.0] * 6, **GS.sections(vb, p, d, {"accepted": False})}
+    path.write_text(json.dumps(doc))
+    assert Applied.load(path).legs_ik(rig_json) is None
+    doc[GS.FIT]["accepted"] = True
+    path.write_text(json.dumps(doc))
+    ap = Applied.load(path)
+    host = Host(rig_json)
+    host.use_ik(ap.legs_ik(rig_json))
+    pose = np.array([5.0, -8.0, 50.0, 3.0, -2.0, 6.0])
+    assert np.allclose(host.ik.reach(pose)[0], MK.ik_of(ik0, d).reach(pose)[0], atol=1e-12)
+    assert "identified" in ap.describe()
+    poses = [pose, np.array([0.0, 0, 40, 0, 0, 0])]
+    assert cad_dev(ik0, ik0, poses)["max_mm"] == 0.0
+    far = np.zeros((6, MK.NL))
+    far[2, 0] = 2.0  # leg 2's pivot 2 mm off: past the 1.5 mm ball
+    c = cad_dev(ik0, MK.ik_of(ik0, far), poses)
+    assert c["recertify"] and c["leg_max_mm"][2] >= 2.0 and max(c["leg_max_mm"][i] for i in (0, 1, 3, 4, 5)) == 0.0

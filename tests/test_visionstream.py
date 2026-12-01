@@ -19,10 +19,11 @@ class FakeWorker:
 
     def __init__(self, e=(0.1, -0.2, 0.0, 0.3, 0.0, -0.1), rms_px=0.4, fail=None, hold=False):
         self.e, self.rms_px, self.fail, self.hold = list(e), rms_px, fail, hold
-        self.calls, self.futures = [], []
+        self.calls, self.futures, self.geoms = [], [], []
 
-    def call(self, name, store, still):
+    def call(self, name, store, still, geom=None):
         self.calls.append(still)
+        self.geoms.append(geom)
         f = Future()
         self.futures.append(f)
         if not self.hold:
@@ -51,11 +52,11 @@ def det(seq, mono, ids=range(40)):
     return {"seq": seq, "mono": mono, "wall": 1_700_000_000.0 + mono, "ids": list(ids), "px": [[0.0, 0.0]] * len(list(ids))}
 
 
-def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30):
+def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30, geom=lambda: None):
     """A stream whose reads are fed by the test (its ReadFeed is never started: no machine here)."""
     reads = ReadFeed(lambda: None, lambda: np.zeros(LEGS))
     return VisionStream(reads=reads, store_path="calibration.json", rig={}, on_row=rows.append, tau_s=tau, tau_sd_s=tau_sd,
-                        exposure_s=exposure, fetch=lambda s, w: {"head": 0, "dets": []}, worker=worker or FakeWorker())
+                        exposure_s=exposure, fetch=lambda s, w: {"head": 0, "dets": []}, worker=worker or FakeWorker(), geom=geom)
 
 
 def drain(s, n_pending=None):
@@ -189,3 +190,17 @@ def test_a_frame_with_too_few_corners_is_a_row_that_says_so_not_a_judge_call():
     s._submit(det(1, mono=2.0, ids=range(3)))
     drain(s)
     assert not rows[-1]["ok"] and "3 corners seen" in rows[-1]["why"] and s.counts["few"] == 1
+
+
+def test_each_row_is_judged_on_the_legs_the_session_drives_at_that_row():
+    """host/camera/visionwork.py applied_geom: the identification the host drives goes with each still, read at the row (a new session's
+    legs from its next row), so the judge's errors are in the host's frame, never a store's newer fit."""
+    rows, w = [], FakeWorker()
+    held: list[dict | None] = [None]
+    s = make(rows, w, geom=lambda: held[0])
+    linear_reads(s, v=1.0)
+    s._submit(det(1, mono=2.0))
+    held[0] = {"mech": {"legs": [0.0] * 66}}
+    s._submit(det(2, mono=2.5))
+    drain(s)
+    assert w.geoms == [None, {"mech": {"legs": [0.0] * 66}}]

@@ -27,6 +27,7 @@ from core import paths
 from host.link.readhist import machine_feed
 from host.cranklevel.rigmap import to_target
 from host.worker import Worker
+from host.camera.visionwork import applied_geom
 from host.cal.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
 from host.cal.stills import stills
 
@@ -175,7 +176,7 @@ class SkipMonitor:
             return None
         if self._worker is None:
             self._worker = Worker("host.camera.visionwork:VisionWork", self._rig)
-        v = self._worker.call("judge", self.store_path, still).result()  # a judge that fails raises here: check() says not_judged
+        v = self._worker.call("judge", self.store_path, still, applied_geom(self.live)).result()  # a judge that fails raises here: check() says not_judged
         return Judgement(state=state, theta=np.degrees(still["q"]).tolist(), e_deg=v["e_deg"], rms_px=v["rms_px"], corners=v["corners"],
                          bad=v["bad"], q_rad=v["q_rad"], mono=v["mono"])
 

@@ -41,10 +41,11 @@ SAMPLES = 20000  # ok rows kept for estimate_tau (about an hour at camd's 10 Hz)
 class VisionStream:
     def __init__(self, *, reads: ReadFeed, store_path: str, rig: dict, on_row: Callable[[dict], None], tau_s: float = 0.0,
                  tau_sd_s: float = math.nan, exposure_s: float = 1 / 30, fetch: Callable[[int | None, float], dict] | None = None,
-                 worker=None):
+                 worker=None, geom: Callable[[], dict | None] = lambda: None):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
         order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s)."""
         self.reads, self.store_path, self.rig, self.on_row = reads, store_path, rig, on_row
+        self.geom = geom  # the identification the session's host drives (host/camera/visionwork.py applied_geom), read at each row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
@@ -108,7 +109,7 @@ class VisionStream:
             self.counts["no_reads"] += 1
             self._pending.append(({**meta, "why": f"no trusted encoder reads around the exposure ({self.reads.why(t_exp)})"}, None))
             return
-        fut = self._judge().call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]})
+        fut = self._judge().call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
         self._pending.append((meta, fut))
 
     def _judge(self) -> Worker:
