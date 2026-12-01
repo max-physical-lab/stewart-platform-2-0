@@ -6,10 +6,11 @@ stdlib only, the file read at each call (a rebuilt rig.json is what the next cal
 
 import json
 from pathlib import Path
+from typing import Any
 
 from core import paths
 
 
-def rig_of(assets: Path | None = None) -> dict:
+def rig_of(assets: Path | None = None) -> dict[str, Any]:
     """The served rig, or the rig.json of the assets directory `assets` (a build being checked)."""
     return json.loads(((assets / "rig.json") if assets is not None else paths.rig_json()).read_text())
