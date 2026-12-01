@@ -32,13 +32,11 @@ import numpy as np
 from host.delivery import check_rate
 from host.safety import admission
 from host.dynamics import Dynamics, model_for
-from host.host import Follow, Host
-from host.emu.cmachine import CMachine
+from host.host import Follow
 from host.emu.inproc import assemble
 from host.modes import Balance, Policy
 from host.plan import plan_move
 from host.rate import HOST_HZ
-from host.runner import Runner
 
 from plant import joints
 from space.scene import stamp
@@ -72,11 +70,12 @@ class Trial:
             raise ValueError(f"camera latency {self.camera.latency} s: the filter needs "
                              f"one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")
         p = self.plant
-        self.machine = CMachine(plant=p)  # the G474's own firmware (host/emu/cmachine.py), booted at the first step
-        self.machine.level(*self.level)
-        self.host = Host(p.rig, self.rate, self.belief)
-        self.machine.calibrate_host(self.host)
         self.sensor = Sensor(p, self.camera, self.seed)
+        # The lumped machine: the G474's own firmware over the plant, no USB model (the host's tick reaches it at once). Its
+        # draws come from rng 0 as the machine always had (CMachine's default seed), the F5 timer among them.
+        sim = assemble(np.random.default_rng(0), plant=p, level=self.level, usb=False, rate=self.rate, belief=self.belief,
+                       sensor=self.sensor, events=self.events)
+        self.machine, self.host = sim.machine, sim.host
         base, approach = np.asarray(self.base, float), None
         if base.any():
             plan = plan_move(_planner(p.rig), self.rate, np.zeros(6), base, 0.5)
@@ -87,7 +86,7 @@ class Trial:
         self.mode = Balance(self.policy, hb.k, hb.radius_mm, self.host_cam or self.sensor.cam, self.kf, self.lag,
                             base=base, approach=approach)
         self.host.mode = self.mode
-        self.runner = Runner(self.host, self.machine, self.sensor, self.events)
+        self.runner = sim.runner
 
     def run(self, duration: float, log_every: float = 0.005) -> dict:
         """Run `duration` s on; log truth (the ball also in the world: mm,

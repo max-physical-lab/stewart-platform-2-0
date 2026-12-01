@@ -225,11 +225,21 @@ class CMachine:
         return min(due)
 
 
-def wired(plant, tim, rng: np.random.Generator, booted: bool = True) -> tuple[CMachine, Link]:
+def machine_around(plant, tim, seed: int, booted: bool = True, level: tuple | None = None) -> CMachine:
+    """The C machine around `plant` (not stepped; its boot is the first call that needs the firmware, unless the caller boots it), its
+    F5 timer `tim`, and `seed` for what the machine draws (its bus clocks). `level`: (roll, pitch) deg of pose 0's hidden mis-level
+    (CMachine.level), set before the boot: the CONFIG holds the turns the mis-level implies."""
+    m = CMachine(plant=plant, seed=seed, booted=booted, tim=tim)
+    if level is not None:
+        m.level(*level)
+    return m
+
+
+def wired(plant, tim, rng: np.random.Generator, booted: bool = True, level: tuple | None = None) -> tuple[CMachine, Link]:
     """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
     F5 timer `tim` and its USB link to the PC (host/link/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
-    0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). The host's calibration of it:
-    `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/simtrial.py fit_lag) and the shadow."""
-    m = CMachine(plant=plant, seed=int(rng.integers(2**31)), booted=booted, tim=tim)
+    0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`: see machine_around. The host's
+    calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/simtrial.py fit_lag) and the shadow."""
+    m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level)
     m.boot() if booted else m.configure()
     return m, Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), m.status())
