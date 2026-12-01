@@ -56,6 +56,7 @@
     "space/climbaudit.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "space/cores.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "tools/stages.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "tools/pyright_scope.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "twin/build.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "space/constrain.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "twin/drawing.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},

@@ -24,6 +24,8 @@ def scope(changed: list[str]) -> list[str]:
     ix, hit = Index(set(files) | set(changed)), set(changed)
     out = {f for f in changed if (ROOT / f).is_file()}
     for f in files:
+        if not (ROOT / f).is_file():
+            continue  # (tracked but deleted in the work tree: in `hit` if it changed, never a file to check)
         try:
             tree = ast.parse((ROOT / f).read_text(), f)
         except (OSError, SyntaxError, ValueError):
