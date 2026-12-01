@@ -1,7 +1,7 @@
 """X41b (tools/lanewatch.sh): while the legs are energized (state enabling/on/stopped, or a drive on), a run is under way, or the daemon does not
 answer (unsafe: it may be stalling), every lane job tree is demoted (taskpolicy -b -p, descendants included: -p on a parent does not reach its
-running children, measured on macOS 25); back to normal (-B) once neither holds. The unreachable edge is logged once each way. Nothing is stopped,
-held or signalled: the job keeps running. The status comes from a fake legs daemon; taskpolicy is a fake that logs its calls."""
+running children, measured on macOS 25); back to normal (-B) once neither holds. The unreachable edge is logged once each way. Nothing is stopped
+or held: the job keeps running (--continue-stopped's one-time SIGCONT is the only signal, and is not on this path). The status comes from a fake legs daemon; taskpolicy is a fake that logs its calls."""
 
 from __future__ import annotations
 

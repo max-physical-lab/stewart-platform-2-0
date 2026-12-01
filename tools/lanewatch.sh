@@ -1,11 +1,12 @@
 #!/bin/sh
+# Not tools/lane-mem.sh: that is the memory watchdog, which SIGSTOPs jobs.
 # sh tools/lanewatch.sh [--continue-stopped] — felix's watchdog for the lanes (X41b; the repo copy of ~/tmp/sp2/lanewatch.sh, which ran on felix
-# from 2026-11-29 11:11). Demote, never stop (not tools/lane-mem.sh, the memory watchdog that SIGSTOPs): every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy:
+# from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy:
 # `state`, `drives`; source below). The legs are energized when the state is enabling, on or stopped (a stopped crank still
 # holds power: release is allowed from it, host/safety/powerrules.py), or any drive is "on" (host/link/wiremsg.py DRIVES): lane-legs.sh's rule. While the
 # legs are energized, or a run is under way, or the daemon does not answer within 1 s (unsafe: it may be stalling), every lane job tree (the processes whose command line holds /tmp/sp2-run-, and their descendants) runs under background QoS
 # (`taskpolicy -b -p`, efficiency cores, throttled I/O), every tick, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
-# once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped, held or signalled: only QoS.
+# once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped or held; only QoS changes (except the one-time SIGCONT of --continue-stopped).
 #
 #   --restore            once, and exit: every lane job tree back to normal QoS (taskpolicy -B -p), and the demotion marker removed.
 #                        install.sh --uninstall runs it after the watchdog has stopped, so no job is left throttled with nothing watching.

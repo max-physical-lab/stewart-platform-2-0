@@ -29,7 +29,7 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決：現在放不放得進�
 
 | 看門狗 | 何時觸發 | 做什麼 |
 |---|---|---|
-| `tools/lanewatch.sh`（felix 的 launchd `com.stewart2.lanewatch`，每 1 s） | 腿通電中（G474 為 enabling／on／stopped，或任一驅動器 on）、有 run 在跑、或 real hub 不回應 | 把 lane 工作樹降為背景 QoS（`taskpolicy -b -p`）；安全後還原（`-B`）。**不停、不殺、不發訊號** |
+| `tools/lanewatch.sh`（felix 的 launchd `com.stewart2.lanewatch`，每 1 s） | 腿通電中（G474 為 enabling／on／stopped，或任一驅動器 on）、有 run 在跑、或 real hub 不回應 | 把 lane 工作樹降為背景 QoS（`taskpolicy -b -p`）；安全後還原（`-B`）。**不停、不殺**；唯一訊號是 `--continue-stopped` 啟動時對 lane 工作送一次 `SIGCONT` |
 | `lane.sh --memguard`（由 `tools/lane-mem.sh` 提供，每 lane 一個，每 10 s） | 可用記憶體 < 下限、機器在換頁、或 swap 60 s 內長 ≥ 512 MB | `SIGSTOP` 最新放行工作的行程樹；有空間就 `SIGCONT` 最老的停住工作。只碰已登記的 lane 行程樹 |
 
 **實測記帳與記憶體看門狗**（`tools/lane-mem.sh`）：放行時的「可用記憶體」看不到事後成長（工作是放行*之後*才長大的）。**記帳**：每個在跑的工作登記 `$SP2_LANE_DIR/jobs/<lane.sh pid>`（槽數、放行時間、行程啟動時間；pid 被回收或已死的條目丟掉），每次 scan 對每個工作收 max(宣告槽, 量到的記憶體)（lane.sh 行程樹加總，折成半 GB 槽；macOS 用 `phys_footprint`，見〈放置〉）；放行後前 `SP2_LANE_RAMP_S`（60）s 的工作至少收「宣告 + `SP2_LANE_RAMP_PCT`（50）%（至少 1 槽）」——載入 numba／plant 要數十秒，RSS 一路在爬。超出宣告的槽（`over`）從空槽扣；收了但還沒真正佔用的 GB（`unreal`）從可用記憶體扣。**scan 到登記是一個臨界區**（`$SP2_LANE_DIR/admit.lock`，fd 7，perl `flock(2)`，`SP2_LANE_ADMIT_S` 5 s 拿不到下一輪再試）：沒鎖時兩個等待者各自 scan、各自通過、一起進。
