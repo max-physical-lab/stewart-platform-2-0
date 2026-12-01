@@ -13,8 +13,9 @@ This module is a leaf: it imports no simulator and no package that loads one. Te
 through source/provenance.py's TERMS table (resolved where they are read), so the real hub's deployinfo.assets() judges with no
 MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
 
-    uv run python -m source.assetsfresh     # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
+    uv run python -m source.assetsfresh [--with-pair]   # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
+--with-pair adds the pair check (source/assetspair.py, which loads MuJoCo: felix-run asks it; the deploy and the harvest do not).
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
 """
 
@@ -86,22 +87,40 @@ def stale(xml: Path | None = None) -> str | None:
     return None
 
 
-def refusals() -> list[str]:
-    """Every refusal, in the order a deploy reads them: the provenance's stale products, then the first check that refuses."""
+def pair_line() -> str | None:
+    """The pair check's refusal for the built assets, or None (fresh, or no pair here to judge). Imports source/assetspair.py only now."""
+    if not ((paths.ASSETS / "rig.json").is_file() and (paths.ASSETS / "stewart.xml").is_file()):
+        return None
+    from source import assetspair  # (loads MuJoCo and the dynamics: only when the pair is asked for)
+    fault = assetspair.pair_fault(paths.ASSETS)
+    return None if fault is None else f"stale assets (check: pair, source/assetspair.py): {fault}"
+
+
+def refusals(pair: bool = False) -> list[str]:
+    """Every refusal, in the order a deploy reads them: the provenance's stale products, then the first check that refuses, then the pair's
+    fault when `pair` is asked for (it is not in the leaf judgement: deployinfo.assets() must not load MuJoCo)."""
     out = provenance.stale_lines(provenance.report())
     line = stale()
-    return out if line is None else [*out, line]
+    extra = [] if line is None else [line]
+    if pair and (fault := pair_line()) is not None:
+        extra.append(fault)
+    return [*out, *extra]
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    pair = "--with-pair" in args
     try:
-        lines = refusals()
+        lines = refusals(pair=pair)
     except Exception:  # a crash is not a stale product: the callers must not tell a user to rebuild the assets for a bug
         traceback.print_exc()
         return 2
     for line in lines:
         print(line, file=sys.stderr)
-    return 1 if lines else 0
+    if lines:
+        return 1
+    print("fresh" + (" (pair checked)" if pair else ""))
+    return 0
 
 
 if __name__ == "__main__":

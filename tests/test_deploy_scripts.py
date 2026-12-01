@@ -232,12 +232,14 @@ def test_harvest_copies_the_files_behind_a_lanes_links(tmp_path):
     assert (dep / "web/assets/rig.json").read_text() == "{}"
 
 
-def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: str | None = None, fresh_rc: int = 0,
-                 answers: bool = False, fresh_msg: str = "stale assets (check: contacts): fixture",
-                 env_file: str | None = "SP2_MACHINE=emu\n") -> tuple[subprocess.CompletedProcess, Path, str]:
-    """deploy/deploy-felix.sh sim <HEAD> in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and an
-    optional `sim` symlink, shims for uv (the X2 check answers fresh_rc), launchctl (`print` says installed), curl (answers the new sha or
-    nothing). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
+def felix_deploy(tmp: Path, *, svc: str = "sim", installed: bool = True, live: bool = True, link: str | None = None, fresh_rc: int = 0,
+                 answers: bool | str = False, fresh_msg: str = "stale assets (check: contacts): fixture",
+                 env_file: str | None = "SP2_MACHINE=emu\n", dirty: bool = False, args: tuple[str, ...] = ()
+                 ) -> tuple[subprocess.CompletedProcess, Path, str]:
+    """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
+    an optional `<svc>` symlink, shims for uv (the X2 check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
+    (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing: the sim hub's /api/deploy and the
+    poll both). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
     git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
@@ -259,21 +261,23 @@ def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: 
         subprocess.run([*git, "-C", str(twin), "add", "-A"], check=True)
         subprocess.run([*git, "-C", str(twin), "commit", "-qm", "the twin's checkout"], check=True)
     if link:
-        (deploys / "sim").symlink_to(link)
-    if env_file is not None and not (tmp / "state/env/sim.env").exists():  # the service's environment file (sp2-host.sh needs it)
+        (deploys / svc).symlink_to(link)
+    if env_file is not None and not (tmp / f"state/env/{svc}.env").exists():  # the service's environment file (sp2-host.sh needs it)
         (tmp / "state/env").mkdir(parents=True, exist_ok=True)
-        (tmp / "state/env/sim.env").write_text(env_file)
-    uv = ('case "$1" in sync) exit 0;; esac\n'
+        (tmp / f"state/env/{svc}.env").write_text(env_file)
+    stray = 'echo stray > "$PWD/stray.txt"' if dirty else ""  # an untracked file in the staged checkout: git status is not clean
+    uv = (f'case "$1" in sync) {stray}; exit 0;; esac\n'
           f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
           'case "$*" in *" -c "*) exit 0;; *core.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
           f'case "$*" in *--check*) echo "rig=$SP2_RIG machine=$SP2_MACHINE camera=$SP2_CAMERA state=$SP2_STATE_DIR" > {tmp}/check-env; echo \'{{"ok": true}}\'; exit 0;; esac\n'
           'exit 0')
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
-    curl = f"echo '{{\"sha\": \"{sha12}\"}}'" if answers else "exit 7"
+    answer = sha12 if answers is True else answers or None
+    curl = f"echo '{{\"sha\": \"{answer}\"}}'" if answer else "exit 7"
     env = {**shims(tmp, uv=uv, launchctl=lc, curl=curl), "HOME": str(tmp), "SP2_STATE_DIR": str(tmp / "state"),
            "SP2_DEPLOY_DIR": str(deploys), "SP2_REPO": str(repo), "SP2_DEPLOY_LOCKED": "1", "SP2_POLL_S": "1",
            "SP2_PLAT_MACHINE": "felix"}
-    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "HEAD"], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
+    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), svc, "HEAD", *args], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
     return r, deploys, sha12
 
 
@@ -310,10 +314,11 @@ def test_a_switch_whose_rollback_target_is_gone_is_refused_before_it(tmp_path):
     assert last["phase"] == "refused" and last["gate"]["code"] == "no_rollback_target"
 
 
-def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path):
-    r, deploys, _ = felix_deploy(tmp_path, fresh_rc=1)
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path, svc):
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1)
     assert r.returncode == 4 and "stale assets" in r.stdout, r.stdout + r.stderr
-    assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
 
 
 def test_the_check_sees_the_environment_the_service_gets(tmp_path):
@@ -332,26 +337,68 @@ def test_a_service_without_its_environment_file_is_refused_before_the_switch(tmp
     assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
 
 
-def test_an_empty_stale_verdict_still_refuses(tmp_path):
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_an_empty_stale_verdict_still_refuses(tmp_path, svc):
     """A judge that exits 1 with no output is a stale verdict, not a pass."""
-    r, deploys, _ = felix_deploy(tmp_path, fresh_rc=1, fresh_msg="")
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1, fresh_msg="")
     assert r.returncode == 4 and "without output" in r.stdout, r.stdout + r.stderr
-    assert not (deploys / "sim").exists()
+    assert not (deploys / svc).exists()
 
 
-def test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale(tmp_path):
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale(tmp_path, svc):
     """A crash (exit 2) is the judge failing, not a stale product: exit 1, nothing switched, the log says it crashed."""
-    r, deploys, _ = felix_deploy(tmp_path, fresh_rc=2, fresh_msg="Traceback (most recent call last): boom")
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=2, fresh_msg="Traceback (most recent call last): boom")
     assert r.returncode == 1 and "freshness check failed" in r.stdout and "not a stale product" in r.stdout, r.stdout + r.stderr
-    assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
     assert log_lines(tmp_path)[-1]["gate"]["code"] == "freshness_check_failed"
 
 
-def test_a_deploy_that_answers_goes_live(tmp_path):
-    r, deploys, sha12 = felix_deploy(tmp_path, answers=True)
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_deploy_that_answers_goes_live(tmp_path, svc):
+    r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert os.readlink(deploys / "sim") == f"sp2-{sha12}"
+    assert os.readlink(deploys / svc) == f"sp2-{sha12}"
     assert log_lines(tmp_path)[-1]["phase"] == "live"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_dirty_staged_checkout_is_refused_with_exit_7_before_the_switch(tmp_path, svc):
+    """A staged checkout with a stray file would serve a -dirty commit: exit 7, nothing switched, nothing started."""
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, dirty=True)
+    assert r.returncode == 7 and "is not clean" in r.stdout and "stray.txt" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+
+
+def test_real_refuses_a_sim_that_does_not_serve_an_ancestor(tmp_path):
+    """real may lag sim, never lead it: the sim hub serves a commit HEAD is not an ancestor of, so real is refused before anything is staged."""
+    r, deploys, _ = felix_deploy(tmp_path, svc="real", answers="ffffffffffff")
+    assert r.returncode == 2 and "deploy sim first" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "real").exists() and log_lines(tmp_path)[-1]["gate"]["code"] == "real_ahead_of_sim"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_refused_harvest_stops_the_deploy_and_says_so(tmp_path, svc):
+    """--assets-from a lane whose products the staged checkout judges stale: the harvest's own exit (4) is the deploy's, logged as harvest_refused."""
+    lane = tmp_path / "lane"
+    (lane / "web/assets").mkdir(parents=True)
+    (lane / "web/assets/rig.json").write_text("{}")
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1, fresh_msg="motion_space.json  stale: rig.json",
+                                 args=("--assets-from", str(lane)))
+    assert r.returncode == 4 and "stale for" in r.stderr, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "refused" and last["gate"]["code"] == "harvest_refused"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_build_assets_starts_the_build_in_the_background_and_switches_nothing(tmp_path, svc):
+    """--build-assets: npm run assets in the staged checkout under the lane, logged as building; the deploy returns at once, before the switch."""
+    r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True, args=("--build-assets",))
+    assert r.returncode == 0 and "npm run assets in the background" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    assert log_lines(tmp_path)[-1]["phase"] == "building"
+    assert (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
 
 
 def test_deploy_runs_on_felix_only(tmp_path):

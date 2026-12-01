@@ -119,11 +119,14 @@ source_modules = ["space"]
 forbidden_modules = ["plant", "control", "vision", "host", "ident", "evals", "mech"]
 allow_indirect_imports = false
 
+# source.assetsfresh reaches source.assetspair (the pair check, MuJoCo behind it) only when asked (--with-pair, felix-run);
+# plant and the others use the leaf judge alone (tests/test_assets_pair.py: the judge loads no simulator).
 [[tool.importlinter.contracts]]
 name = "plant (the simulated world) is below control and the host"
 type = "forbidden"
 source_modules = ["plant"]
 forbidden_modules = ["control", "vision", "host", "ident", "evals", "mech"]
+ignore_imports = ["source.assetsfresh -> source.assetspair"]  # the lazy pair mode, see the note above
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
@@ -131,6 +134,7 @@ name = "control is below the host"
 type = "forbidden"
 source_modules = ["control"]
 forbidden_modules = ["vision", "host", "ident", "evals", "mech"]
+ignore_imports = ["source.assetsfresh -> source.assetspair"]  # the lazy pair mode, see the note above
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
@@ -138,6 +142,7 @@ name = "vision is below host, ident and evals"
 type = "forbidden"
 source_modules = ["vision"]
 forbidden_modules = ["host", "ident", "evals"]
+ignore_imports = ["source.assetsfresh -> source.assetspair"]  # the lazy pair mode, see the note above
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]

@@ -16,8 +16,8 @@
 # main's (space/signature.py; same bytes of rig/catalog/joint_limits and the same code constants) the
 # run worktree links to felix main's two directories (SP2_FELIX_ASSETS=ship tars this checkout's
 # instead: for a job that rewrites them — `npm run assets` — a link would write into felix main's);
-# otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (tools/assets-fresh.py:
-# built from its current inputs); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
+# otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (source/assetsfresh.py
+# --with-pair: built from its current inputs, motion space and pair); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
 # checkout's uv.lock (tools/felix-venv.sh); node_modules: felix main's.
 # Cancelled (INT/TERM), the run's whole process group on felix is killed and its worktree removed.
 # Whole script in main(): the shell reads a function whole, so editing this file while a run waits
@@ -153,13 +153,13 @@ assets_() {
     ssh_ "$target" "mkdir -p $run/web $run/cad && ln -s ~/$repo/web/assets $run/web/assets && ln -s ~/$repo/cad/out $run/cad/out"
     echo "felix-run: web/assets, cad/out: felix main's (signature $mine)" >&2
   else
-    # Shipping: only assets built from this checkout's inputs (tools/assets-fresh.py; the record is source/provenance.py's). A stale or
+    # Shipping: only assets built from this checkout's inputs (source/assetsfresh.py --with-pair; the record is source/provenance.py's). A stale or
     # unknown copy would compute on felix with another checkout's geometry. SP2_FELIX_ASSETS=ship skips the check: a job that rebuilds them.
     fresh="freshness not checked (SP2_FELIX_ASSETS=ship)"
     if [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
       rc=0
-      fresh=$(cd "$top" && [ -f tools/assets-fresh.py ] && uv run python tools/assets-fresh.py 2>&1) || rc=$?
-      [ -n "$fresh" ] || fresh="unknown: this checkout has no tools/assets-fresh.py"
+      fresh=$(cd "$top" && [ -f source/assetsfresh.py ] && uv run python -m source.assetsfresh --with-pair 2>&1) || rc=$?
+      [ -n "$fresh" ] || fresh="unknown: this checkout has no source/assetsfresh.py (or it printed nothing)"
       if [ "$rc" -ne 0 ]; then
         echo "felix-run: web/assets not shipped to $target_name: $fresh. Fix: \`npm run assets\` in this checkout, or run from a checkout whose assets match felix main (signature $there)" >&2
         exit 69

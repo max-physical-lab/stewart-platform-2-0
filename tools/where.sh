@@ -70,8 +70,8 @@ for r in oscar felix; do
     report "$r" "$(cat "$here/plat.sh" "$0" | ssh -o BatchMode=yes -o ConnectTimeout=4 "$host" 'sh -s -- --probe' 2>/dev/null)"
   fi
 done
-# this checkout's web/assets: what felix-run would ship from here (tools/assets-fresh.py: fresh, stale or unknown, and why)
-if [ -f "$here/assets-fresh.py" ] && command -v uv >/dev/null 2>&1; then
-  assets=$(uv run python "$here/assets-fresh.py" 2>&1) || :
-  echo "assets here: ${assets:-unknown: no output from tools/assets-fresh.py}"
+# this checkout's web/assets: what felix-run would ship from here (source/assetsfresh.py --with-pair: fresh or stale, and why)
+if [ -f "$here/../source/assetsfresh.py" ] && command -v uv >/dev/null 2>&1; then
+  assets=$(cd "$here/.." && uv run python -m source.assetsfresh --with-pair 2>&1) || :
+  echo "assets here: ${assets:-unknown: no output from source/assetsfresh.py}"
 fi
