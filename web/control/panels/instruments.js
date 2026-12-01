@@ -7,7 +7,8 @@ import { drivesPanel, trackingPanel } from './drives.js';
 import { legLag } from './legbars.js';
 import { timelinePanel } from './timeline.js';
 import { balanceInputs, progress, status } from '../status.js';
-import { ang, dist, RPM } from '../units.js';
+import { ang, dist } from '../units.js';
+import { RPM } from '../../shared/units.js';
 
 export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }) {
   const timeline = timelinePanel(desk, feed);

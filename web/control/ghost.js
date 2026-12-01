@@ -19,7 +19,7 @@
 // One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
 // instead of 145), since the parts of a body share one placement (checked
 // when the ghost is built).
-import { token } from './common.js';
+import { token } from 'hwc/shared/tokens.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { simplifyGeometry } from 'hwc/shared/simplify.js';
 import { bolted, chain, jointState } from '../shared/kin/placement.js';

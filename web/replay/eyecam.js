@@ -7,6 +7,7 @@
 // (panels/camera.js).
 import { eyeView } from '../control/eyeview.js';
 import { el, settled, shut } from '../control/ui.js';
+import { store } from '../shared/dom.js';
 
 const KEY = 'stewart.eyecam';
 const MARGIN = 8; // px: the panel stays this far inside the window
@@ -24,12 +25,8 @@ export function firstPlace(saved, innerHeight) {
   return Object.keys(saved).length ? {} : { x: 12, y: innerHeight, open: false };
 }
 
-function recall() {
-  try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
-}
-function remember(state) {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private window: forget */ }
-}
+const recall = () => store.get(KEY) ?? {};
+const remember = (state) => store.set(KEY, state);
 
 export function eyeCam(app) {
   const cam = app.rig.camera;

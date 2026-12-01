@@ -6,6 +6,7 @@
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
 import { ESC, onEscape } from './pointer.js';
 import { el } from './ui.js';
+import { store } from '../shared/dom.js';
 
 export const GROUPS = {
   Control: ['power', 'target', 'pitcher', 'disturb', 'legs'],
@@ -14,8 +15,8 @@ export const GROUPS = {
 };
 export const DEFAULT = [...GROUPS.Control, 'collision', 'now', 'time']; // a first visit's desk
 const KEY = 'stewart.library';
-const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
-const keep = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch { /* private window */ } };
+const load = () => { const v = store.get(KEY); return Array.isArray(v) ? v : null; };
+const keep = (ids) => store.set(KEY, ids);
 
 /** @param {object} desk the desk (win/desk.js makeDesk); @returns the same desk for panels, add() wrapped, and a `tabs` handle */
 export function library(desk) {

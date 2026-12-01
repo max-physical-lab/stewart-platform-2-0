@@ -4,7 +4,7 @@
 // (ghud's line: the live reading, the last result, a refusal). Geometry is built once and then only moved
 // or drawn shorter; a twist's arc is rebuilt only when its sweep moves half a degree. Nothing animates by itself but the
 // ripples. The plate's pose comes from draw.js; the colours are the tokens (TARGETS), never literals.
-import { token } from '../common.js';
+import { token } from 'hwc/shared/tokens.js';
 import { RIM_FRAC } from './gpick.js';
 import { TARGETS } from './gtarget.js';
 

@@ -7,8 +7,7 @@
 // between runs (the ball, the legs panel). Nothing here imports three: the page passes its builders in.
 import * as ui from '../control/ui.js';
 import { num } from '../control/readout.js';
-
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+import { put } from '../shared/dom.js';
 const LEG_SCALE = 0.5; // deg: a leg's error that fills its bar
 
 const simBall = {

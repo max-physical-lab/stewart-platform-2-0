@@ -9,6 +9,8 @@ import { chain } from '../web/shared/kin/placement.js';
 
 globalThis.document = { documentElement: {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+globalThis.MutationObserver = class { observe() {} }; // hwc's token() watches the theme
+globalThis.window = { matchMedia: () => ({ addEventListener() {} }) };
 
 const I = { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] };
 const BODIES = ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'];

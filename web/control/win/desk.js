@@ -6,15 +6,14 @@
 // browser; the others move aside for it. The fixed cards (band()) are obstacles; each column starts under the ones over its edge.
 // A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
 import { el } from '../ui.js';
+import { store } from '../../shared/dom.js';
 import { G, M, anchorOf, defaults, fromAnchor, keep, stepped } from './geometry.js';
 import { clashes, clear, valid } from './layout.js';
 import { dragging } from './drag.js';
 import { STRIP_MAX, stripLayout } from './strip.js';
 import { PHONE } from './phone.js';
-const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const store = (k, v) => {
-  try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ }
-};
+// a null value removes the key (the default layout comes back)
+const persist = (k, v) => (v == null ? store.remove(k) : store.set(k, v));
 const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 const NO_DRAG = '.lights, button, input, select, textarea, label, a'; // a head's parts that are not its blank room
 
@@ -30,7 +29,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   document.body.append(root, gv, gh, toast);
   const wins = new Map(); // id -> window
   const observers = []; // every window's ResizeObserver (dispose)
-  let saved = valid(load(key)); // {id: {a: anchor, s: size}} | null: the plan's
+  let saved = valid(store.get(key)); // {id: {a: anchor, s: size}} | null: the plan's
   let z = 1, queued = 0, missed = false; // missed: a layout skipped while dragging
   const phone = window.matchMedia(PHONE);
   const narrow = window.matchMedia(`(max-width: ${STRIP_MAX - 1}px)`);
@@ -58,7 +57,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   const bandRO = new ResizeObserver(() => later(true)); // the bar wraps, a chip or the paused badge shows: the top moves
   const dragger = dragging({ gv, gh, shown, obstacles, view, place, save, can: (w) => !phone.matches && !(strip() && isTile(w)),
     rearrange: () => { if (missed) { missed = false; arrange(true); } else resolve(); }, // what changed meanwhile (a window shown or hidden); else the plan's that the drop covers move aside
-    hint: () => { if (load(`${key}.hinted`)) return; store(`${key}.hinted`, true); say('hold Shift while dragging to snap to edges and panels'); } });
+    hint: () => { if (store.get(`${key}.hinted`)) return; persist(`${key}.hinted`, true); say('hold Shift while dragging to snap to edges and panels'); } });
 
   function setSize(w, s) {
     w.size = s;
@@ -197,7 +196,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     const next = Object.fromEntries(Object.entries(saved ?? {}).filter(([k]) => wins.has(k)));
     for (const w of shown()) if (w.id === id || next[w.id]) next[w.id] = { a: w.anchor, s: w.size };
     saved = Object.keys(next).length ? next : null;
-    store(key, saved);
+    persist(key, saved);
   }
 
   // a size step; a grow the desk cannot clear is reverted, and says so
@@ -284,7 +283,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     add,
     // the first pass; and once the fonts are in (the windows' heights settle), another
     ready() { stack(); arrange(true); band().forEach((e) => e && bandRO.observe(e)); document.fonts?.ready.then(() => later(true)); },
-    reset() { saved = null; store(key, null); arrange(true); }, // what is shown, packed to the edges (the user's places forgotten)
+    reset() { saved = null; persist(key, null); arrange(true); }, // what is shown, packed to the edges (the user's places forgotten)
     // the observers and listeners go, and the desk's elements with them (the page is torn down)
     dispose() {
       for (const o of [...observers, bandRO]) o.disconnect();

@@ -2,17 +2,9 @@
 // returns its root element plus the accessors the panel needs; styling lives
 // in look/components.css.
 import { background, clamp } from './band.js';
+import { el, put } from '../shared/dom.js';
 
-export function el(tag, attrs = {}, ...children) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else e.setAttribute(k, v);
-  }
-  e.append(...children.filter((c) => c != null));
-  return e;
-}
+export { el, put }; // the shared builders (shared/dom.js): the panels import them from here
 
 // the control's verb (`type.action`) and widget (the row's `widget`), on the element (the GUI half of the parity hook;
 // tests/control_verbs.test.mjs reads these literals, so both are written out at the call)
@@ -151,9 +143,6 @@ export function progressRow() {
     put(words, p.text);
   } };
 }
-
-// A node's text, written only when it changes (every panel's repaint: no DOM churn while nothing moves).
-export const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 // Two presses within ARM_MS: the first arms (the page says so), a second of the same `what` within it sends (power.js Release, lease.js
 // Take control, the calibration's restore). clock(): ms.

@@ -4,7 +4,7 @@
 // each acting couple's axis (its radius a fixed share of the plate's); an arrow under the base for the table's shaking;
 // the weight standing on the plate; a ring that flashes out from a tap's point. An arrow is red only at its limit,
 // else in its surface's colour (TARGETS). No input handling (gesture.js has it); the hands' own marks are ghud.js's.
-import { token } from '../common.js';
+import { token } from 'hwc/shared/tokens.js';
 import { plateEuler, plateToWorld } from '../../shared/kin/plate.js';
 import { arrowLength } from './model.js';
 

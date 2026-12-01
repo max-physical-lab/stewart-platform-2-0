@@ -13,7 +13,8 @@
 // view, the keyboard's next view — is exported and tested
 // (tests/viewcube.test.mjs); nothing touches the DOM until viewCube() is
 // called.
-import { DEG_PER_RAD } from './common.js';
+import { DEG_PER_RAD } from '../shared/units.js';
+import { svg } from '../shared/dom.js';
 import { el } from './ui.js';
 
 const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
@@ -102,11 +103,6 @@ export function viewCube(v, orbit, parent = document.body) {
     { class: 'face', style: `transform: ${css(faceMatrix(f, 0))} ${out}` }, el('span', {}, LABEL[f[0]]),
     ...[0, 1, 2].flatMap((j) => [0, 1, 2].map((i) => el('div', { class: 'cell', title: cellName(f, i, j),
       'data-face': f[0], 'data-i': i, 'data-j': j }))))));
-  const svg = (tag, attrs = {}) => {
-    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [k, x] of Object.entries(attrs)) e.setAttribute(k, x);
-    return e;
-  };
   const triad = svg('svg', { class: 'triad', viewBox: '-14 -14 28 28', 'aria-hidden': 'true' });
   const axes = ['x', 'y', 'z'].map((a) => {
     const line = svg('line', { x1: 0, y1: 0 }), text = svg('text'), g = svg('g', { class: a });

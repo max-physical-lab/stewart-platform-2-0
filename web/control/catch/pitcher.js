@@ -14,6 +14,7 @@
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
 import { show } from '../hostwords.js';
+import { svg } from '../../shared/dom.js';
 import { button, el, note, put, select, tag } from '../ui.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
@@ -26,12 +27,6 @@ export function clampDisc(xy, R, moved) {
   return out;
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs = {}) => {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  return e;
-};
 const fmt = (mm) => (mm >= 1000 ? `${(mm / 1000).toFixed(mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
 const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 

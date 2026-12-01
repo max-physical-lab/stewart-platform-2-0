@@ -10,6 +10,7 @@ import { makeBall } from '../shared/ball.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
 import * as ui from '../control/ui.js';
+import { fetchJSON, put } from '../shared/dom.js';
 import { viewCube } from '../control/viewcube.js';
 import { runPlot } from './plot.js';
 import { loadRun, frameRun } from './kinds.js';
@@ -19,8 +20,6 @@ import { vsName, sampleAt, compareWords, loadVs } from './compare.js';
 // tape (host/tapes/tape_export.py); evals/record.py makes only the simulated trials.
 const RERECORD = 'uv run python -m host.tapes.tape_export <tape> (a served recording), or uv run python -m evals.record <ball>/<scenario> (a simulated trial)';
 
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-const fetchJson = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 
 // the page's parts, the kinds' ones and the compare's: built here, filled in as the page is set up
 const P = {
@@ -40,7 +39,7 @@ function compareLoad(ctx, run) {
     else { P.vsGhost.visible(true); note(compareWords(vs, run, res.run)); }
   };
   if (vsCache.has(vs)) use(vsCache.get(vs));
-  else loadVs(vs, { fetchJson, robot: ctx.robot, runProblem, rerecord: RERECORD }).then((res) => { vsCache.set(vs, res); use(res); });
+  else loadVs(vs, { fetchJson: fetchJSON, robot: ctx.robot, runProblem, rerecord: RERECORD }).then((res) => { vsCache.set(vs, res); use(res); });
 }
 
 startReplay({

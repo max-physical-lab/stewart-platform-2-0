@@ -3,7 +3,7 @@
 // the anchor's age, coverage and lag, what the shadow does not model, a 10 s chart of the shadow's residual and the command lag, and
 // Shadow on/off (the `shadow` verb, free, 12 §3.1). Shown only where the host has a shadow (configure); a sim page never builds it.
 // Angles arrive in radians (metrics.py) and are shown in degrees.
-import { DEG_PER_RAD } from '../common.js';
+import { DEG_PER_RAD } from '../../shared/units.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
 import { num } from '../readout.js';

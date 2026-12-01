@@ -159,8 +159,10 @@ test('arcPoints: the host rows [t, x, y, z] as the line points, flat', () => {
 });
 
 test("aim: the host's world points are drawn as they are, so Balance about home (z 30) puts the ring on the plate", () => {
-  const was = [globalThis.getComputedStyle, globalThis.document];
+  const was = [globalThis.getComputedStyle, globalThis.document, globalThis.MutationObserver, globalThis.window];
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.MutationObserver = class { observe() {} }; // hwc's token() watches the theme
+  globalThis.window = { matchMedia: () => ({ addEventListener() {} }) };
   globalThis.document = { documentElement: {} };
   try {
     const scene = new THREE.Scene();
@@ -173,7 +175,7 @@ test("aim: the host's world points are drawn as they are, so Balance about home 
     close(ring.position.z, top + 0.4); // the ball's bottom there + 0.4: not 30 mm low, inside the plate
     assert.deepEqual(ring.position.toArray().slice(0, 2), [12, -3]);
   } finally {
-    [globalThis.getComputedStyle, globalThis.document] = was;
+    [globalThis.getComputedStyle, globalThis.document, globalThis.MutationObserver, globalThis.window] = was;
   }
 });
 

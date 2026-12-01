@@ -5,7 +5,7 @@
 // pitcher's preview (dashed); in flight the throw let go (solid), so the
 // real ball (web/shared/ball.js) can be seen against what was predicted. Nothing
 // here computes a flight: the points are the host's (world mm).
-import { token } from '../common.js';
+import { token } from 'hwc/shared/tokens.js';
 
 const MAX = 2048; // arc points (the host sends ≤ 1200: 12 s at 10 ms)
 

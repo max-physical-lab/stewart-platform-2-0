@@ -2,8 +2,7 @@
 // joint vector (frames, recorded runs), or a pose the host solves for (setPose: POST /api/place, host/place.py).
 // No IK in the browser (CLAUDE.md rule 6): the forward chain is composed from the joints (hwc's tree FK).
 import { ask } from './inspect.js';
-
-const DEG = 180 / Math.PI;
+import { DEG_PER_RAD } from './units.js';
 
 // drawn: hwc's attachRobot result (boot.js passes it); rig: rig.json as loaded
 export function attachRig(drawn) {
@@ -30,7 +29,7 @@ export function attachRig(drawn) {
     const stale = my !== asked;
     if (r.ok && !stale) draw(pose, r.joints);
     const shown = r.ok ? r.joints : from?.joints;
-    return { ok: r.ok, crankDeg: shown ? shown.map((q) => +(q[0] * DEG).toFixed(3)) : null,
+    return { ok: r.ok, crankDeg: shown ? shown.map((q) => +(q[0] * DEG_PER_RAD).toFixed(3)) : null,
       failed: r.ok ? [] : first.failed, why: r.ok ? null : first.why, ...(stale ? { stale } : {}) };
   }
 

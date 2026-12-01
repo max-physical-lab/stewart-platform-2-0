@@ -6,7 +6,7 @@
 // (the acrylic plate, the cover) at its own opacity is a part like any
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
-import { token } from './common.js';
+import { token } from 'hwc/shared/tokens.js';
 import { ESC, onEscape } from './pointer.js';
 import { pointRay, visible } from './ray.js';
 import { button, el } from './ui.js';

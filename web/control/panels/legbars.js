@@ -4,7 +4,7 @@
 // simulated frame and a real one (both carry the host block); none while
 // either side is unknown (a machine still booting). legBars draws six rows
 // (the Tracking panel's; the shadow's residual reuses them).
-import { DEG_PER_RAD } from '../common.js';
+import { DEG_PER_RAD } from '../../shared/units.js';
 import { num } from '../readout.js';
 import { el, put } from '../ui.js';
 

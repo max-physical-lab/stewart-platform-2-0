@@ -10,6 +10,7 @@
 // Not a phone: nothing here applies, the desk is as it was.
 import { phoneGroups, PLAN } from '../plan.js';
 import { ESC, onEscape } from '../pointer.js';
+import { store } from '../../shared/dom.js';
 import { el } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
@@ -25,11 +26,11 @@ const KEY = 'stewart.phone';
 // part of the screen the view has changed (it refits).
 export function phoneShell({ desk, bar, onCover }) {
   const mq = window.matchMedia(PHONE), body = document.body;
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
+  const load = () => store.get(KEY) ?? {};
   let { at = 1, tab = 'Control' } = load(); // the detent, the half
   if (!GROUPS[tab]) tab = 'Control';
   if (![0, 1, 2].includes(at)) at = 1;
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ at, tab })); } catch { /* private window */ } };
+  const keep = () => store.set(KEY, { at, tab });
 
   // ---- the bar: ⋯ opens the rest over the view (no refit); a tap elsewhere or Escape closes it ----
   const more = el('button', { class: 'opt more', title: 'more', 'aria-label': 'more', 'aria-expanded': 'false' }, '⋯');

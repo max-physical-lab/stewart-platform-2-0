@@ -6,9 +6,9 @@
 // pulleys drawn from them, the host's: no IK in the page). Read-only by
 // design: driven by window.twin.simulate(name) or ?sim=<name>.
 import { ask } from './inspect.js';
+import { RPM } from './units.js';
 
 const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
-const RPM = 60 / (2 * Math.PI);
 
 export function attachSim(viewer, kin, status) {
   let raf = 0, pending = null, gen = 0; // bumped by stop() (and so by play, frame): a run asked before it is not played
