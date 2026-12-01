@@ -1,6 +1,7 @@
 // The control kit guard's exceptions (tests/control_kit_ast.test.mjs judges them; tests/control_kit_scan.mjs scans). A web/control
 // hit that is not a kit control is allowed here, per (file, kind, exact source text): a changed line is a new hit, and a line that is
-// gone leaves a stale entry, which fails. Only the exception kinds may appear here: title write, attr key, on-class. Each entry says what
+// gone leaves a stale entry, which fails. Only the exception kinds may appear here: title write, attr key, on-class, clickable, role, lock-bypass (kit-attrs has none:
+// a kit control with such an attribute migrates). Each entry says what
 // the node is instead of a kit control. A new exception is a reviewed change to this file, with its reason.
 export const ALLOW = {
   "web/control/bench/gauge.js": [
@@ -16,6 +17,8 @@ export const ALLOW = {
       why: "the Run current label: a text wrapper around the kit's field, not a control; its title is the drives' current" },
   ],
   "web/control/console.js": [
+    { kind: "clickable", text: "rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); })",
+      why: "the TIME row's range: a double-click on the track sets 1× (the kit slider has no reset control); its keyboard path is the range's arrow keys (step 0.01 log2), which reach 0 by steps" },
     { kind: "title write", text: "time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×'",
       why: "the TIME row's div: a text node, not a kit control; its title explains the time ratio and the hatched past-max range" },
     { kind: "title write", text: "status.title = t",
@@ -54,8 +57,12 @@ export const ALLOW = {
       why: "the per-leg drive dots: <i> marks, not kit controls; each title names its leg's drive state" },
   ],
   "web/control/viewcube.js": [
+    { kind: "role", text: "tabindex: 0",
+      why: "the cube's keyboard focus stop: the root takes the arrow keys (turn by 45°) and Home (the starting view), its keydown below; the cells are pointer targets, the kit has no 3D picker" },
+    { kind: "clickable", text: "root.addEventListener('keydown', (e) => {\n    if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;\n    if (e.key === 'Home') orbit.home();\n    else if (KEYS[e.key]) {\n      // a step from where the turn under way ends (quick presses add up); a held key\n      // steps once each turn has ended, not on every repeat\n      if (!(e.repeat && orbit.turning())) {\n        const n = orbit.aim();\n        orbit.look(...nextView(n.az, n.el, ...KEYS[e.key]));\n      }\n    } else return;\n    e.preventDefault(); // the arrows would scroll\n  })",
+      why: "the cube's keyboard path: the root's keydown takes the arrow keys (turn by 45°) and Home; the cells are pointer targets (click turns, drag orbits), so no hand-made node is clickable by key" },
     { kind: "attr key", text: "title: cellName(f, i, j)",
-      why: "the view cube's 3x3 cells: divs the cube draws, not kit controls; each title names its face cell" },
+      why: "pointer/keyboard cube widget: its 3x3 cells are pointer targets (click turns to the cell's view, drag orbits) and the kit has no 3D picker; the root's arrow keys and Home are its keyboard path" },
   ],
   "web/control/win/desk.js": [
     { kind: "on-class", text: "toast.classList.add('on')",
@@ -63,10 +70,38 @@ export const ALLOW = {
     { kind: "on-class", text: "toast.classList.remove('on')",
       why: "the toast's visible state is hwc's desk.css .toast.on (look, pinned); renaming it needs an hwc change and a pin bump first" },
     { kind: "attr key", text: "title: 'drag to move · hold Shift to snap'",
-      why: "the window's grip: a drag handle the kit has no element for; its title is the drag and snap gesture" },
+      why: "pointer drag moves the window and Shift snaps it while dragging; no keyboard alternative: moving a window is a desktop pointer feature (resizing too), and the kit has no drag handle" },
   ],
   "web/control/win/phone.js": [
+    { kind: "clickable", text: "bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tool')) open(false); })",
+      why: "a delegated dismiss: a click in the bar shuts the ⋯ menu when a tool is picked; the tools are the page's own controls, and Escape (onEscape above) closes the menu by key" },
     { kind: "attr key", text: "title: 'drag, or tap to step its height'",
-      why: "the sheet's grabber: a drag handle the kit has no element for; its title is the gesture's hint" },
+      why: "pointer-only: a drag or a tap on the grabber steps the sheet between its detents; no keyboard path to the height (the segbar above picks the half, not the height), so the sheet's height has no key" },
+  ],
+  "web/control/main.js": [
+    { kind: "clickable", text: "document.addEventListener('keydown', pal.shortcut)",
+      why: "the ⌘K / Ctrl-K shortcut to the command palette: a keyboard alias of the palette's own kit button, a document key listener, not a clickable node" },
+  ],
+  "web/control/palette.js": [
+    { kind: "clickable", text: "input.addEventListener('keydown', (e) => {\n    const hits = shown();\n    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }\n    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }\n    else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);\n  })",
+      why: "the palette's keyboard path: the input (a kit text field) takes ↑/↓ to move the highlight and Enter to pick it; Escape closes it (onEscape). The rows are kit buttons; no combobox pattern is claimed" },
+    { kind: "clickable", text: "root.addEventListener('click', (e) => { if (e.target === root) close(); })",
+      why: "the palette's backdrop: a click on the dim area outside the box closes it (a pointer dismiss); Escape closes it too, the keyboard path; no kit element is an overlay" },
+  ],
+  "web/control/pause.js": [
+    { kind: "clickable", text: "document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field, nor mid-press)\n    if (!live()) return;\n    if (e.key === ' ' && shown === 'paused' && !busy() && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }\n    else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat // P: pause or resume\n      && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea')) ask(!(shown === 'paused' || shown === 'pausing'));\n  })",
+      why: "the pause keys: Space resumes while paused, P toggles pause; document shortcuts that duplicate the Pause and Resume kit buttons, not a clickable node" },
+  ],
+  "web/control/pointer.js": [
+    { kind: "clickable", text: "window.addEventListener('keydown', (e) => {\n    if (e.key === 'Escape') { pressEscape(); return; }\n    const t = KEY[e.key?.toLowerCase()];\n    if (!t || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || typing(e)) return;\n    const back = borrowed?.back ?? tool(); // M held then D: the tool it was before the first\n    const r = use(t);\n    if (r.ok) borrowed = { key: e.key.toLowerCase(), back, t0: performance.now() };\n    else if (r.reason) say(r.reason); // M with Move unavailable: why, said\n  })",
+      why: "the tool keys: M and D pick Move or Disturb (held: the tool it borrowed until the key is released), Escape cancels; window shortcuts, the keyboard path of the tool choice" },
+    { kind: "clickable", text: "window.addEventListener('keyup', (e) => {\n    if (!borrowed || e.key.toLowerCase() !== borrowed.key) return;\n    if (performance.now() - borrowed.t0 < HOLD_MS) { borrowed = null; return; } // a tap: the pick stays\n    borrowed.done = true; // a hold: back to the tool it was, now or when the press ends\n    if (!active) finish();\n  })",
+      why: "the keyup half of the tool keys: releasing a held M or D returns to the borrowed tool; a window key listener, not a clickable node" },
+  ],
+  "web/control/win/drag.js": [
+    { kind: "clickable", text: "window.addEventListener('keydown', down)",
+      why: "Shift while a window is dragged: it snaps the drag (window key listener); the grip is the pointer path and Shift its modifier, not a clickable node" },
+    { kind: "clickable", text: "window.addEventListener('keyup', up)",
+      why: "the keyup of Shift during a window drag: it ends the snap (window key listener); the grip is the pointer path, not a clickable node" },
   ],
 };

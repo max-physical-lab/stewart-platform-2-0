@@ -67,3 +67,14 @@ test('the palette lists the hello’s verbs, filters them, and moves to a contro
   assert.equal(ctrl.scrolled, 1);
   assert.equal(p.isOpen(), false);
 });
+
+test('the palette rows are kit buttons (the verb on the button), with no listbox or option role on the hand-made list', () => {
+  const verbs = [{ type: 'cal', action: 'status', lease: 'free', summary: 'the calibration file', cli: 'cal status' }];
+  const p = palette({ verbs: () => verbs });
+  p.open(true);
+  const all = [p.root, ...p.root.all()];
+  assert.ok(all.every((n) => n.attrs?.role !== 'option' && n.attrs?.role !== 'listbox'), 'no option or listbox role: the rows are buttons');
+  const row = all.find((n) => n.attrs?.['data-verb'] === 'cal.status');
+  assert.equal(row.tagName, 'BUTTON', 'the verb sits on the row button, the kit control that picks it');
+  assert.equal(row.attrs.class.split(' ').includes('pal-row'), true, 'the row keeps the palette look class');
+});

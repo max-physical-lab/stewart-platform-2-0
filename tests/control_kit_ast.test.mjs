@@ -4,7 +4,9 @@
 // and the scanner flags each forbidden form and the evasions of it, and passes the kit's own calls and the plain code around them.
 //
 // Known limits (the scanner reads literal names only): a dynamic tag, el(kind, ...) with kind a variable; spread attributes,
-// el(tag, {...attrs}); a destructuring write ({title: n.title} = x); a key or name computed from a variable. A reviewer reads those.
+// el(tag, {...attrs}); a destructuring write ({title: n.title} = x) and a destructured builtin (const {toFixed} = Number.prototype);
+// a key or name computed from a variable; a role, a style or a listener name held in a variable; a kit attrs object by a variable;
+// innerHTML = html (markup in a variable). A reviewer reads those (scanner header lists them too).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALLOW } from './control_kit_allow.mjs';
@@ -126,4 +128,76 @@ test('a hit is its offending node: the whole call for a call, the property for a
   const [prop] = at("el('span', {title: cellName(f, i)});");
   assert.equal(prop.text, 'title: cellName(f, i)', 'an attribute is its property');
   assert.equal(at("const = ;")[0].kind, 'parse', 'a module that does not parse is a hit, never a pass');
+});
+
+test('[clickable] the scanner flags a hand-made click or key handler on an element, at any attribute position and as a listener', () => {
+  const cases = [
+    ["el('li', {role: 'x', onclick: () => pick(v)})", 'clickable'], ["make('b', {onkeydown: f})", 'clickable'],
+    ["el('div', {onkeyup: f})", 'clickable'], ["el('div', {onkeypress: f})", 'clickable'], ["el('div', {ondblclick: f})", 'clickable'],
+    ["el('span', cls('a'), {onclick: f}, 'x')", 'clickable'], ["el('span', opts || {onclick: f})", 'clickable'],
+    ["el('span', {['onclick']: f})", 'clickable'], ["el('span', {OnClick: f})", 'clickable'],
+    ['x.onclick = f', 'clickable'], ["x['onkeydown'] = f", 'clickable'], ['x.onkeyup = f', 'clickable'], ['x.onkeypress = f', 'clickable'],
+    ['x.ondblclick = f', 'clickable'], ["x.addEventListener('click', f)", 'clickable'], ['x.addEventListener(`dblclick`, f)', 'clickable'],
+    ["x.addEventListener('keydown', f)", 'clickable'], ["x.addEventListener('keyup', f)", 'clickable'], ["x.addEventListener('keypress', f)", 'clickable'],
+  ];
+  for (const [src, kind] of cases) assert.deepEqual(kinds(src), [kind], `${src}: want exactly one [${kind}]`);
+});
+
+test('[clickable] the pointer, drag, wheel, input, change, focus and blur listeners are not banned', () => {
+  const fine = ["x.addEventListener('pointerdown', f)", "x.addEventListener('pointermove', f)", "x.addEventListener('wheel', f)",
+    "x.addEventListener('input', f)", "x.addEventListener('change', f)", "x.addEventListener('focus', f)", "x.addEventListener('blur', f)",
+    "x.addEventListener('pointerup', f)", "el('div', {onpointerdown: f})", "el('div', {onwheel: f})"];
+  for (const src of fine) assert.deepEqual(kinds(src), [], src);
+  assert.deepEqual(kinds("x.addEventListener(name, f)"), [], 'a listener named by a variable is a known limit');
+});
+
+test('[role] the scanner flags a control role and a tab stop on a hand-made element, in attributes and by setAttribute', () => {
+  const roles = ['button', 'option', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'tab', 'switch', 'checkbox', 'radio', 'link', 'slider', 'spinbutton'];
+  for (const r of roles) assert.deepEqual(kinds(`el('div', {role: '${r}'})`), ['role'], `role ${r}`);
+  assert.deepEqual(kinds("el('li', {role: 'listbox'})"), [], 'a container role is not a control role');
+  assert.deepEqual(kinds("el('div', {role: 'group', tabindex: 0})"), ['role'], 'tabindex is its own hit');
+  assert.deepEqual(kinds("el('div', {tabindex: 0})"), ['role']);
+  assert.deepEqual(kinds("el('div', {tabIndex: -1})"), ['role']);
+  assert.deepEqual(kinds("b.setAttribute('role', 'option')"), ['role']);
+  assert.deepEqual(kinds("b.setAttribute('tabindex', '0')"), ['role']);
+  assert.deepEqual(kinds("b.setAttribute('role', 'group')"), [], 'a non-control role by setAttribute is not a hit');
+  assert.deepEqual(kinds("el('div', {role: r})"), [], 'a role from a variable is a known limit');
+});
+
+test('[lock-bypass] the scanner flags aria-disabled, inert and a pointer-events none that makes a lock', () => {
+  assert.deepEqual(kinds("el('div', {'aria-disabled': 'true'})"), ['lock-bypass']);
+  assert.deepEqual(kinds("el('div', {inert: ''})"), ['lock-bypass']);
+  assert.deepEqual(kinds("b.setAttribute('aria-disabled', 'true')"), ['lock-bypass']);
+  assert.deepEqual(kinds("x.style.pointerEvents = 'none'"), ['lock-bypass']);
+  assert.deepEqual(kinds("x.style['pointerEvents'] = 'none'"), ['lock-bypass']);
+  assert.deepEqual(kinds("el('div', {style: 'pointer-events: none'})"), ['lock-bypass']);
+  assert.deepEqual(kinds("x.style.cssText = 'pointer-events:none;'"), ['lock-bypass']);
+  assert.deepEqual(kinds("x.style.setProperty('pointer-events', 'none')"), ['lock-bypass']);
+  assert.deepEqual(kinds("x.style.pointerEvents = 'auto'"), [], 'a pointer-events write that is not none is not a lock');
+});
+
+test('[kit-attrs] a kit control\'s attrs object carries no disabled, title, aria-disabled, on-class, role, tabindex or handler', () => {
+  const forbidden = ["disabled: true", "title: 'x'", "'aria-disabled': 'true'", "class: 'on'", "role: 'button'", "tabindex: 0", "onclick: f", "onpointerdown: f"];
+  for (const call of ['button', 'toggle', 'seg', 'select', 'checkbox', 'numberField', 'slider', 'textField']) {
+    for (const f of forbidden) assert.deepEqual(kinds(`${call}('x', f, {attrs: {${f}}})`), ['kit-attrs'], `${call} attrs ${f}`);
+  }
+  assert.deepEqual(kinds("button('x', f, {title: 'go', variant: 'quiet', attrs: {'data-x': 1}})"), [], 'the kit\'s own title option and a data attribute');
+  assert.deepEqual(kinds("button('x', f, {attrs: cond ? {'data-x': 1} : {}})"), [], 'an attrs object by a variable is a known limit');
+  assert.deepEqual(kinds("button('x', f, {variant: 'quiet', other: {disabled: true, role: 'button'}})"), [], 'only the attrs object is read: a forbidden key in another option is the kit\x27s own');
+  assert.deepEqual(kinds("button('x', f, {attrs: {'aria-pressed': 'true', class: 'cell'}})"), []);
+});
+
+test('the name nits: a dataset title is no title write, a capital key is still a title, a clean insertAdjacentHTML is not flagged', () => {
+  assert.deepEqual(kinds("b.dataset.title = 'x'"), [], 'a data-title is not a title');
+  assert.deepEqual(kinds("b.dataset['title'] = 'x'"), []);
+  assert.deepEqual(kinds("el('span', {Title: 'x'})"), ['attr key'], 'a capitalised key is a title');
+  assert.deepEqual(kinds("el('span', {'Title': 'x'})"), ['attr key']);
+  assert.deepEqual(kinds("el('span', opts || {title: 'x'})"), ['attr key'], 'the || object branch');
+  assert.deepEqual(kinds("el('span', opts && {title: 'x'})"), ['attr key'], 'the && object branch');
+  assert.deepEqual(kinds("row.insertAdjacentHTML('beforeend', '<span>ok</span>')"), [], 'markup with no control is clean');
+});
+
+test('the known limits are read as limits: a destructured builtin and a markup variable are not flagged', () => {
+  assert.deepEqual(kinds('const {toFixed} = Number.prototype'), [], 'a destructured toFixed is a known limit');
+  assert.deepEqual(kinds('x.innerHTML = html'), [], 'innerHTML from a variable is a known limit');
 });

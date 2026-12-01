@@ -4,6 +4,13 @@
 // { kind, text, why }): each entry covers one hit; a hit with no entry is a violation, an entry with no hit is stale.
 // Parsing is the same as tests/web_reach.test.mjs (module, ecmaVersion latest). Strings and comments are not code: a string that names
 // a form is text, a comment is nothing. Names are read literally (a.title, a['title'], a[`title`]); a name from a variable is not.
+// Kinds: the markup (button, input, select, textarea, createElement, innerHTML, insertAdjacentHTML), the number text (toFixed,
+// toPrecision, number format), the state as a class (on-class), the write or attribute of a control's disabled and title (attr key,
+// setAttribute, Object.assign, disabled write, title write), a state option (new Option), clickable (a click or key handler on a
+// hand-made node: an attribute, a member write, an addEventListener), role (a control role or a tab stop), lock-bypass (aria-disabled,
+// inert, a pointer-events none), and kit-attrs (a kit control's attrs object carrying any of those, or a handler).
+// Known limits (read as limits, a reviewer reads them): a destructured builtin (const {toFixed} = Number.prototype); markup or a style
+// value held in a variable (innerHTML = html, role: r, addEventListener(name, f), {attrs: cond ? {...} : {}}); a dynamic tag.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +22,16 @@ const MAKERS = new Set(['el', 'make']); // the element builders of web/control (
 const TAGS = new Set(['button', 'input', 'select', 'textarea']);
 const HTML = /<(?:button|input|select|textarea)\b/i;
 const ON = /^on$/i; // a class token: the state named by class is the kit's aria state, whatever the spelling
+const HANDLER = /^on[a-z]+$/; // an attribute or property that is an event handler (lower-cased key)
+const CLICK_PROPS = new Set(['onclick', 'onkeydown', 'onkeyup', 'onkeypress', 'ondblclick']);
+const CLICK_EVENTS = new Set(['click', 'dblclick', 'keydown', 'keyup', 'keypress']);
+const ROLES = new Set(['button', 'option', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'tab', 'switch', 'checkbox', 'radio', 'link', 'slider', 'spinbutton']);
+const LOCK_ATTRS = new Set(['aria-disabled', 'inert']);
+const NO_POINTER = /pointer-events\s*:\s*none/i;
+const KIT_CALLS = new Set(['button', 'toggle', 'seg', 'select', 'checkbox', 'numberField', 'slider', 'textField']);
 const KIT = 'the ui kit (web/control/ui.js)';
 
-/** kind -> the replacement the message names. Only the exception kinds (title write, attr key, on-class) may be allow-listed. */
+/** kind -> the replacement the message names. Only the exception kinds may be allow-listed (EXCEPTION_KINDS). */
 const FIX = {
   button: `a hand-made button: button(label, onClick, {variant, shape, size, title, attrs}) from ${KIT} (a pressed one: toggle())`,
   input: `a hand-made input: textField, numberField, slider or checkbox from ${KIT} (fields.js, number.js, slider.js)`,
@@ -36,8 +50,12 @@ const FIX = {
   'Object.assign': `disabled, title or a state class set by Object.assign: lockNode(ctrl, why) / retitle(node, title) from ${KIT}`,
   'disabled write': `a direct disabled write: lockNode(ctrl, why) from ${KIT} (lockNode(ctrl, null) unlocks)`,
   'title write': `a direct title write: retitle(node, title) from ${KIT} (a locked control keeps its reason)`,
+  clickable: `a click or key handler on a hand-made node: a kit control's onClick (button, toggle, seg, select) from ${KIT}; a listbox of options is a seg or a kit button list`,
+  role: `a control role or a tab stop on a hand-made node: the kit control that has it (button, toggle, seg, slider, checkbox) from ${KIT}`,
+  'lock-bypass': `a lock by aria-disabled, inert or pointer-events: lockNode(ctrl, why) from ${KIT} (the kit's lock keeps the reason visible)`,
+  'kit-attrs': `a kit control's attrs carrying a forbidden key (disabled, title, aria-disabled, class on, role, tabindex, a handler): the kit's own option (title, variant, lockNode) from ${KIT}`,
 };
-export const EXCEPTION_KINDS = ['title write', 'attr key', 'on-class'];
+export const EXCEPTION_KINDS = ['title write', 'attr key', 'on-class', 'clickable', 'role', 'lock-bypass'];
 export const KINDS = Object.keys(FIX);
 
 /** Every ESTree node under n, pre-order (a plain recursion over the tree; 'loc' is skipped). */
@@ -74,6 +92,7 @@ function strings(n) {
   return out;
 }
 const hasOn = (strs) => strs.some((s) => s.split(/\s+/).some((t) => ON.test(t)));
+const noPointer = (strs) => strs.some((s) => NO_POINTER.test(s));
 /** The object literals an argument may be: itself, or a branch of a ?: or a ||/&&. A call or a variable is not one (a known limit). */
 function objectsOf(a) {
   if (!a) return [];
@@ -81,6 +100,16 @@ function objectsOf(a) {
   if (a.type === 'ConditionalExpression') return [...objectsOf(a.consequent), ...objectsOf(a.alternate)];
   if (a.type === 'LogicalExpression') return [...objectsOf(a.left), ...objectsOf(a.right)];
   return [];
+}
+/** The kind of a hand-made element's attribute that a kit control must not carry on a hand-made node, or null (click, role, lock). */
+function nodeAttrKind(p) {
+  const k = keyName(p);
+  if (k === null) return null;
+  if (CLICK_PROPS.has(k)) return 'clickable';
+  if (k === 'role') return ROLES.has(staticStr(p.value)) ? 'role' : null;
+  if (k === 'tabindex') return 'role';
+  if (LOCK_ATTRS.has(k) || (k === 'style' && noPointer(strings(p.value)))) return 'lock-bypass';
+  return null;
 }
 
 /** The hits in one module's source, by line. A parse failure is one hit (kind 'parse'): an unreadable module is not a passing one. */
@@ -103,15 +132,34 @@ export function scanSource(rel, src) {
       const k = keyName(p);
       if (k === 'disabled' || k === 'title') add(p, 'attr key');
       else if (k === 'class' && hasOn(strings(p.value))) add(p, 'on-class');
+      else if (nodeAttrKind(p)) add(p, nodeAttrKind(p));
     }
   }
-  // x.setAttribute, classList.add, insertAdjacentHTML, Object.assign: a call whose name is the rule.
+  // a kit control (button, toggle, ...): its attrs object carries no disabled, title, aria-disabled, class on, role, tabindex or handler.
+  function kit(n) {
+    for (const o of n.arguments.flatMap(objectsOf)) for (const p of o.properties) {
+      if (keyName(p) !== 'attrs') continue;
+      for (const a of objectsOf(p.value)) for (const q of a.properties) {
+        const k = keyName(q);
+        if (k === 'disabled' || k === 'title' || k === 'aria-disabled' || k === 'role' || k === 'tabindex' || (k && HANDLER.test(k))
+          || (k === 'class' && hasOn(strings(q.value)))) add(q, 'kit-attrs');
+      }
+    }
+  }
+  // x.setAttribute, classList.add, insertAdjacentHTML, Object.assign, addEventListener: a call whose name is the rule.
   function method(n) {
     const c = n.callee, name = propName(c);
+    const arg0 = staticStr(n.arguments[0])?.toLowerCase();
     if (name === 'setAttribute' || name === 'removeAttribute' || name === 'toggleAttribute') {
-      const attr = staticStr(n.arguments[0])?.toLowerCase();
-      if (attr === 'disabled' || attr === 'title') add(n, 'setAttribute');
-      else if (attr === 'class' && hasOn(strings(n.arguments[1] ?? n))) add(n, 'on-class');
+      if (arg0 === 'disabled' || arg0 === 'title') add(n, 'setAttribute');
+      else if (arg0 === 'class' && hasOn(strings(n.arguments[1] ?? n))) add(n, 'on-class');
+      else if (name === 'setAttribute' && arg0 === 'role' && ROLES.has(staticStr(n.arguments[1]))) add(n, 'role');
+      else if (name === 'setAttribute' && arg0 === 'tabindex') add(n, 'role');
+      else if (name === 'setAttribute' && (LOCK_ATTRS.has(arg0) || (arg0 === 'style' && noPointer(strings(n.arguments[1] ?? n))))) add(n, 'lock-bypass');
+    } else if (name === 'setProperty' && arg0 === 'pointer-events' && staticStr(n.arguments[1]) === 'none') {
+      add(n, 'lock-bypass');
+    } else if (name === 'addEventListener' && arg0 !== undefined && CLICK_EVENTS.has(arg0)) {
+      add(n, 'clickable');
     } else if (name === 'insertAdjacentHTML') {
       if (HTML.test(strings(n).join('\n'))) add(n, 'insertAdjacentHTML');
     } else if (['add', 'remove', 'toggle', 'replace'].includes(name) && c.object.type === 'MemberExpression' && propName(c.object) === 'classList') {
@@ -131,20 +179,26 @@ export function scanSource(rel, src) {
     else if (name === 'toFixed' || name === 'toPrecision') add(at, name);
     else if (name === 'toLocaleString' || (name === 'NumberFormat' && n.object.type === 'Identifier' && n.object.name === 'Intl')) add(at, 'number format');
   }
-  // a write: disabled, title (any operator), a className with the token on, innerHTML/outerHTML with a control's markup.
+  // a write: disabled, title (any operator; a dataset key is a data attribute, not a title), a className with the token on,
+  // innerHTML/outerHTML with a control's markup, a handler property, a pointer-events none on the style, a cssText that carries one.
   function assign(n) {
     if (n.left.type !== 'MemberExpression') return;
     const name = propName(n.left);
+    const onDataset = n.left.object.type === 'MemberExpression' && propName(n.left.object) === 'dataset';
     if (name === 'disabled') add(n, 'disabled write');
-    else if (name === 'title') add(n, 'title write');
+    else if (name === 'title' && !onDataset) add(n, 'title write');
     else if (name === 'className' && hasOn(strings(n.right))) add(n, 'on-class');
     else if ((name === 'innerHTML' || name === 'outerHTML') && HTML.test(strings(n.right).join('\n'))) add(n, 'innerHTML');
+    else if (name && CLICK_PROPS.has(name.toLowerCase())) add(n, 'clickable');
+    else if (name === 'pointerEvents' && staticStr(n.right) === 'none') add(n, 'lock-bypass');
+    else if (name === 'cssText' && noPointer(strings(n.right))) add(n, 'lock-bypass');
   }
 
   for (const n of walk(ast)) {
     if (n.type === 'CallExpression') {
       if (n.callee.type === 'MemberExpression') owner.set(n.callee, n);
       if (n.callee.type === 'Identifier' && MAKERS.has(n.callee.name)) maker(n);
+      else if (n.callee.type === 'Identifier' && KIT_CALLS.has(n.callee.name)) kit(n);
       else if (n.callee.type === 'MemberExpression') method(n);
     } else if (n.type === 'NewExpression') {
       if (n.callee.type === 'Identifier' && n.callee.name === 'Option') add(n, 'new Option');

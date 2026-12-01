@@ -13,7 +13,7 @@ export function palette({ verbs }) {
   const field = textField({ label: { text: 'command', hidden: true }, placeholder: 'Type a verb or a name…', attrs: { class: 'pal-q' },
     onInput: () => { sel = 0; render(); } });
   const input = field.input;
-  const list = el('ul', { class: 'pal-list', role: 'listbox' });
+  const list = el('ul', { class: 'pal-list' }); // the rows are kit buttons (a listbox of options would need the option role, which a kit button cannot take)
   const info = el('p', { class: 'pal-info' }, '');
   const box = el('div', { class: 'pal-box', role: 'dialog', 'aria-label': 'commands' }, input, list, info);
   const root = el('div', { class: 'pal', hidden: '' }, box);
@@ -23,9 +23,9 @@ export function palette({ verbs }) {
     const hits = shown();
     sel = Math.min(sel, Math.max(0, hits.length - 1));
     list.replaceChildren(...hits.map((v, i) => {
-      const li = el('li', { class: i === sel ? 'sel' : '', 'data-verb': verbKey(v), 'data-widget': v.widget ?? '', role: 'option',
-        onclick: () => pick(v) }, el('span', {}, el('b', {}, verbKey(v)), ' ', v.summary ?? ''), el('small', { class: 'pal-lease' }, leaseWord(v)));
-      return li;
+      const label = el('span', { class: 'pal-text' }, el('span', {}, el('b', {}, verbKey(v)), ' ', v.summary ?? ''), el('small', { class: 'pal-lease' }, leaseWord(v)));
+      return el('li', { class: i === sel ? 'sel' : '' }, button(label, () => pick(v), { variant: 'quiet',
+        attrs: { class: 'pal-row', 'data-verb': verbKey(v), 'data-widget': v.widget ?? '' } }));
     }));
     info.textContent = '';
   }

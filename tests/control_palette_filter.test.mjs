@@ -14,6 +14,7 @@ const ROWS = [
 ];
 const key = (input, k) => input.listeners.keydown.forEach((fn) => fn({ type: 'keydown', key: k, target: input }));
 const items = (p) => [...p.root.all()].filter((n) => n.tagName === 'LI');
+const rows = (p) => [...p.root.all()].filter((n) => n.tagName === 'BUTTON' && n.attrs?.['data-verb']);
 
 test('typing filters the verbs and resets the selection to the first hit (an input event)', () => {
   const p = palette({ verbs: () => ROWS });
@@ -25,6 +26,6 @@ test('typing filters the verbs and resets the selection to the first hit (an inp
   assert.equal(items(p).findIndex((li) => li.className === 'sel'), 2, 'the arrows moved the selection to the third verb');
   input.value = 'cal';
   input.dispatch('input');
-  assert.deepEqual(items(p).map((li) => li.attrs['data-verb']), ['calrun.fit', 'cal.status'], 'the list is the matches');
+  assert.deepEqual(rows(p).map((b) => b.attrs['data-verb']), ['calrun.fit', 'cal.status'], 'the list is the matches');
   assert.equal(items(p).findIndex((li) => li.className === 'sel'), 0, 'the selection is back on the first hit');
 });
