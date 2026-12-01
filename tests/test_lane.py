@@ -5,7 +5,6 @@ comes back. The slots are the RAM less the reserve; a
 job waits while the available memory would fall under the floor."""
 
 import subprocess
-import time
 from functools import partial
 from pathlib import Path
 
@@ -14,11 +13,8 @@ import pytest
 from tests.lane_harness import env as lane_env, stderr
 
 env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
-from tests.waiting import path_appears
+from tests.waiting import first_value, path_appears, wait_until
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
-
-# A negative check (a job the lane must still hold is not admitted) watches this long: a scan and a retry have run by then.
-NOT_YET_S = 3
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
@@ -31,6 +27,28 @@ def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen[str]
                             stderr=subprocess.PIPE, text=True, **kw)
 
 
+def queued(tmp: Path, p: subprocess.Popen, n: int) -> Path:
+    """The queue ticket of job `p` (asking for `n` slots), once it is queued: lane.sh names it <key>-<pid>-<n>."""
+    return first_value(lambda: next(iter((tmp / "lane" / "queue").glob(f"*-{p.pid}-{n}")), None), 10,
+                       f"job {p.pid} to queue")
+
+
+def _mtime(t: Path):
+    try:
+        return t.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
+def rounds(ticket: Path, k: int = 2) -> None:
+    """Return once the queued job has run `k` more rounds of its loop. Each round rewrites its ticket and then scans the
+    lane, so after two rewrites the scan that began after this call has finished: a job the lane must still hold has been
+    looked at and not admitted. A ticket that is gone means the job was admitted (the caller's check fails on it)."""
+    for _ in range(k):
+        seen = _mtime(ticket)
+        wait_until(lambda seen=seen: _mtime(ticket) != seen, 30, f"{ticket.name} rewritten by its waiter")
+
+
 def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     go = tmp_path / "go"
     wide = lane(tmp_path, 3, 2, f'echo $SP2_WORKERS > {tmp_path}/w1; while [ ! -e {go} ]; do sleep 0.05; done')
@@ -38,7 +56,7 @@ def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     narrow = lane(tmp_path, 3, 1, f"echo $SP2_WORKERS > {tmp_path}/n1")
     assert narrow.wait(10) == 0, stderr(narrow)  # the third slot: no wait behind the wide job
     other = lane(tmp_path, 3, 2, f"touch {tmp_path}/w2")
-    time.sleep(NOT_YET_S)  # a scan and a retry
+    rounds(queued(tmp_path, other, 2))  # queued, and looked at twice: the lane has no room for it
     assert not (tmp_path / "w2").exists(), "two 2-slot jobs ran in a 3-slot lane"
     go.touch()
     assert wide.wait(10) == 0 and other.wait(10) == 0
@@ -55,11 +73,11 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     path_appears(tmp_path / "a", 10)
     path_appears(tmp_path / "b", 10)
     wide = lane(tmp_path, 3, 2, f"date +%s.%N > {tmp_path}/w; sleep 1")
-    time.sleep(1.5)  # queued first
+    queued(tmp_path, wide, 2)  # queued first
     narrow = lane(tmp_path, 3, 1, f"touch {tmp_path}/x")
-    time.sleep(1)
+    narrow_ticket = queued(tmp_path, narrow, 1)
     go2.touch()  # one slot free: the wide job's, not yet enough for it
-    time.sleep(NOT_YET_S)
+    rounds(narrow_ticket)
     assert not (tmp_path / "x").exists(), "the narrow job took the slot the older wide job waits for"
     go1.touch()
     assert all(p.wait(15) == 0 for p in [*held, wide, narrow])
@@ -150,7 +168,7 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     one = job(1)  # 0.5 GB: 2.5 − 0.5 = 2.0, at the floor
     assert one.wait(10) == 0 and (tmp_path / "ran1").exists(), stderr(one)
     two = job(2)
-    time.sleep(NOT_YET_S)  # a few looks
+    rounds(queued(tmp_path, two, 2))  # a few looks at the memory
     assert two.poll() is None and not (tmp_path / "ran2").exists(), "admitted with 2.5 GB available and a 2 GB floor"
     avail.write_text("3.0\n")
     assert two.wait(10) == 0 and (tmp_path / "ran2").exists()
@@ -167,7 +185,7 @@ def test_a_job_waits_while_the_machine_pages_whatever_is_available(tmp_path):
     swapping.write_text("1\n")
     e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {"SP2_PLAT_SWAPPING": "", "SP2_PLAT_SWAPPING_FILE": str(swapping)}
     job = subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", f"touch {tmp_path}/ran"], env=e, stderr=subprocess.PIPE, text=True)
-    time.sleep(NOT_YET_S)
+    rounds(queued(tmp_path, job, 1))
     assert job.poll() is None and not (tmp_path / "ran").exists(), "admitted while the machine pages"
     swapping.write_text("0\n")
     assert job.wait(10) == 0 and (tmp_path / "ran").exists()

@@ -1,8 +1,6 @@
 """host/rules/dynamics.py model_for: a copy on the process's one compiled model is the model a new Dynamics is (M, g, h, Jq bit for bit), with
 a branch of its own (its MjData), and costs a copy, not a compile (the stream filter takes one at every stream start)."""
 
-import time
-
 import numpy as np
 
 from host.rules.dynamics import Dynamics, model_for
@@ -26,10 +24,14 @@ def test_a_copy_is_a_new_model_bit_for_bit_with_its_own_branch():
     np.testing.assert_array_equal(a.d.qpos, mine)
 
 
-def test_a_copy_costs_a_copy():
+def test_a_copy_costs_a_copy(monkeypatch):
+    """Once the rig's model is compiled, a copy never compiles again: Dynamics.__init__ (the compile, 1.4 s on felix) is not called."""
     rig = rig_of()
-    model_for(rig)
-    t = time.perf_counter()
-    for _ in range(10):
-        model_for(rig)
-    assert (time.perf_counter() - t) / 10 < 0.05  # a compile is ~1.4 s (felix)
+    model_for(rig)  # the process's one compile of this rig
+
+    def no_compile(self, *args, **kwargs):
+        raise AssertionError("model_for compiled the model again")
+
+    monkeypatch.setattr(Dynamics, "__init__", no_compile)
+    copies = [model_for(rig) for _ in range(10)]
+    assert all(c.m is copies[0].m and c.d is not copies[0].d for c in copies[1:])

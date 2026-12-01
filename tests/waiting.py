@@ -6,6 +6,7 @@ assertion it is (not a TypeError from a None result). Both take a `clock` with `
 (the emulator's virtual clock); without one they use the monotonic wall clock.
 """
 
+import asyncio
 import time
 from typing import Any, Callable
 
@@ -53,3 +54,14 @@ def first_value(fetch: Callable[[], Any], timeout: float = 5.0, what: str = "a v
 def path_appears(p: Any, timeout: float = 10.0, *, interval: float = POLL_S) -> None:
     """Return once the path `p` exists; raise AssertionError naming it if it does not within `timeout` s."""
     wait_until(p.exists, timeout, f"{p.name} to appear", interval=interval)
+
+
+async def wait_until_async(pred: Callable[[], Any], timeout: float = 5.0, what: str = "the condition", *,
+                           interval: float = POLL_S) -> None:
+    """The async `wait_until`: polls on the running event loop, so the work that makes `pred()` true keeps running."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while not pred():
+        if loop.time() >= end:
+            raise AssertionError(f"{what} did not hold within {timeout:g} s")
+        await asyncio.sleep(interval)

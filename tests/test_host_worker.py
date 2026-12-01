@@ -5,6 +5,7 @@ samples, a dead child replaced."""
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -175,18 +176,33 @@ os._exit(0)  # killed: no cleanup, no close
     raise AssertionError("the orphaned child is still running")
 
 
+def settled(samples: list, quiet: float = 0.1, timeout: float = 10.0) -> None:
+    """Return once the samples have stopped: a child held at its gate takes none, so the count is unchanged over `quiet` s."""
+    end = time.monotonic() + timeout
+    n = len(samples)
+    while True:
+        time.sleep(quiet)
+        if len(samples) == n:
+            return
+        assert time.monotonic() < end, "the samples never stopped"
+        n = len(samples)
+
+
 def test_the_gate_never_waits_on_a_dead_child(worker):
     """mp.Event.set() waits for every parked waiter to wake: a child killed while parked hung the
     server's event loop in it. The gate is a flag the child polls: setting it waits on nothing."""
+    samples: list = []
     worker.gate.clear()
     try:
-        f = worker.call("spin", 0.05)
-        time.sleep(0.2)  # parked at the gate
+        f = worker.call("spin", 5.0, progress=lambda stage, n: samples.append(n))
+        assert holds_within(lambda: samples)  # the call has begun
+        settled(samples)  # held at the gate: it takes no further sample
         worker.proc.kill()
         worker.proc.join(5)
-        t0 = time.perf_counter()
-        worker.gate.set()
-        assert time.perf_counter() - t0 < 10
+        setter = threading.Thread(target=worker.gate.set, daemon=True)
+        setter.start()
+        setter.join(10)  # a hang guard: set() waits on nothing, so it returns at once
+        assert not setter.is_alive(), "gate.set() waited on the dead child"
     finally:
         worker.gate.set()
     with pytest.raises(RuntimeError, match="stopped"):

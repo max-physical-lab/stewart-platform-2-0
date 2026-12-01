@@ -5,7 +5,6 @@ thread running: it would step a plant under every later test)."""
 
 import asyncio
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, cast
 
@@ -16,6 +15,7 @@ from hwc.serve.app import Hub
 from host.session import machsel
 from host import server
 from host.served import reallive
+from tests.waiting import wait_until_async
 
 
 def hub() -> Hub:
@@ -40,9 +40,11 @@ def test_a_stop_survives_its_waiter_being_cancelled():
         s = hub()
         s.live = cast("Any", Live())  # a fake: only its stop matters
         closing = asyncio.ensure_future(s.close())
-        await asyncio.sleep(0.05)
+        # close() lets the session go and queues its stop on the busy worker in the same step: then s.live is None
+        await wait_until_async(lambda: s.live is None, what="the session let go")
         closing.cancel()  # its waiter cancelled (unshielded: the queued stop with it)
-        await asyncio.sleep(0.05)
+        with pytest.raises(asyncio.CancelledError):
+            await closing
         busy.set()
         assert s.live is None
     asyncio.run(go())  # the executor shuts down: what is still queued runs
@@ -52,11 +54,12 @@ def test_a_stop_survives_its_waiter_being_cancelled():
 def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
     built = []
     entered = threading.Event()
+    release = threading.Event()
 
-    class Live:  # seconds to build, as the real one
+    class Live:  # built slowly, as the real one: until the test lets it finish
         def __init__(self, *_a, **_k):
             entered.set()
-            time.sleep(0.3)
+            release.wait(10)
             self.started = self.stopped = False
             built.append(self)
 
@@ -72,7 +75,10 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
         s = hub()
         joining = asyncio.ensure_future(s.join(cast("Any", None), None))  # a page: its session being built
         await asyncio.get_running_loop().run_in_executor(None, entered.wait, 10)  # the build is under way (not a sleep's bet)
-        await s.shutdown()  # the server goes meanwhile (waits for the lock the build holds)
+        going = asyncio.ensure_future(s.shutdown())  # the server goes meanwhile: it sets `down`, then waits for the lock the build holds
+        await wait_until_async(lambda: s.down, what="the server going")
+        release.set()  # the build finishes; the session is let go, never started
+        await asyncio.wait_for(going, 10)
         with pytest.raises(RuntimeError, match="shutting down"):
             await joining
         assert s.live is None
@@ -103,9 +109,8 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
         s.config.shutdown = 0.4
         s.pages = cast("dict[Any, Any]", {Page(): (1, None), Page(silent=True): (2, None)})  # fakes
         s.warming.pages.add(cast("Any", Page()))  # waiting for its hello
-        t = time.perf_counter()
         app.freeze()
-        await app.shutdown()  # on_shutdown
-        assert time.perf_counter() - t < 10 and s.down  # a hang guard: far under the silent page's 60 s sleep
+        await asyncio.wait_for(app.shutdown(), 10)  # on_shutdown; a hang guard: the silent page's close would hold it 60 s
+        assert s.down
     asyncio.run(go())
     assert closed == [WSCloseCode.GOING_AWAY] * 3
