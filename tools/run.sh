@@ -15,7 +15,9 @@
 # when no fresh copy exists the job runs here (a remote run would refuse the stale assets), with the reason on the line. When the fresh copy
 # cannot be taken because a lane job of this checkout runs here (assets-pull exit 75), the job goes to the other Mac, never here on the
 # stale products; when the other Mac cannot take it either (not shippable, not answering ssh, can never run it, or its start fails before the
-# job began), the job is refused with the reason (exit 75, on stderr in a real run and a dry one alike). Absent assets (never built here) are
+# job began), the job is refused with the reason (exit 75, on stderr in a real run and a dry one alike). When the checkout's assets lock stays
+# held by another pull for the whole wait (assets-pull exit 74), the job is refused the same way (exit 74): the other Mac's copy was not
+# judged, and the job never runs on the stale products here. Absent assets (never built here) are
 # neutral. A run where the other Mac is not answering ssh keeps its local assets as they are.
 # Pinned here, never moved (tools/lane-pin.sh): SP2_LOCAL=1 (an RTF measurement), a job inside a lane job (SP2_LANE_HELD), a Mac that is neither
 # oscar nor felix, and on felix a timing or serving command or pytest that may run timing tests. On oscar those last go to felix (forced: queued
@@ -106,9 +108,10 @@ remote_room() {  # lane.sh --room on the other Mac, from THIS checkout's lane fi
   COPYFILE_DISABLE=1 tar --no-xattrs -C "$here/.." -cf - tools/lane.sh tools/lane-mem.sh tools/plat.sh 2>/dev/null |
     ssh -o BatchMode=yes -o ConnectTimeout=4 "$rhost" "sh -c $(q "$script")" 2>/dev/null
 }
-refuse() {  # refuse <why>: the job runs on neither Mac; the reason on stderr (dry or not), exit 75 (busy: this checkout's products are stale here)
-  echo "run: refused (exit 75): $1" >&2
-  exit 75
+refuse() {  # refuse <why> [status]: the job runs on neither Mac; the reason on stderr (dry or not), exit status (default 75: busy, this checkout's
+  # products are stale here; 74: the checkout's assets lock stayed held by another pull)
+  echo "run: refused (exit ${2:-75}): $1" >&2
+  exit "${2:-75}"
 }
 go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was started there, the job runs here (refused when busy_peer is set)
   local rel cmd a started rp rc args=()
@@ -165,6 +168,7 @@ busy_peer=
 case $ap in
   0) ;;
   75) busy_peer=1 ;;
+  74) refuse "the checkout's assets lock is still held by another pull after its wait; $peer's copy was not judged, and the job is not run on this checkout's stale products" 74 ;;
   *) go_local "assets stale here, no fresh copy on $peer to take" ;;
 esac
 if [ -n "$busy_peer" ]; then  # the job goes to the other Mac or is refused: here it would run on the stale products while the swap waits for the job here

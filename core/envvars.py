@@ -9,6 +9,7 @@ REGISTRY: dict[str, str] = {
     "SP2_ALLOW_DUP": "1 runs a job again although the same job is already running at the same commit (tools/stages.py)",
     "SP2_ASSETS_JUDGE": "test override: the command that judges a built-assets directory in place of source.assetsfresh / host.tools.assetspair (tools/assets-pull.sh)",
     "SP2_ASSETS_PULL_LOCKED": "set by tools/assets-pull.sh while it runs under its checkout's lock, so the run it starts does not lock again",
+    "SP2_ASSETS_PULL_WAIT_S": "seconds a second pull waits for its checkout's lock before it gives up with exit 74 (default 600) (tools/assets-pull.sh)",
     "SP2_BACKUP_DEST": "backup destination directory (default: the cold drive's sp2-state) (deploy/backup.sh)",
     "SP2_BACKUP_LOG_MAX_MB": "size in MB at which backup.log is rotated (default 100) (deploy/backup.sh)",
     "SP2_BACKUP_RSYNC_OPTS": "extra options for the rsync in deploy/backup.sh",
