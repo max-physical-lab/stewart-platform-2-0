@@ -67,7 +67,7 @@ def js_meshes():
     built, swept = limits.slacked(), limits.limits_terms()
     with pytest.MonkeyPatch.context() as m:
         m.setattr(terms, "SLACK", 0.0)
-        m.setattr(limits, "slacked", lambda: built)
+        m.setattr(limits, "slacked", lambda assets=None: built)  # (the built assets' key, whichever directory asks)
         m.setattr(limits, "limits_terms", lambda: swept)  # the tables' provenance as they were swept
         m.setattr(scene, "MESHES", "render")
         yield

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .terms import CLEAR, SLACK, SLACK_RULE
 from .error import ERR
-from .scene import ASSETS
+from .scene import ASSETS, mesh_key
 from .space import SEARCH, space_signature
 
 INPUTS = ("rig.json", "catalog.json", "joint_limits.json")
@@ -26,6 +26,13 @@ def assets_signature(assets: Path = ASSETS) -> str:
     for f in files:
         if not f.exists():
             raise RuntimeError(f"no {f.parent.name}/{f.name}: run `npm run assets`")
+    if SLACK and not (Path(assets) / "collision.npz").exists():  # its meshes' key is part of the signature (space/limits.py slacked)
+        raise RuntimeError(f"no {Path(assets).name}/collision.npz: run `npm run assets`")
+    if SLACK:
+        try:
+            mesh_key(Path(assets))
+        except ValueError as e:  # a collision.npz without its key: a judge says so, it does not crash
+            raise RuntimeError(str(e)) from None
     code = (CLEAR, SLACK, SLACK_RULE, tuple(sorted(ERR.items())), SEARCH)
     keyed = [f for f in (Path(assets) / "collision.npz",) if f.exists()]  # the meshes' key slacked reads (mesh_key): these assets' own
     stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files + keyed)))

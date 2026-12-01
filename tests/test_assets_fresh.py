@@ -128,3 +128,19 @@ def test_cli_a_crashed_check_exits_2_not_1(ok, monkeypatch, capsys):
     err = capsys.readouterr().err
     assert "ValueError: boom" in err
     assert not any(line.startswith("stale assets") or "npm run" in line for line in err.splitlines()), err
+
+
+def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash(tmp_path):
+    """The signature takes the judged directory's own collision.npz key: a directory without one, or with one stored before keys were,
+    is a refusal with what to run (RuntimeError, which stale() turns into its one line), never an OSError or ValueError out of the judge."""
+    import numpy as np
+
+    from space import terms
+    assert terms.SLACK  # the signature holds the meshes' key (space/limits.py slacked)
+    for f in signature.INPUTS:
+        (tmp_path / f).write_text("{}")
+    with pytest.raises(RuntimeError, match="no .*collision.npz: run `npm run assets`"):
+        signature.assets_signature(tmp_path)
+    np.savez(tmp_path / "collision.npz", v=np.zeros(1))
+    with pytest.raises(RuntimeError, match="has no key"):
+        signature.assets_signature(tmp_path)
