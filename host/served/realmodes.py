@@ -110,13 +110,15 @@ def start(live, page, msg: dict) -> None:
     s.require_on()
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
     ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
+    epoch = live._stop_epoch  # (a Stop from now on voids this trial: checked again under the lock, before anything is installed)
     mode = automodes.build(ctx, p.request.mode, s.way_home())  # the way home is certified (seconds): built before the tick's lock is taken
     with s.runner.lock:
+        live.check_stop(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
         automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
         s.host.mode = mode
         s.mode = p.request.mode
+    live.start_trial(page, p, rec, snap.sig, epoch)
     s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale)
-    live.start_trial(page, p, rec, snap.sig)
 
 
 def store_path(kind: str) -> Path:

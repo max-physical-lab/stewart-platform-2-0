@@ -334,15 +334,20 @@ class RealLive:
                     self._stop_soon(None, {"type": "power", "action": "stop"})
 
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
+    def check_stop(self, epoch: int | None) -> None:
+        """A mode certified since the Stop count was `epoch` (taken before the certification): ValueError if a Stop came since, even one
+        followed by an Enable (DV6). None: nothing to check. Callers hold the tick's lock, where the mode is installed."""
+        if epoch is not None and epoch != self._stop_epoch:
+            raise ValueError("not run: a Stop came while it was certified")
+
     def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None) -> None:
         """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
         `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
         under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;
-        `epoch` (the Stop count taken before certifying): no Stop since, even one followed by an Enable (DV6)."""
+        `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
         with self.session.runner.lock:
             h = self.session.host
-            if epoch is not None and epoch != self._stop_epoch:
-                raise ValueError("not run: a Stop came while it was certified")
+            self.check_stop(epoch)
             if since is not None:
                 self.session.require_on()
                 if page is not None and self.lease.holder != page:
@@ -353,9 +358,10 @@ class RealLive:
                 recording.attach(h, self.session.machine, self.session.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
 
-    def start_trial(self, page, p, rec, sig: str) -> None:
+    def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
         """A real trial the page `page` started (host/served/realmodes.py start, after the session's Balance is installed): its clock from now,
-        its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick."""
+        its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
+        `epoch` (the Stop count taken before the build): a Stop since, even one that landed after the install, starts none of it (check_stop)."""
         from . import realmodes  # realmodes calls this: loaded after it
         from host.session.holdtap import HoldTap
         from ..safety.trialmeter import Meter, Trial
@@ -363,6 +369,7 @@ class RealLive:
         s = self.session
         req = p.request
         with s.runner.lock:
+            self.check_stop(epoch)
             h = s.host
             tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
             plant = s.ready()[0]

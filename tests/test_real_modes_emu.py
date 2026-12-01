@@ -3,9 +3,12 @@ the hub serves it. Refused without secs and above the ladder's allowance; a 10 s
 ladder (ladder.emu.json, never the real one). The emulator loads the simulator (lane n = 2) and needs the fresh assets: waits for the stamp."""
 
 import json
+import threading
 
 from host.served import realmodes
 from host.safety.ladder import Ladder
+from host.session import automodes
+from host.session.host import Hold
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
 
@@ -69,3 +72,36 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
             assert not realmodes.store_path("real").exists()  # the emulator never writes the real machine's ladder
             await a.close()
     run(go(), 400)
+
+
+def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, monkeypatch):
+    """realmodes.start: the build takes seconds; a Stop that lands in it holds the machine, and the trial (its way home, clock, meter, record)
+    is not installed over that Hold (the Stop count taken before the build, checked under the tick's lock: RealLive.check_stop)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    entered, go = threading.Event(), threading.Event()
+    real = automodes.build
+
+    def slow(*a, **k):
+        mode = real(*a, **k)
+        entered.set()
+        go.wait(60)
+        return mode
+    monkeypatch.setattr(automodes, "build", slow)
+
+    async def body():
+        async with emu_server(booted=True) as (c, hub, live):
+            live.stage_max = "S1"
+            a = await _enabled(c, hub, live)
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
+            await until(entered.is_set, 120)
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            await until(lambda: live.session.status().state != "on", 30)
+            go.set()
+            assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="mode"))["message"]
+            assert live.trial is None and live.meter is None and live.recording is None
+            assert isinstance(live.session.host.mode, Hold) and live.session.mode == "idle"
+            await a.close()
+    try:
+        run(body(), 400)
+    finally:
+        go.set()
