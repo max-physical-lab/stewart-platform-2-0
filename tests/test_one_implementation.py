@@ -138,8 +138,8 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
      "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "kin/crankkernel.py"},
      None, "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
-    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py", "host/tapes/tapeout.py",
-     "vision/camd_http.py"}, None, "is-number"),  # (the _num of profiles, tapeout and camd_http read a field with its range or default)
+    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py",
+     "vision/camd_http.py"}, None, "is-number"),  # (the _num of profiles and camd_http read a field with its range or default)
     ("refusal: one class", _defs("Refused"), {"host/refused.py"}, None, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, None, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, None, "move-planner"),
