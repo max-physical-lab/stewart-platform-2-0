@@ -29,6 +29,7 @@ from .calib import CalibrationError
 from .calstore import CalStore, Conflict
 from ..served.realtwin import rig_of
 
+
 def _refuse(msg: str) -> int:
     print(msg, file=sys.stderr)
     return 2

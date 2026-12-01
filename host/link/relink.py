@@ -42,7 +42,8 @@ class Relink:
             try:
                 spec = machsel.resolve(self.spec)
                 # the same order as realbuild.build: the port is claimed under the calibration store's lock before the gate reads the calibration.
-                # An absent hub holds no note between tries: a try that fails releases the claim again (the device is not its to hold yet).
+                # A try with no device claims nothing (resolve raises first). A try that claims and then fails its open releases the claim, so the
+                # note names the port's holder only while a session of this hub is open on it.
                 if spec.device is not None:
                     CalStore().claim_serial(spec.device, f"host.server {spec}")
                 try:

@@ -95,7 +95,7 @@ def _rule(actor: str) -> tuple[str, frozenset[str] | None]:
 class CalStore:
     def __init__(self, path: str | Path | None = None, geom: dict | None = None, *, lock_timeout: float = 10.0, fullsync: bool = True):
         """lock_timeout: the control thread passes ~0.05 (its tick must not wait); only a CLI waits the default. fullsync=False: tests."""
-        self.path = Path(path) if path else calibration_path()
+        self.path = (Path(path) if path else calibration_path()).resolve()  # (resolved: a symlinked alias gets the same lock and the same check)
         self.history_dir = self.path.with_name(self.path.stem + ".history")
         self.lock_path = self.path.with_name(f".{self.path.name}.lock")
         self.geom, self.lock_timeout, self.fullsync = geom, lock_timeout, fullsync
@@ -153,13 +153,17 @@ class CalStore:
         """The hub's claim of the serial port (core/owner.py), taken under this store's lock. A write that passed the owner check has landed
         before the claim, so the calibration the hub reads after it is the new one; a write after it is refused (`held`). Raises owner.Owned
         when another live process holds the port, Conflict(`locked`) when the lock stayed taken."""
+        note = owner.draft(device, label)  # (the git sha is read before the lock is taken)
         with self._lock("host.server claim"):
-            owner.claim(device, label)
+            owner.claim(device, label, note)
 
     def _refuse_if_held(self) -> None:
-        """Run under the lock, before anything is read or written: a hub holding the serial port has the calibration in memory, so a write
-        from another live process would leave it stale. Allowed: no live note; the note's pid is this process (the hub's own writes); the
-        note's pid is SP2_CAL_HUB (a job the hub started). A dead pid's note is no owner (core/owner.py)."""
+        """Run under the lock, before anything is read or written. Only the calibration the hub reads (calibration_path()) is guarded: a hub
+        holding the serial port has that calibration in memory, so a write to it from another live process would leave it stale. Other files
+        (a scratch copy, a sim's, an ident run's) are not the hub's. Allowed on the guarded file: no live note; the note's pid is this process
+        (the hub's own writes); the note's pid is SP2_CAL_HUB (a job the hub started). A dead pid's note is no owner (core/owner.py)."""
+        if self.path != calibration_path().resolve():
+            return
         n = owner.SERIAL.read()
         if n is None or int(n["pid"]) in (os.getpid(), _hub_job_pid()):
             return

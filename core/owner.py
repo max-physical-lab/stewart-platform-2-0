@@ -61,15 +61,20 @@ class Note:
         since = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(n.get("since", 0)))
         return f"held by {n.get('label')} pid {n.get('pid')} since {since}"
 
-    def claim(self, device: str, label: str) -> None:
-        """This process holds `device` now (Owned when another live process does). Written whole (a rename): never half a note."""
+    def draft(self, device: str, label: str) -> dict:
+        """The note this process would write. Its git sha (a subprocess, up to 2 s) is read here: a caller holding a lock takes this first."""
+        return {"pid": os.getpid(), "label": label, "device": device, "since": time.time(), "git": _git()}
+
+    def claim(self, device: str, label: str, draft: dict | None = None) -> None:
+        """This process holds `device` now (Owned when another live process does). `draft`: the note from draft() (taken before the caller's
+        lock), else made here. Written whole (a rename): never half a note."""
         n = self.read()
         if n is not None and int(n["pid"]) != os.getpid():
             raise Owned(f"{device}: {self.describe(n)}")
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_name(f".{p.name}.{os.getpid()}")
-        tmp.write_text(json.dumps({"pid": os.getpid(), "label": label, "device": device, "since": time.time(), "git": _git()}))
+        tmp.write_text(json.dumps(draft if draft is not None else self.draft(device, label)))
         os.replace(tmp, p)
 
     def release(self) -> None:
@@ -89,5 +94,5 @@ class Note:
 
 
 SERIAL = Note("serial", "the serial port is")
-path, read, describe, claim, release, refuse_if_owned = (SERIAL.path, SERIAL.read, SERIAL.describe, SERIAL.claim, SERIAL.release,
-                                                         SERIAL.refuse_if_owned)
+path, read, describe, draft, claim, release, refuse_if_owned = (SERIAL.path, SERIAL.read, SERIAL.describe, SERIAL.draft, SERIAL.claim,
+                                                               SERIAL.release, SERIAL.refuse_if_owned)

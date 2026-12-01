@@ -5,14 +5,33 @@ Pure: the ports and the open are fakes."""
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
+
+from core import owner, paths
 from host import machsel
+from host.cal import calib
+from host.cal.calstore import CalStore
 from host.served import realframe
 from host.link import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
+
+GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
+        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+
+
+@pytest.fixture(autouse=True)
+def state(tmp_path, monkeypatch):
+    """The owner note and the calibration live in a temp state dir: nothing lands in the checkout (CalStore's lock sits beside the file)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
 
 
 class FakeMachine:
@@ -65,8 +84,45 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
     fresh = SimpleNamespace(machine=FakeMachine(), close=lambda stop=True: None)
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
-    monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label: None)
+    monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)
     relinks[0]._run()
     assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
     assert link(live) == "connected"
     assert held and "held" in held[-1]  # held: nothing moves until a page releases and enables
+
+
+def _calcli_trim_discard(path) -> subprocess.CompletedProcess:
+    """calcli as an operator's shell runs it: a process of its own (not this one, whose note would be allowed)."""
+    return subprocess.run([sys.executable, "-m", "host.cal.calcli", "--path", str(path), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
+                          capture_output=True, text=True, timeout=120, env={**os.environ})
+
+
+def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, monkeypatch):
+    """The unplug takes the session down and the note goes with it: while the hub holds the port a calibration write from another process is
+    refused; after the demote, the same write passes (a note left behind would refuse it until the device came back)."""
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))  # rev 2
+    closed: list = []
+    live = connected_live(FakeMachine(), closed)
+    owner.claim("/dev/cu.usbmodem11301", "host.server real:D6B0C1")  # the hub's claim, as realbuild makes it
+    assert _calcli_trim_discard(path).returncode == 2  # held while connected
+    assert owner.read() is not None
+
+    live.session.machine.lost = "no status for 300 ms"
+    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
+    assert relink_mod.Unplug(live).check() is False  # link down, port still there: nothing taken down
+
+    def gone(spec, ports=None):
+        raise machsel.NoDevice("no USB device with serial 'D6B0C1' is plugged in")
+
+    monkeypatch.setattr(relink_mod.machsel, "resolve", gone)
+    monkeypatch.setattr(relink_mod.Relink, "start", lambda self: None)  # (the retry is not run here)
+    assert relink_mod.Unplug(live).check() is True and live.absent
+    assert closed == [("old", True)]
+    assert owner.read() is None  # the note went with the session
+
+    done = _calcli_trim_discard(path)
+    assert done.returncode == 0, done.stderr  # the write passes while absent
+    assert "trim_pending" not in CalStore(path).read()
+    assert json.loads(path.read_text(encoding="utf-8"))["rev"] == 3

@@ -108,9 +108,10 @@ class RealLive(Stops, Drive):
         old = self.session
         self.session = Session.absent(why)
         old.close(stop=True)
-        relink = Relink(self, self.spec, first)
         for c in (done := [c for c in self.companions if isinstance(c, Relink)]):  # (an earlier one has adopted: connected now)
-            c.stop()
+            c.stop()  # (before the release: the old relinks are asked to stop first, so the release is not overtaken by their claims)
+        owner.release()  # the port is let go with the old session: its note goes (no note while absent; the next try claims it again)
+        relink = Relink(self, self.spec, first)
         self.companions = [c for c in self.companions if c not in done] + [relink]
         if self.thread.is_alive():
             relink.start()

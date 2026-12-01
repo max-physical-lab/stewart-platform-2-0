@@ -7,7 +7,7 @@ from hwc.serve.gate import Gate
 
 from .. import machsel, progress, verbs
 from core import owner, paths
-from ..cal.calstore import CalStore
+from ..cal.calstore import CalStore, Conflict
 from . import realwarm
 from ..opening import Opening
 from ..rate import RATE
@@ -104,7 +104,10 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     # is checked under that same lock (CalStore._refuse_if_held), so one either landed before the claim (this open reads it) or is refused.
     # Released on any failure.
     if spec.device is not None:
-        CalStore().claim_serial(spec.device, f"host.server {spec}")
+        try:
+            CalStore().claim_serial(spec.device, f"host.server {spec}")
+        except Conflict as e:  # the calibration's lock stayed taken (a write under way): refused for now, the page retries as for a busy port
+            raise machsel.MachineRefused(f"the calibration is being written; try again: {e}") from e
     try:
         s = Session.opened(spec, opening)
     except BaseException:

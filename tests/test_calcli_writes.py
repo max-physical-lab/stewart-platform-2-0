@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -29,7 +30,9 @@ GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1
 
 @pytest.fixture(autouse=True)
 def state(tmp_path, monkeypatch):
+    """The state dir is temporary, and the calibration the hub reads (SP2_CALIBRATION) is each test's cal.json: the file the guard covers."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
 
 
 def _hub_holds_the_port() -> None:
@@ -67,13 +70,15 @@ def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, caps
     calib.save(calib.validate(GOOD), path)  # rev 1
     _with_trim_pending(path)  # rev 2: each verb below has a write to make
     _hub_holds_the_port()
-    for argv in (["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "2"], ["trim-discard", "--by", "agent"]):
+    rig = str(paths.ROOT / "web/assets/rig.json")  # the built rig: restamp takes its geometry
+    for argv in (["--rig", rig, "restamp", "--by", "agent"], ["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "2"],
+                 ["trim-discard", "--by", "agent"]):
         assert calcli.main(["--path", str(path), *argv]) == 2, argv
     foreign = {**GOOD, "turns": [0, 1, -2, 0, 0, 4]}  # a program without the store rewrote it (no rev)
     path.write_text(json.dumps(foreign), encoding="utf-8")
     assert calcli.main(["--path", str(path), "adopt", "--by", "agent"]) == 2
     err = capsys.readouterr().err
-    assert err.count("calibration write refused") == 3 and "the serial port is held by host.server real:/dev/x" in err
+    assert err.count("calibration write refused") == 4 and "the serial port is held by host.server real:/dev/x" in err
     assert json.loads(path.read_text(encoding="utf-8")) == foreign  # adopt did not take the foreign file in: the bytes are untouched
     assert calcli.main(["--path", str(path), "status"]) == 0  # reads stay free
 
@@ -137,7 +142,6 @@ def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
     _with_trim_pending(path)  # rev 2: the write the operator tries has something to clear
-    monkeypatch.setenv("SP2_CALIBRATION", str(path))  # the hub reads and claims for the same file
     seen: dict = {}
 
     def open_refuses(cls, spec, *a, **kw):  # Session.open: the gate has read the calibration, the port is not open yet
@@ -147,9 +151,9 @@ def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is
 
     claims, real_claim = [], owner.claim
 
-    def counted(device, label):
+    def counted(device, label, draft=None):
         claims.append(device)
-        real_claim(device, label)
+        real_claim(device, label, draft)
 
     monkeypatch.setattr(Session, "open", classmethod(open_refuses))
     monkeypatch.setattr(owner, "claim", counted)
@@ -169,7 +173,6 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
     _with_trim_pending(path)  # rev 2
-    monkeypatch.setenv("SP2_CALIBRATION", str(path))
     fresh = SimpleNamespace(machine=SimpleNamespace(), close=lambda stop=True: None)
     refused: list = []
 
@@ -181,7 +184,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
 
     claims, releases = [], []
     real_claim, real_release = owner.claim, owner.release
-    monkeypatch.setattr(owner, "claim", lambda device, label: (claims.append(device), real_claim(device, label)))
+    monkeypatch.setattr(owner, "claim", lambda device, label, draft=None: (claims.append(device), real_claim(device, label, draft)))
     monkeypatch.setattr(owner, "release", lambda: (releases.append(1), real_release()))
     monkeypatch.setattr(Session, "open", classmethod(open_then_ready))
     monkeypatch.setattr(machsel, "resolve", lambda spec, ports=None: REAL)
@@ -198,9 +201,9 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
         owner.release()
 
 
-def test_a_write_set_up_before_the_hub_claimed_is_refused(tmp_path):
-    """The race the pre-check left open: a store opened and a write about to run, the hub claims the port in between. The owner check is
-    under the store's lock, so the write is refused and nothing lands."""
+def test_a_store_opened_before_the_claim_is_refused_by_a_later_write(tmp_path):
+    """Sequential, no threads: a store is opened, the hub claims the port, then the store's write runs. The check runs at the write, so
+    the write is refused and nothing lands."""
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
     store = CalStore(path)
@@ -211,15 +214,81 @@ def test_a_write_set_up_before_the_hub_claimed_is_refused(tmp_path):
     assert CalStore(path).read()["rev"] == 1 and CalStore(path).read()["turns"] == GOOD["turns"]
 
 
-def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
-    """The other order: a write in progress holds the store's lock, so the hub's claim cannot run beside it. The claim gives up at its
-    timeout (the hub then does not open the port), and no note is written."""
+def test_a_write_holding_the_lock_lands_before_the_hub_claim(tmp_path):
+    """Real threads: a write is inside the store's lock when the hub's claim starts. The claim waits for the lock (no note while the write
+    runs), the write lands (it passed the owner check before any note existed), and only then does the claim take the port."""
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
-    with calhist.flock(CalStore(path).lock_path, 1.0, "a write in progress"):
+    in_write, let_go = threading.Event(), threading.Event()
+    errors: list = []
+    claimed: list = []
+
+    def slow_write(d: dict) -> None:
+        in_write.set()
+        let_go.wait(5)
+        d.update(turns=[0, 1, -2, 0, 0, 4])
+
+    def writer() -> None:
+        try:
+            CalStore(path).update("host:rezero", "the write under way", slow_write)
+        except BaseException as e:  # (checked by the asserts)
+            errors.append(e)
+
+    def hub() -> None:
+        try:
+            CalStore(path, lock_timeout=5).claim_serial("/dev/x", "host.server real:/dev/x")
+            claimed.append(owner.read())
+        except BaseException as e:
+            errors.append(e)
+
+    w = threading.Thread(target=writer)
+    w.start()
+    assert in_write.wait(5)
+    h = threading.Thread(target=hub)
+    h.start()
+    h.join(0.3)
+    assert h.is_alive() and owner.read() is None  # the claim is waiting for the lock: no note yet
+    let_go.set()
+    w.join(5)
+    h.join(5)
+    try:
+        assert not errors and claimed and claimed[0]["pid"] == os.getpid()  # claimed once the write was done
+        assert CalStore(path).read()["rev"] == 2 and CalStore(path).read()["turns"] == [0, 1, -2, 0, 0, 4]  # the write landed, not refused
+    finally:
+        owner.release()
+
+
+def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
+    """A write in progress holds the store's lock: a claim with a short timeout gives up (no note is written), and a claim given time waits
+    for the release and then takes the port."""
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    lock = CalStore(path).lock_path
+    with calhist.flock(lock, 1.0, "a write in progress"):
         with pytest.raises(Conflict) as e:
             CalStore(path, lock_timeout=0.05).claim_serial("/dev/x", "host.server real:/dev/x")
     assert e.value.kind == "locked" and owner.read() is None
+
+    holding = threading.Event()
+
+    def hold() -> None:
+        with calhist.flock(lock, 1.0, "a write in progress"):
+            holding.set()
+            time.sleep(0.4)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    assert holding.wait(5)
+    started = time.monotonic()
+    try:
+        CalStore(path, lock_timeout=5).claim_serial("/dev/x", "host.server real:/dev/x")
+        waited = time.monotonic() - started
+        assert waited >= 0.2  # it waited for the write's release
+        note = owner.read()
+        assert note is not None and note["pid"] == os.getpid()
+    finally:
+        t.join(5)
+        owner.release()
 
 
 def test_the_hubs_own_writes_go_through_while_it_holds_the_port(tmp_path):
@@ -257,3 +326,29 @@ def test_a_job_the_hub_started_may_write_and_nothing_else_may(tmp_path):
     job = _calcli_in_another_process(path, "trim-discard", "--by", "job", env={"SP2_CAL_HUB": str(os.getppid())})
     assert job.returncode == 0, job.stderr
     assert "trim_pending" not in CalStore(path).read() and CalStore(path).rev() == 3
+
+
+def test_only_the_calibration_the_hub_reads_is_guarded(tmp_path):
+    """While a hub holds the port: calcli bench writes a temp copy only, and another calibration file (a sim's, an ident run's) is not the
+    hub's. The real file is still refused (the test above)."""
+    path = tmp_path / "cal.json"  # (SP2_CALIBRATION: the hub's)
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    _hub_holds_the_port()
+    assert calcli.main(["--path", str(path), "bench", "-n", "3"]) == 0
+    other = tmp_path / "sim" / "calibration.json"
+    calib.save(calib.validate(GOOD), other)  # rev 1
+    CalStore(other).update("host:trim", "the sim's own", lambda d: d.update(trim_pending={"legs": [0]}))
+    assert CalStore(other).rev() == 2
+    assert CalStore(path).rev() == 1  # the hub's file was not touched
+
+
+def test_an_alias_of_the_hubs_calibration_gets_the_same_lock_and_check(tmp_path):
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    alias = tmp_path / "alias.json"
+    alias.symlink_to(path)
+    assert CalStore(alias).path == CalStore(path).path and CalStore(alias).lock_path == CalStore(path).lock_path
+    _hub_holds_the_port()
+    with pytest.raises(Conflict) as e:
+        CalStore(alias).update("host:rezero", "through the alias", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
+    assert e.value.kind == "held" and CalStore(path).rev() == 1
