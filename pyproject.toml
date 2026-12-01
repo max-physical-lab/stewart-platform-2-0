@@ -237,7 +237,6 @@ ignore_imports = [
     "host.cal.geomrec -> host.client.api",
     "host.cal.geomrec -> host.client.cli",
     "host.cal.geomsim -> host.cal.geomstore",
-    "host.cal.skiprule -> host.cal.rezero",
     "host.emu.inproc -> host.host",
     "host.emu.inproc -> host.runner",
     "host.emu.inproc -> host.shadow.plantver",

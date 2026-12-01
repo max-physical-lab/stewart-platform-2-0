@@ -2,7 +2,7 @@
 
 Never automatic. The monitor only makes the pending decision (two trusted stills agree on the same whole teeth, the monitor armed with apply).
 This write is the page's own act, under the lease, and it refuses unless: the pending decision is fresh (SKIP_TTL), it names the same legs, the
-legs have not moved since the second still (rezero.STILL), the store has a board model that is not a twin, and the rev is the page's.
+legs have not moved since the second still (camnoise.STILL), the store has a board model that is not a twin, and the rev is the page's.
 
 The truth is the current crank angle plus each leg's whole-tooth correction (ident/skiprule.correction, held in the pending decision); the write
 is calwrites.zero_apply, the only re-zero.
@@ -20,7 +20,7 @@ from host.cal.calstore import CalStore, origin_of
 from host.refused import Refused
 from host.cranklevel.rigmap import to_target
 from host.cranklevel.rigverbs import legs_of
-from host.cal.rezero import STILL
+from host.cal.camnoise import STILL
 
 SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second still
 

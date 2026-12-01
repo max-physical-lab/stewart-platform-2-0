@@ -35,9 +35,9 @@ from ..link import calmodel
 from ..link.calmodel import TURN, Calib, CalibrationError  # (one crank turn, the motor's through the 1:16 belt: host/link/calmodel.py has the one definition)
 from . import zerocheck
 from .calstore import CalStore, origin_of
+from .camnoise import STILL  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 from ..link.wire import N, QOK_ALL
 
-STILL = math.radians(0.05)  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 TOLERANCE = math.radians(1.0)  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
 ACTOR = "host:rezero"
 RECONCILE = "host:reconcile"

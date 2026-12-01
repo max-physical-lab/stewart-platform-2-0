@@ -4,7 +4,7 @@ the camera sees off by LIMIT or more are re-zeroed to where it sees them (host/c
 Computes what the judge does not: the two-still agreement, the re-zero of the legs past LIMIT, and the verify still (the judge gives one still's errors).
 
     still 1, still 2   two trusted stills (host/camera/visioncal.py one(), each FRAMES frames and a judge; a still the plate's motion spoiled is
-                       taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within rezero.STILL
+                       taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within camnoise.STILL
                        (nothing moved between them). The truth is their mean: q_read + e.
     apply              the legs with |e| ≥ LIMIT (the skip rule's: one still's worst on the baseline recordings, host/cal/skiprule.py), re-zeroed
                        to that truth (host/cal/calwrites.py _zero: off or stopped, at the rev it started from; an `on` machine is stopped first
@@ -25,7 +25,7 @@ from host.cal import calwrites
 from host.cal.calstore import origin_of
 from host.cal.skiprule import LIMIT, SIGMA_STILL
 
-from ..cal.rezero import STILL
+from ..cal.camnoise import STILL
 
 AGREE = 4 * math.sqrt(2) * SIGMA_STILL  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved
 TRIES = 3  # stills tried for each one taken (a still the plate's motion spoiled: "the plate moved: no still")

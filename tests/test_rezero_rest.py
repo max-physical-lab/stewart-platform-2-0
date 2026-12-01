@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.cal import rezero
-from host.cal.rezero import STILL
+from host.cal.camnoise import STILL
 
 
 class _Clock:
