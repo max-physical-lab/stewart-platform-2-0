@@ -34,10 +34,10 @@ static inline int64_t fw_ord(double x) {
 #define fw_ge(a, b) (!FW_UNORD(a, b) && fw_ord(a) >= fw_ord(b))
 
 #define FW_N 6  /* drives (legs) */
-#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (balance/can.py BUSES) */
+#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (plant/can.py BUSES) */
 #define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 
-/* balance/can.py frame_time: a classic frame of n data bytes, 500 kbit/s, 10 % stuffing */
+/* plant/can.py frame_time: a classic frame of n data bytes, 500 kbit/s, 10 % stuffing */
 #define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / 500e3)
 /* FW_FT for the lengths 0..8 as compile-time constants: the same doubles, without the divide at run time */
 static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(4), FW_FT(5), FW_FT(6), FW_FT(7), FW_FT(8)};
@@ -48,8 +48,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* delivery (g474-delivery) */
 #define FW_TICK (1.0 / 800)           /* the F5 timer */
 #define FW_LAG 2.5e-3                 /* from a target's host time to the middle of the hold it acts in */
-#define FW_DRIVE_TICK 0.995e-3        /* balance/drive.py TICK: the drive's nominal command tick */
-#define FW_REPLY_C (0.55e-3 - FW_FT(2) - FW_FT(8)) /* balance/drivereply.py REPLY_PROC; boot calibration: g474-delivery §4.6 */
+#define FW_DRIVE_TICK 0.995e-3        /* plant/drive.py TICK: the drive's nominal command tick */
+#define FW_REPLY_C (0.55e-3 - FW_FT(2) - FW_FT(8)) /* plant/drive.py REPLY_PROC; boot calibration: g474-delivery §4.6 */
 #define FW_QUEUE 2 /* drive ticks a request can wait: a request right behind an F5 is served the tick after it (one frame per tick, servo42d-model §1) */
 #define FW_ACQUIRE (FW_ASK_TX + FW_QUEUE * FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)
 #define FW_REPLY_PENDING FW_ACQUIRE /* s after a request (or an F3, F7, 0x3D) during which its reply may still be on its way (fw_reply_hazard) */
@@ -86,7 +86,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_QUIET 2e-3
 #define FW_MISSES 3
 #define FW_QUIET_GIVE_UP 3e-3
-#define FW_REENABLE 1.32              /* balance/drive.py REENABLE */
+#define FW_REENABLE 1.32              /* plant/drive.py REENABLE */
 #define FW_CLEAR_WAIT (FW_REENABLE + 0.08)
 /* the reads */
 #define FW_NO_REPLY 0.15
@@ -132,9 +132,9 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_ADOPT_RPM 60
 #define FW_ADOPT_ACC 20
 /* the boot's other settings (controller-g474 §6 step 2; cfg.hardened only), the bench's values (servo42d-model) */
-#define FW_CURRENT_MA_MIN 100  /* 0x83, the no-save form: each drive's working current comes from the host's CONFIG (host/wire.py CURRENT_*), within */
+#define FW_CURRENT_MA_MIN 100  /* 0x83, the no-save form: each drive's working current comes from the host's CONFIG (host/currents.py CURRENT_*), within */
 #define FW_CURRENT_MA_MAX 3000 /* the 42D's own range (servo42d/04: max 3000) */
-#define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/wire.py CURRENT_DEFAULT) */
+#define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/currents.py CURRENT_DEFAULT) */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
 /* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of web/assets/motion_space.json
  * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
@@ -150,6 +150,11 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */
 #define FW_ABS_AXIS 16384
 #define FW_NO_TURN INT16_MIN /* ORIGIN: this leg's turns are not changed */
+/* |whole turns| a CONFIG or ORIGIN may name (host/cal/calib.py MAX_TURNS: the full space spans -6.2..+3.8 turns); the refusals quote it */
+#define FW_MAX_TURNS 40
+/* stringize a macro's value, so a refusal's text is built from the constant it names */
+#define FW_STR_(x) #x
+#define FW_STR(x) FW_STR_(x)
 #define FW_TWO_PI (2 * 3.14159265358979323846)
 
 #endif

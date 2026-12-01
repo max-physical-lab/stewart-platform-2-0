@@ -15,7 +15,6 @@
 
 static const char *const STATE[] = {"booting", "off", "enabling", "on", "stopped", "fault", "clearing"};
 static const char *const ACTION[] = {"enable", "release", "stop", "clear", "reboot"};
-#define ALL ((1u << FW_N) - 1)
 
 static bool at_rest(fw_t *f, const char *action) {
     unsigned stale = fw_stale_legs(f);
@@ -55,7 +54,7 @@ static bool release_confirmed(fw_t *f, double now) {
     }
     f->release_ok_until = now + FW_RELEASE_CONFIRM;
     char s[24];
-    fw_legs_str(s, sizeof s, ALL & ~f->qok_mask);
+    fw_legs_str(s, sizeof s, FW_ALL_LEGS & ~f->qok_mask);
     snprintf(f->err, sizeof f->err, "release: legs %s hold the platform at an unknown height (no crank angle, qok 0) and it falls when they let go: "
              "Stop and support it, then Release again within %.0f s to confirm", s, FW_RELEASE_CONFIRM);
     return false;
@@ -68,7 +67,7 @@ bool fw_power(fw_t *f, double now, int action) {
     f->err[0] = 0;
     if (action == FW_POWER_ENABLE && (s == FW_OFF || s == FW_STOPPED)) {
         if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
-        if (f->qok_mask != ALL) return refuse(f, "enable: legs", ALL & ~f->qok_mask, "have no crank angle (qok 0): Release (twice), do not move the platform, reboot the legs");
+        if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->qok_mask, "have no crank angle (qok 0): Release (twice), do not move the platform, reboot the legs");
         if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
         if (s == FW_OFF) {
             for (int i = 0; i < FW_N; i++) { /* F3 1 first (it clears the lag a disabled drive has gathered and shifts its coordinates by it, servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
@@ -77,12 +76,12 @@ bool fw_power(fw_t *f, double now, int action) {
                 f->leg[i].drive = DV_ON;
                 f->leg[i].en_seen = false; /* (its 0x3A = 1 comes with the F3's effect: until then a disabled read is not a lost enable) */
             }
-            fw_expect(f, ALL);
+            fw_expect(f, FW_ALL_LEGS);
             f->last_tag = f->last_arr = NAN;
             f->en_tries = 0;
             f->state = FW_ENABLING;
             fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
-        } else if (fw_legs_where(f, 2) != ALL) { /* stopped after a clear that never ran the others */
+        } else if (fw_legs_where(f, 2) != FW_ALL_LEGS) { /* stopped after a clear that never ran the others */
             return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled: Release, then Enable");
         } else {
             fw_set_target_all(f); /* resume where it stands */
@@ -96,12 +95,12 @@ bool fw_power(fw_t *f, double now, int action) {
     } else if (action == FW_POWER_RELEASE && (s == FW_ON || s == FW_STOPPED || s == FW_FAULT)) {
         if (s != FW_FAULT) {
             if (!at_rest(f, "release")) return false;
-        } else if (f->booted_mask != ALL) {
+        } else if (f->booted_mask != FW_ALL_LEGS) {
             snprintf(f->err, sizeof f->err, f->cfg.hardened ? "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine"
                                                             : "release: the boot failed, there are no origins: power-cycle the machine"); /* (the unhardened text is the Python model's) */
             return false;
         }
-        if (f->qok_mask != ALL && !release_confirmed(f, now)) return false;
+        if (f->qok_mask != FW_ALL_LEGS && !release_confirmed(f, now)) return false;
         fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4) */
         fw_f5_all(f);
         f->state = FW_OFF;

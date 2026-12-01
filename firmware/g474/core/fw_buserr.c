@@ -1,5 +1,5 @@
 /* FDCAN bus-off and stuck-TX supervision (controller-g474 §4; lessons A2 L2, A3). Not in the Python model
- * (the simulated buses never fail, balance/can.py), so these are unit-tested in C only
+ * (the simulated buses never fail, plant/can.py), so these are unit-tested in C only
  * (test/ut_buserr.c) and are a bench item (docs/hardware/controller-g474.md §8).
  * The port restarts a bus that went bus-off (M_CAN does not come back by itself: clear CCCR.INIT, wait
  * 129 x 11 recessive bits) and tells the core; the core keeps the bus silent a moment after, counts the

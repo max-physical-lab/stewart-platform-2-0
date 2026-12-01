@@ -17,6 +17,7 @@ typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_t
 #define FW_FAULT_LEN 192
 #define FW_DUE_MAX 16
 #define FW_CTL_MAX 16 /* control frames (0x92 F3 F7 0x3D...) waiting for a bus that cannot take them now */
+#define FW_ALL_LEGS ((1u << FW_N) - 1) /* the legs as a bit mask */
 
 typedef struct fw_port {
     void *ctx;
@@ -108,7 +109,7 @@ typedef struct fw {
     unsigned qok_mask;                 /* legs whose q is the crank angle (an origin found); an adopted leg's q is relative to its power-up pose */
     bool boot_sent, cal_valid, use_turns;
     uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
-    int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/calib.py) */
+    int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/cal/calib.py) */
     int picked[FW_N];                  /* the whole turns each leg's last origin took (by continuity, or the window): HEALTH reports them and their CRC */
     uint16_t current_ma[FW_N];         /* each drive's working current, mA (0x83: written at the boot if the drive reads another) */
     uint32_t cfg_crc;                  /* crc32 of the 36 config bytes (6B 6b 6h 6H) the host sent (0: none yet) */
@@ -147,11 +148,11 @@ enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR, FW_POWE
 void fw_cfg_default(fw_cfg_t *c);
 void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now);
 void fw_set_cal(fw_t *f, const double *abs_zero, const double *land); /* the factory's: abs_zero motor rad, land crank rad */
-bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current); /* host/wire.py CONFIG; false: refused, f->err says why */
+bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current); /* host/link/wire.py CONFIG; false: refused, f->err says why */
 bool fw_config_ref(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current, unsigned ref_mask, const float *q_ref);
 /* CONFIG with its tail: the legs in ref_mask also get q_ref (crank rad: where the host last saw them at rest). A boot that has not read a leg yet
  * picks that leg's whole turn nearest to it, not from the CONFIG window; a leg that already has its angle, or a q_ref of its own (fw_q_forget), keeps it. */
-bool fw_origin(fw_t *f, double now, const int16_t *turns);   /* host/wire.py ORIGIN: the live re-zero of crank turns (fw_config.c); false: refused, f->err says why */
+bool fw_origin(fw_t *f, double now, const int16_t *turns);   /* host/link/wire.py ORIGIN: the live re-zero of crank turns (fw_config.c); false: refused, f->err says why */
 int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
 uint32_t fw_crc32(const uint8_t *p, size_t n);
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* true: counted in STATUS tgt (fw_admit.c) */

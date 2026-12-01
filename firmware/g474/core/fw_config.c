@@ -1,4 +1,4 @@
-/* The wiring the host tells the G474 at every connect (host/wire.py CONFIG, host/calib.py): each leg's drive
+/* The wiring the host tells the G474 at every connect (host/link/wire.py CONFIG, host/cal/calib.py): each leg's drive
  * address, which way +q turns it, the whole crank turns its boot residue is off, and the drive's working current. The firmware keeps
  * nothing across a reset: until the first CONFIG it does not know which address is which leg, so it does not boot. */
 #include <math.h>
@@ -6,8 +6,6 @@
 #include <string.h>
 
 #include "fw_core.h"
-
-#define MAX_TURNS 40 /* host/calib.py MAX_TURNS */
 
 uint32_t fw_crc32(const uint8_t *p, size_t n) { /* zlib.crc32 */
     uint32_t c = 0xFFFFFFFFu;
@@ -49,8 +47,8 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         if (addr[i] < 1 || addr[i] > FW_N || (seen >> addr[i] & 1)) return refuse(f, "addresses must be 1-6, each once");
         seen |= 1u << addr[i];
         if (sign[i] != 1 && sign[i] != -1) return refuse(f, "a sign is +1 or -1");
-        if (turns[i] > MAX_TURNS || turns[i] < -MAX_TURNS) return refuse(f, "a turn count is within +-40");
-        if (current[i] < FW_CURRENT_MA_MIN || current[i] > FW_CURRENT_MA_MAX) return refuse(f, "a working current is within 100-3000 mA");
+        if (turns[i] > FW_MAX_TURNS || turns[i] < -FW_MAX_TURNS) return refuse(f, "a turn count is within +-" FW_STR(FW_MAX_TURNS));
+        if (current[i] < FW_CURRENT_MA_MIN || current[i] > FW_CURRENT_MA_MAX) return refuse(f, "a working current is within " FW_STR(FW_CURRENT_MA_MIN) "-" FW_STR(FW_CURRENT_MA_MAX) " mA");
     }
     /* the wiring is never re-mapped under power: only while the machine is booting (a boot waiting for it, or one under
      * way) or off. Anywhere else the answer is no, even for the wiring it already has (nothing to resend then). */
@@ -93,9 +91,9 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
 }
 
 bool fw_config_ref(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current, unsigned ref_mask, const float *q_ref) {
-    const double lim = (MAX_TURNS + 1) * FW_TWO_PI / f->cfg.ratio; /* a q_ref is within the turns a CONFIG may name */
+    const double lim = (FW_MAX_TURNS + 1) * FW_TWO_PI / f->cfg.ratio; /* a q_ref is within the turns a CONFIG may name */
     for (int i = 0; i < FW_N; i++)
-        if ((ref_mask >> i & 1) && !(isfinite(q_ref[i]) && fabs((double)q_ref[i]) <= lim)) return refuse(f, "q_ref is finite and within +-40 turns");
+        if ((ref_mask >> i & 1) && !(isfinite(q_ref[i]) && fabs((double)q_ref[i]) <= lim)) return refuse(f, "q_ref is finite and within +-" FW_STR(FW_MAX_TURNS) " turns");
     if (!fw_config(f, now, addr, sign, turns, current)) return false;
     for (int i = 0; i < FW_N; i++) { /* a leg that has its angle, or the one it kept when its drive went silent, is the better reference; unless that one was
                                       * ambiguous (fw_turn_pick refused it): then the host's, which it stands behind (its last pose, its vision check) */
@@ -136,7 +134,7 @@ bool fw_origin(fw_t *f, double now, const int16_t *turns) {
     if (f->qok_mask != (1u << FW_N) - 1) return refuse(f, "origin: a leg has no crank angle yet");
     if (f->ndue || f->nctl) return refuse(f, "origin: a command is still being carried out: wait");
     for (int i = 0; i < FW_N; i++)
-        if (turns[i] != FW_NO_TURN && (turns[i] > MAX_TURNS || turns[i] < -MAX_TURNS)) return refuse(f, "origin: a turn count is within +-40");
+        if (turns[i] != FW_NO_TURN && (turns[i] > FW_MAX_TURNS || turns[i] < -FW_MAX_TURNS)) return refuse(f, "origin: a turn count is within +-" FW_STR(FW_MAX_TURNS));
     const double turn = FW_TWO_PI / f->cfg.ratio;
     int8_t sign[FW_N];
     int16_t held[FW_N];

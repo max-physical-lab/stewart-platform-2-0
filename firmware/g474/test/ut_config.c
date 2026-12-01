@@ -1,4 +1,4 @@
-/* The CONFIG (host/wire.py): which address is which leg, which way +q turns it, the turn counts. */
+/* The CONFIG (host/link/wire.py): which address is which leg, which way +q turns it, the turn counts. */
 #include <string.h>
 
 #include "ut.h"

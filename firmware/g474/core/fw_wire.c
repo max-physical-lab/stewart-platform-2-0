@@ -106,7 +106,7 @@ static size_t whole_chars(const char *s, size_t n) { /* n bytes of UTF-8 less a 
     return n;
 }
 
-static uint8_t *text(uint8_t *p, const char *s) { /* host/wire.py _text: UTF-8, at most 200 bytes, a cut character dropped whole */
+static uint8_t *text(uint8_t *p, const char *s) { /* host/link/wire.py _text: UTF-8, at most 200 bytes, a cut character dropped whole */
     size_t n = strlen(s);
     if (n > FW_MAX_TEXT) n = FW_MAX_TEXT;
     n = whole_chars(s, n);
@@ -125,7 +125,7 @@ static size_t frame(uint8_t *body, size_t n, uint8_t *out) { /* body: type + pay
 }
 
 size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc, uint16_t tgt, uint16_t ack) {
-    static const uint8_t drive_code[] = {1, 0, 2, 3}; /* fw_dv (off on tripped clearing) -> host/wire.py DRIVES (on off tripped clearing) */
+    static const uint8_t drive_code[] = {1, 0, 2, 3}; /* fw_dv (off on tripped clearing) -> host/link/wire.py DRIVES (on off tripped clearing) */
     uint8_t body[FW_MAX_FRAME], *p = body;
     p = u8(p, WT_STATUS);
     p = u16(p, seq);
@@ -182,7 +182,7 @@ void fw_deframer_init(fw_deframer *d) { memset(d, 0, sizeof *d); }
 
 enum { CONFIG_LEN = 2 + FW_N + FW_N + 2 * FW_N + 2 * FW_N }; /* CONFIG's payload without the tail: seq, addr, sign, turns, current */
 
-static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload (the CRC cut); host/wire.py _decode */
+static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload (the CRC cut); host/link/wire.py _decode */
     const uint8_t *p = b + 1;
     size_t len = n - 1;
     memset(m, 0, sizeof *m);

@@ -1,4 +1,4 @@
-/* The USB link's CDC interface (a virtual COM port, host/wire.py's frames over it): bytes from the PC go to the core in
+/* The USB link's CDC interface (a virtual COM port, host/link/wire.py's frames over it): bytes from the PC go to the core in
  * the USB interrupt; bytes to the PC go out one transfer at a time. A STATUS (droppable) is sent only when nothing is in
  * flight and nothing waits: one stale by a tick is worth nothing. A REPLY is queued, not dropped. */
 #include "hal_port.h"

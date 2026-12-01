@@ -14,7 +14,6 @@
 
 #define AMBIGUOUS 0.25   /* of a turn (host/continuity.py AMBIGUOUS): past it the two nearest whole turns are almost equally far */
 #define PRE_KEEP 1.0     /* s with no give-up before a leg's q_pre is let go (a run of misses is FW_MISSES x FW_NO_REPLY = 0.45 s) */
-#define MAX_TURNS 40     /* host/calib.py MAX_TURNS */
 
 /* a request to leg i was given up on (fw_run, before misses counts it): the first of a run keeps the leg's q as it was */
 void fw_q_giveup(fw_t *f, int i, double t) {
@@ -81,7 +80,7 @@ bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
     if (isfinite(l->q_ref)) {
         double d = l->q_ref - res, kk = nearbyint(d / turn), r = d - kk * turn;
         char m[112];
-        if (fabs(r) > AMBIGUOUS * turn || fabs(kk) > MAX_TURNS) {
+        if (fabs(r) > AMBIGUOUS * turn || fabs(kk) > FW_MAX_TURNS) {
             snprintf(m, sizeof m, "leg %d ambiguous: \xce\x94%+.1f deg from the last angle (over %.0f%% of a turn): no crank angle; CONFIG its q_ref, reboot it", i,
                      -r * (180.0 / M_PI), AMBIGUOUS * 100);
             l->amb = true;

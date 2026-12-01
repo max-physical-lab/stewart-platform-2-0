@@ -1,4 +1,4 @@
-/* The PC <-> G474 USB wire: host/wire.py is the format (its docstring is the spec), this is its C end. The two
+/* The PC <-> G474 USB wire: host/link/wire.py is the format (its docstring is the spec), this is its C end. The two
  * encoders and the two decoders are compared byte for byte (tests/test_g474c_wire.py).
  *
  * A frame is COBS(type u8, payload, crc16 u16) 0x00, little-endian, crc16 = CRC-16/CCITT-FALSE over type +
@@ -9,8 +9,8 @@
 #define FW_WIRE_H
 #include "fw_core.h"
 
-#define FW_MAX_FRAME 512         /* host/wire.py MAX_FRAME: a frame's bytes before COBS */
-#define FW_MAX_TEXT 200          /* host/wire.py MAX_TEXT */
+#define FW_MAX_FRAME 512         /* host/link/wire.py MAX_FRAME: a frame's bytes before COBS */
+#define FW_MAX_TEXT 200          /* host/link/wire.py MAX_TEXT */
 #define FW_WIRE_OUT 340          /* the longest frame we send: a STATUS with 200 bytes of text, COBS-coded, plus its 0x00 */
 #define FW_NONE_US INT64_MIN     /* "none yet" (a NaN time) */
 

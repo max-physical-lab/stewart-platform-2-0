@@ -3,13 +3,12 @@
 
 #include "fw_core.h"
 
-#define ALL ((1u << FW_N) - 1)
 
 static void enabled_step(fw_t *f) {
     if (f->state != FW_ENABLING && f->state != FW_STOPPED) return; /* released or failed meanwhile */
-    if (!fw_fresh(f, ALL)) {
+    if (!fw_fresh(f, FW_ALL_LEGS)) {
         fw_at(f, f->now + FW_RECHECK, TS_ENABLED, 0, NAN);
-    } else if (fw_legs_where(f, 2) != ALL) {
+    } else if (fw_legs_where(f, 2) != FW_ALL_LEGS) {
         unsigned miss = fw_legs_where(f, 1);
         if (f->state == FW_ENABLING && f->en_tries < FW_ENABLE_TRIES) { /* asked again: a lost frame is not a fault yet */
             f->en_tries++;
@@ -35,7 +34,7 @@ static void enabled_step(fw_t *f) {
 }
 
 static void released(fw_t *f) {
-    if (f->state == FW_OFF && !fw_fresh(f, ALL)) {
+    if (f->state == FW_OFF && !fw_fresh(f, FW_ALL_LEGS)) {
         fw_at(f, f->now + FW_RECHECK, TS_RELEASED, 0, NAN);
         return;
     }
@@ -126,7 +125,7 @@ void fw_due_run(fw_t *f, const fw_due *d) {
             fw_send_ctl(f, i, 0xF3, false);
             if (f->leg[i].drive != DV_TRIPPED) f->leg[i].drive = DV_OFF; /* Enable waits for a clear of those */
         }
-        fw_expect(f, ALL);
+        fw_expect(f, FW_ALL_LEGS);
         fw_at(f, f->now + FW_SETTLE, TS_RELEASED, 0, NAN);
         break;
     case TS_RELEASED: released(f); break;

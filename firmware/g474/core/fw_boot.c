@@ -35,7 +35,7 @@ static const cfgstep CFG[] = {
     [B_AUTO] = {0x01, -1, 0, {0}, 4, {0x01, 0x31, 0, 0}}, /* written blind: 0x31 auto-report off */
 };
 
-/* the step's setting for leg i: B_CUR carries that leg's working current (the host's CONFIG: host/calib.py current_ma) */
+/* the step's setting for leg i: B_CUR carries that leg's working current (the host's CONFIG: host/cal/calib.py current_ma) */
 static const cfgstep *cfg_of(const fw_t *f, int i, int s, cfgstep *tmp) {
     if (s != B_CUR) return &CFG[s];
     *tmp = CFG[s];

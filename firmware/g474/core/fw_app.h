@@ -1,4 +1,4 @@
-/* The firmware's one object above the core: the USB link (host/wire.py) on one side, the core on the other.
+/* The firmware's one object above the core: the USB link (host/link/wire.py) on one side, the core on the other.
  * Still no HAL: the target gives it bytes and time, and takes bytes and frames out (fw_app_port, fw_port). */
 #ifndef FW_APP_H
 #define FW_APP_H
@@ -34,7 +34,7 @@ typedef struct {
     double t_boot;                        /* the core's clock at fw_app_init: HEALTH's up_ms counts from it */
 } fw_app;
 
-#define FW_HEALTH_TICKS 80 /* STATUS ticks per HEALTH frame: 10 Hz at the 800 Hz tick (the diagnostic frame, host/wire.py HealthMsg) */
+#define FW_HEALTH_TICKS 80 /* STATUS ticks per HEALTH frame: 10 Hz at the 800 Hz tick (the diagnostic frame, host/link/wire.py HealthMsg) */
 
 /* `reset`: why the chip came up. Console log only: no reset flag says the drives lost their power (NRST and every
  * internal reset leave them running), so whether the machine may be moving is the boot's own 0x3A of each drive

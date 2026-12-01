@@ -1,6 +1,6 @@
 /* The console's lines: the ESP32 bridge's diagnostics (the bridge was removed in 02a910e0), one per event, with the
  * bus the event is on after the letter (the bridge has one bus, this has three). Text, newline-ended, written to
- * the debug UART (never the USB link: its frames are binary, host/wire.py).
+ * the debug UART (never the USB link: its frames are binary, host/link/wire.py).
  *
  *   A <bus> <alerts_hex> <t_us> <last_tx_us> <last_rx_us> <outstanding>   an FDCAN error flag (bus error, TX failed,
  *                                                                          arbitration lost, error passive, bus-off, RX FIFO full)

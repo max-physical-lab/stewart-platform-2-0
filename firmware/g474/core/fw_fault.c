@@ -5,7 +5,6 @@
 
 #include "fw_core.h"
 
-#define ALL ((1u << FW_N) - 1)
 
 /* every drive is done booting (an origin found, or the drive adopted: it was enabled at power-up). Off, unless some drive
  * was enabled: the G474 was reset under a running machine, which may still be moving, so the boot ends in fault, the

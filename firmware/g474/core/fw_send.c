@@ -22,7 +22,7 @@ static void span(fw_bus *b, double a, double e) { /* the last WIRES frames' (sta
     b->span_len = m + 1;
 }
 
-/* a frame to drive `leg` over its bus (balance/can.py Bus.send's timing): the wire time is
+/* a frame to drive `leg` over its bus (plant/can.py Bus.send's timing): the wire time is
  * predicted here; the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
 bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
     fw_bus *b = &f->bus[fw_bus_of(f, leg)];
