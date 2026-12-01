@@ -37,6 +37,38 @@ FW_HOLD = const("HOLD")  # s: fw_cfg.h FW_HOLD, how long the G474 plays past its
 ENABLE_GAP = np.radians(3.0)  # rad: the first angles sent with the drives on may differ from what they read by this much
 
 
+def tick_thread_qos() -> None:
+    """Darwin: the calling thread at USER_INTERACTIVE QoS, the highest class the scheduler gives a thread that is not a UI handler, so the
+    tick is not queued behind default-QoS work under load. Elsewhere nothing changes."""
+    if sys.platform != "darwin":
+        return
+    import ctypes
+
+    ctypes.CDLL("libSystem.B.dylib").pthread_set_qos_class_self_np(0x21, 0)  # QOS_CLASS_USER_INTERACTIVE
+
+
+def tick_thread_time_constraint(period: float, computation: float, constraint: float) -> None:
+    """Darwin: the calling thread under a Mach time-constraint policy: each `period` s it is due `computation` s of CPU that must finish
+    within `constraint` s, so the scheduler runs it ahead of default-QoS work instead of queueing it. Elsewhere nothing changes."""
+    if sys.platform != "darwin":
+        return
+    import ctypes
+
+    class Timebase(ctypes.Structure):
+        _fields_ = [("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32)]
+
+    class TimeConstraint(ctypes.Structure):
+        _fields_ = [("period", ctypes.c_uint32), ("computation", ctypes.c_uint32), ("constraint", ctypes.c_uint32), ("preemptible", ctypes.c_int)]
+
+    lib = ctypes.CDLL("libSystem.B.dylib")
+    tb = Timebase()
+    lib.mach_timebase_info(ctypes.byref(tb))
+    per_s = tb.denom / tb.numer * 1e9  # mach absolute units per second
+    pol = TimeConstraint(int(period * per_s), int(computation * per_s), int(constraint * per_s), 0)
+    THREAD_TIME_CONSTRAINT_POLICY = 2
+    lib.thread_policy_set(lib.mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(pol), 4)
+
+
 class RealRunner:
     def __init__(self, host: Host, machine, clock: Clock, rate: float = HOST_HZ, log=None, sensor=None):
         """sensor: the camera on the tick (host/served/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
@@ -88,6 +120,8 @@ class RealRunner:
             time.sleep(HELD_POLL if c.held() else (0 if c.scale > 0 else PAUSED_POLL))
 
     def _loop(self) -> None:
+        tick_thread_qos()
+        tick_thread_time_constraint(1 / self.rate, 0.5 / self.rate, 1 / self.rate)
         period = 1 / self.rate
         prev: float | None = None
         while not self._stop.is_set():
