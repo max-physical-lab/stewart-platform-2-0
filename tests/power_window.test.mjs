@@ -20,7 +20,7 @@ test('power off with a tripped leg: the clear comes first, unchanged', () => {
 
 test('the three Power commands stay on one line: nowrap in the row, the small size pads less (no global .btn change)', () => {
   const c = css('components.css');
-  assert.match(c, /\.cells\.three > button \{[^}]*white-space: nowrap;[^}]*min-width: 0;/);
+  assert.match(c, /\.cells > button \{[^}]*white-space: nowrap;[^}]*min-width: 0;/);
   assert.match(c, /\.win\[data-size="s"\] \.cells\.three > button \{ padding-inline:/);
   assert.doesNotMatch(c, /\n\.btn \{[^}]*white-space/);
 });
