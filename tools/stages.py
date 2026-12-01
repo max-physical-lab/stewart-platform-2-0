@@ -7,7 +7,9 @@ log bytes, the CPU seconds of its whole process tree, how long it has been idle,
 
 Stall: a stage whose log has not grown AND whose tree used no CPU for `--stall` minutes (default 30) is hung, not busy (a silent stage
 burning CPU is `silent, busy`; a SIGSTOPped one, the lane's memory watchdog, is `PAUSED`): its group is killed, rc 124, the pipeline stops.
-SIGTERM/SIGINT kill the stage's group (`interrupted`). Every runner is in /tmp/sp2-jobs while alive: `ps` lists what runs on this machine,
+SIGTERM/SIGINT kill the stage's group (`interrupted`). A runner killed with SIGKILL cannot: its stage's group keeps running with the
+stage's status still `running`, so every `run` first reaps such groups (`reap_orphans`: the group's leader must still be the process
+recorded, same pid and start time). Every runner is in /tmp/sp2-jobs while alive: `ps` lists what runs on this machine,
 and the same job already running is refused at the same commit (DUP_RC 17; SP2_ALLOW_DUP=1 overrides) or reported at another.
 `status NAME` prints a pipeline's status.json; `list` names the pipelines.
 """
@@ -33,7 +35,7 @@ OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
 DUP_RC = 17
 
-from core.proc import kill_group
+from core.proc import group_alive, kill_group, leader_start
 from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
 
 SPACE = [  # the motion space and what is derived from it (was `npm run space`, one && chain)
@@ -104,7 +106,11 @@ class Status:
             {"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)]}
 
     def save(self) -> None:
-        durable.replace_file(self.path, json.dumps(self.data, indent=1).encode(), fullsync=False)  # (a reader never sees half of it)
+        _write_status(self.path, self.data)
+
+
+def _write_status(path: Path, data: dict) -> None:
+    durable.replace_file(path, json.dumps(data, indent=1).encode(), fullsync=False)  # (a reader never sees half of it)
 
 
 def _slug(cmd: str) -> str:
@@ -120,6 +126,10 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
     with open(log, "wb") as fh:
         proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
                                 env={**os.environ, "PYTHONUNBUFFERED": "1", "SP2_STAGED": "1"})
+        # The group is the stage's own session (pgid == its leader's pid). Recorded now, so a runner killed before the next tick still
+        # leaves reap_orphans what it needs: the group, and the leader's start time (a pid is reused, the start time is not).
+        s.update(pid=proc.pid, pgid=proc.pid, leader_started=leader_start(proc.pid))
+        st.save()
         counted = [0]  # bytes through the pump: the log's size and what the caller sees are the same stream
         pump = threading.Thread(target=_pump, args=(proc.stdout, fh, counted), daemon=True)
         pump.start()
@@ -129,7 +139,6 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
             _kill(proc)
 
         old = {sg: signal.signal(sg, stop) for sg in (signal.SIGTERM, signal.SIGINT)}
-        s["pid"] = proc.pid
         last_size, last_cpu, last_progress = 0, 0.0, t0
         try:
             while True:
@@ -160,6 +169,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
         finally:
             for sg, h in old.items():
                 signal.signal(sg, h)
+            kill_group(proc.pid, proc)  # (this runner never leaves its stage's group behind: nor a grandchild it started)
     pump.join(5)
     if interrupted:
         s["state"] = "interrupted"
@@ -188,11 +198,59 @@ def _kill(proc: subprocess.Popen) -> None:
     kill_group(proc.pid, proc)
 
 
+def _alive(pid) -> bool:
+    if not isinstance(pid, int):
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:  # (another user's process: it exists)
+        pass
+    return True
+
+
+def reap_orphans() -> list[str]:
+    """Kill the stage groups that a dead runner left running (its status still says `running`), and mark those stages `reaped`. A
+    group is killed only when its leader is the recorded process (same pid and start time); a group whose leader is gone is left alone
+    (the pid may be reused). Returns one line per record it touched."""
+    msgs = []
+    for f in sorted(OUT.glob("**/status.json")) if OUT.is_dir() else []:
+        try:
+            d = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if _alive(d.get("pid")):  # (a live runner owns its stages)
+            continue
+        changed = False
+        for s in d.get("stages", []):
+            pgid = s.get("pgid")
+            if s.get("state") != "running" or not pgid:
+                continue
+            if not group_alive(pgid):
+                note = "already gone"
+            elif s.get("leader_started") and leader_start(pgid) == s["leader_started"]:
+                kill_group(pgid)
+                note = "killed"
+            else:
+                msgs.append(f"{f}: stage {s.get('n')} group {pgid} left alone: its leader is not the recorded process")
+                continue
+            s.update(state="reaped", ended=_now())
+            changed = True
+            msgs.append(f"{f}: stage {s.get('n')} of the dead runner {d.get('pid')} reaped ({note}): {s.get('cmd')}")
+        if changed:
+            d.update(state="interrupted", ended=_now())
+            _write_status(f, d)
+    return msgs
+
+
 def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.0, stall_min: float = 30.0, ident: str | None = None,
         allow_dup: bool = False, cwd: Path = ROOT) -> int:
     """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
     registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) at the same commit and reported
-    at another, unless `allow_dup`."""
+    at another, unless `allow_dup`. First reaps what dead runners left running (reap_orphans)."""
+    for msg in reap_orphans():
+        say(f"[{name}] {msg}")
     out.mkdir(parents=True, exist_ok=True)
     st = Status(name, cmds, out)
     ident = ident or f"pipeline:{name}"

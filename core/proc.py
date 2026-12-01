@@ -20,6 +20,11 @@ def group_alive(pgid: int) -> bool:
     return True
 
 
+def leader_start(pid: int) -> str:
+    """The process's start time (ps lstart): with its pid it names the process, since a pid is reused. "" when it is gone."""
+    return subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+
+
 def kill_group(pgid: int, leader: subprocess.Popen | None = None, grace: float = 5.0) -> None:
     """SIGTERM the group, then SIGKILL whatever is still in it after `grace` s. `leader` is the group's Popen when this process started it:
     it is waited on here, because a zombie leader keeps the group visible until it is reaped."""

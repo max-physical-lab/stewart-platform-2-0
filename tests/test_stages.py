@@ -17,6 +17,9 @@ stages = importlib.util.module_from_spec(spec)
 sys.modules["stages"] = stages
 spec.loader.exec_module(stages)
 jobreg = sys.modules["jobreg"]  # (stages puts tools/ on the path and imports it)
+from core.proc import group_alive
+
+TOOLS = Path(__file__).resolve().parent.parent / "tools"
 
 
 @pytest.fixture(autouse=True)
@@ -26,6 +29,7 @@ def registry(tmp_path, monkeypatch):  # (never the machine's real /tmp/sp2-jobs:
     # pytest itself may run under a runner (the lane's stages.py sets SP2_STAGED): then an in-process `exec` is os.execvp and
     # replaces pytest with the job, every later test dropped and the run exiting 0 (12-01: the full suite, 92 % in)
     monkeypatch.delenv("SP2_STAGED", raising=False)
+    monkeypatch.setattr(stages, "OUT", tmp_path / "stages-out")  # (reap_orphans scans OUT: never the machine's real pipelines' records)
 
 
 def status(out):
@@ -117,3 +121,49 @@ def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):
                        capture_output=True, text=True, cwd=root,  # (uv warns on stderr that --frozen/--no-sync mean nothing with --no-project)
                        env={**{k: v for k, v in os.environ.items() if k not in ("UV_FROZEN", "UV_NO_SYNC")}, "SP2_STAGED": "1"})
     assert r.returncode == 0 and r.stdout == "hi there\n" and r.stderr == ""
+
+
+def test_a_finished_stage_leaves_no_process_of_its_group_behind(tmp_path):
+    assert stages.run("t", ["sleep 60 & echo $!"], tmp_path, tick=0.2) == 0
+    d = status(tmp_path)
+    assert not group_alive(d["stages"][0]["pgid"])  # (the background sleep was in the stage's group: the runner's finally killed it)
+
+
+def test_a_sigkilled_runner_leaves_its_stage_group_and_the_next_run_reaps_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(stages, "OUT", tmp_path)  # (reap looks under OUT: the records of this test live there)
+    out = tmp_path / "o"
+    code = (f"import sys, pathlib; sys.path.insert(0, {str(TOOLS)!r}); import stages, jobreg\n"
+            f"jobreg.REG = pathlib.Path({str(tmp_path / 'reg-runner')!r})\n"
+            f"stages.run('t', ['sleep 60 & sleep 60'], pathlib.Path({str(out)!r}), tick=0.2)\n")
+    runner = subprocess.Popen([sys.executable, "-c", code])
+    try:
+        end = time.monotonic() + 20
+        while True:  # the stage's group is recorded while it runs
+            d = status(out) if (out / "status.json").exists() else {"stages": [{}]}
+            if d["stages"][0].get("pgid") and d["stages"][0].get("state") == "running":
+                break
+            assert time.monotonic() < end, "the runner never recorded its stage"
+            time.sleep(0.05)
+        pgid = d["stages"][0]["pgid"]
+        runner.kill()
+    finally:
+        runner.wait()  # (reaped: a zombie runner would still look alive to reap_orphans)
+    assert group_alive(pgid)  # the stage outlived its runner
+    assert stages.run("t", ["echo next"], tmp_path / "o2", tick=0.2) == 0
+    assert not group_alive(pgid)
+    assert status(out)["stages"][0]["state"] == "reaped" and status(out)["state"] == "interrupted"
+
+
+def test_a_group_whose_leader_is_not_the_recorded_process_is_left_alone(tmp_path, monkeypatch):
+    monkeypatch.setattr(stages, "OUT", tmp_path)
+    out = tmp_path / "o"
+    out.mkdir()
+    sleeper = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    try:
+        (out / "status.json").write_text(json.dumps({"name": "t", "pid": 999999, "state": "running", "stages": [
+            {"n": 1, "cmd": "sleep 30", "state": "running", "pgid": sleeper.pid, "leader_started": "a start time that is not this one"}]}))
+        assert stages.run("t", ["echo ok"], tmp_path / "o2", tick=0.2) == 0
+        assert group_alive(sleeper.pid) and status(out)["stages"][0]["state"] == "running"  # (a reused pid is not ours to kill)
+    finally:
+        sleeper.kill()
+        sleeper.wait()
