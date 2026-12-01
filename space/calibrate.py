@@ -19,7 +19,7 @@ IK somewhere are skipped, each checked to be one the slack stops (else a
 miss). Exit 1 on a miss or on a row FORM covers less than three times.
 Sampled, not proven. The defaults are the documented run (docs/architecture.md:
 the current space's paths, evals/carried.json, 1.5× each task's end, 612
-samples a pose); give older spaces' design/out/space_tasks.json too. Pairs:
+samples a pose); give older spaces' <state>/space_tasks.json too. Pairs:
 the ones listed above, not every pair the probe reads.
 
     uv run python -m space.calibrate [tasks.json …] [--extra evals/carried.json] [--beyond 1.5] [--n 200]
@@ -44,7 +44,7 @@ from .cores import workers
 from .error import ERR, curves, ratios, slack, states
 from core.angle import wrap
 from .oracle import STEP, WALK, ball
-from .pipeline import TASKS
+from .pipeline import tasks_path
 from .platform import Platform
 from .scene import ASSETS, load_scene
 
@@ -187,7 +187,7 @@ def needed(lin, quad, r, need, times: float = 1.0) -> tuple:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("tasks", nargs="*", default=[str(TASKS)], help="space_tasks.json files (default: the current space's)")
+    ap.add_argument("tasks", nargs="*", default=[str(tasks_path())], help="space_tasks.json files (default: the current space's)")
     ap.add_argument("--extra", default="evals/carried.json",
                     help="a JSON with poses: each walked toward from zero, straight and through home ('' for none)")
     ap.add_argument("--beyond", type=float, default=1.5,

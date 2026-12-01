@@ -1,5 +1,7 @@
 """core/paths.py: today's paths by default, one env var moves them, and the endpoint table is well formed."""
 
+import argparse
+import importlib
 import ipaddress
 import json
 import subprocess
@@ -25,20 +27,63 @@ def clean_env(monkeypatch):
 
 def test_defaults_are_todays_paths():
     assert paths.runs_dir() == paths.ROOT / "design/out/runs"
-    assert paths.calibration_path() == calib.PATH == calib.default_path()
+    assert paths.calibration_path() == calib.default_path()
     assert paths.state_dir() == paths.ROOT / "design/out"
     assert paths.rig_json() == paths.ROOT / "web/assets/rig.json"
     assert paths.out_dir("balance") == paths.ROOT / "design/out/balance"
 
 
-def test_report_outputs_follow_state_dir(monkeypatch, tmp_path):
-    """Eval and ident entry points write their default outputs under SP2_STATE_DIR (felix), not under the repo's design/out."""
-    import importlib
+_REAL_PARSE = argparse.ArgumentParser.parse_args  # captured before any test patches it
+
+# (module, argv that makes its parser valid, the attribute holding the -o/--out/--dir default, its state-relative path).
+# attr None: the module's --sim directory from bringup._paths (no --dir), which is not an argparse default.
+DEFAULTS = [
+    ("evals.validate", [], "out", "balance"),
+    ("evals.sensing", [], "out", "balance"),
+    ("evals.scenarios", [], "out", "balance"),
+    ("evals.fidelity", [], "out", "balance"),
+    ("evals.montecarlo", [], "out", "balance"),
+    ("evals.record", [], "out", "runs"),
+    ("ident.validate", ["--selftest"], "out", "validate"),
+    ("ident.dryrun", [], "dir", "bringup/dry"),
+    ("vision.backing", [], "out", "board"),
+    ("ident.bringup", [], None, "bringup/sim"),
+]
+
+
+class _Parsed(Exception):
+    """Stops main() right after its parse: no sim, no mkdir, nothing written."""
+
+
+def _default(monkeypatch, module: str, argv: list, attr):
+    mod = importlib.import_module(module)
+    if attr is None:
+        return mod._paths("sim", None)[1]
+    seen = {}
+
+    def grab(self, args=None, namespace=None):
+        seen["ns"] = _REAL_PARSE(self, argv, namespace)
+        raise _Parsed
+
+    monkeypatch.setattr(argparse.ArgumentParser, "parse_args", grab)
+    with pytest.raises(_Parsed):
+        mod.main()
+    return getattr(seen["ns"], attr)
+
+
+@pytest.mark.parametrize("module,argv,attr,rel", DEFAULTS, ids=[d[0] for d in DEFAULTS])
+def test_report_default_follows_state_dir(monkeypatch, module, argv, attr, rel, tmp_path):
+    """Each report default lands under SP2_STATE_DIR when it is set, and at the repo's design/out (the old location) when not."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    assert paths.out_dir("balance") == tmp_path / "balance"
-    # evals.sensing: the sim check is stubbed (its seconds are not what this checks); main() must write under the default -o
-    sensing = importlib.import_module("evals.sensing")
-    plots = importlib.import_module("evals.plots")
+    assert _default(monkeypatch, module, argv, attr) == tmp_path / rel
+    monkeypatch.delenv("SP2_STATE_DIR")
+    assert _default(monkeypatch, module, argv, attr) == paths.ROOT / "design/out" / rel
+
+
+def test_sensing_main_writes_under_state_dir(monkeypatch, tmp_path):
+    """The default -o is written, not just computed: sensing's check is stubbed (its seconds are not what this checks)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    sensing, plots = importlib.import_module("evals.sensing"), importlib.import_module("evals.plots")
     zero = [0.0, 0.0]
     stub = {"seen": 1.0, "frame_rms": zero, "est_rms": zero, "vel_rms": zero, "latest_rms": zero, "speed_max": 0.0}
     monkeypatch.setattr(sensing, "check", lambda *a, **k: stub)
@@ -46,10 +91,6 @@ def test_report_outputs_follow_state_dir(monkeypatch, tmp_path):
     monkeypatch.setattr("sys.argv", ["evals.sensing"])
     sensing.main()
     assert (tmp_path / "balance" / "sensing.json").is_file()
-    # ident.bringup: SIM_DIR is read at import, so a fresh interpreter (no cached module from another test)
-    code = "from ident import bringup; print(bringup.SIM_DIR)"
-    out = subprocess.run([sys.executable, "-c", code], cwd=paths.ROOT, capture_output=True, text=True, check=True)
-    assert out.stdout.strip() == str(tmp_path / "bringup" / "sim")
 
 
 def test_state_dir_env_moves_everything(monkeypatch, tmp_path):

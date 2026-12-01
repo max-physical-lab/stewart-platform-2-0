@@ -2,7 +2,7 @@
 
 lab (11 §2.O): a second camera opener. It runs only while camd is stopped: usb: is refused while camd holds the camera (vision/camowner.py).
 
-    uv run python -m vision.snap --camera usb:0 --out design/out/vision/snap.jpg [--frames 30] [--polarity either]
+    uv run python -m vision.snap --camera usb:0 --out "$(uv run python -m core.paths state)/vision/snap.jpg" [--frames 30] [--polarity either]
     uv run python -m vision.snap --camera video:clip.avi --out snap.jpg
 
 Writes the last frame with the detected outline (green: center cross, fitted ellipse, d_px, confidence, track/acquire) and

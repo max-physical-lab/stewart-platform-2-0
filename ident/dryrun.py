@@ -1,6 +1,6 @@
 """The bring-up's end-to-end dry run on a machine with a hidden truth (docs/bringup.md "Runbook").
 
-    sh tools/run.sh -m 2 -o design/out/bringup/dry 4 uv run python -m ident.dryrun [--seed 0] [--case mix] [--dir D]
+    sh tools/run.sh -m 2 -o design/out/bringup/dry 4 uv run python -m ident.dryrun --dir design/out/bringup/dry [--seed 0] [--case mix]
 
 1. every step of `ident.bringup` in order, `--sim`, on a machine whose zero errors, drive, camera (where, how late), wiring, balls
    and wall the steps are not told (ident/truth.py) -> calibration.json;

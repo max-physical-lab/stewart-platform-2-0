@@ -18,7 +18,7 @@ applies them; it reports the CRC it holds, and the host refuses to drive a G474 
 is the host's own (Host.cal). A leg that reads wrong by whole turns (moved while the G474 was off, or calibrated by eye) is re-zeroed live,
 in any state, by host/cal/rezero.py (ORIGIN: nothing moves; it saves `turns` and `zero`). To change the working current: edit `current_ma`, Release the machine (off), reconnect:
 the host sends the new CONFIG to the off G474, whose boot provisions every drive again (0x83, RAM only: each drive's
-flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
+flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else <state>/calibration.json.
 `save`/`write_host` write through host/cal/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).
 """
 
@@ -37,7 +37,6 @@ from ..link.wiremsg import N
 VERSION = 1
 RATIO = 16  # the gearbox (rig.json gearbox.ratio; tests/test_calib.py checks it)
 TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
-PATH = Path(__file__).resolve().parents[2] / "design" / "out" / "calibration.json"
 MAX_TURNS = 40  # |turns| beyond this is not a crank (the full space spans -6.2..+3.8 turns of 22.5°)
 MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
 FIELDS = {  # field -> (the bring-up step that makes it)

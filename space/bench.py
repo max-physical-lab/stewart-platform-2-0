@@ -33,11 +33,9 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from . import benchwork as W
 
-ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "design" / "out" / "bench.json"
-POSES = ROOT / "design" / "out" / "bench_poses.json"
 SEED = 2026
 REACH = [[0, -60, 0, 0, 0, 0], [40, 0, 20, 0, 0, 0], [0, 0, 30, 0, 0, -40], [0, 0, 0, 25, 0, 0]]
 WALKS = [[0, -60, 0, 0, 0, 0], [0, 0, 0, 25, 0, 0], [0, 0, 60, 0, 0, 0], [40, 0, 20, 0, 0, 0],
@@ -52,19 +50,20 @@ def timed(f, *a):
 
 
 def inputs(py, quick: bool) -> dict:
-    """The seeded poses (cached in design/out/bench_poses.json for this space's signature)."""
+    """The seeded poses (cached in <state>/bench_poses.json for this space's signature)."""
+    poses = paths.out_dir("bench_poses.json")
     n = 3 if quick else 20
     key = {"signature": py.signature(), "seed": SEED, "n": n, "box": W.BOX.tolist()}
     try:
-        doc = json.loads(POSES.read_text())
+        doc = json.loads(poses.read_text())
         cached = {k: v for k, v in doc.items() if k in key} == key
     except (OSError, ValueError):
         cached = False
     if not cached:
         t = time.perf_counter()
         doc = {**key, **W.poses(py, n, SEED)}
-        POSES.parent.mkdir(parents=True, exist_ok=True)
-        POSES.write_text(json.dumps(doc))
+        poses.parent.mkdir(parents=True, exist_ok=True)
+        poses.write_text(json.dumps(doc))
         print(f"poses: {len(doc['near'])} near contact from {len(doc['targets'])} walks, "
               f"{time.perf_counter() - t:.0f} s", flush=True)
     return doc
@@ -98,7 +97,7 @@ def main(argv=None) -> dict:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--quick", action="store_true", help="a few items each, no joint-limit sweep")
     ap.add_argument("--only", help="comma-separated workload names (a1,a2,…)")
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--out", type=Path, default=paths.out_dir("bench.json"))
     a = ap.parse_args(argv)
     t, c = time.perf_counter(), time.process_time()
     py = W.Py()

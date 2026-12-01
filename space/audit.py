@@ -3,7 +3,7 @@ real error ball sampled, the IK and the full exact check at each sample).
 
     uv run python -m space.audit [motion_space.json] [tasks.json] [--workers N] [--n 600] [--n-path 200] [--step 5]
 
-With the tasks file (`npm run space` writes design/out/space_tasks.json):
+With the tasks file (`npm run space` writes <state>/space_tasks.json):
 every task's certified path, home's cone, each ball's balance cap. A doc
 without one (an old one's, which kept no paths): its extents' poses, each
 reached from zero on a straight line (through home where that leaves the
@@ -27,7 +27,7 @@ import numpy as np
 
 from .oracle import N, N_PATH, STEP, Oracle, certified
 from .cores import count, workers
-from .pipeline import TASKS
+from .pipeline import tasks_path
 from .scene import ASSETS
 
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
@@ -74,7 +74,7 @@ def main() -> None:
     a = ap.parse_args()
     doc = json.loads(Path(a.doc).read_text())
     tasks = json.loads(Path(a.tasks).read_text()) if a.tasks else \
-        json.loads(TASKS.read_text()) if a.doc == str(ASSETS / "motion_space.json") and TASKS.exists() else None
+        json.loads(tasks_path().read_text()) if a.doc == str(ASSETS / "motion_space.json") and tasks_path().exists() else None
     if tasks is not None and tasks["signature"] != doc["signature"]:
         sys.exit(f"tasks {tasks['signature']} are not the doc's {doc['signature']}")
     jobs, t0, bad, total = claims(doc, tasks), time.perf_counter(), 0, 0

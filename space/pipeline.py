@@ -42,6 +42,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from .cleartables import require
 from .collide import CLEAR, Collider
 from .error import ERR
@@ -133,7 +134,9 @@ def _result(fut, what: str):
         raise RuntimeError(f"motion space {what}: {e}") from e
 
 
-TASKS = Path(__file__).resolve().parent.parent / "design" / "out" / "space_tasks.json"
+def tasks_path() -> Path:
+    """The current space's tasks file, <state>/space_tasks.json: `npm run space` writes it; audit and calibrate read it."""
+    return paths.out_dir("space_tasks.json")
 
 
 def in_assets(p) -> bool:
@@ -157,7 +160,7 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
                  explore_n: int | None = None) -> dict:
     """-> the motion_space.json doc; tasks_out: every task's result with its
     certified path (space/audit.py puts them to the oracle; default
-    design/out/space_tasks.json, or <out>.tasks.json beside another out).
+    <state>/space_tasks.json, or <out>.tasks.json beside another out).
     explorers, explore_n (None: space/reseed.py's 6 × 400, the assets' search; its first trees are those):
     a wider search writes nowhere in web/assets and records its budget (`budget`) in both files."""
     if workers < 1:
@@ -166,7 +169,7 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
     budget = {"explorers": EXPLORERS if explorers is None else explorers,
               "explore_n": EXPLORE_N if explore_n is None else explore_n}
     wide = (budget["explorers"], budget["explore_n"]) != (EXPLORERS, EXPLORE_N)
-    tasks_out = Path(tasks_out) if tasks_out else TASKS if _is_doc(out) else out.with_suffix(".tasks.json")
+    tasks_out = Path(tasks_out) if tasks_out else tasks_path() if _is_doc(out) else out.with_suffix(".tasks.json")
     if wide and (in_assets(out) or in_assets(tasks_out)):
         raise ValueError(f"a wider search {budget} writes nowhere in web/assets (SEARCH versions the assets' own): "
                          f"{out}, {tasks_out}")

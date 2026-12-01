@@ -4,7 +4,7 @@ certified with balls larger than e — the error ball's bounds (space/error.py,
 space/nbfall.py: FORM) were fitted at e — each sampled by the oracle
 (space/oracle.py) over its own ball, e·2^k. Poses: home, the disconnected
 slice's, and random ones the fast wall takes around home. Writes
-design/out/climbaudit.json: per level, the balls sampled and every failure.
+<state>/climbaudit.json: per level, the balls sampled and every failure.
 Sampled, not proven (as the oracle).
 """
 
@@ -15,11 +15,11 @@ import multiprocessing as mp
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from core import paths
 from .project import ladder, ranges
 from .scene import home_pose
 from .space import FAST, run
@@ -27,7 +27,6 @@ from .space import FAST, run
 if TYPE_CHECKING:
     from .oracle import Oracle
 
-OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "climbaudit.json"
 SPREAD = np.array([30, 30, 20, 10, 10, 15], float)  # mm, deg: random poses around home
 _oracle: Oracle | None = None
 
@@ -92,8 +91,9 @@ def main(workers: int, n: int, count: int) -> None:
                 print(f"  level {k} {np.round(pose, 3).tolist()}: {fail}", flush=True)
             if m % 50 == 0:
                 print(f"  {m}/{len(jobs)} ({time.perf_counter() - t0:.0f} s)", flush=True)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"n": n, "poses": len(poses), "levels": levels}, indent=1))
+    out_file = paths.out_dir("climbaudit.json")
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps({"n": n, "poses": len(poses), "levels": levels}, indent=1))
     for k, lv in sorted(levels.items()):
         print(f"level {k} (e·{2 ** k}): {lv['balls']} balls, {lv['samples']} samples, least clearance "
               f"{lv['least']:.3f} mm, {len(lv['failures'])} failures")

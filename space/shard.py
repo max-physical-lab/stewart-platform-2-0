@@ -6,7 +6,7 @@ writes `<name>.json` (and no figure, no Markdown). No merge tool is kept. Jobs a
 (items[i::k]), so shards get a mix of the list's cheap and dear jobs; each tool's job list is deterministic and does not
 depend on k (Monte Carlo trials are drawn before the split): the k shards together are the whole run.
 
-    uv run python -m evals.montecarlo -n 1000 --shard 2/8 -o design/out/limits/mc
+    uv run python -m evals.montecarlo -n 1000 --shard 2/8 -o "$(uv run python -m core.paths state)/limits/mc"
 """
 
 from __future__ import annotations

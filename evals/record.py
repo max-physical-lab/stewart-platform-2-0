@@ -37,7 +37,6 @@ from plant import joints
 from plant.ball import BALLS
 from plant.plant import ASSETS, Plant
 
-OUT = paths.runs_dir()  # read at import: the -o default
 LABELS = {
     "offset": "let go at rest 72 mm out",
     "flick": "flicked at 400 mm/s",
@@ -88,7 +87,7 @@ def record_all(todo: list[list[str]], out: Path) -> list[str]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("runs", nargs="*", help="ball/scenario, e.g. golf/flick (default: all)")
-    ap.add_argument("-o", "--out", type=Path, default=OUT)
+    ap.add_argument("-o", "--out", type=Path, default=paths.runs_dir())
     args = ap.parse_args()
     todo = [r.split("/") for r in args.runs] or [[b, n] for b in BALLS for n in NAMED]
     if failed := record_all(todo, args.out):

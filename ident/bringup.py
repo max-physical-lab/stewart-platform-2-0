@@ -31,8 +31,6 @@ from .step_drive import DRY
 from host.cal.bringup_steps import BY_ID, DEPENDS, STEP_IDS, next_info, step_list
 from .steps import hooks, runbook_md
 
-SIM_DIR = paths.out_dir("bringup", "sim")  # read at import: the env is set before ident is imported
-
 
 def _paths(mode: str, d: Path | None) -> tuple[Path, Path]:
     """(the calibration file, the directory whose runs/ holds the recordings). `--dir D`: both in D. Without it: --sim keeps
@@ -41,7 +39,8 @@ def _paths(mode: str, d: Path | None) -> tuple[Path, Path]:
     if d is not None:
         return d / "calibration.json", d
     if mode == "sim":
-        return SIM_DIR / "calibration.json", SIM_DIR
+        sim = paths.out_dir("bringup", "sim")
+        return sim / "calibration.json", sim
     from host.cal import calib
     f = calib.default_path()
     return f, f.parent / "bringup"
