@@ -23,6 +23,13 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 ```
 
 - **分層**（`pyproject.toml` `[tool.importlinter]`，`npm run lint` 強制）：`core`、`kin` → `twin` → `hw` → `space` → `plant` → `control` → `vision` → `host` → `ident` → `evals`，低層不 import 高層。`hw/` 擁有實體機器的事實：SERVO42D 模型與驅動（`hw/servo.py`、`hw/drive.py`、`hw/motor_dq.py`、`hw/can.py`、`hw/params.py`）、相機針孔（`hw/camera.py`、`hw/camkernel.py`）、球的規格（`hw/ball.py`）、飛行律（`hw/flight.py`）、落球判定（`hw/drop.py`）、鋼製砝碼（`hw/puck.py`）。`plant/` 只留 MuJoCo 世界（球的剛體 `plant/ballbody.py`、視線遮擋 `plant/sightline.py`）；積分器數值與新鮮度依據在 `source/terms.py`。實機路徑的模組不直接 import `plant`、`mujoco`、`coal`（契約）；經惰性 import 的間接載入由 `tests/test_real_no_sim_imports.py` 在行程中檢查。
+- **host/ 套件地圖**（`[[tool.importlinter.contracts]]` `host is layered`，低層不 import 高層；頂層只剩 `server.py`）：
+  - `base/`：葉模組（速率、拒絕、執行緒、電流、worker、位姿 I/O、build id、進度、rig 數據）。
+  - `link/`：線上格式與連線（wire、usb、linkcore、linksup、clock、校正幾何 calgeom、wiretap）。
+  - `machine/`：機器狀態與時鐘（`machine.py` 的 `Machine`、`absent`、`timing`、`realmachine`、`realdiag`）。`emu/`：模擬器子行程與其幾何（emulator、world、geomsim）；`sense/`：相機、IMU、板幾何；`world/`：球、擾動、配方（`recipes.py`）、讀出。
+  - `cal/`：純校正模型（store、擬合、幾何求解、跳過規則）；`safety/`：安全閘；`rules/`：規劃數學（plan、setpoint、stream budget、dynamics、admit）；`contract/`：動詞表（`verbtable.py`、`verbs.py`）與模式註冊表（`modereg.py`）；`tapes/`：錄製格式。
+  - `session/`：模式機與腳本（host、modes、scripts、runner、leasing、policy、modegate、holdtap）；`calrun/`：校正工作（zero、homing、skips、boards）；`served/`：實機與 emu 的 session；`camera/`、`shadow/`、`cranklevel/`。
+  - `client/`、`analysis/`、`tools/`（hubs、routetable、deploygate、deployinfo、preflight、inspect、busload、calcli、assetspair）：服務層。
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
   - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
