@@ -159,7 +159,7 @@ def scan(m: dict) -> str:
 
 
 def vision(m: dict) -> str:
-    from host.sense.lens import NAMES
+    from host.sense.lens import NAMES  # lazy: defers cv2
 
     L = dict(zip(NAMES, m["values"]["board"]["lens"], strict=True))
     return (f"鏡頭修正（相對手持標定）：fx {100 * L['fx']:+.2f} %、fy {100 * L['fy']:+.2f} %、cx {L['cx']:+.1f} px、cy {L['cy']:+.1f} px；"
@@ -173,7 +173,7 @@ def pilot(p: dict) -> str:
 
 def parts(data: Path = DATA) -> dict[str, str]:
     """The doc's blocks by key (docs/geometric-identification.md: <!-- geomstudy:KEY --> ... <!-- /geomstudy:KEY -->)."""
-    from .jumps import summary as jumps_table  # (here: the light steps do not load the IK at import)
+    from .jumps import summary as jumps_table  # (here: the light steps do not load the IK at import)  # lazy: defers numba/scipy
 
     m = D.read("main", data)
     return {"records": records(data), "models": models(data), "region": region(m), "legs": legs(m), "bins": bins(m),

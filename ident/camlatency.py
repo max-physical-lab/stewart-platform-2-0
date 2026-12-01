@@ -34,6 +34,8 @@ from typing import Callable, Protocol
 
 import numpy as np
 from core.rig import rig_of
+from core import owner
+from host.link.linkio import open_serial
 
 H7_S = 0.030
 
@@ -52,8 +54,6 @@ class SerialFlasher:
 
     def __init__(self, port: str, baud: int = 115200, on: bytes = b"1", off: bytes = b"0", delay: float = 0.001,
                  delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
-        from core import owner
-        from host.link.linkio import open_serial  # the one opener
         owner.refuse_if_owned("ident.camlatency", "that port is the G474's: the LED board is another", device=port)
 
         self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = open_serial(port, baud), on, off, delay, delay_sd, clock
@@ -164,10 +164,10 @@ class Probe:
 
 def shake(dirs: list[Path]) -> dict:
     """ident/latency.py on each dossier's `latency` run: τ̂ per dossier and across repeats."""
-    from ident import latency
-    from ident.dossier import Dossier
-    from host.sense.marker import local_of
-    from ident.validate import _env
+    from ident import latency  # lazy: defers numba
+    from ident.dossier import Dossier  # lazy: defers cv2/numba
+    from host.sense.marker import local_of  # lazy: defers cv2/numba
+    from ident.validate import _env  # lazy: defers cv2/numba/scipy
 
     rig, ik, cam = _env()[:3]
     local = local_of(cam)
@@ -177,8 +177,8 @@ def shake(dirs: list[Path]) -> dict:
 
 
 def main() -> int:
-    from vision import cli, fakes
-    from vision.sensor import VisionSensor
+    from vision import cli, fakes  # lazy: defers cv2/numba
+    from vision.sensor import VisionSensor  # lazy: defers cv2/numba
 
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -198,7 +198,7 @@ def main() -> int:
         r = shake(a.dirs)
         print(f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}")
         return 0 if r["verdict"] == "PASS" else 2 if r["verdict"].startswith("STOP") else 3
-    from hw.camera import Camera
+    from hw.camera import Camera  # lazy: defers numba
 
     cam = Camera(rig_of())
     roi = None

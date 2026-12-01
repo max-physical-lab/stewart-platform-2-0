@@ -27,7 +27,7 @@ RECIPE = ("{n} holds, one per base of host.cal.calibrate.PLAN[:{n}] (`uv run pyt
 
 
 def hold_job(a) -> dict:
-    from . import sim
+    from . import sim  # lazy: defers coal/mujoco/numba/scipy
     w, k, cal = a
     log = sim.balance_at(w, C.PLAN[k], C.HOLD_S + 0.2, cal)
     return {"t": log["t"], "cmd": log["cmd"], "est_pos": log["est_pos"], "est_vel": log["est_vel"]}

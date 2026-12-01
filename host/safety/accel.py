@@ -108,7 +108,7 @@ def ticks(plan: Plan, rate: float) -> list[NDArray[np.float64]]:
 
 def check_poses(rig: dict[str, object], poses: Iterable[ArrayLike], rate: float, what: str) -> None:
     """ValueError unless the pose path's crank (through the IK of `rig`, at the tick) is within the cap (the certification's use)."""
-    from kin.crank import CrankIK  # the certify worker and the way home, not the runtime guard
+    from kin.crank import CrankIK  # the certify worker and the way home, not the runtime guard  # lazy: defers numba
 
     refuse_if_over(crank_path(CrankIK(rig), poses, rate), 1 / rate, what)
 

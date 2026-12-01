@@ -56,7 +56,7 @@ def identified(ik0: CrankIK, m: dict):
     """The legs of a mechanism's values {legs 66, zero 6?, lash 6?} (host/cal/geomsolve.py, host/cal/geomstore.py ik): ik0 with the
     legs' deviations, each zero added to its leg's, wrapped for the drives' backlash when there is one (kin/lash.py LashIK). The one place
     the identified legs are built: the host's, the judge's and the identification's."""
-    from .lash import LashIK
+    from .lash import LashIK  # lazy: defers numba
 
     d = np.array(m["legs"], float).reshape(ik0.n, NL)
     if m.get("zero") is not None:

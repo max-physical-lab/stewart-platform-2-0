@@ -27,8 +27,8 @@ PLAN_S = 120.0  # s the build waits for the planner's first plan (felix loaded: 
 
 def models(rig: dict, rate: float) -> None:
     """The in-process models, before the link opens."""
-    from host.rules.dynamics import model_for
-    from host.rules.streambudget import stream_filter
+    from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
+    from host.rules.streambudget import stream_filter  # lazy: defers coal/mujoco/numba/scipy
 
     progress.step(progress.DRIVE_MODELS)
     _try("drive models", lambda: model_for(rig))

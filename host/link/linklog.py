@@ -173,7 +173,7 @@ class EventLog:
     def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False,
                  raw_segment: int = SEGMENT, raw_keep: int = KEEP):
         if clock is None:
-            from .linkio import Clock  # linkio re-exports this module's classes: it cannot be imported at the top
+            from .linkio import Clock  # linkio re-exports this module's classes: it cannot be imported at the top  # lazy: breaks import cycle
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file, self.raw, self.errors, self.failed = None, None, 0, False

@@ -44,6 +44,7 @@ from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
 from host.sense.marker import pixels
 from host.cal.stills import Still, rows_q, stills  # the still helpers' home: host/cal/stills.py
+from host.cal.calstore import CalStore, Conflict
 
 STEP = np.r_[FIT_STEP, [1e-5] * 6]
 
@@ -92,7 +93,7 @@ def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera 
 
 def write_lens(store, sec: dict, rec_name: str, now: str, expect_rev: int) -> dict:
     """The lens section into the store, conditioned on `expect_rev` (the rev read before the fit): Conflict if another writer moved it."""
-    from host.cal import boardstore as BS
+    from host.cal import boardstore as BS  # lazy: defers cv2
 
     return store.update(BS.ACTOR["lens"], f"lens from {rec_name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec_name}),
                         create=not store.path.exists(), expect_rev=expect_rev)
@@ -152,9 +153,8 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
 def main(argv: list[str] | None = None) -> None:
     """lens <rec>: the lens into the store. turns <recs…>: the legs' whole turns, report only. selfcal <recs…>: every recording is one
     fit (the camera, the board, the zeros), written as board.selfcal and board.zero_proposal; nothing moves a leg."""
-    from host.cal.calstore import CalStore, Conflict  # the store is the host's one writer
 
-    from host.cal import boardstore as BS
+    from host.cal import boardstore as BS  # lazy: defers cv2
 
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("lens", "turns", "selfcal"))

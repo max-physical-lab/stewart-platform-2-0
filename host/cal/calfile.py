@@ -32,6 +32,7 @@ from host.cal.calstore import HOST_KEYS, CalStore, Conflict
 # the step list is host/cal/bringup_steps.py (the one definition); STEPS is its id tuple under the name the callers know
 from host.cal.bringup_steps import DEPENDS, PRODUCES, STEP_IDS as STEPS
 from host.link.calmodel import CALIB_VERSION
+from host.link.calmodel import CalibrationError, validate
 
 
 @dataclass
@@ -115,7 +116,6 @@ def _measured(d: dict, *keys: str) -> None:
 def derive_host(d: dict, sections: dict) -> str | None:
     """Fill host/link/calmodel.py's fields in `d` from the sections of ONE outcome (leg_map -> legmap, sign; homing.turns -> turns; zero); once the file
     has all four, validate them there. -> None, or host.cal.calib's message (what is wrong and which step makes it)."""
-    from host.link.calmodel import CalibrationError, validate
     if lm := sections.get("leg_map"):
         legmap, sign = [0] * 6, [0] * 6
         for a, (leg, sg) in enumerate(zip(lm["leg_of_address"], lm["sign_of_address"], strict=True)):

@@ -19,6 +19,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from host.cal.calfile import CalFile
+from host.cal.calfile import STEPS
+from host.emu import geomread
 
 
 TAU_NOMINAL = 0.020  # s: the camera latency a host assumes before step 7 (plant/sensor.py CameraSpec)
@@ -59,7 +62,6 @@ class Applied:
     def load(cls, path, log=None) -> Applied:
         """From the calibration store's file (a missing file: nothing is applied, every value is a placeholder); `log` (an EventLog)
         gets what is applied, once."""
-        from host.cal.calfile import CalFile
         if isinstance(path, CalFile):
             f = path
         else:
@@ -79,7 +81,6 @@ class Applied:
 
     @classmethod
     def _from(cls, f) -> Applied:
-        from host.cal.calfile import STEPS
         d = f.data
         ok = {s for s in STEPS if f.status(s) == "done"}  # (the store's other steps, e.g. baseline, are not bring-up steps)
         pick = lambda step, key: d.get(key) if step in ok else None
@@ -103,7 +104,7 @@ class Applied:
         out) when the store's identification is accepted, else None (the host keeps CAD's)."""
         if self.geom is None:
             return None
-        from host.cal import geomstore as GS
+        from host.cal import geomstore as GS  # lazy: keeps host.server startup unchanged
         return GS.ik(self.geom, rig)
 
     def trim(self, host) -> None:
@@ -114,8 +115,8 @@ class Applied:
     def camera(self, cam):
         """The camera the host reads frames with. The board's model (lens, then the pose the board's fit found, as skipwatch.Model
         builds it) when it is applied; else the camera step's delta; else the rig's own."""
-        from host.cal.boardfit import BoardCal  # plant.camera: mujoco
-        from host.sense.geometry import moved
+        from host.cal.boardfit import BoardCal  # plant.camera: mujoco  # lazy: defers cv2/numba
+        from host.sense.geometry import moved  # lazy: defers cv2/numba
         intr = self._board_lens()
         if self.model is not None and intr is not None:
             m = self.model
@@ -124,12 +125,12 @@ class Applied:
 
     def _board_lens(self):
         """The lens the board's model was fitted through (None unless both the model and its lens are applied)."""
-        from vision.intrinsics import Intrinsics
+        from vision.intrinsics import Intrinsics  # lazy: defers cv2
         return None if self.model is None or self.lens is None else Intrinsics.from_json(self.lens)
 
     def pixel_map(self, cam):
         """raw pixels -> the model's ideal pixels for the rig's `cam` (identity unless the board's lens is applied)."""
-        from vision.intrinsics import to_model
+        from vision.intrinsics import to_model  # lazy: defers cv2
         intr = self._board_lens()
         if intr is None:
             return lambda px: px
@@ -146,7 +147,7 @@ class Applied:
     def kf_noise(self, cam):
         """control.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),
         or None when the camera step has not measured it (the caller keeps its defaults)."""
-        from control.estimator import KFSpec  # balance: mujoco
+        from control.estimator import KFSpec  # balance: mujoco  # lazy: defers numba
         if self.noise_px is None:
             return None
         plate = cam.center + np.array([0.0, 0.0, cam.plate_top])
@@ -175,7 +176,6 @@ class Applied:
 
 def _geom_of(doc: dict) -> dict | None:
     """The store's accepted geometric identification's sections (host/cal/geomstore.py), or None."""
-    from host.emu import geomread
     return {k: doc.get(k) for k in (geomread.SENSE, geomread.MECH, geomread.FIT)} if geomread.accepted(doc) else None
 
 

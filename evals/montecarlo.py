@@ -128,7 +128,7 @@ def main() -> None:
         print(f"shard {args.shard[0]}/{args.shard[1]}: {len(trials)} trials -> {args.out}")
         return
     (args.out / "montecarlo.json").write_text(json.dumps(res))
-    from evals.plots import montecarlo_figure
+    from evals.plots import montecarlo_figure  # lazy: defers matplotlib
     montecarlo_figure(res, args.out)
     print(f"{sum(s['ok'] for s in res['summary'].values())}/{args.n} succeed -> {args.out}")
 

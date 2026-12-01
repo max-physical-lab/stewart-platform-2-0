@@ -43,7 +43,7 @@ def _side(e: np.ndarray) -> dict:
 
 
 def jumps(data: Path = DATA) -> dict:
-    from .experiments import rig as rig_of
+    from .experiments import rig as rig_of  # lazy: defers numba/scipy
 
     rig = rig_of()
     ik = CrankIK(rig)

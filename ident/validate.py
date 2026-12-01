@@ -25,6 +25,9 @@ from core import durable
 from core.rig import rig_of
 from host.sense.marker import local_of
 from space.cores import workers
+from host.cal.calstore import CalStore
+from hw.params import drive
+from hw.servo import load
 
 POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",
              "plate_rms_mm": "§2 level / §4 camera", "plate_rms_deg": "§2 level / §4 camera",
@@ -34,10 +37,8 @@ POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§
 
 
 def _env():
-    from hw.camera import Camera
-    from kin.crank import CrankIK
-    from hw.params import drive
-    from hw.servo import load
+    from hw.camera import Camera  # lazy: defers numba
+    from kin.crank import CrankIK  # lazy: defers numba
     rig = rig_of()
     j0 = load()[1]["j0"]
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
@@ -49,9 +50,8 @@ def analyse_servo(d: Dossier) -> dict:
     the simulated machine's G474 and buses add themselves)."""
     rig, _, _, ratio, j0n = _env()
     run = d.run("servo")
-    from hw.servo import load
 
-    from .sim import World, chain_delay, tap_trace
+    from .sim import World, chain_delay, tap_trace  # lazy: defers coal/mujoco/numba/scipy
     p, fixed = load()
 
     def model(kp, kv, j0):
@@ -118,10 +118,9 @@ CASES = {"mix": (0.85, 1.0, 0.7e-3, 1.3), "kp1.25": (1.25, 1.0, 0.0, 1.0), "kv0.
 
 def hidden(case: str = "mix", seed: int = 0):
     """The stand-in for the real machine: a zero error, a drive off the fitted one, a late camera."""
-    from hw.camera import CameraSpec
-    from hw.servo import load
+    from hw.camera import CameraSpec  # lazy: defers numba
 
-    from .sim import World
+    from .sim import World  # lazy: defers coal/mujoco/numba/scipy
     p, fixed = load()
     kp, kv, td, j0 = CASES[case]
     rng = np.random.default_rng(100 + seed)
@@ -132,16 +131,16 @@ def hidden(case: str = "mix", seed: int = 0):
 def refit_world(a: dict, perturb: dict | None = None):
     """The simulated machine the estimates describe: no zero error (the host trims it away), the fitted drive.
     `perturb`: scales on kp, kv, j0 (td: seconds added) off the fit, to see which metric each one moves."""
-    from hw.camera import CameraSpec
+    from hw.camera import CameraSpec  # lazy: defers numba
 
-    from .sim import World
+    from .sim import World  # lazy: defers coal/mujoco/numba/scipy
     k = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **(perturb or {})}
     return World(servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]}, j0=a["j0"] * k["j0"],
                  camera=CameraSpec(latency=a["tau"]), seed=1)
 
 
 def main() -> None:
-    from .record import record
+    from .record import record  # lazy: defers coal/cv2/mujoco/numba/scipy
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--real", type=Path)
@@ -159,14 +158,13 @@ def main() -> None:
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
         sim = record(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
-    from .sim import tap_trace
+    from .sim import tap_trace  # lazy: defers coal/mujoco/numba/scipy
     trace = tap_trace(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), **HOLDOUT)
     rep, ok = report(measure(sim, est["td_fit"], est["tau"], trace), measure(real, est["td_fit"], est["tau"], trace))
     durable.replace_file(a.out / "report.json", json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1).encode())
     print(show(rep))
     if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
         from datetime import datetime, timezone
-        from host.cal.calstore import CalStore
         verdict = {"ok": bool(ok), "compare": json.loads(json.dumps(rep, default=float)), "dossier": str(a.real or a.out / "machine"),
                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         CalStore(a.store).update("calrun:validate", f"validate: {'PASS' if ok else 'FAIL'}", lambda d: d.__setitem__("validate", verdict))

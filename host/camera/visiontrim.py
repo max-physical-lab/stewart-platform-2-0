@@ -26,6 +26,7 @@ from collections import deque
 import numpy as np
 
 from host.calrun import caltrim
+from host.cal.calstore import origin_of
 
 N = 6  # trusted rows per estimate (camd streams ~15 Hz: ~0.4 s)
 SETTLE = 0.05  # s: a row's exposure this long after an increment is measured against it (the read feed polls every 4 ms)
@@ -52,7 +53,6 @@ class VisionTrim:
             self.issuer = (who, client)
 
     def origin(self) -> dict:
-        from host.cal.calstore import origin_of
         who, client = self.issuer
         return origin_of("vision", verb="calrun.vision.follow", who=who, client=client)
 

@@ -26,6 +26,7 @@ from hw.camera import Frame
 from .clockmap import Anchor
 from .detect import DetectorSpec
 from .sensor import NO_TRUTH
+from core import paths
 
 
 class RemoteSensor:
@@ -150,8 +151,6 @@ def _pct(a: np.ndarray, p: float) -> float | None:
 
 
 def main() -> None:
-    from core import paths
-
     ap = argparse.ArgumentParser(description="camd's ball head as the host sees it: the latency report over SECONDS.")
     ap.add_argument("--probe", type=float, required=True, help="s to listen")
     ap.add_argument("--sock", default=str(paths.run_dir() / "camd.sock"))

@@ -41,6 +41,12 @@ from host.cal import geomsolve as ID
 from host.cal.geomsolve import BOX_HI, BOX_LO
 from kin import mech as MK
 from kin.lash import crank_ik
+from core.paths import ASSETS
+from core.paths import calibration_path
+from core.rig import rig_of
+from host.cal.calstore import CalStore
+from host.cal.geomanchor import refit
+from source import provenance
 
 LASH_MAX = 5.0  # deg: a drive's backlash past this is a broken drive, not one to compensate (measured 0.7-2.3, 12-01)
 LASH_SEEN_MIN = 2  # train stills with a leg's load on its other side than at home: fewer, its backlash is the prior's, not measured
@@ -77,7 +83,7 @@ def load(dirs: list[Path]) -> tuple[list[dict], list[dict], bool]:
 
 
 def still(r: dict, sd_px: float = SD_PX, frame: int = 0):
-    from host.sense.board import BoardObs
+    from host.sense.board import BoardObs  # lazy: defers cv2/numba
 
     return ID.Still({"board": BoardObs(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2), sd_px)}, np.asarray(r["q"], float),
                     frame=frame)
@@ -93,8 +99,7 @@ def frames(doc: dict, rows: list[dict]) -> dict:
 def ruler_still(rig: dict, center, ref: dict, rows: list[dict], fr: dict):
     """The ruler's still (host/sense/ruler.py): its gap, placed by the encoders' mean over its frame's home stills (the pose it was
     measured at: the record's home, approached the same way)."""
-    from core.paths import ASSETS
-    from host.sense.ruler import GapObs, PlateGap
+    from host.sense.ruler import GapObs, PlateGap  # lazy: defers numba
 
     f = fr.get(ref.get("rev"))
     home = [r["q"] for r in rows if r["tag"] == "home" and fr.get(r.get("rev")) == f]
@@ -146,8 +151,8 @@ def region(ik0, v: dict) -> dict:
     poses within rho of home (`spread`) with every leg's load (kin/lash.py, CAD's legs) at least REGION_LOAD from its side's change.
     {half, load_min, cards: rho -> scorecard, rho: the largest whose crank tip p95 is within the ball on at least REGION_MIN_N stills
     (None: no region)}. Outside it, the model is what it is: Vision Follow corrects there (host/served, the live camera)."""
-    from kin.lash import load
-    from space.error import ERR
+    from kin.lash import load  # lazy: defers numba
+    from space.error import ERR  # lazy: defers numba
 
     def clear(p) -> bool:
         try:
@@ -178,8 +183,8 @@ def cad_dev(ik0, ik, poses) -> dict:
     plate joint, the largest over `poses` (the safety check). The motion space is certified on CAD's meshes with the operational
     error ball (space/error.py ERR, e mm of part motion): a machine whose joints sit farther than e from CAD's is outside what that
     certificate covers (`recertify`), whichever IK the host drives it with."""
-    from space.error import ERR
-    from space.kin import pose_T
+    from space.error import ERR  # lazy: defers numba
+    from space.kin import pose_T  # lazy: defers numba
 
     def joints(k, p):
         k = crank_ik(k)  # (the legs' geometry: a backlash moves no joint, kin/lash.py)
@@ -204,7 +209,7 @@ def cad_dev(ik0, ik, poses) -> dict:
 def lash_seen(ik0, poses) -> tuple[list[int], int]:
     """(per leg, how many of `poses` have its load on the other side than at home (kin/lash.py load, CAD's legs); how many poses have no
     load told: a fitted pose is the camera's, a few mm off the host's, and one at the box's edge may leave CAD's reach: not counted)."""
-    from kin.lash import load
+    from kin.lash import load  # lazy: defers numba
     from space.scene import home_pose
 
     s0, n, untold = np.sign(load(ik0, home_pose())), np.zeros(6, int), 0
@@ -220,7 +225,7 @@ def verdict(card: dict, lash_deg, reg: dict, gaps: list | None = None) -> tuple[
     """(accepted, why not): a region (`region`) where the held-out crank tip's p95 is within the error ball (space/error.py ERR e), each
     backlash within [0, LASH_MAX] (a dead band's width) and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under
     it (NaN: a leg that does not reach, is not accepted)."""
-    from space.error import ERR
+    from space.error import ERR  # lazy: defers numba
 
     def within(x, v) -> bool:
         return bool(np.isfinite(x) and x <= v)
@@ -242,7 +247,7 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, 
     blocks fitted (FREE, model B; a study's other models: ident/geomstudy); widen: (owner, block) -> factor on that prior's sd; anchor:
     the camera re-fitted to the store's mechanism first (host/cal/geomanchor.py: its start and prior; False: the store's camera, as a
     study of the fits before it does); refs: the rulers' plate gaps ({gap_mm, sd_mm, rev}: `ruler_still`)."""
-    from kin.crank import CrankIK
+    from kin.crank import CrankIK  # lazy: defers numba
 
     vb, p0 = GS.board(doc, rig)
     rows = [r for r in rows if len(r["ids"]) >= MIN_CORNERS]
@@ -268,8 +273,6 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, 
     before = budget(views(prob, prob.values, te))
     moved = None
     if anchor:
-        from host.cal.geomanchor import refit
-
         own = [s for s in tr if not s.frame]  # (frame 0's: the others' offsets are not known yet)
         if len(own) < 12:
             raise ValueError(f"geomfit: {len(own)} train stills in the store's frame (rev {doc.get('rev')}); the anchor wants at least 12")
@@ -301,8 +304,6 @@ def folded_legs(values: dict) -> np.ndarray:
 
 
 def report(res: dict, heads: list[dict], dirs: list[Path]) -> dict:
-    from source import provenance
-
     f = res["fit"]
     return {"recs": [d.name for d in dirs], "stills": {"train": res["train"], "test": res["test"]}, "held_out": res["held"],
             "region": res["region"], "held_out_before": res["before"], "anchor": res["anchor"], "gaps": res["gaps"], "frames": res["frames"],
@@ -323,9 +324,6 @@ def main() -> None:
     ap.add_argument("--max-nfev", type=int, default=300)
     ap.add_argument("--gap", help="a ruler's plate gap at home, MM[@REV] (REV: the store's rev it was measured at; default the store's now)")
     a = ap.parse_args()
-    from core.paths import calibration_path
-    from host.cal.calstore import CalStore
-    from core.rig import rig_of
 
     progress("load", 0.0)
     heads, rows, ended = load(a.dirs)

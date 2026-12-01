@@ -73,7 +73,7 @@ def check_spec(spec: str, machine_kind: str) -> None:
         if machine_kind != "emu":
             raise ValueError(f"camera {spec} is the emulator's: --machine emu")
         return
-    from vision import cli  # a video or UVC source loads OpenCV; a camera-less check does not
+    from vision import cli  # a video or UVC source loads OpenCV; a camera-less check does not  # lazy: defers cv2/numba
 
     cli.parse(spec)
 
@@ -86,17 +86,17 @@ def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | N
         return None
     if spec in ("emu", "emu-marks") and (fd is None or theta is None):
         raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
-    from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only
+    from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
 
     cam = Camera(rig)
     if spec == "emu-marks":
-        from host.emu.emumarkcam import EmuMarkCam  # the emulator's marker rows; a real machine never loads it
+        from host.emu.emumarkcam import EmuMarkCam  # the emulator's marker rows; a real machine never loads it  # lazy: defers cv2/numba
 
         return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
     if spec == "emu":
-        from host.emu.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it
+        from host.emu.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it  # lazy: defers numba
 
         return RealSensor(EmuCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
-    from vision import cli  # a video or UVC source loads OpenCV; a camera-less session does not
+    from vision import cli  # a video or UVC source loads OpenCV; a camera-less session does not  # lazy: defers cv2/numba
 
     return RealSensor(cli.sensor(spec, cam, clock=clock, **(options or {})), cam, clock)

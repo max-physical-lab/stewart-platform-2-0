@@ -28,6 +28,7 @@ from host.session.host import Follow
 from core.profile import smoothstep
 
 from host.cal.calibrate import HOME
+from host.rules import excite
 
 SETTLE = 1.0  # s a hold is given to reach its pose before it is read
 
@@ -95,9 +96,9 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
 
 
 def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
-    from host.emu.markersensor import MarkerSensor
-    from host.session.siminproc import assemble
-    from host.tapes.runlog import Recorder
+    from host.emu.markersensor import MarkerSensor  # lazy: defers coal/cv2/mujoco/numba/scipy
+    from host.session.siminproc import assemble  # lazy: defers numba
+    from host.tapes.runlog import Recorder  # lazy: defers cv2/numba
 
     p = plant_of(w)
     t0 = p.t
@@ -118,7 +119,6 @@ def chain_delay(seed: int = 1, seconds: float = 3.0) -> float:
     delay (the plant's servo td) — the wait for the leg's F5 slot and the F5 held until the next one. ident/servo.py's td is the
     whole (host tick → the shaft starts), so the drive's own td is the fit's less this. Measured on the simulated machine (its C
     firmware): each leg's F5 targets, held between F5s, least-squares matched to the host's sent crank targets delayed."""
-    from host.rules import excite
 
     run, _, _, machine = _stream(World(seed=seed), excite.excite, seconds, None)
     out = []
@@ -139,15 +139,15 @@ def _misfit(d: float, g, held, sent) -> float:
 
 def shake(w: World, seconds: float = 5.0, marks=None, cal=None):
     """The plate moved by ident/latency.py's multisine with the marker camera watching."""
-    from . import latency
-    from host.sense.marker import MARKS
+    from . import latency  # lazy: defers numba
+    from host.sense.marker import MARKS  # lazy: defers cv2/numba
     return stream_marked(w, latency.excite, seconds, MARKS if marks is None else marks, cal)
 
 
 def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, marks=None, cal=None):
     """The plate taken through `setpoints` (each reached by a min-jerk move of `move` s and held `hold` s) with the
     marker camera watching: [(setpoint, mean pixels (k, 2) over the hold's last stretch)], the markers and the camera."""
-    from host.sense.marker import MARKS
+    from host.sense.marker import MARKS  # lazy: defers cv2/numba
     sp = [np.asarray(x, float) for x in setpoints]
     seg = move + hold
 
@@ -156,7 +156,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         prev = sp[k - 1] if k else np.zeros(6)
         return prev + (sp[k] - prev) * smoothstep((t - k * seg) / move)
 
-    from host.sense.marker import mean_seen
+    from host.sense.marker import mean_seen  # lazy: defers cv2/numba
     run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks, cal)
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):
@@ -172,7 +172,7 @@ TAP_AT = 2.8  # s into the stream: a LEAD s move home, then the hold the baselin
 def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds: float = 3.6, at=(0.0, 0.0)):
     """A hammer tap straight down on the plate (`impulse` N·s over `width` s, world frame) at `at` (x, y mm from the centre)
     while the host holds home: the Run of the drives' ring-down (ident/tap.py). The first LEAD s is the move home."""
-    from .suite import LEAD
+    from .suite import LEAD  # lazy: defers cv2/numba
 
     fz = -impulse / width
     ax, ay = at[0] * 1e-3, at[1] * 1e-3  # m: the wrench is about the platform's centre, τ = r × F

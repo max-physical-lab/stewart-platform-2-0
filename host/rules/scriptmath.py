@@ -13,6 +13,8 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from host.safety.accel import A_PLAN, peak_accel
+from core.rig import rig_of
+from hw.servo import RPM
 
 
 @dataclass(frozen=True)
@@ -49,10 +51,8 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     The ceiling is the planner's (host/rules/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
     if vmax is not None and not 0 <= vmax < math.inf:  # 0: the ceiling; a negative or non-finite cap would certify with no limit
         raise ValueError(f"speed: vmax must be a finite number >= 0 deg/s (0: the host's ceiling), got {vmax!r}")
-    from hw.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
-    from host.rules.dynamics import model_for
-    from core.rig import rig_of
+    from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
 
     dyn = model_for(rig_of())
     ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))

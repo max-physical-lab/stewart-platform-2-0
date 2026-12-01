@@ -22,6 +22,8 @@ from . import calhist
 from .calhist import Entry, canonical
 from core import durable, owner
 from core.paths import calibration_path
+from ..link.calmodel import CalibrationError
+from ..link.calmodel import validate
 
 # How long a caller waits for the calhist lock (lock_timeout) when a writer holds it. CalStore.update, fullsync on, 100 updates per run,
 # 2026-12-01 on oscar: at load ~110 (4 runs) median 14 ms, p99 39–66 ms, max 48–143 ms; at load 1.5 (1 run) median 10 ms, p99 16 ms,
@@ -83,7 +85,6 @@ def sha(path: str | Path | None = None) -> str | None:
 
 
 def _error(msg: str) -> Exception:
-    from ..link.calmodel import CalibrationError  # host.cal.calib imports this module lazily too
     return CalibrationError(msg)
 
 
@@ -326,7 +327,6 @@ class CalStore:
             if bad:
                 raise ValueError(f"{actor} may not change {sorted(bad)}")
             if all(k in doc for k in ("legmap", "sign", "turns", "zero")):
-                from ..link.calmodel import validate
                 validate(doc)
             elif not actor.startswith(_PARTIAL_OK):
                 raise _error(f"{actor}: a calibration needs legmap, sign, turns and zero")

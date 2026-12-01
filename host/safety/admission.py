@@ -24,6 +24,8 @@ from numpy.typing import ArrayLike, NDArray
 
 from host.base.refused import Refused
 from .accel import Plan, check_poses, ticks
+from host.rules.scriptmath import speed
+from host.rules.scriptmath import stretched
 
 if TYPE_CHECKING:
     from space.runtime import Space
@@ -70,9 +72,7 @@ def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict
            cancelled: Callable[[], bool] = lambda: False) -> Judged:
     """Judge `scr` about `home` (see the module doc); `params` is the page's (its `vmax`, read by speed_ceiling after the walk, so a
     script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
-    from space.space import FAST  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)
-
-    from host.rules.scriptmath import speed
+    from space.space import FAST  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)  # lazy: defers coal/numba/scipy
 
     times, poses = trajectory(scr, home, rate)
     mover.reset()
@@ -86,7 +86,6 @@ def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict
 def in_process(mover: Space, scr: Script, home: ArrayLike, rate: float) -> tuple[Script, float]:
     """(the script an in-process run plays, its k), judged as the served machine judges it (vmax: the host's ceiling): Refused where the
     served machine refuses it, else the same path stretched by the k the served machine would take (host/session/scriptgen.py stretched)."""
-    from host.rules.scriptmath import stretched
 
     judged = script(mover, scr, home, rate, {})
     if (r := refusal(scr.label, {}, judged)) is not None:

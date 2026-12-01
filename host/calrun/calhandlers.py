@@ -8,12 +8,14 @@ from __future__ import annotations
 from host.session import leasing
 from host.calrun import calreads, calwrites, skipapply
 from host.cal import zerogate
+from host.cal.calstore import origin_of
+from host.calrun import calrecord
 
 
 def read(live, page, msg: dict) -> None:
     """cal.* (the reads, free): the same file on every machine; the vision ones are the camera companion's (host/camera/visioncal.py)."""
     if str(msg.get("action")).startswith("vision"):
-        from host.camera import visioncal  # the vision calibration: the served machine's companion, host/served/realbuild.py
+        from host.camera import visioncal  # the vision calibration: the served machine's companion, host/served/realbuild.py  # lazy: defers aiohttp/numba
         calreads.answer(live, page, msg, visioncal.verb(live, msg))
     else:
         calreads.answer(live, page, msg, calreads.read(msg))
@@ -36,7 +38,7 @@ def write(action: str):
 
 def vision_apply(live, page, msg: dict) -> None:
     """calrun.vision.apply: the vision calibration's job, started on its thread (host/camera/visionzero.py); the answer is the snapshot (progress)."""
-    from host.camera import visioncal
+    from host.camera import visioncal  # lazy: defers aiohttp/numba
 
     vc = live.vision
     if vc is None:
@@ -47,7 +49,7 @@ def vision_apply(live, page, msg: dict) -> None:
 
 def vision_follow(live, page, msg: dict) -> None:
     """calrun.vision.follow {on}: Live's rows corrected into the legs' zeros as they come (host/camera/visiontrim.py); the answer is the snapshot."""
-    from host.camera import visioncal
+    from host.camera import visioncal  # lazy: defers aiohttp/numba
 
     vc = live.vision
     if vc is None:
@@ -57,41 +59,39 @@ def vision_follow(live, page, msg: dict) -> None:
 
 
 def restore(live, page, msg: dict) -> None:
-    from host.cal.calstore import origin_of
     who, client = issuer(live, page)
     calreads.answer(live, page, msg, calwrites.restore(live, msg, origin_of("restore", verb="calrun.restore", who=who, client=client)))
 
 
 def lens_record(live, page, msg: dict) -> None:
-    from host.calrun import caljobs  # camd's calibration requests: the lens record
+    from host.calrun import caljobs  # camd's calibration requests: the lens record  # lazy: defers aiohttp/numba
     calreads.answer(live, page, msg, caljobs.lens_record(msg))
 
 
 def fit(live, page, msg: dict) -> None:
-    from host.calrun import caljobs
+    from host.calrun import caljobs  # lazy: defers aiohttp/numba
     calreads.answer(live, page, msg, caljobs.fit(str(msg["step"]), str(msg["recs"])))
 
 
 def step_run(live, page, msg: dict) -> None:
-    from host.calrun import caljobs  # a bring-up step's analysis, as a job: caljobs.step_run
+    from host.calrun import caljobs  # a bring-up step's analysis, as a job: caljobs.step_run  # lazy: defers aiohttp/numba
     calreads.answer(live, page, msg, caljobs.step_run(str(msg["step"]), str(msg["name"])))
 
 
 def board_record(live, page, msg: dict) -> None:
-    from host.calrun import boardrec  # the board record: its own module, loaded when one is asked for
+    from host.calrun import boardrec  # the board record: its own module, loaded when one is asked for  # lazy: defers aiohttp/numba
     calreads.answer(live, page, msg, boardrec.start(live, msg))
 
 
 def record(hub):
     """calrun.record: the bring-up's recordings (host/calrun/calrecord.py), with the served machine's entries the registry passes in (`hub`)."""
     def handler(live, page, msg: dict) -> None:
-        from host.calrun import calrecord  # the bring-up's recordings: loaded when one is asked for
         calreads.answer(live, page, msg, calrecord.start(live, page, msg, hub))
     return handler
 
 
 def skip_watch(live, page, msg: dict) -> None:
-    from host.calrun import skipmonitor  # the skip monitor's arming; the monitor is the rig's companion
+    from host.calrun import skipmonitor  # the skip monitor's arming; the monitor is the rig's companion  # lazy: defers aiohttp
     calreads.answer(live, page, msg, skipmonitor.verb(live, msg))
 
 

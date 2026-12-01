@@ -89,7 +89,7 @@ def sheet_pdf(target: Target, cuts: list, path: Path, dpi: int = 300) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from .target import sheet
+    from .target import sheet  # lazy: defers cv2
     img = sheet(target, dpi, cuts=cuts)
     w_mm, h_mm = img.shape[1] / dpi * 25.4, img.shape[0] / dpi * 25.4
     page = (297.0, 210.0)
@@ -104,7 +104,7 @@ def sheet_pdf(target: Target, cuts: list, path: Path, dpi: int = 300) -> None:
 
 
 def main() -> None:
-    from .cutpdf import pdf
+    from .cutpdf import pdf  # lazy: defers OCP/build123d
     ap = argparse.ArgumentParser(description="Write the board's backing cut drawing and the cut-marked sheet (vision/backing.py).")
     ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
     ap.add_argument("--head", type=float, default=HEAD_D, help="the M3 heads' Ø, mm (measured)")

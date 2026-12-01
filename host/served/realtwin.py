@@ -7,10 +7,10 @@ from __future__ import annotations
 def twin_of(ball: str):
     """(Plant, Safety): the twin's facts only (the ball, home, the motion space; nothing is simulated), and the ball's lag fit
     (evals/scenarios.py, kept): seconds of compute, done before the link is up or while the machine is not driven."""
-    from plant.plant import Plant
-    from host.session.simtrial import lag
+    from plant.plant import Plant  # lazy: defers coal/mujoco/numba/scipy
+    from host.session.simtrial import lag  # lazy: defers coal/mujoco/numba/scipy
 
-    from ..safety.guard import Safety
+    from ..safety.guard import Safety  # lazy: defers coal/numba/scipy
 
     plant = Plant(ball)
     safety = Safety(plant.signature, background=True)  # the stream walks and the sliders' ranges in the wall's child (host/served/realwall.py)

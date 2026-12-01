@@ -10,7 +10,7 @@ SENSE, MECH, FIT = "sense", "mech", "geomfit"
 
 
 def legs(doc: dict) -> np.ndarray:
-    from kin import mech as MK  # (kin.crank's numba kernels: not for a reader of `accepted` alone)
+    from kin import mech as MK  # (kin.crank's numba kernels: not for a reader of `accepted` alone)  # lazy: defers numba
 
     m = doc.get(MECH)
     if m is None:
@@ -22,7 +22,7 @@ def legs(doc: dict) -> np.ndarray:
 
 def lash(doc: dict) -> np.ndarray | None:
     """Each drive's backlash (rad, 6) as the store has it, None: none. A store fitted with another BAND is refused (refit)."""
-    from kin import lash as LA
+    from kin import lash as LA  # lazy: defers numba
 
     m = doc.get(MECH) or {}
     if m.get("lash") is None:

@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from host.link.calmodel import CalibrationError
 
 
 def _refuse(msg: str) -> None:
-    from host.link.calmodel import CalibrationError  # host.cal.calib imports this module lazily too
     raise CalibrationError(msg)
 
 

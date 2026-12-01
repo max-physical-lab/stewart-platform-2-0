@@ -37,6 +37,7 @@ from host.cal.boardfit import BoardCal
 from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
 from host.sense.marker import pixels
+from host.cal.calstore import CalStore, Conflict
 
 ROD_STEP = 1e-3  # mm
 
@@ -74,7 +75,7 @@ class Model:
     @classmethod
     def from_store(cls, doc: dict, rig: dict) -> Model:
         """The machine as the calibration store has it (board.model, and the lens of the same store): not a file's copy of it."""
-        from host.cal import boardstore as BS
+        from host.cal import boardstore as BS  # lazy: defers cv2
 
         m = doc.get("board", {}).get("model")
         if not isinstance(m, dict):
@@ -157,9 +158,7 @@ def main() -> None:
         import hashlib
         import time
 
-        from host.cal.calstore import CalStore, Conflict  # the store is the host's one writer
-
-        from host.cal import boardstore as BS
+        from host.cal import boardstore as BS  # lazy: defers cv2
 
         store = CalStore(a.calib)
         doc = store.read()

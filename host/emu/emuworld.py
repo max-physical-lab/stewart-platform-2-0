@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from control.balancer import ControlSpec
 from hw.drop import judge_table
+from host.emu import emutime
+from host.link.linkio import MAX_K
+from hw.ball import BALLS
+from hw.drop import DROP, DROP_V
 
 KEEP_UP = 0.95  # rt under this share of k is behind
 PASSED = ("type", "action")  # the command's own; the rest is the hand's (xy, height, v, roll …), as world.ball reads them
@@ -63,14 +67,10 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     emu = live.session.emulator
     if emu is None:
         return None
-    from hw.ball import BALLS
-    from hw.drop import DROP, DROP_V
 
-    from host.world import disturb
-    from host.emu import emutime
-    from host.link.linkio import MAX_K
-    from host.world.pitch import launch_table
-    from host.world.world import FLICK, PUSH_S
+    from host.world import disturb  # lazy: defers coal/numba/scipy
+    from host.world.pitch import launch_table  # lazy: keeps host.server startup unchanged
+    from host.world.world import FLICK, PUSH_S  # lazy: defers coal/numba/scipy
 
     t = emutime.state(live.session.clock)
     return {"balls": list(BALLS), "kind": emu.ball_kind, "plateTop": plate_top, "k": t["k"], "paused": t["paused"], "throw": live.throw,

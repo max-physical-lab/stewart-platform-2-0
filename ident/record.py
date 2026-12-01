@@ -9,15 +9,15 @@ from dataclasses import replace
 from host.cal import calibrate as C
 from .dossier import BALANCE, BALANCE_S, HOLDOUT, SCRIPTS, Dossier
 from .sim import World
+from host.cal import levelhold as level
+from host.rules import excite as stream
 
 
 def job(a):
     kind, name, w, cal = a
-    from host.rules import excite as stream
 
-    from host.cal import levelhold as level
-    from . import sim, suite
-    from host.sense.marker import MARKS
+    from . import sim, suite  # lazy: defers coal/cv2/mujoco/numba/scipy
+    from host.sense.marker import MARKS  # lazy: defers cv2/numba
     if kind == "hold":
         log = sim.balance_at(w, C.PLAN[name], C.HOLD_S + 0.2)
         return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])

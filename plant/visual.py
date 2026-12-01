@@ -50,7 +50,7 @@ def split(spec: mujoco.MjSpec) -> mujoco.MjSpec:
 
 @cache
 def _lowest(xml: str, stamp: tuple) -> float:
-    from plant.ballworld import lowest  # ballworld imports this module's users
+    from plant.ballworld import lowest  # ballworld imports this module's users  # lazy: defers mujoco/numba
 
     spec = mujoco.MjSpec.from_file(xml)
     _drop(spec, [g for g in spec.geoms if g.parent.name != "world"], names_geoms=True)

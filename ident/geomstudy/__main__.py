@@ -18,18 +18,18 @@ def run() -> None:
     ap.add_argument("--max-nfev", type=int, default=300)
     ap.add_argument("--only", help="variants: these names only (comma-separated)")
     a = ap.parse_args()
-    from . import experiments as X
+    from . import experiments as X  # lazy: defers numba/scipy
 
     for step in [s for s in (*HEAVY, *LIGHT) if s in a.steps]:  # (in dependency order: rep and the plots read main)
         t0 = time.time()
         if step == "main":
             D.write("main", X.main(a.data, a.max_nfev), a.data)
         elif step == "anchor":
-            from .anchor import anchor
+            from .anchor import anchor  # lazy: defers numba/scipy
 
             D.write("anchor", anchor(a.data), a.data)
         elif step == "jumps":
-            from .jumps import jumps
+            from .jumps import jumps  # lazy: defers numba/scipy
 
             D.write("jumps", jumps(a.data), a.data)
         elif step == "variants":
@@ -41,16 +41,16 @@ def run() -> None:
         elif step == "pilot":
             D.write("pilot", X.pilot(a.data, a.max_nfev), a.data)
         elif step == "plots":
-            from .plots import draw
+            from .plots import draw  # lazy: defers numba/scipy
 
             draw(D.read("main", a.data), a.data / "plots", D.read("jumps", a.data))
         elif step == "summary":
-            from .summary import render
+            from .summary import render  # lazy: defers numba/scipy
 
             print(render(a.data))
             continue
         elif step == "doc":
-            from .summary import parts, synced
+            from .summary import parts, synced  # lazy: defers numba/scipy
 
             DOC.write_text(synced(DOC.read_text(), parts(a.data)))
         print(f"geomstudy: {step} in {time.time() - t0:.0f} s", flush=True)

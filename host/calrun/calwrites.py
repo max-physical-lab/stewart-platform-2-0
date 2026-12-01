@@ -144,7 +144,7 @@ def platform_zero(live, msg: dict, origin: dict | None = None) -> str:
     model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there."""
     if msg.get("source") not in ("manual", "landing"):
         raise ValueError(f"zero.apply: source {msg.get('source')!r} on the platform rig: manual or landing")
-    from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)
+    from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)  # lazy: defers numba
 
     legs = legs_of(msg["legs"])
     out = _zero(live.session, legs, msg.get("truth_deg"), expect_rev(msg), msg.get("keep_fraction") is True,
@@ -201,13 +201,13 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine. `manual` is the page's measured
     truth, `landing` the reads the operator confirmed; source `skip` is `skip(live, eng, msg, origin=)` (host/calrun/skipapply.apply, passed
     by the handler), run under the same lock."""
-    from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
+    from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only  # lazy: defers numba
 
     org = origin_of(str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client)  # (the page's ask, for every write it makes)
     if live.crank is None and action == "zero.apply":
         return platform_zero(live, msg, org)
     if live.crank is None and action == "trim":
-        from host.calrun import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)
+        from host.calrun import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)  # lazy: keeps host.server startup unchanged
 
         return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org)
     if live.crank is None:

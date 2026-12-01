@@ -26,6 +26,7 @@ from core import paths
 from host.cal.calfile import CalFile
 from core.rig import rig_of
 from space.cores import workers
+from host.rules.applied import Applied
 
 BALANCE_MM = 3.0  # mm: the final ball radius Balance must hold under
 
@@ -40,14 +41,14 @@ def _inverse(legmap, sign):
 
 def recovered(cal: CalFile, truth) -> dict:
     """How close each recovered number is to the hidden truth."""
-    from hw.camera import Camera
+    from hw.camera import Camera  # lazy: defers numba
 
-    from host.cal import calibrate as C
-    from host.cal import extrinsics as X
-    from host.cal.homing import Homing
-    from .step_can import cold
+    from host.cal import calibrate as C  # lazy: defers numba
+    from host.cal import extrinsics as X  # lazy: defers cv2/numba
+    from host.cal.homing import Homing  # lazy: defers numba
+    from .step_can import cold  # lazy: defers coal/mujoco/numba/scipy
     rig = rig_of()
-    from kin.crank import CrankIK
+    from kin.crank import CrankIK  # lazy: defers numba
     ik, w, out = CrankIK(rig), truth.world, {}
     out["leg table exact"] = _inverse(cal.get("legmap"), cal.get("sign")) == (list(truth.perm), list(truth.sign))
     turn = 2 * np.pi / rig["gearbox"]["ratio"]
@@ -69,16 +70,15 @@ def recovered(cal: CalFile, truth) -> dict:
 
 
 def _arm(truth_json, cal_path):
-    from host.rules.applied import Applied
-    from .truth import Truth
+    from .truth import Truth  # lazy: defers coal/mujoco/numba/scipy
     return Truth.from_json(truth_json), (Applied.load(cal_path) if cal_path else None)
 
 
 def balance_job(a) -> dict:
-    from . import suite
-    from host.cal.calibrate import HOME
-    from .sessions import balance_run
-    from .sim import World, balance_at
+    from . import suite  # lazy: defers cv2/numba
+    from host.cal.calibrate import HOME  # lazy: defers numba
+    from .sessions import balance_run  # lazy: defers coal/mujoco/numba/scipy
+    from .sim import World, balance_at  # lazy: defers coal/mujoco/numba/scipy
     arm, tj, cp, seed = a
     if arm == "ref":
         log = balance_at(World(seed=seed), HOME, 3.0, None, (60.0, -40.0))
@@ -121,7 +121,7 @@ def main() -> int:
         if code != 0:
             print(f"dry run: a step stopped with status {code}")
             return code
-    from .truth import Truth
+    from .truth import Truth  # lazy: defers coal/mujoco/numba/scipy
     cal, truth = CalFile(a.dir / "calibration.json", "sim"), Truth.load(a.dir / "truth.json")
     rec = recovered(cal, truth)
     print("\n== recovered vs the hidden truth")

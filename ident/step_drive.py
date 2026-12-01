@@ -47,13 +47,13 @@ def peak_rpm(run, ratio: float, skip: float = 0.25) -> float:
 
 
 def record_servo_dry(ctx: Ctx, scale: float) -> None:
-    from . import sim
+    from . import sim  # lazy: defers coal/mujoco/numba/scipy
     run = sim.stream(ctx.world, lambda t: stream.excite(t, scale), stream.T_END + 0.5, ctx.zero)
     run.save(ctx.path(f"servo_dry_{scale}.npz"))
 
 
 def analyse_servo_dry(ctx: Ctx, scale: float) -> Outcome:
-    from host.tapes.runlog import RunLog
+    from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
     o = Outcome(runs=[f"runs/servo_dry_{scale}.npz"])
     run = RunLog.load(ctx.need(f"servo_dry_{scale}.npz", RECIPE_DRY.format(s=scale, T=stream.T_END + 0.5)))
     rpm = peak_rpm(run, float(ctx.rig["gearbox"]["ratio"]))
@@ -69,14 +69,14 @@ def analyse_servo_dry(ctx: Ctx, scale: float) -> Outcome:
 
 
 def record_servo(ctx: Ctx) -> None:
-    from . import sim
+    from . import sim  # lazy: defers coal/mujoco/numba/scipy
     w, z = ctx.world, ctx.zero
     sim.stream(w, stream.excite, stream.T_END + 0.5, z).save(ctx.path("servo.npz"))
     sim.tap(w, z).save(ctx.path("tap.npz"))
 
 
 def analyse_servo(ctx: Ctx) -> Outcome:
-    from .validate import analyse_servo as fit
+    from .validate import analyse_servo as fit  # lazy: defers cv2/numba/scipy
     o = Outcome(runs=["runs/servo.npz", "runs/tap.npz"])
     dry = ctx.cal.get("servo_dry", {})
     for s in DRY:
@@ -108,22 +108,22 @@ def analyse_servo(ctx: Ctx) -> Outcome:
 
 
 def _tap_misfit(d: Dossier, a: dict) -> float:
-    from . import tapfit
-    from .sim import World, tap_trace
+    from . import tapfit  # lazy: defers cv2/numba
+    from .sim import World, tap_trace  # lazy: defers coal/mujoco/numba/scipy
     w = World(servo={"kp": a["kp"], "kv": a["kv"], "td": a["td"]}, j0=a["j0"], seed=1)
     return float(tapfit.mismatch(tapfit.window(d.run("tap"))[1], tap_trace(w))[0])
 
 
 def record_latency(ctx: Ctx) -> None:
-    from . import sim
+    from . import sim  # lazy: defers coal/mujoco/numba/scipy
     for k in range(REPEATS):
         run = sim.shake(replace(ctx.world, seed=ctx.world.seed + 7 * k), 5.0, None, ctx.zero)[0]
         run.save(ctx.path("latency.npz" if k == 0 else f"latency_{k + 1}.npz"))
 
 
 def analyse_latency(ctx: Ctx) -> Outcome:
-    from host.tapes.runlog import RunLog
-    from host.sense.marker import local_of
+    from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
+    from host.sense.marker import local_of  # lazy: defers cv2/numba
     cam, ik = ctx.camera, ctx.ik
     local = local_of(cam)
     names = ["latency.npz"] + [f"latency_{k}.npz" for k in range(2, REPEATS + 1)]

@@ -62,7 +62,7 @@ def draw(seed: int = 0, case: str = "mix", latency: float = 0.025) -> Truth:
     """A machine: validate.py's hidden drive `case` (zero error N(0, 0.02 rad), a drive off the fit), a late camera, the marker
     camera's offset (eye σ 1.7 mm, turn σ 0.6°, f σ 0.3 %, principal point 0–10 px: docs/bringup.md §4.1's hidden offsets),
     the wiring (a random permutation and signs), balls and a wall off the nominal ones."""
-    from .validate import hidden
+    from .validate import hidden  # lazy: defers cv2/numba/scipy
     w = hidden(case, seed)
     rng = np.random.default_rng([seed, 41])
     cam = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), rng.normal(0, 0.003), rng.uniform(-10, 10, 2)]

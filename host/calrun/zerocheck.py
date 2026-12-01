@@ -15,6 +15,8 @@ import numpy as np
 
 from host.cal.calstore import CalStore, Conflict, origin_of
 from host.calrun.trusted import trusted_still
+from host.cal.camnoise import SIGMA_STILL_DEG
+from host.calrun import calreads
 
 ACTOR = "host:zerocheck"
 # The store camera's residual: the largest |camera − read| a correctly zeroed leg shows on a verification still, measured at rev 92 with the
@@ -27,7 +29,6 @@ def threshold() -> float:
     """The bound per leg, deg: the model's residual (MODEL_RESIDUAL_DEG) plus three noise sd of one still (3 × 0.16° = 0.48°), rounded up
     to 0.1°: 2.5°. The incident's errors are 17.5° and 63.1° (7× and 25× over it), and a whole turn, 22.5°, is 9× over it. A zero the
     camera merely sees within noise and the model's own error passes; a wrong whole turn cannot."""
-    from host.cal.camnoise import SIGMA_STILL_DEG
     return math.ceil((MODEL_RESIDUAL_DEG + 3 * SIGMA_STILL_DEG) * 10) / 10
 
 
@@ -54,7 +55,6 @@ def frame_block(live) -> dict:
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now, its camera-minus-read per leg against the threshold. Verified: the file's
     zeros are checked (for the rev they name) and the machine is free. Never raises."""
-    from host.calrun import calreads  # (the session's store: the writes' own file)
     s = vc.live.session
     store = calreads.store(s)
     z = pending(store.read())

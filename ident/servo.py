@@ -26,6 +26,7 @@ from host.rules.excite import T_MULTI
 
 from host.cal.calibrate import HOME
 from .cascade import simulate
+from hw.params import drive
 
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
 RPM_CAP = 2500.0  # the F5 speed field the host sends (hw/servo.py RPM_MAX)
@@ -67,8 +68,7 @@ def effective(rig: dict, run, pose=HOME) -> float:
     """The load inertia seen from the motor along the motion the stream actually made (kg·m²): the Rayleigh quotient of
     the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. What the ceilings
     meet is this, not a leg's own diagonal: six legs moving together share the plate."""
-    from hw.params import drive
-    from host.rules.dynamics import Dynamics
+    from host.rules.dynamics import Dynamics  # lazy: defers coal/mujoco/numba/scipy
     d = drive(rig, load()[1]["j0"])
     M = Dynamics(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)
     dq = np.diff(run.sent, axis=0)
@@ -158,7 +158,7 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
     the fitted one (ident/tapfit.py; sim.tap_trace behind it). The tap pins the stiffness and damping directly, the multisine's
     kp and kv_eff and the ceilings' J0 are priors; then td, γ are refitted with the stiffness held (kp and td trade in the
     multisine alone)."""
-    from . import tapfit
+    from . import tapfit  # lazy: defers cv2/numba
     f0 = fit(run, ratio, vdc, rpm)
     p, fixed = load()
     j0n, jr = fixed["j0"], effective(rig, run)

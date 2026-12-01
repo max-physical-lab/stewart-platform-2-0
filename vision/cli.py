@@ -22,6 +22,7 @@ from . import camowner
 from .remote import RemoteSensor
 from .sensor import VisionSensor
 from .source import Source, UsbSource, VideoSource
+from core import paths
 
 DEFAULTS = dict(width=1280, height=960, fps=120.0, fourcc="MJPG", exposure_ms=None, stamp_lag=0.0, polarity="bright",
                 edge_bias=0.0, min_conf=0.5)
@@ -73,8 +74,6 @@ def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, dec
     `DEFAULTS`' keys. Decoys are the host's pose's business: only the camd sensor is bright-only and has none here."""
     kind, arg = parse(spec)
     if kind == "camd":
-        from core import paths
-
         if decoys is not None:
             raise ValueError("camd: decoys need the host pose, which camd does not get; drop the decoys, or use a usb: or video: sensor for them")
         o = {**DEFAULTS, **o}

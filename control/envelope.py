@@ -128,7 +128,7 @@ def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's v
 
 
 def _cone(job):  # -> (ball, certify_cone's record) on this worker's engine (it carries the error ball)
-    from control.cone import certify_cone  # (cone imports this module)
+    from control.cone import certify_cone  # (cone imports this module)  # lazy: breaks import cycle
 
     name, cap, home, c = job
     assert _space is not None

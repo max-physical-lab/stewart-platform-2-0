@@ -27,6 +27,8 @@ from host.cal.calstore import origin_of
 from host.cal.skiprule import LIMIT, SIGMA_STILL
 
 from ..cal.camnoise import STILL
+from host.cal import calhist
+from host.calrun.calreads import store
 
 AGREE = 4 * math.sqrt(2) * SIGMA_STILL  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved
 
@@ -71,8 +73,6 @@ def _run(vc, issuer: tuple) -> dict:
 def camera_model(session=None) -> dict:
     """The camera model the legs were measured by, named by the store: the rev of the file it is in, and a digest of its sections (lens,
     board, camera). The verify still judges by this model, so a re-zero made by a model that is wrong names that model."""
-    from host.cal import calhist
-    from host.calrun.calreads import store
     doc = store(session).read()
     sections = {k: doc.get(k) for k in ("lens", "board", "camera")}
     return {"rev": doc.get("rev"), "key": calhist.digest(calhist.canonical(sections))[:16]}

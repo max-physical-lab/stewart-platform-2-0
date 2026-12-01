@@ -11,6 +11,8 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ..safety.certify import Call
+from ..safety import admission
+from core.rig import rig_of
 
 if TYPE_CHECKING:
     from ..tapes.runlog import RunLog
@@ -20,10 +22,9 @@ class Walks:
     """The worker's state (host/base/worker.py): its own Safety for the space `signature`."""
 
     def __init__(self, signature: str):
-        from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled
+        from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers coal/numba/scipy
         self.safety = Safety(signature, walks=True)
-        from host.rules.dynamics import model_for
-        from core.rig import rig_of
+        from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
         try:
             model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go
         except Exception as e:  # noqa: BLE001 a warm-up only: plan_home builds it (and says why it cannot) when asked
@@ -32,20 +33,18 @@ class Walks:
     def script_check(self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float) -> dict[str, object]:
         """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptmath.speed}
         (the judgement: host/safety/admission.py script)."""
-        from . import realscripts
-        from ..safety import admission
+        from . import realscripts  # lazy: importing source installs its recorder
 
         script = realscripts.build(name, params)
         return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled))
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
-        from core.rig import rig_of
         from host.session.homeplan import home_plan  # the certified, planned way home (host/session/homeplan.py), a small picklable plan
         return home_plan(self.safety, rig_of(), rate, start, home, speed, call.cancelled, call.progress)
 
     def save_run(self, call: Call, run: RunLog, trim: object, name: str, label: str, meta: dict[str, object], out: str,
                  sent: list[object] | None = None, tapes: str | None = None) -> dict[str, object]:
-        from . import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders
+        from . import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders  # lazy: defers cv2/numba
         return realrecord.make(run, trim, name, label, meta, out, sent, tapes)
 
     def move(self, call: Call, start: ArrayLike, target: ArrayLike, enter: bool = False) -> list[NDArray[np.float64]]:

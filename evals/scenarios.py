@@ -142,7 +142,7 @@ def main() -> None:
             print(f"{ball:9}{name:7} settle {s:>7}  max r {m['max_r']:5.1f} mm  final {m['final_rms']:.2f} mm  "
                   f"tilt ≤ {m['peak_tilt']:4.1f}°  hop {m['hop']:.2f} mm{'  LOST' if m['lost'] else ''}")
     (args.out / "scenarios.json").write_text(json.dumps(res))
-    from evals.plots import scenario_figure
+    from evals.plots import scenario_figure  # lazy: defers matplotlib
     scenario_figure(res, args.out)
     print(f"-> {args.out}")
 

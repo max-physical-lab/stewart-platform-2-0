@@ -204,7 +204,7 @@ def main() -> None:
         r, q, z = res["roll"][b], res["bounce"][b], res["rest"][b]
         print(f"{b:8} roll a {r['a']:.4f} vs {r['want']:.4f} m/s² ({r['a'] / r['want'] - 1:+.2%}); "
               f"bounce e {q['e']:.3f} (target {q['target']}); rest drift {z['drift']:.4f} mm")
-    from evals.plots import figures  # matplotlib only for the figures
+    from evals.plots import figures  # matplotlib only for the figures  # lazy: defers matplotlib
     figures(res, args.out)
     print(f"-> {args.out}")
 

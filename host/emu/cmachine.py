@@ -89,7 +89,7 @@ class CMachine:
 
     def level(self, roll: float, pitch: float, extra=None, z: float = 0.0) -> None:
         """Pose 0 mis-levelled by (roll, pitch) deg and `z` mm, `extra` crank rad on top, as a hidden zero error."""
-        from kin.crank import CrankIK
+        from kin.crank import CrankIK  # lazy: defers numba
 
         p = self.plant
         zero = CrankIK(p.rig).solve([0, 0, z, roll, pitch, 0], p.q0) - p.q0

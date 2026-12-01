@@ -20,6 +20,8 @@ from host.cal.bringup_steps import H5_REPEATS
 from host.calrun.calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
 from host.calrun.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
 from host.calrun.runfiles import need_camera, runs_dir, session_of, write_run
+from core.rig import rig_of
+from host.rules import excite
 
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
 REST_S = 1.0  # s the plate must hold still before a landing is read
@@ -161,7 +163,6 @@ def h5(live, page, msg: dict) -> dict:
 def servo(live, page, msg: dict, hub: Hub | None) -> dict:
     """The excite stream of host/rules/excite.py (scale `scale`, the whole T_END) through the script path, recorded as the tape `servo_dry_<s>`
     (scale < 1) or `servo` (scale 1). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
-    from host.rules import excite
 
     hub = _hub(hub)
     scale = float(msg.get("scale", 1.0))
@@ -174,7 +175,7 @@ def servo(live, page, msg: dict, hub: Hub | None) -> dict:
 
 def collect(hub: Hub, name: str, dest: Path) -> Path:
     """A finished recording's tape as the Run file (host/tapes/runlog.py RunLog.save) the analyser loads. ValueError: not recorded (or not finished)."""
-    from host.tapes.runlog import RunLog
+    from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
 
     t = hub.tape_path(name)
     if not t.exists():
@@ -188,7 +189,7 @@ def level(live, page, msg: dict, hub: Hub | None) -> dict:
     """One level hold (ident/step_level.py RECIPE): a balance trial of START + WINDOW + 0.2 s with its record `hold_<tag>_<k>`
     (tag: level | final). The ball is put at the centre and released by hand when the trial starts; the hold's file is written when it
     ends (host/served/reallive.py hold -> host/session/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
-    from host.cal.levelhold import START, WINDOW  # numpy only (host/cal/calibrate.py's HOLD_S is START + WINDOW)
+    from host.cal.levelhold import START, WINDOW  # numpy only (host/cal/calibrate.py's HOLD_S is START + WINDOW)  # lazy: keeps host.server startup unchanged
 
     k = int(msg.get("k", 0))
     if k != 0:
@@ -210,8 +211,8 @@ def camera(live, page, msg: dict, hub: Hub | None) -> dict:
     With `collect`, the finished tape is written as the analyser's file (ident/step_camera.py)."""
     import numpy as np
 
-    from host.calrun import calmarks
-    from host.cal.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)
+    from host.calrun import calmarks  # lazy: keeps host.server startup unchanged
+    from host.cal.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)  # lazy: defers numba
 
     hub = _hub(hub)
     part = msg.get("part", "holds")
@@ -251,11 +252,10 @@ def legmap(live, page, msg: dict, hub: Hub | None) -> dict:
     camera, as the pose-hold recording `legmap_probe`. With `collect`, its tape is written as legmap_probe.npz (ident/step_homing.py)."""
     import numpy as np
 
-    from kin.crank import CrankIK  # numpy and the IK: the real hub's process loads no simulator
-    from host.calrun import calmarks
-    from core.rig import rig_of  # the served rig (the real hub's own read of rig.json)
-    from host.cal import legmap_pose
-    from host.cal.calibrate import HOME
+    from kin.crank import CrankIK  # numpy and the IK: the real hub's process loads no simulator  # lazy: defers numba
+    from host.calrun import calmarks  # lazy: keeps host.server startup unchanged
+    from host.cal import legmap_pose  # lazy: defers numba/scipy
+    from host.cal.calibrate import HOME  # lazy: defers numba
 
     hub = _hub(hub)
     name = "legmap_probe"

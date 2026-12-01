@@ -16,6 +16,10 @@ from host.cal.calfile import Outcome
 from host.cal.bringup_steps import H5_REPEATS
 from host.calrun.canpoll import STILL_DEG, poll_can
 from .ctx import Ctx
+from core.profile import smoothstep
+from host.base.rate import HOST_HZ
+from host.emu.cmachine import CMachine
+from host.safety.powerrules import REST
 
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
 H5_PASS, H5_WARN, H5_FELL = 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
@@ -35,11 +39,9 @@ def cold(zero=None, ball=None):
     cmachine.py) booted cold by CONFIG, the homing turns of where it landed (`zero`: the encoders' zero error, crank rad, hidden
     from the host: the magnets moved by it; the rest of the magnets' error, known, is none here: the host's cal stays 0;
     `ball`: a plant with a ball in it, which a camera's sight line needs)."""
-    from plant.plant import Plant
-    from host.emu.cmachine import CMachine
-    from host.session.host import Host
-    from host.base.rate import HOST_HZ
-    from host.session.runner import Runner
+    from plant.plant import Plant  # lazy: defers coal/mujoco/numba/scipy
+    from host.session.host import Host  # lazy: defers numba
+    from host.session.runner import Runner  # lazy: defers numba
     p = Plant(ball, powered=False)
     p.advance(1.5)
     land = p.cranks()[0] - p.q0
@@ -84,11 +86,9 @@ def analyse_can(ctx: Ctx) -> Outcome:
 
 
 def record_h5(ctx: Ctx) -> None:
-    from host.safety.powerrules import REST
-    from host.session.host import Follow
-    from core.profile import smoothstep
+    from host.session.host import Follow  # lazy: defers numba
 
-    from host.cal.calibrate import HOME
+    from host.cal.calibrate import HOME  # lazy: defers numba
     p, host, run, _ = cold(ctx.world.zero)
     machine: Any = run.machine  # the C machine (power), not only Runner's Stepped
     run.advance(p.t + 0.1)

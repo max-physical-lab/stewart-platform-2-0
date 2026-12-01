@@ -12,6 +12,7 @@ from host.rules.dynamics import SI, Dynamics, ReachBoundary, model_for
 from host.rules.streamparts import CrankBudget, GravityLimit, Local  # noqa: F401 (the stream filter's parts: streamparts.py, re-exported)
 from host.machine.machine import ACC
 from host.rules.plan import budget
+from host.safety.accel import CrankCap
 
 
 def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,
@@ -98,10 +99,9 @@ def stream_filter(rig: dict, rate: float, start=None):
     simulation's), and the refused stream's own model for `holds`, built when first asked. The simulation's Motion and the real machine's
     Stream both take it from here (the earlier 6-D table held unreachable corners in every cell). Its
     steps are held to the crank's cap as the runtime guard reads it, on the platform's IK (host/safety/accel.py)."""
-    from kin.crank import CrankIK
+    from kin.crank import CrankIK  # lazy: defers numba
 
-    from host.safety.accel import CrankCap
-    from host.rules.setpoint import StreamFilter
+    from host.rules.setpoint import StreamFilter  # lazy: defers numba
 
     budget, check = StreamBudget(model_for(rig), rate), []
 

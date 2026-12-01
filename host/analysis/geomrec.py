@@ -38,6 +38,9 @@ from core import paths
 from space.scene import home_pose  # (the motion space's home: rig-derived, not a number here)
 
 from host.cal.geomsolve import BOX_HI, BOX_LO
+from core.rig import rig_of
+from host.cal import geomstore as GS
+from host.calrun.calreads import store
 
 MIN_CORNERS = 70  # of the board's corners in the image (20 px in from its edge) at the pose
 APPROACH_DEG = 2.0  # deg every crank is below the pose before it
@@ -58,7 +61,7 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners corners of, and no leg's load is within CLEAR_LOAD
     of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
     those is kept first while a leg lacks them, the rest fill the others' places). In the order drawn."""
-    from kin.lash import crank_ik, load
+    from kin.lash import crank_ik, load  # lazy: defers numba
 
     geo = crank_ik(ik)
     L0 = load(geo, home_pose())
@@ -106,7 +109,7 @@ def scan_line(vb, values: dict, ik, leg: int, steps: int = SCAN_STEPS, seed: int
     """(steps, 6) poses evenly spaced on a straight line along which `leg`'s load runs from one side's SCAN_LOAD to the other's, every one
     in BOX, reached and seen; of `tries` random lines through home, the shortest such stretch (in the box's half widths: the least the
     other legs' loads and the camera's error change along it). ValueError: none found."""
-    from kin.lash import crank_ik, load
+    from kin.lash import crank_ik, load  # lazy: defers numba
 
     geo, home, half = crank_ik(ik), home_pose(), (BOX_HI - BOX_LO) / 2
     rng, s = np.random.default_rng(seed), np.linspace(-1.0, 1.0, samples)
@@ -172,7 +175,7 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
         rows.append({"home": False, "target": p.tolist(), "pre": pre})
     if (n := sum(not r["home"] for r in rows)) < n_train + n_test:
         raise ValueError(f"plan: {n} poses left of the {n_train + n_test} wanted (a larger spare, or another seed)")
-    from kin.lash import crank_ik, load
+    from kin.lash import crank_ik, load  # lazy: defers numba
 
     geo = crank_ik(ik)
     s0 = np.sign(load(geo, home))
@@ -214,7 +217,7 @@ def out_dir(name: str) -> Path:
 
 def _space_refusal(e: Exception) -> bool:
     """The hub refused the move for the motion space (host/safety/guard.py: "... the motion space ..."), not for anything else."""
-    from host.client.api import Refused
+    from host.client.api import Refused  # lazy: defers aiohttp
 
     return isinstance(e, Refused) and "motion space" in str(e)
 
@@ -225,7 +228,7 @@ MOVE_TRIES = 3  # a move the hub refused for what happened while it was certifie
 def _retryable(e: Exception) -> bool:
     """A refusal for the moment, not the move (host/served/reallive.py drive: the setpoint moved, or a Stop came, while it was certified:
     12-01, geom-1201e stopped at still 13 when a link loss on the loaded felix resynced the hold)."""
-    from host.client.api import Refused
+    from host.client.api import Refused  # lazy: defers aiohttp
 
     return isinstance(e, Refused) and "while it was certified" in str(e)
 
@@ -314,11 +317,8 @@ def main() -> None:
     a = ap.parse_args()
     if not os.environ.get("SP2_STATE_DIR"):
         raise SystemExit("geomrec: run with the hub's state, SP2_STATE_DIR=~/sp2-state (real) or ~/sp2-state/sim (sim): its store and board dir")
-    from host.cal import geomstore as GS
-    from host.calrun.calreads import store
-    from host.client.api import Client
-    from host.client.cli import hub_url
-    from core.rig import rig_of
+    from host.client.api import Client  # lazy: defers aiohttp
+    from host.client.cli import hub_url  # lazy: defers aiohttp
     doc, rig = store().read(), rig_of()
     vb, values = GS.board(doc, rig)
     ik = GS.ik(doc, rig)  # (the legs as the store has them, backlash included: the frame the encoders read)

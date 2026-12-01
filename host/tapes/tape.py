@@ -28,6 +28,7 @@ from core import paths
 from core.rig import rig_bytes
 from host.cal import calstore
 from source import provenance as code
+from host.rules import robotjson
 
 SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
 # the header's provenance keys: the one list. A document echoes them in its meta (tape_export, realrecord) and a legs document in its header
@@ -214,7 +215,6 @@ def _role() -> str | None:
 def static_provenance() -> dict:
     """What a process does not change: the code (git describe), the host, the rig's identity, the crank length (cad/hardware.json).
     Read once: the control thread never runs a subprocess (Engine.__init__ calls this)."""
-    from host.rules import robotjson  # lazy: the header builder is light; robotjson pulls the hwc robot model
 
     try:
         raw = rig_bytes()

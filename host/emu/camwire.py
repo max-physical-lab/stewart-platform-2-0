@@ -48,7 +48,7 @@ class CamWire:
         self._n = itertools.count()
 
     def _sensor(self, plant, seed: int):
-        from plant.sensor import Sensor  # the simulator loads only with a camera
+        from plant.sensor import Sensor  # the simulator loads only with a camera  # lazy: defers coal/mujoco/numba/scipy
 
         return Sensor.drawn(plant, self.rng)
 
@@ -73,7 +73,7 @@ class CamWire:
     def pump(self) -> int:
         """The hand's due actions, a ball that reached the table taken out of the world (host/world/world.py fell), then expose if due
         and write every frame that is in; the number written."""
-        from host.world import world
+        from host.world import world  # lazy: defers coal/numba/scipy
 
         while self.due and self.due[0][0] <= self.plant.t:
             heapq.heappop(self.due)[2](self.plant)
@@ -91,7 +91,7 @@ class CamWire:
     def ball(self, act: str, msg: dict) -> dict | None:
         """The world's hand: host/world/world.py ball on the inner plant, this wire its runner (a push's end); `preview`: a throw's
         release and predicted flight, nothing thrown (world.preview)."""
-        from host.world import world
+        from host.world import world  # lazy: defers coal/numba/scipy
 
         return world.preview(self.plant, msg) if act == "preview" else world.ball(self.plant, self, self.rng, act, msg)
 

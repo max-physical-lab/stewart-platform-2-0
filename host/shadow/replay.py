@@ -22,6 +22,10 @@ import numpy as np
 from core import durable
 from host.link.linklog import read_raw
 from host.shadow import events as ev
+from core import paths
+from core.rig import rig_of
+from host.cal import calib
+from host.link.clocksync import ClockSync
 
 CHUNK_S = 0.05  # s of link time per feed call (the live feed's rhythm: 20 Hz)
 ZERO_RECENT = {"p99_ms": None, "max_ms": None, "overruns": 0}  # offline: no tick lateness to report
@@ -56,7 +60,6 @@ def chunks(records, dt: float = CHUNK_S) -> list[list]:
 def theta_track(records) -> list[tuple[float, float]]:
     """(link time, theta) at each STATUS record: theta = the G474's clock minus the host's, by ClockSync fed the arrival time (the
     record's link time) and the status's own `now` and `off` (host/link/clocksync.py: the same rule as the live feed)."""
-    from host.link.clocksync import ClockSync
 
     cs, out = ClockSync(), []
     for e in ev.Events().feed(records):
@@ -77,7 +80,7 @@ def _theta_at(track: list, i: int, t: float) -> tuple[int, float]:
 
 def replay(records: list, rig: dict, cal=None, *, mode: str = "window") -> dict:
     """Feed the records through one Shadow; -> {windows, rt, skipped, masked}. rt: simulated seconds per wall second."""
-    from host.shadow.engine import LEAD, Shadow
+    from host.shadow.engine import LEAD, Shadow  # lazy: defers coal/mujoco/numba/scipy
 
     sh = Shadow(rig, cal, {"mode": mode})
     track, i, theta = theta_track(records), 0, 0.0
@@ -112,9 +115,6 @@ def main(argv=None) -> int:
     ap.add_argument("--mode", default="window", choices=("window", "free"))
     ap.add_argument("--calibration", default=None, help="the calibration file (its zero error is the shadow's cal; default: none)")
     a = ap.parse_args(argv)
-    from host.cal import calib
-    from core import paths
-    from core.rig import rig_of
 
     cal = None
     path = Path(a.calibration) if a.calibration else paths.calibration_path()

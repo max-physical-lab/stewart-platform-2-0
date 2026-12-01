@@ -184,7 +184,7 @@ def main() -> None:
     check = "--check" in sys.argv  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit
     port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
     if check:
-        from host.tools import preflight
+        from host.tools import preflight  # lazy: keeps host.server startup unchanged
         result = preflight.check(spec, camera=opening.camera)  # (the camera spec the hub opens with)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)

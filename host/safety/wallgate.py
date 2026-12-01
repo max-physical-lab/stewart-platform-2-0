@@ -73,7 +73,7 @@ class Work:
     """The walks themselves, on a space.runtime engine (in the child, or inline)."""
 
     def __init__(self, signature: str | None = None) -> None:
-        from space.runtime import Space
+        from space.runtime import Space  # lazy: defers coal/numba/scipy
         self.stream_space: Space = Space()
         self.range_space: Platform | None = None
         self.gen: object = None  # the stream under way
@@ -95,7 +95,7 @@ class Work:
         """-> [("streamed", gen, pose, limit, seq)]: the corners of the slide toward `target`."""
         if gen != self.gen:
             return None  # an earlier stream's target (a start since), or a refused one's
-        from space.error import ERR
+        from space.error import ERR  # lazy: defers numba
         from space.project import slide
 
         def segment(aim: ArrayLike) -> tuple[NDArray[np.float64], str | None]:
@@ -241,7 +241,7 @@ class WallGate:
                 self.work = Work(self.signature)
             work = self.work
             if msg[0] == "ranges":
-                from space.space import run
+                from space.space import run  # lazy: defers coal/numba/scipy
                 out = _safely(lambda: run(work.ranges(*msg[1:])), f"ranges {msg[1]}")
             elif msg[0] == "start":
                 out = _safely(lambda: work.start(*msg[1:]), "start")

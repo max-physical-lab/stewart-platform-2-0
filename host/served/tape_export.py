@@ -44,7 +44,7 @@ def rows(a: np.ndarray, digits: int = 4) -> list:
 def setpoint_joints(rig: dict, cmd) -> np.ndarray:
     """The joint vector of each setpoint (n×6×6 rad), one IK branch tracked along the run (each from the
     last), unwrapped in time: the page interpolates between samples."""
-    from space.platform import Platform  # (the numba kernels: imported where a run is built)
+    from space.platform import Platform  # (the numba kernels: imported where a run is built)  # lazy: defers numba
 
     P, out = Platform(rig), []
     for pose in cmd:
@@ -95,8 +95,8 @@ def _tape_meta(rec: TapeFile, path: Path) -> dict:
 
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
-    from host.session.hostframe import Aim  # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool
-    from host.session.host import ZERO
+    from host.session.hostframe import Aim  # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool  # lazy: defers coal/mujoco/numba/scipy
+    from host.session.host import ZERO  # lazy: defers numba
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]
     if len(T) < 2:
@@ -133,8 +133,8 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     setpoint's are. No ball, camera or estimate: `meta.kind` is "script".
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
-    from host.session.host import Host, ZERO
-    from host.session.hostframe import Aim
+    from host.session.host import Host, ZERO  # lazy: defers numba
+    from host.session.hostframe import Aim  # lazy: defers coal/mujoco/numba/scipy
 
     sent = run.sent_log if sent is None else sent
     dt = float(np.median(np.diff(run.tick_t)))
@@ -169,7 +169,7 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
     `meta`, or the run keys of a tape written before it), the provenance keys from the header, `ended` and `loop` from the end line, and
     the tape's identity. The sent samples are the tape's sent events when the run had a sender (the end line's `sent_samples` is null
     otherwise), so an empty sender is still a mismatch, as it was before the tape."""
-    from host.tapes.runlog import RunLog
+    from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
 
     h, end = rec.header, rec.end or {}
     prov = {k: h[k] for k in tape.PROVENANCE_KEYS if k in h}

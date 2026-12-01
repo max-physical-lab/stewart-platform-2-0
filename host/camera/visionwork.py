@@ -25,6 +25,7 @@ import numpy as np
 from host.emu import geomread
 from host.cal.calstore import CalStore
 from host.cal.skiprule import LIMIT, TRUST_PX
+from host.cal.geomjudge import GeomModel as _Geom
 
 if TYPE_CHECKING:
     from host.cal.geomjudge import GeomModel
@@ -61,10 +62,9 @@ class VisionWork:
         key = hashlib.sha256(json.dumps([kind, held], sort_keys=True, default=str).encode()).hexdigest()
         if key != self._key or self._model is None:  # a new model (a new session's legs, a baseline run, a restore): rebuilt once
             if geom is not None:
-                from host.cal.geomjudge import GeomModel as _Geom  # (cv2, scipy: in the child only)
                 self._model = _Geom.from_store(geom, self.rig)
             else:
-                from host.calrun.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only
+                from host.calrun.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only  # lazy: defers cv2/numba
                 self._model = _Model.from_store(doc, self.rig)
             self._key, self.kind = key, kind
         return self._model

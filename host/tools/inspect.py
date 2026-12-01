@@ -56,8 +56,8 @@ class Answers:
         from space.scene import read_scene, stamp  # the meshes load on the first question
         now = stamp()
         if self._inspector is None or self._heat is None or now != self._built:
-            from space.heat import Heat
-            from space.report import Inspector
+            from space.heat import Heat  # lazy: defers numba
+            from space.report import Inspector  # lazy: defers coal/numba
             self._inspector = Inspector(read_scene())  # read anew: the process's cache may hold the old
             self._heat, self._built = Heat(self._inspector), now
         return self._inspector, self._heat
@@ -108,7 +108,6 @@ class Remote:
         self._lock = threading.Lock()
 
     def ask(self, what: str, body: dict):
-        from host.base.worker import Worker
         with self._lock:
             if self.worker is None:
                 self.worker = Worker("host.tools.inspect:Served")

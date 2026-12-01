@@ -45,7 +45,7 @@ def mode_of(s) -> str:
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own; `sim` on the emulated machine."""
-    from host.session import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build
+    from host.session import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build  # lazy: defers coal/mujoco/numba/scipy
 
     plant, safety = live.session.ready()
     spec = ControlSpec()
@@ -72,7 +72,7 @@ def _sim_hello(live, plant, tilt_max: float) -> dict:
 
 def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
-    from host.session import hostframe  # see hello
+    from host.session import hostframe  # see hello  # lazy: defers coal/mujoco/numba/scipy
 
     s = live.session
     plant = s.ready()[0]

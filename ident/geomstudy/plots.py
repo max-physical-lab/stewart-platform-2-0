@@ -13,8 +13,8 @@ COLORS = ("tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple", "tab:b
 
 def distance(st: dict, path: Path) -> None:
     """Each still's worst crank tip (mm) against its distance from home: test filled, train hollow; the error ball; the region."""
-    from bench.plot_style import apply_common_style, create_figure, style_axes
-    from space.error import ERR
+    from bench.plot_style import apply_common_style, create_figure, style_axes  # lazy: defers matplotlib
+    from space.error import ERR  # lazy: defers numba
 
     apply_common_style()
     fig, ax, _ = create_figure()
@@ -38,7 +38,7 @@ def distance(st: dict, path: Path) -> None:
 
 def lash(st: dict, path: Path) -> None:
     """The scanned legs' crank error without the backlash term (deg) against their own load, with the fitted beta/2 tanh(load/BAND)."""
-    from bench.plot_style import apply_common_style, create_figure, style_axes
+    from bench.plot_style import apply_common_style, create_figure, style_axes  # lazy: defers matplotlib
 
     apply_common_style()
     fig, ax, _ = create_figure()
@@ -60,7 +60,7 @@ def lash(st: dict, path: Path) -> None:
 
 def jumps(j: dict, path: Path) -> None:
     """Each leg's crank error as the camera sees it on its symmetric scan (deg; less its own negative side's mean) against its load."""
-    from bench.plot_style import apply_common_style, create_figure, style_axes
+    from bench.plot_style import apply_common_style, create_figure, style_axes  # lazy: defers matplotlib
 
     apply_common_style()
     fig, ax, _ = create_figure()

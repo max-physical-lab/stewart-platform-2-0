@@ -95,7 +95,7 @@ class Verb:
 @functools.cache
 def rows() -> tuple[Verb, ...]:
     """host/contract/verbtable.py's VERBS, checked once: one row per (type, action), drives / coalesced uniform within a type."""
-    from host.contract.verbtable import VERBS  # the table imports Verb and args from here
+    from host.contract.verbtable import VERBS  # the table imports Verb and args from here  # lazy: breaks import cycle
 
     assert len({v.key for v in VERBS}) == len(VERBS), "a (type, action) row twice"
     for t in {v.type for v in VERBS}:

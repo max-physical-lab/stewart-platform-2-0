@@ -47,7 +47,7 @@ class Placer:
         self._lock = threading.Lock()
 
     def _get(self):
-        from space.platform import Platform
+        from space.platform import Platform  # lazy: defers numba
         st = paths.rig_json().stat()  # the cache key only; the content is read by rig_of
         now = st.st_mtime_ns, st.st_size, st.st_ino  # the only build product it reads
         if self._platform is None or now != self._built:

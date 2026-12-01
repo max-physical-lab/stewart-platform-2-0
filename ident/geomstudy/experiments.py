@@ -17,6 +17,8 @@ from kin.crank import CrankIK
 
 from . import DATA, RECS, SCAN_RECS
 from . import data as D
+from core.rig import rig_of
+from twin.massmodel import mech_model
 
 BOARD = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place")]
 VARIANTS = {  # name -> (records, free blocks, widened priors[, start]): the models compared (doc §5) and the observability controls (§8);
@@ -44,8 +46,6 @@ N_BOX, SEED = 300, 0  # the load experiment's poses drawn from the recorder's bo
 
 
 def rig():
-    from core.rig import rig_of
-
     return rig_of()
 
 
@@ -150,11 +150,10 @@ def load(data: Path = DATA) -> dict:
     """The statics' load (kin/lash.py, CAD's legs) against the full gravity model (mech/dynamics.py: the plate and the legs, CAD's
     masses): per leg and pose whether the two give the same side, over the main record's camera poses and N_BOX drawn from the
     recorder's box; where they differ, the gravity torque's size there. And the gravity torque's size over the stills."""
-    from host.analysis.geomrec import BOX_HI, BOX_LO
-    from mech.dynamics import Dynamics
-    from space.platform import Platform
+    from host.analysis.geomrec import BOX_HI, BOX_LO  # lazy: defers numba/scipy
+    from mech.dynamics import Dynamics  # lazy: defers numba
+    from space.platform import Platform  # lazy: defers numba
     from space.scene import load_scene
-    from twin.massmodel import mech_model
 
     s = load_scene(meshes="render")
     mm = mech_model(s.meshes, s.catalog, s.rig)

@@ -19,6 +19,7 @@ from core import paths
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.tapes.runlog import Recorder, RunLog
+from host.tapes.tape import json_safe
 
 # The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
@@ -87,8 +88,7 @@ def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, An
     is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
     session's folders, passed in: the certify worker is a process started once, its environment the first session's (2026-11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
-    from host.tapes.tape import json_safe
-    from host.served.tape_export import export
+    from host.served.tape_export import export  # lazy: keeps host.server startup unchanged
 
     out_dir = Path(out)
     tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
@@ -107,7 +107,7 @@ def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, An
 def save_soon(live, rec: ServedRecording, ended: str) -> None:
     """The file is made in the certify worker (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
     told, not the session's end). Here only the run's arrays are taken from the tap."""
-    from ..safety import certify
+    from ..safety import certify  # lazy: registers an atexit hook on import
 
     def told(f) -> None:
         try:

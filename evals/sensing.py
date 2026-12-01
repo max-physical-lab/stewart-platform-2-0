@@ -75,7 +75,7 @@ def main() -> None:
         print(f"{k:18} seen {r['seen']:.0%}  frame rms {np.round(r['frame_rms'], 3)} mm  "
               f"now: estimate {np.round(r['est_rms'], 3)} mm, {np.round(r['vel_rms'], 1)} mm/s; "
               f"latest frame {np.round(r['latest_rms'], 2)} mm  (speed ≤ {r['speed_max']:.0f} mm/s)")
-    from evals.plots import sensing_figure
+    from evals.plots import sensing_figure  # lazy: defers matplotlib
     sensing_figure(res["golf/command"], args.out)
     print(f"-> {args.out}")
 

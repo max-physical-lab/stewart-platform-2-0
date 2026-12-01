@@ -27,8 +27,8 @@ def pair_gap(assets: Path) -> float:
     import mujoco  # the model's own libraries, loaded only for the pair check
     import numpy as np
 
-    from host.rules.dynamics import Dynamics
-    from kin.crank import pose_rotation
+    from host.rules.dynamics import Dynamics  # lazy: defers coal/mujoco/numba/scipy
+    from kin.crank import pose_rotation  # lazy: defers numba
 
     rig = rig_of(assets)
     dyn = Dynamics(rig, assets / "stewart.xml")

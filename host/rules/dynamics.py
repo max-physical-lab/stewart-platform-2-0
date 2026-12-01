@@ -155,7 +155,7 @@ class Dynamics:
 
     def budget(self, rate: float):
         """The platform's budget for the one planner (host/rules/plan.py PlanRig): the drives' ceilings at the host's `rate`."""
-        from host.rules.plan import budget as _budget  # plan.py imports this module
+        from host.rules.plan import budget as _budget  # plan.py imports this module  # lazy: breaks import cycle
 
         return _budget(self, rate)
 

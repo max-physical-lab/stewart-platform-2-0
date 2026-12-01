@@ -17,6 +17,7 @@ from host.cal.calfile import Outcome
 from host.cal.calibrate import Cal
 from .ctx import Ctx
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
+from host.cal.calfile import NeedsData
 
 RECIPE = ("With the host trimmed by calibration.json (Cal in force) and the plate level: record into <dir>/runs/ (the dossier of ident/dossier.py)\n"
           "  script_{{heave,tilt,sway,fast,ring}}.npz  host/session/scripts.py streams about home (ring: suite.EXTRA), marker camera on: Recorder + Run.save\n"
@@ -26,7 +27,7 @@ RECIPE = ("With the host trimmed by calibration.json (Cal in force) and the plat
 
 
 def vjob(a) -> Any:
-    from .record import job
+    from .record import job  # lazy: defers coal/cv2/mujoco/numba/scipy
     return job(a)
 
 
@@ -43,28 +44,26 @@ def record_validate(ctx: Ctx) -> None:
 
 def refit_run(a) -> Any:
     """The refit sim through the same scripts and cases (top level: a spawn pool takes it)."""
-    from .record import job
+    from .record import job  # lazy: defers coal/cv2/mujoco/numba/scipy
     return job(a)
 
 
 def analyse_validate(ctx: Ctx) -> Outcome:
-    from . import validate as V
+    from . import validate as V  # lazy: defers cv2/numba/scipy
     d = Dossier(ctx.runs)
     miss = [n for n in [f"script_{s}.npz" for s in SCRIPTS] + [f"balance_{b}.npz" for b in BALANCE] + ["tap2.npz", "servo.npz", "latency.npz"]
             if not ctx.path(n).exists()]
     if miss:
-        from host.cal.calfile import NeedsData
         raise NeedsData(RECIPE.format(m=", ".join(miss)))
     o = Outcome(runs=[f"runs/{n}" for n in sorted(p.name for p in ctx.runs.glob("*.npz"))])
     ap = Applied.load(ctx.cal)
     sv, lat = ctx.cal.get("servo"), ctx.cal.get("latency")
     if sv is None or lat is None:
-        from host.cal.calfile import NeedsData
         raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
     est = {"kp": sv["kp"], "kv": sv["kv"], "td_fit": sv["td_fit"], "j0": sv["j0"], "tau": lat["tau"]}
     cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))
     d.put_cal(cal)  # (the dossier's cal.json: what the host trimmed by)
-    from .sim import tap_trace, world_of
+    from .sim import tap_trace, world_of  # lazy: defers coal/mujoco/numba/scipy
     w = replace(world_of(ap), seed=1)
     jobs = [("tap2", "tap2", w, None)] + [("script", n, w, None) for n in SCRIPTS] + [("balance", n, w, None) for n in BALANCE]
     sim = Dossier(ctx.dir / "refit")

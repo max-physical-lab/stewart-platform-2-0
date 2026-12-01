@@ -9,6 +9,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from core import paths
+from host.cal.calstore import CalStore
+from host.rules.applied import Applied
 
 NOMINAL = "nominal"
 CALIBRATED = "calibrated"
@@ -20,9 +23,6 @@ def fit_from_calibration(choice: str, path=None) -> dict | None:
         return None
     if choice != CALIBRATED:
         raise ValueError(f"plant {choice!r}: one of {NOMINAL}, {CALIBRATED}")
-    from core import paths  # the calibration file's place
-    from host.rules.applied import Applied
-    from host.cal.calstore import CalStore
 
     path = Path(paths.calibration_path() if path is None else path)
     ap = Applied.load(path)

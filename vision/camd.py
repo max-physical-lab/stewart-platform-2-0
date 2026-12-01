@@ -318,8 +318,8 @@ def main() -> None:
                 camowner.leave(camd.exit)
 
     threading.Thread(target=watch, daemon=True, name="watch").start()
-    from .camd_http import serve  # (imports this module's errors: so, here)
-    from .camd_uds import start as uds_start
+    from .camd_http import serve  # (imports this module's errors: so, here)  # lazy: breaks import cycle
+    from .camd_uds import start as uds_start  # lazy: breaks import cycle
 
     camowner.claim(camd.src.info["source"])  # the camera is camd's: usb:<i> openers refuse (vision/camowner.py)
     uds_start(camd)

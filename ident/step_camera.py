@@ -14,6 +14,7 @@ from host.cal.calfile import Outcome
 from .camera import noise_px
 from .ctx import Ctx
 from host.sense.marker import MARKS
+from core.profile import smoothstep
 
 RMS_PASS, RMS_WARN = 0.3, 0.6  # px: the accept line; what the real machine is expected to leave (plate pose 0.07 mm ~ 0.3 px, §4.1)
 SUBSET_MM = 0.3  # plate-plane disagreement of two fits from different pose subsets: below it the model is not missing something
@@ -28,8 +29,7 @@ RECIPE = ("Plate level after `level` (the host trims by its Cal), marker pattern
 
 
 def record_camera(ctx: Ctx) -> None:
-    from . import sim
-    from core.profile import smoothstep
+    from . import sim  # lazy: defers coal/mujoco/numba/scipy
     w, z = ctx.world, ctx.zero
     obs, _, _ = sim.hold_markers(w, C.CAM_POSES, cal=z)
     frames = np.full(len(obs), max(1, int(0.65 * w.camera.fps)))  # (the hold's last 0.65 s at the camera's rate)
@@ -40,7 +40,7 @@ def record_camera(ctx: Ctx) -> None:
 
 
 def analyse_camera(ctx: Ctx) -> Outcome:
-    from host.tapes.runlog import RunLog
+    from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
     d = np.load(ctx.need("camera_holds.npz", RECIPE))
     still = RunLog.load(ctx.need("camera_still.npz", RECIPE))
     o = Outcome(runs=["runs/camera_holds.npz", "runs/camera_still.npz"])

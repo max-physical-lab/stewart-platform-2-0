@@ -30,6 +30,8 @@ from pathlib import Path
 
 from core import paths
 from ..link.calmodel import FIELDS, MAX_ZERO, Calib, CalibrationError, validate
+from .calstore import CalStore
+from .calstore import HOST_KEYS
 
 
 def default_path() -> Path:
@@ -84,7 +86,6 @@ def store_write(base: Calib, actor: str, reason: str, put, guard: tuple[str, ...
     """`put(doc)` changes the keys `actor` owns, under the store's lock. `base.rev` guards `guard` against a writer that came since
     (Conflict); a file that is not there yet is created whole from `base`. `geom`: the rig's geometry (host/link/calgeom.py geom_of) the
     numbers are made for; the store stamps it on a host write. -> the file as written."""
-    from .calstore import CalStore  # calstore imports this module lazily too
     path = Path(path) if path else default_path()
 
     def fn(doc: dict) -> None:
@@ -100,7 +101,6 @@ def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, pat
                geom: dict | None = None) -> Calib:
     """Write `keys` of `calib` (validated first) through the store (store_write): every other section of the file stays as it is.
     -> calib at its new rev."""
-    from .calstore import HOST_KEYS
     validate(calib.to_json())
     mine = calib.to_json()
     doc = store_write(calib, actor, reason, lambda d: d.update({k: mine[k] for k in keys}), tuple(k for k in keys if k in HOST_KEYS),

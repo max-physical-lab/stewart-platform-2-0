@@ -30,6 +30,9 @@ from .ctx import Ctx
 from .step_drive import DRY
 from host.cal.bringup_steps import BY_ID, DEPENDS, STEP_IDS, next_info, step_list
 from .steps import hooks, runbook_md
+from host.cal import calib
+from host.link import calmodel
+from host.rules.applied import Applied
 
 
 def _paths(mode: str, d: Path | None) -> tuple[Path, Path]:
@@ -41,7 +44,6 @@ def _paths(mode: str, d: Path | None) -> tuple[Path, Path]:
     if mode == "sim":
         sim = paths.out_dir("bringup", "sim")
         return sim / "calibration.json", sim
-    from host.cal import calib
     f = calib.default_path()
     return f, f.parent / "bringup"
 
@@ -80,8 +82,6 @@ def status(f: CalFile, as_json: bool) -> int:
 
 def _host_says(f: CalFile) -> str:
     """What host.cal.calib makes of this file: the host starts the real machine only when this says valid."""
-    from host.cal import calib
-    from host.link import calmodel
     try:
         calib.load(f.path)
         return "valid: the host can start the real machine with this file"
@@ -149,7 +149,7 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
 
 
 def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
-    from .step_drive import analyse_servo_dry, record_servo_dry
+    from .step_drive import analyse_servo_dry, record_servo_dry  # lazy: defers coal/cv2/mujoco/numba/scipy
     f = ctx.cal
     done = dict(f.data.get("servo_dry", {}))
     prev = DRY[DRY.index(scale) - 1] if scale != DRY[0] else None
@@ -173,7 +173,7 @@ def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
 
 
 def plan(step: str) -> int:
-    from host.cal import calibrate as C
+    from host.cal import calibrate as C  # lazy: defers numba
     poses = {"level": C.BASES, "level-final": C.PLAN, "camera": C.CAM_POSES}.get(step)
     if poses is None:
         print(f"{step} has no pose plan", file=sys.stderr)
@@ -204,7 +204,6 @@ def next_step(f: CalFile, as_json: bool) -> int:
 
 
 def apply_cmd(f: CalFile, as_json: bool) -> int:
-    from host.rules.applied import Applied
     ap = Applied.load(f)
     ph = ap.placeholders()
     if as_json:
@@ -249,7 +248,7 @@ def main(argv=None) -> int:
         return apply_cmd(f, a.json)
     truth = None
     if mode == "sim":
-        from .truth import Truth, draw
+        from .truth import Truth, draw  # lazy: defers coal/mujoco/numba/scipy
         tf = d / "truth.json"
         truth = Truth.load(tf) if tf.exists() else draw(a.seed, a.case)
         d.mkdir(parents=True, exist_ok=True)

@@ -21,6 +21,7 @@ from aiohttp import web
 
 from core import paths
 from core.rig import rig_of
+from host.rules import robotjson
 
 SCHEMA = "sp2.deploy/1"
 DESCRIBE = re.compile(r"(?:g)?([0-9a-f]{12})(-dirty)?$")
@@ -55,9 +56,8 @@ def calibration(spec) -> dict | None:
 
 
 def assets() -> dict:
-    from source import assetsfresh  # the one freshness judgement (the deploy's and the harvest's)
+    from source import assetsfresh  # the one freshness judgement (the deploy's and the harvest's)  # lazy: keeps host.server startup unchanged
 
-    from host.rules import robotjson
     try:
         robot_hash = robotjson.robot_hash(rig_of())
     except (OSError, ValueError):
@@ -71,7 +71,7 @@ def assets() -> dict:
 
 def facts(spec, rig: str | None = None, started: float | None = None) -> dict:
     """Everything that does not change while the server runs."""
-    from source import provenance
+    from source import provenance  # lazy: importing source installs its recorder
 
     git = provenance.commit()
     sha, dirty = parse_describe(git)

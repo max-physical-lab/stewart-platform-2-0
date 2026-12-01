@@ -44,6 +44,7 @@ from .realsensor import check_spec as check_camera  # (the camera spec, judged h
 from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
 from .realtwin import twin_of
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
+from .realsensor import open_sensor
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
@@ -231,7 +232,6 @@ class Session:
 
     def _attach(self, camera: str, fd: int | None) -> None:
         """The camera on the tick, once the link and the tick are up (its I/O may take seconds): attached under the lock."""
-        from .realsensor import open_sensor  # a camera-less session loads none of it
 
         sensor = open_sensor(camera, rig_of(), self.clock.now, fd=fd, theta=lambda: self.host.sync.theta)
         with self.runner.lock:

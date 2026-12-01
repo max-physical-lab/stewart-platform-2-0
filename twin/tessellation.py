@@ -21,7 +21,7 @@ def collision_stamp(glb) -> str:
     import hashlib
     from importlib.metadata import version
 
-    from source.closure import code_fingerprint
+    from source.closure import code_fingerprint  # lazy: importing source installs its recorder
     return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{code_fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
 
 

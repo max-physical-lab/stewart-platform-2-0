@@ -29,7 +29,7 @@ RECIPE_HOME = ("Boot from the blocks (the plate where H5 left it), drives off, m
 def leg_job(a):
     """One address stepped +-3 deg with the plate watched: (4, k, 2) mean pixels at [home, +, home, -]. The wiring is the
     machine's: address `addr` turns leg perm[addr] by sign[addr] times the step, the others hold (the host never sees it)."""
-    from . import sim
+    from . import sim  # lazy: defers coal/mujoco/numba/scipy
     w, perm, sign, addr = a
     ik = _ik(w)
     q0 = ik.solve(HOME, np.zeros(6))
@@ -41,7 +41,7 @@ def leg_job(a):
 
 
 def _ik(w):
-    from kin.crank import CrankIK
+    from kin.crank import CrankIK  # lazy: defers numba
     return CrankIK(rig_of())
 
 
@@ -55,10 +55,10 @@ def record_legmap(ctx: Ctx) -> None:
 def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     """The platform rig's legmap from one pose move (host/cal/legmap_pose.py): the commanded crank changes per index and the camera's
     physical ones, matched by assignment; the margin says whether the match is separated."""
-    from hw.camera import Camera
+    from hw.camera import Camera  # lazy: defers numba
 
-    from host.cal import legmap_pose as LP
-    from host.sense.marker import pose_from_pixels
+    from host.cal import legmap_pose as LP  # lazy: defers numba/scipy
+    from host.sense.marker import pose_from_pixels  # lazy: defers cv2/numba
     d = np.load(path)
     poses, px = d["poses"], d["px"]
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -88,10 +88,10 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
 def analyse_legmap(ctx: Ctx) -> Outcome:
     if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (host/cal/legmap_pose.py), no per-leg move
         return analyse_legmap_probe(ctx, ctx.path("legmap_probe.npz"))
-    from hw.camera import Camera
+    from hw.camera import Camera  # lazy: defers numba
 
-    from . import legmap
-    from host.sense.marker import pose_from_pixels
+    from . import legmap  # lazy: defers numba
+    from host.sense.marker import pose_from_pixels  # lazy: defers cv2/numba
     d = np.load(ctx.need("legmap.npz", RECIPE_LEG))
     px, step = d["px"], float(d["step_deg"])
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -125,13 +125,13 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
 
 
 def record_homing(ctx: Ctx) -> None:
-    from hw.camera import CameraSpec
+    from hw.camera import CameraSpec  # lazy: defers numba
 
-    from host.sense.geometry import moved
-    from host.tapes.runlog import Recorder
-    from host.emu.markersensor import MarkerSensor
-    from host.sense.marker import mean_seen
-    from .step_can import cold
+    from host.sense.geometry import moved  # lazy: defers cv2/numba
+    from host.tapes.runlog import Recorder  # lazy: defers cv2/numba
+    from host.emu.markersensor import MarkerSensor  # lazy: defers coal/cv2/mujoco/numba/scipy
+    from host.sense.marker import mean_seen  # lazy: defers cv2/numba
+    from .step_can import cold  # lazy: defers coal/mujoco/numba/scipy
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
     sensor = MarkerSensor(p, spec=CameraSpec(latency=w.camera.latency, noise_px=w.camera.noise_px), seed=w.seed)
@@ -147,9 +147,9 @@ def record_homing(ctx: Ctx) -> None:
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:
-    from hw.camera import Camera
+    from hw.camera import Camera  # lazy: defers numba
 
-    from . import turns
+    from . import turns  # lazy: defers cv2/numba
     d = json.loads(ctx.need("homing.json", RECIPE_HOME).read_text())
     o = Outcome(runs=["runs/homing.json"])
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -167,7 +167,7 @@ def analyse_homing(ctx: Ctx) -> Outcome:
         guess = ik.forward(q, np.zeros(6))
     except (ValueError, RuntimeError):
         guess = np.zeros(6)
-    from host.sense.marker import pose_from_pixels
+    from host.sense.marker import pose_from_pixels  # lazy: defers cv2/numba
     pose = pose_from_pixels(px, cam, None, guess)[0]
     k_c, margin = turns.turn_counts(ik, ratio, q - k_a * turn, pose)
     o.check("A (blocks) and C (camera) agree on all six turn counts", int((k_c == k_a).sum()), "== 6", bool((k_c == k_a).all()),

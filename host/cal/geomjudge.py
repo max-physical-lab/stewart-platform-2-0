@@ -15,6 +15,8 @@ from host.cal import geomstore as GS
 
 from host.emu import geomread
 from space.scene import home_pose
+from host.cal.stills import MIN_IDS
+from host.sense import NotPlaceable
 
 
 class GeomModel:
@@ -36,10 +38,7 @@ class GeomModel:
 
     def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, np.ndarray]:
         """crank_error, and the plate's pose (mm, deg) the same estimate gives (host/sense/board.py VisionBoard.estimate: one estimator)."""
-        from host.sense.board import BoardObs
-
-        from host.cal.stills import MIN_IDS
-        from host.sense import NotPlaceable
+        from host.sense.board import BoardObs  # lazy: defers cv2/numba
 
         if len(ids) < MIN_IDS:  # (a still's minimum: 3 corners place a pose from a guess exactly, and their rms is then 0, never a check)
             raise NotPlaceable(f"{len(ids)} corners: a still is judged on {MIN_IDS} or more")

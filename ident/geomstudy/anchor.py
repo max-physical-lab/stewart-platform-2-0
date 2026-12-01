@@ -28,7 +28,7 @@ from . import DATA, RECS
 from . import data as D
 
 def _rig():
-    from .experiments import rig
+    from .experiments import rig  # lazy: defers numba/scipy
 
     return rig()
 
@@ -77,7 +77,7 @@ def cards(vb, p: dict, rig: dict, doc: dict, st: dict) -> dict:
 
 
 def anchor(data: Path = DATA) -> dict:
-    from host.calrun.skipwatch import with_rods
+    from host.calrun.skipwatch import with_rods  # lazy: defers cv2/numba
     from space.scene import home_pose
 
     rig, doc = _rig(), D.store(data)

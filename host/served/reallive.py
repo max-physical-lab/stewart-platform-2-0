@@ -43,6 +43,8 @@ from host.rules.opening import Opening
 from .realsession import Session
 from host.session.scriptrun import ScriptRun
 from host.session.host import Hold
+from ..safety.trialmeter import Meter, Trial
+from host.calrun import calrecord
 
 if TYPE_CHECKING:
     from .realwall import RealWall
@@ -120,7 +122,7 @@ class RealLive:
         an absent one, the old session is closed (its drives told stop; for a device that is gone the stop cannot reach it, and the firmware's
         silence handling holds the drives). The host commands nothing while absent. The device is looked for again, as live.opening says
         (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""
-        from .relink import Relink
+        from .relink import Relink  # lazy: defers numba
         done = [c for c in self.companions if isinstance(c, Relink)]  # (an earlier one has adopted: connected now)
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
@@ -195,7 +197,7 @@ class RealLive:
         old, self.session, self.spec, self.serial_token = self.session, session, spec, token
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
-            from .realbuild import attach
+            from .realbuild import attach  # lazy: defers numba
             attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
         if not self.absent:  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
@@ -251,7 +253,7 @@ class RealLive:
     def _shutdown(self) -> None:
         """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
         release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives."""
-        from .relink import Relink
+        from .relink import Relink  # lazy: defers numba
         with self._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
             with self.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made
                 if self._closed:
@@ -362,8 +364,7 @@ class RealLive:
         its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
         `epoch` (the Stop count taken before the build): a Stop since, even one that landed after the install, starts none of it (check_stop)."""
         from . import realmodes  # realmodes calls this: loaded after it
-        from host.session.holdtap import HoldTap
-        from ..safety.trialmeter import Meter, Trial
+        from host.session.holdtap import HoldTap  # lazy: defers numba
 
         s = self.session
         req = p.request
@@ -412,7 +413,6 @@ class RealLive:
             self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
             done = trial_done
             if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
-                from host.calrun import calrecord
                 t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
                 ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
         if rec is not None:

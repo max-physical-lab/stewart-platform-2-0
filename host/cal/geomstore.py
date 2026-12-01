@@ -25,7 +25,7 @@ ACTOR = "ident:geom"
 
 def target_of(doc: dict):
     """The board's Target (vision/target.py): sense.board's, else board.model's, else the default."""
-    from vision.target import Target  # cv2: loaded with the vision model
+    from vision.target import Target  # cv2: loaded with the vision model  # lazy: defers cv2
 
     t = doc.get(SENSE, {}).get("board", {}).get("target") or doc.get("board", {}).get("model", {}).get("target")
     return Target(**t) if t else Target()
@@ -40,8 +40,8 @@ def through_cover(doc: dict) -> bool:
 
 def lens_of(doc: dict):
     """The stored lens (host/sense/lens.py Lens): sense.board's (a fit's), else the hand-held calibration's `lens` section."""
-    from host.sense.lens import Lens
-    from host.cal.boardstore import lens_of as hand_held
+    from host.sense.lens import Lens  # lazy: defers cv2
+    from host.cal.boardstore import lens_of as hand_held  # lazy: defers cv2
 
     b = doc.get(SENSE, {}).get("board")
     return Lens.from_json(b["lens"]) if b is not None else Lens.of(hand_held(doc))
@@ -49,7 +49,7 @@ def lens_of(doc: dict):
 
 def board(doc: dict, rig: dict):
     """(VisionBoard, its values) as the store has them: a lens correction of zero on the stored lens."""
-    from host.sense.board import VisionBoard
+    from host.sense.board import VisionBoard  # lazy: defers cv2/numba
 
     vb = VisionBoard(rig, target_of(doc), lens_of(doc), through_cover(doc))
     p = vb.zeros()
@@ -66,21 +66,21 @@ def board(doc: dict, rig: dict):
 def ik(doc: dict, rig: dict):
     """The legs a store's identification describes, encoder angles in and out (kin/mech.py identified): the host's (host/rules/applied.py
     legs_ik) and the judge's (host/cal/geomjudge.py)."""
-    from kin import mech as MK
-    from kin.crank import CrankIK
+    from kin import mech as MK  # lazy: defers numba
+    from kin.crank import CrankIK  # lazy: defers numba
 
     return MK.identified(CrankIK(rig), {"legs": legs(doc), "lash": lash(doc)})
 
 
 def sections(vb, p: dict, d, fit: dict, lash=None) -> dict:
     """{sense, mech, geomfit} for a fit's values (the lens correction folded into the lens: host/sense/board.py fold)."""
-    from kin import mech as MK
+    from kin import mech as MK  # lazy: defers numba
 
     vb1, p1 = vb.fold(p)
     tgt = {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(vb1.target).items()}
     sense = {"board": {"target": tgt, "through_cover": bool(vb1.through_cover), "lens": vb1.lens0.to_json(),
                        **{k: np.asarray(p1[k], float).tolist() for k in ("camera", "map", "place")}}}
-    from kin import lash as LA
+    from kin import lash as LA  # lazy: defers numba
 
     mech = {"legs": np.asarray(d, float).tolist(), "names": list(MK.NAMES)}
     if lash is not None:

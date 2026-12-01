@@ -32,7 +32,7 @@ class MarkWire(CamWire):
     FLAG = "--camera-marks"
 
     def _sensor(self, plant, seed: int):
-        from host.emu.markersensor import MarkerSensor  # the simulator loads only with a camera
+        from host.emu.markersensor import MarkerSensor  # the simulator loads only with a camera  # lazy: defers coal/cv2/mujoco/numba/scipy
 
         return MarkerSensor(plant, seed=seed)
 

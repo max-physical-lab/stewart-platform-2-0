@@ -10,14 +10,14 @@ from __future__ import annotations
 
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from .ctx import Ctx
+from core.rig import rig_of
+from host.link import calmodel
 
 
 def calibration_so_far(ctx: Ctx, spec=None):
     """(host.link.calmodel.Calib, note). `real:`: the host's gate on the file (MachineRefused says why not). Else the file's own
     when it validates, else IDENTITY (the emulator's wiring)."""
-    from host.link import calmodel
     from host.session import machsel
-    from core.rig import rig_of  # the gate checks the file's geometry stamp: can opens the real link too, CONFIG included
     if spec is not None and spec.kind == "real":
         try:
             if (c := machsel.gate(spec, ctx.cal.path, rig=rig_of())) is None:

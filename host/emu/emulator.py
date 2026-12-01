@@ -48,6 +48,8 @@ from host.emu.worldwire import WorldWire
 from host.link import wire
 from host.link.linkio import Clock, FdTransport, LinkClosed
 from core.rig import rig_of
+from host.emu.camwire import CamWire
+from host.emu.camwire import parse_ball
 
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
 
@@ -107,7 +109,6 @@ class Emulator:
         elif a[0] == "reboot":
             self.board.reboot(int(a[1]))
         elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
-            from host.emu.camwire import parse_ball
 
             act, msg = parse_ball(line)
             try:
@@ -316,12 +317,10 @@ def main(argv=None) -> None:
     plant = board.world.p
     plant = plant.plant if isinstance(plant, MujocoPlant) else plant  # (the MuJoCo adapter's plant; the crude plant is its own)
     if args.camera_fd is not None and args.camera_marks:
-        from host.emu.markwire import MarkWire
+        from host.emu.markwire import MarkWire  # lazy: defers cv2/numba
 
         cam = MarkWire(plant, args.camera_fd, args.seed)
     elif args.camera_fd is not None:
-        from host.emu.camwire import CamWire
-
         cam = CamWire(plant, args.camera_fd, args.seed, args.camera_truth)
     world = None
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)

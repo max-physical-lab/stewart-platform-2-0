@@ -19,6 +19,7 @@ from .realsession import Session
 from ..shadow.attach import attach as shadow_attach
 from host.base.worker import Worker
 from core.rig import rig_of
+from hw.servo import load
 
 
 class RealGate(Gate):
@@ -52,7 +53,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
     the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO."""
     live.rig_kind = rig_kind
-    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, off until cal.vision.live or a measure
+    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, off until cal.vision.live or a measure  # lazy: defers aiohttp/numba
 
     rig = rig_of()
     judge = Worker("host.camera.visionwork:VisionWork", rig)  # one child for all: a skip judgement waits at most one Live judge call
@@ -61,19 +62,19 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
         users: list[Any] = [live.vision]
         live.companions.append(live.vision)
         if rig_kind != verbs.CRANK:
-            from .realwall import RealWall
+            from .realwall import RealWall  # lazy: defers numba
 
             live.wall = RealWall(live)
             live.companions.append(live.wall)
         else:
-            from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)
-            from host.calrun import calwrites  # the crank rig's zero writer (its whole-turn fold)
+            from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)  # lazy: defers numba
+            from host.calrun import calwrites  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
             from host.session.scriptrun import ScriptRun  # the crank rig's run (the engine takes its constructor)
 
             live.crank = Engine(live.session, runs_dir, machine=str(live.spec), persist_zero=calwrites.fold_zero_apply,
                                 make_run=ScriptRun.for_start)
             live.companions.append(live.crank)
-            from host.calrun.skipmonitor import SkipMonitor  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it
+            from host.calrun.skipmonitor import SkipMonitor  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it  # lazy: defers aiohttp
 
             live.skip = SkipMonitor(live, rig, worker=judge)
             users.append(live.skip)
@@ -87,11 +88,10 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
     """The hub's live session with no device behind it (host/machine/absent.py): served, frames say `no_device`, and host/served/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
-    from hw.params import drive
-    from hw.servo import load
+    from hw.params import drive  # lazy: keeps host.server startup unchanged
 
-    from .reallive import RealLive
-    from .relink import Relink
+    from .reallive import RealLive  # lazy: breaks import cycle
+    from .relink import Relink  # lazy: defers numba
 
     rig = rig_of()
     live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
@@ -103,11 +103,10 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
-    from hw.params import drive
-    from host.session import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process
-    from hw.servo import load
+    from hw.params import drive  # lazy: keeps host.server startup unchanged
+    from host.session import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process  # lazy: defers coal/mujoco/numba/scipy
 
-    from .reallive import RealLive  # reallive imports this module: the class is looked up when built
+    from .reallive import RealLive  # reallive imports this module: the class is looked up when built  # lazy: breaks import cycle
 
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
@@ -138,7 +137,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         live.serial_token = token
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
-            from .relink import Unplug
+            from .relink import Unplug  # lazy: defers numba
             live.companions.append(Unplug(live))
         shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
