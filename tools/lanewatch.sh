@@ -2,7 +2,7 @@
 # Not tools/lane-mem.sh: that is the memory watchdog, which SIGSTOPs jobs.
 # sh tools/lanewatch.sh [--continue-stopped] — felix's watchdog for the lanes (the repo copy of ~/tmp/sp2/lanewatch.sh, which ran on felix
 # from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy). The legs
-# are energized when the hub says so: its `energized` key, the one predicate (host/deployinfo.py energized: a stopped crank still holds
+# are energized when the hub says so: its `energized` key, the one predicate (host/tools/deployinfo.py energized: a stopped crank still holds
 # power, and a tripped drive counts as running). While the
 # legs are energized, or a run is under way, or the daemon does not answer within 1 s (unsafe: it may be stalling), every lane job tree (the processes whose command line holds /tmp/sp2-run-, and their descendants) runs under background QoS
 # (`taskpolicy -b -p`, efficiency cores, throttled I/O), every tick, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
@@ -62,7 +62,7 @@ tree() {
     }' | sort -u
 }
 
-# energized <json>: 0 when the hub says the legs may hold power (its `energized`: host/deployinfo.py, the one predicate)
+# energized <json>: 0 when the hub says the legs may hold power (its `energized`: host/tools/deployinfo.py, the one predicate)
 energized() { [ "$(printf '%s' "$1" | jq -r '.energized' 2>/dev/null)" = true ]; }
 # unsafe <json>: 0 when the legs must not share the CPU with a job: energized, a run under way, no answer (an unreachable daemon is unsafe),
 # or an answer whose `energized` is not a bool (the real hub before its session is built: its power is unknown)

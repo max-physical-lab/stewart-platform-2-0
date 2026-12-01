@@ -2,7 +2,7 @@
 session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this module is this machine's part of it.
 
     uv run python -m host.server [port] [addr] [--machine emu|real:<dev>] [--scale S] [--log PATH]   # dev's port (deploy/endpoints.json) on 127.0.0.1; felix: its Tailscale IP
-    uv run python -m host.server --check [--machine …]   # would it serve? (host/preflight.py: no port opened, no session built); exit 1 if not
+    uv run python -m host.server --check [--machine …]   # would it serve? (host/tools/preflight.py: no port opened, no session built); exit 1 if not
     SP2_ALLOW=<oscar ip> …                       # (deploy/endpoints.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
@@ -13,7 +13,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
 - /ws: the machine's session (host/served/reallive.py: the emulated machine's or the real one's), JSON both ways, speaking hwc/1
   (host/served/realframe.py). This process owns its link, never parks; every page sees the same machine, watches, and commands only
   after `claim` (host/served/realcmd.py; the lease: host/session/leasing.py); scripts are clients of it too;
-- /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
+- /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/tools/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/rules/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/session/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/served/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index.json; core/paths.py).
@@ -41,7 +41,7 @@ from hwc.serve.app import HUB, Config, make_app as hwc_app, run_app
 
 
 from .camera import camproxy
-from host import deployinfo, hubs, inspect, routetable
+from host.tools import deployinfo, hubs, inspect, routetable
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
 from host.contract import verbs
@@ -128,7 +128,7 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
     "robot": lambda c: c.app.router.add_get("/api/robot", robot),  # {id, robot_hash}
     "deploy": lambda c: deployinfo.add_routes(c.app, c.machine, lambda: c.app[HUB].live, c.rig_kind),  # /api/deploy: what this server is
     "hubs": lambda c: hubs.add_routes(c.app),  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
-    "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/inspect.py)
+    "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/tools/inspect.py)
     "place": _place,  # /api/place: the joints at a pose (host/rules/place.py: the pages run no IK)
     # /api/simulate: the agent page's runs (host/session/simulate.py: in a child process); the simulated hubs serve it, never the real one
     "simulate": _simulate,
@@ -158,10 +158,10 @@ def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None =
 
 
 def main() -> None:
-    check = "--check" in sys.argv  # would this checkout serve? (host/preflight.py; the deploy's step 5) — then exit
+    check = "--check" in sys.argv  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit
     port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
     if check:
-        from . import preflight
+        from host.tools import preflight
         result = preflight.check(spec, camera=opening.camera)  # (the camera spec the hub opens with)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)

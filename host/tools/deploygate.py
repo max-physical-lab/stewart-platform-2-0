@@ -1,11 +1,11 @@
 """The deploy gate: may this service be (re)started now? deploy/deploy-felix.sh asks it before staging and again before the switch;
 deploy/install.sh asks it before (re)loading com.stewart2.real. One gate, one form:
 
-    uv run python -m host.deploygate <sim|real|camd> [--url U] [--force-human REASON]
+    uv run python -m host.tools.deploygate <sim|real|camd> [--url U] [--force-human REASON]
     exit 0 ok | 2 refused | 3 refused: the owner holds the label but does not answer
 
 A restart releases nothing by itself (the hub stops the drives on SIGTERM), but restarting a machine that is on, under a person's hand,
-is the person's call: real is refused unless its /api/deploy says `energized` is false (host/deployinfo.py, the one predicate). A real owner that
+is the person's call: real is refused unless its /api/deploy says `energized` is false (host/tools/deployinfo.py, the one predicate). A real owner that
 does not answer while launchd shows its pid is not known to be safe: refused, and only a person at the machine overrides it
 (`--force-human` with the reason, which the deploy log keeps). stdlib only."""
 
@@ -43,7 +43,7 @@ def _rule(info: dict | None, svc: str, label: LabelState | None) -> tuple[bool, 
         return False, "unknown_service", f"no service {svc!r} with a launchd label in deploy/endpoints.json (have: {', '.join(paths.deployable())})"
     rule = _RULES.get(svc)
     if rule is None:
-        return False, "no_rule", f"{svc!r} has a launchd label in deploy/endpoints.json but no gate rule in host/deploygate.py: refused"
+        return False, "no_rule", f"{svc!r} has a launchd label in deploy/endpoints.json but no gate rule in host/tools/deploygate.py: refused"
     return rule(info, svc, label)
 
 
@@ -67,7 +67,7 @@ def _real(info: dict | None, svc: str, label: LabelState | None) -> tuple[bool, 
             return True, "no_owner", "no real owner is running (launchd: not loaded)"
         return False, "query_failed", ("launchd did not say whether com.stewart2.real runs (no answer, or an unreadable one) and the owner does "
                                        "not answer: a person must check at the machine that the drives are off, then deploy with --force-human '<reason>'")
-    energized = info.get("energized")  # the hub's one predicate (host/deployinfo.py energized); absent: its power is not known
+    energized = info.get("energized")  # the hub's one predicate (host/tools/deployinfo.py energized); absent: its power is not known
     power = info.get("power") or {}
     state, drives = power.get("state"), list(power.get("drives") or [])
     if energized is None:
@@ -111,7 +111,7 @@ def label_state(label: str) -> LabelState:
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="python -m host.deploygate", description="May this service be (re)started now?")
+    ap = argparse.ArgumentParser(prog="python -m host.tools.deploygate", description="May this service be (re)started now?")
     ap.add_argument("svc", choices=paths.deployable(), help="a service with a launchd label in deploy/endpoints.json")
     ap.add_argument("--url", default=None, help="the real owner's address (default: deploy/endpoints.json `real`)")
     ap.add_argument("--force-human", default=None, metavar="REASON", help="a person at the machine overrides a refusal (logged)")

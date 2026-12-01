@@ -1,10 +1,11 @@
-"""host/routetable.py ROUTES and host/server.py make_app agree (refactor C, finding #10): every route the table names for a server's kind is
+"""host/tools/routetable.py ROUTES and host/server.py make_app agree (refactor C, finding #10): every route the table names for a server's kind is
 registered on its app, nothing the table does not name is served under /api/ or /runs/, /api/simulate is never beside a real host, and
 every mount factory is named by the table (no orphan) and every name the table gives has a factory."""
 
 from __future__ import annotations
 
-from host import routetable, server
+from host.tools import routetable
+from host import server
 
 
 def _registered(app) -> set[str]:

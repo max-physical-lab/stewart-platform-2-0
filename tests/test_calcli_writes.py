@@ -16,7 +16,8 @@ from core import owner, paths
 from host.session import machsel
 from host.calrun import boardcal as BC
 from host.cal import boardstore as BS
-from host.cal import calcli, calhist
+from host.tools import calcli
+from host.cal import calhist
 from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
 from host.served import relink as relink_mod
@@ -134,7 +135,7 @@ REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 
 def _calcli_in_another_process(path, *argv, env: dict | None = None) -> subprocess.CompletedProcess:
     """calcli as an operator's shell runs it: its own process (in this one the note's pid would be its own, which calcli allows)."""
-    return subprocess.run([sys.executable, "-m", "host.cal.calcli", "--path", str(path), *argv], cwd=paths.ROOT, capture_output=True,
+    return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(path), *argv], cwd=paths.ROOT, capture_output=True,
                           text=True, timeout=120, env={**os.environ, **(env or {})})
 
 
@@ -374,7 +375,7 @@ def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
     bare = {k: v for k, v in os.environ.items() if k not in ("SP2_STATE_DIR", "SP2_CALIBRATION")}
 
     def calcli_trim(p) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, "-m", "host.cal.calcli", "--path", str(p), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
+        return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(p), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
                               capture_output=True, text=True, timeout=120, env=bare)
     try:
         refused = calcli_trim(path)

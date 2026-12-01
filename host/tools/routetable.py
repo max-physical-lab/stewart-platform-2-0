@@ -49,8 +49,8 @@ def mounts(kind: str) -> tuple[str, ...]:
 
 ROUTES: tuple[Route, ...] = (
     Route("/api/robot", ("GET",), cli="robot", mount="robot"),
-    Route("/api/deploy", ("GET",), cli="deploy", mount="deploy"),  # host/deployinfo.py (what this server is)
-    Route("/api/hubs", ("GET",), cli="hubs", mount="hubs"),  # host/hubs.py (the machines' hubs, for the page's switcher)
+    Route("/api/deploy", ("GET",), cli="deploy", mount="deploy"),  # host/tools/deployinfo.py (what this server is)
+    Route("/api/hubs", ("GET",), cli="hubs", mount="hubs"),  # host/tools/hubs.py (the machines' hubs, for the page's switcher)
     Route("/api/inspect", ("GET",), cli="geom inspect", mount="inspect"),
     *(_geom(w) for w in ("report", "joint", "heat")),
     Route("/api/place", ("POST",), cli="place --pose x,y,z,r,p,w", args=args("pose:pose"), body=lambda a: {"pose": a["pose"]},

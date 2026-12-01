@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from host.inspect import Refused
+from host.tools.inspect import Refused
 from host.rules.place import Placer
 from host.server import make_app
 from space.platform import Platform

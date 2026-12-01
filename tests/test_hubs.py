@@ -1,4 +1,4 @@
-"""GET /api/hubs (host/hubs.py): the hubs with a page in deploy/endpoints.json, each as its /api/deploy answers; a silent one is down."""
+"""GET /api/hubs (host/tools/hubs.py): the hubs with a page in deploy/endpoints.json, each as its /api/deploy answers; a silent one is down."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import socket
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from host import hubs
+from host.tools import hubs
 
 
 def test_the_table_is_the_sim_and_the_real_hub_and_its_both_view():

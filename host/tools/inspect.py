@@ -110,7 +110,7 @@ class Remote:
         from host.base.worker import Worker
         with self._lock:
             if self.worker is None:
-                self.worker = Worker("host.inspect:Served")
+                self.worker = Worker("host.tools.inspect:Served")
         out = self.worker.call("ask", what, body).result()
         if "refused" in out:
             raise Refused(out["refused"])

@@ -60,7 +60,7 @@ import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { legsPanel } from './panels/legs.js';
 import { FRAME, HELLO, makeBus } from './bus.js';
-const BOTH = new URLSearchParams(location.search).get('view') === 'both'; // the real machine and its shadow side by side (host/hubs.py views)
+const BOTH = new URLSearchParams(location.search).get('view') === 'both'; // the real machine and its shadow side by side (host/tools/hubs.py views)
 function build(app, link, first) {
   const twin = BOTH ? twinBeside(app) : null; // Both: the shadow as a whole machine beside this one (compare/twin.js)
   if (twin) widenView(app.v, twin.offset); // before the orbit keeps its home

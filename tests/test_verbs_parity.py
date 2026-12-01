@@ -68,7 +68,7 @@ def test_every_cli_round_trips():
         ns = ap.parse_args(argv)
         assert ns.row is v, (v.name, argv)
         assert cli.message(ns) == {"type": v.type, **({"action": v.action} if v.action else {}), **want}, (v.name, argv)
-    from host.routetable import ROUTES
+    from host.tools.routetable import ROUTES
 
     for r in ROUTES:
         if r.cli is None:  # a route with no CLI usage says why (cli_why): nothing to round-trip
@@ -80,12 +80,12 @@ def test_every_cli_round_trips():
 
 def test_no_handwritten_subcommands():
     """host/client/cli.py is the only module of the host that builds subcommands of the hub (rl/'s research CLIs are not the
-    host's). host/cal/calcli.py and host/calrun/skipwatch.py are the others: the calibration file's offline tools, never hub verbs."""
+    host's). host/tools/calcli.py and host/calrun/skipwatch.py are the others: the calibration file's offline tools, never hub verbs."""
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     out = sorted(str(f.relative_to(root)) for f in (root / "host").rglob("*.py") if "add_parser(" in f.read_text())
-    assert out == ["host/cal/calcli.py", "host/calrun/skipwatch.py", "host/client/cli.py"], out
+    assert out == ["host/tools/calcli.py", "host/calrun/skipwatch.py", "host/client/cli.py"], out
 
 
 def test_gui_only_has_no_flag():
@@ -101,7 +101,7 @@ def test_gui_only_has_no_flag():
 def test_every_route_is_listed():
     """Every non-static route of the emulator's and the real machine's server is a row of ROUTES on that kind, and no other."""
     from host.session import machsel
-    from host.routetable import ROUTES
+    from host.tools.routetable import ROUTES
     from host.server import make_app
 
     static = ("/", "/ws", "/assets/{name}", "/runs", "/hwc")

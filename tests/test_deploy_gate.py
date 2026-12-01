@@ -1,4 +1,4 @@
-"""host/deploygate.py: may a service be (re)started now? Real only with its drives off; an owner that holds the label but does not
+"""host/tools/deploygate.py: may a service be (re)started now? Real only with its drives off; an owner that holds the label but does not
 answer is refused; a person overrides only with a reason."""
 
 import json
@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from core import paths
-from host import deployinfo, deploygate
-from host.deploygate import NOT_LOADED, PID, QUERY_FAILED, verdict
+from host.tools import deployinfo, deploygate
+from host.tools.deploygate import NOT_LOADED, PID, QUERY_FAILED, verdict
 
 DEPLOY = Path(__file__).resolve().parent.parent / "deploy"
 

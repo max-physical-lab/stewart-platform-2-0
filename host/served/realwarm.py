@@ -10,7 +10,7 @@ a process or a model built on first use; each is built here instead:
 
 The first two run in this process before the link opens: the tick starts with the link, and compute here would starve it (the twin is
 built there for the same reason). The planner builds in its own process meanwhile; the build waits for its first plan at the end. The
-target check's worker is the server's, not a session's: it starts with the server (host/inspect.py). A warm-up that fails is said
+target check's worker is the server's, not a session's: it starts with the server (host/tools/inspect.py). A warm-up that fails is said
 and skipped: the first use builds it then, as before."""
 
 from __future__ import annotations

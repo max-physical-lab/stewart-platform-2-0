@@ -1,4 +1,4 @@
-"""host/assetspair.py (the pair check, run after the leaf judge source/assetsfresh.py): rig.json and stewart.xml must close together at the
+"""host/tools/assetspair.py (the pair check, run after the leaf judge source/assetsfresh.py): rig.json and stewart.xml must close together at the
 zero pose, and the command felix-run asks names a mixed pair with its fix. The record checks are source/provenance.py's (test_assets_fresh.py).
 Temporary pairs are copies of the real build's files, so the real assets are not touched."""
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from core import paths
-from host import assetspair
+from host.tools import assetspair
 from source import assetsfresh, provenance
 from tests.built import _built
 
@@ -72,19 +72,19 @@ def test_the_pair_command_refuses_a_mixed_pair_and_names_it(tmp_path, monkeypatc
 
 
 def test_the_leaf_judge_does_not_load_the_pair(monkeypatch):
-    """The leaf judge's refusals() never import host/assetspair.py (MuJoCo is behind it)."""
+    """The leaf judge's refusals() never import host/tools/assetspair.py (MuJoCo is behind it)."""
     monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)
     monkeypatch.setattr(provenance, "stale_lines", lambda report: [])
     monkeypatch.setattr(provenance, "report", lambda: {})
-    sys.modules.pop("host.assetspair", None)
+    sys.modules.pop("host.tools.assetspair", None)
     assert assetsfresh.refusals() == []
-    assert "host.assetspair" not in sys.modules
+    assert "host.tools.assetspair" not in sys.modules
 
 
 def test_the_judge_stays_a_leaf_in_a_fresh_process():
-    """source/assetsfresh.py imports no simulator and not the pair module (host/assetspair.py is its own command)."""
+    """source/assetsfresh.py imports no simulator and not the pair module (host/tools/assetspair.py is its own command)."""
     code = ("import sys\nfrom source import assetsfresh\n"
-            "print(int('mujoco' in sys.modules), int('host.assetspair' in sys.modules), int('coal' in sys.modules))")
+            "print(int('mujoco' in sys.modules), int('host.tools.assetspair' in sys.modules), int('coal' in sys.modules))")
     out = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"],
                          capture_output=True, text=True, check=True, cwd=ROOT).stdout.split()
     assert out == ["0", "0", "0"]

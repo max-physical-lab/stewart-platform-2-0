@@ -1,4 +1,4 @@
-"""host.client's command line: generated from the verb table (host/contract/verbtable.py) and the route table (host/routetable.py).
+"""host.client's command line: generated from the verb table (host/contract/verbtable.py) and the route table (host/tools/routetable.py).
 
     uv run python -m host.client [--hub dev|sim|real|emu:<port>|URL] [--timeout S] [--who S] <command> …
     uv run python -m host.client verbs        # what this hub takes (hello.verbs: type, action, lease, args, summary)
@@ -24,7 +24,7 @@ import aiohttp
 from core import paths
 from host.contract import verbs
 from host.base.rigdata import MOVE_SPEED
-from ..routetable import ROUTES, Route
+from host.tools.routetable import ROUTES, Route
 from .api import Client, Refused
 
 BUILTINS = ("hello", "frame", "watch", "wait", "verbs")

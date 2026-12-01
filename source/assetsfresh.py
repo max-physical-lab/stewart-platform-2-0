@@ -15,7 +15,7 @@ MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
 
     uv run python -m source.assetsfresh   # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
-the pair check (rig.json with stewart.xml, MuJoCo behind it) is host/assetspair.py, a command of its own above this leaf judge.
+the pair check (rig.json with stewart.xml, MuJoCo behind it) is host/tools/assetspair.py, a command of its own above this leaf judge.
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
 """
 
@@ -89,7 +89,7 @@ def stale(xml: Path | None = None) -> str | None:
 
 def refusals() -> list[str]:
     """Every refusal, in the order a deploy reads them: the provenance's stale products, then the first check that refuses (the pair check
-    is host/assetspair.py: deployinfo.assets() must not load MuJoCo)."""
+    is host/tools/assetspair.py: deployinfo.assets() must not load MuJoCo)."""
     out = provenance.stale_lines(provenance.report())
     line = stale()
     extra = [] if line is None else [line]

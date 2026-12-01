@@ -1,4 +1,4 @@
-// Collision inspection in the viewer, answered by the host (host/inspect.py:
+// Collision inspection in the viewer, answered by the host (host/tools/inspect.py:
 // space/'s exact-mesh collider and joint tables, in Python): this module only
 // asks and draws — colliding parts red, near misses amber, the rest ghosted,
 // contact segments (red) and closest-point links (amber) on top. No collider

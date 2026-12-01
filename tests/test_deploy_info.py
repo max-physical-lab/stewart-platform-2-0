@@ -1,11 +1,11 @@
-"""GET /api/deploy (host/deployinfo.py, sp2.deploy/1): which service, commit, machine and state dir answer; guarded like every route."""
+"""GET /api/deploy (host/tools/deployinfo.py, sp2.deploy/1): which service, commit, machine and state dir answer; guarded like every route."""
 
 import asyncio
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import deployinfo
+from host.tools import deployinfo
 from host.session import machsel
 from host.server import make_app
 

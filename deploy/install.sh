@@ -1,7 +1,7 @@
 #!/bin/sh
 # deploy/install.sh <sim|real|camd|backup|lanewatch> [--uninstall|status]: (re)load com.stewart2.<svc> in this user's launchd from its
 # template (deploy/launchd/<label>.plist.in, @HOME@ and @SVC@ filled in). Idempotent: an installed plist equal to the rendering, loaded,
-# is left alone. `real` passes the deploy gate first (host/deploygate.py, the same gate as deploy-felix.sh): bootstrapping it
+# is left alone. `real` passes the deploy gate first (host/tools/deploygate.py, the same gate as deploy-felix.sh): bootstrapping it
 # starts the hub that owns the G474. --uninstall boots it out and moves the plist to ~/sp2-state/legacy/ (kept, not deleted).
 # status prints whether the plist is installed and whether launchd has it loaded.
 # lanewatch: an ad hoc watchdog (started by hand, its pid in ~/tmp/sp2/lanewatch.pid, its command line naming lanewatch.sh) is retired
@@ -52,7 +52,7 @@ if [ "$svc" = lanewatch ]; then
 fi
 
 if [ "$svc" = real ]; then
-  (cd "$(dirname "$here")" && uv run --frozen python -m host.deploygate real) || { echo "install: the deploy gate refuses real (above)" >&2; exit 2; }
+  (cd "$(dirname "$here")" && uv run --frozen python -m host.tools.deploygate real) || { echo "install: the deploy gate refuses real (above)" >&2; exit 2; }
 fi
 tmp=$(mktemp "${TMPDIR:-/tmp}/sp2-plist.XXXXXX")
 trap 'rm -f "$tmp"' EXIT

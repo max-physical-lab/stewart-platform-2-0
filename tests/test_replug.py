@@ -94,7 +94,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
 
 def _calcli_trim_discard(path) -> subprocess.CompletedProcess:
     """calcli as an operator's shell runs it: a process of its own (not this one, whose note would be allowed)."""
-    return subprocess.run([sys.executable, "-m", "host.cal.calcli", "--path", str(path), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
+    return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(path), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
                           capture_output=True, text=True, timeout=120, env={**os.environ})
 
 

@@ -19,7 +19,7 @@ from core.rig import rig_of
 def check(spec, camera: str = "none") -> dict:
     """{"ok", "problems": [str], "facts": {...}}: ok when there is no problem."""
     from host.session import machsel  # (imports the served machine: only the real check needs it)
-    from .served.realsensor import check_spec as check_camera
+    from host.served.realsensor import check_spec as check_camera
     problems: list[str] = []
     facts: dict = {"machine": str(spec), "state_dir": str(paths.state_dir())}
     module = "host.served.reallive"

@@ -1,4 +1,4 @@
-"""The CAN bus load of the current G474 firmware on the machine model: `uv run python -m host.busload`.
+"""The CAN bus load of the current G474 firmware on the machine model: `uv run python -m host.tools.busload`.
 
 Same machine, sweep and clock draws as host/session/delivery.py's ripple (1 Hz yaw sweep after the rest, quiet USB,
 the G474's timer at each phase), so the number is the one the delivery budget was measured on. Load per bus =

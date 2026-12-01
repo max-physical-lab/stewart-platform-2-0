@@ -1,6 +1,6 @@
 """GET /api/deploy (sp2.deploy/1): what this server is — which service, which commit, which machine, its calibration and assets,
 where its state lives, and (emu/real) the drives' power. deploy/deploy-felix.sh polls `sha` to know the new one answers;
-host/deploygate.py reads `energized` (the one power predicate, `energized()` below) before a real deploy; the pill shows the two hubs' `sha` side by side.
+host/tools/deploygate.py reads `energized` (the one power predicate, `energized()` below) before a real deploy; the pill shows the two hubs' `sha` side by side.
 
 `git` is source.provenance.commit() as it is (`git describe --always --dirty --abbrev=12`, the string the runs carry); with 19 tags
 it is not a bare sha, so `sha` (its 12 hex digits) and `dirty` are parsed out of it: compare `sha` with `git rev-parse --short=12`.

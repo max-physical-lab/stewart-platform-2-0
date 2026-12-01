@@ -1,7 +1,7 @@
 """The pair check of the built assets: rig.json and stewart.xml must close together. It loads MuJoCo and the host's dynamics, so it lives
 above both and runs as its own command after the leaf judge (source/assetsfresh.py, which must not load them):
 
-    uv run python -m host.assetspair   # 0 fresh and paired | 1 stale or mixed: a line on stderr per refusal | 2 a crash
+    uv run python -m host.tools.assetspair   # 0 fresh and paired | 1 stale or mixed: a line on stderr per refusal | 2 a crash
 
 felix-run asks it before shipping a checkout's assets; the deploy and the harvest ask only the leaf judge. Built from different builds
 (a mixed pair: felix's rig with this checkout's stewart.xml) each closes alone, but not together. At the zero pose, with the cranks from
@@ -64,7 +64,7 @@ def refusals() -> list[str]:
     """The leaf judge's refusals, then the pair's fault (only when the assets hold a pair to judge)."""
     out = assetsfresh.refusals()
     if paths.rig_json().is_file() and (paths.ASSETS / "stewart.xml").is_file() and (fault := pair_fault(paths.ASSETS)) is not None:
-        out.append(f"stale assets (check: pair, host/assetspair.py): {fault}")
+        out.append(f"stale assets (check: pair, host/tools/assetspair.py): {fault}")
     return out
 
 

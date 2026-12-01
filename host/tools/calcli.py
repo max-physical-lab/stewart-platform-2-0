@@ -1,13 +1,13 @@
 """calcli: the calibration file from the shell. host/cal/calstore.py is the one writer; this only asks it things and makes its writes.
 
-    uv run python -m host.cal.calcli [--path P] [--rig R] status
-    uv run python -m host.cal.calcli [--path P] history [--sha S]
-    uv run python -m host.cal.calcli [--path P] diff A B
-    uv run python -m host.cal.calcli [--path P] restore REV --by NAME --reason R --expect-rev N
-    uv run python -m host.cal.calcli [--path P] [--rig R] restamp --by NAME
-    uv run python -m host.cal.calcli [--path P] trim-discard --by NAME
-    uv run python -m host.cal.calcli [--path P] adopt --by NAME
-    uv run python -m host.cal.calcli [--path P] bench [-n 200]
+    uv run python -m host.tools.calcli [--path P] [--rig R] status
+    uv run python -m host.tools.calcli [--path P] history [--sha S]
+    uv run python -m host.tools.calcli [--path P] diff A B
+    uv run python -m host.tools.calcli [--path P] restore REV --by NAME --reason R --expect-rev N
+    uv run python -m host.tools.calcli [--path P] [--rig R] restamp --by NAME
+    uv run python -m host.tools.calcli [--path P] trim-discard --by NAME
+    uv run python -m host.tools.calcli [--path P] adopt --by NAME
+    uv run python -m host.tools.calcli [--path P] bench [-n 200]
 
 Every write names its --by (in the rev's reason; the store records this host and pid). `restamp` moves the geometry stamp to the rig's
 numbers. `restore` takes the rev `status` showed (--expect-rev) and is refused if the file moved since. `--rig` is rig.json (default:
@@ -26,8 +26,8 @@ from pathlib import Path
 
 from host.link import calgeom
 from host.cal import calhist
-from ..link.calmodel import CalibrationError
-from .calstore import CalStore, Conflict
+from host.link.calmodel import CalibrationError
+from host.cal.calstore import CalStore, Conflict
 from core.rig import rig_of
 
 
@@ -194,7 +194,7 @@ def _by(p: argparse.ArgumentParser) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="host.cal.calcli", description="the calibration file: status, history, restore, restamp (host/cal/calstore.py)")
+    ap = argparse.ArgumentParser(prog="host.tools.calcli", description="the calibration file: status, history, restore, restamp (host/cal/calstore.py)")
     ap.add_argument("--path", type=Path, default=None, help="the calibration file (default: SP2_CALIBRATION, else the state dir's)")
     ap.add_argument("--rig", type=Path, default=None, help="rig.json the geometry is checked against (default: web/assets/rig.json)")
     sub = ap.add_subparsers(dest="cmd", required=True)

@@ -5,7 +5,7 @@
 # (the previous directory is kept). Every step is one line of ~/sp2-state/deploy.log (JSONL).
 #   0 one deploy at a time (lockf on ~/sp2-state/run/deploy.lock)
 #   1 fetch, resolve the sha
-#   2 gate (real, camd): host.deploygate; real is also refused when it would be newer than what the sim hub serves (real may only lag)
+#   2 gate (real, camd): host.tools.deploygate; real is also refused when it would be newer than what the sim hub serves (real may only lag)
 #   3 the worktree (reused if there), uv sync --frozen; it must be clean (a dirty one would serve a `-dirty` commit)
 #   4 assets: --assets-from (deploy/harvest-assets.sh), else an APFS clone of the running deploy's; stale -> exit 4 (rerun with
 #     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done). Judged by source.assetsfresh alone
@@ -70,8 +70,8 @@ log() {  # log <phase> [key json]…: one deploy.log line
     >> "$state/deploy.log"
 }
 say() { echo "deploy[$svc]: $*"; }
-gate() {  # gate <dir>: host.deploygate in that checkout; 0 ok, else logs `refused` and exits 2
-  out=$(cd "$1" && uv run --frozen python -m host.deploygate "$svc" ${force:+--force-human "$force"}) && return 0
+gate() {  # gate <dir>: host.tools.deploygate in that checkout; 0 ok, else logs `refused` and exits 2
+  out=$(cd "$1" && uv run --frozen python -m host.tools.deploygate "$svc" ${force:+--force-human "$force"}) && return 0
   log refused gate "$(printf '%s' "$out" | jq -c . 2>/dev/null || echo null)"
   say "refused by the gate: $out"
   exit 2

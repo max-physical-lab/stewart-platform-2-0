@@ -163,7 +163,7 @@ source_modules = [
     "host.served.realrun",
     "host.machine.realmachine",
     "host.session.host",
-    "host.deployinfo",
+    "host.tools.deployinfo",
     "core.paths",
     "host.cal.calstore",
     "host.cal.calhist",
@@ -216,12 +216,11 @@ name = "host is layered: base < link < machine < pure < session < service"
 type = "layers"
 containers = ["host"]
 layers = [
-    "analysis : assetspair : busload : cal.calcli : client : deploygate : deployinfo : hubs : inspect : preflight : routetable : server",
+    "analysis : client : server : tools",
     "calrun : camera : cranklevel : served : session : shadow",
-    "cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : contract : rules : safety : tapes",
+    "cal : contract : rules : safety : tapes",
     "emu : machine : sense : world",
     "link",
     "base",
 ]
-exhaustive_ignores = ["cal"]
 exhaustive = true

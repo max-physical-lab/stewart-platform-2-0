@@ -20,9 +20,9 @@
   "files": {
     "bench/load_inertia.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_report.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
-    "host/cal/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "host/tools/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/session/delivery.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
-    "host/deploygate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "host/tools/deploygate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/emu/emulator.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/analysis/gap.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/analysis/replay.py": {"role": "client", "hardware": false, "owner_check": "n/a"},

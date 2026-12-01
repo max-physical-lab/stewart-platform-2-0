@@ -104,7 +104,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 - **控制頁的 ghost**（`web/control/target.js`）：拖 Target 滑桿時，頂板與頂座由姿態直接擺（`placement.js` `bolted`，不需 IK），在輸入的同一個 animation frame 畫出；腿等主機的 `/api/place`。目標與判定狀態的完整規則寫在 `target.js` 檔頭，由 `tests/control_target.test.mjs`（3000 個隨機事件序列）守住。
 - **牆是可達性的充分保證**（`web/control/wall.js`）：主機的 ranges（`space/project.py` FAST 牆）認證每軸的整段區間，所以只差一軸、落在新鮮區間內的姿態一定可行。不涵蓋的情形（兩軸以上離牆、沒牆、adopted 的目標、Home）交給主機回答。
 
-## 頁面的幾何問題（`host/inspect.py`，Python 回答）
+## 頁面的幾何問題（`host/tools/inspect.py`，Python 回答）
 
 頁面不跑碰撞器。碰撞報告、單獨轉一個關節、熱圖都問主機（`web/shared/inspect.js` 的 `ask`），由 `space/` 的精確網格碰撞器與關節表回答，頁面只畫。全部在一個 worker 行程（`host/base/worker.py`，第一個問題才啟動）依序回答，因為 coal 查詢持有 GIL，不能放在即時 session 的執行緒上。
 

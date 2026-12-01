@@ -1,7 +1,7 @@
 """The calibration's geometry stamp: the rig a calibration's numbers were made for (pure dict functions; stdlib only).
 
 A store write on the real machine stamps the file with the rig's geometry (host/cal/calstore.py); a file stamped for another rig is refused,
-naming both values (check_geom). `host.cal.calcli restamp` moves the stamp to this rig."""
+naming both values (check_geom). `host.tools.calcli restamp` moves the stamp to this rig."""
 
 from __future__ import annotations
 
@@ -53,9 +53,9 @@ def check_geom(doc: dict, rig: dict | None, tol_mm: float = 0.1) -> list[str]:
         return []
     stamp = doc.get("geom")
     if not isinstance(stamp, dict):
-        return ["no geometry stamp: the file was not made against a rig (check `host.cal.calcli status` for crank_len; the first real write stamps it)"]
+        return ["no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` for crank_len; the first real write stamps it)"]
     diff = geom_diff(stamp, geom_of(rig), tol_mm)
     if diff:
         _refuse("[geom_mismatch] the calibration was made for another geometry: " + "; ".join(diff) + ". Use the rig this machine was built "
-                "with, or, once the numbers are checked against it, `host.cal.calcli restamp --by NAME`")
+                "with, or, once the numbers are checked against it, `host.tools.calcli restamp --by NAME`")
     return []

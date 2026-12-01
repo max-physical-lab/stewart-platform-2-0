@@ -1,4 +1,4 @@
-"""The pages' geometry questions (host/inspect.py over space/report.py,
+"""The pages' geometry questions (host/tools/inspect.py over space/report.py,
 space/heat.py): what the pages draw comes back from the host, and a wrong
 question is the page's fault (400), not the host's."""
 
@@ -81,7 +81,7 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
 
 def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
     import space.scene
-    from host.inspect import Answers
+    from host.tools.inspect import Answers
 
     a = Answers()
     monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))
@@ -93,7 +93,7 @@ def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
 
 
 def test_a_failure_of_the_host_is_told_to_the_page(monkeypatch):
-    from host.inspect import Remote
+    from host.tools.inspect import Remote
 
     def boom(self, what, body):
         raise RuntimeError("the collider broke")
@@ -126,7 +126,7 @@ def test_questions_are_answered_in_a_process_of_their_own():
     collision check slowed the live session's thread (30–115 ms, ~1 s the first)."""
     import os
 
-    from host.inspect import INSPECTOR
+    from host.tools.inspect import INSPECTOR
 
     async def go():
         async with TestClient(TestServer(make_app())) as c:

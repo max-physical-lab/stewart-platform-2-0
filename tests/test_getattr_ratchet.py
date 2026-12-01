@@ -15,7 +15,7 @@ PKGS = ("core", "kin", "host", "plant", "control", "evals", "space", "twin", "id
 ALLOWED = {  # file -> the (c) calls it keeps
     "core/durable.py": 1,  # F_FULLFSYNC: a macOS-only constant
     "evals/scenarios.py": 1,  # a policy from outside may have `attach`
-    "host/cal/calcli.py": 1,  # argparse: `--by` exists on some subcommands only
+    "host/tools/calcli.py": 1,  # argparse: `--by` exists on some subcommands only
     "host/client/cli.py": 3,  # argparse namespaces: computed dests, and `row` on subcommands without a verb
     "host/session/modes.py": 1,  # a policy from outside may have `see`
     "source/closure.py": 1,  # AST statement nodes differ in their fields

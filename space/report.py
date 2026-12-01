@@ -1,6 +1,6 @@
 """The collision report the pages draw: a pose on its own IK (from zero),
 checked by the exact-mesh collider (space/collide.py) with the
-joint tables, as JSON for the host to serve (host/inspect.py).
+joint tables, as JSON for the host to serve (host/tools/inspect.py).
 
   report(pose)              {ok, minClearance, collisions, near, contacts, place}
                             or {ok: False, unreachable: [legs]}

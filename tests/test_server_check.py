@@ -1,4 +1,4 @@
-"""host.server --check (host/preflight.py): the deploy's "would this checkout serve?" — answered without a serial port or a session."""
+"""host.server --check (host/tools/preflight.py): the deploy's "would this checkout serve?" — answered without a serial port or a session."""
 
 import copy
 import json
@@ -10,7 +10,7 @@ import pytest
 from host.link import calgeom
 from host.link import linkio
 from host.session import machsel
-from host import preflight
+from host.tools import preflight
 from core import paths
 from source import assetsfresh, provenance
 
