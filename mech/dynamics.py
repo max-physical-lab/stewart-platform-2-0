@@ -18,8 +18,8 @@ drive inertia D on q:
   h = Jxᵀ·h_x − Jxᵀ·M_x·Jx·β_q,   h_x = Σ m·J_vᵀ·β_v + J_ωᵀ·(I·β_ω + ω × I·ω)
 
 The host's model of the same machine is MuJoCo's (host/dynamics.py: the tree
-reduced through the welds, B-rep masses); tests/test_host_motion.py measures
-the two apart by M ≤ 1.2e-3, g, h ≤ 2.7e-3 relative.
+reduced through the welds, B-rep masses); tests/test_host_motion.py measured
+the two apart by M ≤ 1.2e-3, g, h ≤ 2.7e-3 relative (unverified: that test is removed).
 """
 
 from __future__ import annotations

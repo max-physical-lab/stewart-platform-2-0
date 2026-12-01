@@ -25,7 +25,7 @@ cranks' is the pose-0 branch by name, kin/crank.py). Jq = dq/dx
 (pose in SI: m, rad) from T's plate rows: the free joint's linear velocity
 is the pose's, its angular velocity (body frame) maps to the Euler rates
 through R and E (kin/crank.py euler_rates).
-tests/test_host_motion.py pins M, g, h to mech/dynamics.py (another derivation:
+mech/dynamics.py is another derivation (the test that pinned M, g, h to it, tests/test_host_motion.py, is removed; unverified:
 every body moved through the IK, the yokes' and forks' own turns included).
 """
 
@@ -78,7 +78,7 @@ def _compiled(rig: str) -> Dynamics:
 def _bodies_only(spec: mujoco.MjSpec) -> None:
     """The spec without its meshes, their geoms and the contact pairs: M, g, h read bodies, joints,
     sites and the welds (inertias explicit: inertiafromgeom false; contacts disabled; no fluid), so
-    they come out bit for bit the same (tests/test_host_motion.py). The meshes were 237 MB of a
+    they come out bit for bit the same (the test that checked this, tests/test_host_motion.py, is removed: unverified). The meshes were 237 MB of a
     model the host builds twice (the planner, the stream budget), plus their compile."""
     for el in [*spec.pairs, *spec.excludes, *(g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH),
                *spec.meshes]:

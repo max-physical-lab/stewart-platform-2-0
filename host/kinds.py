@@ -3,8 +3,7 @@ of a command's fields: a time shape (host/profiles.py: tap, push, sine,
 chirp, wind) × what it acts on — `force` (N, at a point on the plate top
 `at` [x, y] mm in the plate's frame, along `dir`, world), `torque` (N·m, a
 pure couple about `axis`: roll | pitch | yaw or a vector, the plate's frame)
-or `base` (m/s², the table's acceleration along `dir`, world: balance/
-external.py's gravity) — with `size` its magnitude (a tap's: the impulse,
+or `base` (m/s², the table's acceleration along `dir`, world: plant/external.py's gravity) — with `size` its magnitude (a tap's: the impulse,
 N·s, N·m·s, m/s); or a `weight`, a steel puck of `mass` kg standing on the
 plate at `at`. KINDS are the presets the pages offer; a command may override
 any of FIELDS. Every profile's peak is held to LIMITS (a wild drag must not

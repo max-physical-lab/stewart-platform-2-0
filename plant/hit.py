@@ -11,7 +11,7 @@ code: the same bits).
   are one law)  (plant/flight.py's lift C_L = r|ω|/|v|);
   ω in the world from the free joint's local angular velocity and the
   ball's quaternion now (not xmat: one step old, 0.1 rad at 1000 rad/s).
-- Contact time. The ball's contact is a linear spring-damper (balance/
+- Contact time. The ball's contact is a linear spring-damper (plant/
   ball.py): its time π/ω_d is the same at any speed, 1.6 ms at CONTACT_W.
   A real ball's is Hertzian, τ = τ_ref·(v_ref/v)^(1/5) (ASSUMED: golf
   0.45 ms at 40 m/s, ping-pong 1.0 ms at 8 m/s, 3417ee79^:catching/drop.py), so a

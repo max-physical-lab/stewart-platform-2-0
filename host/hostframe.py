@@ -6,7 +6,7 @@
 - `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance,
   moveLimits from `move_limits()`);
 - `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant;
-- `HelloView`/`hello_of` and `envelope`: the one hello and the one frame envelope both sessions build (realframe.py, report.py)."""
+- `HelloView`/`hello_of` and `envelope`: the one hello and the one frame envelope both sessions build (host/served/realframe.py, space/report.py)."""
 
 from __future__ import annotations
 

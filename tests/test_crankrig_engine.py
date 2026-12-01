@@ -1,6 +1,6 @@
 """The crank-level rig's engine, pure: a stub machine that follows (or refuses to follow) its commands, a fake clock, no link, no assets.
 
-What it pins (host/cranklevel/rigengine.py, loop.py, verbs.py; host/cal/calwrites.py): an Enable holds where the legs lie; a move reaches its theta
+What it pins (host/cranklevel/rigengine.py, rigverbs.py; host/cal/calwrites.py): an Enable holds where the legs lie; a move reaches its theta
 along the min-jerk ramp; a leg that does not follow its command beyond the limit is braked (stop, holding) and the loop reports it; a
 release is the machine's own (its refusal reaches the caller); the verb table lets a platform rig refuse the legs verbs by name."""
 

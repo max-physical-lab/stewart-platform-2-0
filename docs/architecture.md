@@ -140,7 +140,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 ### 操作誤差
 
-實機姿態與指令最多差 e 的零件位移（|Δc| + ρ·θ，`ERR` = {e 1.5 mm, ρ 150}，`space/error.py`）。姿態可行 ⇔ 它周圍整顆球裡每個姿態都設計可行：在 27 個狀態（12 個極點 + 15 個兩軸混合，都在球面上）讀出斜率與曲率（`space/nbfall.py`），過二階的項由比值 r 的等比級數上界（`FORM` (κ, λ) = (4.2, 7.2)，reach 餘量 `FORM_REACH` = (2.4, 5.8)；`space/calibrate.py` 校準，取樣覆蓋每個超出量 3 倍）。取最小值的量逐項讀（每個頂點、每片三角形、每條腿各自的變化）再取最小。靠近奇異（比值 ≥ 1）就停（`singular`）。主機與 `motion_space.json` 用它；設計研究不用（`err: null`）。`python -m space.calibrate` 的預設是現行空間的路徑、`balance/carried.json`、每題終點 1.5 倍的直線、每姿態 612 個真實球面取樣；零件對只取上列幾類，不是 probe 讀的每一對。
+實機姿態與指令最多差 e 的零件位移（|Δc| + ρ·θ，`ERR` = {e 1.5 mm, ρ 150}，`space/error.py`）。姿態可行 ⇔ 它周圍整顆球裡每個姿態都設計可行：在 27 個狀態（12 個極點 + 15 個兩軸混合，都在球面上）讀出斜率與曲率（`space/nbfall.py`），過二階的項由比值 r 的等比級數上界（`FORM` (κ, λ) = (4.2, 7.2)，reach 餘量 `FORM_REACH` = (2.4, 5.8)；`space/calibrate.py` 校準，取樣覆蓋每個超出量 3 倍）。取最小值的量逐項讀（每個頂點、每片三角形、每條腿各自的變化）再取最小。靠近奇異（比值 ≥ 1）就停（`singular`）。主機與 `motion_space.json` 用它；設計研究不用（`err: null`）。`python -m space.calibrate` 的預設是現行空間的路徑、`evals/carried.json`、每題終點 1.5 倍的直線、每姿態 612 個真實球面取樣；零件對只取上列幾類，不是 probe 讀的每一對。
 
 ### 走法、切片、極值
 
