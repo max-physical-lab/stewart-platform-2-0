@@ -19,7 +19,7 @@ from source import provenance
 from twin import materials
 
 OUT = paths.delivery_json()
-RATE = round(HOST_HZ)  # the host's tick (host/rate.py), integral as delivery.json has always had it
+RATE_INT = round(HOST_HZ)  # the host's tick (host/rate.py), integral as delivery.json has always had it
 PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5
@@ -36,9 +36,9 @@ FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every
 def timing() -> dict:
     """The model terms the measurement reads: a change makes the stored measurement stale."""
     p, _ = load()
-    return {"rate": RATE, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
+    return {"rate": RATE_INT, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_board.JITTER),
+            "can": [can.CAN_BIT_RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_board.JITTER),
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,

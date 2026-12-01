@@ -59,7 +59,7 @@ from .host import Follow, Host
 from .link import usb
 from .machine import machine_clocks
 from .runner import Runner
-from .timing import (FILES, FW_TICK, OUT, PHASES, RATE, REST, SECONDS, SEEDS, SKIP, WINDOW,
+from .timing import (FILES, FW_TICK, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW,
                      timing)
 
 STEADY = (emu_board.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
@@ -92,7 +92,7 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
         tim = (tim[0], phase * FW_TICK)
     p = _Stepwise(None, clocks=clocks, macro=MACRO_DEFAULT)  # the live plant, each step recorded
     m = CMachine(plant=p, seed=seed, tim=tim, usb=True, jitter=STEADY).boot()
-    host = Host(p.rig, RATE)
+    host = Host(p.rig, RATE_INT)
     m.calibrate_host(host)
     run = Runner(host, m)
     run.advance(p.t + REST)
@@ -132,7 +132,7 @@ def measure(n: int = 1) -> dict:
     with procpool.pool(n) as ex:
         per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
-    return {"spread": 2 * peak / kvkp - 1 / RATE, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE),
+    return {"spread": 2 * peak / kvkp - 1 / RATE_INT, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE_INT),
             "runs": per, "timing": timing(), "source": "host/delivery.py"}
 
 
@@ -144,8 +144,8 @@ def spread(path: Path = OUT) -> float:
 def check_rate(rate: float) -> None:
     """The host's tick must be the one the delivery was measured at: its chatter budget (host/plan.py) rests on
     it, so any other rate has no machine (the rigid model, mech.sim --rigid, takes any)."""
-    if rate != RATE:
-        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE} Hz only "
+    if rate != RATE_INT:
+        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only "
                          f"(web/assets/delivery.json): rerun `uv run python -m host.delivery` at the new rate first")
 
 

@@ -12,7 +12,7 @@ from host.emu.cmachine import CMachine
 from host.host import Follow, Host
 from host.machine import machine_clocks
 from host.runner import Runner
-from host.timing import FW_TICK, PHASES, RATE, REST, SECONDS, SEEDS
+from host.timing import FW_TICK, PHASES, RATE_INT, REST, SECONDS, SEEDS
 from plant.plant import Plant
 
 PHASE_STEP = 4  # every 4th of the PHASES timer phases: the load is the same at each (a per-frame sum)
@@ -24,7 +24,7 @@ def load(seed: int, phase: float) -> list[float]:
     tim = (tim[0], phase * FW_TICK)
     p = Plant(None, clocks=clocks)
     m = CMachine(plant=p, seed=seed, tim=tim, usb=True, jitter=STEADY).boot()
-    host = Host(p.rig, RATE)
+    host = Host(p.rig, RATE_INT)
     m.calibrate_host(host)
     run = Runner(host, m)
     run.advance(p.t + REST)

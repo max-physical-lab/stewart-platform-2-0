@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from hw.drive import TICK as DRIVE_TICK
-from host.delivery import OUT, PHASES, RATE, SEEDS, _run
+from host.delivery import OUT, PHASES, RATE_INT, SEEDS, _run
 from host.dynamics import Dynamics
 from host.link.fwcfg import const
 from host.plan import budget
@@ -24,7 +24,7 @@ def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
     dyn = Dynamics(rig_json)
     s, N = dyn.servo, dyn.drive["ratio"]
     peak = worst["max"]
-    assert budget(dyn, RATE).chatter == pytest.approx(N * peak * s["kv"] * s["kp"] / js["kvkp"], rel=1e-12)
+    assert budget(dyn, RATE_INT).chatter == pytest.approx(N * peak * s["kv"] * s["kp"] / js["kvkp"], rel=1e-12)
     hold = s["kv"] * s["kp"] * DRIVE_TICK * (const("PATTERN") - const("F5N") + 1) / 2  # the longest hold, centred (3 ticks of the 3-tick pattern)
     # measured 11-30 on the C firmware with the drives' reply jitter: typical 1.75× the pattern's hold (the reference's own beats), the worst
     # phases 2.7× (a rare F5 held behind a read's reply on a busy bus reaches its drive a tick late: a 4-then-2 hold)

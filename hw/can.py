@@ -20,14 +20,14 @@ from __future__ import annotations
 import math
 from collections import deque
 
-RATE = 500e3  # bit/s
+CAN_BIT_RATE = 500e3  # bit/s
 STUFF = 1.1  # bit stuffing, ~10 %
 BUSES = ((0, 1, 2), (3, 4, 5))  # legs on bus 0 (FDCAN2: drive IDs 1-3) and bus 1 (FDCAN1: IDs 4-6), §0
 
 
 def frame_time(nbytes: int) -> float:
     """s on the wire for a classic frame with n data bytes (incl. interframe space)."""
-    return (47 + 8 * nbytes) * STUFF / RATE
+    return (47 + 8 * nbytes) * STUFF / CAN_BIT_RATE
 
 
 F5_TX = frame_time(8)

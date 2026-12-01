@@ -89,7 +89,7 @@ def _range_tables() -> set[str]:
 
 # Constants: name -> the one module that defines it (None: the name must not be defined in production at all).
 OWNERS: dict[str, str | None] = {
-    "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "hw/can.py",
+    "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/timing.py", "CAN_BIT_RATE": "hw/can.py",
     "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
     "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "host/cal/boardrun.py",
@@ -107,9 +107,6 @@ OWNERS: dict[str, str | None] = {
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
 LATER: dict[str, str] = {
-    "RATE": "host/delivery.py RATE and hw/can.py RATE are two meanings of one name",
-    "RATE_INT": "host/delivery.py defines RATE; the owner's name is RATE_INT, importers included",
-    "CAN_BIT_RATE": "hw/can.py defines RATE; the owner's name is CAN_BIT_RATE",
     "TICK": "hw/drive.py defines TICK; the owner's name is DRIVE_TICK (the firmware tick is fw_cfg.h FW_TICK, read by host/machine.py)",
     "DRIVE_TICK": "hw/drive.py defines TICK; the owner's name is DRIVE_TICK",
 }
