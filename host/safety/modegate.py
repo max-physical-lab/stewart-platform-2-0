@@ -1,10 +1,11 @@
-"""host/safety/modegate.py: the readiness document (08 §4.3) and its one table of codes.
+"""host/safety/modegate.py: the readiness document and its one table of codes.
 
 `report(live)` is hello.readiness and the `{type: readiness}` message. `snapshot(live)` reads what the rules need off the live
 session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
-pure, one list per mode. The simulation runs every mode (no rules); the real machine and its emulator run the rules: idle, move
-and script (the S0 modes) at once, the rest through the ladder (host/safety/ladder.py: a stage opens after the one before has passed on
-this machine, under this calibration's signature, and within `--stage-max`). Every `missing[].code` is a key of CODES.
+pure, one list per mode. A machine whose kind is unknown (missing, or not emu or real) is refused every mode (`kind`). The real
+machine and its emulator run the rules: idle, move and script (the S0 modes) at once, the rest through the ladder
+(host/safety/ladder.py: a stage opens after the one before has passed on this machine, under this calibration's signature, and
+within `--stage-max`). Every `missing[].code` is a key of CODES.
 """
 
 from __future__ import annotations
@@ -18,8 +19,9 @@ from ..cal.calstore import CalStore
 from .ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
 from ..modereg import MODES
 
-# 08 §4.3: code -> what it means (the `why` a missing entry carries unless it says more). No `ext` (00-R27).
+# code -> what it means (the `why` a missing entry carries unless it says more).
 CODES = {
+    "kind": "the machine's kind is unknown (not emu or real)",
     "rig": "the legs' rig is not the platform's (or its crank lengths do not match the CAD or the calibration's stamp)",
     "power": "the machine is not on",
     "pose": "the pose is unknown",
@@ -45,7 +47,7 @@ _rev = [0]
 
 @dataclass(frozen=True)
 class Snapshot:
-    kind: str = "sim"  # sim | emu | real
+    kind: str | None = None  # emu | real; None: unknown, every mode is refused
     rig: str = "platform"
     power: str = "off"
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
@@ -72,8 +74,8 @@ def _rank(stage: str | None) -> int:
 
 def missing(snap: Snapshot, mode: str) -> list[dict]:
     """The codes this mode is refused for on this machine, in the order a page shows them (none: it may run)."""
-    if snap.kind == "sim":
-        return []
+    if snap.kind not in ("emu", "real"):
+        return [_missing("kind")]
     if snap.rig != "platform":
         return [] if mode == "idle" else [_missing("rig", f"rig {snap.rig}: no platform")]
     if mode in RUNS:
@@ -124,11 +126,11 @@ def _stage_view(snap: Snapshot, mode: str, miss: list[dict]) -> dict:
 def snapshot(live) -> Snapshot:
     """What the rules read off `live` (its spec's kind, its rig, its session). Never raises: anything not readable makes its rule refuse."""
     spec = getattr(live, "spec", None)
-    kind = getattr(spec, "kind", None) or "sim"
-    kind = kind if kind in ("emu", "real") else "sim"
+    kind = getattr(spec, "kind", None)
+    kind = kind if kind in ("emu", "real") else None
     rig = str(getattr(live, "rig_kind", None) or "platform")
-    if kind == "sim":
-        return Snapshot(kind="sim", rig=rig)
+    if kind is None:
+        return Snapshot(kind=None, rig=rig)
     snap = Snapshot(kind=kind, rig=rig, ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
                     stage_max=getattr(live, "stage_max", None))
     s = getattr(live, "session", None)
@@ -173,7 +175,7 @@ def _busy(s) -> bool:
 
 
 def report(live) -> dict:
-    """The readiness document of `live`'s machine (08 §4.3): every mode's ok, stage, tier, scale, tilt cap and missing list."""
+    """The readiness document of `live`'s machine: every mode's ok, stage, tier, scale, tilt cap and missing list."""
     snap = snapshot(live)
     _rev[0] += 1
     return {"rev": _rev[0], "kind": snap.kind, "rig": snap.rig,

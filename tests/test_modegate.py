@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from host.safety import modegate
 from host.safety.ladder import Ladder
 from host.modereg import MODES
@@ -14,7 +16,7 @@ def _live(kind=None, rig="platform"):
 def test_every_code_a_document_carries_is_in_the_table(tmp_path):
     """Each code a readiness document can carry is a key of CODES: the sweep takes every kind and rig, and the states whose rules refuse."""
     seen = set()
-    for kind, rig in (("real", "platform"), ("emu", "platform"), ("real", "crank-level"), ("emu", "crank-level"), ):
+    for kind, rig in (("real", "platform"), ("emu", "platform"), ("real", "crank-level"), ("emu", "crank-level"), (None, "platform"), ("bogus", "platform")):
         for m in modegate.report(_live(kind, rig))["modes"].values():
             seen |= {x["code"] for x in m["missing"]}
     snaps = [_ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
@@ -25,14 +27,30 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
         for mode in MODES:
             seen |= set(_codes(snap, mode))
     assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
-    assert {"rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "ladder"} <= seen, seen
+    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "ladder"} <= seen, seen
     assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
+
+
+@pytest.mark.parametrize("kind", [None, "sim", "bogus"])
+def test_an_unknown_or_missing_kind_refuses_every_mode(kind):
+    doc = modegate.report(_live(kind))
+    assert doc["kind"] is None and not any(m["ok"] for m in doc["modes"].values())
+    assert all([x["code"] for x in m["missing"]] == ["kind"] for m in doc["modes"].values())
+    assert all(modegate.refusal(doc, mode) for mode in MODES)
+
+
+def test_every_hint_parses():
+    from host.client import cli
+
+    ap = cli.parser()
+    for hint in modegate.HINTS.values():
+        argv = hint.split()
+        assert argv[:5] == ["uv", "run", "python", "-m", "host.client"], hint
+        ap.parse_args(argv[5:])
 
 
 def test_p1_rules():
     ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}
-    sim = modegate.report(_live())
-    assert sim["kind"] == "sim" and ok(sim) == set(MODES)
     real = modegate.report(_live("real"))
     assert ok(real) == set(modegate.RUNS)  # what the real host runs today (Stream since dcc27381)
     assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
