@@ -152,3 +152,10 @@ canvas[data-cur=hands] { cursor: grab; }
 .progress-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .progress-row progress { flex: 1; min-width: 120px; height: 8px; accent-color: var(--ok-ink); }
 .progress-row .note { margin: 0; flex: 0 1 auto; }
+
+/* kept from hwc's components.css (babd458; its later revision removed them): a card's hint, and the Target sliders' band
+   (control/band.js: the track painted with the host's walls; stale = the band shown is for another target) */
+.card .hint { font-size: var(--text-ui-s); color: var(--ink-muted); margin: var(--space-1) 0; }
+.row input[type=range].banded { --track: var(--band-bg, var(--field-line)); }
+.row input[type=range].banded.stale::-webkit-slider-runnable-track { opacity: var(--disabled-opacity); }
+.row input[type=range].banded.stale::-moz-range-track { opacity: var(--disabled-opacity); }

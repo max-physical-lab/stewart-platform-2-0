@@ -6,7 +6,7 @@
 // it says Resume to disturb (the tools stay on).
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 import { DIRS, KINDS, axisWord } from './gmodel.js';
-import { tag } from '../ui.js';
+import { seg, tag } from '../ui.js';
 
 const NAME = { hit: 'Click', push: 'Drag', twist: 'Rim', wind: 'Ball', shake: 'Table', weight: 'Weight', loop: 'Loop' }; // the short labels
 const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap', push: 'Drag on the plate: a push along the drag',
@@ -28,13 +28,9 @@ const make = (tag, cls, attrs = {}, html = '') => {
 export function mountDock(ctx) {
   const root = make('div', 'gui gui-a-dock');
   const note = make('div', 'g-note', { hidden: true });
-  const kindRow = make('div', 'g-seg', { role: 'radiogroup', 'aria-label': 'Kind' });
-  const kindBtns = Object.fromEntries(KINDS.map(([k, label]) => {
-    const b = make('button', 'g-kind', { type: 'button', textContent: label, title: `${label}: ${KIND_TIP[k]}`, 'aria-label': `Kind ${label}` });
-    b.addEventListener('click', () => ctx.set({ kind: k }));
-    kindRow.append(b);
-    return [k, b];
-  }));
+  // the kinds: one seg. A press asks the model (ctx.set); the seg shows what the model holds, so a refused press is re-set to it
+  const kinds = seg({ options: KINDS.map(([k, label]) => ({ id: k, label, title: `${label}: ${KIND_TIP[k]}`, attrs: { 'aria-label': `Kind ${label}` } })),
+    value: ctx.state().kind ?? null, onChange: (k) => { ctx.set({ kind: k }); kinds.set(ctx.state().kind ?? null); }, size: 'sm', label: 'Kind' });
   const mods = make('div', 'g-mods');
   const lift = make('button', 'g-mod', { type: 'button', textContent: 'Lift', title: 'the drag’s vertical is height (z), on the plate and the ball', 'aria-label': 'Lift: drag up is height' });
   lift.addEventListener('click', () => ctx.set({ lift: !ctx.state().lift }));
@@ -43,7 +39,7 @@ export function mountDock(ctx) {
   const twistBtn = make('button', 'g-mod', { type: 'button', title: 'the sign of a click on the rim', 'aria-label': 'Twist sign' });
   twistBtn.addEventListener('click', () => ctx.set({ twist: -ctx.state().twist }));
   mods.append(lift, dirBtn, twistBtn);
-  root.append(note, kindRow, mods);
+  root.append(note, kinds.root, mods);
 
   const cells = {};
   const grid = tag(make('div', 'g-grid'), 'sim.stream', 'disturb.stream'); // a press-and-drag streams the load (gesture.js)
@@ -80,12 +76,14 @@ export function mountDock(ctx) {
   let paused = false, toolNow = 'disturb';
   // the dock's own enabling: Move and paused each say why, the kind row and the gestures take no press then
   function gate() {
-    const off = toolNow === 'move' || paused;
-    root.classList.toggle('inert', toolNow === 'move');
-    root.classList.toggle('paused', paused && toolNow !== 'move');
-    for (const b of [...kindRow.children, ...mods.children, ...grid.children]) b.disabled = off;
+    const move = toolNow === 'move', off = move || paused;
+    const why = move ? 'Pick ✋ Disturb to use the hands' : paused ? 'Resume to disturb' : null;
+    root.classList.toggle('inert', move);
+    root.classList.toggle('paused', paused && !move);
+    kinds.lock(why); // the kinds wait with the reason as their title (seg's lock)
+    for (const b of [...mods.children, ...grid.children]) b.disabled = off;
     note.hidden = !off;
-    note.textContent = toolNow === 'move' ? 'Pick ✋ Disturb to use the hands' : paused ? 'Resume to disturb' : '';
+    note.textContent = why ?? '';
   }
   ctx.router.onTool((t) => { toolNow = t; gate(); });
 
@@ -94,7 +92,7 @@ export function mountDock(ctx) {
     paused(on) { paused = on; gate(); },
     // the view's state (kind, Lift, direction, twist) and the live gesture state (gesture.js `ui`)
     sync(s, st) {
-      for (const [k, b] of Object.entries(kindBtns)) { const on = st.kind === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+      kinds.set(st.kind ?? null);
       lift.classList.toggle('on', !!st.lift);
       lift.setAttribute('aria-pressed', String(!!st.lift));
       dirBtn.textContent = `Dir ${axisWord(DIRS[st.dir])}`;

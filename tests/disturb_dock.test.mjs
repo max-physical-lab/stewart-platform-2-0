@@ -40,7 +40,7 @@ test('the dock\'s labels are attributes, not JS expandos (aria-label is what rea
     assert.equal(b['aria-label'], undefined, 'no expando');
   }
   const root = body.children[0]; // the dock: note, kind row, modifiers, gestures, tools
-  assert.equal(root.children[1].attrs.role, 'radiogroup');
+  assert.equal(root.children[1].attrs.role, 'group', 'the kinds are the kit\'s seg');
   assert.equal(root.children[1].attrs['aria-label'], 'Kind');
 });
 
@@ -79,7 +79,7 @@ test('the CSS keeps the tools clickable in Move: no pointer-events:none rule cov
     assert.ok(!sels.includes('.gui-a-dock.inert'), 'the whole dock must not be blocked');
     assert.ok(!sels.some((s) => s.includes('.g-tools')), 'the tools row must stay clickable');
   }
-  assert.ok(blocked.some((r) => r.sel.includes('.g-grid') && r.sel.includes('.g-seg')), 'the gestures and the kind row are blocked');
+  assert.ok(blocked.some((r) => r.sel.includes('.g-grid')), 'the gestures are blocked (the kinds are the kit seg: locked, not blocked)');
 });
 
 test('Copy answers on the line under the view: nothing yet, no clipboard, copied, refused', async () => {

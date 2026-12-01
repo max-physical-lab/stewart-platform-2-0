@@ -17,7 +17,7 @@ const HELLO = { modes: [{ name: 'idle', label: 'Idle', group: 'Manual', summary:
 const MISS = [{ code: 'stage_max', why: 'not on the real machine yet', hint: null }, { code: 'camera', why: 'no camera', hint: null }];
 const READY = { rev: 1, modes: { idle: { ok: true, missing: [] }, move: { ok: true, missing: [] }, balance: { ok: false, missing: MISS } } };
 const bar = () => modeSwitch({ modes: modeList(HELLO), onMode() {} });
-const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.className === 'opt' && HELLO.modes.some((m) => m.label === p.textContent));
+const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.attrs['data-mode'] !== undefined);
 
 test('modeList: the host\'s modes, in its order, as the bar takes them', () => {
   assert.deepEqual(modeList(HELLO).map((m) => m[0]), ['idle', 'move', 'balance']);

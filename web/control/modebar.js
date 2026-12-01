@@ -16,7 +16,7 @@ export function gate(readiness, name) {
 
 // the bar's pills locked: why (the page's gate: no link, paused, another page drives) first, else each mode's readiness
 export function lockModes(bar, readiness, why) {
-  bar.lock(why, (name) => gate(readiness, name).why);
+  bar.lock((name) => why ?? gate(readiness, name).why);
 }
 
 // the newer of two readiness documents (a message may come before or after a hello's)

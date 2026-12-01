@@ -1,37 +1,27 @@
 // The mode switch at the top of Pose control (posecontrol.js): the host's modes (hello.modes, host/contract/modereg.py) as one
-// segmented control, a group each (Hold | Streaming | Position | Auto: the host's `group`, never the page's). A pill
-// whose mode may not run now is disabled, its title the host's words for why (modebar.js lockModes). It was the console's
-// MODE row; it lives with the controls it switches (user 11-30).
-import { el, tag } from './ui.js';
+// seg with a group each (Hold | Streaming | Position | Auto: the host's `group`, never the page's). A mode that may not run now
+// is locked, its title the host's words for why (modebar.js lockModes). It was the console's MODE row; it lives with the
+// controls it switches (user 11-30).
+import { seg, tag } from './ui.js';
 
-// modes: [[id, label, title, group]] (modebar.js modeList); onMode(id): a press
+// modes: [[id, label, title, group]] (modebar.js modeList); onMode(id): a press, the chosen mode's too (refire: ask again)
 export function modeSwitch({ modes, onMode }) {
-  const pills = new Map(), own = new Map(), groups = new Map();
-  const root = el('div', { class: 'segs modesw' });
-  tag(root, 'mode', 'bar.modes');
+  const groups = [];
   for (const [id, label, title, g] of modes) {
-    if (!groups.has(g)) {
-      const seg = el('div', { class: 'seg' }), grp = el('div', { class: 'grp' }, el('span', { class: 'cap' }, g), seg);
-      groups.set(g, { seg, grp });
-      root.append(grp);
-    }
-    const t = `${g.toLowerCase()}: ${title}`, { seg, grp } = groups.get(g);
-    own.set(id, t);
-    const p = el('button', { class: 'opt', title: t, 'data-mode': id, onclick: () => { mark(id); onMode(id); } }, label);
-    pills.set(id, p);
-    seg.append(p);
-    grp.style.flexGrow = String(seg.children.length); // each group as wide as its pills
+    let grp = groups.find((x) => x.caption === g);
+    if (!grp) groups.push((grp = { caption: g, options: [] }));
+    grp.options.push({ id, label, title: `${g.toLowerCase()}: ${title}`, attrs: { 'data-mode': id }, refire: true });
   }
-  let why = null;
-  const mark = (id) => { for (const [k, p] of pills) p.classList.toggle('on', k === id); };
+  const ids = new Set(modes.map((m) => m[0]));
+  const s = seg({ groups, onChange: (id) => onMode(id), label: 'Mode' });
+  tag(s.root, 'mode', 'bar.modes');
   return {
-    root,
-    show: mark, // a mode chosen elsewhere (another page, the host)
-    // why every pill waits (null: none), else modeWhy(id): why that mode may not run
-    lock(w, modeWhy = (_id) => null) {
-      why = w;
-      for (const [id, p] of pills) { const m = w ?? modeWhy(id); p.disabled = !!m; p.title = m ?? own.get(id); }
-    },
-    retitle: (id, title) => { own.set(id, title); const p = pills.get(id); if (p) p.title = why ?? title; }, // the host's words for it
+    root: s.root,
+    // a mode chosen elsewhere (another page, the host): painted, never fired; a mode this switch does not list shows none
+    show: (id) => s.set(ids.has(id) ? id : null),
+    // lock(why) | lock(fn of the mode's id): the reason a mode waits, or null (see seg.js)
+    lock: s.lock,
+    // the host's words for a mode's title; a mode this switch does not list has none
+    retitle: (id, title) => { if (ids.has(id)) s.retitle(id, title); },
   };
 }

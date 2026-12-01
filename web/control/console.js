@@ -13,7 +13,7 @@
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { el, put } from './ui.js';
+import { el, put, seg } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 
 const READY = 'ready';
@@ -45,7 +45,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×';
 
   // ---- TOOL (a sim's): what a press on the view does ----
-  const toolBox = el('div', { class: 'seg tools' });
+  const toolBox = el('div', { class: 'tools' }); // Move | Hand: tools(router) fills it
   const world = row('world', 'TOOL', toolBox, endLoads);
 
   // ---- status: the lock's reason, else what was refused (4 s), else ready ----
@@ -76,8 +76,8 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(bottom).observe(root);
 
-  /** @type {Record<string, HTMLElement> | null} */
-  let toolBtn = null;
+  /** @type {ReturnType<typeof seg> | null} */
+  let toolSeg = null; // Move | Hand (tools)
   const say = (text) => {
     said = text;
     paintStatus();
@@ -89,18 +89,20 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     // Move | Hand (the Disturb tool), lit for the router's tool; Move is dim where the plate cannot be dragged, its
     // title says why. A press here or M / D that the router refuses says why (say)
     tools(router) {
-      const b = /** @type {Record<string, HTMLElement>} */ ({});
-      toolBtn = b;
-      for (const [t, name, label, title] of [['move', 'move', 'Move', 'Move pose: drag the plate (M)'],
-        ['disturb', 'hand', 'Hand', 'Disturb: push the plate, ball, table (D)']]) {
-        b[t] = opt('', title, () => { const r = router.use(t); if (!r.ok && r.reason) say(r.reason); });
-        b[t].innerHTML = `${icon(name, 15)}<span class="lbl">${label}</span>`;
-        toolBox.append(b[t]);
-      }
+      // the pictogram as a node: gicons.js draws an SVG string, parsed here, never written as HTML
+      const pic = (name) => document.importNode(new DOMParser().parseFromString(icon(name, 15), 'image/svg+xml').documentElement, true);
+      const tool = (name, label) => el('span', { class: 'tool-l' }, pic(name), el('span', { class: 'lbl' }, label));
+      // a press asks the router; the router's tool is what the choice shows (a refused press leaves it where it was)
+      const s = seg({ options: [
+        { id: 'move', label: tool('move', 'Move'), title: 'Move pose: drag the plate (M)', refire: true },
+        { id: 'disturb', label: tool('hand', 'Hand'), title: 'Disturb: push the plate, ball, table (D)', refire: true }],
+      size: 'sm', label: 'Tool', onChange: (t) => { const r = router.use(t); if (!r.ok && r.reason) say(r.reason); s.set(router.tool()); } });
+      toolSeg = s;
+      toolBox.append(s.root);
       router.onTool((t, can) => {
-        for (const k in b) b[k].classList.toggle('on', k === t);
-        b.move.classList.toggle('na', !can);
-        b.move.title = can ? 'Move pose: drag the plate (M)' : `Move pose: ${router.reason() ?? 'not here'}`;
+        s.set(t);
+        s.button('move').classList.toggle('na', !can); // dim where the plate cannot be dragged; still a press that says why
+        s.retitle('move', can ? 'Move pose: drag the plate (M)' : `Move pose: ${router.reason() ?? 'not here'}`);
       });
     },
     loads(on) { if (on) endLoads.removeAttribute('data-off'); else endLoads.setAttribute('data-off', ''); },
@@ -118,7 +120,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       time.hidden = world.hidden = !simInfo;
       endLoads.hidden = !simInfo?.disturb;
       if (machine?.link) machine.link.hidden = !!simInfo;
-      if (toolBtn) toolBtn.disturb.hidden = !simInfo?.disturb;
+      if (toolSeg) toolSeg.button('disturb').hidden = !simInfo?.disturb;
       if (!kMax) return;
       rate.max = String(Math.log2(kMax));
       asked = null;

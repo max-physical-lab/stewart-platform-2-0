@@ -41,7 +41,7 @@ export function scriptCard(send) {
     // every frame: loop a finished script; a script stopped elsewhere is not ours to loop
     frame(f) {
       const s = f.host.script;
-      const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : pick.get() ?? '';
+      const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : String(pick.get() ?? '');
       if (mini.textContent !== m) mini.textContent = m;
       if (state === 'sent') { if (s?.name === mine && s.elapsed < s.T) state = 'running'; return; } // another script still running is not ours starting
       if (!s) { state = 'idle'; return; }

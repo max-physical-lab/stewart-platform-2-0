@@ -11,7 +11,7 @@
 import { phoneGroups, PLAN } from '../plan.js';
 import { ESC, onEscape } from '../pointer.js';
 import { store } from 'hwc/ui/dom.js';
-import { el } from '../ui.js';
+import { el, seg } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
 // the phone breakpoints: 640 px wide (look/topbar.css, components.css) and 520 px tall, on its side; the same numbers
@@ -41,10 +41,12 @@ export function phoneShell({ desk, bar, onCover }) {
   bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tool')) open(false); }); // a tool picked: the menu shuts
 
   // ---- Control | Monitor: which windows the sheet holds ----
-  const halves = new Map(Object.keys(GROUPS).map((k) => [k, el('button', { class: 'seg-b', role: 'tab' }, k)]));
+  // the tabs look (the kit's segbar); a re-press of the chosen half scrolls the sheet to its top (pick)
+  const halves = seg({ options: Object.keys(GROUPS).map((k) => ({ id: k, label: k, refire: true })), value: tab, look: 'tabs',
+    onChange: (name) => pick(name), label: 'Sheet' });
   function pick(name) {
     tab = name;
-    for (const [k, b] of halves) { b.classList.toggle('on', k === name); b.setAttribute('aria-selected', String(k === name)); }
+    halves.set(name);
     for (const w of desk.querySelectorAll(':scope > .win')) {
       const i = GROUPS[name].indexOf(w.id.slice(4));
       w.classList.toggle('away', i < 0);
@@ -53,9 +55,8 @@ export function phoneShell({ desk, bar, onCover }) {
     desk.scrollTop = 0;
     keep();
   }
-  for (const [k, b] of halves) b.addEventListener('click', () => pick(k));
   const grabber = el('i', { class: 'grabber', title: 'drag, or tap to step its height' });
-  const head = el('div', { class: 'sheet-head' }, grabber, el('div', { class: 'segbar', role: 'tablist' }, ...halves.values()));
+  const head = el('div', { class: 'sheet-head' }, grabber, halves.root);
 
   // ---- the sheet's height: a detent, or where a drag of its head has it ----
   const ds = () => detents(window.innerHeight);

@@ -12,7 +12,7 @@ import { DEG_PER_RAD } from '../../shared/units.js';
 import { crankSense } from '../chart/timeaxis.js';
 import { timeChart } from '../chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
-import { el, put } from '../ui.js';
+import { el, put, seg } from '../ui.js';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
@@ -50,8 +50,8 @@ export function timelinePanel(desk, feed) {
   const cells = [0, 1, 2, 3, 4, 5].map(() => { const dot = el('i', { class: 'dot' }), name = el('em', {}, dot, ''), v = el('b', {}, '–');
     vals.append(el('span', {}, name, v)); return { dot, name, v }; });
   const note = el('span', { class: 'note-t', 'data-min': 'm' }, NOTE.pose);
-  const buttons = ['pose', 'cranks'].map((v) => el('button', { 'data-v': v, class: v === 'pose' ? 'on' : '' }, v === 'pose' ? 'Pose' : 'Cranks'));
-  const seg = el('span', { class: 'seg dark' }, ...buttons);
+  const views = seg({ options: [{ id: 'pose', label: 'Pose', refire: true }, { id: 'cranks', label: 'Cranks', refire: true }],
+    value: 'pose', look: 'dark', onChange: (v) => show(v), label: 'Pose or Cranks' }); // a re-press redraws
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const keys = el('span', { 'data-min': 'm', class: 'keys' }, el('span', { class: 'key' }, el('i', { class: 'dash' }), 'target'),
     el('span', { class: 'key' }, el('i'), 'actual'));
@@ -61,17 +61,16 @@ export function timelinePanel(desk, feed) {
     feed.redraw();
   };
   desk.add({ id: 'time', kind: 'panel', title: 'Pose · Cranks', nameWhenOpen: false, sizes: ['s', 'h', 'm', 'l'],
-    widths: { s: 380, h: 450, m: 900, l: 900 }, head: [mini, seg, note], end: [keys], body: [vals, vpose, vcranks], sized });
+    widths: { s: 380, h: 450, m: 900, l: 900 }, head: [mini, views.root, note], end: [keys], body: [vals, vpose, vcranks], sized });
   function show(v) {
     view = v;
-    buttons.forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    views.set(v);
     vpose.hidden = v !== 'pose';
     vcranks.hidden = v !== 'cranks';
     put(note, NOTE[v]);
     labels();
     feed.redraw();
   }
-  seg.addEventListener('click', (e) => { const v = /** @type {Element} */ (e.target).closest('button')?.dataset.v; if (v) show(v); });
   function labels() {
     cells.forEach((c, k) => {
       c.dot.style.background = `var(${view === 'pose' ? axis(k) : `--leg${k}`})`;

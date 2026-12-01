@@ -23,17 +23,16 @@
 .g-ic:hover:not(:disabled) { transform: scale(1.04); }
 .g-ic.on { box-shadow: 0 0 0 2px var(--accent); }
 .g-ic.cue { animation: gs-cue .7s ease-in-out infinite; }
-.g-ic:focus-visible, .g-kind:focus-visible, .g-mod:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g-ic:focus-visible, .g-mod:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .g-name { font: var(--text-label)/1 var(--font-mono); letter-spacing: .02em; text-transform: uppercase; color: var(--ink-muted); }
 .g-badge { position: absolute; right: -6px; top: -6px; min-width: 1.6em; padding: 0 5px; border-radius: var(--radius-pill); background: var(--accent);
   color: var(--accent-ink); font: 600 10px var(--font-mono); text-align: center; }
 .g-badge:empty { display: none; }
 
 .gui-a-dock { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 6px 4px; }
-.g-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.g-kind, .g-mod { border: 0; border-radius: 8px; padding: 4px 6px; background: var(--soft); color: inherit;
+.g-mod { border: 0; border-radius: 8px; padding: 4px 6px; background: var(--soft); color: inherit;
   font: var(--text-data)/1.2 var(--font-mono); cursor: pointer; }
-.g-kind.on, .g-mod.on { background: var(--accent); color: var(--accent-ink); }
+.g-mod.on { background: var(--accent); color: var(--accent-ink); }
 .g-mods { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .g-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .g-step { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 2px; }
@@ -44,11 +43,11 @@
 .g-tool.toggled { box-shadow: 0 0 0 1.5px var(--accent); }
 .g-tool.na { opacity: var(--disabled-opacity, .35); }
 .g-note { font: var(--text-ui-s)/1.3 var(--font-ui); color: var(--ink-muted); }
-/* Move: the kind row, the modifiers and the gestures are off; End loads and More (the tools row) stay on (spec 8) */
-.gui-a-dock.inert > .g-seg, .gui-a-dock.inert > .g-mods, .gui-a-dock.inert > .g-grid { pointer-events: none; opacity: var(--disabled-opacity, .35); }
+/* Move: the kinds (a kit seg: locked), the modifiers and the gestures are off; End loads and More (the tools row) stay on (spec 8) */
+.gui-a-dock.inert > .g-mods, .gui-a-dock.inert > .g-grid { pointer-events: none; opacity: var(--disabled-opacity, .35); }
 .gui-a-dock.inert .g-note { opacity: 1; color: var(--ink); }
 .gui-a-dock.paused .g-ic:not(:disabled) { opacity: 1; }
-.g-ic:disabled, .g-kind:disabled, .g-mod:disabled { opacity: var(--disabled-opacity, .35); cursor: default; }
+.g-ic:disabled, .g-mod:disabled { opacity: var(--disabled-opacity, .35); cursor: default; }
 
 /* the dock's width is inline (guia.js dockPx): the card's when open, the content's when closed; the title stays shown */
 .gui-a:not(.open) .body > :not(.gui) { display: none !important; }

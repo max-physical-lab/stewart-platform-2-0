@@ -25,7 +25,7 @@ test('a locked pill says why; unlocked, its own title back; a retitle while lock
   const sw = modeSwitch({ modes: MODES, onMode: (m) => { asked = m; } });
   const pill = (id) => sw.root.querySelectorAll('button').find((b) => b.attrs['data-mode'] === id);
   assert.equal(titleOf(pill('balance')), 'auto: the host keeps a ball on the plate');
-  sw.lock(null, (id) => (id === 'balance' ? 'no camera' : null));
+  sw.lock((id) => (id === 'balance' ? 'no camera' : null));
   assert.equal(pill('balance').disabled, true);
   assert.equal(pill('balance').title, 'no camera');
   assert.equal(pill('move').disabled, false);

@@ -1,14 +1,13 @@
-/* The workspace tabs (web/control/tabs.js) and the ⌘K palette (web/control/palette.js): token colours only; text on the palette's
-   panel at ≥ 4.5:1 in both themes (--ink on --card; the selected row is --accent with --accent-ink, 4.8:1 light, 5.9:1 dark). */
-.tabs { display: inline-flex; gap: 2px; align-items: center; }
-.tabs .opt[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+/* The ⌘K palette (web/control/palette.js): token colours only; text on the palette's panel at ≥ 4.5:1 in both themes
+   (--ink on --card; the selected row is --accent with --accent-ink, 4.8:1 light, 5.9:1 dark). */
 .pal { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--panel) 50%, transparent); display: flex; align-items: flex-start; justify-content: center;
   padding-top: 14vh; }
 .pal[hidden] { display: none; }
 .pal-box { width: min(520px, calc(100vw - 32px)); background: var(--card); color: var(--ink); border: 1px solid var(--card-line);
   border-radius: var(--radius-panel); box-shadow: var(--panel-shadow); overflow: hidden; }
 .pal-q { width: 100%; box-sizing: border-box; padding: 12px 14px; font: 15px var(--font-ui); background: var(--field); color: var(--ink);
-  border: 0; border-bottom: 1px solid var(--card-line); outline: none; }
+  border: 0; border-bottom: 1px solid var(--card-line); }
+.pal-q:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 .pal-list { list-style: none; margin: 0; padding: 4px 0; max-height: 330px; overflow: auto; }
 .pal-list li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 14px; cursor: pointer; color: var(--ink); }
 .pal-list li b { font-family: var(--font-mono); font-weight: var(--weight-strong); font-size: var(--text-data); }

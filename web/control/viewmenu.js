@@ -6,7 +6,7 @@ import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js'
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { THEME_KEY } from '../shared/theme-key.js';
 import { ESC, onEscape } from './pointer.js';
-import { el, put } from './ui.js';
+import { el, put, seg } from './ui.js';
 // the help: groups of items (a heading and a list each)
 export const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },
@@ -21,12 +21,11 @@ const helpNodes = () => HELP.flatMap(({ title, items }) => [el('h3', {}, title),
 /** show: Show's nodes; feed: the charts' (span, setSpan, onSpan); onReset: the layout's -> {button, pop} */
 export function viewMenu({ show, feed, onReset }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
-  // the look is hwc's (shared/theme.js): the pin, the stored choice, the system's change and another tab's storage event
-  const theme = opt('Dark', 'light / dark', () => {
-    setTheme(getTheme() === 'dark' ? 'light' : 'dark');
-    paint();
-  });
-  const paint = () => theme.classList.toggle('on', getTheme() === 'dark');
+  // the look is hwc's (shared/theme.js): the pin, the stored choice, the system's change and another tab's storage event;
+  // Light | Dark is one seg (the kit's), as every choice on the page is
+  const look = seg({ options: [{ id: 'light', label: 'Light', title: 'the light look' }, { id: 'dark', label: 'Dark', title: 'the dark look' }],
+    onChange: (id) => setTheme(id), size: 'sm', label: 'Look' });
+  const paint = () => look.set(getTheme() === 'dark' ? 'dark' : 'light');
   setThemeKey(THEME_KEY);
   initTheme(paint); // applies the stored choice and paints once
 
@@ -38,7 +37,7 @@ export function viewMenu({ show, feed, onReset }) {
   const line = (label, ...c) => el('div', { class: 'vline' }, el('b', {}, label), ...c);
   const pop = el('div', { class: 'sys showpop viewpop', hidden: '' },
     line('Parts', ...show),
-    line('Look', theme, Object.assign(opt('Reset layout', 'put every panel back where it started', onReset), { className: 'opt' })),
+    line('Look', look.root, opt('Reset layout', 'put every panel back where it started', onReset)),
     line('Charts', span, spanOut),
     el('details', { class: 'help' }, el('summary', {}, 'Help: mouse, keys, Disturb'), ...helpNodes()));
   const button = opt('View ▾', 'what the view draws, the look, the charts, help', () => open(pop.hidden));

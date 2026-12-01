@@ -6,7 +6,7 @@
 // desk (active(on)): the mode's reads poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in
 // through reply(m) (link.js).
 import { has } from '../status.js';
-import { el } from '../ui.js';
+import { el, seg } from '../ui.js';
 import { sendVerb } from '../verbmsg.js';
 import { historyCard } from './history.js';
 import { jobCard } from './job.js';
@@ -23,11 +23,12 @@ export function calibratePanel(desk, { send }) {
   const rev = () => st?.rev;
   const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send }), vision = visionCal({ send });
   const manual = el('section', { class: 'cal-manual' }, legs.root, hist.root, jobs.root);
-  const pill = (id, label, title) => el('button', { type: 'button', title, 'data-mode': id, onclick: () => pick(id) }, label);
-  const pills = { manual: pill('manual', 'Manual', 'the calibration file: zero, turns, current, trims, its history'),
-    vision: pill('vision', 'Vision', 'the camera against each leg\'s reading: Live or a measurement') };
-  const seg = el('div', { class: 'seg sm cal-modes', role: 'tablist' }, pills.manual, pills.vision);
-  desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [seg, manual, vision.root] });
+  const modes = seg({ options: [
+    { id: 'manual', label: 'Manual', title: 'the calibration file: zero, turns, current, trims, its history', attrs: { 'data-mode': 'manual' } },
+    { id: 'vision', label: 'Vision', title: 'the camera against each leg\'s reading: Live or a measurement', attrs: { 'data-mode': 'vision' } }],
+  value: mode, onChange: (m) => pick(m), size: 'sm', label: 'Calibrate mode' });
+  modes.root.classList.add('cal-modes');
+  desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [modes.root, manual, vision.root] });
 
   // a read before the hello's rows is not sent (there is no row to build it from yet; the hello's poll follows)
   const read = (action, values) => sendVerb(send, 'cal', action, values, () => {});
@@ -44,9 +45,8 @@ export function calibratePanel(desk, { send }) {
   };
   const paint = () => {
     if (!hasVision) mode = 'manual';
-    for (const [k, b] of Object.entries(pills)) b.classList.toggle('on', k === mode);
-    pills.vision.disabled = !hasVision;
-    pills.vision.title = hasVision ? 'the camera against each leg\'s reading: Live or a measurement' : 'this machine has no camera (the simulation)';
+    modes.set(mode);
+    modes.lock((id) => (id === 'vision' && !hasVision ? 'this machine has no camera (the simulation)' : null));
     manual.hidden = mode !== 'manual';
     vision.root.hidden = mode !== 'vision';
   };

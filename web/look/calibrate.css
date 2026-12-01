@@ -54,4 +54,3 @@
 .cal-vision > .cal-note[data-tone="ok"] { color: var(--ok-ink); }
 .cal-vision > .cal-note[data-tone="warn"] { color: var(--warn-ink); }
 .cal-vision > .cal-note[data-tone="bad"] { color: var(--bad-ink); }
-.cal-vision .cal-follow.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
