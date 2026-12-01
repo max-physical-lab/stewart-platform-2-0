@@ -129,9 +129,7 @@ def test_constant_has_one_definition(name: str, owner: str | None) -> None:
 
 # Roles: (concept, defining files, the one owner); the case fails when a second module defines the concept.
 # Roles whose second copy still exists: the strict xfail states that copy (it fails once the copy is gone).
-ROLE_XFAIL: dict[str, str] = {
-    "calib-writer": "host/cal/calib.py still defines save(); calstore.update is the one writer",
-}
+ROLE_XFAIL: dict[str, str] = {}
 ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/cal/calib.py"}, set(),
      "calib-writer"),
