@@ -33,10 +33,14 @@ static void span_set(fw_bus *b, int64_t seq, double a, double e) {
     b->span_e[i] = e;
 }
 
-static void txq_push(fw_bus *b, int64_t seq, double dt) { /* our frame queued on the port: its span is corrected when it is reported */
-    if (b->q_n == FW_TXQ_MAX) { /* more frames than the port's FIFO (3) holds: only a port that never reports them gets here; the oldest goes */
-        b->q_h = (b->q_h + 1) % FW_TXQ_MAX;
-        b->q_n--;
+/* our frame queued on the port: its span is corrected when it is reported. More queued than the record holds (a port with a deeper FIFO
+ * than FW_TXQ_MAX, or one that never reports): which report is whose is lost, so no span is corrected until the queue drains */
+static void txq_push(fw_bus *b, int64_t seq, double dt) {
+    if (b->q_lost) return;
+    if (b->q_n == FW_TXQ_MAX) {
+        b->q_lost = true;
+        b->q_n = 0;
+        return;
     }
     int i = (b->q_h + b->q_n) % FW_TXQ_MAX;
     b->q_seq[i] = seq;
@@ -45,7 +49,7 @@ static void txq_push(fw_bus *b, int64_t seq, double dt) { /* our frame queued on
 }
 
 bool fw_txq_pop(fw_bus *b, int64_t *seq, double *dt) {
-    if (b->q_n == 0) return false;
+    if (b->q_lost || b->q_n == 0) return false;
     *seq = b->q_seq[b->q_h];
     *dt = b->q_dt[b->q_h];
     b->q_h = (b->q_h + 1) % FW_TXQ_MAX;
@@ -95,7 +99,15 @@ void fw_tx_done(fw_t *f, int bus, double t_end) {
     int64_t seq;
     double dt;
     if (fw_txq_pop(b, &seq, &dt)) span_set(b, seq, t_end - dt, t_end);
-    if (--b->txq == 0) b->free = t_end;
+    if (--b->txq == 0) {
+        b->free = t_end;
+        fw_txq_clear(b);
+    }
+}
+
+void fw_txq_clear(fw_bus *b) { /* nothing of ours is queued: the record starts again */
+    b->q_n = b->q_h = 0;
+    b->q_lost = false;
 }
 
 /* a frame to drive `leg` queued now could start together with its reply: the reply carries the request's CAN ID, so a frame of

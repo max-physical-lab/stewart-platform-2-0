@@ -91,6 +91,7 @@ typedef struct {
     int64_t q_seq[FW_TXQ_MAX];         /* our frames queued on the port, oldest first: each one's span number ... */
     double q_dt[FW_TXQ_MAX];           /* ... and its wire time (fw_send.c) */
     int q_h, q_n;
+    bool q_lost;                       /* more were queued than q_seq holds: no correction until nothing is queued */
     int held[FW_PER_BUS], nheld;               /* timer frames held for a reply */
     int txq;                           /* frames queued, not yet reported done (fw_tx_done) */
     double quiet_until;                /* bus-off recovery: nothing sent before (fw_buserr.c) */
@@ -175,6 +176,7 @@ void fw_tx_lost(fw_t *f, double now, int bus, const fw_frame *fr); /* the port: 
 /* ---- internal, between the core's files ---- */
 int fw_bus_of(const fw_t *f, int leg);
 bool fw_tx(fw_t *f, int leg, const fw_frame *fr); /* false: not on the wire (the bus is recovering, or the port's FIFO is full) */
+void fw_txq_clear(fw_bus *b);
 bool fw_txq_pop(fw_bus *b, int64_t *seq, double *dt); /* the oldest of our queued frames leaves the port: its span's number and wire time; false if none is recorded (fw_send.c) */
 void fw_f5(fw_t *f, int leg, double x);
 void fw_f5_all(fw_t *f);

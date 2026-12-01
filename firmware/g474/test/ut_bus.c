@@ -216,6 +216,59 @@ static void a_refused_frame_books_nothing(void) {
     CHECK(!fw_tx(&w.f, 0, &f5) && b->free == free0 && b->span_len == len0 && b->span_n == n0);
 }
 
+/* three frames queued: the port reports them done oldest first, and each report is its own frame's end; a cancelled frame (the
+ * oldest, stuck) takes no report and the next report is the next frame's */
+static void reports_come_back_to_their_frames_oldest_first(void) {
+    start(false, 0, NAN);
+    int bus = fw_bus_of(&w.f, 0);
+    fw_bus *b = &w.f.bus[bus];
+    fw_frame fr[3] = {{.id = 1, .dlc = 8}, {.id = 2, .dlc = 2, .d = {0x31}}, {.id = 3, .dlc = 8, .d = {0xF5, 0xFF, 0xFF}}};
+    double dt[3];
+    int64_t n0 = b->span_n;
+    for (int k = 0; k < 3; k++) {
+        dt[k] = (double)fw_can_bits(fr[k].id, fr[k].dlc, fr[k].d) / FW_CAN_RATE;
+        CHECK(fw_tx(&w.f, 0, &fr[k]));
+    }
+    double end[3] = {w.now + 1e-3, w.now + 1.5e-3, w.now + 2.2e-3};
+    for (int k = 0; k < 3; k++) fw_tx_done(&w.f, bus, end[k]);
+    for (int k = 0; k < 3; k++) {
+        int i = (b->span_h + (int)(n0 + k - (b->span_n - b->span_len))) % FW_WIRES;
+        CHECK(fabs(b->span_e[i] - end[k]) < 1e-12 && fabs(b->span_s[i] - (end[k] - dt[k])) < 1e-12);
+    }
+    CHECK(b->txq == 0 && b->q_n == 0 && b->free == end[2]);
+    n0 = b->span_n;
+    for (int k = 0; k < 2; k++) CHECK(fw_tx(&w.f, 0, &fr[k]));
+    fw_tx_cancelled(&w.f, w.now, bus); /* the first never went out */
+    fw_tx_done(&w.f, bus, w.now + 4e-3);
+    int i0 = (b->span_h + (int)(n0 - (b->span_n - b->span_len))) % FW_WIRES, i1 = (i0 + 1) % FW_WIRES;
+    CHECK(fabs(b->span_e[i1] - (w.now + 4e-3)) < 1e-12 && fabs(b->span_e[i0] - (w.now + 4e-3)) > 1e-6);
+}
+
+/* more frames queued than the record holds (a port that does not report them): no report is taken for another frame's; the record
+ * starts again once nothing is queued */
+static void an_overflowed_record_corrects_nothing_until_the_queue_drains(void) {
+    start(false, 0, NAN);
+    int bus = fw_bus_of(&w.f, 0);
+    fw_bus *b = &w.f.bus[bus];
+    fw_frame f5 = {.id = 1, .dlc = 8};
+    for (int k = 0; k < FW_TXQ_MAX + 2; k++) CHECK(fw_tx(&w.f, 0, &f5));
+    CHECK(b->q_lost && b->txq == FW_TXQ_MAX + 2);
+    double e[FW_WIRES];
+    memcpy(e, b->span_e, sizeof e);
+    fw_tx_done(&w.f, bus, w.now + 9e-3);
+    CHECK(memcmp(e, b->span_e, sizeof e) == 0);
+    for (int k = 1; k < FW_TXQ_MAX + 2; k++) fw_tx_done(&w.f, bus, w.now + 1e-2);
+    CHECK(b->txq == 0 && !b->q_lost && b->q_n == 0);
+    CHECK(fw_tx(&w.f, 0, &f5) && b->q_n == 1);
+}
+
+/* a read asked while its bus recovers from bus-off is not on the wire: it is not out, and no give-up follows */
+static void a_read_refused_by_a_recovering_bus_is_not_out(void) {
+    start(true, 0, NAN);
+    fw_bus_off(&w.f, w.now, fw_bus_of(&w.f, 0));
+    CHECK(!fw_request(&w.f, 0, RQ_POS) && isnan(w.f.leg[0].asked) && w.n == 0);
+}
+
 void ut_bus(void) {
     an_f5_waits_for_the_reply_then_goes();
     a_reply_that_never_comes_holds_it_back_no_longer_than_it_can_be_on_its_way();
@@ -229,4 +282,7 @@ void ut_bus(void) {
     a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_to_have_waited();
     a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins();
     a_refused_frame_books_nothing();
+    reports_come_back_to_their_frames_oldest_first();
+    an_overflowed_record_corrects_nothing_until_the_queue_drains();
+    a_read_refused_by_a_recovering_bus_is_not_out();
 }
