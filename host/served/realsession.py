@@ -121,6 +121,8 @@ class Session:
         try:
             s._attach(camera, r)
             if ready_timeout is not None:
+                if real:
+                    s.reprobe()
                 await_ready(s, ready_timeout)
         except BaseException:
             s.close()
@@ -161,6 +163,23 @@ class Session:
         self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
+
+    def reprobe(self, settle: float = 1.0) -> list[int]:
+        """At open: the legs the G474 gave up on (fault, every drive off, no valid read: \"no reply 3x 150 ms\" after the drives' supply
+        was cut or came up late) rebooted once each, so it asks them again: the G474 never retries a leg by itself, and the hub's
+        session, which carries the power verbs, opens only once every leg reads. Releasing 2.0 is safe at any pose (its gearbox holds),
+        and the drives are already off. The turns are the keeper's to check after (a power cycle relabels them). -> the legs rebooted."""
+        end = self.clock.now() + settle
+        while self.host.enc is None and self.clock.now() < end:  # (the first status: the state and the reads it carries)
+            self.clock.sleep(0.01)
+        st = self.machine.status()
+        silent = [i for i in range(len(st.q)) if not np.isfinite(st.q[i])]
+        if st.state != "fault" or not silent or any(d != "off" for d in st.drives) or "no reply" not in (st.fault or ""):
+            return []
+        for i in silent:
+            self.machine.power("reboot", i)
+        self.log.add("reprobe", legs=silent, fault=st.fault)
+        return silent
 
     def release_retry(self, tries: int = 6, wait: float = 0.2) -> bool:
         """Hold at the setpoint, then release: a release is refused (ValueError) for ~0.1 s while a leg's last read is old, so it is asked
