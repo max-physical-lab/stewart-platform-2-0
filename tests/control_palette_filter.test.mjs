@@ -79,20 +79,24 @@ test('Tab and Shift+Tab in the input are prevented: the palette stays open and t
 // an IME's composition is the IME's: while isComposing, Enter, the arrows and Tab neither move the selection, pick a verb, nor
 // are default-prevented
 test('while an IME composes (isComposing), the input keys are not the palette\'s: no preventDefault, no move, no pick', () => {
+  const had = Object.hasOwn(globalThis.document, 'querySelector'); const prev = globalThis.document.querySelector;
   globalThis.document.querySelector ??= () => null; // the pick looks for the page's control; none here, so it says so in the info line
   const p = palette({ verbs: () => ROWS });
   p.open(true);
   const input = [...p.root.all()].find((n) => n.tagName === 'INPUT');
   const info = [...p.root.all()].find((n) => n.className === 'pal-info');
-  const composing = (k) => {
+  const composing = (k, ev = { isComposing: true }) => {
     let prevented = 0;
-    for (const fn of input.listeners.keydown) fn({ type: 'keydown', key: k, isComposing: true, target: input, preventDefault: () => { prevented++; } });
+    for (const fn of input.listeners.keydown) fn({ type: 'keydown', key: k, ...ev, target: input, preventDefault: () => { prevented++; } });
     return prevented;
   };
   for (const k of ['Enter', 'ArrowDown', 'Tab']) assert.equal(composing(k), 0, `${k} is not default-prevented while composing`);
+  // Safari ends the composition before the committing Enter keydown: isComposing is false there, keyCode is 229
+  for (const k of ['Enter', 'ArrowDown', 'Tab']) assert.equal(composing(k, { isComposing: false, keyCode: 229 }), 0, `${k} with keyCode 229 is not default-prevented`);
   assert.equal(items(p).findIndex((li) => li.className === 'sel'), 0, 'the selection did not move');
   assert.equal(info.textContent, '', 'Enter did not pick the first verb');
   assert.equal(p.isOpen(), true);
+  if (!had) delete globalThis.document.querySelector; else globalThis.document.querySelector = prev;
 });
 
 // the focus: opening remembers the element that had it (the ⌘K button, or the body); closing gives it back while that node is on the page

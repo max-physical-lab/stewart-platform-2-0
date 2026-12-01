@@ -50,7 +50,7 @@ export function palette({ verbs }) {
   }
   const close = () => open(false);
   input.addEventListener('keydown', (e) => {
-    if (e.isComposing) return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's
+    if (e.isComposing || e.keyCode === 229) return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's; Safari ends the composition before that Enter keydown, which then carries keyCode 229 and isComposing false
     const hits = shown();
     if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }
     else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }
