@@ -105,7 +105,7 @@ uv run python -m host.client --hub emu:8731 verbs          # what this hub takes
 uv run python -m host.client --hub emu:8731 power enable   # then the hold / Balance verbs from `verbs`
 ```
 
-Tests: `tests/test_real_emu.py` (cold boot, enable, hold, stop, resume; Balance hold; a lost uplink; a dead G474), `tests/test_emu_hang.py` (the silent F5 hang injected: fault, release, Enable), `tests/test_realmachine.py` (the supervision against a scripted G474), `tests/test_wire.py`.
+Tests: `tests/test_real_emu.py` (cold boot, enable, hold, stop, resume; Balance hold; a lost uplink; a dead G474), `tests/test_emu_stall.py` (SIGSTOP: a short stop is no loss; past `EMU_HANG` the loss and the reconnect), `tests/test_clock_cap.py` (the link clock's cap), `tests/test_emu_hang.py` (the silent F5 hang injected: fault, release, Enable), `tests/test_realmachine.py` (the supervision against a scripted G474), `tests/test_wire.py`.
 
 **2. The calibration file** (the host refuses `real:` without it, naming the step that makes the missing part). `<state>/calibration.json` (or `SP2_CALIBRATION=<path>`; the state-dir rule is in `workflow.md`), written by the bring-up flow:
 
