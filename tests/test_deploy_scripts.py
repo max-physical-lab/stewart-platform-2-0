@@ -158,9 +158,9 @@ def test_script_names_come_from_the_endpoint_table(tmp_path):
     got = {fn: subprocess.run(["sh", "-c", f'{lib}{fn} "{table}"'], capture_output=True, text=True, check=True).stdout.strip()
            for fn in ("sp2_services", "sp2_jobs")}
     assert got == {"sp2_services": "sim|real|camd", "sp2_jobs": "backup|lanewatch"}, got
-    has = subprocess.run(["sh", "-c", f'{lib}sp2_has "sim|real" "sim|real" || sp2_has "sim|real" real && echo yes'],
+    has = subprocess.run(["sh", "-c", f'{lib}sp2_has "sim|real" "sim|real"; echo $?; sp2_has "sim|real" real; echo $?'],
                          capture_output=True, text=True)
-    assert has.stdout.strip() == "yes", has
+    assert has.stdout.split() == ["1", "0"], has
 
 
 def harvest(tmp: Path, stale: str, linked: bool = False):

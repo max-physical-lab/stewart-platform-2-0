@@ -41,7 +41,7 @@ RULES: dict[str, Rule] = {
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
     "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json"),
                         only=("deploy/endpoints.json",), skip=("tests/",)),  # 07 P4.1c: tests pin the values they check
-    # D20: the dev hub's port is endpoints.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that
+    # The dev hub's port is endpoints.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that
     # file itself and cannot import core/paths or read endpoints.json.
     "dev port": Rule(r"\b8710\b", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json", ".claude/launch.json"), most=2,
                      only=("deploy/endpoints.json", ".claude/launch.json"), skip=("tests/",)),

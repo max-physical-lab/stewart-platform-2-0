@@ -1,4 +1,4 @@
-"""core/envvars.py is the one registry of the SP2_* environment variables (D20): every name that non-test code or a script
+"""core/envvars.py is the one registry of the SP2_* environment variables: every name that non-test code or a script
 names is registered with its meaning, and every registered name is still named. Tests may read names the registry leaves out.
 """
 
