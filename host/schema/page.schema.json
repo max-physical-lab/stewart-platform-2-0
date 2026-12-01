@@ -1,0 +1,625 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The consumer keys of hwc/1 hello and frame that this host and the control page share",
+  "description": "What host/hostframe.py and host/served/realframe.py add to hwc/1's core keys (hwc/schema/wire.schema.json only defines the core). The page reads these keys by name (web/control); a rename here must fail a test, not blank a panel, so every key the page reads is required here and tests/test_page_contract.py validates the real output against this file. Types are the producer's: null where the producer says None. Keys that only a simulation or a crank rig has are optional. Sub-objects without `properties` are not checked below their level.",
+  "$defs": {
+    "hello_ext": {
+      "type": "object",
+      "required": [
+        "kind",
+        "machine",
+        "machineInfo",
+        "verbs",
+        "leaseRenewS",
+        "powerWords",
+        "readiness",
+        "shadow",
+        "calibratedSim",
+        "rpmMax",
+        "torqueShare",
+        "ratio",
+        "scripts",
+        "f5Hz",
+        "clearWait",
+        "home",
+        "space",
+        "crank",
+        "restDeg",
+        "balance",
+        "judge"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "sim",
+            "emu",
+            "real"
+          ]
+        },
+        "machine": {
+          "type": "string"
+        },
+        "machineInfo": {
+          "type": "object",
+          "required": [
+            "spec",
+            "kind",
+            "rig",
+            "device",
+            "build",
+            "calibration"
+          ],
+          "properties": {
+            "spec": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "rig": {
+              "type": "string"
+            },
+            "device": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "build": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "calibration": {
+              "type": "object",
+              "required": [
+                "path",
+                "sha256",
+                "rev"
+              ]
+            }
+          }
+        },
+        "verbs": {
+          "type": "array"
+        },
+        "leaseRenewS": {
+          "type": "number"
+        },
+        "powerWords": {
+          "type": "object"
+        },
+        "readiness": {
+          "type": "object",
+          "required": [
+            "modes"
+          ]
+        },
+        "shadow": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "calibratedSim": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "rpmMax": {
+          "type": "number"
+        },
+        "torqueShare": {
+          "type": "number"
+        },
+        "ratio": {
+          "type": "number"
+        },
+        "scripts": {
+          "type": "object"
+        },
+        "f5Hz": {
+          "type": "number"
+        },
+        "clearWait": {
+          "type": "number"
+        },
+        "home": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 6,
+          "maxItems": 6
+        },
+        "space": {
+          "type": "array",
+          "items": {
+            "type": "array"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "crank": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": [
+              "min",
+              "max"
+            ]
+          }
+        },
+        "restDeg": {
+          "type": "number"
+        },
+        "balance": {
+          "type": "object",
+          "required": [
+            "target",
+            "tiltMax"
+          ],
+          "properties": {
+            "target": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "tiltMax": {
+              "type": "number"
+            }
+          }
+        },
+        "judge": {
+          "type": "object",
+          "required": [
+            "settle",
+            "landed_mm",
+            "dwell"
+          ]
+        },
+        "moveLimits": {
+          "type": "object",
+          "required": [
+            "peakMaxDegS",
+            "thetaDeg"
+          ]
+        },
+        "you": {},
+        "sim": {
+          "$ref": "#/$defs/hello_sim"
+        }
+      }
+    },
+    "hello_sim": {
+      "description": "hello.sim: the emulated machine only (host/emuworld.py hello).",
+      "type": "object",
+      "required": [
+        "balls",
+        "kind",
+        "plateTop",
+        "k",
+        "paused",
+        "throw",
+        "hand",
+        "kMax",
+        "drop",
+        "launch",
+        "disturb"
+      ],
+      "properties": {
+        "balls": {
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "plateTop": {
+          "type": "number"
+        },
+        "k": {
+          "type": "number"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "throw": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "hand": {
+          "type": "object",
+          "required": [
+            "flick",
+            "pushS"
+          ]
+        },
+        "kMax": {
+          "type": "number"
+        },
+        "drop": {
+          "type": "object",
+          "required": [
+            "r_mm",
+            "height_mm",
+            "v_max_mm_s"
+          ]
+        },
+        "launch": {
+          "type": "object",
+          "required": [
+            "range",
+            "aimFraction",
+            "envelopes"
+          ],
+          "properties": {
+            "range": {},
+            "aimFraction": {},
+            "envelopes": {},
+            "height": {},
+            "distance": {},
+            "spin": {}
+          }
+        },
+        "disturb": {
+          "type": "object",
+          "required": [
+            "kinds",
+            "limits",
+            "massMax",
+            "axes",
+            "sample",
+            "gesture",
+            "dock"
+          ],
+          "properties": {
+            "gesture": {
+              "type": "object",
+              "required": [
+                "ttl"
+              ],
+              "properties": {
+                "ttl": {
+                  "type": "number"
+                }
+              }
+            },
+            "dock": {
+              "type": "object",
+              "required": [
+                "presets",
+                "stays",
+                "windS"
+              ],
+              "properties": {
+                "presets": {},
+                "stays": {},
+                "windS": {}
+              }
+            },
+            "kinds": {},
+            "limits": {},
+            "massMax": {},
+            "axes": {},
+            "sample": {}
+          }
+        }
+      }
+    },
+    "frame_ext": {
+      "description": "frame's keys beside hwc/1's core (host/hostframe.py envelope, the served frame: host/served/realframe.py frame).",
+      "type": "object",
+      "required": [
+        "t",
+        "w",
+        "q",
+        "base",
+        "mode",
+        "paused",
+        "k",
+        "rt",
+        "driver",
+        "lease",
+        "power_can",
+        "machine",
+        "shadow",
+        "host"
+      ],
+      "properties": {
+        "base": {
+          "type": "object",
+          "required": [
+            "pose"
+          ],
+          "properties": {
+            "pose": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 6,
+              "maxItems": 6
+            }
+          }
+        },
+        "rt": {
+          "type": "number"
+        },
+        "driver": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lease": {
+          "type": "object"
+        },
+        "power_can": {
+          "type": "object"
+        },
+        "machine": {
+          "type": "object",
+          "required": [
+            "kind",
+            "link",
+            "why",
+            "device",
+            "sn"
+          ],
+          "properties": {
+            "link": {
+              "enum": [
+                "connected",
+                "link_down",
+                "no_device"
+              ]
+            }
+          }
+        },
+        "shadow": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "host": {
+          "$ref": "#/$defs/frame_host"
+        },
+        "sim": {
+          "$ref": "#/$defs/frame_sim"
+        },
+        "legs": {
+          "type": "object"
+        },
+        "cal": {
+          "type": "object"
+        }
+      }
+    },
+    "frame_host": {
+      "description": "frame.host: the host's own block (host/hostframe.py block, mode_keys) and the served frame's additions (host/served/realframe.py). The mode keys are null (or false for walking) when the mode has none.",
+      "type": "object",
+      "required": [
+        "t",
+        "mode",
+        "power",
+        "pose",
+        "setpoint",
+        "qTarget",
+        "q",
+        "qd",
+        "unreachable",
+        "lost",
+        "folded",
+        "target",
+        "targetJoints",
+        "move",
+        "targetBy",
+        "script",
+        "est",
+        "limit",
+        "walking",
+        "certifying",
+        "link",
+        "tick",
+        "failed",
+        "late_frames"
+      ],
+      "properties": {
+        "t": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "power": {
+          "type": "object",
+          "required": [
+            "state",
+            "drives",
+            "fault",
+            "clearable"
+          ],
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "drives": {
+              "type": "array"
+            }
+          }
+        },
+        "pose": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 6,
+          "maxItems": 6
+        },
+        "setpoint": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 6,
+          "maxItems": 6
+        },
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 6,
+          "maxItems": 6
+        },
+        "qTarget": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "targetJoints": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "q": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "qd": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unreachable": {
+          "type": "boolean"
+        },
+        "lost": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "folded": {
+          "type": "boolean"
+        },
+        "move": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "progress",
+            "T"
+          ]
+        },
+        "script": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "est": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "limit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "walking": {
+          "type": "boolean"
+        },
+        "certifying": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "targetBy": {},
+        "link": {
+          "type": "object"
+        },
+        "tick": {
+          "type": "object"
+        },
+        "failed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "late_frames": {
+          "type": "integer"
+        }
+      }
+    },
+    "frame_sim": {
+      "description": "frame.sim: the emulated world's latest report (host/emuworld.py sim_block); absent on a real machine.",
+      "type": "object",
+      "required": [
+        "ball",
+        "kind",
+        "throw",
+        "radius",
+        "load",
+        "disturb",
+        "rtMax",
+        "behind"
+      ],
+      "properties": {
+        "ball": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "throw": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radius": {
+          "type": "number"
+        },
+        "load": {
+          "type": "array"
+        },
+        "disturb": {
+          "type": "object"
+        },
+        "rtMax": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "behind": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

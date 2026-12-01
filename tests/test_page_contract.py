@@ -1,11 +1,11 @@
-"""The host -> page /ws contract (audit A59): the simulated machine's hello and frame (the emulator served as the hub serves it:
+"""The host -> page /ws contract (audit A59, D48): the simulated machine's hello and frame (the emulator served as the hub serves it:
 host/served/reallive.py) pass hwc's contract (hwc.wire.check: hwc/1's required keys, against the robot.json the rig reads as:
-host/robotjson.py), the paths this machine's control page reads beside them exist and are finite, and the enumerations the page
-repeats match the host's. The page swallows a missing field (`?? null`), so a rename here would otherwise pass every test and break
-the screen. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
+host/robotjson.py); the consumer keys beside them (hello's extensions, frame's host and sim blocks) match host/schema/page.schema.json,
+which is the one list of what the page reads; and every read path in web/ exists in that schema or in hwc/1's core. The page swallows
+a missing field (`?? null`), so a rename here would otherwise pass every test and break the screen. Loads the simulator twice (the
+twin, the emulator's plant): in the lane with n = 2."""
 
 import json
-import math
 import os
 import re
 import subprocess
@@ -13,9 +13,10 @@ import time
 from pathlib import Path
 
 import pytest
-from hwc import wire
+from hwc import schemas, wire
 from hwc.robot import validate_robot
 from hwc.serve.lease import Lease
+from jsonschema import Draft202012Validator
 
 from host import launch, machsel, robotjson
 from host.modereg import MODES
@@ -24,20 +25,15 @@ from host.policy import REAL_POLICY
 from host.served import reallive
 
 ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text())
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
-HELLO_NUMBERS = ["rate.ctrl_hz", "rate.frame_hz", "k", "f5Hz", "clearWait", "rpmMax", "torqueShare", "ratio", "sim.plateTop", "sim.hand.flick", "sim.hand.pushS",
-                 "sim.kMax", "sim.k", "judge.settle", "judge.landed_mm", "judge.dwell", "balance.tiltMax"]
-HELLO_PRESENT = ["build", "scripts", "mode", "power", "home", "space", "crank", "balance.target", "sim.balls", "sim.kind", "sim.drop",
-                 "sim.paused", "sim.disturb", "kind", "machine", "machineInfo.kind", "machineInfo.rig", "verbs", "leaseRenewS", "powerWords",
-                 "readiness.modes"]
 
 
-def at(m, path):
-    for k in path.split("."):
-        assert isinstance(m, dict) and k in m, f"missing {path} at {k}"
-        m = m[k]
-    return m
+def errors(definition: str, doc) -> list[str]:
+    """Every violation of `doc` against one $defs entry of page.schema.json, as `json-path: message` lines (none: it passes)."""
+    v = Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": f"#/$defs/{definition}"})
+    return [f"{e.json_path}: {e.message}" for e in sorted(v.iter_errors(doc), key=lambda e: list(e.absolute_path))]
 
 
 @pytest.fixture(scope="module")
@@ -67,27 +63,21 @@ def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
     assert len(frame["base"]["pose"]) == 6 and frame["paused"] is False and frame["k"] == hello["k"]
 
 
-def test_hello_has_every_path_the_page_reads(session):
+def test_hello_extension_matches_the_schema(session):
     hello, _ = session
-    for p in HELLO_NUMBERS:
-        v = at(hello, p)
-        assert isinstance(v, (int, float)) and math.isfinite(v), p
-    for p in HELLO_PRESENT:
-        assert at(hello, p) is not None, p
-    assert len(hello["crank"]) == 6 and all({"min", "max"} <= set(c) for c in hello["crank"])
-    assert len(hello["space"]) == 2 and len(hello["home"]) == 6
+    assert errors("hello_ext", hello) == []
+    assert "sim" in hello, "the emulated machine's hello carries hello.sim"
 
 
-def test_frame_has_the_sections_the_page_reads(session):
+def test_frame_extension_matches_the_schema(session):
     _, frame = session
+    assert errors("frame_ext", frame) == []
     assert frame["type"] == "frame"
-    for p in ["host", "host.power", "sim", "sim.disturb", "t", "q", "base.pose", "paused", "k", "rt", "lease", "power_can", "machine"]:
-        at(frame, p)
 
 
 def test_the_pages_word_defaults_hold_no_copy_of_the_host():
     """web/control/hostwords.js: the host's numbers are null until hello (setWords), and a word then shows '–'; no literal copy.
-    The values hello sends are pinned by test_hello_has_every_path_the_page_reads (f5Hz, clearWait, sim.hand.*)."""
+    The values hello sends are pinned by test_hello_extension_matches_the_schema (f5Hz, clearWait, sim.hand.*)."""
     src = (ROOT / "web/control/hostwords.js").read_text()
     words = re.search(r"words = \{([^}]*)\}", src)
     assert words is not None
@@ -105,3 +95,50 @@ def test_the_pages_enumerations_are_the_hosts(session):
     page = json.loads(out)
     assert page["modes"] == list(MODES)
     assert set(page["by"]) == set(launch.LAUNCH_MODES) | {"rest"}
+
+
+# ---- the static scan: every read of the page's hello and frame keys exists in the contract ----
+
+READ_HELLO = re.compile(r"\bhello\??((?:\??\.[A-Za-z_]\w*)+)")  # hello.sim.kMax; the page names the hello object so (comments too)
+READ_FRAME = re.compile(r"\b(?:frame|f)\??\.((?:host|sim)\b(?:\??\.[A-Za-z_]\w*)*)")  # frame.host.link, the page's f.sim.kind
+
+
+def _chains(pattern, text: str) -> list[list[str]]:
+    return [[k for k in re.split(r"\??\.", m.group(1)) if k] for m in pattern.finditer(text)]
+
+
+def _deref(node: dict) -> dict:
+    while "$ref" in node:
+        node = SCHEMA["$defs"][node["$ref"].rsplit("/", 1)[1]]
+    return node
+
+
+def _exists(node: dict, parts: list[str]) -> bool:
+    """True when the schema names the path `parts`. A node without `properties` is open below its level: not checked further."""
+    for part in parts:
+        node = _deref(node)
+        props = node.get("properties")
+        if props is None:
+            return True
+        if part not in props:
+            return False
+        node = props[part]
+    return True
+
+
+def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract():
+    """Every `hello.X` and `frame.host|sim` read in web/ names a key the contract has, or one of hwc/1's core keys (hwc.wire.check checks
+    those). A read the schema does not name fails here; a producer rename then shows as a red schema test, not as a blank panel."""
+    hello_core = set(schemas.load("wire")["$defs"]["hello"]["properties"])
+    missing: list[str] = []
+    for path in sorted((ROOT / "web").rglob("*.js")):
+        if "node_modules" in path.parts:
+            continue
+        text = path.read_text()
+        for parts in _chains(READ_HELLO, text):
+            if parts[0] not in hello_core and not _exists(SCHEMA["$defs"]["hello_ext"], parts):
+                missing.append(f"{path.relative_to(ROOT)}: hello.{'.'.join(parts)}")
+        for parts in _chains(READ_FRAME, text):
+            if not _exists(SCHEMA["$defs"]["frame_ext"], parts):
+                missing.append(f"{path.relative_to(ROOT)}: frame.{'.'.join(parts)}")
+    assert missing == [], "\n".join(missing)

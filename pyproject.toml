@@ -32,6 +32,7 @@ dev = [
     "basedpyright==1.31.0",
     "cadquery-ocp-stubs==8.0.1.1.0",
     "import-linter>=2.1",
+    "jsonschema>=4.26.0",
     "pypdf>=5.0",
     "pytest>=9.1.1",
     "pytest-timeout>=2.4.0",
