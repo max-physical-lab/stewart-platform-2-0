@@ -90,7 +90,7 @@ def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | N
 
     cam = Camera(rig)
     if spec == "emu-marks":
-        from host.emumarkcam import EmuMarkCam  # the emulator's marker rows (X32); a real machine never loads it
+        from host.emumarkcam import EmuMarkCam  # the emulator's marker rows; a real machine never loads it
 
         return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
     if spec == "emu":

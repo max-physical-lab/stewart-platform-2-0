@@ -1,4 +1,4 @@
-"""The geometric identification's stills (plan S3), driven through the hub as a client (host/client): every move is the hub's certified Go
+"""The geometric identification's stills, driven through the hub as a client (host/client): every move is the hub's certified Go
 under this client's lease, every still the hub's `cal.vision.still` (camd's detections paired with the encoders at their exposures).
 
 The poses (`design`): random in BOX (the pilot's pool, 12-01), kept when the stored vision model sees at least MIN_CORNERS corners there

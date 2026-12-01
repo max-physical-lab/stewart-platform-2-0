@@ -1,4 +1,4 @@
-"""PlateIMU: accelerometers on the plate, as a source of the identification core (host/cal/geomsolve.py), plan S7. At rest an
+"""PlateIMU: accelerometers on the plate, as a source of the identification core (host/cal/geomsolve.py). At rest an
 accelerometer reads the specific force, +1 g along the true vertical: in its own frame the vertical turned by the plate's attitude
 and by its mount. It sees the plate's roll and pitch against gravity, never its position or its yaw about the vertical, so a still
 is placed by the encoders or the camera and the IMUs add what neither has: where level is.

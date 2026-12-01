@@ -8,7 +8,7 @@ speak crank angles; IK, filtering and safety live on the PC. Per host tick:
                      with its own time); rates are the host's to estimate
 The firmware turns each crank angle into an F5 frame for its drive (motor
 angle = N·(q − q_zero), the leg's sign; speed, acc fixed) and polls the
-encoder positions, staggered (controller-g474.md §3, §5; lessons A7:
+encoder positions, staggered (controller-g474.md §3, §5; lesson:
 estimate rates from each encoder's own timestamps).
 
 Power (`power(action)`: enable, release, stop, clear) and the machine's

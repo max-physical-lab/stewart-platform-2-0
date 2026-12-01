@@ -28,7 +28,7 @@ FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host'
 
 def mode_of(s) -> str:
     """The mode the frame says: a running Go, ScriptRun or Stream is move, script or stream; any other running mode is the one the session
-    started (Balance: host/served/realmodes.py); a Hold keeps the label the last one left (D9: a finished move is still Move), and a label
+    started (Balance: host/served/realmodes.py); a Hold keeps the label the last one left (a finished move is still Move), and a label
     that is not a run mode reads idle. (Every mode not a Go was once called a script: a Stream showed the page Script, 11-30.)"""
     m = s.host.mode
     if isinstance(m, Hold):
@@ -117,7 +117,7 @@ def _shadow_block(live) -> dict | None:
 
 
 def machine(spec, lost: str | None, absent: bool = False) -> dict:
-    """frame `machine` (13 §A7, the playground's pill): {kind, link: connected | link_down | no_device, why, device, sn}. `sn`: the spec's serial
+    """frame `machine` (the playground's pill): {kind, link: connected | link_down | no_device, why, device, sn}. `sn`: the spec's serial
     (real:sn:). `absent`: no device behind the session yet (host/absent.py); its `why` is the retry's last word."""
     if absent:
         return {"kind": spec.kind, "link": "no_device", "why": lost, "device": None, "sn": spec.serial}

@@ -1,4 +1,4 @@
-"""The skip rule (06 P3.7a): one judgement per still, and a decision from two still: a skip is applied only when two trusted stills agree on
+"""The skip rule: one judgement per still, and a decision from two still: a skip is applied only when two trusted stills agree on
 the same whole teeth, and nothing moved between them. Pure numpy: no balance import (the hub reads this, and the monitor's worker judges).
 
 A crank that is off by something that is not a whole tooth is MOVED: a person decides, never the rule.

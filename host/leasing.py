@@ -1,4 +1,4 @@
-"""One lease model for the sim and the real machine (04 §7.5, 12 §3.1): who drives, who each connection is, what only a person may do.
+"""One lease model for the sim and the real machine: who drives, who each connection is, what only a person may do.
 
 hwc.serve.lease holds the lease (holder, last); this module is the rules both sessions apply on top of it, on the session's side:
 1. nobody holds it: any page's first lease command is taken, and the hub gives that page the lease;
@@ -6,7 +6,7 @@ hwc.serve.lease holds the lease (holder, last); this module is the rules both se
 3. a lapsed lease is taken over by `claim` (strict: STRICT_TAKEOVER) — a plain command does not take it;
 4. Stop and a script's Stop are every page's on every kind (the verb table's `free`);
 5. a page that closes lets it go (hwc).
-`claim.take` (U2): a person's two-step takeover from the playground, `Lease.hand` — taken only from a GUI connection.
+`claim.take`: a person's two-step takeover from the playground, `Lease.hand` — taken only from a GUI connection.
 A connection is "gui" only when it says so (`?role=gui`) AND its Origin header is this server's own (a browser always sends one;
 host.client sends none): anything else is "agent". The threat model is misuse and unconsented automation, not a forged browser.
 `who` (≤ 40 chars) is what a claim calls itself: shown, never trusted."""
@@ -21,9 +21,9 @@ from hwc.serve.lease import LEASE, Lease
 from . import verbs
 
 LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRenewS)
-STRICT_TAKEOVER = True  # D10: a lapsed lease is taken by a claim only (P1.6: the playground claims; P1.3 had False)
+STRICT_TAKEOVER = True  # a lapsed lease is taken by a claim only (the playground claims)
 WHO_MAX = 40
-_PAGES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc: D16)
+_PAGES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc)
 
 
 def _info(lease: Lease | None, page) -> dict:
@@ -53,7 +53,7 @@ def who(live, page) -> str | None:
 
 
 def gui_refusal(live, msg: dict, page) -> str | None:
-    """Why a non-GUI connection may not send this (12 §1 gui_only; U2), or None."""
+    """Why a non-GUI connection may not send this (gui_only), or None."""
     v = verbs.find(msg)
     if v is None:
         return None

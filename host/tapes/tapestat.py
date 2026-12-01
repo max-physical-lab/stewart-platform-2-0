@@ -4,7 +4,7 @@ The read position lags the command: read(t) ~ cmd(t - D). D = mean over the six 
 (least squares, 0..60 ms, 0.1 ms resolution). Error = read(t) - cmd(t - D) with that one D for all legs: what is left
 once the delay is removed. A run slower than `min_peak` (MIN_PEAK) deg/s has no identifiable delay: {"slow": True}.
 
-The rest of a run's statistics live here too (P4.3c): which ticks a statistic counts (`ticks`, the one selector: a caller names it),
+The rest of a run's statistics live here too: which ticks a statistic counts (`ticks`, the one selector: a caller names it),
 the executed path (`command`), the identity of a run's command (`identity`: its label and its root through replays), the drop
 accounting (`lossy`), and the gap table and its ledger. Nothing here imports a simulator."""
 
@@ -20,7 +20,7 @@ from host.tapes import tape
 from host.tapes.tape import REPLAY_DT, TapeFile
 
 # A leg's delay is identified only if it moves at least one encoder count per fine search step (the fit's own grid, FINE_STEP): below
-# that the read position is quantization, not the command's delay (X47's derivation, on main). The same bound gates the run (its fastest leg).
+# that the read position is quantization, not the command's delay. The same bound gates the run (its fastest leg).
 # (Measured: the still legs' readback σ is 0.001°, the bootstrap CI of the delay is ~0.9 ms at every travel and peak, so neither says more.)
 COUNT_DEG = 360 / 2**18  # deg: one encoder count (18 bits per turn; the roll+ run's readback steps are multiples of it: 0.001373)
 FINE_STEP = 1e-4  # s: the fine delay search's grid (its 0.1 ms resolution, stat below)

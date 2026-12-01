@@ -47,7 +47,7 @@ def refused(msg, why: str, page) -> dict:
 
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     """A mode (host/safety/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
-    switch: modeless, 04 P1.4); balance is a real trial (host/served/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
+    switch: modeless; balance is a real trial (host/served/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
     if name in TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})
         return
@@ -65,7 +65,7 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
 
 
 def shadow(live, msg: dict) -> None:
-    """`shadow on|off` (12 §3.1, P2.4c): the shadow beside this machine; refused when the session has none (SP2_SHADOW=0)."""
+    """`shadow on|off`: the shadow beside this machine; refused when the session has none (SP2_SHADOW=0)."""
     action = msg.get("action")
     if action not in ("on", "off"):
         raise ValueError(f"shadow: action on or off, not {action!r}")
@@ -123,7 +123,7 @@ def ranges(live, page, msg: dict) -> None:
 
 def record(live, page, msg: dict) -> None:
     """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (core.paths)
-    (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone: 00-R3.)"""
+    (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone.)"""
     name = realscripts.known(msg.get("name"))
     meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec)}  # (the rate: ServedRecording.attach)
     label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)

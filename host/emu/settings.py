@@ -1,7 +1,7 @@
 """The drives' settings page for the C co-simulation (controller-g474 §6 step 2): a CWorld whose SERVO42Ds answer the
 config reads (0x00 code [sub]) and writes (0x8C 0x82 0x83 0x96 0x95 0x4A 0x01) from registers that start at the factory's
 values, and that, in the factory's ack mode (0x8C = 01 01), say a command is done with frames nobody asked for after each
-F5 (servo42d-model §1: the frames that collide with the polling on a bus, C2). Everything else is the Drive model's."""
+F5 (servo42d-model §1: the frames that collide with the polling on a bus). Everything else is the Drive model's."""
 
 from __future__ import annotations
 

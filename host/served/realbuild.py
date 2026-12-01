@@ -106,7 +106,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
 
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
-    except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (13 §A7, host/link/relink.py)
+    except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/link/relink.py)
         return absent(spec, opening, emit, lease, str(e))
     progress.plan()  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
     rig = rig_of()
@@ -135,7 +135,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/link/relink.py)
             from ..link.relink import Unplug
             live.companions.append(Unplug(live))
-        shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only, until P2.8)
+        shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
         planned()  # the planner's first plan (host/served/realwarm.py): the first Go plans as fast as the next
     except BaseException:

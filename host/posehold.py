@@ -1,4 +1,4 @@
-"""The pose-hold script (13 A10, the recorders' camera stage): the plate taken through a list of poses about home (mm, deg), each
+"""The pose-hold script (the recorders' camera stage): the plate taken through a list of poses about home (mm, deg), each
 reached by a min-jerk move of `move` s and held for `dwell` s, so a recording has a still stretch per pose.
 
 It is a `Script` (host/scripts.py) about home, the same form host/served/realscripts.py's excite is: the real hub certifies a script the same

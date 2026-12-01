@@ -1,4 +1,4 @@
-"""The real machine's console read (fw.log, 13 §A4): LOG! with the link's reader held and the drives off (RealMachine.diag). A mixin:
+"""The real machine's console read (fw.log): LOG! with the link's reader held and the drives off (RealMachine.diag). A mixin:
 the machine's own pipe, pump lock and write lock are its; this module is the read and its refusals. Split out of host/served/realmachine.py (the
 300-line rule)."""
 

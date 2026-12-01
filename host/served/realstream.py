@@ -1,6 +1,6 @@
-"""The real platform's stream (P1.14 criterion 1; the verb is host/streamverb.py): a host mode that follows a stream of poses through the one
+"""The real platform's stream (the verb is host/streamverb.py): a host mode that follows a stream of poses through the one
 stream filter (host/setpoint.py StreamFilter), the simulation's own: host/streambudget.py stream_filter, StreamBudget at the setpoint's pose.
-This module loads no simulator (the filter is built by the verb, whose dynamics model is loaded then, never at import: X76).
+This module loads no simulator (the filter is built by the verb, whose dynamics model is loaded then, never at import).
 
 Installed by `live.drive` like a move (host/served/realmove.py): the host's tick asks it for the pose each tick (`pose(t, host)`), a re-target while
 it runs is `set(pose)` (the same mode, no new install), a Stop ends it (the host's mode is replaced, as for any other mode).

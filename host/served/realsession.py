@@ -9,7 +9,7 @@ has no ball or camera here (the camera pipeline is its own), so Balance levels t
 Safety: a release is not guarded on the pose (host/safety/powerrules.py: 2.0's gearbox holds a released plate by its friction). Enable is
 refused while the pose is unknown; a way to home is certified in the motion space
 (host/safety/guard.py) before it is driven; a crashed tick loop stops the drives (host/served/realrun.py).
-The bring-up console is retired (P1.8): the served machine's commands are host/served/realcmd.py's, and the session closes through `close()`:
+The bring-up console is retired: the served machine's commands are host/served/realcmd.py's, and the session closes through `close()`:
 the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.
 """
 

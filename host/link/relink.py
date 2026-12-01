@@ -1,4 +1,4 @@
-"""The retry of a served machine that was absent when the hub started (13 §A7): the device is looked for again, with a backoff of 1 s,
+"""The retry of a served machine that was absent when the hub started: the device is looked for again, with a backoff of 1 s,
 2 s, 4 s and then 5 s between tries; when it is there, its session is opened and the hub's live session takes it over (RealLive.adopt).
 
 The tries are cheap (a port list, then the open itself, which is the only thing that claims the port). A try that fails keeps its reason
@@ -97,7 +97,7 @@ class Unplug:
 
     A link that is down while its port is still there stays what it is (a silent drive: link_down, the machine's own reconnect). Once the port is
     gone the host cannot reach the drives: its close() cannot write to them. What keeps them safe is the firmware's own silence handling (the
-    no-reply fault, R38). The host commands nothing while the device is absent, and when it returns it adopts the session in hold: nothing
+    no-reply fault). The host commands nothing while the device is absent, and when it returns it adopts the session in hold: nothing
     resumes by itself (RealLive.demote, RealLive.adopt)."""
 
     def __init__(self, live, period: float = 0.5):

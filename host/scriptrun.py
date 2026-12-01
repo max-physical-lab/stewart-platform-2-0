@@ -1,4 +1,4 @@
-"""The one script run (P1.14b2): a path followed on the one script clock (host/scripts.py Progress), paused and resumed through it, on every
+"""The one script run: a path followed on the one script clock (host/scripts.py Progress), paused and resumed through it, on every
 machine and rig. Three uses, one class:
 
   the sim's and the real platform's script   ScriptRun(name, home_plan, t0, script=…): the planned way home first (home_plan), then the

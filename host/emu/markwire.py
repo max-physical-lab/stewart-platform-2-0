@@ -1,4 +1,4 @@
-"""The emulator's marker camera (X32): the board's corners the sim's camera sees on the emulated plant, written to the pipe as one row
+"""The emulator's marker camera: the board's corners the sim's camera sees on the emulated plant, written to the pipe as one row
 per frame, for host/emumarkcam.py to read as host/cal/marker.py MarkFrames (the hub's camera, the same tap the recordings use).
 
 The camera is host/cal/marker.py's MarkerSensor on the inner Plant (the rig's camera, the corners at their fixed plate positions); the

@@ -25,7 +25,7 @@ class Go:
 
     The clock starts at the first tick that runs it, not when the Go is made: between the two the certification's handover waits for the
     tick's lock, and on a loaded host that took ~20 ms (12-01, felix under the lanes' load): a 0.1 s approach move then began 8 % along
-    its path, a 0.16 deg step in one tick, and the runtime guard (host/safety/accel.py X68) stopped the host."""
+    its path, a 0.16 deg step in one tick, and the runtime guard (host/safety/accel.py) stopped the host."""
 
     def __init__(self, plan, t0: float | None = None):
         self.plan, self.t0 = plan, t0

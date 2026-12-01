@@ -1,8 +1,8 @@
-"""Calibration jobs (06 P3.5b), and the camd requests that are calibration's (the lens record): a fit or a step that runs as its own process, so the hub never does its numbers (the numbers are the scripts').
+"""Calibration jobs, and the camd requests that are calibration's (the lens record): a fit or a step that runs as its own process, so the hub never does its numbers (the numbers are the scripts').
 
 `Job(argv, log)` starts `argv` in its own session (start_new_session: a Stop of the hub does not reach it), its stdout and stderr to `log`,
 and reads its progress from the lines `PROGRESS <stage> <fraction>`. One job at a time: `start` refuses while one runs (a second one is the
-page's refusal, not a queue). The job needs no lease once started (06 P3.5b). `wait_job` is the page's view: the state and the last progress.
+page's refusal, not a queue). The job needs no lease once started. `wait_job` is the page's view: the state and the last progress.
 `stop` kills the job's session; a job always ends in a final state (done, failed, or stopped), whatever its output holds.
 """
 
@@ -115,11 +115,11 @@ class Jobs:
             self.current.stop()
 
 
-# ---- the fit (calrun.fit, 06 P3.5b): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
+# ---- the fit (calrun.fit): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
 ROOT = Path(__file__).resolve().parents[2]
 FIT_STEPS = ("lens", "selfcal", "baseline", "geom")  # boardcal's lens and selfcal, skipwatch's baseline, the geometric identification
 FIT_MODULE = {"lens": "host.cal.boardcal", "selfcal": "host.cal.boardcal", "baseline": "host.cal.skipwatch", "geom": "host.cal.geomfit"}
-FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; the P3.10 measurement replaces this number)
+FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
 _JOBS = Jobs()
 
 
@@ -141,7 +141,7 @@ def fit(step: str, recs: str) -> dict:
     return job.view()
 
 
-# ---- a bring-up step's analysis (calrun.step.run, 13 A8): validate is the sim-vs-real fidelity gate; its verdict goes into the store ----
+# ---- a bring-up step's analysis (calrun.step.run): validate is the sim-vs-real fidelity gate; its verdict goes into the store ----
 STEP_RUNS = ("validate",)  # the steps run as jobs (the catalog's enum): ident.validate's one command
 STEP_GB = 4.0  # GB the validate lane is given (lane.sh -m): the sim's recording of the dossier's twin, as the fit lane
 

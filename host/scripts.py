@@ -59,7 +59,7 @@ _FIXED = {
 
 
 class Progress:
-    """The one script clock (P1.14b2): the progress along a script (s, 0..duration), advanced by the tick's time at a rate that eases toward 1
+    """The one script clock: the progress along a script (s, 0..duration), advanced by the tick's time at a rate that eases toward 1
     while it runs and toward 0 while it is paused (`ease` s each way: the command is never a step). Every script's run uses it, on both rigs
     and in the sim: a pause or a resume is `want = False` / `True`."""
 

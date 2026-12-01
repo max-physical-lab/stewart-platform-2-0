@@ -1,10 +1,10 @@
-"""The one move planner (P1.14b2): plan_move, a minimum-jerk move timed by the rig's budget. Pure: the real path imports it (the crank-level
+"""The one move planner: plan_move, a minimum-jerk move timed by the rig's budget. Pure: the real path imports it (the crank-level
 rig's move, host/cranklevel/rigengine.py), so nothing here loads the simulator; the platform's rig (host/dynamics.py Dynamics: the fitted drives) is the
 one rig that does, and plan.py keeps the platform's budget and delivery terms.
 
 A rig is a PlanRig (place, crank_q, model, budget): plan_move times the straight line from start to end in its pose space so that every
 leg's crank rate stays within the budget's speed W and its acceleration within the room (the torque and power shares of the drive; on the
-crank rig, the CrankBudget ceilings) and within the crank's own acceleration cap (`a_crank`: the transmission's X68 cap, host/safety/accel.py;
+crank rig, the CrankBudget ceilings) and within the crank's own acceleration cap (`a_crank`: the transmission's cap, host/safety/accel.py;
 a plan past it would only be refused by the certification or stopped by the runtime guard, so the planner times the move to it: binding
 `accel`). The cap holds the continuous peak of each leg's q̈ (the τ samples' largest, refined between its neighbours: _peak_qdd1), so the
 tick's second difference, a triangle-weighted mean of q̈ over two ticks, never reads past it (host/safety/accel.py). The move's duration is the shortest T that holds, scaled by the speed share: T = Tmin / speed.
@@ -33,7 +33,7 @@ class Budget:
     p_max: float  # rad²/s³, its voltage-limited share (ceiling p_max/ω at motor speed ω); inf: no power ceiling
     ratio: float
     w_max: float  # crank rad/s, the speed ceiling
-    a_crank: float = float("inf")  # crank rad/s², the acceleration cap of the transmission (X68); inf: none beyond a_max
+    a_crank: float = float("inf")  # crank rad/s², the acceleration cap of the transmission; inf: none beyond a_max
 
     def share(self, a: float, w: float) -> float:
         """Share of the drive ceiling used by acceleration need a (rad/s²) at crank speed w."""
@@ -45,7 +45,7 @@ class ReachBoundary(ValueError):
 
 
 class PlanRig(Protocol):
-    """What the one planner needs of a rig (P1.14b2): the pose's crank angles and torque model, and the rig's budget. The platform's rig is
+    """What the one planner needs of a rig: the pose's crank angles and torque model, and the rig's budget. The platform's rig is
     host/dynamics.py Dynamics (the fitted drives); the crank-level rig's is host/cranklevel/rigmap.py CrankRig (the identity map, one inertia, the
     CrankBudget ceilings)."""
 
@@ -102,7 +102,7 @@ class Plan:
 
 def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan:
     """Minimum-jerk move start -> end (poses; mm, deg on the platform, rad on the crank rig) at `speed` of the fastest the rig's budget
-    allows (the one planner of both rigs, P1.14b2). Raises if the straight path leaves the workspace."""
+    allows (the one planner of both rigs). Raises if the straight path leaves the workspace."""
     if not 0 < speed <= 1:
         raise ValueError(f"speed {speed}: need 0 < speed <= 1")
     a, b = np.asarray(start, float), np.asarray(end, float)

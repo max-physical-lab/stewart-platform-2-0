@@ -1,4 +1,4 @@
-"""calrun.zero.apply{source: skip}: set a whole-tooth skip right, from the monitor's pending decision (06 P3.7).
+"""calrun.zero.apply{source: skip}: set a whole-tooth skip right, from the monitor's pending decision.
 
 Never automatic. The monitor only makes the pending decision (two trusted stills agree on the same whole teeth, the monitor armed with apply).
 This write is the page's own act, under the lease, and it refuses unless: the pending decision is fresh (SKIP_TTL), it names the same legs, the
@@ -22,7 +22,7 @@ from host.cranklevel.rigmap import to_target
 from host.cranklevel.rigverbs import legs_of
 from host.cal.rezero import STILL
 
-SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second still (06 P3.7)
+SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second still
 
 
 def apply(live, eng, msg: dict) -> str:

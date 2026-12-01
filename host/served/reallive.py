@@ -15,7 +15,7 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
 Every thread is guarded: one that dies of anything unforeseen ends the session (`_die`: a fatal error to the pages, the others stopped,
 the drives told stop at once): a safety thread gone silently is the one failure this class must not have. The session never parks: the
 G474 faults a host silent for 250 ms (host/served/realsession.py), so `RealGate` stays open whoever watches. A host that dies (host/served/realrun.py)
-ends the session the same way; under `host.server` the process then exits 75 for launchd to restart (13 §A6: FATAL_EXIT).
+ends the session the same way; under `host.server` the process then exits 75 for launchd to restart (see FATAL_EXIT).
 The construction is host/served/realbuild.py's (`build`, re-exported here)."""
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration store's lock; past it the release stays pending (RealLive.release_claim)
-FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd (13 §A6)
+FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
 class RealLive(Stops, Drive):
@@ -59,7 +59,7 @@ class RealLive(Stops, Drive):
         self.recording: realrecord.ServedRecording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
         self.trial, self.meter, self.trial_sig, self.trial_mark = None, None, "none", None  # a real trial (realdrive.start_trial), under runner.lock
         self.hold_tap = None  # a level hold's per-tick record (host/tapes/holdtap.py), under runner.lock
-        self.stage_max: str | None = None  # --stage-max (08 §11): the furthest stage this deploy opens; None: none (realmodes.start refuses)
+        self.stage_max: str | None = None  # --stage-max: the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/cal/boardrec.py; calhandlers.board_record)
         self.rig_kind = "platform"  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
@@ -74,7 +74,7 @@ class RealLive(Stops, Drive):
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
         self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
-        self.companions: list = []  # objects with start()/stop(): the session's own threads are these classes' (C9); stopped before the drives are told stop
+        self.companions: list = []  # objects with start()/stop(): the session's own threads are these classes'; stopped before the drives are told stop
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
         self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop thread's (one at a time)
@@ -111,7 +111,7 @@ class RealLive(Stops, Drive):
     def demote(self, why: str, first: float | None = None) -> None:
         """The device's port is gone (host/link/relink.py Unplug), or the emulated machine is opened again (host/emureset.py): this session becomes
         an absent one, the old session is closed (its drives told stop; for a device that is gone the stop cannot reach it, and the firmware's
-        silence handling holds the drives, R38). The host commands nothing while absent. The device is looked for again, as live.opening says
+        silence handling holds the drives). The host commands nothing while absent. The device is looked for again, as live.opening says
         (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""
         from ..link.relink import Relink
         done = [c for c in self.companions if isinstance(c, Relink)]  # (an earlier one has adopted: connected now)
@@ -238,7 +238,7 @@ class RealLive(Stops, Drive):
         self.fatal = True
         print(f"fatal: {message}", file=sys.stderr, flush=True)  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
         # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
-        self._out({"type": "fatal", "why": message})  # (13 §A6: the server exits once the drives are told stop; launchd restarts it)
+        self._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
         self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
         self._stop.set()
         self._wake.set()
@@ -246,7 +246,7 @@ class RealLive(Stops, Drive):
 
     def _shutdown(self) -> None:
         """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
-        release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives (R38)."""
+        release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives."""
         from ..link.relink import Relink
         with self._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
             with self.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made

@@ -1,4 +1,4 @@
-"""The crank-level rig's limits, as data (P1.14b2: rig limits are data). Numbers only: each rig's safety layer reads them
+"""The crank-level rig's limits, as data. Numbers only: each rig's safety layer reads them
 from here, so one definition per number. Theta is a leg's crank angle as the bench calls it (90 = vertical up, 0 = horizontal out).
 
   HOLD_ERR / RAMP_ERR   deg a leg may read from its command (held / ramped) before Stop

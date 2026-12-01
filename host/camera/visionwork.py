@@ -1,4 +1,4 @@
-"""The skip monitor's judge, in a child process of its own (06 P3.7a): one still's crank errors against the legs the host drives: the
+"""The skip monitor's judge, in a child process of its own: one still's crank errors against the legs the host drives: the
 geometric identification the session applies (host/applied.py geom, passed with each still: host/cal/geomjudge.py GeomModel, 12-01), else
 the board model the baseline fit wrote in the store (host/cal/skipwatch.py Model). The judge never takes an identification the host does not
 drive (one accepted after the session opened is the next session's): its errors are in the host's frame. `model_kind` says what a store holds.

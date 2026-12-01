@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 def fold_zero(eng: Engine, legs: list[int]) -> None:
     """A zero beyond half a turn is a whole turn plus a fraction: Stop (braked, holding), relabel the whole turn (ORIGIN: nothing moves,
-    host/cal/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. P1.14c: the one route to rezero is
+    host/cal/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. The one route to rezero is
     calwrites.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
     machine is stopped, and then the fold fails safe and says why."""
     from host.cal import calwrites

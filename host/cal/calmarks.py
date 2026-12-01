@@ -1,4 +1,4 @@
-"""The marker recordings' collect (X32, 13 A10, the recorders' camera and latency stages): a recorded pose-hold or excite tape as the
+"""The marker recordings' collect (the recorders' camera and latency stages): a recorded pose-hold or excite tape as the
 files ident's analysers read.
 
 - camera_holds.npz (ident/step_camera.py): per pose its absolute pose, the mean corner pixels of the frames that arrived in that pose's

@@ -9,7 +9,7 @@
     power(action)  a POWER frame, answered by the G474's REPLY: a refusal is the ValueError the simulator raises. Everything but
                    `stop` needs a live link (no loss, a fresh STATUS holding our config); `stop` goes out whenever a pipe is open
 `open()` connects (host/link/linksup.py: the handshake: no CONFIG to a powered G474, a machine found on is stopped) and starts the
-reader thread; `close()` stops the drives (F7: braked and holding, never released) and lets go. The tick is the host's
+reader thread; `close()` stops the drives (braked and holding, never released) and lets go. The tick is the host's
 (host/served/realrun.py): nothing here sleeps on the host's behalf. Supervision (the watchdog, the loss, the reconnect) is
 host/link/linksup.py, the frames host/link/linkcore.py; the G474 is the C firmware (`firmware/g474`, branch claude/fw-g474) or, without
 hardware, the same C firmware inside host/emulator.py.
@@ -152,7 +152,7 @@ class RealMachine(ConsoleRead, Supervisor):
             return self._stop()
         if action == "enable" and self.enable_check is not None:
             self.enable_check()  # (a G474 reset since the last Enable may have relabelled a leg: judged again here, not once at open)
-        if action == "enable" and self.hold_enable:  # (the message starts `cal_pending:`: P1.1 turns it into the verdict code)
+        if action == "enable" and self.hold_enable:  # (the message starts `cal_pending:`, which becomes the verdict code)
             raise ValueError(f"enable: {self.hold_enable}")
         self._require_live(f"power {action}")
         msg = self.msg

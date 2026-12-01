@@ -1,6 +1,6 @@
-"""The calibration writes (docs/unify-plan/12 §3.5: `calrun.trim`, `calrun.current`, `calrun.zero.apply`, `calrun.restore`): every one goes
+"""The calibration writes (`calrun.trim`, `calrun.current`, `calrun.zero.apply`, `calrun.restore`): every one goes
 through host/cal/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
-Split from the former calverbs module (#7, 33c92382): the reads are host/cal/calreads.py, the other calrun actions host/cal/calhandlers.py, the dispatch the verb
+Split from the former calverbs module (33c92382): the reads are host/cal/calreads.py, the other calrun actions host/cal/calhandlers.py, the dispatch the verb
 registry (host/served/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/cranklevel/rigengine.py) and act on it; `crank_write` is the
 crank-level rig's door (its lock, its own checks; the skip source is host/cal/skipapply.py's); on the platform rig zero.apply alone goes through,
 to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
@@ -118,7 +118,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
     as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
     one, or one lost; host/safety/lastpose.py seed)."""
-    # KNOWN TICK STALL (follow-up M2, not fixed here): zero_apply holds eng.lock (the tick's lock) through rezero, and the store write is
+    # KNOWN TICK STALL (not fixed here): zero_apply holds eng.lock (the tick's lock) through rezero, and the store write is
     # inside it. Measured on oscar, 2026-12-01 (calstore's CalStore.update, fullsync): median 10-14 ms, p99 16 ms quiet and 39-66 ms at
     # load ~110, max 143 ms under load. So the 1 kHz tick waits for the write each time a zero is applied; rezero's own compute is not timed.
     # The 0.05 s here is the wait for calstore's lock only (a contended lock is refused, not waited on).
@@ -203,10 +203,10 @@ def crank_write(live, action: str, msg: dict) -> str:
     if action == "current":  # likewise (see current)
         return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.
-    # The tick stalls for that write (the known stall: see calwrites.zero_apply, and the follow-up M2)
+    # The tick stalls for that write (the known stall: see calwrites.zero_apply)
     with eng.lock:
         if msg.get("source") == "skip":
-            from host.cal import skipapply  # 06 P3.7: the skip's zero, from the monitor's pending decision
+            from host.cal import skipapply  # the skip's zero, from the monitor's pending decision
 
             return skipapply.apply(live, eng, msg)
         if msg.get("source") not in ("manual", "landing"):

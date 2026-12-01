@@ -1,6 +1,6 @@
-"""calrun.board.record (06 P3.6): the board calibration's still poses, driven by the hub.
+"""calrun.board.record: the board calibration's still poses, driven by the hub.
 
-The poses and their segments are host/cal/boardrun.py's pure functions (design, segment). The preconditions are the old `go`'s, moved here:
+The poses and their segments are host/cal/boardrun.py's pure functions (design, segment). The preconditions:
 crank-level rig; the machine off, on or stopped, with no fault; every leg within REST_TOL of pose 0; camd healthy and on the board profile.
 Then camd records the plate (POST /record, mode plate), the drives are enabled if they are off, and the poses run in blocks of PER_RUN, each
 block a traj from where the legs stand, through the crank engine (engine.start_run). A run that aborts is sent again (RETRIES); any other end
@@ -29,9 +29,9 @@ from host.cal.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
 from core.rig import rig_of
 
 GATE = 4.0  # deg: a run's tracking limit (host/cal/boardrun.py GATE)
-RETRIES = 2  # a run that aborts is sent again this many times (the write stalls of felix's load: host/cal/boardrun.py's history)
-REST_TOL = 3.0  # deg: each leg this close to pose 0 to start (the old go's 3°)
-HOME_TOL = 0.5  # deg: the release check at the end (pose 0 to within this; the old go's HOME_TOL is the value to confirm at P3.10)
+RETRIES = 2  # a run that aborts is sent again this many times (write stalls under felix's load)
+REST_TOL = 3.0  # deg: each leg this close to pose 0 to start
+HOME_TOL = 0.5  # deg: the release check at the end (pose 0 to within this; this value still awaits its real-machine check)
 LIVE_STATES = ("off", "on", "stopped")
 RECORD_S = 900.0  # s: camd's cap on the recording (the record stops itself at its end)
 PROFILE = "board"
@@ -42,7 +42,7 @@ def missing(rig: str, state: str, fault, legs_off_home: float | None, camd: dict
     pose 0 (deg), None when unknown."""
     out = []
     if rig != "crank-level":
-        out.append("rig: crank-level traj (P1.7)")
+        out.append("rig: crank-level traj")
     if state not in LIVE_STATES:
         out.append(f"state: off, on or stopped (now {state})")
     if fault:

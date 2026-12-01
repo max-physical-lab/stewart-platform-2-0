@@ -6,7 +6,7 @@ every crank below pose 0 + HOME_TOL (the legs sag there), or held (on/stopped) w
 stays up) is not a landing. One check per arrival: again only after the state changed or a crank moved past LEAVE.
 
 Every check is logged to `skiplog.jsonl` and reported in snapshot(). A judge that fails (the FK does not converge, camd is down, the child dies)
-is `not_judged`: logged, and the watcher lives: it never ends the session. Arming is not persisted: a restart is off (D-P3-7).
+is `not_judged`: logged, and the watcher lives: it never ends the session. Arming is not persisted: a restart is off.
 
 With `apply` armed, a decision of `apply` sets `pending`; nothing is written. The write is the page's own act, calrun.zero.apply{source: skip}
 (host/cal/skipapply.py): under the lease, within SKIP_TTL seconds of the stills, only while the legs are still, and never automatic.
@@ -220,7 +220,7 @@ class SkipMonitor:
 
 def verb(live, msg: dict) -> dict:
     """calrun.skip.watch{on, apply?}: arm (or disarm) the monitor on the crank-level rig; the answer is its snapshot. Not persisted: a restart
-    is off (D-P3-7). `apply` lets a two-stills decision wait as a pending skip for the page's zero.apply (never automatic)."""
+    is off. `apply` lets a two-stills decision wait as a pending skip for the page's zero.apply (never automatic)."""
     mon = getattr(live, "skip", None)
     if mon is None:
         raise ValueError("calrun.skip.watch: this machine is not a crank-level rig")

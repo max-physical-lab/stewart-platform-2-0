@@ -1,4 +1,4 @@
-"""The geometric identification's fit (plan S4): host/cal/geomrec.py's stills -> the vision blocks (lens, camera, map, place) and the
+"""The geometric identification's fit: host/cal/geomrec.py's stills -> the vision blocks (lens, camera, map, place) and the
 mechanism as CAD's legs with each crank's zero and each drive's backlash (host/cal/geomsolve.py zero, lash; kin/lash.py), judged on
 the stills it never saw. The legs' 66 geometric deviations stay at the store's (CAD's): fitted free (12-01, geom-1201d), they moved the
 joints 12-19 mm off CAD to absorb the backlash, a machine no part could make, outside the motion space's certificate.
@@ -139,7 +139,7 @@ def deviations(d) -> dict:
 
 def cad_dev(ik0, ik, poses) -> dict:
     """How far the identified machine's joints stand from CAD's with the plate at the same pose (mm): each leg's pivot, crank tip and
-    plate joint, the largest over `poses` (plan S6's safety check). The motion space is certified on CAD's meshes with the operational
+    plate joint, the largest over `poses` (the safety check). The motion space is certified on CAD's meshes with the operational
     error ball (space/error.py ERR, e mm of part motion): a machine whose joints sit farther than e from CAD's is outside what that
     certificate covers (`recertify`), whichever IK the host drives it with."""
     from space.error import ERR

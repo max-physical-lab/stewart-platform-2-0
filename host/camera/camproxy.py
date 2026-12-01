@@ -1,8 +1,8 @@
-"""The hub's view of camd (06 §6.5): /api/camera/status, /api/camera/snap, /api/camera/stream. camd runs on this machine's loopback
+"""The hub's view of camd: /api/camera/status, /api/camera/snap, /api/camera/stream. camd runs on this machine's loopback
 (paths.url("camd")); each call is a blocking HTTP read, made in a thread so the hub's loop never waits on the camera.
 
 The stream is a pass-through of camd's /stream at fps 10 and 640 wide (camd caps the rate at 5); at most two stream clients
-here (00-R10), a third gets 503. camd unreachable: 503 {"camera": "down"}.
+here, a third gets 503. camd unreachable: 503 {"camera": "down"}.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from core import paths
 
 CAMD = paths.url("camd")
 STATUS_TTL = 1.0  # s: health() asks camd at most this often (calreads.status and frame.cal read it per frame)
-STREAM_CLIENTS = 2  # 00-R10
+STREAM_CLIENTS = 2  # stream clients served at once; a third gets 503
 STREAM_QUERY = "/stream?fps=10&w=640"
 _cache: dict = {"t": -1e9, "v": {"camera": "down"}}
 _cache_lock = threading.Lock()

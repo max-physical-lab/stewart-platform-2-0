@@ -12,7 +12,7 @@ import numpy as np
 from core import durable
 
 
-SETTLED_MM_S = 20.0  # mm/s: the ball counts as released-and-settled below this (08 §P5.8's proposal)
+SETTLED_MM_S = 20.0  # mm/s: the ball counts as released-and-settled below this (a proposed value)
 
 
 class HoldTap:
@@ -42,8 +42,8 @@ class HoldTap:
             self.host.__dict__.pop("tick", None)
 
     def release_time(self, tol: float = SETTLED_MM_S) -> float | None:
-        """The release proposed from the record (08 §P5.8: the release is not observable on the real machine): the first tick whose
-        estimate is there and whose speed is under `tol` mm/s, else None. Unverified against the sim's own release (P5.8's test)."""
+        """The release proposed from the record (the release is not observable on the real machine): the first tick whose
+        estimate is there and whose speed is under `tol` mm/s, else None. Unverified against the sim's own release."""
         for t, _, pos, vel in self.rows:
             if np.isfinite(pos).all() and np.isfinite(vel).all() and np.hypot(*vel) < tol:
                 return float(t)

@@ -23,7 +23,7 @@ from host.tapes import tape as _tape
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
-LEG_FIELDS = ("asks", "misses", "skips", "slips", "giveups")  # each leg's, six each; giveups: C2 gave up on a read (lifetime)
+LEG_FIELDS = ("asks", "misses", "skips", "slips", "giveups")  # each leg's, six each; giveups: the reader gave up on a read (lifetime)
 BUS_FIELDS = ("tec0", "tec1", "rec0", "rec1")  # each CAN bus's FDCAN error counters (now, not lifetime: TEC 0-255, REC 0-127)
 
 

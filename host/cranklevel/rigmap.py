@@ -1,4 +1,4 @@
-"""The one rig map (P1.14b2): what a target means in the machine's crank angles, and its inverse. Callers use `to_crank` and `to_target`
+"""The one rig map: what a target means in the machine's crank angles, and its inverse. Callers use `to_crank` and `to_target`
 only; the crank-level rig's map is data (host/cranklevel/rigdata.py MAP_SIGN, MAP_OFFSET), the platform's is the IK (kin/crank.py CrankIK).
 
     to_crank("crank", theta_deg)     the crank angles q (deg, six) of the bench's theta (deg, six): q = MAP_SIGN·θ + MAP_OFFSET

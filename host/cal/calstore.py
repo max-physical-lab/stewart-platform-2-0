@@ -42,7 +42,7 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,
-    "calrun:validate": frozenset({"validate"}),  # the sim-vs-real gate (ident/validate.py; 13 A8): its own section, no host key
+    "calrun:validate": frozenset({"validate"}),  # the sim-vs-real gate (ident/validate.py): its own section, no host key
     "cal:restamp": frozenset({"geom"}),
     "cal:trim-discard": frozenset({"trim_pending"}),
     "cal:restore": None,

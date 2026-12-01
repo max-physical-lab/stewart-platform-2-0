@@ -1,4 +1,4 @@
-"""The machine a served hub has while its G474 is not plugged in (13 §A7, U15 B): there is no pipe and no drive, so there is nothing to read
+"""The machine a served hub has while its G474 is not plugged in: there is no pipe and no drive, so there is nothing to read
 and nothing to send. The session stays up for the pages: its status is a fault that says why, the frames carry the link state `no_device`,
 and every command that would drive or calibrate refuses with the code `no_device` (host/served/realcmd.py). host/link/relink.py takes over when the
 device comes.

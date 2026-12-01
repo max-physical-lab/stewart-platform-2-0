@@ -71,12 +71,12 @@ def board_record(live, page, msg: dict) -> None:
 
 
 def record(live, page, msg: dict) -> None:
-    from host.cal import calrecord  # the bring-up's recordings, 13 §A10: loaded when one is asked for
+    from host.cal import calrecord  # the bring-up's recordings: loaded when one is asked for
     calreads.answer(live, page, msg, calrecord.start(live, page, msg))
 
 
 def skip_watch(live, page, msg: dict) -> None:
-    from host.cal import skipmonitor  # 06 P3.7: the skip monitor's arming; the monitor is the rig's companion
+    from host.cal import skipmonitor  # the skip monitor's arming; the monitor is the rig's companion
     calreads.answer(live, page, msg, skipmonitor.verb(live, msg))
 
 

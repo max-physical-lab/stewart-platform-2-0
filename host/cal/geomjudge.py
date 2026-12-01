@@ -1,4 +1,4 @@
-"""The vision judge on the identified model (plan S6): one still's crank errors from the store's accepted geometric identification
+"""The vision judge on the identified model: one still's crank errors from the store's accepted geometric identification
 (host/cal/geomstore.py sense.board, mech), with the interface of host/cal/skipwatch.py Model (crank_error), so the vision companion
 (host/camera/visionwork.py: Measure, Live, Follow, the skip watch) takes whichever the store holds.
 

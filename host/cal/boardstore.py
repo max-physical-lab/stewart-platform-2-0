@@ -1,4 +1,4 @@
-"""P3.4: what the vision fit writes into the calibration store (06 §6.2), and only through CalStore.update: `lens` (actor
+"""What the vision fit writes into the calibration store, and only through CalStore.update: `lens` (actor
 boardcal:lens), `board.selfcal` + `board.zero_proposal` (boardcal:selfcal), `board.model` (skipwatch:baseline), and the report-only
 import of skip-baseline.json (import:skip-baseline). The functions here are pure: section builders, the basis, the twin gate, and
 the update functions CalStore runs on the document it has read under its lock."""
@@ -10,7 +10,7 @@ import json
 
 from vision.intrinsics import LENS_GOOD, Intrinsics
 
-TWIN_YAW_DEG = 5.0  # a board yawed more than this from where it was screwed down is the twin's case (06 §6.2 rule 3)
+TWIN_YAW_DEG = 5.0  # a board yawed more than this from where it was screwed down is the twin's case
 ACTOR = {"lens": "boardcal:lens", "selfcal": "boardcal:selfcal", "model": "skipwatch:baseline", "import": "import:skip-baseline"}
 PARAMS = ("eye_x", "eye_y", "eye_z", "turn_x", "turn_y", "turn_z", "place_x", "place_y", "place_yaw", "scale")  # boardcal's p[:10]
 
@@ -26,7 +26,7 @@ def lens_sha(intr: Intrinsics) -> str:
 
 
 def lens_section(intr: Intrinsics, rec: str, at: str) -> dict:
-    """The `lens` section (06 §6.2): good iff rms <= LENS_GOOD."""
+    """The `lens` section: good iff rms <= LENS_GOOD."""
     return {**intr.to_json(), "quality": "good" if intr.rms <= LENS_GOOD else "warn", "sha": lens_sha(intr), "rec": rec, "at": at}
 
 

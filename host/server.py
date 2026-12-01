@@ -71,7 +71,7 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
     return cfg
 
 
-FATAL_CODE = 75  # EX_TEMPFAIL: launchd's KeepAlive {SuccessfulExit = false} restarts the server (13 §A6)
+FATAL_CODE = 75  # EX_TEMPFAIL: launchd's KeepAlive {SuccessfulExit = false} restarts the server
 
 
 def fatal_exit(flush_s: float = 0.5) -> None:
@@ -116,10 +116,10 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
     "hubs": lambda c: hubs.add_routes(c.app),  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
     "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/inspect.py)
     "place": lambda c: place.add_routes(c.app),  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
-    # /api/simulate: the agent page's runs (host/simulate.py: in a child process); the simulated hubs serve it, never the real one (00-R9)
+    # /api/simulate: the agent page's runs (host/simulate.py: in a child process); the simulated hubs serve it, never the real one
     "simulate": lambda c: simulate.add_routes(c.app),
     "runs": lambda c: c.app.router.add_static("/runs/", c.runs),
-    "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (06 §6.5; host/camera/camproxy.py)
+    "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (host/camera/camproxy.py)
 }
 
 
@@ -135,7 +135,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None =
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
     ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs)
-    for name in routetable.mounts(machine.kind):  # the table's order; never beside the real host's tick (00-R9)
+    for name in routetable.mounts(machine.kind):  # the table's order; never beside the real host's tick
         MOUNTS[name](ctx)
     app.router.add_get("/", index)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped

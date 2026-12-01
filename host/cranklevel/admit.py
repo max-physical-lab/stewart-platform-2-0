@@ -1,4 +1,4 @@
-"""The crank-level planner's checks (P1.14b2: the one planner's crank-level part): what a client asks, checked against the limits (pure:
+"""The crank-level planner's checks: what a client asks, checked against the limits (pure:
 numbers in, numbers or `Refused` out).
 
 Theta is a leg's crank angle as the bench calls it (90 = vertical up, 0 = horizontal out); q is the G474's crank rad/deg. The limits:

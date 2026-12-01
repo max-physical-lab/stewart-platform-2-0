@@ -1,4 +1,4 @@
-"""LOG! on the live link (13 §A4, P1.9b): the console's text read with the link's reader held (RealMachine.diag).
+"""LOG! on the live link: the console's text read with the link's reader held (RealMachine.diag).
 
 The G474 answers a console word with ASCII on the USB pipe that also carries its binary frames (STATUS about every 1 ms), so the text is
 pulled out of the mixed bytes here. The bytes are cut at the frames' zero delimiters (COBS: a frame has none inside, and the text has none

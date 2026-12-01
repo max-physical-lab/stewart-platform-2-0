@@ -1,4 +1,4 @@
-"""The real machine's mode request, checked before anything moves (08 §P5.5, `{type: mode, mode, secs, scale?, record?, base?}`).
+"""The real machine's mode request, checked before anything moves (`{type: mode, mode, secs, scale?, record?, base?}`).
 
 Pure: `plan` joins the request's own limits (secs, record name, base: balance only, host/served/realmodes.py `parse`) with the readiness
 gate (host/safety/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
@@ -98,7 +98,7 @@ def start(live, page, msg: dict) -> None:
     snap = modegate.snapshot(live)
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
-        raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial comes with P5.7)")
+        raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
     from .. import automodes, modectx
     from . import realrecord
 
@@ -125,7 +125,7 @@ def store_path(kind: str) -> Path:
 
 
 def ladder_status(live) -> dict:
-    """ladder.status (08 §P5.5): the evidence this machine has, under the calibration's signature now."""
+    """ladder.status: the evidence this machine has, under the calibration's signature now."""
     from ..safety.ladder import status
 
     snap = modegate.snapshot(live)

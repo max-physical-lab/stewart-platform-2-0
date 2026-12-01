@@ -1,4 +1,4 @@
-"""The landing state's recording (X32, 13 A10, the homing recipe): the plate at rest on the blocks after H5 with the drives off, read by a
+"""The landing state's recording (the homing recipe): the plate at rest on the blocks after H5 with the drives off, read by a
 tap of the host for HOMING_S s (nothing moves): homing.json, the encoders' crank angles and the board's corners (ident/step_homing.py)."""
 
 from __future__ import annotations

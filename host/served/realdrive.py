@@ -77,7 +77,7 @@ class Drive:
 
     def hold(self, why: str | None = None, keep_label: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
-        the mode's label stays (a script or move that ended, or was stopped: still Script or Move, D9), else idle."""
+        the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle."""
         s = self.session
         with s.runner.lock:
             m = s.host.mode
@@ -131,8 +131,8 @@ class Drive:
                     if tr is not None and self.meter is not None:
                         self.meter.sample(h.t, h.measured(), lost=h.lost is not None)
                     trial_over = tr is not None and tr.over(h.t)
-                if lost and running and not over:  # X79: a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
-                    if self._finishing != by:  # (30,394 deg/s² on 11-30, the X68 guard stopped the machine): it runs on to its end, held there
+                if lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+                    if self._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
                         self._finishing = by
                         self.session.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
                 elif lost:

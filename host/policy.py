@@ -54,7 +54,7 @@ def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: D
         return _no(live, msg, page, kind, str(e))
     if device is not None and (why := device(live, msg, v)):
         return _no(live, msg, page, kind, why)
-    if k == "claim":  # before the pause (D18): a claim moves nothing; the hub gives the page the lease (host/leasing.py)
+    if k == "claim":  # before the pause: a claim moves nothing; the hub gives the page the lease (host/leasing.py)
         return leasing.admit_claim(live, msg, page)
     if not leasing.leads(live, msg, page, policy):
         return _no(live, msg, page, kind, leasing.not_leading(live, msg))
