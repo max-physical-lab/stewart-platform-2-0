@@ -4,9 +4,8 @@
 // pinned on <html data-theme> only while it differs from the system's, and remembered in this browser (a convenience).
 import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
+import { THEME_KEY } from '../shared/theme-key.js';
 import { el, put } from './ui.js';
-
-const THEME_KEY = 'stewart-control-theme'; // the replay page keeps its choice under this key too (replay/main.js themeKey)
 // the help: groups of items (a heading and a list each)
 export const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },

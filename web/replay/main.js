@@ -5,6 +5,7 @@
 import { startReplay } from 'hwc/replay/page.js';
 import { runProblem } from 'hwc/replay/run.js';
 import { boot } from '../shared/boot.js';
+import { THEME_KEY } from '../shared/theme-key.js';
 import { makeBall } from '../shared/ball.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
@@ -43,7 +44,7 @@ function compareLoad(ctx, run) {
 }
 
 startReplay({
-  boot, ui, themeKey: 'stewart-control-theme', // the key the control page (viewmenu.js) and earlier visits wrote
+  boot, ui, themeKey: THEME_KEY,
   rerecord: RERECORD, interp: { ball_quat: 'quat' },
 
   setup(ctx) {

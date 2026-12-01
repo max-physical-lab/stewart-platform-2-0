@@ -2,8 +2,9 @@
 // data-theme, the stored choice under one key, and a storage that is blocked (it must never break a page).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { KEY, getTheme, initTheme, setTheme } from 'hwc/shared/theme.js';
+import { KEY, getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { viewMenu } from '../web/control/viewmenu.js';
+import { THEME_KEY } from '../web/shared/theme-key.js';
 import { install } from './fake_dom.mjs';
 
 // A page: its <html>, the system's preference, a storage (a Map-backed one, or one that throws), the listeners.
@@ -98,18 +99,23 @@ test('a change of the system look repaints the page', () => {
 });
 
 test('View ▾ Dark pins the look under the control key; another tab\'s storage event repaints the button', () => {
-  const p = page({ system: false });
-  install(); // the builders need only createElement; viewMenu also takes the document's listeners
-  Object.assign(globalThis.document, { documentElement: p.root, addEventListener() {} });
-  const { pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {} });
-  const dark = pop.querySelectorAll('button').find((b) => b.textContent === 'Dark');
-  Object.defineProperty(dark, 'classList', { value: { toggle: (_c, on) => { dark.lit = on; } } }); // the fake DOM has no classes
-  dark.dispatch('click');
-  assert.equal(p.root.dataset.theme, 'dark');
-  assert.equal(p.map.get(KEY), 'dark'); // the control page's key (the one replay/main.js themeKey names)
-  assert.equal(dark.lit, true);
-  p.map.delete(KEY); // the other tab follows the system again
-  p.listeners.storage({ key: KEY });
-  assert.equal(p.root.dataset.theme, undefined);
-  assert.equal(dark.lit, false); // the other tab's choice repaints this page's button
+  const hwcKey = KEY; // viewMenu sets hwc's key for this module: restored below, so no later test sees it
+  try {
+    const p = page({ system: false });
+    install(); // the builders need only createElement; viewMenu also takes the document's listeners
+    Object.assign(globalThis.document, { documentElement: p.root, addEventListener() {} });
+    const { pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {} });
+    const dark = pop.querySelectorAll('button').find((b) => b.textContent === 'Dark');
+    Object.defineProperty(dark, 'classList', { value: { toggle: (_c, on) => { dark.lit = on; } } }); // the fake DOM has no classes
+    dark.dispatch('click');
+    assert.equal(p.root.dataset.theme, 'dark');
+    assert.equal(p.map.get(THEME_KEY), 'dark'); // the key the replay page's themeKey shares
+    assert.equal(dark.lit, true);
+    p.map.delete(THEME_KEY); // the other tab follows the system again
+    p.listeners.storage({ key: THEME_KEY });
+    assert.equal(p.root.dataset.theme, undefined);
+    assert.equal(dark.lit, false); // the other tab's choice repaints this page's button
+  } finally {
+    setThemeKey(hwcKey);
+  }
 });
