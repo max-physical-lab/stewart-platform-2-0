@@ -14,7 +14,7 @@
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
 import { slider } from 'hwc/ui/index.js';
-import { button, el, lockNode, put, seg, tag, toggle } from './ui.js';
+import { button, el, lockNode, num, put, seg, tag, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 
 const READY = 'ready';
@@ -134,7 +134,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     frame(k, rtMax) {
       if (!kMax) return;
       top = ceiling(kMax, rtMax);
-      rate.style.setProperty('--cut', `${cut(top, logMax).toFixed(1)}%`);
+      rate.style.setProperty('--cut', `${num(cut(top, logMax), 1)}%`);
       put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
       if (asked && (Math.abs(k - asked.k) < 1e-9 || performance.now() - asked.t > 2000)) asked = null;
       if (held) return;

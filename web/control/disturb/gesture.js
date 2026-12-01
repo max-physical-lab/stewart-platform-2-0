@@ -11,6 +11,8 @@ import { BEAT_MS, DIRS, SEND_MS, axisWord, capPct, charge, endMsg, escapeStep, i
 import { analyse, WINDOW_MS } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
 import { ESC, onEscape } from '../pointer.js';
+import { num } from 'hwc/ui/format.js';
+import { sigValue } from '../units.js';
 
 const TAU = 2 * Math.PI;
 const LABEL = { hit: 'PUSH', hold: 'HOLD', sine: 'SINE', wind: 'WIND' }; // the words of a drag by kind
@@ -141,7 +143,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (s.kind === 'sine' && wave && !p.loop) enterLoop(p, wave); // a wiggle is a loop by itself
     if (p.loop) { // the hand's frequency now is the loop's: shown, not sent
       ui({ phase: 'loop', key: p.key, f: p.loop.f, f1: wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? wave.f : undefined, frac: 1 });
-      hud.say(`SINE ${p.loop.f.toFixed(1)} Hz`, 'live', 1);
+      hud.say(`SINE ${num(p.loop.f, 1)} Hz`, 'live', 1);
       return;
     }
     if (p.T.kind === 'torque') hud.twist(p.theta0, L ? p.sweep : 0.01);
@@ -151,7 +153,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (s.kind !== 'wind' && L) stream(vec);
     if (L) {
       const dirText = p.T.kind === 'torque' ? (L.dir[2] < 0 ? '−yaw' : '+yaw') : axisWord(L.dir);
-      hud.say(`${p.T.kind === 'torque' ? 'TWIST' : LABEL[s.kind]} ${+(L.level).toPrecision(2)} ${p.T.unit} · ${Math.round(100 * frac)} % · ${dirText} · cap ${+cap.toPrecision(2)} ${p.T.unit}`,
+      hud.say(`${p.T.kind === 'torque' ? 'TWIST' : LABEL[s.kind]} ${sigValue(L.level, 2)} ${p.T.unit} · ${Math.round(100 * frac)} % · ${dirText} · cap ${sigValue(cap, 2)} ${p.T.unit}`,
         'live', frac);
     }
     ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f });

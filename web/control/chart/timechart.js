@@ -16,6 +16,7 @@
 // measurements, not frames), dots: true (each sample marked)}. The right
 // gutter fits the end labels (at least LBL px).
 import { first, history, scaler, spread, stride } from './timeaxis.js';
+import { sigValue } from '../units.js';
 import { token } from 'hwc/shared/tokens.js';
 
 const LBL = 46; // px: the right gutter's least width, the values now
@@ -92,7 +93,7 @@ export function timeChart(canvas, feed, spec) {
     for (const v of ticks) {
       const yy = Math.round(y(v)) + 0.5;
       g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, yy); g.stroke();
-      g.fillText(`${+v.toPrecision(3)}`, x0 - 6, yy);
+      g.fillText(`${sigValue(v, 3)}`, x0 - 6, yy);
     }
     if (spec.unit) { g.textAlign = 'left'; g.fillText(spec.unit, x0 + 4, PAD + 1); }
     if (!buf.length) return;

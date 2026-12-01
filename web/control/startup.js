@@ -12,6 +12,8 @@
 // and never goes back (a host build that restarts counts its steps again).
 // Stalled: active stages and no progress for STALL_MS.
 
+import { num } from 'hwc/ui/format.js';
+
 const STALL_MS = 15000;
 // [id, label, weight: ms], a cold load of felix's page from oscar (2026-10-19, docs/process 272): the
 // page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request
@@ -90,4 +92,4 @@ export function makeStartup({ stages = STAGES, now = () => performance.now(), st
   };
 }
 
-export const mb = (bytes) => (bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 1);
+export const mb = (bytes) => num(bytes / 1e6, bytes < 1e7 ? 2 : 1);

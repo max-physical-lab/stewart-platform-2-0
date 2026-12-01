@@ -8,6 +8,8 @@
 // it, the host runs flat out and says it is behind). Near a power of two it
 // settles on it (¼, ½, 1×…: a log slider is hard to land on a round number by
 // hand), unless that is past kMax.
+import { num } from 'hwc/ui/format.js';
+
 export const LO = -6; // log2: 1/64×
 const SETTLE = 0.12; // log2 units
 
@@ -23,8 +25,7 @@ export function settle(v, top) {
 
 // 0.016×, 0.25×, 1.0×, 12×
 export function rateText(k) {
-  const s = k >= 10 ? k.toFixed(0) : k >= 1 ? k.toFixed(1) : k >= 0.1 ? k.toFixed(2) : k.toFixed(3);
-  return `${s}×`;
+  return `${num(k, k >= 10 ? 0 : k >= 1 ? 1 : k >= 0.1 ? 2 : 3)}×`;
 }
 
 // where on the track the ceiling is, % (the track past it is hatched)

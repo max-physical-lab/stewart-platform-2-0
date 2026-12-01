@@ -15,7 +15,7 @@
 // called.
 import { DEG_PER_RAD } from '../shared/units.js';
 import { svg } from 'hwc/ui/dom.js';
-import { button, el } from './ui.js';
+import { button, el, num, round } from './ui.js';
 
 const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
 const DRAG = 5; // px: pointer travel that makes a press a drag
@@ -80,7 +80,7 @@ export function faceMatrix([, n, u, w], h) {
   return [...u, 0, ...w, 0, ...n, 0, ...n.map((x) => x * h), 1];
 }
 
-const css = (m) => `matrix3d(${m.map((x) => +x.toFixed(6)).join(',')})`;
+const css = (m) => `matrix3d(${m.map((x) => round(x, 6)).join(',')})`;
 const LABEL = { top: 'TOP', front: 'FRONT', right: 'RIGHT', back: 'BACK', left: 'LEFT', bottom: 'BOTTOM' };
 // a cell's view, named for its title: "front", "front · right", "front · right · top"
 function cellName(face, i, j) {
@@ -128,8 +128,8 @@ export function viewCube(v, orbit, parent = document.body) {
     // the triad: each world axis as the camera sees it (CSS coordinates)
     axes.forEach(([line, text], k) => {
       const x = m[k * 4] * AXIS, y = m[k * 4 + 1] * AXIS;
-      line.setAttribute('x2', x.toFixed(2)); line.setAttribute('y2', y.toFixed(2));
-      text.setAttribute('x', (x * 1.35).toFixed(2)); text.setAttribute('y', (y * 1.35).toFixed(2));
+      line.setAttribute('x2', num(x, 2)); line.setAttribute('y2', num(y, 2));
+      text.setAttribute('x', num(x * 1.35, 2)); text.setAttribute('y', num(y * 1.35, 2));
     });
   }
   orbit.controls.addEventListener('change', sync);

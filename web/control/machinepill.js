@@ -3,7 +3,7 @@
 // clock; a real machine's link) — the tab's title, and a 3 px edge along the top of the page: a person never mistakes the
 // real machine's playground for the sim's. The real machine has a LINK row too: the device and the link's counters
 // (frame.machine: host/served/realframe.py machine; frame.host.link: the link's stats).
-import { el, put } from './ui.js';
+import { el, num, put } from './ui.js';
 
 const TONE = { real: 'alarm', emu: 'hot', sim: 'cool' };
 const LINK = { connected: 'connected', link_down: 'link down', no_device: 'no device' };
@@ -48,7 +48,7 @@ export function machinePill() {
       put(sub, kind === 'sim' ? 'simulated machine' : kind === 'emu' ? 'emulated G474 firmware' : m.machineInfo?.device ?? 'real machine');
     },
     frame(f) {
-      if (f.sim) { put(state, `t ${f.t.toFixed(1)} s`); state.className = 'mstate'; return; }
+      if (f.sim) { put(state, `t ${num(f.t, 1)} s`); state.className = 'mstate'; return; }
       const v = linkView(f);
       put(state, `● ${v.state}`); state.className = `mstate ${v.tone}`;
       put(lwhere, v.where || (h?.kind === 'emu' ? 'the emulator, in this process' : '–')); lwhere.className = `lword ${v.tone}`;

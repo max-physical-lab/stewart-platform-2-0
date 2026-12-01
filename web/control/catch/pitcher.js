@@ -32,7 +32,7 @@ export function clampDisc(xy, R, moved) {
   return out;
 }
 
-const fmt = (mm) => (mm >= 1000 ? `${(mm / 1000).toFixed(mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
+const fmt = (mm) => (mm >= 1000 ? `${num(mm / 1000, mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
 const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 
 // A slider over a physical value, log or linear: {root, range(r), set(x), get(), lock(why)}; onInput(x) as it moves. Its range is
@@ -71,7 +71,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const flickBtn = tag(act('Flick', 'flick', ''), 'sim.flick', 'pitcher.flick'); // titles from the host's hand (configure)
   const pushBtn = tag(act('Push', 'push', ''), 'sim.push', 'pitcher.push');
   const placeBtn = tag(act('Place', 'place', 'set a ball down at the center'), 'sim.place', 'pitcher.place');
-  const throwBtn = tag(button('Throw', go, { variant: 'primary' }), 'sim.throw', 'pitcher.throw');
+  const throwBtn = tag(button('Throw', go, { variant: 'primary', title: 'throw the ball along the aim' }), 'sim.throw', 'pitcher.throw');
   tag(kind.root, 'sim.kind', 'pitcher.kind');
   let shot = { ...presets(null).drop1[1] }, envelope = null, world = null, timer = 0;
 
@@ -215,10 +215,10 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // the host's answer to this page's preview (host/world/pitch.py describe)
     preview(t) {
       status.set('');
-      put(outs.speed, `${(t.speed / 1000).toFixed(1)} m/s`);
+      put(outs.speed, `${num(t.speed / 1000, 1)} m/s`);
       const l = t.landing;
-      put(outs.time, l ? `${l.t.toFixed(2)} s` : '–');
-      put(outs.impact, l ? `${(Math.hypot(...l.v) / 1000).toFixed(1)} m/s` : '–');
+      put(outs.time, l ? `${num(l.t, 2)} s` : '–');
+      put(outs.impact, l ? `${num(Math.hypot(...l.v) / 1000, 1)} m/s` : '–');
       put(outs.where, l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down');
       put(badge, t.verified ? 'verified for Balance' : 'beyond Balance\'s verified drops');
       badge.className = `badge ${t.verified ? 'good' : 'warn'}`;

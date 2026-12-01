@@ -12,6 +12,7 @@
 import { token } from 'hwc/shared/tokens.js';
 import { ask } from '../shared/inspect.js';
 import { visible } from './ray.js';
+import { num } from 'hwc/ui/format.js';
 
 const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside); the host's fade, checked on each answer
 /** The colour stops [signed mm, token]. The clearance stop is the host's (the answer's clear), not the page's.
@@ -59,7 +60,7 @@ export function makeHeat(app) {
     for (let d = first; d <= FADE + 1e-9; d += 0.25) {
       const [c, a] = color(d);
       c.getRGB(rgb, THREE.SRGBColorSpace);
-      css.push(`rgba(${[rgb.r, rgb.g, rgb.b].map((x) => Math.round(255 * x))},${a.toFixed(3)}) ${at(d).toFixed(1)}%`);
+      css.push(`rgba(${[rgb.r, rgb.g, rgb.b].map((x) => Math.round(255 * x))},${num(a, 3)}) ${num(at(d), 1)}%`);
     }
     /** @type {[string, number][]} */
     const ticks = [['inside', 0], ...Array.from({ length: FADE + 1 }, (_, d) => /** @type {[string, number]} */ ([d === FADE ? `${d} mm` : `${d}`, at(d)]))];

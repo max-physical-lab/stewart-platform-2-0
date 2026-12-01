@@ -10,7 +10,7 @@
 //   balanced), NaN when hello gives none (then balance says "not judged").
 //   Both come from hello through balanceInputs (target: hello.balance.target,
 //   settle: hello.judge.settle).
-import { show } from 'hwc/ui/format.js';
+import { num, show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { powerView } from './power.js';
 import { ang, dist } from './units.js';
@@ -25,7 +25,7 @@ const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop
 
 function detail(f) {
   if (!f.sim) return `host ${f.host.mode}`;
-  return `simulated · real time ×${f.rt.toFixed(2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
+  return `simulated · real time ×${num(f.rt, 2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
 }
 
 export function status(f, { mode, goal = null, target, settle }) {
@@ -59,12 +59,12 @@ export function status(f, { mode, goal = null, target, settle }) {
     const r = Math.hypot(h.est.pos[0] - target[0], h.est.pos[1] - target[1]);
     const v = Math.hypot(...h.est.vel);
     return r < settle
-      ? { text: 'balanced', tone: 'fine', detail: d, say: `ball ${r.toFixed(1)} mm from the target, ${v.toFixed(0)} mm/s` }
-      : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${r.toFixed(1)} mm from the target, ${v.toFixed(0)} mm/s` };
+      ? { text: 'balanced', tone: 'fine', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` }
+      : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` };
   }
   if (h.limit) return { text: 'at the limit', tone: 'hot', detail: d,
     say: outOfReach(`outside the motion space (${h.limit}): the host goes as far as it can`) };
-  if (h.move) return { text: `moving ${(100 * h.move.progress).toFixed(0)} %`, tone: 'hot', detail: d,
+  if (h.move) return { text: `moving ${num(100 * h.move.progress)} %`, tone: 'hot', detail: d,
     say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
   if (goal && dist(h.pose, goal) < SETTLED && ang(h.pose, goal) < SETTLED) return { text: 'at target', tone: 'fine', detail: d,
     say: `within ${SETTLED} mm / ${SETTLED}° of the target, held against gravity` };
@@ -107,10 +107,10 @@ export const targetHint = (mode, why) => {
 // The timeline under the pose strip: a move's or a script's progress, else null.
 export function progress(f) {
   const { move, script } = f.host;
-  if (move) return { f: move.progress, label: `${(move.progress * move.T).toFixed(2)}/${move.T.toFixed(2)} s` };
+  if (move) return { f: move.progress, label: `${num(move.progress * move.T, 2)}/${num(move.T, 2)} s` };
   if (script && script.elapsed >= 0) {
     const s = Math.min(script.elapsed, script.T);
-    return { f: s / script.T, label: `${s.toFixed(2)}/${script.T.toFixed(2)} s` };
+    return { f: s / script.T, label: `${num(s, 2)}/${num(script.T, 2)} s` };
   }
   return null;
 }

@@ -10,7 +10,7 @@
 // (the others hidden or ghosted), or a part picked on the model (pick.js).
 import { makeHeat } from './heat.js';
 import { liveSwitch } from './liveswitch.js';
-import { button, buttons, checkbox, el, note, select } from './ui.js';
+import { button, buttons, checkbox, el, note, num, select } from './ui.js';
 
 const GHOST = 0.12;
 // 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
@@ -20,9 +20,9 @@ function pairText(a, b) {
   return la === lb ? `${la} ${pa} ↔ ${pb}` : `${la} ${pa} ↔ ${lb} ${pb}`.trim();
 }
 const hitText = (c) => (c.kind === 'joint'
-  ? `L${c.leg} ${c.joint} ${c.qDeg.toFixed(1)}° past ${c.limitDeg.toFixed(1)}° · ${pairText(c.a, c.b)}`
+  ? `L${c.leg} ${c.joint} ${num(c.qDeg, 1)}° past ${num(c.limitDeg, 1)}° · ${pairText(c.a, c.b)}`
   : pairText(c.a, c.b));
-const nearText = (n) => `${n.d.toFixed(2)} mm · ${pairText(n.a, n.b)}`;
+const nearText = (n) => `${num(n.d, 2)} mm · ${pairText(n.a, n.b)}`;
 
 // getPose() -> the target; onResult(verdict) with 'clear' | 'collides' | 'unreachable' | null (stale);
 // focus(point) turns the camera to a finding; onShow() follows a change of what is shown.
@@ -39,7 +39,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   const legend = el('div', { class: 'heat-legend', style: 'visibility: hidden' }, ramp, ticks);
   const paintLegend = ({ gradient, ticks: marks }) => {
     ramp.style.background = gradient;
-    ticks.replaceChildren(...marks.map(([t, x]) => el('span', { style: `left:${x.toFixed(1)}%` }, t)));
+    ticks.replaceChildren(...marks.map(([t, x]) => el('span', { style: `left:${num(x, 1)}%` }, t)));
   };
   const showLegend = (on) => { legend.style.visibility = on ? '' : 'hidden'; };
   async function check() {
@@ -62,7 +62,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
       return;
     }
     const n = rep.collisions.length;
-    const clear = rep.minClearance === Infinity ? '> margin everywhere' : `${rep.minClearance.toFixed(2)} mm`;
+    const clear = rep.minClearance === Infinity ? '> margin everywhere' : `${num(rep.minClearance, 2)} mm`;
     const m = rep.near.length, nearly = m ? ` · ${m} near miss${m > 1 ? 'es' : ''}` : ''; // the list shows 3 rows
     const text = `${n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`}${nearly}`;
     result.set(text, n ? 'bad' : rep.near.length ? 'warn' : 'ok');

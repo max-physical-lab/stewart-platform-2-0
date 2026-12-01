@@ -10,7 +10,7 @@
 // what the host last said (paused) and what this page asked and the host
 // has not shown yet (asked: true | false | null; sync.js pending). Pure.
 import { pending } from './sync.js';
-import { button, el, lockNode, retitle, tag, toggle } from './ui.js';
+import { button, el, lockNode, num, retitle, tag, toggle } from './ui.js';
 
 export function state(paused, asked) {
   if (asked === true && !paused) return 'pausing';
@@ -81,7 +81,7 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
     hello(sim) { asked.clear(); paused = !!sim?.paused; pauseBtn.hidden = !sim; paint(); },
     frame(f) {
       paused = !!f.paused;
-      if (f.t !== t) { t = f.t; clock.textContent = `t ${f.t.toFixed(2)} s`; }
+      if (f.t !== t) { t = f.t; clock.textContent = `t ${num(f.t, 2)} s`; }
       paint();
     },
     failed() { asked.clear(); paint(); },

@@ -7,6 +7,7 @@
 // animation frame, and every POLL_MS (a stall's clock runs while nothing
 // arrives); finish() logs each stage's time and takes the bar away.
 import { el } from 'hwc/ui/dom.js'; // the kit's dom plumbing alone: this file draws before the page's own code (ui.js) loads
+import { num } from 'hwc/ui/format.js';
 import { makeStartup, mb } from './startup.js';
 
 const POLL_MS = 500;
@@ -40,7 +41,7 @@ const poll = setInterval(render, POLL_MS);
 function render() {
   queued = false;
   const v = startup.view();
-  fill.style.width = `${(100 * v.total).toFixed(1)}%`;
+  fill.style.width = `${num(100 * v.total, 1)}%`;
   root.setAttribute('aria-valuenow', String(Math.round(100 * v.total)));
   root.dataset.state = v.error ? 'failed' : v.stalled ? 'stalled' : 'loading';
   const c = v.current;
@@ -51,7 +52,7 @@ function render() {
     const r = rows.get(s.id);
     r.li.dataset.state = s.state;
     r.detail.textContent = s.detail;
-    r.time.textContent = s.ms === null ? '' : `${(s.ms / 1000).toFixed(2)} s`;
+    r.time.textContent = s.ms === null ? '' : `${num(s.ms / 1000, 2)} s`;
   }
   if (v.error) clearInterval(poll); // it stays: the page went no further
 }

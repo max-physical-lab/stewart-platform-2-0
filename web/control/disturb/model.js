@@ -3,6 +3,9 @@
 // limits are the host's (hello.sim.disturb: host/world/recipes.py: limits per shape and target, massMax); only how a page
 // edits them is here.
 
+import { num } from 'hwc/ui/format.js';
+import { sigValue } from '../units.js';
+
 // field: [key, label, unit, min, max, step] per time shape: the UI's slider ranges, a subset of what host/world/profiles.py accepts (the host re-validates)
 export const FIELDS = {
   tap: [['ms', 'for', 'ms', 0.5, 20, 0.5]],
@@ -25,7 +28,7 @@ export function sizeRange(k, limits = {}, massMax = 1) {
 }
 
 // the size of `pct` (0–100) of the range's top: what the card's cap percentage sends
-export const sized = (r, pct) => +(r.top * pct / 100).toPrecision(3);
+export const sized = (r, pct) => sigValue(r.top * pct / 100, 3);
 
 // the command for preset `name` (its host defaults `k`) as edited (`edits`: fields set on the card)
 export function command(name, k, edits) {
@@ -40,10 +43,10 @@ export const arrowLength = (x, top) => 20 + 120 * Math.sqrt(Math.min(1, Math.abs
 // A response's words (host/world/response.py metrics).
 export function verdict(m) {
   if (!m) return '';
-  const bits = [`peak ${m.peakMm?.toFixed(3) ?? '–'} mm ${m.peakDeg?.toFixed(3) ?? '–'}°`];
-  if (m.settle != null) bits.push(`settled ${m.settle.toFixed(2)} s`);
+  const bits = [`peak ${num(m.peakMm, 3)} mm ${num(m.peakDeg, 3)}°`];
+  if (m.settle != null) bits.push(`settled ${num(m.settle, 2)} s`);
   bits.push(`torque ${Math.round(100 * (m.load ?? 0))} %${m.saturated ? ' (saturated)' : ''}`);
-  if (m.ball !== 'none') bits.push(m.ball === 'fell' ? 'ball fell' : `ball ≤ ${m.ballMaxMm?.toFixed(0)} mm`);
+  if (m.ball !== 'none') bits.push(m.ball === 'fell' ? 'ball fell' : `ball ≤ ${num(m.ballMaxMm)} mm`);
   if (m.fault) bits.push(`trip: ${m.fault}`);
   if (m.inSpace === false) bits.push('left the space');
   else if (m.done && m.survived === null) bits.push('space unknown');
@@ -57,6 +60,6 @@ export const mark = (m) => (!m?.done ? '…' : m.survived === null ? '?' : m.sur
 export function resultLine(done) {
   const m = done.metrics;
   const secs = done.T ?? (done.on === 'ball' && done.shape === 'push' ? done.hold : null);
-  const text = `${mark(m)} ${secs != null ? `${secs.toFixed(1)} s` : done.label} · peak ${m.peakMm?.toFixed(2) ?? '–'} mm · ${m.settle != null ? `settled ${m.settle.toFixed(1)} s` : 'not settled'}`;
+  const text = `${mark(m)} ${secs != null ? `${num(secs, 1)} s` : done.label} · peak ${num(m.peakMm, 2)} mm · ${m.settle != null ? `settled ${num(m.settle, 1)} s` : 'not settled'}`;
   return { text, tone: m.survived === false ? 'bad' : 'ok' };
 }

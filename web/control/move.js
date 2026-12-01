@@ -22,7 +22,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   let asked = null; // performance.now() when this page's Go was sent, until the host answers it (planned or refused)
   const status = note(1), info = note(1), job = progressRow(); // how Go ended (or why not), its plan, its live progress
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
-    asked != null && `${((performance.now() - asked) / 1e3).toFixed(1)} s`].filter(Boolean).join(' · ') });
+    asked != null && `${num((performance.now() - asked) / 1e3, 1)} s`].filter(Boolean).join(' · ') });
   const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });
   // the speed: the kit's slider on the 5 % grid (its grid is the range's step, so a drag and the keys land where the native range did)
   const speed = slider({ label: { text: 'speed', hidden: true }, min: 5, max: 100, step: 5, value: 60, readout: 'output',
@@ -77,9 +77,9 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     planned: (p) => {
       plan = p;
       const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
-      const took = asked == null ? '' : `, planned in ${((performance.now() - asked) / 1e3).toFixed(1)} s`;
+      const took = asked == null ? '' : `, planned in ${num((performance.now() - asked) / 1e3, 1)} s`;
       asked = null;
-      info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b}${took})`);
+      info.set(`T ${num(p.T * 1e3)} ms (fastest ${num(p.Tmin * 1e3)} ms, ${b}${took})`);
       moving({ progress: 0 }); // a move shorter than a frame is never seen in progress
       line = 'moving';
     },

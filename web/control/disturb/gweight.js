@@ -4,9 +4,10 @@
 import { ESC, onEscape } from '../pointer.js';
 import { button, el, put } from '../ui.js';
 import { weightMsg } from './gtarget.js';
+import { sigValue } from '../units.js';
 
 const KG = { min: 0.01, max: 1 }; // the mass's range (kg)
-export const wheeled = (kg, dy) => +Math.min(KG.max, Math.max(KG.min, kg * (dy < 0 ? 1.15 : 1 / 1.15))).toPrecision(2);
+export const wheeled = (kg, dy) => sigValue(Math.min(KG.max, Math.max(KG.min, kg * (dy < 0 ? 1.15 : 1 / 1.15))), 2);
 
 let kept = 0.2; // the session's: the mass last set (kg)
 

@@ -21,13 +21,14 @@ function card() {
   const ranges = (sel) => spec.body.flatMap((n) => n.querySelectorAll('input')).filter((i) => i.attrs.type === 'range' && sel(i));
   return { c, spec, named, buttons, ranges };
 }
+const THROW_TITLE = 'throw the ball along the aim';
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 
 test('without a world the commands are locked; a configured world unlocks them, each keeping its own title', () => {
   const { c, named } = card();
   c.configure(null); // a hub with no simulated world: the commands wait for one (paint runs at configure)
   assert.ok(locked(named('Throw')), 'no world: Throw is locked');
-  assert.equal(named('Throw').getAttribute('title'), null, 'the lock keeps the own title (none)');
+  assert.equal(named('Throw').getAttribute('title'), THROW_TITLE, 'the lock keeps the own title');
   c.configure(world());
   assert.ok(!locked(named('Throw')), 'a world: Throw is on');
 });
@@ -41,7 +42,7 @@ test('the gate locks the commands with its reason as the title, and unlocking br
   assert.ok(locked(named('Flick')));
   c.lock(null);
   assert.ok(!locked(named('Throw')));
-  assert.equal(named('Throw').getAttribute('title'), null);
+  assert.equal(named('Throw').getAttribute('title'), THROW_TITLE);
 });
 
 test('the flick and push titles come from the host\'s hand, and survive a lock', () => {

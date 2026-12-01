@@ -9,7 +9,9 @@ export const HOLD = 1; // s of data time an auto scale stays bigger than needed 
 // The WINDOW slider, 0..1 <-> span s, log.
 export const spanOf = (u) => SPAN_MIN * (SPAN_MAX / SPAN_MIN) ** Math.min(1, Math.max(0, u));
 export const sliderOf = (s) => Math.log(s / SPAN_MIN) / Math.log(SPAN_MAX / SPAN_MIN);
-export const spanText = (s) => `${s < 10 ? s.toFixed(1) : Math.round(s)} s`;
+import { num } from 'hwc/ui/format.js';
+
+export const spanText = (s) => `${num(s, s < 10 ? 1 : 0)} s`;
 
 // 1, 2, 5 × 10ⁿ at or above x (x > 0)
 export function nice(x) {

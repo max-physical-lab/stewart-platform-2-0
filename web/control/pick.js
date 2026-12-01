@@ -9,7 +9,7 @@
 import { token } from 'hwc/shared/tokens.js';
 import { ESC, onEscape } from './pointer.js';
 import { pointRay, visible } from './ray.js';
-import { button, el } from './ui.js';
+import { button, el, num } from './ui.js';
 
 const PICKABLE = 0.5; // opacity below which a part is clicked through, unless it is its own
 const GLOW = 0.35; // emissive intensity of the picked part
@@ -47,7 +47,7 @@ export function attachPick(app, router, { show, shown }) {
   function open(mesh, x, y) {
     const { name: full, id } = mesh.userData, entry = parts.parts.get(full).entry;
     name.textContent = full;
-    meta.textContent = `id ${id} · ${(entry.volume / 1000).toFixed(2)} cm³`;
+    meta.textContent = `id ${id} · ${num(entry.volume / 1000, 2)} cm³`;
     glow(mesh); // picked = this part: the button below is for it
     sync();
     card.hidden = false;

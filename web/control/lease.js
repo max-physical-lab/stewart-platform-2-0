@@ -4,7 +4,7 @@
 // Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:
 // a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
-import { ARM_MS, arming, button, el, tag } from './ui.js';
+import { ARM_MS, arming, button, el, num, tag } from './ui.js';
 
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
 export { ARM_MS }; // a takeover's second press, within this (ui.js)
@@ -15,7 +15,7 @@ export function leaseView(f, you) {
   if (l.holder == null) return { text: 'free: your first command takes control', tone: 'cool', mine: false, free: true, canClaim: false, canTake: false, lead: null };
   if (l.holder === you) return { text: 'you drive', tone: 'fine', mine: true, free: false, canClaim: false, canTake: false, lead: null };
   const who = `#${l.holder} ${l.who ?? 'agent'}`, lapsed = l.ttl != null && l.ttl <= 0;
-  return { text: lapsed ? `${who}: lapsed` : `${who} drives · ${(l.ttl ?? 0).toFixed(1)} s`, tone: lapsed ? 'cool' : 'hot',
+  return { text: lapsed ? `${who}: lapsed` : `${who} drives · ${num(l.ttl ?? 0, 1)} s`, tone: lapsed ? 'cool' : 'hot',
     mine: false, free: false, canClaim: lapsed, canTake: !lapsed, lead: who };
 }
 
