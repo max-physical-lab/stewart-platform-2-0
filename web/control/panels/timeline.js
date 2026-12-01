@@ -7,6 +7,7 @@
 // limit bands holds: chart/timeaxis.js crankSense) against the motion space's
 // crank limits (motion_space.json crank, shaded past them). Sizes: s, the
 // values now; h, the charts at half width; m, full width; l, taller.
+import { LEGS } from '../common.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
 import { crankSense } from '../chart/timeaxis.js';
 import { timeChart } from '../chart/timechart.js';

@@ -4,9 +4,8 @@
 // the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
 import { el } from '../ui.js';
 import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
+import { show } from '../hostwords.js';
 import { rowOf } from '../verbmsg.js';
-
-const fmt = (x) => (x === null || x === undefined ? '–' : x.toFixed(1));
 
 /** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function legsPanel(desk, send) {
@@ -57,8 +56,8 @@ export function legsPanel(desk, send) {
       if (has !== (legs !== undefined)) card.show(has = legs !== undefined);
       if (legs === undefined) return;
       legRows(legs.theta ?? [], legs.cmd ?? []).forEach((r, i) => {
-        rows[i].th.textContent = fmt(r.theta);
-        rows[i].cmd.textContent = fmt(r.cmd);
+        rows[i].th.textContent = show(r.theta, 1);
+        rows[i].cmd.textContent = show(r.cmd, 1);
         rows[i].err.textContent = Number.isFinite(r.err) ? r.err.toFixed(2) : '–';
       });
       run.textContent = runText(legs.run);
