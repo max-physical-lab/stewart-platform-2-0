@@ -1,4 +1,4 @@
-"""X68: the real machine's crank acceleration cap, one rule (host/safety/accel.py) for host.server's safety layer (unify-plan P1.14a)."""
+"""The real machine's crank acceleration cap, one rule (host/safety/accel.py) for host.server's safety layer."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def test_the_z_pulse_levels_land_on_either_side():
 
 def test_a_plan_at_its_room_under_a_ramping_trim_is_within_the_guard():
     """12-01 (real machine, 11-30 17:23Z): a move planned at A_LIM under a Vision Follow trim read 5,057 = 5,000 + 57 (the trim's
-    RAMP_ACC) and the host stopped (X68). The cap is split: plans get A_PLAN, the trim A_TRIM, so their sum is the guard's A_LIM. Here
+    RAMP_ACC) and the host stopped. The cap is split: plans get A_PLAN, the trim A_TRIM, so their sum is the guard's A_LIM. Here
     the worst case: a crank accelerating at A_PLAN while the trim starts toward a large correction the same way, at the host's tick."""
     assert A_PLAN + A_TRIM == A_LIM and np.degrees(RAMP_ACC) == A_TRIM and plannable(A_PLAN) and not plannable(A_PLAN + 1)
     rate, n = 800.0, 200

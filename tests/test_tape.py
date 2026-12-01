@@ -1,4 +1,4 @@
-"""The run tape (host/tapes/tape.py, sp2.tape/1; docs/unify-plan/07 P4.3b): the writer's format and drop accounting (moved from
+"""The run tape (host/tapes/tape.py, sp2.tape/1): the writer's format and drop accounting (moved from
 test_legs_record.py), the tape/0 files of the first runs read as the current format, one header builder for the provenance, the
 legs-record shim, and the import rule (a tape reader never loads a simulator)."""
 

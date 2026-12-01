@@ -1,4 +1,4 @@
-"""The shadow's live feed without a plant (host/shadow/feed.py, attach.py; docs/unify-plan/05 P2.4c): the switch (SP2_SHADOW, never on
+"""The shadow's live feed without a plant (host/shadow/feed.py, attach.py): the switch (SP2_SHADOW, never on
 the crank-level rig), the tap on the machine when it is on and off when it is not, one call at a time with the records and
 the facts, the block's staleness, the verbs and their refusals. The child is a fake here."""
 
@@ -236,7 +236,7 @@ def test_lateness_is_disarmed_while_the_machine_is_off(monkeypatch, fake_worker)
     f.start()
     late["over"] = 1
     f.tick()
-    assert block_of(f)["state"] == "paused" and live.session.machine.tap is None  # on: P2.6 as written
+    assert block_of(f)["state"] == "paused" and live.session.machine.tap is None  # on: the lateness pause as written
     power["state"] = "off"
     f.tick()
     assert live.session.machine.tap is f.tap and fake_worker_of(f).gate.open is True

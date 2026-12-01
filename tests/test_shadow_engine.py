@@ -1,6 +1,6 @@
 """The shadow's engine (host/shadow/engine.py), driven in process: the "real" machine is a second shadow machine (the C firmware; no Live, no
 emulator) whose TARGETs and STATUSes are encoded as the wire tap's records; the shadow replays them. Pull convergence, an
-identical machine's residual, the reply barrier, a zero change, the zero's sign (docs/unify-plan/05 P2.4b)."""
+identical machine's residual, the reply barrier, a zero change, the zero's sign."""
 
 from typing import Any, cast
 

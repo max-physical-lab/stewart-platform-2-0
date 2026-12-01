@@ -1,5 +1,5 @@
-"""The acceleration cap is ONE rule: host/safety/accel.py defines it and nothing else under host/ does (unify-plan P1.14a: legsd keeps no
-copy, the user's one-owner diagram). A grep, so a second copy fails here, not on the machine."""
+"""The acceleration cap is ONE rule: host/safety/accel.py defines it and nothing else under host/ does (legsd keeps no
+copy). A grep, so a second copy fails here, not on the machine."""
 
 import pathlib
 import re

@@ -1,5 +1,5 @@
 """A Run written as a tape (host/tapes/tapeout.py write_run) and read back (host/tapes/runlog.py RunLog.from_tape) is the Run it was written from: the
-same arrays as the npz it is the successor of (RunLog.save / RunLog.load), NaN and absent frames and HEALTH included (docs/unify-plan/07 P4.3d)."""
+same arrays as the npz it is the successor of (RunLog.save / RunLog.load), NaN and absent frames and HEALTH included."""
 
 import hashlib
 

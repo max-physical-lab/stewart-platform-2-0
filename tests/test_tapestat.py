@@ -1,4 +1,4 @@
-"""host/tapes/tapestat.py is the one home of a run's statistics and command identity (docs/unify-plan/05 P2.4a, 07 P4.3c). On a leg-bench run
+"""host/tapes/tapestat.py is the one home of a run's statistics and command identity. On a leg-bench run
 (tests/fixtures/legs_realrun.jsonl.gz) it gives, bit for bit, what host/tapes/tapestat.py gave before the move (3cb331ce), and the gap
 table of it is unchanged. (The file's own stat line is the engine's, computed on its in-memory ticks before they were rounded into the
 file: it differs in the 6th digit and is not the reference.)"""

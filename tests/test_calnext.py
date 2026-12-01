@@ -1,4 +1,4 @@
-"""cal.next (06 P3.5a; docs/unify-plan/06 line 275): ident/steps.next_info is the one answer, the bring-up's CLI prints it, and the host's
+"""cal.next: ident/steps.next_info is the one answer, the bring-up's CLI prints it, and the host's
 read gives it over the calibration file. Pure: a missing file is a fresh bring-up (nothing done), so no write happens."""
 
 import json

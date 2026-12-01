@@ -65,11 +65,11 @@ def chain():
     return sim.chain_delay()
 
 
-# docs/unify-plan/14-deviations.md X92: the F5 hold is not in the fit's cascade, kp reads 8-11 % low on these drives
+# the F5 hold is not in the fit's cascade: kp reads 8-11 % low on these drives
 HOLD_BIASED = {"nominal", "heavy", "j0_up", "light", "kp_high"}
 
 
-@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(strict=True, reason="X92: the F5 hold, not in the cascade"))
+@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(strict=True, reason="the F5 hold is not in the fit's cascade"))
                                   if n in HOLD_BIASED else n for n in CASES])
 def test_the_drive_is_recovered(name, fits, chain):
     j0, td, p, kp, kv = fits[name]

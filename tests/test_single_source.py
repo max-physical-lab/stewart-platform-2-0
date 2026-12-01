@@ -1,9 +1,9 @@
-"""Goal 6 of the unification (docs/unify-plan/10 §10.1 X1): every truth has one definition.
+"""Every truth has one definition.
 
-One grep rule per row of the single-source table (docs/unify-plan/02): which tracked files may
-define the thing, and how many. KNOWN lists today's duplicates with the step that removes them;
+One grep rule per row of the single-source table: which tracked files may
+define the thing, and how many. KNOWN lists the duplicates still standing;
 like tests/test_repo_rules.py's OVER it is exact and only shrinks: a new duplicate fails, and so
-does a fixed one still listed (drop it). At M6 KNOWN is {}.
+does a fixed one still listed (drop it). KNOWN is empty now.
 """
 
 from __future__ import annotations
@@ -30,17 +30,17 @@ class Rule:
 
 PY = ("*.py",)
 RULES: dict[str, Rule] = {
-    "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; 03 F13 counts the test copy too
+    "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; the test copy counts too
     "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/modereg.py",)),
     "ACTIONS": Rule(r'^ACTIONS = ', PY, only=("host/link/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
-    "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/cal/calstore.py sha() is the one calibration hash
-    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/cranklevel/rigmap.py",)),  # P1.14b2: the one rig map (host/cranklevel/rigmap.py)
+    "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
+    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/cranklevel/rigmap.py",)),  # the one rig map (host/cranklevel/rigmap.py)
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
     "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json"),
-                        only=("deploy/endpoints.json",), skip=("tests/",)),  # 07 P4.1c: tests pin the values they check
+                        only=("deploy/endpoints.json",), skip=("tests/",)),  # tests pin the values they check
     # The dev hub's port is endpoints.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that
     # file itself and cannot import core/paths or read endpoints.json.
     "dev port": Rule(r"\b8710\b", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json", ".claude/launch.json"), most=2,
@@ -116,7 +116,7 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
     return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
 
 
-RENAMED = {"host/legs/safety.py": "host/cranklevel/admit.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
+RENAMED = {"host/legs/safety.py": "host/cranklevel/admit.py"}  # a file that moved: the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

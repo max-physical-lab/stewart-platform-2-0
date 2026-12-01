@@ -1,10 +1,10 @@
-# Motion study: TOPP-RA and Ruckig against the host's planners (docs/unify-plan/16 M5)
+# Motion study: TOPP-RA and Ruckig against the host's planners
 
 > The study's scripts and outputs (`b1*.py`, `b2_streams.py`, `topp*.py`, `scurve.py`, `smooth.py`, `sequence.py`, `relaxed.py`, `validate_grid.py`, `common.py`, `grid.py`, `out/*.json`) were removed after the verdict; they are at `fc0db695` (`git show fc0db695:design/motion/<file>`).
 
 Verdict (2026-11-29): **no time-optimal planner or Ruckig smoothing is adopted.** The host keeps min-jerk (`host/plan.py`) for
 moves and the second-order `StreamFilter` (`host/setpoint.py`, kernel `host/setpoint_kernel.py`) for streams. Nothing here is
-imported by the host. Decision 4 (16-motion-control.md §1.4, time bar ≥ 20 %) is not met by any candidate that passes the
+imported by the host. The time bar (median time gain ≥ 20 % over min-jerk) is not met by any candidate that passes the
 gearbox and torque-share criteria.
 
 ## 1. Literature and tools
@@ -12,7 +12,7 @@ gearbox and torque-share criteria.
 - **TOPP-RA**: Pham & Pham, IEEE Trans. Robotics 34(3), 2018 ([arXiv 1707.07239](https://arxiv.org/pdf/1707.07239)). Second
   order: bounds acceleration and torque, not jerk.
 - **toppra** 0.6.3 (`uv run --with toppra`): constraints `a·s̈ + b·ṡ² + c = v` with a fixed limit per grid point. A speed-dependent
-  bound (the drive's power ceiling, the chatter term) is not expressible directly (§3).
+  bound (the drive's power ceiling, the chatter term) is not expressible directly.
 - **Ruckig**: Berscheid & Kröger, RSS 2021 ([arXiv 2105.04830](https://arxiv.org/pdf/2105.04830); [ms-iot/ruckig](https://github.com/ms-iot/ruckig)).
   Online, jerk-limited, retargets mid-motion. No plant model and no servo lag.
 - **MoveIt / Drake**: not checked.
@@ -96,7 +96,7 @@ MoveIt pattern: one jerk-limited Ruckig segment per 10 ms waypoint, 6 DoF; limit
 reference as "inevitably undercut". Duration 1.9–6.4× the TOPP-RA profile; crank speed 1.08–1.50× the cap; tracking error up to
 1.16 rad; torque share up to 26 at speed 1; peak jerk ~5× below TOPP-RA, still ~25× min-jerk at 250. Not viable.
 
-## 8. Stream: Ruckig against the setpoint filter (B2, `out/b2_streams.json`)
+## 8. Stream: Ruckig against the setpoint filter (`out/b2_streams.json`)
 
 800 Hz, 4 s, the `StreamFilter` kernel run offline on one `StreamBudget`; Ruckig 6 DoF in pose space. Ruckig fixed = uniform
 workspace bounds (v 18.3, a 3856, j 77 127; row-sum, conservative). Ruckig adaptive = the same row-sum bounds at the current pose from
@@ -123,7 +123,7 @@ Reading: the filter holds the crank bound except on reversal, where it passes W 
 target; adaptive Ruckig is still 1.8× slower. Band excitation is higher for Ruckig on step and reversal, and higher for the filter on
 Brownian (×11). The filter's jerk spikes (5e4–7e4) occur at the stream's kinks; the cause is not isolated.
 
-## 9. Verdict against decision 4
+## 9. Verdict against the time bar
 
 | tool | time bar (≥ 20 % median) | budget torque share (≤ 1) | gearbox / tracking | result |
 |---|---|---|---|---|
@@ -132,7 +132,7 @@ Brownian (×11). The filter's jerk spikes (5e4–7e4) occur at the stream's kink
 | TOPP-RA, relaxed, speed 1 | −18.6 % ✗ | 16 ✗ | — | **fails** |
 | S-curve (Ruckig 1-DoF on s), 60 deg/s | −33…−41 % ✓ | 0.30–0.46 ✓ | band ×190–1075 ✗ at every t_j | **fails** |
 | Ruckig smoothing of TOPP-RA | 2–6× slower ✗ | speed 1.08–1.50× cap ✗ | tracking to 1.16 rad ✗ | **fails** |
-| Ruckig vs stream filter (B2) | 0.55 s vs 0.30 s to target (adaptive vs filter) ✗ | filter 1.004 at reversal (0.4 %) | Ruckig band ×0.2 of the filter on step, ×11 on Brownian | **filter kept** |
+| Ruckig vs stream filter | 0.55 s vs 0.30 s to target (adaptive vs filter) ✗ | filter 1.004 at reversal (0.4 %) | Ruckig band ×0.2 of the filter on step, ×11 on Brownian | **filter kept** |
 
 The gearbox criterion decides: every time-optimal profile tested excites the band more than min-jerk.
 
