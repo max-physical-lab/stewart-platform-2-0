@@ -27,7 +27,7 @@ def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,
     b1 = KV·FF/λ, σ = KV/(2λ),
         y(t) = 1 − e^(−σt)·(cos ωd·t + (σ − b1)/ωd·sin ωd·t),
     so H → I: the lag the loop must open to follow, it opens by
-    overshooting (peak 1.25–1.41× the steady command over the workspace). Sampled over `periods` damped periods of the slowest
+    overshooting (peak 1.38–1.67× the steady command at home and the motion space's extreme poses: tests/test_catch_up.py). Sampled over `periods` damped periods of the slowest
     mode (a period shrinks a swing ≥ 5× at λ ≤ 3.2). The host's F5 acc = 0
     (host/machine.py ACC) holds the drive's ṙ at 0: FF idles, ff = 0. The
     staircase is the chatter (budgeted apart); a delay common to all legs

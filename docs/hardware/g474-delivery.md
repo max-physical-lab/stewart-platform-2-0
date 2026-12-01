@@ -33,7 +33,7 @@
 | 8/7 | 879 | 71% | 0 | 198 | 51–84（不均） |
 
   8/7 對 5/4 沒有任何好處（峰值同為 1 tick 保持的 ~200，負載更高、讀取更不均），所以 FW_STAGGER 在三顆時並不卡住 5 tick 的 pattern：模型裡三個空檔排得進去（讀取被延到下一個空檔，每顆 ~74 Hz 而非 100 Hz）。4/2 的峰值與 3/1 相同（最長保持 2 對 3 tick 的差被「保持中點」吃掉），負載更高 → 3/1 勝。
-- **〈現行〉3/1 + `FW_FLAG_EVERY 5`（2026-12-01）**：匯流排負載 **待 felix 量測**（實機韌體的現行預設，跑 `host.delivery` 同款模型，腳本未入庫）。在量測完成前只有計算值 ≈0.36–0.37（幀長 × 幀數；讀取 100/s/顆、旗標 ≈8/s/顆；未與量測對照），不引用為事實。
+- **〈現行〉3/1 + `FW_FLAG_EVERY 5`（2026-12-01）**：匯流排負載 **37.7 %**（每條匯流排的線上時間佔比，12 次的平均；最大 37.8 %），取代上表的 34.5 %（舊 rotation、`FW_FLAG_EVERY 0`）。量測：`sh tools/run.sh 1 uv run python -m host.busload`（felix，`host/busload.py`）：同 `host.delivery` 的機器模型與 1 Hz 偏航掃描、同時鐘抽樣（seed 1–3）、quiet USB，G474 計時器相位 0／4／8／12 of 16；負載 = `plant/can.py` `Bus.bits` 的增量 ÷ 掃描窗長。韌體即 `firmware/g474/core` 現行原始碼（`fw_cfg.h` 的 `FW_FLAG_EVERY 5`）。
 - **為什麼選 3/1 而不是 5/4**：模型量不到 TEC，而 bench 量到：計時器自由跑的 F5 ≥ 600 Hz/顆就 TEC 135–144（error passive），即使每條只有一顆；400 Hz 乾淨，333.33 Hz + 4 ms lead 最乾淨（rms 0.067°）。3/1 的 335 F5/s 在已驗證乾淨的速率內、負載少一半。代價是平順度：預算 spread 1.06 → **2.63 ms**（`web/assets/delivery.json`），漣波峰值 202 → 339（仍優於舊計時器設計的 667）。**5/4 是備案**：bench 上若鎖 tick 的 804 F5/s 也乾淨（TEC 0、無 error passive），把 `PATTERN`/`F5N` 改成 5/4（Python 與 C 兩邊）、重量 delivery、再過一次簽章日。
 - **TICK 不動**（1/800）：未鎖定的驅動器退回計時器時照舊 800 Hz F5（超過 bench 乾淨的 400 Hz）；致能時六顆都已鎖定，這只在失鎖的過渡期發生。⚠️ 實機若在過渡期出 TEC，把 TICK 與 READ_HZ 的 `every` 一併降到 400 Hz（STATUS 速率跟著變，主機端的假設要一起查）。
 

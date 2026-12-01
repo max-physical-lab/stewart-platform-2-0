@@ -8,7 +8,7 @@ actual motion (host/streambudget.py StreamBudget, at the setpoint's own pose,
 refreshed every REFRESH s while it moves): the whole acceleration vector is
 scaled so no leg's motor acceleration exceeds its room, at the peak of the
 drives' answer to a step to it (Local.peak: the servo's catch-up overshoots
-the steady A·a 1.25–1.41×, coupled through the legs' inertia), then the whole
+the steady A·a 1.38–1.67×, coupled through the legs' inertia), then the whole
 velocity so no crank rate (J·v) exceeds W, then the step that made, again
 (capping turns v). Uniform scaling keeps the direction, so a single axis
 gets the full budget and several share it. Not covered: a step on top of

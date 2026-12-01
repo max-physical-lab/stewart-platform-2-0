@@ -19,7 +19,7 @@ drive inertia D on q:
 
 The host's model of the same machine is MuJoCo's (host/dynamics.py: the tree
 reduced through the welds, B-rep masses); tests/test_host_motion.py measured
-the two apart by M ≤ 1.2e-3, g, h ≤ 2.7e-3 relative (unverified: that test is removed).
+the two apart by M ≤ 1.7e-3, g ≤ 2.6e-3, h ≤ 2.5e-3, Jq < 1e-4 relative (tests/test_rigid_model_match.py).
 """
 
 from __future__ import annotations
