@@ -12,6 +12,7 @@ from core.envvars import REGISTRY
 
 ROOT = Path(__file__).resolve().parent.parent
 SCANNED = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml")  # code, scripts, launchd templates, CI
+SELECTED_BY = SCANNED  # a change to any file that may name a variable selects this
 EXCLUDED = (":!tests/", ":!docs/", ":!core/envvars.py")  # the registry's own keys are the names, not uses
 NAME = re.compile(r"\bSP2_[A-Z0-9_]*[A-Z0-9]\b")  # no trailing _: a prefix such as SP2_PLAT_ is not a name
 
