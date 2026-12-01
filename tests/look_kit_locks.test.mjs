@@ -19,9 +19,9 @@ const win = new Window();
 globalThis.window = win;
 globalThis.document = win.document;
 const read = (dir, f) => readFileSync(join(dir, f), 'utf8');
-// the sheets a control page loads: the kit's (components.css, desk.css, phone.css) then the page's (gestui.css, panes.css)
+// the sheets a control page loads: the kit's (components.css, desk.css, phone.css) then the page's (gestui.css, panes.css, console.css)
 const SHEETS = ['components.css', 'desk.css', 'phone.css'].map((f) => read(KIT_LOOK, f)).join('\n')
-  + '\n' + ['gestui.css', 'panes.css'].map((f) => read(LOOK, f)).join('\n');
+  + '\n' + ['gestui.css', 'panes.css', 'console.css'].map((f) => read(LOOK, f)).join('\n');
 
 // the specificity of one selector: ids, classes (attributes, pseudo-classes), types; :where adds nothing, :is/:not/:has take their
 // most specific argument; a pseudo-element is a type
@@ -124,6 +124,21 @@ test('a pin chip keeps its ink on hover (the kit tint is the hover); its colour 
   assert.equal(painted('background', q('#pin')), 'var(--panel)', 'and unhovered the same');
   assert.equal(winner('color', q('#pin')), 'var(--panel-ink)');
   assert.equal(winner('color', q('#pin'), ':focus-visible'), 'var(--panel)', 'focus-visible keeps the swap');
+  assert.equal(painted('background', q('#pin'), ':focus-visible'), 'var(--red)', 'focus-visible fills the pin red');
+  assert.equal(winner('pointer-events', q('#pin')), 'auto', 'the pin takes the pointer (its .gest-pins parent is none)');
+});
+
+test('a locked console option shows the default cursor; an open one the pointer', () => {
+  mount('<div class="viewpop"><button class="opt" id="locked" aria-disabled="true">Reset</button><button class="opt" id="open">Reset</button></div>');
+  assert.equal(winner('cursor', q('#locked')), 'default');
+  assert.equal(winner('cursor', q('#open')), 'pointer');
+});
+
+test('the dock note is ink when the dock is inert (Move); the muted ink otherwise', () => {
+  mount('<div class="win"><div class="gui-a-dock inert"><p class="g-note" id="note">Pick ✋ Disturb to use the hands</p></div></div>');
+  assert.equal(winner('color', q('#note')), 'var(--ink)', 'inert: the note reads in full ink');
+  mount('<div class="win"><div class="gui-a-dock"><p class="g-note" id="note"></p></div></div>');
+  assert.equal(winner('color', q('#note')), 'var(--ink-muted)', 'not inert: the muted ink');
 });
 
 test('Dir, Twist and Lift keep the old look: height auto, the soft fill unpressed, the 8px radius, the 2px focus ring; Lift pressed keeps the kit pill', () => {

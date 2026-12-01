@@ -33,6 +33,7 @@ export function legsPanel(desk, send) {
   const to = numberField({ label: { text: 'to', hidden: true }, unit: 'deg', value: 40, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-to' } });
   const peak = numberField({ label: { text: 'peak', hidden: true }, unit: 'deg/s', value: 7, min: PEAK_MIN, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-peak' } });
   let lim = null; // hello.moveLimits: the bounds the inputs and the move are checked against (none until the first hello)
+  let limitMsg = null; // the reason the validator last put on the status line (a valid hello clears only that text)
   const run = el('p', { class: 'legs-run' }, 'no run');
 
   function attempt(build) {
@@ -64,8 +65,10 @@ export function legsPanel(desk, send) {
       if (!next) { lim = null; return; }
       // checked before the boxes take them: a bad limit is not used (the bounds and lim stay), and the status line says why
       const why = limitsProblem(next);
-      if (why) { say.textContent = `the rig’s move limits are not used: ${why}`; return; }
+      if (why) { limitMsg = `the rig’s move limits are not used: ${why}`; say.textContent = limitMsg; return; }
       lim = next;
+      if (limitMsg !== null && say.textContent === limitMsg) say.textContent = '';
+      limitMsg = null;
       to.bounds(lim.thetaDeg[0], lim.thetaDeg[1]);
       peak.bounds(undefined, lim.peakMaxDegS);
     },

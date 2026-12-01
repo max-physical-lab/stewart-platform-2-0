@@ -47,10 +47,16 @@ export function mountDock(ctx) {
     options: GESTURES.map((g) => ({ id: g, title: TIP[g], attrs: { class: 'g-ic', 'aria-label': `${NAME[g]}: ${TIP[g]}` },
       label: face(svgFrom(icon(g, 26)), NAME[g], badges[g] = el('span', { class: 'g-badge' })) })) });
   tag(grid.root, 'sim.stream', 'disturb.stream'); // a press-and-drag streams the load (gesture.js)
+  // the surface the dock itself lit (null: none). A locked tile takes no hover (its pointer-events are on, so it hears the pointer)
+  let hovered = null;
   for (const g of GESTURES) {
     const c = grid.button(g);
-    c.addEventListener('pointerenter', () => { if (!ctx.busy()) ctx.hover(SURFACE[g]); }); // not while a press has the surface lit
-    c.addEventListener('pointerleave', () => { if (!ctx.busy()) ctx.hover(null); });
+    c.addEventListener('pointerenter', () => {
+      if (ctx.busy() || locked()) return; // not while a press has the surface lit, nor for a gesture that cannot fire
+      hovered = SURFACE[g];
+      ctx.hover(hovered);
+    });
+    c.addEventListener('pointerleave', () => { if (!ctx.busy()) { hovered = null; ctx.hover(null); } });
   }
   tiles.append(grid.root);
   root.append(tiles);
@@ -78,10 +84,13 @@ export function mountDock(ctx) {
   ctx.win.root.querySelector('.body').prepend(root);
 
   let paused = false, toolNow = 'disturb';
+  // the dock's own lock (the one predicate: gate() locks by it, and a tile takes no hover while it holds)
+  const locked = () => toolNow === 'move' || paused;
   // the dock's own enabling: Move and paused each say why, the kind row and the gestures take no press then
   function gate() {
-    const move = toolNow === 'move', off = move || paused;
+    const move = toolNow === 'move', off = locked();
     const why = move ? 'Pick ✋ Disturb to use the hands' : paused ? 'Resume to disturb' : null;
+    if (off && hovered !== null) { hovered = null; ctx.hover(null); } // a surface lit before the lock is cleared
     root.classList.toggle('inert', move);
     root.classList.toggle('paused', paused && !move);
     kinds.lock(why); // the kinds wait with the reason as their title (seg's lock)

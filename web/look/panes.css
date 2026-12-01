@@ -133,8 +133,9 @@ canvas[data-cur=hands] { cursor: grab; }
 /* the kit's hover tint is the hover of a pin (its ink stays readable); the red swap is the keyboard's focus only */
 .gest-pins > .gest-pin:focus-visible { background: var(--red); color: var(--panel); }
 body.phone .win .gest-pins > button.gest-pin { min-height: 0; }
-/* the ✕ keeps its 18 px on the phone: the kit's phone rule gives every window button 40 px (its specificity is [0,4,1]: this outranks it) */
-body.phone .win button.x:not(.lights *) { min-height: 0; }
+/* the ✕ keeps its 18 px on the phone: the kit's phone rule `body.phone .win :is(.btn, button):not(.lights *)` gives every window button
+   40 px, at specificity [0,4,1]. The doubled .x is a plain specificity bump to [0,4,2] so this wins; it is not a selector distinction */
+body.phone .win button.x.x { min-height: 0; }
 .gest-said { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; margin: var(--space-2) 0;
   font: var(--text-data) var(--font-mono); }
 .gest-said .btn { padding: var(--space-1) var(--space-3); }

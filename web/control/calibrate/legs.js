@@ -41,7 +41,9 @@ export function legsCard({ send, rev }) {
   // A blank (or any non-finite) value is never sent: verbMsg refuses it with the bounds message, as for an out-of-range value
   let blank = false;
   ma.input.addEventListener('input', () => { blank = ma.input.value.trim() === ''; });
-  // the change settles the box (the kit repaints it), so the blank is over once its bounds message is out: the Set after it sends the box's value
+  // the change settles the box (the kit repaints it), so the blank is over once its bounds message is out: the Set after it sends the box's value.
+  // DECISION (do not change): Set sends what the box shows. Blur refills the box with the last value and the bounds message is shown; the next
+  // Set sends that visible value. A blank box sends nothing on the change itself (the NaN is refused with the bounds message, not sent as a value).
   ma.input.addEventListener('change', () => { if (blank) { out('calrun', 'current', { ma: NaN }); blank = false; } });
   const cur = tag(button('Set', () => out('calrun', 'current', { ma: blank ? NaN : ma.get() }), { size: 'sm', title: 'the drives\' run current (drives off)' }),
     'calrun.current', 'cal-current');

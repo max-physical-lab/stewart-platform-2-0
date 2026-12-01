@@ -125,3 +125,28 @@ test('the legs bench: hello without moveLimits clears the move limit (move says 
   assert.match(say.textContent, /not in hello yet/);
   assert.equal(sent.filter((m) => m.type === 'move').length, 0);
 });
+
+// recovery: an invalid hello puts its reason on the status line; the next valid hello adopts the limits and clears that reason
+// (only the validator's own message: a status the frame wrote meanwhile is left alone)
+test('the legs bench: a valid hello after an invalid one clears the validator message and restores the bounds', async () => {
+  const { install: installDom } = await import('./fake_dom.mjs');
+  installDom();
+  let spec = null;
+  const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
+  const all = [spec.body[0], ...spec.body[0].all()];
+  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
+  const peak = all.find((n) => n.attrs?.['aria-label'] === 'peak');
+  const say = all.find((n) => n.className === 'line');
+  panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
+  panel.hello({ moveLimits: { thetaDeg: [60, -60], peakMaxDegS: 20 } });
+  assert.match(say.textContent, /thetaDeg/, 'invalid: the reason is shown');
+  panel.hello({ moveLimits: { thetaDeg: [-30, 30], peakMaxDegS: 15 } });
+  assert.equal(say.textContent, '', 'valid: the validator message is cleared');
+  assert.deepEqual([to.attrs.min, to.attrs.max, peak.attrs.max], ['-30', '30', '15'], 'valid: the bounds are adopted');
+  panel.hello({ moveLimits: { thetaDeg: [-30, 30], peakMaxDegS: 0.05 } });
+  assert.match(say.textContent, /peakMaxDegS/);
+  say.textContent = 'leg 3 stalled';
+  panel.hello({ moveLimits: { thetaDeg: [-40, 40], peakMaxDegS: 15 } });
+  assert.equal(say.textContent, 'leg 3 stalled', 'valid: a status the frame wrote is not wiped');
+  assert.deepEqual([to.attrs.min, to.attrs.max], ['-40', '40']);
+});

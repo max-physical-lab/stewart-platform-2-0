@@ -240,3 +240,26 @@ test('a refused kind press reverts the row to the last accepted kind', () => {
   other.dispatch('click');
   assert.deepEqual(pressed(), before, 'the refused press: the last accepted kind is lit again');
 });
+
+// the locked dock takes no hover: pointer-events are not none on the locked tiles (gestui.css), so pointerenter reaches them. A live tile
+// lights its surface; a locked one does not (the plate/ball/table would light for a gesture that cannot fire); a hover set before the lock
+// is cleared by it
+test('a live tile lights its surface on pointerenter; a locked tile does not, and locking clears a hover already lit', async () => {
+  const { SURFACE } = await import('../web/control/disturb/gicons.js');
+  const calls = [];
+  const { d, body, tool } = dock({ hover: (k) => calls.push(k), busy: () => false });
+  const live = buttons(body).filter((b) => kindOf(b) === 'gesture');
+  live[0].dispatch('pointerenter');
+  assert.deepEqual(calls, [SURFACE[GESTURES[0]]], 'live: the tile lights its surface');
+  calls.length = 0;
+  tool('move'); // the hand is still over the tile: its surface is lit when the lock comes
+  assert.deepEqual(calls, [null], 'locking while a hover is lit clears it');
+  calls.length = 0;
+  live[1].dispatch('pointerenter');
+  assert.deepEqual(calls, [], 'locked (Move): pointerenter on a tile calls no hover');
+  tool('disturb');
+  calls.length = 0;
+  d.paused(true);
+  live[2].dispatch('pointerenter');
+  assert.deepEqual(calls, [], 'locked (paused): pointerenter calls no hover');
+});
