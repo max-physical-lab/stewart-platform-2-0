@@ -50,6 +50,12 @@ def _home(s) -> None:
     if s.status().state != "on":
         enable_at_rest(s)
         assert s.wait("on", 10.0), s.status()
+    # the host's own tick must have taken the "on" too: on that transition it sets Hold(the measured pose) (host/host.py), which would
+    # replace a Follow put in before it (12-01, felix under load: the move was dropped and the plate came to rest where it had landed)
+    end = s.clock.now() + 10.0
+    while s.host.power != "on":
+        assert s.clock.now() < end, "the host's tick never took the on"
+        s.clock.sleep(0.01)
     home = s.ready()[0].home
     with s.runner.lock:
         start = s.host.setpoint.copy()
