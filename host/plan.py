@@ -39,7 +39,7 @@ from hw.servo import RPM
 from .safety.accel import A_PLAN
 from .planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/planning.py, pure; re-exported here for the platform's callers)
 from .dynamics import Dynamics
-from .delivery import check_rate, spread
+from .timing import check_rate, spread
 
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).

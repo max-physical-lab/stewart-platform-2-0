@@ -50,7 +50,7 @@ from core import durable
 from plant.plant import Plant
 from hw.servo import load
 from source.terms import MACRO_DEFAULT
-from source import assetsfresh, provenance
+from source import provenance
 from space.cores import workers
 
 from .emu import board as emu_board
@@ -134,19 +134,6 @@ def measure(n: int = 1) -> dict:
     peak = max(x["max"] for x in per)
     return {"spread": 2 * peak / kvkp - 1 / RATE_INT, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE_INT),
             "runs": per, "timing": timing(), "source": "host/delivery.py"}
-
-
-def spread(path: Path = OUT) -> float:
-    """s: the measured band beyond the even step; refuses a missing or stale measurement (source/assetsfresh.py)."""
-    return assetsfresh.delivery_check(path)
-
-
-def check_rate(rate: float) -> None:
-    """The host's tick must be the one the delivery was measured at: its chatter budget (host/plan.py) rests on
-    it, so any other rate has no machine (the rigid model, mech.sim --rigid, takes any)."""
-    if rate != RATE_INT:
-        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only "
-                         f"(web/assets/delivery.json): rerun `uv run python -m host.delivery` at the new rate first")
 
 
 def main() -> None:

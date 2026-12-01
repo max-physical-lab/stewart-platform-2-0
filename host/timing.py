@@ -4,6 +4,8 @@ real hub can judge a measurement. host/delivery.py measures and documents what t
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from core import paths
 from host.emu import board as emu_board
 from host.emu.lib import FW
@@ -15,7 +17,7 @@ from hw import can, drive
 from hw.drive import DRIVE_TICK
 from hw.servo import MACHINE_VDC, load
 from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
-from source import provenance
+from source import assetsfresh, provenance
 from twin import materials
 
 OUT = paths.delivery_json()
@@ -44,3 +46,18 @@ def timing() -> dict:
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,
             "files": provenance.digests(FILES[:-1], raw=True) | provenance.digests(FILES[-1:]),
             "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS}}
+
+
+def spread(path: Path = OUT) -> float:
+    """s: the measured band beyond the even step; refuses a missing or stale measurement (source/assetsfresh.py)."""
+    return assetsfresh.delivery_check(path)
+
+
+def check_rate(rate: float) -> None:
+    """The host's tick must be the one the delivery was measured at: its chatter budget (host/plan.py) rests on
+    it, so any other rate has no machine (the rigid model, mech.sim --rigid, takes any)."""
+    if rate != RATE_INT:
+        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only "
+                         f"(web/assets/delivery.json): rerun `uv run python -m host.delivery` at the new rate first")
+
+

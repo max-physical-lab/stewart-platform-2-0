@@ -245,7 +245,6 @@ ignore_imports = [
     "host.link.relink -> host.machsel",
     "host.link.relink -> host.served.realsession",
     "host.place -> host.inspect",
-    "host.plan -> host.delivery",
     "host.safety.admission -> host.scriptgen",
     "host.safety.admission -> host.scripts",
     "host.safety.certify -> host.served.realrecord",
