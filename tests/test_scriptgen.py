@@ -36,6 +36,15 @@ def test_a_stretched_script_is_the_same_path_in_more_time():
     assert 0 < lin < 2 * np.pi * 1 * 1.05  # a 1 Hz, 1° sine: at most 2π deg/s
 
 
+def test_a_stretched_script_keeps_its_push_in_the_same_window_scaled_by_k():
+    from host.scripts import Script
+
+    push = ((10, 0, 0, 0, 0, 0), 0.1, 0.6)
+    s = Script("push", lambda t: np.zeros(6), 1.0, push)
+    k = scriptgen.stretched(s, 2.5)
+    assert k.push == ((10, 0, 0, 0, 0, 0), pytest.approx(0.25), pytest.approx(1.5)) and k.duration == pytest.approx(2.5)
+
+
 def test_a_scripts_numbers_come_from_its_command_with_defaults():
     assert set(realscripts.REGISTRY) == {"excite", "wave", "brown", "chirp"}
     pr = realscripts.params("wave", {"amp": [1, 2, 3, 4, 5, 6], "hz": 0.2})

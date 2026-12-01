@@ -139,7 +139,8 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
 
 
 def stretched(script: Script, k: float) -> Script:
-    """`script` k times slower (k ≥ 1): the same path."""
+    """`script` k times slower (k ≥ 1): the same path. A push keeps its wrench, its window (t0, t1 s into the script) scaled by k."""
     if k <= 1.0:
         return script
-    return Script(f"{script.label} (×{k:.2f} slower: the speed cap)", lambda t: script.trajectory(t / k), script.duration * k)
+    push = None if script.push is None else (script.push[0], script.push[1] * k, script.push[2] * k)
+    return Script(f"{script.label} (×{k:.2f} slower: the speed cap)", lambda t: script.trajectory(t / k), script.duration * k, push)
