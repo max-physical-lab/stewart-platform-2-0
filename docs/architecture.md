@@ -246,6 +246,68 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 **停機**：`on_shutdown` 以 GOING_AWAY 關掉每頁的 socket（頁面自動重連），`shutdown_timeout` 5 s，接著寫快照；launchd 的 `ExitTimeOut` 60 s。
 
+## 行程、執行緒與鎖（擁有表）
+
+一個 `host.server` 行程 = asyncio 事件迴圈（hwc.serve，主執行緒）＋ 具名執行緒 ＋ 子行程。規則：每條執行緒只寫它擁有的狀態；跨執行緒只經下表列出的機制（Lock／Condition／Event／Queue／`call_soon_threadsafe`／Worker 管道）。標 **無鎖多寫** 的狀態由兩條以上執行緒寫入而無鎖（或只靠別的鎖排序），細節見末節「未修的發現」。行號依撰寫時的 `host/`；`hwc/serve/` 在外部套件 hw-console（`hwc/serve/app.py` 等）。
+
+### owner 行程內的執行緒
+
+| 執行緒（建立處） | 擁有（寫入）的狀態 | 鎖 | 與其他執行緒的溝通 | 註 |
+|---|---|---|---|---|
+| asyncio 迴圈，主執行緒（`host/server.py:157` `run_app`） | 頁面集合、ws 任務、lease（hwc.serve.lease）、`live` 指標 | 無（單執行緒） | 收 session 的 `emit` 以 `call_soon_threadsafe`（`hw-console/hwc/serve/app.py:111`）；頁面命令在此同步呼叫 `RealLive.command`（`app.py:265`，`host/served/reallive.py:139`）；建立／停止 session 丟給執行緒池（`app.py:174,228`） | |
+| 預設執行緒池（`run_in_executor`，`app.py:174,222,228`） | 建立 session（`reallive.build` 啟動下列常駐執行緒）；停止（`RealLive.stop` 逐條 join 3 s，`reallive.py:134-137`） | 無 | 結果以 await 回到 loop | |
+| `real-frames`（`reallive.py:80`，`_frames` :195） | `late_frames`（:218）；送出的畫面為快照 | 讀 host 時取 `runner.lock`（`host/served/realframe.py:75-76`） | `_stop` Event（:199）；輸出經 `_out`（hub emit，:207） | **無鎖多寫**：`self.session` 在 `reallive.py:109`、`:121` 被換掉，此執行緒於 :201-204 無鎖讀（N1） |
+| `real-commands`（`reallive.py:81`，`_commands` :235） | `_stopped_here`（:243）；命令經 `_run`（:221）→ `host/served/realcmd.py:157` 執行 | 驅動寫入各取 `runner.lock`（`realdrive.py:44,82`）；Inbox 自有鎖（`hw-console/hwc/serve/inbox.py:38`） | `_wake` Event（:237，hub 於 :155 設）；`_stop_epoch` 於 `_stops` 下寫（:146-147），此處無鎖讀（:240） | **無鎖多寫**：`_stopped_here` 在 hub（:145,153）與此執行緒（:243）互改，靠 Inbox 的順序（N8） |
+| `real-watch`（`reallive.py:82`，`Drive._watch` `realdrive.py:118`） | `_finishing`；經 `hold()` 寫 `started_by`、`recording`、`trial`、`meter`、`hold_tap`（`realdrive.py:82-97`） | `runner.lock`（`realdrive.py:122`；`hold` 內 :82） | 讀 lease（`lease.holder`）；`hold` 的訊息經 `_out` | **無鎖多寫**（間接）：`h = self.session.host` 於啟動時綁定（:119），adopt／demote 換 session 後仍讀舊 host（N1） |
+| `real-stop`（臨時；`realstops.py:29`，`_stop_loop` :31） | `_stop_waiting`、`_stopping`（:33-37） | `_stops`（`realstops.py:24,33`） | hub 以 `_stop_soon` 入列（`realstops.py:23-29`，`reallive.py:154`）；一批 Stop 只送一次（:38） | |
+| `host-tick`（`host/served/realrun.py:67`，`_loop` :83，`_tick` :106） | `ticks`、`overruns`、`skipped`、`late`、`next`（:98-104）；`_sent`、`accel`（:121-128）；`failed`（`_die` :146-147）；`period`（`LoopStats.observe`，:90） | `RealRunner.lock`（RLock，:40；`_tick` 於 :93-94） | 命令與取景經 `lock`；`attach()` 無鎖寫 `host`（`realrun.py:59`），靠 `stop()` 的 join（:57-58，:70-73）排序；`machine.send` 寫入 real-link 的狀態（`host/served/realmachine.py:92`） | **無鎖多寫**：`failed` 於鎖外寫（`_loop` :96）、real-frames 鎖外讀（`reallive.py:201`）（N5）；`period.observe` 鎖外寫、crank rig 讀（`host/cranklevel/rigfold.py:37`，`rigengine.py:118`）（N6） |
+| `real-link`（`host/served/realmachine.py:64` → `Supervisor._run` `host/link/linksup.py:135`；讀取＋看門狗 `_watch` :166；重連 `_connect` :54；loss `_lose` :181） | `msg`、`rx`、`rx_seq`、`stats`（status／missed／max_gap／losses／reconnects）、`tp`、`dec`、`lost`、`up`、`replies`、`enable_seq`（`host/link/linkcore.py:52-54`；`linksup.py:60-79`、`:184-210`）；`sent_times` 清空（`linksup.py:67`） | `linkcore.py:52` 的 `lock`（`cond` 同鎖，:54）；寫線路另取 `wlock`（`_write` :103-131）；診斷讀取借用管子取 `pump_lock`（`linksup.py:168`） | `cond` 與 `_await_reply`（`linkcore.py:153`）讓 tick／命令執行緒等 REPLY；`_on_reply` `notify_all`（:244-248）；`_write` 由 tick、命令、reader 三方呼叫 | **無鎖多寫**：`stats["write_stall_n"]`、`["write_stall_max_ms"]`（`linkcore.py:132-134`，於 wlock 釋放後）、`stats["sent"]`／`["dropped"]`（`realmachine.py:107,113`）、`stats["bad"]`（`linkcore.py:189`）（N2）；`sent_times.append`（`realmachine.py:112`，tick）與 `clear`（`linksup.py:67`）（N10） |
+| `real-relink`（`host/link/relink.py:27`，`_run` :37） | `tries`；`live.adopt` 換 `live.session`、`live.spec`（`reallive.py:121`），rig 的 `attach`（:125） | 無 | `_halt` Event（:26,39） | **無鎖多寫**：與 `real-unplug` 的 `demote`（`reallive.py:109-114`）改同一組欄位（N1） |
+| `real-unplug`（`relink.py:66`，`_run` :88 → `check` :76） | 經 `demote` 換 `live.session`、`live.companions`（`reallive.py:109-114`）；`old.close(stop=True)`（:110）→ `RealMachine.close` join real-link 2 s（`realmachine.py:80`） | 無 | `_halt` Event（:63,89） | **無鎖多寫**：`demote` 也由命令執行緒呼叫（`host/emureset.py:32`）（N1） |
+| `real-close`（臨時；`reallive.py:178`，`_shutdown` :180） | `_closed`、companions、session 關閉、`owner.release()`（:183-190） | `_closing`（:183） | `FATAL_EXIT` → `os._exit(75)`（`host/server.py:77-81`） | |
+| `worker reader`（`host/worker.py:121`，`_read` :145） | 父端 `ready`、`running`、`ended`、`calls`、`sent`（`worker.py:152-182`） | `Worker.lock`（:96） | 管道 `Pipe`（:113）；`call()` 持鎖送（:124-139）；`progress` 與 `Future` 結果在此執行緒設定（:167-173） | `waiting()`（:102-110）無鎖讀 `ready`／`running`（唯讀） |
+| `shadow-feed`（`host/shadow/feed.py:115`，`_run` :141，`tick` :154-190） | `pending`、`gap`、`dropped_seen`、`lateness`、`machine.tap`（:166,170） | 無 | `worker.call`（:190）；`_answer` 由 worker reader 回呼（:193-198） | **無鎖多寫**：`last`、`block_at`、`error`、`pending`、`machine.tap` 同時被本執行緒、`worker reader`（`_answer` :195-198）、命令執行緒（`set` :128-138，由 `host/served/realcmd.py:66-73` 呼叫）寫入（N3） |
+| `emu-stdout`（`host/emu/process.py:33`，`_read` :36） | `world`（:41，單寫者）、`replies`（SimpleQueue，:43） | `EmuProcess.lock`（:28）只包 `ask`（:48） | `ask` 以 `replies.get` 等答案（:51）；`world` 讀取無鎖（單寫者、整體替換） | 單寫者，無害 |
+| 其他具名執行緒（各一條，建立處）：`vision-stream`（`host/camera/visionstream.py:57`，`_lock` :55）；`real-vision`（`host/camera/visioncal.py:61`）；`real-skip`（`host/cal/skipmonitor.py:128`）；`board-record`（`host/cal/boardrec.py:108`，無鎖）；`caltrim`（`host/cal/caltrim.py:54`；`host.cal` 由命令執行緒於 `runner.lock` 寫，:40-43）；`caljob`（`host/cal/caljobs.py:53`，子行程 `Popen` :51，無鎖）；`emucam`（`host/emucam.py:41`，`lock` :36）；`host-continuity`（`host/safety/lastpose.py:182`，`_lk` :67）；`read-feed`（`host/link/readhist.py:104`，`lock` :101）；`raw-log`（`host/link/linklog.py:59`）；`run-writer`（`host/tapes/tape.py:44`）；`rig-stat`（`host/cranklevel/rigengine.py:122`）；`remote-sensor`（`vision/remote.py:59`，`lock` :43）；`real-wall`（`host/served/realwall.py:27`，`lock` :24） | 各自的快取、樣本、佇列、寫檔 | 見左欄；`raw-log` 獨佔寫檔 | 佇列或 `lock` | **無鎖多寫**：`raw-log` 的 `dropped` 由各生產者 `+=`（`linklog.py:74,82,91`）（N7）；`board-record`、`caljob`、`real-vision`、`real-skip`、`rig-stat` 本次未逐行審鎖 |
+
+### 子行程
+
+| 行程（建立處） | 擁有的狀態 | 鎖 | 與父行程的溝通 | 註 |
+|---|---|---|---|---|
+| `Worker` 子行程（`host/worker.py:117` spawn，`_serve` :232） | 子行程內的 state（如 Safety、collider，呼叫的 `getattr(state, name)`） | 子行程內依序執行，無鎖 | `Pipe`（:113）；`cancelled` 共享 Value（:114，`get_lock` :142）；`gate` Flag（:67-88，`RawValue`，設計上無鎖） | 父端 `Worker` 的 `calls`／`sent`／`ready` 由 `Worker.lock` 守（:96） |
+| shadow 引擎（`Worker("host.shadow.engine:Shadow")`，`host/shadow/feed.py:113`） | 子行程內 `Shadow` | 同上 | 同上；父端寫入見 `shadow-feed` 列（N3） | |
+| emulator（`host/emu/process.py:107` `Popen`，`host/emulator.py` 的 main） | 主迴圈 `serve`（:144）的 plant 與 pty；`mute`、`deaf`、`gov`（`emulator.py:68-71`） | `_drain` 由兩條執行緒共用，以鎖串行（`emulator.py:246-248`） | stdin 執行緒（`emulator.py:345`）→ `command`（:96）；`emu-usb-rx`（:243）→ SimpleQueue；信號處理器（:341-344）在主執行緒改 `mute`／`deaf`；父端 stdin 只經 `ask`（持 `lock`，`emu/process.py:48-49`） | 子行程的 stdout 是協定（見 D24 表） |
+| wall（`host/safety/wallgate.py:162`，`mp` spawn `Process`） | 子行程內的 `Safety` 閘 | 父端 `RealWall.lock`（`host/served/realwall.py:24`；註：`Safety` 閘不是執行緒安全，命令執行緒送、`real-wall` 取） | 管道（`_serve`） | |
+| camd（獨立 launchd 行程 `deploy/launchd/com.stewart2.camd.plist.in`；**不是** `host.server` 的子行程） | camd 內部狀態：`camd.py:83` 的 `lock` 守「被多條執行緒寫入的」；執行緒 `work`（:99）、`grab`（:114）、`watch`（:320）；UDS 執行緒（`vision/camd_uds.py:51,131`，`lock` :37） | `camd.py:83`、`camd_uds.py:37` | 父端經 `vision/remote.py:59`（`remote-sensor`）與 UDS 通訊 | |
+
+### 未修的發現（僅列出，本文件不改程式）
+
+- **N1 `RealLive.session` 與 `spec` 無鎖改寫。** `reallive.py:109`（`demote`，由 real-unplug 或 `emureset.py:32`）與 `reallive.py:121`（`adopt`，real-relink）改寫，real-frames（`reallive.py:201-204`）、real-commands、real-watch 無鎖讀。另外 `real-watch` 啟動時綁定 `h = self.session.host`（`realdrive.py:119`），之後它的 `running`／`over`／`trial_over` 仍看舊 host（`realdrive.py:121-131`），而 `hold()` 用的是新 session（`realdrive.py:82-94`）。證據：程式碼閱讀；未重現。
+- **N2 `RealMachine.stats` 多執行緒寫入無鎖。** `realmachine.py:98,107,113`（tick）、`linkcore.py:132-134`（任何 `_write` 呼叫者，於 wlock 釋放後）、`linkcore.py:189`（reader）。風險：計數遺失，不影響控制。
+- **N3 `ShadowFeed` 狀態無鎖多寫。** `feed.py:130,138`（命令執行緒 `set`）、`feed.py:166-190`（shadow-feed tick）、`feed.py:195-198`（worker reader `_answer`）寫 `pending`、`last`、`error`、`machine.tap`。風險：`set(False)` 與 tick 交錯時 `pending` 被清後又被指派（`feed.py:190`），或 tap 被開回。未重現。
+- **N4 `RealLive._die` 的 check-then-set 無鎖（`reallive.py:169-171`）。** 兩條執行緒同時死亡可各印一次 fatal、各起一條 `real-close`；`_closing`（:183）使關閉只做一次，故只是重複訊息。
+- **N5 `RealRunner.failed`。** `_loop` 在鎖外經 `_die` 寫（`realrun.py:96`、:146-147），real-frames 鎖外讀（`reallive.py:201`）。單次寫入、布林語意，無害。
+- **N6 `LoopStats` 鎖外併發。** `observe` 於 tick 鎖外（`realrun.py:90`），crank rig 於 `window()`／`summary()` 讀（`rigfold.py:37`，`rigengine.py:118`）。`_Acc.add` 先 `n += 1`（`realrun.py:201`）再 `hist[...] += 1`，`p99()` 以 `n` 算秩，併發讀理論上可觸發 `AssertionError("histogram count disagrees with n")`。實測：1 寫 + 1 讀、`sys.setswitchinterval(5e-4)`、20 s，讀取 193,846 次，AssertionError 0 次。窗口存在但未見重現。
+- **N7 `RawLog.dropped`。** 各生產者（tick、命令、reader）以 `+=` 寫（`linklog.py:74,82,91`），無鎖。風險：健康計數偏低。
+- **N8 `_stopped_here`。** 集合無鎖，hub（`reallive.py:145,153`）與 real-commands（:243）互改；順序由 Inbox 的鎖（`reallive.py:148`）保證。未見問題。
+- **N9 `RealRunner.attach`（`realrun.py:53-62`）無鎖寫 `host`。** 安全性靠 `stop()` 的 join（`realrun.py:70-73`，逾時 2 s 則無保障）。
+- **N10 `sent_times`。** tick append（`realmachine.py:112`）與 real-link clear（`linksup.py:67`）無鎖；deque 單一操作在 GIL 下原子，無害。
+- **N11 卡片的計數與歸屬修正。** `reallive.py:80-82` 建立 3 條常駐執行緒（frames、commands、watch），不是 4；real-close、real-stop 為臨時；camd 不是 `host.server` 的子行程，它的執行緒不在本行程。
+
+### 事件去處（記錄 sink）
+
+| 事件（來源） | sink | 誰讀 |
+|---|---|---|
+| stderr／stdout：`fatal`（`reallive.py:172`）、host 死亡 traceback（`realrun.py:148`）、raw log 寫入失敗（`linklog.py:42`）、`logging` 的 `host.link` 錯誤（`linksup.py:31,154,158,162`；repo 內無 handler 設定，走 Python lastResort 到 stderr）、啟動橫幅（`server.py:157`）、emulator `EMU_DONE`（`emulator.py:358`） | launchd：`~/sp2-state/logs/<svc>.out.log`、`.err.log`（`deploy/launchd/com.stewart2.real.plist.in:39-41`，sim `:37-39`，camd `:38-40`）；超過 `SP2_LOG_MAX_MB`（預設 50 MB）輪替（`deploy/sp2-host.sh:53-58`） | 人 |
+| session `log.add`（`EventLog`：環＋JSONL）：`session`（`realsession.py:84`）、`connect`／`up`／`connect_refused`（`linksup.py:69,75,79`）、`state`（`linkcore.py:222`）、`config`（`linkcore.py:149`）、`stop`（`linksup.py:127,201`）、`lost`（`linksup.py:198`）、`reconnect_failed`（:150）、`reader_error`（:160）、`write_stall`／`slow_write`（`linkcore.py:134,136`）、`closed`（`realmachine.py:82`）、`ticks`（`realsession.py:248`）、`camera_fault`（`realrun.py:144`）、`host_died`（`realrun.py:150`）、`watchdog_hold`（`realdrive.py:115`）、`leader_left`（`realdrive.py:135`）、`g474_boot`／`health`／`fault_snapshot`／`linkwatch_error`（`linkwatch.py:58,63,84,86`）、`pin_failed`（`linklog.py:216`） | JSONL 只在給了 `--log` 時寫（`realsession.py:79`；real 由 `deploy/sp2-host.sh:70` 指向 `~/sp2-state/links/link-<utc>.jsonl`）；環保留最近 5000 筆（`linklog.py:173`） | 人；程式只在測試讀 `events()`（`tests/test_realmachine.py:48,106`，`tests/test_real_emu.py:72`） |
+| raw 位元組（`<log>.raw.<n>`，每段 32 MB、留 16 段；TARGET／POWER／CONFIG 寫出與讀入的 chunk）：`linklog.py:45-117` | `RawLog` 寫執行緒（`linklog.py:59,76-78`）；故障快照硬連結成 `<base>.pin<k>.<n>`（`linklog.py:123-142`，由 `linkwatch.py:83` 呼叫） | `read_raw`／`replay`（`linklog.py:152,165`）→ `host/shadow/replay.py:122`、`host/shadow/events.py` |
+| tape `run-<stamp>.jsonl`（每 tick 的 host 狀態、命令、感測器列） | `RunWriter` 寫執行緒（`host/tapes/tape.py:44`），由 `host/scriptrun.py:117` 建立；`line()` 只由 tick 呼叫（`tape.py:58-59`） | `RunLog.from_tape`（`host/tapes/runlog.py:103`）→ `host/tapes/tape_export.py:91`、`host/cal/calmarks.py:60`、`host/cal/calrecord.py:195`、`host/analysis/replay.py`、`host/analysis/gap.py:43` |
+| 試驗與校正產物：`<runs>/<record>.npz`（`host/served/realdrive.py:111`）；`visionlog.jsonl`（`host/camera/visioncal.py:38`）；`skiplog.jsonl`（`host/cal/skipmonitor.py:40`）；`legs-ledger.jsonl`（`host/tapes/tapestat.py:150`，由 `host/analysis/gap.py:8` 追加） | 各檔直接寫 | `RunLog.load`（`ident/dossier.py:37`，`ident/step_drive.py:58`）；`visionlog`、`skiplog` 在 `host/`、`vision/` 內無讀者，只 `tests/test_skip_fixture.py` 引用；ledger 由 `gap.py` 讀寫 |
+| `deploy.log`（JSONL，每步一行）：`deploy/deploy-felix.sh:61-68` `log()`、`deploy/harvest-assets.sh:34` | `~/sp2-state/deploy.log` | `tests/test_deploy_scripts.py:176,228`；人 |
+| `backup.log`（JSONL，每次執行的步驟）：`deploy/backup.sh:17` `note()` | `~/sp2-state/backup.log` | 程式無讀者（grep）；人。backup 的 stdout／stderr 另經 launchd（`deploy/launchd/com.stewart2.backup.plist.in:34-36`） |
+| launchd `.out`／`.err`：real、sim、camd（上列 plist）；backup；lanewatch（`deploy/launchd/com.stewart2.lanewatch.plist.in:28-30`，`~/tmp/sp2/`） | `~/sp2-state/logs/` 與 `~/tmp/sp2/` | 人 |
+| 子行程 stdout 協定（不是 log）：`EMU_WORLD`、`EMU_BALL`、`EMU_DISTURB`（`host/emu/process.py:36-43`） | 父行程記憶體（`world`、`replies`） | `EmuProcess.ask`（`emu/process.py:45-56`） |
+
 ## 生成物與測試
 
 - 指令全表與旗標見 [`workflow.md`](workflow.md)；`npm run build` 約 70 s，一律背景跑。
