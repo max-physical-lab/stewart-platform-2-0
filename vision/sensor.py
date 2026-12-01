@@ -114,7 +114,7 @@ class VisionSensor:
                 if g is None:
                     break
                 self._process(g)
-        except Exception as e:  # surfaced by update(): a dead camera must not read as "no ball"
+        except Exception as e:  # noqa: BLE001 surfaced by update(): a dead camera must not read as "no ball"
             self.error = e
         finally:
             self.ended.set()

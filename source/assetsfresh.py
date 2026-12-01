@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     pair = "--with-pair" in args
     try:
         lines = refusals(pair=pair)
-    except Exception:  # a crash is not a stale product: the callers must not tell a user to rebuild the assets for a bug
+    except Exception:  # noqa: BLE001 a crash is not a stale product: the callers must not tell a user to rebuild the assets for a bug
         traceback.print_exc()
         return 2
     for line in lines:

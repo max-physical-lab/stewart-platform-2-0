@@ -44,7 +44,7 @@ def pair_fault(assets: Path) -> str | None:
     """None when rig.json and stewart.xml close together at the zero pose; else the reason (a mixed pair, or a pair that does not load)."""
     try:
         gap = pair_gap(assets)
-    except Exception as e:  # a pair that does not load as one model is not a pair
+    except Exception as e:  # noqa: BLE001 a pair that does not load as one model is not a pair
         return f"rig.json and stewart.xml do not load as one model ({type(e).__name__}: {e}); run `npm run build`"
     if gap > TOL_MM:
         return (f"rig.json and stewart.xml are a mixed pair: at the zero pose a mount misses its socket by {gap:.3f} mm "

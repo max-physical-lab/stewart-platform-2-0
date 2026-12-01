@@ -132,7 +132,7 @@ class Camd:
                     taps = list(self.taps)
                 for t in taps:
                     t.put(Grab(img, g.t_recv, g.t_capture, g.index))
-        except Exception as e:  # CameraError and anything else: the camera is gone
+        except Exception as e:  # noqa: BLE001 CameraError and anything else: the camera is gone
             self._die(gen, repr(e))
 
     def _die(self, gen: int, why: str) -> None:
@@ -165,7 +165,7 @@ class Camd:
                                       "ids": ids, "px": px})
                     self.cv.notify_all()
                 self._log(img, g.t_recv, ids, px)
-            except Exception as e:  # a detector exception is counted; the head carries on
+            except Exception as e:  # noqa: BLE001 a detector exception is counted; the head carries on
                 with self.lock:
                     self.errors, self.error_last = self.errors + 1, repr(e)
 
@@ -236,7 +236,7 @@ class Camd:
         old.close()
         try:
             src = self.open_src(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 returned in the reply's msg
             self._die(gen, repr(e))
             return {"ok": False, "msg": f"profile {name}: {e!r}"}
         with self.lock:

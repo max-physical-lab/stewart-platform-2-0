@@ -304,7 +304,7 @@ def main(argv: list[str]) -> None:
         try:
             base = a.base or git("merge-base", "HEAD", "origin/main").strip()
             picked = c_units(base, a.paths)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 printed on stderr; exit 2 makes the gate fail
             print(f"source.affected --c-units: {e}", file=sys.stderr)
             sys.exit(2)
         sys.exit(0 if picked else 1)

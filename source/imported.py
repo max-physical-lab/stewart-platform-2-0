@@ -25,9 +25,11 @@ _RECORDED: dict[str, str | None] = {}  # resolved path -> sha256 of the bytes co
 def _process_start() -> float:
     try:
         import psutil
-
+    except ImportError:  # no psutil: this import's time, later than the start (more unknowns, not fewer)
+        return time.time()
+    try:
         return psutil.Process().create_time()
-    except Exception:  # no psutil: this import's time, later than the start (more unknowns, not fewer)
+    except (OSError, psutil.Error):  # a process psutil cannot read: the same fallback
         return time.time()
 
 
