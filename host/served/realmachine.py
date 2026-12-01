@@ -179,7 +179,7 @@ class RealMachine(Supervisor):
             self.calib, self.expect = new, new.config().crc
             self.cfg_sent = -1e9
 
-    def origin(self, turns: dict[int, int]) -> None:
+    def origin(self, turns: dict[int, int], origin: dict | None = None) -> None:
         """ORIGIN (host/link/wire.py): set each leg's whole crank turn (`turns`: leg -> k) in the G474's frame, live: nothing moves. Only while off
         or stopped. The calibration this machine holds takes the same turns, so the CRC the G474 reports stays ours; the caller saves it.
         ValueError: refused (the G474's reason); LinkError: no link or no answer (declared lost: the G474 may or may not have applied it)."""
@@ -199,7 +199,7 @@ class RealMachine(Supervisor):
         ok = False
         try:
             self._write(wire.OriginCmd(seq, tuple(turns.get(i, wire.NO_TURN) for i in range(wire.N))))
-            self.log.add("origin", seq=seq, turns=dict(turns), cfg=self.expect)
+            self.log.add("origin", seq=seq, turns=dict(turns), cfg=self.expect, **(origin or {}))  # (origin: who asked, host/cal/calstore.py origin_of)
             rep = self._await_reply(seq)
             self.log.add("reply", action="origin", seq=seq, ok=rep.ok, text=rep.text)
             ok = rep.ok

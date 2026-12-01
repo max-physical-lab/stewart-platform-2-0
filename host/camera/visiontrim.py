@@ -43,10 +43,17 @@ class VisionTrim:
         self._rows: list[np.ndarray] = []
         self._lock = threading.Lock()
 
-    def set_on(self, on: bool) -> None:
+    def set_on(self, on: bool, who: str | None = None, client: str | None = None) -> None:
+        """`who`/`client`: the page that turned the follow on (the lease holder's name, its page): every increment records it."""
         with self._lock:
             self.on, self._rows = bool(on), []
             self.since = self.clock()
+            self.issuer = (who, client)
+
+    def origin(self) -> dict:
+        from host.cal.calstore import origin_of
+        who, client = getattr(self, "issuer", (None, None))
+        return origin_of("vision", verb="calrun.vision.follow", who=who, client=client)
 
     def consume(self, row: dict) -> None:
         """One stream row (host/camera/visionstream.py, called on its thread in detection order)."""
@@ -77,7 +84,7 @@ class VisionTrim:
             self.since = self.clock()
             self._rows = []
         for i in fix:
-            caltrim.trim(self.live, i, -float(med[i]))
+            caltrim.trim(self.live, i, -float(med[i]), origin=self.origin())
         self.counts["applied"] += 1
         self.events.append({"at": at, "legs": fix, "deg": [round(-float(med[i]), 3) for i in fix]})
 

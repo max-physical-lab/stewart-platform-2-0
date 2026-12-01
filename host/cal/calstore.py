@@ -102,6 +102,13 @@ def _rule(actor: str) -> tuple[str, frozenset[str] | None]:
     return p, ACTOR_KEYS[p]
 
 
+def origin_of(source: str, verb: str | None = None, who: str | None = None, client: str | None = None, **extra) -> dict:
+    """Who wrote a calibration version, recorded on it (`write.origin`, the history index row, a journal entry): `source` is what the
+    write is for (manual, landing, vision, trim, skip, fold, restore, reconcile, rollback, or an actor for the bring-up's writers); `verb` the
+    page's verb when a page asked; `who` the lease holder's name and `client` its page (None when nothing asked, as a job's own write)."""
+    return {"source": source, "verb": verb, "who": who, "client": client, **extra}
+
+
 class CalStore:
     def __init__(self, path: str | Path | None = None, geom: dict | None = None, *, lock_timeout: float = 10.0, fullsync: bool = True):
         """lock_timeout: the control thread passes ~0.05 (its tick must not wait); only a CLI waits the default. fullsync=False: tests."""
@@ -282,11 +289,11 @@ class CalStore:
         sys.stderr.write(f"calstore: removed the stale hub marker {p} ({why}): {(raw or '')[:200]!r}\n")
 
     def update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None,
-               guard: Iterable[str] = (), create: bool = False) -> dict:
+               guard: Iterable[str] = (), create: bool = False, origin: dict | None = None) -> dict:
         """Run fn on a copy of the file under the lock; write it back as rev+1. `expect_rev` (the rev the caller loaded) with `guard` (the host
         keys it writes): Conflict if another writer changed one of those after it; without `guard`, if the rev moved at all; None = unchecked
         (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error)."""
-        return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create)
+        return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin)
 
     def adopt(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_digest: str | None) -> dict:
         """Only `calcli adopt` uses this: the file was rewritten by a program that does not know the store (ForeignWrite otherwise), and is
@@ -295,8 +302,9 @@ class CalStore:
         return self._update(actor, reason, fn, accept_foreign=True, expect_digest=expect_digest)
 
     def _update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None, guard: Iterable[str] = (),
-                create: bool = False, accept_foreign: bool = False, expect_digest: str | None = None) -> dict:
+                create: bool = False, accept_foreign: bool = False, expect_digest: str | None = None, origin: dict | None = None) -> dict:
         prefix, allowed = _rule(actor)
+        org = origin_of(actor) if origin is None else origin
         with self._lock(actor):
             self._refuse_if_held()
             raw = self._bytes()
@@ -342,7 +350,8 @@ class CalStore:
                 else:  # a writer with no rig (emu, sim, a tool): the stamp would now describe numbers it did not make, so it goes (the gate warns)
                     doc.pop("geom", None)
             doc["rev"] = new_rev
-            doc["write"] = {"rev": new_rev, "actor": actor, "reason": reason, "at": at, "keys": keys, "host": socket.gethostname(), "pid": os.getpid()}
+            doc["write"] = {"rev": new_rev, "actor": actor, "reason": reason, "at": at, "keys": keys, "host": socket.gethostname(), "pid": os.getpid(),
+                            "origin": org}
             if raw is not None and "rev" not in before and not calhist.has_rev(hdir, 0):  # (a legacy file: keep its own bytes as rev 0)
                 snap0 = calhist.write_snapshot(hdir, 0, "adopt", at, raw, fsync=self.fullsync)
                 calhist.append_index(hdir, {"rev": 0, "at": at, "actor": "adopt", "reason": "a legacy file, as it was", "keys": sorted(before),
@@ -350,8 +359,8 @@ class CalStore:
             data = canonical(doc)
             snap = calhist.write_snapshot(hdir, new_rev, actor, at, data, fsync=self.fullsync)
             durable.replace_file(self.path, data, fullsync=self.fullsync)
-            calhist.append_index(hdir, {"rev": new_rev, "at": at, "actor": actor, "reason": reason, "keys": keys, "sha256": calhist.digest(data),
-                                        "bytes": len(data), "file": snap.name}, fsync=self.fullsync)
+            calhist.append_index(hdir, {"rev": new_rev, "at": at, "actor": actor, "reason": reason, "keys": keys, "origin": org,
+                                        "sha256": calhist.digest(data), "bytes": len(data), "file": snap.name}, fsync=self.fullsync)
             return doc
 
     def _check_guard(self, before: dict, have: int, expect_rev: int | None, guard: tuple[str, ...]) -> None:
@@ -370,22 +379,24 @@ class CalStore:
 
     # the journal: an operation that outlives one write (ORIGIN: the G474 is relabelled before the file can be)
     def begin(self, op: str, actor: str, payload: dict, *, expect_rev: int | None, guard: Iterable[str] = ("turns", "zero"),
-              op_id: str | None = None, seed: dict | None = None) -> dict:
+              op_id: str | None = None, seed: dict | None = None, origin: dict | None = None) -> dict:
         """Write `pending` before anything moves. The same op_id again = the operation's next round (round + 1, new/k_of/want replaced);
-        another id while one is pending: Conflict(kind="journal"). `seed`: the file to create when there is none."""
+        another id while one is pending: Conflict(kind="journal"). `seed`: the file to create when there is none. `origin` (origin_of) is
+        the journal entry's and the write's record of who asked."""
+        org = origin_of(actor) if origin is None else origin
         def fn(doc: dict) -> None:
             if seed is not None and not doc:
                 doc.update(deepcopy(seed))
             cur = doc.get("pending")
             if cur is None:
                 doc["pending"] = {**payload, "id": op_id or uuid.uuid4().hex[:8], "op": op, "actor": actor, "at": calhist.now(),
-                                  "base_rev": expect_rev, "round": 1, "state": "begun"}
+                                  "base_rev": expect_rev, "round": 1, "state": "begun", "origin": org}
             elif op_id is not None and cur.get("id") == op_id:
                 doc["pending"] = {**cur, **{k: v for k, v in payload.items() if k in ("new", "k_of", "want")}, "round": cur.get("round", 1) + 1}
             else:
                 raise Conflict(f"calibration has a pending {cur.get('op')} ({cur.get('id')}) from {cur.get('actor')}: reconcile or discard it first",
                                "journal", by=cur.get("actor"))
-        return self.update(actor, f"begin {op}", fn, expect_rev=expect_rev, guard=guard, create=seed is not None)
+        return self.update(actor, f"begin {op}", fn, expect_rev=expect_rev, guard=guard, create=seed is not None, origin=org)
 
     def _pending(self, doc: dict, op_id: str) -> dict:
         cur = doc.get("pending")
@@ -393,7 +404,7 @@ class CalStore:
             raise Conflict(f"no pending operation {op_id!r} (have {cur.get('id') if cur else None!r})", "journal")
         return cur
 
-    def commit(self, op_id: str, actor: str, apply: Callable[[dict], None], reason: str) -> dict:
+    def commit(self, op_id: str, actor: str, apply: Callable[[dict], None], reason: str, origin: dict | None = None) -> dict:
         """Apply the operation and drop `pending`. The legs it names (`pending.legs`) are folded: their trimmed zero (trim_pending) is
         superseded by the zero just set, so they leave trim_pending (the whole of it when none is left)."""
         def fn(doc: dict) -> None:
@@ -407,17 +418,19 @@ class CalStore:
                     doc["trim_pending"] = {**tp, "legs": left}
                 else:
                     del doc["trim_pending"]
-        return self.update(actor, reason, fn)
+        return self.update(actor, reason, fn, origin=origin)
 
-    def abort(self, op_id: str, actor: str, why: str, rolled_back: bool | str) -> dict:
+    def abort(self, op_id: str, actor: str, why: str, rolled_back: bool | str, origin: dict | None = None) -> dict:
         """Drop `pending`, saying why. Not for rolled_back == "unknown" (the machine may hold the new state: reconcile decides)."""
+        org = origin_of(actor) if origin is None else origin
+
         def fn(doc: dict) -> None:
             self._pending(doc, op_id)
             del doc["pending"]
-            doc["last_abort"] = {"id": op_id, "at": calhist.now(), "why": why, "rolled_back": rolled_back}
-        return self.update(actor, f"abort: {why}", fn)
+            doc["last_abort"] = {"id": op_id, "at": calhist.now(), "why": why, "rolled_back": rolled_back, "origin": org}
+        return self.update(actor, f"abort: {why}", fn, origin=org)
 
-    def restore(self, rev: int, actor: str, reason: str, *, expect_rev: int | None) -> dict:
+    def restore(self, rev: int, actor: str, reason: str, *, expect_rev: int | None, origin: dict | None = None) -> dict:
         """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending.
         `expect_rev` (the rev the caller read): Conflict if the file moved since, so a newer rev is never replaced unseen."""
         old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending")}  # (its geom too)
@@ -428,4 +441,4 @@ class CalStore:
             for k in [k for k in doc if k not in ("rev", "write", "host_writes")]:
                 del doc[k]  # (the geometry stamp included: the rev's numbers come back with the geometry they were made for)
             doc.update(deepcopy(old))
-        return self.update(actor, reason, fn, expect_rev=expect_rev)
+        return self.update(actor, reason, fn, expect_rev=expect_rev, origin=origin)

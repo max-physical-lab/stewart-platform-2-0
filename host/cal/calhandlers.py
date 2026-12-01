@@ -5,6 +5,7 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 
 from __future__ import annotations
 
+from host import leasing
 from host.cal import calreads, calwrites
 
 
@@ -17,10 +18,16 @@ def read(live, page, msg: dict) -> None:
         calreads.answer(live, page, msg, calreads.read(msg))
 
 
+def issuer(live, page) -> tuple[str | None, str]:
+    """Who asked: the lease holder's name for this page, and the page (its client id). Recorded on every write the page's verb makes."""
+    return leasing.who(live, page), f"page #{page}"
+
+
 def write(action: str):
     """calrun.trim / current / zero.apply: the crank-level writes (host/cal/calwrites.crank_write), one handler per action."""
     def handler(live, page, msg: dict) -> None:
-        calreads.answer(live, page, msg, calwrites.crank_write(live, action, msg))
+        who, client = issuer(live, page)
+        calreads.answer(live, page, msg, calwrites.crank_write(live, action, msg, who=who, client=client))
     return handler
 
 
@@ -31,7 +38,7 @@ def vision_apply(live, page, msg: dict) -> None:
     vc = getattr(live, "vision", None)
     if vc is None:
         raise ValueError("calrun.vision.apply: this machine has no vision calibration (no camera)")
-    vc.calibrate()
+    vc.calibrate(*issuer(live, page))
     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
 
 
@@ -42,12 +49,14 @@ def vision_follow(live, page, msg: dict) -> None:
     vc = getattr(live, "vision", None)
     if vc is None:
         raise ValueError("calrun.vision.follow: this machine has no vision calibration (no camera)")
-    vc.set_follow(bool(msg["on"]))
+    vc.set_follow(bool(msg["on"]), *issuer(live, page))
     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
 
 
 def restore(live, page, msg: dict) -> None:
-    calreads.answer(live, page, msg, calwrites.restore(live, msg))
+    from host.cal.calstore import origin_of
+    who, client = issuer(live, page)
+    calreads.answer(live, page, msg, calwrites.restore(live, msg, origin_of("restore", verb="calrun.restore", who=who, client=client)))
 
 
 def lens_record(live, page, msg: dict) -> None:

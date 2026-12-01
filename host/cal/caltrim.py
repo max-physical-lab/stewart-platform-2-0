@@ -23,7 +23,7 @@ import numpy as np
 
 from host.cal import calhist
 from host.cal import calib as _calib
-from host.cal.calstore import LOCK_WAIT_S, CalStore, Conflict
+from host.cal.calstore import LOCK_WAIT_S, CalStore, Conflict, origin_of
 
 RETRY_S, RETRIES = 0.2, 50  # the store busy (its lock taken): try again, for up to ~10 s
 _jobs: queue.Queue = queue.Queue()
@@ -31,8 +31,9 @@ _worker: threading.Thread | None = None
 _start = threading.Lock()
 
 
-def trim(live, leg: int, deg: float) -> str:
-    """Leg `leg` moves by `deg` crank degrees: its zero by −deg (the host sends q − zero), now in memory, then in the file."""
+def trim(live, leg: int, deg: float, origin: dict | None = None) -> str:
+    """Leg `leg` moves by `deg` crank degrees: its zero by −deg (the host sends q − zero), now in memory, then in the file. `origin`
+    (origin_of) is who asked for it: the page's trim, or the vision follow's loop."""
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
         raise ValueError("trim: a leg (0-5) and a step in degrees (not 0)")
     s = live.session
@@ -43,7 +44,7 @@ def trim(live, leg: int, deg: float) -> str:
         s.host.cal = cal
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
-    _post((s, f"trim leg {leg} {deg:+g}"))
+    _post((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
     return f"leg {leg} {deg:+g}°"
 
 
@@ -58,9 +59,9 @@ def _post(job) -> None:
 
 def _drain() -> None:
     while True:
-        s, reason = _jobs.get()
+        s, reason, origin = _jobs.get()
         try:
-            _save(s, reason)
+            _save(s, reason, origin)
         except Exception as e:  # a write that failed for good is said in the log; the host's trim stays (it is the machine's)
             log = getattr(s, "log", None)
             if log is not None:
@@ -69,7 +70,7 @@ def _drain() -> None:
             _jobs.task_done()
 
 
-def _save(s, reason: str) -> None:
+def _save(s, reason: str, origin: dict) -> None:
     """The running zero (host.cal, read now: the presses since are in it) as the file's; beyond MAX_ZERO into trim_pending."""
     with s.runner.lock:
         cal = None if s.host.cal is None else [float(z) for z in s.host.cal]
@@ -79,7 +80,7 @@ def _save(s, reason: str) -> None:
     put = _calib.trim_put(cal, calhist.now())
     for k in range(RETRIES):
         try:
-            doc = CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put)
+            doc = CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, origin=origin)
             break
         except Conflict as e:
             if e.kind != "locked" or k == RETRIES - 1:

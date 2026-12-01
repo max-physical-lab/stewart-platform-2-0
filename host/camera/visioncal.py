@@ -159,9 +159,11 @@ class VisionCal:
         st = acquire(self.live, frames=frames, tau=self.tau[0])
         return st if "q" in st else {**st, "why": no_still(st)}
 
-    def calibrate(self) -> None:
-        """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy."""
+    def calibrate(self, who: str | None = None, client: str | None = None) -> None:
+        """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy.
+        `who`/`client`: the page that asked (the write records it)."""
         self._ask("calibrate")
+        self.issuer = (who, client)
 
     def _ask(self, job: str) -> None:
         if self.busy or self._asked.is_set():
@@ -192,7 +194,7 @@ class VisionCal:
             self.busy, self.progress = True, {"job": job, "step": "", "k": 0, "n": 1}
             try:
                 if job == "calibrate":
-                    self.result = {"at": time.time(), **visionzero.calibrate(self)}
+                    self.result = {"at": time.time(), **visionzero.calibrate(self, getattr(self, "issuer", (None, None)))}
                 else:
                     self.record(self.one())
             finally:

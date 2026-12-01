@@ -174,7 +174,7 @@ def trim_put(zero, at: str):
 
 
 def store_write(base: Calib, actor: str, reason: str, put, guard: tuple[str, ...], path: str | Path | None = None, *,
-                lock_timeout: float = 10.0, geom: dict | None = None) -> dict:
+                lock_timeout: float = 10.0, geom: dict | None = None, origin: dict | None = None) -> dict:
     """`put(doc)` changes the keys `actor` owns, under the store's lock. `base.rev` guards `guard` against a writer that came since
     (Conflict); a file that is not there yet is created whole from `base`. `geom`: the rig's geometry (host/cal/calgeom.py geom_of) the
     numbers are made for; the store stamps it on a host write. -> the file as written."""
@@ -187,7 +187,7 @@ def store_write(base: Calib, actor: str, reason: str, put, guard: tuple[str, ...
         put(doc)
 
     return CalStore(path, geom, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=base.rev, guard=guard,
-                                                                 create=not path.exists())
+                                                                 create=not path.exists(), origin=origin)
 
 
 def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0,

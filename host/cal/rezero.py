@@ -32,7 +32,7 @@ import numpy as np
 
 from . import calib as _calib
 from .calib import TURN, Calib  # (one crank turn, the motor's through the 1:16 belt: host/cal/calib.py has the one definition)
-from .calstore import CalStore
+from .calstore import CalStore, origin_of
 from ..link.wire import N, QOK_ALL
 
 STILL = math.radians(0.05)  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
@@ -106,7 +106,7 @@ def _set_legs(legs, new: Calib):
     return apply
 
 
-def _hold(machine, store: CalStore, op_id: str, why: str, actor: str) -> None:
+def _hold(machine, store: CalStore, op_id: str, why: str, actor: str, origin: dict | None = None) -> None:
     """The machine may hold a state the file does not name: Enable is refused until the next open reconciles it."""
     machine.hold_enable = f"cal_pending: rezero {op_id} outcome unknown ({why})"
 
@@ -114,29 +114,32 @@ def _hold(machine, store: CalStore, op_id: str, why: str, actor: str) -> None:
         if "pending" in doc:
             doc["pending"]["state"] = "unknown"
     with contextlib.suppress(Exception):  # (the file is busy or gone: the pending it holds stays as it is, and the hold stands)
-        store.update(actor, f"{op_id} outcome unknown: {why}", mark)
+        store.update(actor, f"{op_id} outcome unknown: {why}", mark, origin=origin)
 
 
-def _undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict[int, int], moved: bool, why: str) -> None:
+def _undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict[int, int], moved: bool, why: str, origin: dict) -> None:
     """Put the machine back as it was and close the journal. Nothing moved: only the journal closes. Otherwise ORIGIN to `floor0` (the whole
     turn each leg read before: nothing moves, the fraction is kept, so the legs read as they did) and the file's zero is the one it had."""
     if op_id is None:  # (the journal was never written: nothing to undo)
         return
+    rolling = {**origin, "verb": "rollback"}  # (who asked is the operation's; this write is its undo)
     if not moved:
-        store.abort(op_id, ACTOR, why, rolled_back=False)
+        store.abort(op_id, ACTOR, why, rolled_back=False, origin=rolling)
         return
     m = session.machine
-    m.origin(floor0)
+    m.origin(floor0, origin=rolling)
     m.calib = replace(m.calib, zero=base.zero)  # (the turns the G474 holds stay: its CRC is then ours; the session keeps the calibration it had)
-    store.abort(op_id, ACTOR, why, rolled_back=True)
+    store.abort(op_id, ACTOR, why, rolled_back=True, origin=rolling)
 
 
-def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0) -> dict:
+def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0,
+           origin: dict | None = None) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
     (a leg that reads wrong after ORIGIN is asked again, three times; then ORIGIN is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
     anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock)."""
     legs = sorted(set(int(i) for i in legs))
+    origin = origin_of("unknown", verb="rezero") if origin is None else origin  # (every caller names its source; see calstore.origin_of)
     if not legs or any(not 0 <= i < N for i in legs):
         raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")
     truth = np.asarray(truth, float)
@@ -169,10 +172,10 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
                 want = have + np.round((truth - have) / TURN) * TURN
             k_of, new = plan(m.calib, q, want, legs)
             doc = store.begin("rezero", ACTOR, _payload(legs, k_of, want, new, floor0), expect_rev=base.rev, op_id=op_id,
-                              seed=None if store.path.exists() else base.to_json())  # (the file's first version: the base, as it was)
+                              seed=None if store.path.exists() else base.to_json(), origin=origin)  # (the file's first version: the base, as it was)
             op_id = doc["pending"]["id"]
             try:
-                m.origin(k_of)
+                m.origin(k_of, origin=origin)
             except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)
                 raise
             except BaseException:  # no answer: the G474 may hold the new frame
@@ -184,7 +187,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
             miss = np.abs(read - want)[legs]
             if np.all(miss < TOLERANCE):
                 try:
-                    doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}")
+                    doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}", origin=origin)
                 except BaseException as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
                     state, landed = _landed(store, op_id)
                     if state == "unknown":  # the file may hold the new frame: hold, never ORIGIN back or abort (the outer handler)
@@ -202,13 +205,13 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
         raise ValueError(f"rezero: legs read {np.degrees(miss).round(2).tolist()}° off after three tries: not saved")
     except BaseException as e:
         if unknown is not None and op_id is not None:  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
-            _hold(m, store, op_id, unknown, ACTOR)
+            _hold(m, store, op_id, unknown, ACTOR, origin)
             raise
         try:
-            _undo(session, store, op_id, base, floor0, moved, f"{type(e).__name__}: {e}")
+            _undo(session, store, op_id, base, floor0, moved, f"{type(e).__name__}: {e}", origin)
         except BaseException as undo_err:  # (the rollback or its journal entry failed: the outcome is unknown until reconcile)
             if moved and op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
-                _hold(m, store, op_id, f"rollback failed ({undo_err})", ACTOR)
+                _hold(m, store, op_id, f"rollback failed ({undo_err})", ACTOR, origin)
         raise
 
 
@@ -236,18 +239,19 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
     if not pend:
         return calib
     oid = pend.get("id")
+    ro = origin_of("reconcile", verb="reconcile", settles=pend.get("origin"))  # (the write records what it settles: the journal's origin)
     clock = getattr(machine, "clock", None)
     now, sleep = (clock.now, clock.sleep) if clock is not None else (time.monotonic, time.sleep)
     end = now() + wait
     while not _valid(machine) and now() < end:
         sleep(0.01)
     if not _valid(machine):
-        _hold(machine, store, oid, "no valid status to tell what the G474 holds", RECONCILE)
+        _hold(machine, store, oid, "no valid status to tell what the G474 holds", RECONCILE, ro)
         _note(log, op=pend.get("op"), id=oid, branch="held")
         return calib
     cfg, new = machine.msg.cfg, _pending_calib(calib, pend)
     if cfg == calib.config().crc:  # the G474 holds the file's config: ORIGIN never landed, or was undone
-        store.abort(oid, RECONCILE, "G474 holds the file's config: ORIGIN never landed or was undone", rolled_back=True)
+        store.abort(oid, RECONCILE, "G474 holds the file's config: ORIGIN never landed or was undone", rolled_back=True, origin=ro)
         _note(log, op=pend.get("op"), id=oid, branch="aborted")
         return calib
     if new is not None and cfg == new.config().crc:  # the G474 holds what the operation made: the file never got it
@@ -255,21 +259,21 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
         if machine.adopt(new):
             read = machine.status().q + new.zero_error
             if np.all(np.abs(read - np.asarray(pend["want"], float))[legs] < TOLERANCE):
-                doc = store.commit(oid, RECONCILE, _set_legs(legs, new), "reconcile rezero")
+                doc = store.commit(oid, RECONCILE, _set_legs(legs, new), "reconcile rezero", origin=ro)
                 out = replace(new, rev=doc["rev"])
                 machine.calib = out
                 _note(log, op=pend.get("op"), id=oid, branch="committed", rev=doc["rev"])
                 return out
             try:  # the legs do not read what the operation wanted: put the G474 back to the whole turns it read before (the journal's floor0)
-                machine.origin({int(i): int(k) for i, k in pend["floor0"].items()})
+                machine.origin({int(i): int(k) for i, k in pend["floor0"].items()}, origin={**ro, "verb": "rollback"})
             except BaseException as e:
-                _hold(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE)
+                _hold(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE, ro)
                 _note(log, op=pend.get("op"), id=oid, branch="unknown")
                 return new
             machine.calib = replace(machine.calib, zero=calib.zero)  # (the turns the G474 holds stay: its CRC is then the machine's)
-            store.abort(oid, RECONCILE, "legs do not read the wanted angle after ORIGIN: undone", rolled_back=True)
+            store.abort(oid, RECONCILE, "legs do not read the wanted angle after ORIGIN: undone", rolled_back=True, origin=ro)
             _note(log, op=pend.get("op"), id=oid, branch="undone")
             return calib
-    store.abort(oid, RECONCILE, "G474 reset: file authoritative", rolled_back=False)  # (another config: the file is the truth)
+    store.abort(oid, RECONCILE, "G474 reset: file authoritative", rolled_back=False, origin=ro)  # (another config: the file is the truth)
     _note(log, op=pend.get("op"), id=oid, branch="reset")
     return calib

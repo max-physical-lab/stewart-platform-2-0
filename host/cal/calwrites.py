@@ -17,7 +17,7 @@ from host.cal import calhist, rezero
 from host.link import wire
 from host.cal import calib as _calib
 from host.cal.calreads import store
-from host.cal.calstore import LOCK_WAIT_S, Conflict
+from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from core.profile import min_jerk
 from host.refused import Refused
 from host.cranklevel.rigdata import TRIM_PEAK
@@ -28,9 +28,10 @@ MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/
 ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/cal/skipapply.py); landing (the reads confirmed)
 
 
-def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None = None) -> _calib.Calib:
+def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> _calib.Calib:
     """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
-    doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom)
+    doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom,
+                             origin=origin)
     return _calib.adopt(base, doc, zero)
 
 
@@ -47,7 +48,7 @@ def _no_file() -> Refused:
     return Refused("no calibration file behind this session (the emulator): trim and current need the real machine")
 
 
-def trim(eng: Engine, leg: int, deg: float) -> str:
+def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None) -> str:
     """Leg `leg`'s theta moves by deg now: its raw command shifts by dq and its zero by -dq, so the theta it is called stays and the leg
     really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it.
     The checks, the store write and the memory update are one step under eng.lock (calstore's lock is taken inside it, waited on up to
@@ -68,7 +69,8 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
         z = eng.zero_deg.copy()
         z[leg] -= dq
         try:
-            new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", getattr(s, "geom", None))
+            new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", getattr(s, "geom", None),
+                             origin or origin_of("trim", verb="calrun.trim"))
         except Conflict as e:
             raise _conflict(e) from e
         s.calib = eng.m.calib = new
@@ -84,7 +86,7 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
     return f"id{leg + 1} {deg:+g}°"
 
 
-def current(eng: Engine, ma: list[float]) -> str:
+def current(eng: Engine, ma: list[float], origin: dict | None = None) -> str:
     """The drives' working current (calibration `current_ma`, mA, six legs). The G474 takes it in a CONFIG, and a CONFIG only while it is off
     (firmware rule: the wiring is never re-mapped under power), so only then; the Enable after boots the drives with it (RAM only).
     The check, the store write and the CONFIG are one step under eng.lock: a refusal comes before the file changes."""
@@ -100,7 +102,7 @@ def current(eng: Engine, ma: list[float]) -> str:
             raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
         try:
             doc = _calib.store_write(s.calib, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",),
-                                     lock_timeout=LOCK_WAIT_S)
+                                     lock_timeout=LOCK_WAIT_S, origin=origin or origin_of("current", verb="calrun.current"))
         except Conflict as e:
             raise _conflict(e) from e
         new = _calib.adopt(s.calib, doc, s.calib.zero)
@@ -112,7 +114,7 @@ def current(eng: Engine, ma: list[float]) -> str:
 
 
 def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expect_rev: int | None, keep_fraction: bool = False,
-               source: str = "manual") -> str:
+               source: str = "manual", origin: dict | None = None) -> str:
     """calrun.zero.apply{source:"manual"}: make `legs` read `truth_deg` (theta, deg; the page's operator measured them). Refused unless the
     machine is off or stopped and the file's rev is `expect_rev`. The only route to host/cal/rezero.py's rezero.
     source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
@@ -122,13 +124,14 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     # inside it. Measured on oscar, 2026-12-01 (calstore's CalStore.update, fullsync): median 10-14 ms, p99 16 ms quiet and 39-66 ms at
     # load ~110, max 143 ms under load. So the 1 kHz tick waits for the write each time a zero is applied; rezero's own compute is not timed.
     # The 0.05 s here is the wait for calstore's lock only (a contended lock is refused, not waited on).
-    out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05)
+    out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05,
+                origin or origin_of(source, verb="calrun.zero.apply"))
     eng.zero_deg = np.degrees(eng.s.calib.zero_error)
     eng.log(f"zero.apply source={source}: legs {legs}")
     return f"zeroed {legs}: turns {out['turns']}"
 
 
-def platform_zero(live, msg: dict) -> str:
+def platform_zero(live, msg: dict, origin: dict | None = None) -> str:
     """calrun.zero.apply on the platform rig (the same checks and the same rezero as the crank-level rig's zero_apply): its truth is the
     model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there."""
     if msg.get("source") not in ("manual", "landing"):
@@ -137,7 +140,7 @@ def platform_zero(live, msg: dict) -> str:
 
     legs = legs_of(msg["legs"])
     out = _zero(live.session, legs, msg.get("truth_deg"), expect_rev(msg), msg.get("keep_fraction") is True,
-                msg["source"], 10.0)  # (the command thread: it may wait for the tick's lock)
+                msg["source"], 10.0, origin or origin_of(msg["source"], verb="calrun.zero.apply"))  # (the command thread: it may wait for the tick's lock)
     return f"zeroed {legs}: turns {out['turns']}, rev {out['rev']}"
 
 
@@ -147,7 +150,8 @@ def expect_rev(msg: dict) -> int | None:
     return None if rev is None else int(rev)
 
 
-def _zero(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float) -> dict:
+def _zero(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float,
+          origin: dict | None = None) -> dict:
     """Both rigs' zero.apply on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model)."""
     st = s.machine.status()
     if st.state not in ("off", "stopped"):
@@ -165,12 +169,12 @@ def _zero(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: 
     else:
         truth = np.radians(np.asarray(truth_deg, float))
     try:
-        return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout)
+        return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin)
     except Conflict as e:
         raise _conflict(e) from e
 
 
-def restore(live, msg: dict) -> dict:
+def restore(live, msg: dict, origin: dict | None = None) -> dict:
     """calrun.restore: the file as it was at `rev`, as a new rev. Only while the machine is off, and at the rev the page saw."""
     if live.session.machine.status().state != "off":
         raise ValueError("restore: the machine is not off (the calibration is written only with the drives off)")
@@ -178,39 +182,41 @@ def restore(live, msg: dict) -> dict:
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
     try:
-        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]))
+        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]),
+                        origin=origin or origin_of("restore", verb="calrun.restore"))
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
     return {"rev": doc.get("rev")}
 
 
-def crank_write(live, action: str, msg: dict) -> str:
+def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None) -> str:
     """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine (the skip source is
     host/cal/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
     from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
 
+    org = origin_of(str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client)  # (the page's ask, for every write it makes)
     if live.crank is None and action == "zero.apply":
-        return platform_zero(live, msg)
+        return platform_zero(live, msg, org)
     if live.crank is None and action == "trim":
         from host.cal import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)
 
-        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]))
+        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org)
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank
     if action == "trim":  # takes eng.lock itself: the check, the store write and the memory update are one step (see trim)
-        return trim(eng, int(msg["leg"]), float(msg["deg"]))
+        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org)
     if action == "current":  # likewise (see current)
-        return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
+        return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org)
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.
     # The tick stalls for that write (the known stall: see calwrites.zero_apply)
     with eng.lock:
         if msg.get("source") == "skip":
             from host.cal import skipapply  # the skip's zero, from the monitor's pending decision
 
-            return skipapply.apply(live, eng, msg)
+            return skipapply.apply(live, eng, msg, origin=org)
         if msg.get("source") not in ("manual", "landing"):
             raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual, landing or skip")
         rev = msg.get("expect_rev")
         return zero_apply(eng, legs_of(msg["legs"]), msg.get("truth_deg"), None if rev is None else int(rev),
-                          msg.get("keep_fraction") is True, source=msg["source"])
+                          msg.get("keep_fraction") is True, source=msg["source"], origin=org)
