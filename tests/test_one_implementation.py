@@ -203,7 +203,7 @@ def test_the_recorded_run_classes_name_what_they_hold():
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
     """host/crankrig is gone; its parts are the one stack's modules."""
     assert not (ROOT / "host" / "crankrig").exists()
-    for f in ("cranklevel/rigengine", "cranklevel/admit", "scriptrun", "safety/recover", "cranklevel/rigverbs", "refused", "cranklevel/rigmap", "cranklevel/rigdata"):
+    for f in ("cranklevel/rigengine", "rules/admit", "session/scriptrun", "safety/recover", "cranklevel/rigverbs", "base/refused", "rules/rigmap", "base/rigdata"):
         assert (ROOT / "host" / f"{f}.py").exists(), f
 
 

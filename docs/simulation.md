@@ -4,7 +4,7 @@
 
 ## 識別後的機器（SIM）
 
-emulator 與 SIM hub 的 plant 預設是識別後的機器：`identified.json`（`host/emu/geomsim.py`，由 REAL 已接受的擬合經 `export` 子命令匯出），沒有檔就是 CAD。`--geometry cad`（emulator）改回 CAD。檔的 CAD 幾何戳記對不上現在的 `rig.json`，或背隙為負，載入就拒絕（`load_or_refuse` 說明該怎麼做），不會靜默用錯機器。
+emulator 與 SIM hub 的 plant 預設是識別後的機器：`identified.json`（`host/emu/geomsim.py`，由 REAL 已接受的擬合經 `host.tools.calcli export` 匯出），沒有檔就是 CAD。`--geometry cad`（emulator）改回 CAD。檔的 CAD 幾何戳記對不上現在的 `rig.json`，或背隙為負，載入就拒絕（`load_or_refuse` 說明該怎麼做），不會靜默用錯機器。
 
 - `plant/identified.py` `overlay`：`kin/mech.py` `identified_rig` 的 body 位置、關節點與軸、螺栓 site 換成辨識後的值；質量與慣量仍是 CAD 的。
 - `Plant(mech=, lash=)`：`host_ik` 是主機座標系的 IK（`kin/mech.py` `identified`）。`lash` 是每驅動器的背隙（弧度）：編碼器讀數 = 曲柄 − 背隙偏移，依頂板位姿每批更新（`Plant._sync_backlash`）。近似兩點：偏移在一批內固定、沒有死區遲滯；位姿無解時保留上一次的偏移。沒有 `mech` 而給 `lash` 是錯誤；`crude` plant 不接受 `mech`。

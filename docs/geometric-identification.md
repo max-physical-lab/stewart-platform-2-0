@@ -415,7 +415,7 @@ d、f、h、i 四筆的標頭相同（store rev 88、同一組零點、圈數 [�
 - `camonly-widecam` 的捆集調整停在起點的原因沒有隔離（§8）。
 - 殘差的來源沒有分離（§4.4）：相機模型在畫面邊緣的誤差、真實幾何、柔度。
 - 腿 3 的緩坡與帶內不可重複、腿 5 正側的爬升（§4.3）：模型 B 沒有涵蓋。
-- SIM 用辨識出的機構（42dc4e16）：`host/emu/geomsim.py export` 把 REAL store 中通過驗收的擬合寫成 `identified.json`（`sp2.identified/2`：CAD 的腿、每腿的曲柄零點、驅動背隙，附它擬合時的 CAD 幾何戳記）。模擬器與 SIM hub 的主機都讀這一個檔。REAL store 目前沒有通過驗收的擬合，所以 SIM 仍是 CAD 的。擬合定案寫入 REAL 之後再 export，SIM 與 REAL 才跑同一套補償。
+- SIM 用辨識出的機構（42dc4e16）：`host.tools.calcli export` 把 REAL store 中通過驗收的擬合寫成 `identified.json`（`sp2.identified/2`：CAD 的腿、每腿的曲柄零點、驅動背隙，附它擬合時的 CAD 幾何戳記）。模擬器與 SIM hub 的主機都讀這一個檔。REAL store 目前沒有通過驗收的擬合，所以 SIM 仍是 CAD 的。擬合定案寫入 REAL 之後再 export，SIM 與 REAL 才跑同一套補償。
 - 之後的階段：可觀測性、可控性、強健性（自主恢復，無人工閘門）。
 
 ## 10. 重現

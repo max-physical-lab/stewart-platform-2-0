@@ -12,6 +12,7 @@ import pytest
 from core import durable
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py",)  # the scan reads every production module: any Python change can add a rename over a file
 RENAME_ATTRS = {"rename", "renames"}  # Path.rename, os.rename, os.renames: any receiver
 OS_MOVES = {"replace", "rename", "renames"}  # the os functions that rename over a file
 SHUTIL_MOVES = {"move"}

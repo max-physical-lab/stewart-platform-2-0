@@ -9,6 +9,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add a simulator import; the module list is read from pyproject.toml
 CONTRACT = "the real machine's modules do not import the simulator"
 MODULES = next(c["source_modules"] for c in tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
                if c["name"] == CONTRACT)
@@ -29,7 +30,7 @@ def test_the_real_hubs_freshness_judge_loads_no_simulator():
     terms run without MuJoCo or coal (source/assetsfresh.py is the one judge; its terms come from host/machine/timing.py and space/terms.py)."""
     # terms_now is called here too: the judge's terms are asked for even when web/assets lacks the files (the check would pass
     # vacuously then), so the timing module's import is what proves the terms ran.
-    code = ("import sys\nfrom source import provenance\nfrom host import deployinfo\n"
+    code = ("import sys\nfrom source import provenance\nfrom host.tools import deployinfo\n"
             "terms = provenance.terms_now('delivery.json') is not None\ndeployinfo.assets()\n"
             "print(terms, 'host.machine.timing' in sys.modules, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))")
     r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)],

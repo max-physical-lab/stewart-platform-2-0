@@ -2,8 +2,8 @@
 (host/emu/emulator.py: the plant's links, plant/identified.py) and the SIM hub's host (host/served/realsession.py: the IK it drives), so the
 two cannot disagree on the mechanism (docs/bringup.md §4.2 Apply). No file: the simulated machine is CAD's.
 
-    uv run python -m host.emu.geomsim export [--store PATH]    REAL's accepted fit (its calibration store) -> core/paths.identified_path()
-    uv run python -m host.emu.geomsim show                     what the file holds, or that there is none (CAD)
+    uv run python -m host.tools.calcli [--path P] [--rig R] export   REAL's accepted fit (the calibration file) -> core/paths.identified_path()
+    uv run python -m host.tools.calcli [--path P] [--rig R] show     what the file holds, or that there is none (CAD)
 
 The file carries the CAD geometry stamp (host/link/calgeom.py `geom_of`) it was fitted against: a rig.json that has changed since is
 refused, not silently applied to a different CAD.
@@ -11,14 +11,13 @@ refused, not silently applied to a different CAD.
 
 from __future__ import annotations
 
-import argparse
 import json
 import time
 from pathlib import Path
 
 import numpy as np
 
-from core import paths
+from core import durable, paths
 from core.rig import rig_of
 from host.link import calgeom
 from host.emu import geomread
@@ -42,9 +41,7 @@ def export(store: Path | None = None, out: Path | None = None, rig: dict | None 
            "source": {"store": str(src), "rev": doc.get("rev"), "at": doc[geomread.FIT].get("at"), "exported": time.strftime("%Y-%m-%dT%H:%M:%S")}}
     dst = Path(out) if out is not None else paths.identified_path()
     dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rec, indent=1), encoding="utf-8")
-    tmp.replace(dst)
+    durable.replace_file(dst, json.dumps(rec, indent=1).encode("utf-8"))
     return rec
 
 
@@ -75,7 +72,7 @@ def load_or_refuse(rig: dict, path: Path | None = None) -> dict | None:
         return load(rig, path)
     except ValueError as e:
         raise ValueError(f"the identified legs refused, so the simulated machine will not start: {e}. Re-export from the store "
-                         "(uv run python -m host.emu.geomsim export), or delete the file to run CAD (--geometry cad)") from e
+                         "(uv run python -m host.tools.calcli export), or delete the file to run CAD (--geometry cad)") from e
 
 
 def sections(ident: dict) -> dict:
@@ -84,26 +81,3 @@ def sections(ident: dict) -> dict:
     if ident.get("lash") is not None:
         mech |= {"lash": np.asarray(ident["lash"], float).tolist(), "lash_band": LA.BAND}
     return {geomread.MECH: mech, geomread.FIT: {"at": ident["source"].get("at"), "recs": [], "held_out": {}, "cad": {}, "file": str(paths.identified_path())}}
-
-
-def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    ex = sub.add_parser("export", help="REAL's accepted identification -> the identified-legs file")
-    ex.add_argument("--store", type=Path, default=None, help="the calibration store (default: the one the real machine reads)")
-    sub.add_parser("show", help="what the identified-legs file holds")
-    a = ap.parse_args(argv)
-    if a.cmd == "export":
-        rec = export(a.store)
-        print(f"exported {paths.identified_path()} from {rec['source']['store']} (rev {rec['source']['rev']}, fit at {rec['source']['at']})")
-    else:
-        ident = load(rig_of())
-        if ident is None:
-            print(f"no identified legs at {paths.identified_path()}: CAD")
-        else:
-            print(f"identified legs: {paths.identified_path()} (from {ident['source']['store']}, fit at {ident['source']['at']})")
-            print(f"  largest deviation per entry: {np.abs(ident['legs']).max():.4g} (mm, rad)")
-
-
-if __name__ == "__main__":
-    main()

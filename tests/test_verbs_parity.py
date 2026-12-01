@@ -6,6 +6,8 @@ import pytest
 
 from host.contract import verbs
 
+SELECTED_BY = ("*.py", "tests/fixtures/verbs.json")  # the parser's rows and the fixture derive from the verb table; the subcommand scan reads host/
+
 
 def test_cli_none_has_reason():
     for v in verbs.rows():
@@ -85,7 +87,7 @@ def test_no_handwritten_subcommands():
 
     root = Path(__file__).resolve().parents[1]
     out = sorted(str(f.relative_to(root)) for f in (root / "host").rglob("*.py") if "add_parser(" in f.read_text())
-    assert out == ["host/tools/calcli.py", "host/calrun/skipwatch.py", "host/client/cli.py"], out
+    assert out == sorted(["host/tools/calcli.py", "host/calrun/skipwatch.py", "host/client/cli.py"]), out
 
 
 def test_gui_only_has_no_flag():

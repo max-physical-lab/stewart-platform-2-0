@@ -224,14 +224,7 @@ class CalStore:
         return note["token"]
 
     def _write_marker(self, note: dict) -> None:
-        marker = self.held_path()
-        tmp = marker.with_name(f".{marker.name}.{os.getpid()}.tmp")
-        try:
-            tmp.write_text(json.dumps(note), encoding="utf-8")
-            os.replace(tmp, marker)
-        except BaseException:
-            tmp.unlink(missing_ok=True)
-            raise
+        durable.replace_file(self.held_path(), json.dumps(note).encode("utf-8"))
 
     def release_serial(self, token: str) -> None:
         """The hub lets the claim `token` (from claim_serial) go: its marker beside the calibration goes, and its note, each only while it
