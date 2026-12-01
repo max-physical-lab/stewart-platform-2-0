@@ -20,6 +20,7 @@ import numpy as np
 from host.cal import geomfit as GF
 from host.cal import geomsolve as ID
 from host.cal import geomstore as GS
+from host.cal import geomread
 from host.cal.geomanchor import differences, refit
 from kin.crank import CrankIK
 
@@ -69,7 +70,7 @@ def views(prob: ID.Problem, stills: list) -> tuple[dict, int]:
 def cards(vb, p: dict, rig: dict, doc: dict, st: dict) -> dict:
     """The train and test cards (geomfit.budget) and the test's region on CAD's legs, the store's zeros, no backlash, camera p; the
     stills left out (camera pose out of reach)."""
-    prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": GS.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6)}}, [],
+    prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": geomread.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6)}}, [],
                       CrankIK(rig))
     (vt, nt), (vh, nh) = views(prob, st["train"]), views(prob, st["test"])
     return {"train": GF.budget(vt), "test": GF.budget(vh), "region": GF.region(prob.ik0, vh), "skipped": {"train": nt, "test": nh}}

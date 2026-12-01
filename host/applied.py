@@ -175,8 +175,8 @@ class Applied:
 
 def _geom_of(doc: dict) -> dict | None:
     """The store's accepted geometric identification's sections (host/cal/geomstore.py), or None."""
-    from host.cal import geomstore as GS
-    return {k: doc.get(k) for k in (GS.SENSE, GS.MECH, GS.FIT)} if GS.accepted(doc) else None
+    from host.cal import geomread
+    return {k: doc.get(k) for k in (geomread.SENSE, geomread.MECH, geomread.FIT)} if geomread.accepted(doc) else None
 
 
 def _legs_text(geom: dict | None) -> str:

@@ -12,12 +12,14 @@ from __future__ import annotations
 import numpy as np
 
 from host.cal import geomstore as GS
+
+from host.cal import geomread
 from space.scene import home_pose
 
 
 class GeomModel:
     def __init__(self, doc: dict, rig: dict):
-        if not GS.accepted(doc):
+        if not geomread.accepted(doc):
             raise ValueError("the store has no accepted geometric identification (geomfit.accepted)")
         self.vb, self.p = GS.board(doc, rig)
         self.ik = GS.ik(doc, rig)

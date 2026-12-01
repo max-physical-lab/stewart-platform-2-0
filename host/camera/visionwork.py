@@ -21,7 +21,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from host.cal import geomstore as GS
+
+from host.cal import geomread
 from host.cal.calstore import CalStore
 from host.cal.skiprule import LIMIT, TRUST_PX
 
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
 def model_kind(doc: dict) -> str | None:
     """Which model judges a still: "geom" (the store's accepted geometric identification, host/cal/geomjudge.py), else "board" (the
     vision fit's board.model, host/cal/skipwatch.py Model), else None (none installed)."""
-    if GS.accepted(doc):
+    if geomread.accepted(doc):
         return "geom"
     return "board" if isinstance(doc.get("board", {}).get("model"), dict) else None
 
@@ -56,7 +57,7 @@ class VisionWork:
         if kind is None:
             raise ValueError("no vision model: the session drives no identification and the store has no board.model"
                              + (" (an identification accepted after the session opened is applied at the hub's next start)" if model_kind(doc) else ""))
-        held = {k: geom[k] for k in (GS.SENSE, GS.MECH)} if geom is not None else doc["board"]["model"]  # (the model's numbers only)
+        held = {k: geom[k] for k in (geomread.SENSE, geomread.MECH)} if geom is not None else doc["board"]["model"]  # (the model's numbers only)
         key = hashlib.sha256(json.dumps([kind, held], sort_keys=True, default=str).encode()).hexdigest()
         if key != self._key or self._model is None:  # a new model (a new session's legs, a baseline run, a restore): rebuilt once
             if geom is not None:

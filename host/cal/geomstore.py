@@ -18,8 +18,9 @@ from dataclasses import asdict
 
 import numpy as np
 
+from .geomread import FIT, MECH, SENSE, legs, lash
+
 ACTOR = "ident:geom"
-SENSE, MECH, FIT = "sense", "mech", "geomfit"
 
 
 def target_of(doc: dict):
@@ -62,29 +63,6 @@ def board(doc: dict, rig: dict):
     return vb, p
 
 
-def legs(doc: dict) -> np.ndarray:
-    from kin import mech as MK  # (kin.crank's numba kernels: not for a reader of `accepted` alone)
-
-    m = doc.get(MECH)
-    if m is None:
-        return np.zeros(6 * MK.NL)
-    if list(m.get("names", MK.NAMES)) != list(MK.NAMES):
-        raise ValueError(f"mech.names {m.get('names')}: this code's are {MK.NAMES}")
-    return np.array(m["legs"], float)
-
-
-def lash(doc: dict) -> np.ndarray | None:
-    """Each drive's backlash (rad, 6) as the store has it, None: none. A store fitted with another BAND is refused (refit)."""
-    from kin import lash as LA
-
-    m = doc.get(MECH) or {}
-    if m.get("lash") is None:
-        return None
-    if float(m.get("lash_band", LA.BAND)) != LA.BAND:
-        raise ValueError(f"mech.lash_band {m.get('lash_band')}: this code's is {LA.BAND} (refit)")
-    return np.array(m["lash"], float)
-
-
 def ik(doc: dict, rig: dict):
     """The legs a store's identification describes, encoder angles in and out (kin/mech.py identified): the host's (host/applied.py
     legs_ik) and the judge's (host/cal/geomjudge.py)."""
@@ -92,10 +70,6 @@ def ik(doc: dict, rig: dict):
     from kin.crank import CrankIK
 
     return MK.identified(CrankIK(rig), {"legs": legs(doc), "lash": lash(doc)})
-
-
-def accepted(doc: dict) -> bool:
-    return bool(doc.get(FIT, {}).get("accepted"))
 
 
 def sections(vb, p: dict, d, fit: dict, lash=None) -> dict:

@@ -11,6 +11,7 @@ import pytest
 from host.cal import geomfit as GF
 from host.cal import geomrec as GR
 from host.cal import geomstore as GS
+from host.cal import geomread
 from host.cal import geomsolve as ID
 from host.cal.calstore import CalStore
 from host.sense.board import VisionBoard
@@ -64,13 +65,13 @@ def test_store_sections_give_back_the_board_and_legs(rig_json):
     assert vb2.target == vb.target and np.allclose(vb2.lens0.K, vb.lens0.K)
     for k in ("camera", "map", "place"):
         assert np.allclose(p2[k], p[k])
-    assert np.allclose(GS.legs(doc), d) and GS.accepted(doc) and GS.lash(doc) is None
+    assert np.allclose(geomread.legs(doc), d) and geomread.accepted(doc) and geomread.lash(doc) is None
     beta = np.radians(rng.uniform(0.5, 2.5, 6))
     doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": True}, beta)))
-    assert (got := GS.lash(doc)) is not None and np.allclose(got, beta)
-    doc[GS.MECH]["lash_band"] = 3.0  # fitted with another band: refused, not read as this code's
+    assert (got := geomread.lash(doc)) is not None and np.allclose(got, beta)
+    doc[geomread.MECH]["lash_band"] = 3.0  # fitted with another band: refused, not read as this code's
     with pytest.raises(ValueError, match="lash_band"):
-        GS.lash(doc)
+        geomread.lash(doc)
 
 
 def test_design_sees_every_legs_load_reversed_and_none_at_its_change(rig_json):
@@ -122,7 +123,7 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
     secs = GS.sections(res["vb"], f.values["board"], res["legs"], {"accepted": res["accepted"]}, res["lash"])
     rev = GS.write(store, secs, "test").get("rev")
     back = store.read()
-    assert rev == 2 and np.allclose(GS.legs(back), res["legs"]) and (lb := GS.lash(back)) is not None and np.allclose(lb, res["lash"])
+    assert rev == 2 and np.allclose(geomread.legs(back), res["legs"]) and (lb := geomread.lash(back)) is not None and np.allclose(lb, res["lash"])
 
 
 def test_load_reads_the_rows_and_whether_the_record_ended(tmp_path):
@@ -245,7 +246,7 @@ def test_the_judge_on_an_accepted_fit_is_the_fits_own_crank_error(rig_json):
     assert model_kind(doc) is None
     with pytest.raises(ValueError):
         GeomModel(doc, rig_json)
-    doc[GS.FIT]["accepted"] = True
+    doc[geomread.FIT]["accepted"] = True
     assert model_kind(doc) == "geom"
     m = GeomModel(doc, rig_json)
     prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": d, "lash": beta}}, [], ik0)
@@ -286,7 +287,7 @@ def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_fro
     doc = {"rev": 1, "zero": [0.0] * 6, **GS.sections(vb, p, d, {"accepted": False}, beta)}
     path.write_text(json.dumps(doc))
     assert Applied.load(path).legs_ik(rig_json) is None
-    doc[GS.FIT]["accepted"] = True
+    doc[geomread.FIT]["accepted"] = True
     path.write_text(json.dumps(doc))
     ap = Applied.load(path)
     host = Host(rig_json)

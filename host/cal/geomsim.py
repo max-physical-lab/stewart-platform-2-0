@@ -21,7 +21,7 @@ import numpy as np
 from core import paths
 from core.rig import rig_of
 from host.cal import calgeom
-from host.cal import geomstore as GS
+from host.cal import geomread
 from kin import lash as LA
 from kin import mech as MK
 
@@ -33,13 +33,13 @@ def export(store: Path | None = None, out: Path | None = None, rig: dict | None 
     ValueError if the store holds no accepted fit: nothing is written then, so an earlier file is not replaced by a rejected one."""
     src = Path(store) if store is not None else paths.calibration_path()
     doc = json.loads(src.read_text(encoding="utf-8"))
-    if not GS.accepted(doc):
+    if not geomread.accepted(doc):
         raise ValueError(f"{src}: no accepted geometric identification (host/cal/geomstore.py): nothing exported")
-    lash = GS.lash(doc)  # (None: the store fits no backlash)
-    rec = {"format": FORMAT, "names": list(MK.NAMES), "legs": GS.legs(doc).tolist(),
+    lash = geomread.lash(doc)  # (None: the store fits no backlash)
+    rec = {"format": FORMAT, "names": list(MK.NAMES), "legs": geomread.legs(doc).tolist(),
            "lash": None if lash is None else lash.tolist(), "lash_band": LA.BAND,
            "stamp": calgeom.geom_of(rig if rig is not None else rig_of()),  # the CAD rig the fit ran against (geomfit reads rig_of())
-           "source": {"store": str(src), "rev": doc.get("rev"), "at": doc[GS.FIT].get("at"), "exported": time.strftime("%Y-%m-%dT%H:%M:%S")}}
+           "source": {"store": str(src), "rev": doc.get("rev"), "at": doc[geomread.FIT].get("at"), "exported": time.strftime("%Y-%m-%dT%H:%M:%S")}}
     dst = Path(out) if out is not None else paths.identified_path()
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_suffix(".tmp")
@@ -79,11 +79,11 @@ def load_or_refuse(rig: dict, path: Path | None = None) -> dict | None:
 
 
 def sections(ident: dict) -> dict:
-    """The identification as the store's sections (host/cal/geomstore.py `legs`, `names`) for a host to apply (host/applied.py `geom`)."""
+    """The identification as the store's sections (host/cal/geomread.py `legs`, `names`) for a host to apply (host/applied.py `geom`)."""
     mech = {"legs": np.asarray(ident["legs"], float).tolist(), "names": list(MK.NAMES)}
     if ident.get("lash") is not None:
         mech |= {"lash": np.asarray(ident["lash"], float).tolist(), "lash_band": LA.BAND}
-    return {GS.MECH: mech, GS.FIT: {"at": ident["source"].get("at"), "recs": [], "held_out": {}, "cad": {}, "file": str(paths.identified_path())}}
+    return {geomread.MECH: mech, geomread.FIT: {"at": ident["source"].get("at"), "recs": [], "held_out": {}, "cad": {}, "file": str(paths.identified_path())}}
 
 
 def main(argv=None) -> None:
