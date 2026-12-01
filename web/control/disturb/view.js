@@ -37,7 +37,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
   const gesture = attachGesture(app.v, loads, hud, picker, router, ctx);
   dock = mountDock({ win: card.win, copy: card.copyLast, stop: card.stopAll, router, busy: router.busy, copyable: card.hasLast(),
     hover: (k) => hud.hover(k), state: () => state, set,
-    weight: (el) => attachWeight(el, picker, radius, hud, { send, enabled: ctx.enabled }) });
+    weight: (el, host) => attachWeight(el, picker, radius, hud, { send, enabled: ctx.enabled, host }) });
   const pins = makePins(app.v, loads, send, controls);
 
   // the state moved: the card shows the preset of the kind and the cap, the dock its marks

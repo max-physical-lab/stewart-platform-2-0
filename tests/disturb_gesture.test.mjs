@@ -120,3 +120,11 @@ test('the weight under the ± buttons: 15 % a notch, held to 0.01–1 kg', () =>
   assert.equal(wheeled(0.99, -1), 1);
   assert.equal(wheeled(0.01, 1), 0.01);
 });
+
+// the Hold's size is the level in significant figures: a small level keeps its digits (toFixed would send 0)
+test('holdMsg sends the level in three significant figures (sig), so a small level is not 0', async () => {
+  const { holdMsg } = await import('../web/control/disturb/gtarget.js');
+  const { TARGETS } = await import('../web/control/disturb/gtarget.js');
+  assert.equal(holdMsg(TARGETS.plate, [0, 0], [0.0004, 0]).size, 0.0004);
+  assert.equal(holdMsg(TARGETS.plate, [0, 0], [0.01234, 0]).size, 0.0123);
+});

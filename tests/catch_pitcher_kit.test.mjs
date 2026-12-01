@@ -79,3 +79,38 @@ test('the launch rows of the host\'s table are kit sliders: they build, read the
   c.configure(null); // rebuilds the launch rows; the aim rows stay, and every row is locked
   assert.ok(ranges().length > 0 && ranges().every((s) => s.disabled), 'no world: the sliders are locked (natively disabled, as an input is)');
 });
+
+const { row } = await import('../web/control/catch/pitcher.js');
+// every node the card builds (the window's head, body and their descendants)
+const every = (spec) => [...spec.end, ...spec.body].flatMap((n) => [n, ...n.all()]);
+
+test('the pitcher kind select locks with the gate reason as its title, and unlocks to none', () => {
+  const { c, spec } = card();
+  c.configure(world());
+  const kind = every(spec).find((n) => n.tagName === 'SELECT' && n.children.some((o) => o.value === 'pingpong'));
+  assert.ok(kind, 'the ball kind select is built');
+  c.lock('Resume to throw');
+  assert.equal(kind.disabled, true, 'a paused world locks the kind (a native select: disabled)');
+  assert.equal(kind.getAttribute('title'), 'Resume to throw');
+  c.lock(null);
+  assert.equal(kind.disabled, false);
+});
+
+test('a launch or aim slider reports its value rounded to the range\'s decimals (round(x, fix))', () => {
+  const got = [];
+  const r = row('speed', (x) => got.push(x)).range({ lo: 0, hi: 10, log: false, unit: 'm/s', fix: 1 });
+  const range = r.root.querySelectorAll('input')[0];
+  range.value = '333';
+  range.dispatch('input');
+  assert.equal(got.at(-1), 3.3, `got ${got.at(-1)}`);
+});
+
+test('the pitcher\'s icon buttons are named: the ✕ takes the ball away, the die rolls, the launch rows name their mode for readers', () => {
+  const { c, spec } = card();
+  c.configure(world({ launch: { ...LAUNCH, range: { speed: { lo: 0.5, hi: 10, log: true, unit: 'm/s', fix: 1 } }, envelopes: {} } }));
+  const named = (name) => every(spec).find((n) => n.tagName === 'BUTTON' && n.getAttribute('aria-label') === name);
+  assert.ok(named('Take the ball away'), 'the ✕ is named');
+  assert.ok(named('Roll a random throw'), 'the die is named');
+  const speed = every(spec).find((n) => n.tagName === 'INPUT' && n.getAttribute('aria-label') === 'launch speed');
+  assert.ok(speed, 'the speed launch row is named launch speed (its label is hidden)');
+});

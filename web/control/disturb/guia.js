@@ -29,12 +29,15 @@ export function mountDock(ctx) {
   // Lift is pressed or not (the model's); the two others name their value on the button (sync paints it)
   const lift = toggle({ label: 'Lift', variant: 'quiet', title: 'the drag’s vertical is height (z), on the plate and the ball',
     attrs: { 'aria-label': 'Lift: drag up is height' }, onChange: () => { ctx.set({ lift: !ctx.state().lift }); lift.set(!!ctx.state().lift); } });
+  // their names start with the visible text (sync repaints both): the label in the name (WCAG 2.5.3)
   const dirBtn = button('Dir', () => ctx.set({ dir: (ctx.state().dir + 1) % DIRS.length }), { variant: 'quiet',
-    title: 'the direction of a click on the ball or the table, with no drag (the arrow shows it)', attrs: { 'aria-label': 'Click direction' } });
+    title: 'the direction of a click on the ball or the table, with no drag (the arrow shows it)', attrs: { 'aria-label': 'Dir: click direction' } });
   const twistBtn = button('↻ twist', () => ctx.set({ twist: -ctx.state().twist }), { variant: 'quiet',
-    title: 'the sign of a click on the rim', attrs: { 'aria-label': 'Twist sign' } });
+    title: 'the sign of a click on the rim', attrs: { 'aria-label': '↻ twist: sign' } });
   const mods = el('div', { class: 'g-mods' }, lift.root, dirBtn, twistBtn);
   root.append(note, kinds.root, mods);
+  // the tiles' group holds the tiles only; the ± row (weight.js) goes in the .g-tiles wrapper, over the spare cell
+  const tiles = el('div', { class: 'g-tiles' });
 
   // the gestures: one seg of tiles (the page's class tiles, the .g-ic look). Its press is not a choice: onChange puts back what
   // the model shows (lastOn), so a tile is lit only by the live gesture (sync). Its badge is the live number.
@@ -49,7 +52,8 @@ export function mountDock(ctx) {
     c.addEventListener('pointerenter', () => { if (!ctx.busy()) ctx.hover(SURFACE[g]); }); // not while a press has the surface lit
     c.addEventListener('pointerleave', () => { if (!ctx.busy()) ctx.hover(null); });
   }
-  root.append(grid.root);
+  tiles.append(grid.root);
+  root.append(tiles);
 
   const tools = el('div', { class: 'g-tools' });
   const tool = (name, label, title, fn) => {
@@ -68,7 +72,7 @@ export function mountDock(ctx) {
   tools.append(more.root);
   root.append(tools);
 
-  const weight = ctx.weight(grid.button('weight'));
+  const weight = ctx.weight(grid.button('weight'), tiles);
   ctx.win.root.classList.add('gui-a');
   ctx.win.root.style.width = dockPx(ctx.win.root);
   ctx.win.root.querySelector('.body').prepend(root);
@@ -97,8 +101,11 @@ export function mountDock(ctx) {
     sync(s, st) {
       kinds.set(st.kind ?? null);
       lift.set(!!st.lift);
-      put(dirBtn, `Dir ${axisWord(DIRS[st.dir])}`);
-      put(twistBtn, st.twist > 0 ? '↻ twist' : '↺ twist');
+      const dir = `Dir ${axisWord(DIRS[st.dir])}`, twist = st.twist > 0 ? '↻ twist' : '↺ twist';
+      put(dirBtn, dir);
+      dirBtn.setAttribute('aria-label', `${dir}: click direction`);
+      put(twistBtn, twist);
+      twistBtn.setAttribute('aria-label', `${twist}: sign`);
       const on = activeOf(s);
       lastOn = on;
       grid.set(on);

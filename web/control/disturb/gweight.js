@@ -10,7 +10,8 @@ export const wheeled = (kg, dy) => +Math.min(KG.max, Math.max(KG.min, kg * (dy <
 
 let kept = 0.2; // the session's: the mass last set (kg)
 
-// icon: the dock's cell; picker: gpick.js (plateXY); radius: the plate's (mm); hud: ghud.js; ctx: {send, enabled()}.
+// icon: the dock's cell; picker: gpick.js (plateXY); radius: the plate's (mm); hud: ghud.js; ctx: {send, enabled(), host} (host: the
+// element the ± row goes in: the dock's tile wrapper, outside the tiles' group).
 // -> {cancel, dispose}: dispose removes every listener and the element it added (AbortController)
 export function attachWeight(icon, picker, radius, hud, ctx) {
   const ac = new AbortController(), opt = { signal: ac.signal };
@@ -20,11 +21,11 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   const step = el('span', { class: 'g-step' }); // the ± row: its own pointer, not the drag's
   const kgText = el('span', { class: 'g-kg' }, `${kept} kg`);
   const pm = (label, name, dy) => button(label, () => { kept = wheeled(kept, dy); put(kgText, `${kept} kg`); },
-    { variant: 'quiet', title: `${name} the weight`, attrs: { class: 'g-pm' } });
+    { variant: 'quiet', title: `${name} the weight`, attrs: { class: 'g-pm', 'aria-label': `${name} weight` } });
   const minus = pm('−', 'Lighter', 1), plus = pm('+', 'Heavier', -1);
   step.append(minus, kgText, plus);
   step.addEventListener('pointerdown', (e) => e.stopPropagation());
-  icon.after(step); // a sibling: the cell itself is a button
+  ctx.host.append(step); // the spare cell of the tiles (the .g-tiles wrapper), not in the group
 
   const spot = (e) => { const p = picker.plateXY(e); return p && Math.hypot(...p.xy) <= radius ? p : null; };
   function show(e) {

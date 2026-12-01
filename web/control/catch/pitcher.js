@@ -40,7 +40,7 @@ const PREVIEW_MS = 120; // a preview asked at most this often while a slider mov
 // slider reads the range's scale and text at each span() and set(): the scale is the range's (log or linear), the text is
 // the value in the range's unit with its decimals, and the value is rounded to those decimals here (the kit's precision is
 // fixed at construction, and a range's decimals come with the host's launch table).
-function row(label, onInput) {
+export function row(label, onInput) {
   let r = null, cur = 0;
   const scale = () => (r == null
     ? { to: (x) => x / 1000, from: (p) => p * 1000 }
@@ -66,7 +66,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   let shownKind = null; // the ball kind the select and the mini view show (a frame's kind is written only when it differs from this)
   const kind = select('', [], null, (k) => { status.set(''); shownKind = k; sim('kind', { kind: k }); ask(); });
-  const remove = tag(button('×', () => { status.set(''); sim('remove'); }, { title: 'take the ball away', attrs: { class: 'x' } }), 'sim.remove', 'pitcher.remove');
+  const remove = tag(button('×', () => { status.set(''); sim('remove'); }, { title: 'take the ball away', attrs: { class: 'x', 'aria-label': 'Take the ball away' } }), 'sim.remove', 'pitcher.remove');
   const act = (label, action, title) => button(label, () => { status.set(''); sim(action); }, { title });
   const flickBtn = tag(act('Flick', 'flick', ''), 'sim.flick', 'pitcher.flick'); // titles from the host's hand (configure)
   const pushBtn = tag(act('Push', 'push', ''), 'sim.push', 'pitcher.push');
@@ -92,14 +92,14 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     preset.set('');
   });
   const pool = select('', [], null, (..._a) => {}); // its options: the host's envelopes (configure)
-  const die = tag(button('🎲', () => roll(), { title: 'a random throw within the envelope' }), 'sim.drop', 'pitcher.drop');
+  const die = tag(button('🎲', () => roll(), { title: 'a random throw within the envelope', attrs: { 'aria-label': 'Roll a random throw' } }), 'sim.drop', 'pitcher.drop');
   const height = row('height', (x) => set({ ...shot, height: x })); // ranges from hello (configure)
   const distance = row('distance', (x) =>
     set({ ...shot, distance: x, by: x && shot.by === 'rest' ? 'apex' : shot.by, value: x && shot.by === 'rest' ? shot.height + 1000 : shot.value }));
   const by = select('', BY.map((b) => [b, b === 'rest' ? 'from rest' : b]), 'rest', (b) => set({ ...shot, by: b, value: start(b) }));
   let rows = {}; // the launch sliders by mode, from the host's table: built by buildLaunch (configure)
   function buildLaunch(range) {
-    rows = Object.fromEntries(Object.entries(range).map(([b, r]) => [b, row('', (x) => set({ ...shot, value: x })).range(r)]));
+    rows = Object.fromEntries(Object.entries(range).map(([b, r]) => [b, row({ text: `launch ${b}`, hidden: true }, (x) => set({ ...shot, value: x })).range(r)]));
     launch.replaceChildren(by.root, ...Object.values(rows).map((r) => r.root), arc.root);
   }
   const arc = select('', [['low', 'flat arc'], ['high', 'lob arc']], 'low', (a) => set({ ...shot, arc: a }));
@@ -122,8 +122,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const w = desk.add({ id: 'pitcher', kind: 'card', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
     end: [mini, kind.root, remove],
     body: [el('div', { class: 'cells pick' }, preset.root, pool.root, die),
-      el('div', { 'data-min': 'm' }, pad, height.root, distance.root, launch),
-      el('div', { 'data-only': 'l' }, spin.root), el('div', { class: 'line' }, badge), readout,
+      el('div', { 'data-min': 'm', class: 'pitch-rows' }, pad, height.root, distance.root, launch),
+      el('div', { 'data-only': 'l', class: 'pitch-rows' }, spin.root), el('div', { class: 'line' }, badge), readout,
       el('div', { class: 'cells four' }, throwBtn,
         flickBtn, pushBtn, placeBtn), status.root] });
 

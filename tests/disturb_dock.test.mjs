@@ -85,7 +85,7 @@ test('the CSS keeps the tools clickable in Move: no pointer-events:none rule cov
     assert.ok(!sels.includes('.gui-a-dock.inert'), 'the whole dock must not be blocked');
     assert.ok(!sels.some((s) => s.includes('.g-tools')), 'the tools row must stay clickable');
   }
-  assert.ok(blocked.some((r) => r.sel.includes('.tiles')), 'the gestures are blocked (the kinds are the kit seg: locked, not blocked)');
+  assert.ok(blocked.some((r) => r.sel.includes('.g-tiles')), 'the gestures are blocked (the kinds are the kit seg: locked, not blocked)');
 });
 
 test('Copy answers on the line under the view: nothing yet, no clipboard, copied, refused', async () => {
@@ -147,9 +147,49 @@ test('Move: a locked gesture tile and modifier shows the dock\'s reason as its t
   const own = gesture.getAttribute('title');
   tool('move');
   assert.equal(gesture.getAttribute('title'), 'Pick ✋ Disturb to use the hands');
-  const mod = labelled(body, 'Click direction');
+  const mod = labelled(body, 'Dir');
   assert.equal(mod.getAttribute('title'), 'Pick ✋ Disturb to use the hands');
   tool('disturb');
   assert.equal(gesture.getAttribute('title'), own);
   assert.equal(mod.getAttribute('title'), 'the direction of a click on the ball or the table, with no drag (the arrow shows it)');
+});
+
+// the labels start with what shows (WCAG 2.5.3): Dir and Twist name their value; the ± row is outside the tiles' group
+test('Dir and Twist: the name starts with the visible text, and the weight row goes in the tiles\' wrapper, not the group', () => {
+  let host = null;
+  const { d, body } = dock({ weight: (icon, h) => { host = h; return { cancel() {}, dispose() {} }; } });
+  d.sync(null, { kind: 'hit', lift: false, dir: 0, twist: 1 });
+  for (const b of buttons(body).filter((x) => /^(Dir|↻|↺)/.test(x.textContent))) {
+    assert.ok(b.attrs['aria-label'].startsWith(b.textContent), `${b.attrs['aria-label']} starts with ${b.textContent}`);
+  }
+  const group = buttons(body).find((b) => kindOf(b) === 'gesture').parentNode;
+  assert.ok(host && host.getAttribute('role') !== 'group' && !host.className.split(' ').includes('tiles'), 'the ± row\'s host is not the group');
+  assert.ok(host.children.includes(group), 'the tiles\' group sits in the wrapper, beside the ± row');
+});
+
+// a press on an unlit gesture tile puts back the gesture the model holds (the seg is not a choice): grid.set(lastOn)
+test('a press on an unlit gesture tile puts back the one the model holds', () => {
+  const { d, body } = dock();
+  d.sync({ phase: 'charge', key: 'plate' }, { dir: 0, twist: 1 }); // the live gesture: the click (hit)
+  const tiles = buttons(body).filter((b) => kindOf(b) === 'gesture');
+  const push = tiles.find((b) => b.attrs['aria-label'].startsWith('Drag'));
+  const hit = tiles.find((b) => b.attrs['aria-label'].startsWith('Click'));
+  assert.equal(hit.getAttribute('aria-pressed'), 'true');
+  push.dispatch('click');
+  assert.equal(push.getAttribute('aria-pressed'), 'false', 'the unlit tile is not left lit');
+  assert.equal(hit.getAttribute('aria-pressed'), 'true', 'the model\'s gesture is put back');
+});
+
+// the ± row is placed in the host the dock gives it (the tiles' wrapper), never in the tiles' role=group (gweight.js)
+test('the ± row goes into the host the dock gives, not into the tiles\' group the weight cell is in', async () => {
+  const { attachWeight } = await import('../web/control/disturb/gweight.js');
+  const host = document.createElement('div'), group = document.createElement('div');
+  group.setAttribute('role', 'group');
+  const icon = document.createElement('button');
+  group.append(icon);
+  host.append(group);
+  const w = attachWeight(icon, { plateXY: () => null }, 10, { hover() {} }, { send() {}, enabled: () => true, host });
+  assert.ok(host.children.some((c) => c.className.includes('g-step')), 'the ± row is in the host');
+  assert.ok(!group.children.some((c) => c.className.includes('g-step')), 'and not in the group');
+  w.dispose();
 });

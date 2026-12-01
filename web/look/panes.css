@@ -17,7 +17,7 @@
 .win .hint { margin: var(--space-2) 0 0; font-size: var(--text-ui-s); color: var(--ink-muted); }
 .win .x { width: 18px; height: 18px; border: 0; background: none; color: var(--ink-muted); cursor: pointer;
   font-size: var(--text-ui); line-height: 1; padding: 0; border-radius: var(--radius-chip); }
-.win .x:hover:not(:disabled) { color: var(--bad-ink); }
+.win .x:hover:not([aria-disabled="true"]) { color: var(--bad-ink); }
 
 /* Power: the state in the title, a dot per drive (small), a cell per drive */
 .pword { font: var(--weight-strong) var(--text-ui) var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--ink); }
@@ -62,9 +62,11 @@
 .pad .handle { fill: var(--card); stroke: var(--accent); stroke-width: 1.1; cursor: grab; }
 .launch { display: grid; grid-template-columns: 1fr; gap: 0; }
 .launch .field { margin: 3px 0; }
-/* the launch rows (pitcher's kit sliders, .row): an unlabelled row (its mode is the select's) has no caption cell */
-.launch .row > label:empty { display: none; }
-.launch .row:has(> label:empty) { grid-template-columns: minmax(0, 1fr) 8ch; }
+/* the pitcher's rows (the aim sliders and the launch rows): the old .prow geometry, a 7ch caption and an 8ch value, its caption font.
+   A launch row names its mode for readers only (a hidden label: the kit's empty aria-hidden cell), so it keeps no caption column */
+.pitch-rows .row, .launch .row { grid-template-columns: 7ch minmax(0, 1fr) 8ch; gap: var(--space-2); }
+.pitch-rows .row label, .launch .row label { font: var(--text-label) var(--font-mono); }
+.launch .row:has(> span[aria-hidden="true"]:empty) { grid-template-columns: minmax(0, 1fr) 8ch; }
 .badge { font: var(--text-label) var(--font-mono); }
 .badge.good { color: var(--ok-ink); } .badge.warn { color: var(--warn-ink); }
 .readout { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: var(--space-2);
@@ -127,7 +129,9 @@ canvas[data-cur=hands] { cursor: grab; }
 .gest-pins > .gest-pin { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; padding: var(--space-1) var(--space-4);
   border-radius: var(--radius-pill); border: 1px solid var(--red); background: var(--panel); color: var(--panel-ink);
   font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); white-space: nowrap; }
-.gest-pins > .gest-pin:hover, .gest-pins > .gest-pin:focus-visible { background: var(--red); color: var(--panel); }
+/* the kit's hover tint is the hover of a pin (its ink stays readable); the red swap is the keyboard's focus only */
+.gest-pins > .gest-pin:focus-visible { background: var(--red); color: var(--panel); }
+body.phone .win .gest-pins > button.gest-pin { min-height: 0; }
 .gest-said { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; margin: var(--space-2) 0;
   font: var(--text-data) var(--font-mono); }
 .gest-said .btn { padding: var(--space-1) var(--space-3); }

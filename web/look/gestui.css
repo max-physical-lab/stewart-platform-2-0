@@ -23,7 +23,7 @@
 .tiles > .g-ic { position: relative; display: grid; place-items: center; width: 100%; height: auto; min-height: 44px; padding: 4px;
   border: 0; border-radius: 12px; background: var(--soft); color: inherit; font: inherit;
   user-select: none; touch-action: none; transition: transform .12s, box-shadow .12s; }
-.tiles > .g-ic:hover:not(:disabled) { transform: scale(1.04); }
+.tiles > .g-ic:hover:not([aria-disabled="true"]) { transform: scale(1.04); }
 .tiles > .g-ic.on { box-shadow: 0 0 0 2px var(--accent); background: var(--soft); color: inherit; }
 .tiles > .g-ic.cue { animation: gs-cue .7s ease-in-out infinite; }
 .tiles > .g-ic:focus-visible, .g-tools > .g-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -34,7 +34,14 @@
 
 .gui-a-dock { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 6px 4px; }
 .g-mods { display: grid; grid-template-columns: 1fr; gap: 4px; }
-.g-mods > .btn { font: var(--text-data)/1.2 var(--font-mono); padding: 4px 6px; }
+/* Dir, Twist and Lift (guia.js): the old .g-mod look (8px, the soft fill, the 2px ring); the kit's hover tint shows on them, by design.
+   A pressed Lift keeps the kit's pill-on fill (the soft fill is for the unpressed ones only). */
+.g-mods > .btn { height: auto; border: 0; border-radius: 8px; font: var(--text-data)/1.2 var(--font-mono); padding: 4px 6px; }
+.g-mods > .btn:not([aria-pressed="true"]) { background: var(--soft); }
+.g-mods > .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* the ± row sits in the tiles' spare cell (the bottom right: seven tiles leave one): laid over it, outside the tiles' group */
+.g-tiles { position: relative; }
+.g-tiles > .g-step { position: absolute; right: 0; bottom: 0; left: calc(50% + 3px); height: 44px; margin: 0; }
 .g-step { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 2px; }
 .g-step > .g-pm { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: var(--soft); color: inherit; }
 .g-kg { font: var(--text-data) var(--font-mono); }
@@ -44,10 +51,13 @@
 .g-tool.na { opacity: var(--disabled-opacity, .35); }
 .g-note { font: var(--text-ui-s)/1.3 var(--font-ui); color: var(--ink-muted); }
 /* Move: the kinds (a kit seg: locked), the modifiers and the gestures are off; End loads and More (the tools row) stay on (spec 8) */
-.gui-a-dock.inert > .g-mods, .gui-a-dock.inert > .tiles { pointer-events: none; opacity: var(--disabled-opacity, .35); }
+.gui-a-dock.inert > .g-mods, .gui-a-dock.inert > .g-tiles { pointer-events: none; opacity: var(--disabled-opacity, .35); }
 .gui-a-dock.inert .g-note { opacity: 1; color: var(--ink); }
-.gui-a-dock.paused .g-ic:not(:disabled) { opacity: 1; }
-.tiles > .g-ic:disabled { opacity: var(--disabled-opacity, .35); cursor: default; }
+/* a locked tile (aria-disabled, the kit's lock) is dimmed by the kit's own rule (components.css); the paused rule lights only the open ones */
+.gui-a-dock.paused .g-ic:not([aria-disabled="true"]) { opacity: 1; }
+/* the phone rule (kit phone.css) sizes every window button to 40 px: the ± buttons and the tiles keep their own heights */
+body.phone .win .g-step > button.g-pm { min-height: 0; }
+body.phone .win .tiles > button.g-ic { min-height: 44px; }
 
 /* the dock's width is inline (guia.js dockPx): the card's when open, the content's when closed; the title stays shown */
 .gui-a:not(.open) .body > :not(.gui) { display: none !important; }
@@ -68,5 +78,5 @@ body.phone .gui-a-dock { flex-direction: column; }
 
 @media (prefers-reduced-motion: reduce) {
   .gui-a-dock .gi .m, .tiles > .g-ic.cue, .wob, .spin, .dash { animation: none !important; }
-  .tiles > .g-ic, .tiles > .g-ic:hover:not(:disabled) { transition: none; transform: none; }
+  .tiles > .g-ic, .tiles > .g-ic:hover:not([aria-disabled="true"]) { transition: none; transform: none; }
 }
