@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -273,8 +274,8 @@ class Client:
                 self._call(ws.close())
             if getattr(self, "_session", None) is not None:
                 self._call(self._session.close())
-        except Exception:  # closing a socket that is already gone
-            pass
+        except Exception as e:  # noqa: BLE001 closing a socket that is already gone
+            print(f"client: close failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join(3.0)
         if not self._thread.is_alive() and not self._loop.is_closed():  # its kqueue and self-pipe: 3 fds held until GC otherwise

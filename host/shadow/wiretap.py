@@ -28,7 +28,7 @@ class WireTap:
                     return
                 self.q.append((t, direction, bytes(data)))
                 self.taken += 1
-        except Exception:  # a tap never takes the link down with it
+        except Exception:  # noqa: BLE001 a tap never takes the link down with it
             self.dropped += 1
 
     def down(self, data: bytes | bytearray) -> None:

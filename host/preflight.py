@@ -25,7 +25,7 @@ def check(spec, camera: str = "none") -> dict:
     module = "host.served.reallive"
     try:
         importlib.import_module(module)
-    except Exception as e:  # any import failure is the answer
+    except Exception as e:  # noqa: BLE001 any import failure is the answer
         problems.append(f"{module} does not import: {type(e).__name__}: {e}")
     try:
         facts["rig"] = machsel.rig_kind()
@@ -46,7 +46,7 @@ def check(spec, camera: str = "none") -> dict:
     try:
         from source import assetsfresh
         stale = assetsfresh.refusals()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 a check that crashes is a problem line, not a pass
         stale = [f"the freshness check does not run: {type(e).__name__}: {e}"]
     problems += [f"stale asset: {ln.strip()} (deploy with --build-assets)" for ln in stale]
     if spec.kind == "real":

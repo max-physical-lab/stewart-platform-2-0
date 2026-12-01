@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 import os
 import select
+import sys
 import threading
 from collections import deque
 from collections.abc import Callable
@@ -109,6 +110,8 @@ class EmuCam:
                     self.stats["dropped"] += max(0, over)
                     self.queue.extend(frames)
                 self.stats["rows"] += n
-        except Exception as e:  # surfaced by update(): a dead camera must not read as "no ball"
+        except Exception as e:  # noqa: BLE001 surfaced by update(): a dead camera must not read as "no ball"
             if not self.stop_flag.is_set():
                 self.error = e
+            else:
+                print(f"emucam: reader ended while stopping ({type(e).__name__}: {e})", file=sys.stderr, flush=True)

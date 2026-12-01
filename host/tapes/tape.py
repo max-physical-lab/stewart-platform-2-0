@@ -15,6 +15,7 @@ import os
 import queue
 import re
 import socket
+import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -100,8 +101,8 @@ class RunWriter:
         if self._on_error is not None:
             try:
                 self._on_error(err)
-            except Exception:  # a callback never stops the writer
-                pass
+            except Exception as e:  # noqa: BLE001 a callback never stops the writer
+                print(f"run writer: on_error failed ({type(e).__name__}: {e}); the first write error is {err!r}", file=sys.stderr, flush=True)
 
     def _emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
         if self.error and not final:  # after a failed write the lines are dropped and counted; the end line is still tried
@@ -110,7 +111,7 @@ class RunWriter:
         try:
             self._fh.write(json.dumps({"kind": kind, **fields}) + "\n")
             self._fh.flush()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
             self._fail(repr(e))
 
     def _write(self) -> None:
@@ -128,7 +129,7 @@ class RunWriter:
         finally:
             try:
                 self._fh.close()
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
                 self._fail(repr(e))
 
 

@@ -36,7 +36,7 @@ def calibrate(vc, issuer: tuple = (None, None)) -> dict:
     `issuer`: (who, client) of the page that asked; the re-zero records it with the camera model it measured the legs by."""
     try:
         return _run(vc, issuer)
-    except Exception as e:  # (a refusal, a conflict, a link error: said in the result; the machine is as rezero left it)
+    except Exception as e:  # noqa: BLE001 (a refusal, a conflict, a link error: said in the result; the machine is as rezero left it)
         return {"ok": False, "msg": f"{type(e).__name__}: {e}" if not isinstance(e, ValueError) else str(e)}
 
 

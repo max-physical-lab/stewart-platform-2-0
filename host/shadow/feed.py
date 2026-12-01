@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import threading
+import sys
 import time
 
 import numpy as np
@@ -96,6 +97,7 @@ class ShadowFeed:
         self.last: dict | None = None  # the child's newest block
         self.block_at = 0.0  # perf_counter of `last`
         self.error: str | None = None  # the last call's failure (the block says so)
+        self._off_why: str | None = None  # the last status read's failure, said once per change (_off)
         self.dropped_seen = 0  # the tap's drop count at the last call: a rise is a gap
         self.gap = False  # set when a call is cancelled: the next call says so
         self.lateness: Lateness | None = None  # built at start, from the baseline taken before the child spawns
@@ -143,15 +145,21 @@ class ShadowFeed:
             if self.on and self.worker is not None:
                 try:
                     self.tick()
-                except Exception as e:  # the block says why; the thread goes on
+                except Exception as e:  # noqa: BLE001 the block says why; the thread goes on
                     self.error = f"{type(e).__name__}: {e}"
 
     def _off(self) -> bool:
         """The guard holds the tick while it drives: armed unless the G474 says off (a status that cannot be read is not off)."""
         try:
-            return self.live.session.status().state == "off"
-        except Exception:  # no status: armed
+            off = self.live.session.status().state == "off"
+        except Exception as e:  # noqa: BLE001 no status: armed (the safe side), said once per change of reason
+            why = f"{type(e).__name__}: {e}"
+            if why != self._off_why:
+                self._off_why = why
+                print(f"shadow: status unreadable, guard armed ({why})", file=sys.stderr, flush=True)
             return False
+        self._off_why = None
+        return off
 
     def tick(self) -> None:
         """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late, the feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
@@ -193,7 +201,7 @@ class ShadowFeed:
         try:
             self.last, self.error = f.result(), None
             self.block_at = time.perf_counter()
-        except Exception as e:  # a cancelled or failed call: the block says lost until the next answer
+        except Exception as e:  # noqa: BLE001 a cancelled or failed call: the block says lost until the next answer
             self.error = f"{type(e).__name__}: {e}"
 
     # ---- what the frame and the hello say ----

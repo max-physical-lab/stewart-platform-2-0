@@ -22,7 +22,7 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
     eng.do_stop("whole turn of the zero")
     try:
         calwrites.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 logged, and the task says the fold failed
         eng.log("fold failed:", e)
         eng.task = f"fold failed (stopped): {e}"
         return

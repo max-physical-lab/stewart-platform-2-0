@@ -64,7 +64,7 @@ def assets() -> dict:
         robot_hash = None
     try:
         stale = assetsfresh.refusals()
-    except Exception as e:  # the pill shows it; a crashing judge is reported, not hidden as fresh
+    except Exception as e:  # noqa: BLE001 the pill shows it; a crashing judge is reported, not hidden as fresh
         stale = [f"the freshness check does not run: {type(e).__name__}: {e}"]
     return {"robot_hash": robot_hash, "stale": stale}
 

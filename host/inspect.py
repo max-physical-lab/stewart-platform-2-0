@@ -94,7 +94,7 @@ class Served:
             return {"ok": self.answers.ask(what, body)}
         except Refused as e:
             return {"refused": str(e)}
-        except Exception as e:  # the host's: said to the page, traced in the log
+        except Exception as e:  # noqa: BLE001 the host's: said to the page, traced in the log
             traceback.print_exc()
             return {"failed": f"{type(e).__name__}: {e}"}
 
@@ -155,7 +155,7 @@ def handler(what: str, answer):
             return web.json_response({"error": str(e)}, status=400)
         except web.HTTPException:  # aiohttp's own answer (a body too large: 413)
             raise
-        except Exception as e:  # the host's: the page is told why, the log gets the trace
+        except Exception as e:  # noqa: BLE001 the host's: the page is told why, the log gets the trace
             traceback.print_exc()
             return web.json_response({"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"},
                                      status=500)
@@ -173,7 +173,7 @@ async def _warm(app: web.Application) -> None:
     def first() -> None:
         try:
             app[INSPECTOR].ask("report", {"pose": [0.0] * 6})
-        except Exception as e:  # a warm-up only: the first question builds it, and says why it cannot
+        except Exception as e:  # noqa: BLE001 a warm-up only: the first question builds it, and says why it cannot
             print(f"warm-up: the inspect worker not built ({type(e).__name__}: {e}); the first question builds it", flush=True)
     asyncio.get_running_loop().run_in_executor(None, first)
 

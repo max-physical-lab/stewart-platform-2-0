@@ -92,7 +92,7 @@ class VisionStream:
                     since = int(self.fetch(None, 0.0)["head"])  # from now on: nothing before the stream started
                 got = self.fetch(since, POLL_WAIT)
                 self.error = None
-            except Exception as e:  # camd down, the machine's link: said in `error`; the stream carries on when they answer
+            except Exception as e:  # noqa: BLE001 camd down, the machine's link: said in `error`; the stream carries on when they answer
                 self.error = f"{type(e).__name__}: {e}"
                 self._stop.wait(RETRY_S)
                 continue
@@ -129,7 +129,7 @@ class VisionStream:
                 continue
             try:
                 judged = fut.result()
-            except Exception as e:  # the judge failed (the model, the FK): the row says so
+            except Exception as e:  # noqa: BLE001 the judge failed (the model, the FK): the row says so
                 self._emit(self._not_judged(meta, f"{type(e).__name__}: {e}"))
                 continue
             self._emit(self._row(meta, judged))

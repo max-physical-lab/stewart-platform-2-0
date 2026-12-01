@@ -69,7 +69,7 @@ class VisionCal:
         self._thread.start()
         try:  # the child and its board model built now, in the background: a Live started later had no row for the build's seconds
             self._judge().call("warm", self.store_path, applied_geom(self.live))
-        except Exception as e:  # (a warm-up only: the first still builds it)
+        except Exception as e:  # noqa: BLE001 (a warm-up only: the first still builds it)
             print(f"vision: the judge not warmed ({type(e).__name__}: {e})", flush=True)
 
     def _judge(self) -> Worker:
@@ -221,7 +221,7 @@ class VisionCal:
                 return {**row, "corners": st["corners"], "why": no_still(st)}
             self.step(f"{label}: judging", FRAMES, FRAMES)
             v = self._judge().call("judge", self.store_path, st, geom).result()
-        except Exception as e:  # camd down, the judge failed: a row that says so; the thread lives
+        except Exception as e:  # noqa: BLE001 camd down, the judge failed: a row that says so; the thread lives
             return {**row, "why": f"{type(e).__name__}: {e}"}
         e_deg = [round(float(x), 4) for x in v["e_deg"]]
         return {**row, "ok": True, "e_deg": e_deg, "read_deg": [round(float(np.degrees(x)), 4) for x in v["q_rad"]],
@@ -255,7 +255,7 @@ def _store_tau(store_path: str, lag) -> str | None:
                          "rms_rad": float(lag.rms_rad), "excitation_rad_s": float(lag.excitation)}
     try:
         CalStore(Path(store_path)).update("vision:tau", f"τ {lag.tau * 1e3:.1f} ± {lag.sd * 1e3:.1f} ms from {lag.n} rows", fn)
-    except Exception as e:  # (a Conflict, a lock: the τ is used, said, and measured again next time)
+    except Exception as e:  # noqa: BLE001 (a Conflict, a lock: the τ is used, said, and measured again next time)
         return f"{type(e).__name__}: {e}"
     return None
 

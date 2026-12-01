@@ -130,7 +130,7 @@ class Engine:
             run.settle()  # the writer has the end line down: the stat goes after it
             record.append_stat(run.file, res)
             run.stat = res
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 logged, and kept in the run's stat
             run.stat = {"slow": True, "error": repr(e)}
             self.log("run stat failed:", repr(e))
 
@@ -171,7 +171,7 @@ class Engine:
         self.log("STOP:", why)
         try:
             self.m.power("stop")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 a refused stop is logged; the state below is set either way
             self.log("stop refused:", e)
         self.held_deg, self.c_deg, self.ramp_deg, self.enabling, self.rebased = self.c_deg, None, None, None, self.rebased + 1
         self.task = "stopped: " + why
