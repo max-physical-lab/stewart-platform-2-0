@@ -98,5 +98,61 @@
  {
   "verb": "sim.stream",
   "widget": "disturb.stream"
+ },
+ {
+  "verb": "cal.status",
+  "widget": "cal-header"
+ },
+ {
+  "verb": "cal.history",
+  "widget": "cal-history"
+ },
+ {
+  "verb": "cal.diff",
+  "widget": "cal-history"
+ },
+ {
+  "verb": "cal.vision.live",
+  "widget": "cal-vision-live"
+ },
+ {
+  "verb": "cal.vision.measure",
+  "widget": "cal-vision-measure"
+ },
+ {
+  "verb": "cal.vision.tau",
+  "widget": "cal-vision-tau"
+ },
+ {
+  "verb": "calrun.vision.apply",
+  "widget": "cal-vision-apply"
+ },
+ {
+  "verb": "calrun.vision.follow",
+  "widget": "cal-vision-follow"
+ },
+ {
+  "verb": "calrun.fit",
+  "widget": "cal-fit-<step>"
+ },
+ {
+  "verb": "calrun.lens.record",
+  "widget": "cal-lens-record"
+ },
+ {
+  "verb": "calrun.restore",
+  "widget": "cal-restore"
+ },
+ {
+  "verb": "calrun.trim",
+  "widget": "cal-trim-<leg>\u00b1"
+ },
+ {
+  "verb": "calrun.current",
+  "widget": "cal-current"
+ },
+ {
+  "verb": "calrun.zero.apply",
+  "widget": "cal-zero-apply-<source>"
  }
 ]

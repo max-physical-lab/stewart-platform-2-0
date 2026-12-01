@@ -25,7 +25,7 @@
   "action": "trim",
   "lease": "lease",
   "urgent": false,
-  "widget": null,
+  "widget": "cal-trim-<leg>±",
   "cli": "cal trim LEG DEG",
   "args": {
    "leg": "leg",
@@ -48,7 +48,7 @@
   "action": "current",
   "lease": "lease",
   "urgent": false,
-  "widget": null,
+  "widget": "cal-current",
   "cli": "cal current MA",
   "args": {
    "ma": "ma6"
@@ -69,7 +69,7 @@
   "action": "zero.apply",
   "lease": "lease",
   "urgent": false,
-  "widget": null,
+  "widget": "cal-zero-apply-<source>",
   "cli": "cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
   "args": {
    "source": "enum",
