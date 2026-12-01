@@ -1,4 +1,4 @@
-/* U7's workspace tabs (web/control/tabs.js) and the ⌘K palette (web/control/palette.js): token colours only; text on the palette's
+/* The workspace tabs (web/control/tabs.js) and the ⌘K palette (web/control/palette.js): token colours only; text on the palette's
    panel at ≥ 4.5:1 in both themes (--ink on --card; the selected row is --accent with --accent-ink, 4.8:1 light, 5.9:1 dark). */
 .tabs { display: inline-flex; gap: 2px; align-items: center; }
 .tabs .opt[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }

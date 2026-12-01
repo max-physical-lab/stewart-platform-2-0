@@ -1,4 +1,4 @@
-// Which machine this page commands (04 §7.6; 13 §A7): the console's head (console.js) — a filled badge in the
+// Which machine this page commands: the console's head (console.js) — a filled badge in the
 // machine's color (REAL red, EMU amber, SIM blue), its name and what it is, and on the right its state now (the sim's
 // clock; a real machine's link) — the tab's title, and a 3 px edge along the top of the page: a person never mistakes the
 // real machine's playground for the sim's. The real machine has a LINK row too: the device and the link's counters

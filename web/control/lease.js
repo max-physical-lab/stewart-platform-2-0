@@ -1,8 +1,8 @@
-// Who drives the machine (host/leasing.py; 12 §3.1): the lease chip in the top bar. Nobody holds it: this page's first
+// Who drives the machine (host/leasing.py): the lease chip in the top bar. Nobody holds it: this page's first
 // command takes it (the hub's rule 1), nothing to press. This page holds it: "you drive", and a claim every
 // hello.leaseRenewS keeps it while the tab is visible only (a hidden tab lets it lapse: an agent may claim it then).
 // Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:
-// a person's, U2), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
+// a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
 import { ARM_MS, arming, el } from './ui.js';
 

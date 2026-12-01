@@ -5,7 +5,7 @@
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing. Go while the sliders' latest pose is still the
 // host's to decide (target.js: answered, not yet sure) waits for that decision and goes to it, never to the
-// target before it (X82: Go right after the sliders were set sent the old target).
+// target before it (Go right after the sliders were set sent the old target).
 // The job's row (ui.js progressRow) is this Go's live progress: its planning (the host's stages as the frames say them, `certifying`:
 // certified and planned off the host's tick, ~0.1 s, seconds for a way out or a worker still building), then the move; the status line
 // says only how it ended or why Go waits.

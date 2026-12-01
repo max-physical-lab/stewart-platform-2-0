@@ -1,5 +1,5 @@
 /* The Disturb dock (control/disturb/guia.js): pictograms with CSS-only motion (nothing runs from script while idle), the
-   kind row, the feedback line (ghud.js, a top-layer popover). Dimmed things use --disabled-opacity (the P2 scale; a fallback until
+   kind row, the feedback line (ghud.js, a top-layer popover). Dimmed things use --disabled-opacity (the shared scale; a fallback until
    it is on main). Under prefers-reduced-motion the moving parts and the cue stand still. */
 .gi { display: block; }
 .gi-hit, .gi-push { color: var(--accent); } .gi-twist { color: var(--pose-yaw); } .gi-wind { color: var(--pose-roll); }

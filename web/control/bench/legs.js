@@ -1,5 +1,5 @@
-// The legs bench's logic (the crank-level rig's page, docs/unify-plan/12 §3.6): the six-leg table, the messages of its verbs, the run's
-// progress. Pure: no DOM, no socket. The window that shows it is the layout's (U7, not yet chosen). Every verb message is built by
+// The legs bench's logic (the crank-level rig's page): the six-leg table, the messages of its verbs, the run's
+// progress. Pure: no DOM, no socket. The window that shows it is not yet chosen. Every verb message is built by
 // verbMsg from the verb's row in hello.verbs (web/control/verbmsg.js): its bounds are the host's, not copied here. What stays here is
 // what no verb row declares: a theta (the rig-typed `target`), a script's peak (deg/s), the run shapes. The move's limits are the host's
 // (hello.moveLimits, host/hostframe.py), passed in.
@@ -28,7 +28,7 @@ export function trimMsg(row, leg, deg) {
   return verbMsg(row, { leg, deg });
 }
 
-/** move on the crank-level rig (12 §3.3) from the move row: `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the
+/** move on the crank-level rig from the move row: `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the
  *  budget lim.peakMaxDegS. `lim` is hello.moveLimits ({peakMaxDegS, thetaDeg: [lo, hi]}); none before the first hello: refused. */
 export function moveMsg(row, legs, theta, speed, lim) {
   if (!lim) throw new RangeError('move: the rig\'s limits are not in hello yet');
@@ -41,7 +41,7 @@ export function moveMsg(row, legs, theta, speed, lim) {
 }
 
 /** @param {{ mode?: string, to?: any, peak?: number, gate?: number, traj?: any[], dt?: number }} [o] */
-/** script on the crank-level rig (12 §3.3): a run of `mode` (arrive, roundtrip to `to`, or a sampled `traj` with `dt`), at most `peak` deg/s,
+/** script on the crank-level rig: a run of `mode` (arrive, roundtrip to `to`, or a sampled `traj` with `dt`), at most `peak` deg/s,
  * stopped past `gate` deg. The message is the script verb's: { type: 'script', name, … } (name: the registry shape). */
 export function startMsg(o = /** @type {any} */ ({})) {
   const { mode = 'roundtrip', to, peak, gate, traj, dt } = o;

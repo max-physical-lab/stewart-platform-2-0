@@ -11,7 +11,7 @@
 //     last that closed while a sure pose is being asked, or none).
 //   place(pose, joints): the host's target with its joints (frames'
 //     host.targetJoints, a run's setpoint_joints); the same again draws nothing.
-// Options make another one (the shadow simulator's, docs/unify-plan 05): its
+// Options make another one (the shadow simulator's): its
 // own color token, opacity, scene name (name, name-legs) and draw order; the
 // defaults are the target ghost's. solid: opaque (the Both view's machine
 // beside the real one, compare/twin.js); parent: the group it is drawn in

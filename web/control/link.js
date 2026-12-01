@@ -17,7 +17,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
   onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {},
   now = () => performance.now() } = {}) {
-  // role=gui: a person's page (host/leasing.py: with this server's own Origin, which a browser sends, it may take the lease: U2)
+  // role=gui: a person's page (host/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1&role=gui`;
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   const line = makeHwcLink({
@@ -32,7 +32,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       else if (m.type === 'error') onError(m);
       else if (m.type === 'throw') onThrow(m.throw); // every page's: a throw let go, with the host's arc
       else if (m.type === 'preview') onPreview(m.throw); // this page's aim, solved by the host
-      else if (m.type === 'readiness') onReadiness(m); // which modes may run now (08 §4.3), anew
+      else if (m.type === 'readiness') onReadiness(m); // which modes may run now, anew
       else if (m.type === 'cal' || m.type === 'calrun') onCal(m); // the Calibrate tab's reads and writes' replies (calibrate/panel.js)
       else if (m.type === 'trial') onTrial(m); // a real trial's end: its stage, mode, how it ended and whether its evidence passed
       else if (m.type === 'recorded') onRecorded(m); // a script's recording is written (name, samples, how its run ended)

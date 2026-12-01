@@ -85,7 +85,7 @@ export function gateFrom({ up, paused, off, lead = null }) {
 }
 // why a control is unavailable, its first reason (null: available). off: power is a reason for it (the Pitcher's is not:
 // the world runs without the drives); paused: the pause is (a release is taken paused); free: a verb every page may send
-// (12 §3: lease "free", E-stop, a script's Stop), so another page's lease is not a reason.
+// (lease "free", E-stop, a script's Stop), so another page's lease is not a reason.
 export function whyNot(g, { off = true, paused = true, free = false } = {}) {
   if (g.down) return WHY.down;
   if (paused && g.paused) return WHY.paused;
@@ -93,7 +93,7 @@ export function whyNot(g, { off = true, paused = true, free = false } = {}) {
   if (off && g.off) return WHY.off;
   return null;
 }
-// the row of hello.verbs for type (and action), or null: whether this hub takes it (12 §3; P1.6: no kind flags)
+// the row of hello.verbs for type (and action), or null: whether this hub takes it (no kind flags)
 export const has = (hello, type, action = null) => (hello?.verbs ?? []).find((v) => v.type === type && (v.action ?? null) === action) ?? null;
 // the one format of a target the host cannot reach (target.js, pose.js)
 export const outOfReach = (reason) => `out of reach: ${reason}`;

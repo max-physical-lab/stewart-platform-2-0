@@ -1,11 +1,11 @@
-// The MODE section's pills from the host (P1.4, 08 §4.3): which modes there are (hello.modes: the host's registry,
+// The MODE section's pills from the host: which modes there are (hello.modes: the host's registry,
 // host/modereg.py) and which may run now (hello.readiness, and a {type: 'readiness'} message when it changes). A mode
 // that may not is disabled, its title the host's words for what it misses, verbatim; the page decides none of it.
 
 // hello -> [[name, label, summary, group]] (console.js makeConsole's modes), in the host's order
 export const modeList = (hello) => (hello?.modes ?? []).map((m) => [m.name, m.label, m.summary, m.group]);
 
-// readiness (08 §4.3 {rev, kind, rig, modes: {name: {ok, missing: [{code, why, hint}]}}}), name -> {ok, missing, why}
+// readiness ({rev, kind, rig, modes: {name: {ok, missing: [{code, why, hint}]}}}), name -> {ok, missing, why}
 // (why: the missing words joined; null when ok). A mode the document does not name may not run.
 export function gate(readiness, name) {
   const m = readiness?.modes?.[name];
