@@ -182,7 +182,7 @@ def lash_seen(ik0, poses) -> tuple[list[int], int]:
 
 def verdict(card: dict, lash_deg, reg: dict) -> tuple[bool, list[str]]:
     """(accepted, why not): a region (`region`) where the held-out crank tip's p95 is within the error ball (space/error.py ERR e), each
-    backlash within LASH_MAX and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under
+    backlash within [0, LASH_MAX] (a dead band's width) and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under
     it (NaN: a leg that does not reach, is not accepted)."""
     from space.error import ERR
 
@@ -192,7 +192,7 @@ def verdict(card: dict, lash_deg, reg: dict) -> tuple[bool, list[str]]:
     why = ["no held-out stills"] if card.get("n", 0) == 0 else [] if reg.get("rho") is not None else [
         f"no region of {list(reg['cards'])} has its held-out crank tip p95 within {ERR['e']} mm (space/error.py ERR e) on "
         f"{REGION_MIN_N} stills: " + "; ".join(f"{r}: n {c['n']}" + (f" p95 {c['tip_mm'][1]}" if c["n"] else "") for r, c in reg["cards"].items())]
-    why += [f"leg {i} backlash {b:.2f} deg > {LASH_MAX}" for i, b in enumerate(np.abs(lash_deg)) if not within(b, LASH_MAX)]
+    why += [f"leg {i} backlash {b:.2f} deg not within [0, {LASH_MAX}]" for i, b in enumerate(lash_deg) if not (within(b, LASH_MAX) and b >= 0)]
     why += [f"leg {i} backlash seen in {n} train stills with its load reversed (< {LASH_SEEN_MIN}): not measured"
             for i, n in enumerate(card["lash_seen"]) if n < LASH_SEEN_MIN]
     return not why, why

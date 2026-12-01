@@ -186,6 +186,7 @@ def test_verdict_is_a_region_within_the_ball_and_each_backlash_seen():
     assert not ok and "no region" in why[0] and "0.25: n 0" in why[0]
     assert not GF.verdict(card, np.r_[1, 1, GF.LASH_MAX + 0.1, 1, 1, 1], reg)[0]
     assert not GF.verdict(card, np.r_[1, 1, float("nan"), 1, 1, 1], reg)[0]
+    assert not GF.verdict(card, np.r_[1, 1, -0.5, 1, 1, 1], reg)[0]  # (a dead band has no negative width)
     assert GF.verdict({"n": 0, "lash_seen": [5] * 6}, lash, reg) == (False, ["no held-out stills"])
     assert not GF.verdict({**card, "lash_seen": [5, 5, 1, 5, 5, 5]}, lash, reg)[0]  # leg 2's backlash never seen from its other side
 

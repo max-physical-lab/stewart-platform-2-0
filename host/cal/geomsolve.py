@@ -29,6 +29,8 @@ from kin.crank import CrankIK
 from space.scene import home_pose
 
 MECH = "mech"
+LOWER = {(MECH, "lash"): 0.0}  # a block's lower bound: a backlash is a dead band's width (12-01: held zeros let it go negative to
+# stand in for each crank's offset, nozero-anchored@all in ident/geomstudy)
 
 
 @dataclass
@@ -98,6 +100,10 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
     mech = prob.ik0 is not None
     poses0 = np.array([start_pose(prob, s) for s in stills])
     x0 = np.r_[np.concatenate([prob.values[o][b] for o, b in free]) if free else np.zeros(0), poses0.ravel()]
+    lb = np.full(len(x0), -np.inf)
+    for (o, b), a, c in zip(free, offs[:-1], offs[1:], strict=True):
+        lb[a:c] = LOWER.get((o, b), -np.inf)
+    x0 = np.maximum(x0, lb)
     prior_sd = np.concatenate([prob.sd(o, b) for o, b in free]) if free else np.zeros(0)
     prior_mu = x0[:nfree].copy()
 
@@ -153,7 +159,7 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
         A[r + j, j] = 1
     scale = np.r_[prior_sd, np.tile([1.0, 1.0, 1.0, 0.1, 0.1, 0.1], N)]
     sol = least_squares(resid, x0, jac_sparsity=A.tocsr(), method="trf", loss="soft_l1", f_scale=prob.f_scale, x_scale=scale,
-                        ftol=ftol, xtol=1e-10, max_nfev=max_nfev, verbose=0)
+                        bounds=(lb, np.inf), ftol=ftol, xtol=1e-10, max_nfev=max_nfev, verbose=0)
     vals, P = unpack(sol.x)
     fit = Fit(vals, P.copy(), float(sol.cost), int(sol.nfev), int(sol.status))
     _summarise(prob, stills, fit)
