@@ -217,7 +217,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
   運動請求的判定與 served 共用同一套規則（`host/safety/admission.py`）：腳本的拒絕條件與 k 減速相同（行程內的 vmax 取主機上限），`simulate` 依 k 把同一條路徑放慢。但結果不等於 served：`host/scripts.py` 的 `_FIXED`（heave、tilt、sway、fast、hold、push…）只在行程內跑，served hub 從不執行它們；served 的腳本由 `host/served/realscripts.py` 生成。`simtrial` 的底座移動過加速度界。
 - **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。行程內 `CMachine` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。
-- **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `RATE`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
+- **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `HOST_HZ`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
   - **時間上限（emu）**：模擬器把自己世界的連線時間發布到共用時鐘檔（`Clock.publish`）；主機的連線時間不超過 `世界 + AHEAD`，模擬器靜默超過 `EMU_HANG`（8 s 牆鐘）後上限解除，連線判定失聯（`linksup._watch`）。模擬器本身依未上限的線段走（`Clock.linear`），所以被扣住的世界仍朝線段追，不追自己的進度。
   - **推導**：`AHEAD` = 0.1 link s：量測的模擬器落後，無額外負載時最大 15.4 ms（99 966 個 pass）、加 8 個 CPU 空轉時 150 ms；0.1 s 約為無負載量測的 6.5 倍，所以不過載時上限不咬。`EMU_HANG` = 8 s：最大 pass 間隔 2.49 s（過載的 felix 上的一次）、8 個空轉時 110 ms、無負載 15.6 ms；8 s 約為最差間隔的 3.2 倍，向上取整。**量測當時的負載平均值沒有記錄**：兩個數字要在註明負載下重新推導（`host/emu/timing.py` 的 `PassTiming.report()` 可量），不得只憑一次量測定值。
   - **與實機的差異**：模擬器停住（餓死、SIGSTOP）時，整個模擬系統的時間停在世界 + `AHEAD`，主機的時鐘不跑；實機的 G474 不會凍結，它的 250 ms 安全計時照自己的時鐘走，所以模擬器的停頓不能代表實機的時間行為。

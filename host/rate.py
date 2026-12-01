@@ -5,4 +5,3 @@ emulator must match. They are equal by design: the link is one TARGET per host t
 
 HOST_HZ = 800.0  # Hz, host ticks
 FIRMWARE_HZ = 800.0  # Hz, the G474's F5 tick and STATUS period (fw_cfg.h FW_TICK = 1 / FIRMWARE_HZ)
-RATE = HOST_HZ  # alias kept only for host/emu/inproc.py, which still imports the old name

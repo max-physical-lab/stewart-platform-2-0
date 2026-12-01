@@ -12,7 +12,7 @@ import numpy as np
 
 from ..host import Host
 from ..machine import machine_clocks
-from ..rate import RATE
+from ..rate import HOST_HZ
 from ..runner import Runner
 from .cmachine import CMachine, wired
 
@@ -30,7 +30,7 @@ class Sim:
 
 
 def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = None, booted: bool = True,
-             rate: float = RATE, belief: str = "lagged", sensor=None) -> Sim:
+             rate: float = HOST_HZ, belief: str = "lagged", sensor=None) -> Sim:
     """`fit`: a refit drive and inertia ({servo, j0}: host/shadow/plantver.py plant), None nominal. `booted`: on at pose 0; else powered
     up off where it lies (configured: CONFIG, the homing turns)."""
     from ..shadow.plantver import plant as make_plant  # MuJoCo: loaded by whoever assembles one

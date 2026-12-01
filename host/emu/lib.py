@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from host.link.wiremsg import N
+from host.rate import FIRMWARE_HZ
 
 ROOT = Path(__file__).resolve().parents[2]
 FW = ROOT / "firmware" / "g474"
@@ -173,7 +174,7 @@ class TickC:
 class FwC:
     """The whole core: fw_t over flat calls; the frames it sends are drained with `pop()`."""
 
-    def __init__(self, now: float, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=3, tim=(1 / 800, 0.0),
+    def __init__(self, now: float, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=3, tim=(1 / FIRMWARE_HZ, 0.0),
                  isr_margin=1e-4, hardened=False, sign=(1.0,) * N, f5n=0):
         c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), *sign, f5n])
         self.h = L.sl_fw_new(c, now)
