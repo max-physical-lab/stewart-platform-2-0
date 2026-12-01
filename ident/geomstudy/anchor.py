@@ -44,20 +44,31 @@ def _stills(data: Path) -> dict[str, list]:
 
 def difference(vb, p: dict, ik: CrankIK, s) -> tuple[np.ndarray, np.ndarray] | None:
     """(pose, difference): the camera's plate pose of still `s` (mm, deg) and that pose less the encoders' FK; None: the camera does not
-    place it, or the IK does not reach it."""
+    place it, the IK does not reach it, or the FK does not converge from it."""
     try:
         pose, _ = vb.estimate(s.obs["board"], p)
-    except ValueError:  # (NotPlaceable is one)
+        if not ik.reach(pose)[1].all():
+            return None
+        return pose, pose - ik.forward(s.q, guess=pose, chord=False)
+    except ValueError:  # (NotPlaceable is one; the FK's no-convergence another)
         return None
-    if not ik.reach(pose)[1].all():
-        return None
-    return pose, pose - ik.forward(s.q, guess=pose, chord=False)
 
 
 def differences(vb, p: dict, ik: CrankIK, stills: list) -> tuple[np.ndarray, np.ndarray]:
     """(poses, differences) (n, 6) each, of every still `difference` gives."""
     got = [g for s in stills if (g := difference(vb, p, ik, s)) is not None]
     return np.array([g[0] for g in got]), np.array([g[1] for g in got])
+
+
+def moved_by(ik: CrankIK, other: CrankIK, P: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(poses, other's FK less the pose) at the encoders `ik` reaches each pose of P with, of the poses other's FK converges at."""
+    out = []
+    for p in P:
+        try:
+            out.append((p, other.forward(ik.reach(p)[0], guess=p, chord=False) - p))
+        except ValueError:  # (the FK's no-convergence: a pose near a leg's singularity, other's legs)
+            continue
+    return np.array([o[0] for o in out]), np.array([o[1] for o in out])
 
 
 def stats(P: np.ndarray, d: np.ndarray) -> dict:
@@ -106,7 +117,7 @@ def anchor(data: Path = DATA) -> dict:
     ikr, home = with_rods(CrankIK(rig), rods), home_pose()
     q_home = ik.reach(home)[0]
     P, d0 = differences(vb, p0, ik, every)
-    by_rods = np.array([ikr.forward(ik.reach(p)[0], guess=p, chord=False) - p for p in P])
+    Pr, by_rods = moved_by(ik, ikr, P)
     cam, hist = refit(vb, p0, ik, st["train"])
     p1 = {**p0, "camera": cam}
     P1, d1 = differences(vb, p1, ik, every)
@@ -114,7 +125,7 @@ def anchor(data: Path = DATA) -> dict:
             "moved": (cam - p0["camera"]).round(3).tolist(), "refit_rms": hist,
             "offset": {"before": stats(P, d0), "after": stats(P1, d1)},
             "rods": {"rod_mm": rods.round(3).tolist(), "home": (ikr.forward(q_home, guess=home, chord=False) - home).round(3).tolist(),
-                     "stills": stats(P, by_rods)},
+                     "stills": stats(Pr, by_rods)},
             "cards": {"before": cards(vb, p0, rig, doc, st), "after": cards(vb, p1, rig, doc, st)}}
 
 
