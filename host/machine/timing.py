@@ -40,7 +40,7 @@ def timing() -> dict:
     p, _ = load()
     return {"rate": RATE_INT, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.CAN_BIT_RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_board.JITTER),
+            "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES], provenance.digests([Path(can.__file__)])], "can_jitter": list(emu_board.JITTER),
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,

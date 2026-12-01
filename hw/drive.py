@@ -68,7 +68,7 @@ import heapq
 import math
 from collections import deque
 
-from hw.can import frame_time
+from hw.can import min_frame_time
 from hw.servo import Servo
 
 
@@ -84,7 +84,7 @@ AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 WRITE = 5.4e-3 - SERVICE  # s, a 0x9D write served → replied: its send → reply 5.4 ms (§1) less 0.65 (ASSUMED split)
-REPLY_PROC = 0.55e-3 - frame_time(2) - frame_time(8)  # s (0.167), a read served → its reply on the wire: the least round trip (id3 §3) less both wires (ASSUMED: all of it after the tick)
+REPLY_PROC = 0.55e-3 - min_frame_time(2) - min_frame_time(8)  # s (0.202), a read served → its reply on the wire: the least round trip (id3 §3) less both wires at their unstuffed least (ASSUMED: all of it after the tick)
 
 
 class Drive:

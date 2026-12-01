@@ -4,18 +4,29 @@ wire time, one bus at a time, one frame per drive tick, the F5 delay."""
 import numpy as np
 import pytest
 
-from hw.can import F5_TX, Bus, frame_time
+from hw.can import Bus, frame_bits, frame_time, min_frame_time
 from hw.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, DRIVE_TICK, WRITE, Drive
 from tests.built import servo
 
+F5 = bytes([0xF5, 0x03, 0xE8, 0x00, 0x00, 0x40, 0x00, 0x44])  # an F5 frame's data: 7 bytes and the SERVO42D checksum (id 1)
+F5_TX = frame_time(1, F5)  # the same count the G474's receive path takes (tests/test_g474c_canbits.py): 122 bits
 
-def test_frames_take_their_bits_and_wait_for_their_own_bus():
-    assert frame_time(8) == pytest.approx(0.244e-3, abs=1e-6) and frame_time(2) == pytest.approx(0.139e-3, abs=1e-6)
+
+def test_frames_take_their_exact_bits_and_wait_for_their_own_bus():
+    assert frame_bits(1, F5) == 122  # the C count on this frame: 122 (stuff bits included)
+    assert frame_bits(1, bytes([0x31, 0x32])) == 66  # a read request: 2 bytes
+    assert min_frame_time(8) == pytest.approx(111 / 500e3)  # 47 + 8n unstuffed: the least a frame of 8 bytes takes
     b, got = Bus((0, 1)), []
     for leg in (0, 1):
-        b.send(0.0, 8, lambda t, leg=leg: got.append((leg, t)))
+        b.send(0.0, 1, F5, lambda t, leg=leg: got.append((leg, t)))
     b.step(1.0)
-    assert got == [(0, pytest.approx(F5_TX)), (1, pytest.approx(2 * F5_TX))]  # the pair's second 0.24 ms later
+    assert got == [(0, pytest.approx(F5_TX)), (1, pytest.approx(2 * F5_TX))]  # the pair's second 0.244 ms later
+
+
+def test_the_wire_takes_the_frame_it_carries():
+    zeros, ones = frame_time(1, bytes(8)), frame_time(1, b"\xff" * 8)
+    assert frame_time(1, bytes(8)) == pytest.approx(128 / 500e3)  # all-zero data stuffs every fifth bit: the C count, 128
+    assert zeros != ones
 
 
 def _drive(phase=0.0):

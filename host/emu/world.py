@@ -56,7 +56,7 @@ class World:
             arrive = self._arrive(leg, data)
             if self.fw.fifo:  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
                 arrive = self._on_wire(bus, arrive)
-            self.buses[bus].send(t, len(data), arrive)
+            self.buses[bus].send(t, ident, data, arrive)
 
     def _on_wire(self, bus: int, arrive: Callable[[float], None]) -> Callable[[float], None]:
         def done(ta: float) -> None:
@@ -79,7 +79,7 @@ class World:
         def served(ts):
             body = payload() if callable(payload) else payload
             frame = c.make(self.addr[leg], body)
-            end = bus.send(ts + self._late(), len(frame), lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
+            end = bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
             self.fw.bus_busy((self.addr[leg] - 1) // 3, end)  # the Python bus knows a reply from the moment the drive sends it
         return served
 
@@ -195,7 +195,7 @@ def tap(buses_, wlog: list) -> None:
     for k, b in enumerate(buses_):
         send = b.send
 
-        def noting(t, nbytes, fn, send=send, k=k):
-            wlog.append((t, k, nbytes))
-            return send(t, nbytes, fn)
+        def noting(t, ident, data, fn, send=send, k=k):
+            wlog.append((t, k, len(data)))
+            return send(t, ident, data, fn)
         b.send = noting
