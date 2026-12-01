@@ -39,7 +39,7 @@ def lines(path: str) -> int:
     return len((ROOT / path).read_bytes().splitlines())  # bytes: only \n and \r end a line (not form feeds, not U+2028)
 
 
-def test_files_are_at_most_300_lines() -> None:
+def test_files_are_at_most_500_lines() -> None:
     suffixes = (".py", ".js", ".mjs", ".c", ".h", ".sh")  # .c/.h: firmware/g474 (core, src, include, test); .sh: tools/, deploy/
     files = tracked(*suffixes)
     assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), "git ls-files found no file of some kind"
@@ -50,6 +50,46 @@ def test_files_are_at_most_300_lines() -> None:
     assert not fixed, f"back under {MAX_LINES} (or gone): drop from OVER: {fixed}"
     moved = {f: (OVER[f], n) for f, n in over.items() if n != OVER[f]}
     assert not moved, f"allow-listed files changed size (was, now): set OVER, or split them: {moved}"
+
+
+# Mixins sharing hidden state are how classes got cut to fit (rule 2). Allow-list of today's remaining ones; the ratchet only shrinks.
+KNOWN_MIXINS: dict[str, str] = {
+    "RealLive": "host/served/reallive.py",  # RealLive(Stops, Drive)
+    "RealMachine": "host/served/realmachine.py",  # RealMachine(ConsoleRead, Supervisor)
+    "Plant": "plant/plant.py",  # Plant(BallWorld, Reads)
+}
+
+
+def _base_name(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    if isinstance(node, ast.Subscript):
+        return _base_name(node.value)
+    return None
+
+
+def test_no_new_mixin_classes() -> None:
+    """A class with two or more first-party bases, or a first-party base named *Mixin, is a mixin: the ratchet fails on a new one
+    and on an allow-listed one that is gone."""
+    files = tracked(".py")
+    trees = {f: ast.parse((ROOT / f).read_text(encoding="utf-8"), filename=f) for f in files}
+    defined = {n.name for t in trees.values() for n in ast.walk(t) if isinstance(n, ast.ClassDef)}
+    found: dict[str, str] = {}
+    for f, tree in trees.items():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            first_party = [b for b in map(_base_name, node.bases) if b in defined]  # first-party: defined in this repo (stdlib/third-party bases never are)
+            if len(first_party) >= 2 or any(b.endswith("Mixin") for b in first_party):
+                found[node.name] = f
+    new = {c: f for c, f in found.items() if c not in KNOWN_MIXINS}
+    assert not new, f"new mixin classes (compose instead: a collaborator passed in, or one class): {new}"
+    gone = sorted(set(KNOWN_MIXINS) - set(found))
+    assert not gone, f"no longer a mixin (or moved): drop from KNOWN_MIXINS: {gone}"
+    moved = {c: (KNOWN_MIXINS[c], found[c]) for c in found if c in KNOWN_MIXINS and found[c] != KNOWN_MIXINS[c]}
+    assert not moved, f"allow-listed mixin moved (was, now): fix KNOWN_MIXINS: {moved}"
 
 
 # Agent page: every operation goes through window.twin or the URL, so it has no input at all.
