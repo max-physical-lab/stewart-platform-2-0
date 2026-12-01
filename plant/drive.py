@@ -68,7 +68,7 @@ import heapq
 import math
 from collections import deque
 
-from plant.drivereply import REPLY_PROC, SERVICE, WRITE, Replies  # noqa: F401 (REPLY_PROC, WRITE: re-exported, the drive's timing)
+from plant.can import frame_time
 from plant.servo import Servo
 
 
@@ -82,9 +82,15 @@ BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 STALL_SENT = 19.3e-3  # s, 0x9D trips this long after W counted from the send (21 trips, RMS 10 ms)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
+SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
+WRITE = 5.4e-3 - SERVICE  # s, a 0x9D write served → replied: its send → reply 5.4 ms (§1) less 0.65 (ASSUMED split)
+REPLY_PROC = 0.55e-3 - frame_time(2) - frame_time(8)  # s (0.167), a read served → its reply on the wire: the least round trip (id3 §3) less both wires (ASSUMED: all of it after the tick)
 
 
-class Drive(Replies):
+class Drive:
+    """The command and state logic of one drive. plant/bankview.py's DriveView is the same logic over a bank's
+    arrays: it overrides only the transport (f5, _send, _at, _drop_f5_before, _servo_idle) and step."""
+
     def __init__(self, p: dict, td: float | None = None, abs0: float = 0.0, clock=None):
         self.servo = Servo(p, 0.0, 0.0)  # its delay is the drive's, below
         self.td = p["td"] if td is None else td
@@ -137,11 +143,10 @@ class Drive(Replies):
         n = self.n + 1  # this frame's
 
         def run(th):
-            self.queue = [c for c in self.queue if not (c[2] and c[1] < n)]  # an F5 before it never acts after it
-            heapq.heapify(self.queue)
+            self._drop_f5_before(n)  # an F5 before it never acts after it
             if self.enabled:
                 om, sv = self.omega, self.servo
-                sv.queue.clear()
+                self._servo_idle()
                 sv.r, sv.rd = th, om
                 sv.v, sv.slew = max(abs(om), 1e-3), max(abs(om), 1e-3) / BRAKE
                 sv.target = th + om * BRAKE / 2  # constant deceleration to rest in BRAKE
@@ -162,14 +167,78 @@ class Drive(Replies):
                 self.deaf = (t + DEAF[0], t + DEAF[1])
         self._send(t, SERVICE, run)
 
+    def request(self, t: float, fn) -> None:
+        """A read request arriving at t: fn(t served) when the drive answers
+        (reads it then: read_pos, read_abs, read_err, tripped, enabled).
+        Lumped: answered at once."""
+        if self.clock:
+            def run(th):
+                done = self.served + REPLY_PROC
+                self._at(done, lambda th: fn(done))
+            self._send(t, 0.0, run)
+        else:
+            self.heard = max(self.heard, t + SERVICE)
+            fn(t)
+
     def poll(self, t: float) -> None:
         """A read request: a frame for this drive (feeds 0x98)."""
         self.heard = max(self.heard, t + SERVICE)
 
+    def set_stall(self, t: float, err: float, time: float, fn=None) -> None:
+        """0x9D write (motor rad, s; 0 turns it off): the drive's own flash.
+        fn(t of its reply), WRITE after it is served."""
+        def act():
+            self.stall_err, self.stall_time = err, time
+        self._write(t, act, WRITE, fn)
+
+    def set_silence(self, t: float, silence: float, fn=None) -> None:
+        """0x98 (s; 0 turns it off): fn(t of its reply)."""
+        def act():
+            self.silence = silence
+        self._write(t, act, 0.0, fn)
+
+    def stall_config(self) -> tuple[float, float]:
+        """0x00 of 0x9D, a read: what 0x9D holds (motor rad, s)."""
+        return self.stall_err, self.stall_time
+
+    def _write(self, t: float, act, takes: float, fn) -> None:
+        """A setting that replies: act() when served, the reply `takes` later,
+        the drive serving nothing meanwhile (frames queue). Lumped: acts
+        SERVICE after t, replied at once (as a read)."""
+        fn = fn or (lambda tr: None)
+        if not self.clock:
+            self._send(t, SERVICE, lambda th: act())
+            fn(t)
+            return
+
+        def run(th):
+            act()
+            if not takes:
+                fn(self.served)
+                return
+            done = self.busy = self.served + takes
+            self._at(done, lambda th: fn(done))
+        self._send(t, 0.0, run)
+
+    # ---- transport (DriveView overrides these over the bank's arrays) ----
+    def _at(self, done: float, fn) -> None:
+        """A callback due at `done`, after the frames already in flight (a reply)."""
+        self.n += 1
+        heapq.heappush(self.queue, (done, self.n, False, fn))
+
+    def _drop_f5_before(self, n: int) -> None:
+        """F7: the F5s sent before frame n are dropped."""
+        self.queue = [c for c in self.queue if not (c[2] and c[1] < n)]
+        heapq.heapify(self.queue)
+
+    def _servo_idle(self) -> None:
+        """The servo's pending commands dropped (its reference holds or brakes)."""
+        self.servo.queue.clear()
+
     # ---- state changes ----
     def _hold_here(self, th: float) -> None:
         sv = self.servo
-        sv.queue.clear()
+        self._servo_idle()
         sv.target = sv.r = th
         sv.rd, sv.v, sv.slew = 0.0, math.inf, math.inf
         self.braking = False
