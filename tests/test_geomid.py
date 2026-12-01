@@ -108,7 +108,7 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
     truth["legs"][5::MK.NL] = np.radians(rng.uniform(-3, 3, 6))
     doc = {"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}  # the store's start: CAD, the nominal camera and lens
     doc = json.loads(json.dumps(doc))
-    rows = _record(vb, ik0, truth, 24, 8, seed=7, reversed_min=4)
+    rows = _record(vb, ik0, truth, 36, 8, seed=7, reversed_min=6)
     res = GF.fit(doc, rig_json, rows, max_nfev=40, log=lambda s: None)
     assert res["before"]["crank_deg"][2] > 1.0, res["before"]  # the hidden rig is far from CAD
     assert min(res["held"]["lash_seen"]) >= GF.LASH_SEEN_MIN, res["held"]  # (the record saw every backlash from both sides)
