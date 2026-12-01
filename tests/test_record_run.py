@@ -1,4 +1,4 @@
-"""host/record.py writes hwc.run/1: the machine's 36 joints leg-major as q, the plate pose as base, this machine's per-sample
+"""host/tapes/tape_export.py run_doc builds hwc.run/1: the machine's 36 joints leg-major as q, the plate pose as base, this machine's per-sample
 arrays under extra and the rest under meta; the file checks clean against the rig read as a robot document, and one recorded
 before hwc.run/1 (joints, pose) is refused."""
 

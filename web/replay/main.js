@@ -1,4 +1,4 @@
-// Replay page entry (replay.html): recorded runs (host/record.py, host/served/realrecord.py, host/tapes/tape_export.py; hwc.run/1, served at /runs/)
+// Replay page entry (replay.html): recorded runs (host/tapes/tape_export.py, host/served/realrecord.py, evals/record.py; hwc.run/1, served at /runs/)
 // played back: hwc's replay page (hwc/replay/page.js: the run list, the transport, the orbit camera, the player, drawing q and base
 // with the tree FK: no IK in the page) plus what each run's kind (web/replay/kinds.js: meta.kind) draws. ?run=<name> opens that run;
 // ?vs=<name> compares it with another (web/replay/compare.js). A failure stays on the page: the .sys status line.
@@ -37,12 +37,12 @@ function compareLoad(ctx, run) {
     else { P.vsGhost.visible(true); note(compareWords(vs, run, res.run)); }
   };
   if (vsCache.has(vs)) use(vsCache.get(vs));
-  else loadVs(vs, { fetchJson, robot: ctx.robot, runProblem, rerecord: 'uv run python -m host.record' }).then((res) => { vsCache.set(vs, res); use(res); });
+  else loadVs(vs, { fetchJson, robot: ctx.robot, runProblem, rerecord: 'uv run python -m evals.record' }).then((res) => { vsCache.set(vs, res); use(res); });
 }
 
 startReplay({
   boot, ui, themeKey: 'stewart-control-theme', // the key the control page (viewmenu.js) and earlier visits wrote
-  rerecord: 'uv run python -m host.record', interp: { ball_quat: 'quat' },
+  rerecord: 'uv run python -m evals.record', interp: { ball_quat: 'quat' },
 
   setup(ctx) {
     P.ghost = makeGhost(ctx);

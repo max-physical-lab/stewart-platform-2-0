@@ -1,5 +1,5 @@
 // The replay page's run kinds (docs/unify-plan/07 P4.3f): what a run is (meta.kind) decides how the page draws and reports it.
-// kindOf(run): meta.kind, or 'sim-ball' for the recordings made before the field (host/record.py writes it now).
+// kindOf(run): meta.kind, or 'sim-ball' for the recordings made before the field (evals/record.py writes it now).
 // kindFor(run): that kind's {load, frame}; a kind this page does not know gets `generic`, which shows what every run has (its
 // label, how it ended, a setpoint ghost when it has one) and never throws. loadRun and frameRun catch a known kind's own failure and
 // say it on the facts line: one bad recording does not take the page down.
