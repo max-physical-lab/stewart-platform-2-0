@@ -144,7 +144,7 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate", _defs("Host", "Engine"),
      {"host/session/host.py", "host/cranklevel/rigengine.py"}, "one-engine"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, "tape-format"),
-    ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, "run-format"),
+    ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/served/tape_export.py"}, "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, "pose-rotation"),
     ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"},

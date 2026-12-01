@@ -11,7 +11,7 @@ from hwc import run as hwcrun
 from host import client as hc
 from host.session import scripts
 from host.served import realrecord, realscripts
-from host.tapes import tape_export
+from host.served import tape_export
 from host.rules import robotjson
 from host.cal.calibrate import HOME
 from host.tapes.runlog import RunLog

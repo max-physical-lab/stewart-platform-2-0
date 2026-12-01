@@ -79,7 +79,7 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
 
     from host.served import realrecord
     from host.rules import robotjson
-    from host.tapes import tape_export
+    from host.served import tape_export
     from core.rig import rig_of
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))

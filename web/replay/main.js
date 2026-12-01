@@ -1,4 +1,4 @@
-// Replay page entry (replay.html): recorded runs (host/tapes/tape_export.py, host/served/realrecord.py, evals/record.py; hwc.run/1, served at /runs/)
+// Replay page entry (replay.html): recorded runs (host/served/tape_export.py, host/served/realrecord.py, evals/record.py; hwc.run/1, served at /runs/)
 // played back: hwc's replay page (hwc/replay/page.js: the run list, the transport, the orbit camera, the player, drawing q and base
 // with the tree FK: no IK in the page) plus what each run's kind (web/replay/kinds.js: meta.kind) draws. ?run=<name> opens that run;
 // ?vs=<name> compares it with another (web/replay/compare.js). A failure stays on the page: the .sys status line.
@@ -17,8 +17,8 @@ import { loadRun, frameRun } from './kinds.js';
 import { vsName, sampleAt, compareWords, loadVs } from './compare.js';
 
 // How to record a refused file again (hwc's runProblem takes one sentence per page, not per run): a served recording is re-exported from its
-// tape (host/tapes/tape_export.py); evals/record.py makes only the simulated trials.
-const RERECORD = 'uv run python -m host.tapes.tape_export <tape> (a served recording), or uv run python -m evals.record <ball>/<scenario> (a simulated trial)';
+// tape (host/served/tape_export.py); evals/record.py makes only the simulated trials.
+const RERECORD = 'uv run python -m host.served.tape_export <tape> (a served recording), or uv run python -m evals.record <ball>/<scenario> (a simulated trial)';
 
 
 // the page's parts, the kinds' ones and the compare's: built here, filled in as the page is set up

@@ -7,7 +7,7 @@ const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 };
 
-// The settle band is the run's own meta.settle_mm (host/tapes/tape_export.py run_doc). A run recorded before that has none, and draws no
+// The settle band is the run's own meta.settle_mm (host/served/tape_export.py run_doc). A run recorded before that has none, and draws no
 // band: the number is not copied into the page. The axis floor (10 mm) does not depend on the band.
 // onSeek(t): a click or drag at time t (s).
 export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {

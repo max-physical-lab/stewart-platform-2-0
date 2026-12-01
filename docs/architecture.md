@@ -26,7 +26,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
   - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
-  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/tapes/tape_export.py` 匯出；實機與 emu 的腳本錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1 再匯出）。
+  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的腳本錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1 再匯出）。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
@@ -97,7 +97,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 | ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支 | `host/served/realframe.py` |
 | agent 頁 `twin.setPose` | `POST /api/place` | `host/rules/place.py` |
 | agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/session/simulate.py` |
-| 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/tapes/tape_export.py`、`host/served/realrecord.py` |
+| 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/served/tape_export.py`、`host/served/realrecord.py` |
 
 - `/api/place` 的分支追蹤無狀態：請求帶 `from`（頁面上一個答案），主機 `Platform.restore` 到那裡再走；沒有 `from` 就從零位。主機不存每頁狀態，重啟不丟。每個答案都驗閉合。
 - ws 契約是 hw-console 的 `hwc/schema/wire.schema.json`：hello 必備 `proto robot robot_hash rate joints q_home scene mode modes …`；frame 必備 `t w q base.pose mode paused k rt`。本機的 `host{}`／`sim{}` 原樣在旁邊。`host/rules/robotjson.py` 把 rig.json 讀成 hwc.robot/1。
@@ -309,7 +309,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | stderr／stdout：`fatal`（`reallive.py:172`）、host 死亡 traceback（`realrun.py:148`）、raw log 寫入失敗（`linklog.py:92,137` 經 `_io_error`，定義於 :42）、`logging` 的 `host.link` 錯誤（`linksup.py:31,154,158,162`；repo 內無 handler 設定，走 Python lastResort 到 stderr）、啟動橫幅（`server.py:157`）、emulator `EMU_DONE`（`emulator.py:358`） | launchd：`~/sp2-state/logs/<svc>.out.log`、`.err.log`（`deploy/launchd/com.stewart2.real.plist.in:39-41`，sim `:37-39`，camd `:38-40`）；超過 `SP2_LOG_MAX_MB`（預設 50 MB）輪替（`deploy/sp2-host.sh:53-58`） | 人 |
 | session `log.add`（`EventLog`：環＋JSONL）：`session`（`realsession.py:84`）、`connect`／`up`／`connect_refused`（`linksup.py:69,75,79`）、`state`（`linkcore.py:222`）、`config`（`linkcore.py:149`）、`stop`（`linksup.py:127,201`）、`lost`（`linksup.py:198`）、`reconnect_failed`（:150）、`reader_error`（:160）、`write_stall`／`slow_write`（`linkcore.py:134,136`）、`closed`（`realmachine.py:82`）、`ticks`（`realsession.py:248`）、`camera_fault`（`realrun.py:144`）、`host_died`（`realrun.py:150`）、`watchdog_hold`（`reallive.py:115`）、`leader_left`（`reallive.py:135`）、`g474_boot`／`health`／`fault_snapshot`／`linkwatch_error`（`linkwatch.py:58,63,84,86`）、`pin_failed`（`linklog.py:216`） | JSONL 只在給了 `--log` 時寫（`realsession.py:79`；real 由 `deploy/sp2-host.sh:70` 指向 `~/sp2-state/links/link-<utc>.jsonl`）；環保留最近 5000 筆（`linklog.py:173`） | 人；程式只在測試讀 `events()`（`tests/test_realmachine.py:48,106`，`tests/test_real_emu.py:72`） |
 | raw 位元組（`<log>.raw.<n>`，每段 32 MB、留 16 段；TARGET／POWER／CONFIG 寫出與讀入的 chunk）：`linklog.py:45-117` | `RawLog` 寫執行緒（`linklog.py:59,76-78`）；故障快照硬連結成 `<base>.pin<k>.<n>`（`linklog.py:123-142`，由 `linkwatch.py:83` 呼叫） | `read_raw`／`replay`（`linklog.py:152,165`）→ `host/shadow/replay.py:122`、`host/shadow/events.py` |
-| tape `run-<stamp>.jsonl`（每 tick 的 host 狀態、命令、感測器列） | `RunWriter` 寫執行緒（`host/tapes/tape.py:44`），由 `host/session/scriptrun.py:117` 建立；`line()` 只由 tick 呼叫（`tape.py:58-59`） | `RunLog.from_tape`（`host/tapes/runlog.py:103`）→ `host/tapes/tape_export.py:91`、`host/calrun/calmarks.py:60`、`host/calrun/calrecord.py:195`、`host/analysis/replay.py`、`host/analysis/gap.py:43` |
+| tape `run-<stamp>.jsonl`（每 tick 的 host 狀態、命令、感測器列） | `RunWriter` 寫執行緒（`host/tapes/tape.py:44`），由 `host/session/scriptrun.py:117` 建立；`line()` 只由 tick 呼叫（`tape.py:58-59`） | `RunLog.from_tape`（`host/tapes/runlog.py:103`）→ `host/served/tape_export.py:91`、`host/calrun/calmarks.py:60`、`host/calrun/calrecord.py:195`、`host/analysis/replay.py`、`host/analysis/gap.py:43` |
 | 試驗與校正產物：`<runs>/<record>.npz`（`host/served/reallive.py:111`）；`visionlog.jsonl`（`host/camera/visioncal.py:38`）；`skiplog.jsonl`（`host/calrun/skipmonitor.py:40`）；`legs-ledger.jsonl`（`host/tapes/tapestat.py:150`，由 `host/analysis/gap.py:8` 追加） | 各檔直接寫 | `RunLog.load`（`ident/dossier.py:37`，`ident/step_drive.py:58`）；`visionlog`、`skiplog` 在 `host/`、`vision/` 內無讀者，只 `tests/test_skip_fixture.py` 引用；ledger 由 `gap.py` 讀寫 |
 | `deploy.log`（JSONL，每步一行）：`deploy/deploy-felix.sh:61-68` `log()`、`deploy/harvest-assets.sh:34` | `~/sp2-state/deploy.log` | `tests/test_deploy_scripts.py:176,228`；人 |
 | `backup.log`（JSONL，每次執行的步驟）：`deploy/backup.sh:17` `note()` | `~/sp2-state/backup.log` | 程式無讀者（grep）；人。backup 的 stdout／stderr 另經 launchd（`deploy/launchd/com.stewart2.backup.plist.in:34-36`） |

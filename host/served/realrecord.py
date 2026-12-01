@@ -6,7 +6,7 @@ leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, a
 (`make`: its IK and its writes are no work for the tick's GIL; the tick's process takes only the run's arrays and sends them).
 
 The tape (`<tapes>/<name>.tape.jsonl.gz`, host/tapes/tapeout.py write_run) is the record. The document (`<runs>/<name>.json`) is exported
-from that tape by host/tapes/tape_export.py, the one builder of hwc.run/1 documents, so a recording and its export are one code path."""
+from that tape by host/served/tape_export.py, the one builder of hwc.run/1 documents, so a recording and its export are one code path."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.tapes.runlog import Recorder, RunLog
 
-# The export loads MuJoCo through host/tapes/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
+# The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
@@ -84,13 +84,13 @@ class ServedRecording:
 def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, Any], out: str,
          sent: Sequence[object] | None = None, tapes: str | None = None) -> dict[str, object]:
     """The recording's files, made in the certify worker (host/served/certjobs.py Walks.save_run): the tape (the record: an exclusive write, a name
-    taken is a FileExistsError), then the hwc.run/1 document exported from it (host/tapes/tape_export.py export; the run list, index.json,
+    taken is a FileExistsError), then the hwc.run/1 document exported from it (host/served/tape_export.py export; the run list, index.json,
     made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
     is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
     session's folders, passed in: the certify worker is a process started once, its environment the first session's (2026-11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
     from host.tapes.tape import json_safe
-    from host.tapes.tape_export import export
+    from host.served.tape_export import export
 
     out_dir = Path(out)
     tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"

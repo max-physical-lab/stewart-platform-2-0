@@ -1,6 +1,6 @@
 """The one builder of the replay page's runs (hwc.run/1 documents), and a tape's export to one.
 
-    uv run python -m host.tapes.tape_export TAPE [-o RUNS_DIR] [--name N]
+    uv run python -m host.served.tape_export TAPE [-o RUNS_DIR] [--name N]
 
 Every hwc.run/1 document is built in this module and written by `write_doc`, the only caller of hwc.run's make and write:
 - `legs-run` tape: `legs_doc`, the legs bench's run: the joint A of each leg set to the crank angle the encoder read (radians of
@@ -202,7 +202,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m host.tapes.tape_export", description=(__doc__ or "").splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python -m host.served.tape_export", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("tape", help="a tape file (.jsonl or .jsonl.gz)")
     ap.add_argument("-o", "--out", default=None, help="the runs dir to write into (default: the state's runs dir)")
     ap.add_argument("--name", default=None, help="the document's name (default: the tape's own)")

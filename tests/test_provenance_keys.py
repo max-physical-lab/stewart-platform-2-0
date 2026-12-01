@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 
 from host.served import realrecord
-from host.tapes import tape, tape_export
+from host.tapes import tape
+from host.served import tape_export
 from host.tapes.runlog import Health, RunLog
 
 

@@ -217,11 +217,11 @@ type = "layers"
 containers = ["host"]
 layers = [
     "analysis : assetspair : busload : cal.calcli : client : deploygate : deployinfo : hubs : inspect : preflight : routetable : server",
-    "calrun : camera : cranklevel : served : session : shadow : tapes.tape_export",
-    "cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : contract : rules : safety : tapes.runlog : tapes.tape : tapes.tapeout : tapes.tapestat",
+    "calrun : camera : cranklevel : served : session : shadow",
+    "cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : contract : rules : safety : tapes",
     "emu : machine : sense : world",
     "link",
     "base",
 ]
-exhaustive_ignores = ["cal", "tapes"]
+exhaustive_ignores = ["cal"]
 exhaustive = true

@@ -56,7 +56,7 @@ const script = {
   },
 };
 
-// A tape of the legs bench (host/tapes/tapeout.py via host/tapes/tape_export.py): the crank is drawn as joint A of each leg; the panel shows,
+// A tape of the legs bench (host/tapes/tapeout.py via host/served/tape_export.py): the crank is drawn as joint A of each leg; the panel shows,
 // per leg, the command, the read and the error at the time shown, the worst leg highlighted.
 function legsPanel(p) {
   if (p.state.legs) return p.state.legs;

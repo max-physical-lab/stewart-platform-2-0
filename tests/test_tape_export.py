@@ -1,4 +1,4 @@
-"""host/tapes/tape_export.py: a tape becomes an hwc.run/1 document. A tape/0 legs run (built here from the real
+"""host/served/tape_export.py: a tape becomes an hwc.run/1 document. A tape/0 legs run (built here from the real
 legs fixture, with the encoder reads it lacks: r_deg = the inverse of the crank map) exports and checks clean; a script recording's
 export is the document its own recording wrote; an unknown run_kind is refused with the list. G-E1 (the crank mapping against the
 tape's own theta_read) is zero on a tape whose reads were made by that mapping; the felix tape/0 files give 0.0 deg (in the commit)."""
@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.tapes import tape, tape_export
+from host.tapes import tape
+from host.served import tape_export
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.rules.rigmap import to_crank
 
