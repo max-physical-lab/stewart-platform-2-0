@@ -94,6 +94,15 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-as
             (self.t / "rss").write_text(f"{pid} {3 * 1048576}\n")
         self.set_avail(avail)
 
+
+    def hold_lane(self, cwd: Path) -> None:
+        """A lane job of this Mac running with working directory `cwd`, until close(): full()'s holder, placed where a test needs its cwd."""
+        assert self.holder is None, "one holder per Box"
+        hold = f"touch {self.t}/held; while [ ! -e {self.t}/release ]; do sleep 0.05; done"
+        self.holder = subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "1", "sh", "-c", hold], env=self.env, cwd=cwd,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        path_appears(self.t / "held", 20)
+
     def set_remote(self, fit: int, score: float) -> None:
         (self.t / "remote-room").write_text(f"room {fit} {0.0 if fit else score} 2 0.5 2 8 {0 if fit else 1} 0 0.00 3.0 0\n")
 
