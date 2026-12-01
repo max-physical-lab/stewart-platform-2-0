@@ -20,6 +20,7 @@ from collections.abc import Callable
 
 import aiohttp
 
+from core import paths
 from ..policy import CERTIFY_S
 from host.refused import Refused  # the one refusal (host/refused.py)
 
@@ -32,7 +33,8 @@ EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action
 
 
 class Client:
-    def __init__(self, url: str = "http://127.0.0.1:8710", timeout: float = 30.0, who: str | None = None):
+    def __init__(self, url: str | None = None, timeout: float = 30.0, who: str | None = None):
+        url = url or paths.url("dev")  # (None: the dev hub, deploy/endpoints.json; a default here would read the table at import)
         self._cv = threading.Condition()
         self.hello_msg: dict | None = None
         self.you: int | None = None

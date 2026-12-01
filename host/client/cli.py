@@ -5,7 +5,7 @@
 
 Every subcommand is a row's `cli` string: its leading words are the command, its arguments the row's schema (12 §2). This is the
 only module that builds an argparse (tests/test_verbs_parity.py). Built in, sending nothing: hello, frame, watch, wait, verbs.
-The hub defaults to `dev` (127.0.0.1:8710), never to real: a hub that says it is real takes a lease command only when the command
+The hub defaults to `dev` (127.0.0.1, deploy/endpoints.json), never to real: a hub that says it is real takes a lease command only when the command
 line says `--hub real` literally. Each command first prints `[KIND device rig=R sha=S]` to stderr. A `lease` verb claims first
 (and renews while it runs); Stop and a script's Stop never claim. """
 

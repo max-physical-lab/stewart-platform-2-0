@@ -1,7 +1,7 @@
 """The host's server: the pages, the live session and the recorded runs. The websocket, the lease, the heartbeat and the
 session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this module is this machine's part of it.
 
-    uv run python -m host.server [port] [addr] [--machine emu|real:<dev>] [--scale S] [--log PATH]   # 8710 on 127.0.0.1; felix: its Tailscale IP
+    uv run python -m host.server [port] [addr] [--machine emu|real:<dev>] [--scale S] [--log PATH]   # dev's port (deploy/endpoints.json) on 127.0.0.1; felix: its Tailscale IP
     uv run python -m host.server --check [--machine …]   # would it serve? (host/preflight.py: no port opened, no session built); exit 1 if not
     SP2_ALLOW=<oscar ip> …                       # (deploy/endpoints.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 

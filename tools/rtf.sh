@@ -13,7 +13,7 @@
 #  3. waits until the machine is quiet: 1-min load < the P-core count (hw.perflevel0.physicalcpu)
 #     for up to --quiet-min minutes (default 5), then runs anyway with a warning;
 #  4. records the conditions on stderr and in the job's environment: SP2_RTF_LOAD_BEFORE,
-#     SP2_RTF_TWIN (paused|busy|down: the live twin on :8710 idles at ~0 CPU with no page
+#     SP2_RTF_TWIN (paused|busy|down: the live twin on dev's port idles at ~0 CPU with no page
 #     connected), SP2_RTF_OTHERS (pids of other sim processes); a closing line has the load after;
 #  5. runs where it was started (SP2_LOCAL=1), one worker (SP2_WORKERS=1).
 #
@@ -34,8 +34,9 @@ pcores() {
   [ -z "${SP2_RTF_PCORES:-}" ] || { echo "$SP2_RTF_PCORES"; return; }
   plat_pcores_physical
 }
+devport=$(jq -r .services.dev.port "$(dirname "$0")/../deploy/endpoints.json") || { echo "rtf: needs jq and deploy/endpoints.json" >&2; exit 2; }
 twin() {  # paused | busy | down
-  pid=$(lsof -ti tcp:8710 -sTCP:LISTEN 2>/dev/null | head -1)
+  pid=$(lsof -ti tcp:"$devport" -sTCP:LISTEN 2>/dev/null | head -1)
   [ -n "$pid" ] || { echo down; return; }
   cpu=$(ps -o %cpu= -p "$pid" | tr -d ' ')
   awk -v c="${cpu:-0}" 'BEGIN { print (c < 3) ? "paused" : "busy" }'
@@ -83,7 +84,7 @@ SP2_RTF_LOAD_BEFORE=$l
 SP2_RTF_TWIN=$(twin)
 SP2_RTF_OTHERS=$(others)
 export SP2_RTF_LOAD_BEFORE SP2_RTF_TWIN SP2_RTF_OTHERS SP2_LOCAL=1 SP2_WORKERS=1
-echo "rtf: load before $l (P cores $pc), twin :8710 $SP2_RTF_TWIN, other sim pids: ${SP2_RTF_OTHERS:-none}" >&2
+echo "rtf: load before $l (P cores $pc), twin :$devport $SP2_RTF_TWIN, other sim pids: ${SP2_RTF_OTHERS:-none}" >&2
 if [ -z "${SP2_RTF_NO_TASKPOLICY:-}" ] && taskpolicy -t 0 -l 0 true 2>/dev/null; then
   set -- taskpolicy -t 0 -l 0 "$@"
 fi

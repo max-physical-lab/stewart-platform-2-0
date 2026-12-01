@@ -18,6 +18,7 @@ import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from core import paths
 from .emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
 from .cal import calib as calibration
 from .cal import calgeom
@@ -115,7 +116,7 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
     (port, addr, spec, how its session is opened: host/opening.py); SystemExit with usage on a bad one. --ball and --booted are the
     emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
-    ap.add_argument("port", nargs="?", type=int, default=8710)
+    ap.add_argument("port", nargs="?", type=int, default=paths.port("dev"))
     ap.add_argument("addr", nargs="?", default="127.0.0.1", help="felix's deploy binds its Tailscale IP")
     add_argument(ap)
     add_real_arguments(ap)

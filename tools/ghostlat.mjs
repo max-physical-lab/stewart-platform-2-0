@@ -3,17 +3,20 @@
 // paced as a drag would be (tools/pace.js: ≤ 30 Hz, the latest wins,
 // each from the last answer). Node, against a host that serves the pages
 // (npm run serve; another computer over the network):
-//   HOST=http://<host running npm run serve>:8710 node tools/ghostlat.mjs 20   # seconds
+//   HOST=http://<host running npm run serve>:<dev port> node tools/ghostlat.mjs 20   # seconds
 // or `const { run } = await import('./tools/ghostlat.mjs'); await run({ seconds: 20 })`.
 // A slider swept at `hz` input events a second (axis `axis`, ±amp about
 // `home`, default pose 0, one sine per `period` s) -> {inputs, answers, lag:
 // {p50, p90, max} ms from the input to its answer (pace.js: from the latest
 // input it answers, a lower bound; drawing adds the next animation frame),
 // rtt: one question at a time, the same stats}.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makePacer } from './pace.js';
 
-const HOST = process.env.HOST ?? 'http://127.0.0.1:8710';
+// The dev hub's port: the one table (deploy/endpoints.json), not a copy of it.
+const devPort = JSON.parse(readFileSync(new URL('../deploy/endpoints.json', import.meta.url), 'utf8')).services.dev.port;
+const HOST = process.env.HOST ?? `http://127.0.0.1:${devPort}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The page's question (web/shared/inspect.js ask, with the host's URL): GET with no body, else POST of JSON.
