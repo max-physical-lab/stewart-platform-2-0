@@ -18,7 +18,6 @@ from vision.intrinsics import Intrinsics
 
 NAMES = ("fx", "fy", "cx", "cy", "k1", "k2", "p1", "p2", "k3")
 SD = np.array([0.03, 0.03, 20.0, 20.0, 0.2, 0.2, 0.02, 0.02, 0.2])  # the prior on the correction: a hand-held calibration's spread
-STEP = np.array([1e-6, 1e-6, 1e-3, 1e-3, 1e-6, 1e-6, 1e-7, 1e-7, 1e-6])
 ITER = (cv2.TERM_CRITERIA_COUNT | cv2.TERM_CRITERIA_EPS, 50, 1e-14)  # undistortPoints' default (5 steps) leaves 6e-4 px at the image corner
 
 
@@ -29,7 +28,10 @@ class Lens:
 
     @staticmethod
     def of(intr: Intrinsics) -> Lens:
-        return Lens(np.asarray(intr.K, float), np.r_[np.asarray(intr.dist, float).ravel()[:5], np.zeros(5)][:5])
+        d = np.zeros(5)
+        k = np.asarray(intr.dist, float).ravel()[:5]
+        d[:len(k)] = k
+        return Lens(np.array(intr.K, float), d)  # (copies: the store's arrays are not shared)
 
     def corrected(self, d) -> Lens:
         d = np.asarray(d, float)

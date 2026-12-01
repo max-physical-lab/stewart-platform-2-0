@@ -22,6 +22,7 @@ from scipy.sparse import lil_matrix
 
 from kin import mech as MK
 from kin.crank import CrankIK
+from space.scene import home_pose
 
 MECH = "mech"
 
@@ -51,9 +52,6 @@ class Problem:
             raise ValueError("ident: the mechanism does not take part in this problem (no ik0)")
         return MK.ik_of(self.ik0, values[MECH]["legs"])
 
-    def step(self, owner: str, block: str) -> np.ndarray:
-        return np.tile(MK.STEP, 6) if owner == MECH else self.sources[owner].step(block)
-
 
 @dataclass
 class Fit:
@@ -63,7 +61,7 @@ class Fit:
     nfev: int
     status: int
     px_rms: dict = field(default_factory=dict)  # source -> rms of its residuals (its own units: raw px for the board)
-    crank_deg: np.ndarray | None = None  # (n, 6) crank factor residuals (deg), NaN where a still has no q
+    crank_deg: np.ndarray | None = None  # (n, 6) crank factor residuals (deg), NaN where a still has no q or a leg does not reach
 
 
 def _copy(values: dict) -> dict:
@@ -74,9 +72,14 @@ def start_pose(prob: Problem, st: Still) -> np.ndarray:
     if st.pose is not None:
         return np.asarray(st.pose, float)
     for name, o in st.obs.items():
-        return prob.sources[name].estimate(o, prob.values[name])[0]
+        try:
+            return prob.sources[name].estimate(o, prob.values[name])[0]
+        except Exception:  # (too few corners for a pose of its own: the next source, else the encoders through FK)
+            continue
+    if st.q is None or prob.ik0 is None:
+        raise ValueError("ident: a still whose sources cannot place it and that has no encoder reading (drop it)")
     ik = prob.ik(prob.values)
-    return ik.forward(st.q + MK.zero(prob.values[MECH]["legs"]), guess=np.array([0, 0, 32.5, 0, 0, 0.0]), chord=False)
+    return ik.forward(st.q + MK.zero(prob.values[MECH]["legs"]), guess=home_pose(), chord=False)
 
 
 def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float = 1e-6, log: Callable[[str], None] | None = None) -> Fit:

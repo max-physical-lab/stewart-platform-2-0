@@ -23,7 +23,6 @@ from .crank import CrankIK
 NAMES = ("px", "py", "pz", "a1", "a2", "z", "c", "L", "ux", "uy", "uz")
 NL = len(NAMES)
 SD = np.array([1.0, 1.0, 1.0, np.radians(1.0), np.radians(1.0), np.radians(5.0), 0.5, 1.0, 1.0, 1.0, 1.0])  # the prior: machining
-STEP = np.array([1e-3, 1e-3, 1e-3, 1e-6, 1e-6, 1e-6, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3])
 
 
 def index(leg: int, name: str) -> int:
@@ -45,7 +44,7 @@ def ik_of(ik0: CrankIK, d) -> CrankIK:
     ik.rod = ik0.rod + d[:, 7]
     ik.upper = ik0.upper + d[:, 8:11]
     ik._K = np.ascontiguousarray(np.column_stack([ik.upper, ik.pivot, ik.e1, ik.e2, ik.c, ik.rod]))
-    ik._fk_J, ik._fold = None, None
+    ik._fk_J, ik._fold = None, None  # (the branch stays ik0's: deviations within machining move no leg near the other branch)
     return ik
 
 

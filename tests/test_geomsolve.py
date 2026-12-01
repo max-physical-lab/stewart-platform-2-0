@@ -1,10 +1,10 @@
-"""host/cal/ident.py with VisionBoard and the mechanism (kin/mech.py): stills of a hidden rig (camera off its place, lens off its
+"""host/cal/geomsolve.py with VisionBoard and the mechanism (kin/mech.py): stills of a hidden rig (camera off its place, lens off its
 calibration, the legs' 66 deviations, the board's print bumped) give, after the fit, the crank angles the camera implies on poses
 the fit never saw; and the vision-only fit (poses free, no encoders) finds a hidden lens correction and board map."""
 
 import numpy as np
 
-from host.cal import ident as ID
+from host.cal import geomsolve as ID
 from host.sense.board import BoardObs, VisionBoard
 from host.sense.lens import Lens
 from kin import mech as MK

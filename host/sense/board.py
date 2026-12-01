@@ -30,7 +30,6 @@ from . import lens as LN
 from .lens import Lens
 
 SD = {"lens": LN.SD, "camera": np.array([5.0, 5.0, 5.0, 2.0, 2.0, 2.0]), "map": 0.5, "place": np.array([5.0, 5.0, 2.0])}
-STEP = {"lens": LN.STEP, "camera": np.array([1e-3, 1e-3, 1e-3, 1e-4, 1e-4, 1e-4]), "map": 1e-3, "place": np.array([1e-3, 1e-3, 1e-4])}
 
 
 @dataclass(frozen=True)
@@ -44,7 +43,7 @@ class VisionBoard:
     name = "board"
 
     def __init__(self, rig: dict, target: Target, lens: Lens, through_cover: bool = True):
-        self.target, self.lens0 = target, lens
+        self.target, self.lens0, self.through_cover = target, lens, through_cover
         self.cam0 = Camera(rig)
         self.cam1 = slabs_seen(self.cam0, target, through_cover)
         self.base = nominal(target, self.cam0.plate_top, self.cam0.plate_t)
@@ -56,9 +55,6 @@ class VisionBoard:
 
     def sd(self, block: str) -> np.ndarray:
         return np.broadcast_to(np.asarray(SD[block], float), (self.sizes()[block],)).copy()
-
-    def step(self, block: str) -> np.ndarray:
-        return np.broadcast_to(np.asarray(STEP[block], float), (self.sizes()[block],)).copy()
 
     def zeros(self) -> dict[str, np.ndarray]:
         return {b: np.zeros(n) for b, n in self.sizes().items()}
