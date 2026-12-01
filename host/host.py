@@ -130,6 +130,8 @@ class Host(FkMixin):
         self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
+        self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
+        self._target: np.ndarray | None = None  # the trim's target as last computed (`_trim_target`)
 
     def use_ik(self, ik) -> None:
         """Drive the legs `ik` describes (host/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
@@ -198,7 +200,7 @@ class Host(FkMixin):
             # How far that pose is from the setpoint is not judged: a trim is a repair (user 11-30: in any mode, Follow's vision increments
             # too), and while it ramps the plate is off by what is left of it, at RAMP's speed, coming back (judged, a knocked leg's
             # correction dropped the whole calibration halfway).
-            self.ik.forward(sent + (0.0 if self.cal is None else self.cal), self.setpoint)
+            self.ik.forward(sent + (0.0 if self._target is None else self._target), self.setpoint)
         except ValueError:  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
             self.trim, self.cal, self._trim_v, self.trim_dropped = None, None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
             return self._rebase(sent)
@@ -222,7 +224,7 @@ class Host(FkMixin):
         host/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
         dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
         self._trim_t = t
-        want = self._trim_target()
+        want = self._target = self._trim_target()
         if self.trim is None and want is None:
             self._trim_v = None
             return
@@ -238,16 +240,21 @@ class Host(FkMixin):
 
     def _trim_target(self) -> np.ndarray | None:
         """The trim's target: the calibrated zero error, plus the drives' backlash where it rests at the setpoint (kin/lash.py: the
-        crank past the encoder toward its load's side). A setpoint whose load cannot be told (a leg not reaching it, a singular pose)
-        keeps the backlash's last share (the trim as it is, less the zero error), not a guess."""
+        crank past the encoder toward its load's side), told once per setpoint. A setpoint whose load cannot be told (a leg not reaching
+        it, a singular pose) keeps the offset last told (none before the first: zero), the zero error as it is now."""
         if self.lash is None:
             return self.cal
         cal = np.zeros(self.ik.n) if self.cal is None else np.asarray(self.cal, float)
-        try:
-            off = self.lash.offset(self.setpoint, self.ik.reach(self.setpoint)[0])
-        except ValueError:
-            off = (np.zeros(self.ik.n) if self.trim is None else self.trim - cal)
-        return cal + off
+        key = self.setpoint.tobytes()
+        if self._lash is None or self._lash[0] != key:
+            q, ok = self.ik.reach(self.setpoint)
+            try:
+                if not ok.all():
+                    raise ValueError("a leg does not reach the setpoint")
+                self._lash = (key, self.lash.offset(self.setpoint, q))
+            except ValueError:
+                self._lash = (key, np.zeros(self.ik.n) if self._lash is None else self._lash[1])
+        return cal + self._lash[1]
 
     def frame(self, f) -> None:
         """A camera frame reached the host (plant/sensor.py Frame); an external camera's view (`external`) goes to the mode's `ext`, if it takes them."""

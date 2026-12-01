@@ -27,6 +27,7 @@ from .crank import pose_rotation
 BAND = 2.0  # load units: a side's change spread over about ±2·BAND (the scan's ±4)
 SD = float(np.radians(3.0))  # the identification's prior on a leg's beta (rad): about its measured 0.7-2.3 deg
 DOWN = np.array([0.0, 0.0, -1.0, 0.0, 0.0, 0.0])
+FK_PASSES, FK_TOL = 3, 1e-8  # forward's passes (the offset moves ~0.02 of beta per mm: 1e-2 → 1e-6 → 1e-10 rad), and the rad it must reach
 GEOMETRY = ("center", "n", "pivot", "c", "e1", "e2", "w", "rod", "upper", "branch")  # what LashIK reads through to its legs
 
 
@@ -59,8 +60,8 @@ class LashIK:
         raise AttributeError(f"LashIK has no {name!r} (the legs' CrankIK: .geo)")
 
     def offset(self, pose, q=None) -> np.ndarray:
-        """(6,) crank − encoder (rad) at `pose` (q: the legs' crank angles there, if known). ValueError where a leg does not reach or
-        the pose is singular (no load there to rest on)."""
+        """(6,) crank − encoder (rad) at `pose` (q: the legs' crank angles there with every leg reached, if known; else reached here).
+        ValueError where a leg does not reach or the pose is singular (no load there to rest on)."""
         try:
             return self.beta / 2 * np.tanh(load(self.geo, pose, q) / BAND)
         except np.linalg.LinAlgError as e:
@@ -89,8 +90,10 @@ class LashIK:
         """The pose for encoder angles q: the legs' FK of q + offset, the offset at the pose found (twice: it moves little with the pose)."""
         q = np.asarray(q, float)
         x = np.zeros(6) if guess is None else np.asarray(guess, float)
-        for _ in range(2):
+        for _ in range(FK_PASSES):
             x = self.geo.forward(q + self.offset(x), x, tol, iters, chord)
+        if not (r := np.abs(self.reach(x)[0] - q)).max() <= FK_TOL:  # (not `>`: a NaN is no pose)
+            raise ValueError(f"backlash FK: {FK_PASSES} passes leave {np.degrees(r.max()):.2e} deg (> {np.degrees(FK_TOL):.0e}) at q = {list(q)}")
         return x
 
     # (no `folded`: legs past their toggle are off the branch the statics is on)

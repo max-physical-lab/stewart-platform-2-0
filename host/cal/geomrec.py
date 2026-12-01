@@ -116,6 +116,14 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
         rows.append({"home": False, "target": p.tolist(), "pre": pre})
     if (n := sum(not r["home"] for r in rows)) < n_train + n_test:
         raise ValueError(f"plan: {n} poses left of the {n_train + n_test} wanted (a larger spare, or another seed)")
+    from kin.lash import load
+
+    geo = getattr(ik, "geo", ik)
+    s0 = np.sign(load(geo, home))
+    rev = np.sum([np.sign(load(geo, r["target"])) != s0 for r in rows if not r["home"]], axis=0)
+    if (rev < REVERSED_MIN).any():  # (an approach dropped some: the design's count is the one kept)
+        raise ValueError(f"plan: legs {np.flatnonzero(rev < REVERSED_MIN).tolist()} keep fewer than {REVERSED_MIN} poses with the load reversed "
+                         f"(per leg {rev.tolist()}; another seed)")
     return rows
 
 
