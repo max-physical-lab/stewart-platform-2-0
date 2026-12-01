@@ -13,7 +13,7 @@
 // view, the keyboard's next view — is exported and tested
 // (tests/viewcube.test.mjs); nothing touches the DOM until viewCube() is
 // called.
-import { DEG } from './common.js';
+import { DEG_PER_RAD } from './common.js';
 import { el } from './ui.js';
 
 const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
@@ -47,9 +47,9 @@ export function cellDir([, n, u, w], i, j) {
 // the view turns the least (from the top, that side is at the bottom of the
 // screen; from below, at the top).
 export function viewOf(d, azNow = -90) {
-  const el = Math.asin(Math.max(-1, Math.min(1, d[2]))) * DEG;
+  const el = Math.asin(Math.max(-1, Math.min(1, d[2]))) * DEG_PER_RAD;
   if (Math.hypot(d[0], d[1]) < 1e-9) return [90 * Math.round(azNow / 90), Math.sign(d[2]) * EL_MAX];
-  return [Math.atan2(d[1], d[0]) * DEG, el];
+  return [Math.atan2(d[1], d[0]) * DEG_PER_RAD, el];
 }
 
 // The keyboard's next view from (az, el): dAz ±1 turns 45° about the

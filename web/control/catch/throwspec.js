@@ -11,7 +11,7 @@
 // topspin < 0: about the horizontal axis across its way)}.
 
 export const BY = ['rest', 'speed', 'elevation', 'time', 'apex'];
-const RAD_PER_DEG = Math.PI / 180; // (common.js's DEG is the other way: rad → deg)
+const RAD_PER_DEG = Math.PI / 180; // (common.js's DEG_PER_RAD is the inverse)
 
 // The sim action's fields for a shot (host/pitch.py's aimed form).
 export function command(s) {

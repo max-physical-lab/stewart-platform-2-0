@@ -1,4 +1,4 @@
-import { DEG } from './common.js';
+import { DEG_PER_RAD } from './common.js';
 // The plate drag's arithmetic (control/drag.js), pure: where the pointer's
 // ray meets the drag's plane, the pose that puts the grabbed point there,
 // and when the host's target has settled after a drop. Poses are
@@ -37,7 +37,7 @@ export function dragPose(start, kind, grab, at, center) {
   else {
     const a = Math.atan2(grab[1] - center[1], grab[0] - center[0]);
     const b = Math.atan2(at[1] - center[1], at[0] - center[0]);
-    p[5] += ((((b - a) * DEG) % 360) + 540) % 360 - 180; // the short way round
+    p[5] += ((((b - a) * DEG_PER_RAD) % 360) + 540) % 360 - 180; // the short way round
   }
   return p;
 }

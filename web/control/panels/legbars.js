@@ -4,7 +4,7 @@
 // simulated frame and a real one (both carry the host block); none while
 // either side is unknown (a machine still booting). legBars draws six rows
 // (the Tracking panel's; the shadow's residual reuses them).
-import { DEG } from '../common.js';
+import { DEG_PER_RAD } from '../common.js';
 import { num } from '../readout.js';
 import { el, put } from '../ui.js';
 
@@ -14,7 +14,7 @@ import { el, put } from '../ui.js';
 export function legLag(host) {
   const a = host?.qTarget, b = host?.q;
   if (!a || !b || a.length !== b.length) return null;
-  const deg = a.map((x, i) => (x - b[i]) * DEG);
+  const deg = a.map((x, i) => (x - b[i]) * DEG_PER_RAD);
   return { deg, rms: Math.sqrt(deg.reduce((s, d) => s + d * d, 0) / deg.length) };
 }
 
