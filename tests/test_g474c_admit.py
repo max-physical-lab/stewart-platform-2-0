@@ -14,6 +14,7 @@ import pytest
 
 from host.link import wire
 from host.emu.settings import SettingsWorld
+from tests.built import _built
 from tests.test_g474c_app import go, heard, machine, stream
 from tests.test_repo_rules import ROOT
 
@@ -73,10 +74,7 @@ def test_a_replayed_frame_does_not_keep_a_silent_host_alive():
 
 
 def test_the_envelope_is_the_certified_motion_space():
-    path = ROOT / "web" / "assets" / "motion_space.json"
-    if not path.exists():
-        pytest.skip("web/assets/motion_space.json is a build product: npm run assets")
-    crank = json.loads(path.read_text())["crank"]
+    crank = json.loads(_built("motion_space.json").read_text())["crank"]
     h = HEADER.read_text()
     lo = float(re.search(r"FW_Q_LO_EVEN \((-?[\d.]+)\)", h).group(1))  # pyright: ignore[reportOptionalMemberAccess]
     hi = float(re.search(r"FW_Q_HI_EVEN \((-?[\d.]+)\)", h).group(1))  # pyright: ignore[reportOptionalMemberAccess]

@@ -98,7 +98,7 @@
 - 絕對轉矩數字 ∝ 假設的 J0；伺服 acc>0 只驗證到 5 Hz（[#](docs/pitfalls.md#servo-j0)）。
 
 **[跨平台](docs/pitfalls.md#cross-platform-group)**
-- 專案不依賴 macOS，平台差只在浮點最後一位（OCC 網格化例外：跨機頂點數會不同，見 `docs/pitfalls.md#tessellation-platform`）：測試只用容差／同機 A/B／per-platform golden（缺 golden 失敗不 skip）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
+- 專案不依賴 macOS，平台差只在浮點最後一位（OCC 網格化例外：跨機頂點數會不同，見 `docs/pitfalls.md#tessellation-platform`）：測試只用容差／同機 A/B／per-platform golden（缺 golden 與缺建置產物的規則見 `docs/pitfalls.md#missing-product`）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
 
 **[運算](docs/pitfalls.md#compute-group)**
 - `lane.sh -m` 要用量到的 RSS（`/usr/bin/time -l`）不要猜：lane 收 max(宣告, 實測 RSS)，看門狗會 SIGSTOP 最新工作；放行時的「可用記憶體」看不到事後成長（[#](docs/pitfalls.md#lane-underdeclared)）。

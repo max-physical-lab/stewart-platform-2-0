@@ -8,9 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 from source import provenance
+from tests.built import _built
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "tools" / "assets-fresh.py"
@@ -86,10 +85,17 @@ def pair_into(tmp: Path, src: Path) -> Path:
 
 
 def real_assets() -> Path:
-    src = ROOT / "web" / "assets"
-    if not (src / "rig.json").is_file() or not (src / "stewart.xml").is_file():
-        pytest.skip("no built rig.json and stewart.xml here (npm run build)")
-    return src
+    """The built pair's directory: a missing rig.json or stewart.xml fails the test (`npm run build`), never skips it."""
+    _built("stewart.xml")
+    return _built("rig.json").parent
+
+
+def test_a_record_without_the_pair_is_judged_by_the_record_alone(tmp_path):
+    """The tool checks the pair only when both rig.json and stewart.xml are here: without them the record decides."""
+    assets, _ = build(tmp_path)
+    assert not (assets / "rig.json").exists() and not (assets / "stewart.xml").exists()
+    code, line = run(assets)
+    assert code == 0 and line.startswith("fresh: built at") and "pair" not in line
 
 
 def test_a_matched_pair_closes_at_home_and_is_fresh(tmp_path):

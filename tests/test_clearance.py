@@ -15,12 +15,12 @@ from space.collide import CLEAR, Collider
 from space.nbclear import clear
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
+from tests.built import _built
 
 
 @pytest.fixture(scope="module")
 def setup():
-    if not (ASSETS / FILE).exists():
-        pytest.fail(f"{ASSETS / FILE} missing: run `npm run clearance` first")
+    _built(FILE)
     C = Collider(load_scene())
     return C, cl.specs(C, CLEAR), Tables.load(C)
 

@@ -1,18 +1,14 @@
 """host/hostfk.py: the host's forward kinematics mixin, on the real rig (kin.crank.CrankIK over web/assets/rig.json).
 
-Skips with the reason when the rig is not built (a checkout without `npm run assets`); the code paths that need no rig
+The rig tests read the built rig (a missing one fails them, with `npm run assets`); the code paths that need no rig
 (the fixed-seed contract of nearest_pose, fk(None)) run on any checkout.
 """
 
 import numpy as np
-import pytest
 
 from kin.crank import ZERO, CrankIK
 from host.hostfk import FAR_SEEDS, NEAR_STEP, FkMixin
-from space.scene import ASSETS
-
-RIG = ASSETS / "rig.json"
-needs_rig = pytest.mark.skipif(not RIG.is_file(), reason=f"{RIG} not built: run `npm run assets` (a stale or absent rig)")
+from tests.built import _built
 
 
 class _Fk(FkMixin):
@@ -26,7 +22,7 @@ class _Fk(FkMixin):
 def _rig_ik():
     import json  # only the rig tests need it
 
-    return CrankIK(json.loads(RIG.read_text()))
+    return CrankIK(json.loads(_built("rig.json").read_text()))
 
 
 def test_fk_of_no_angles_is_pose_zero_and_a_copy():
@@ -50,7 +46,6 @@ def test_unread_encoders_give_the_last_pose_with_a_reason():
     assert h._unsolved == 0  # not counted: the encoders have not been read yet
 
 
-@needs_rig
 def test_nearest_pose_is_a_function_of_the_angles_on_the_grid():
     ik = _rig_ik()
     q = ik.solve(np.array([0, 0, 10, 0, 0, 0.0]), np.zeros(6))
@@ -64,7 +59,6 @@ def test_nearest_pose_is_a_function_of_the_angles_on_the_grid():
     assert np.abs(a - ik.forward(on_grid)).max() < 1e-6
 
 
-@needs_rig
 def test_nearest_pose_caches_the_last_key_and_forgets_it_when_the_angles_move():
     ik = _rig_ik()
     h = _Fk(ik)
@@ -77,7 +71,6 @@ def test_nearest_pose_caches_the_last_key_and_forgets_it_when_the_angles_move():
     assert h._near is not None and h._near[0] == (np.round(other / NEAR_STEP) * NEAR_STEP).tobytes()  # the key is the grid point's bytes
 
 
-@needs_rig
 def test_nearest_pose_of_angles_with_no_pose_is_finite_and_inside_the_closing_fraction():
     ik = _rig_ik()
     h = _Fk(ik)
@@ -86,7 +79,6 @@ def test_nearest_pose_of_angles_with_no_pose_is_finite_and_inside_the_closing_fr
     assert pose is not None and pose.shape == (6,) and np.isfinite(pose).all()
 
 
-@needs_rig
 def test_solve_of_reachable_angles_sets_the_last_pose_and_clears_the_fold():
     ik = _rig_ik()
     h = _Fk(ik)
