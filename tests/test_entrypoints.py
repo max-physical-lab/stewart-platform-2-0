@@ -63,6 +63,11 @@ def test_doc_paths_exist():
                 assert (ROOT / path).exists(), f"{name} cites {path}, which does not exist"
 
 
+def start_able() -> set[str]:
+    """The programs a file can start: a `__main__` guard, or a package's __main__.py (`python -m host.client` has none)."""
+    return {p for p in tracked_py() if MAIN.search(text(p)) or p.endswith("/__main__.py")}
+
+
 def test_no_orphan_entrypoints():
     reg = registry()
     for section in ("modules", "files"):
@@ -74,5 +79,23 @@ def test_no_orphan_entrypoints():
             assert entry["role"] != "lab" or entry["hardware"], f"{path}: a lab touches hardware"
     dirs = tuple(reg["dirs"])
     registered = set(reg["modules"]) | set(reg["files"])
-    orphans = [p for p in tracked_py() if MAIN.search(text(p)) and p not in registered and not p.startswith(dirs)]
-    assert not orphans, f"entrypoints with no registry entry (add them to deploy/entrypoints.json): {orphans}"
+    orphans = [p for p in start_able() if p not in registered and not p.startswith(dirs)]
+    assert not orphans, f"entrypoints with no registry entry (add them to deploy/entrypoints.json): {sorted(orphans)}"
+
+
+def test_registry_and_code_agree_on_start_able_programs():
+    """Every program the code can start is an entry (none missing, none stale: a `files` entry whose program lost its guard is stale),
+    and every program the verb table names as a script (host/contract/verbtable.py: `cal fit` runs host.calrun.boardcal as a job) is one."""
+    reg = registry()
+    starts = start_able()
+    dirs = tuple(reg["dirs"])
+    files = set(reg["files"])
+    stale = sorted(p for p in files if p not in starts)
+    assert not stale, f"deploy/entrypoints.json lists files that are no longer programs (drop them): {stale}"
+    contract = " ".join(text(f) for f in ("host/contract/verbtable.py", "host/contract/verbs.py"))
+    cited = {m.rstrip(".").replace(".", "/") + ".py" for m in re.findall(r"\b((?:host|core|space|ident|vision|twin|plant|control|evals|mech|source|bench)"
+                                                             r"\.[a-z_][\w.]*)", contract)}
+    verb_scripts = {p for p in cited if p in starts}
+    missing = sorted(p for p in starts - files - set(reg["modules"]) if not p.startswith(dirs))
+    assert not missing, f"start-able programs with no entry in deploy/entrypoints.json: {missing}"
+    assert verb_scripts <= files | set(reg["modules"]), f"verb-named scripts with no entry: {sorted(verb_scripts - files - set(reg['modules']))}"

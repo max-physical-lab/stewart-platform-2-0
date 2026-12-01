@@ -25,6 +25,7 @@
     "host/tools/deploygate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/tools/assetspair.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/tools/busload.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
+    "host/client/__main__.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "host/emu/emulator.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/analysis/gap.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/analysis/replay.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
