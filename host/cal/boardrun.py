@@ -5,12 +5,10 @@ The poses (`design`): pose 0, each axis to + and − of BOX × scale, six mixed 
 the cranks' zero comes back to ≤ 0.02° at scale 1, ≤ 0.04° at 0.5). Each is reached by a minimum-jerk move in crank space
 (≤ PEAK_SOFT deg/s, ≥ MOVE_S) and held HOLD_S: the holds are what host/cal/boardcal.py's `stills` finds.
 
-legsd's rules (stewart-platform session, 2026-11-28): a run is a `traj` that starts within 0.5° of where the legs stand, every
-theta in 0..100, peak ≤ the run's; its 5 ms write timeout stalls about once per 1–2 min under felix's load and the run is then
-aborted with the legs held (`stopped`): so runs of PER_RUN poses, each built from where the legs stand, and an aborted run is
-sent again (at most RETRIES times). The legs end at pose 0, the landing, and are released there; a run that ends anywhere else
-is `stop`ped (brakes, holds) and a person decides.
-Kinematic reach only: legsd checks no plate collision; the box was checked corner by corner for reach and branch (all 64).
+The drive (host/cal/boardrec.py) runs PER_RUN poses per run, each built from where the legs stand; a run that aborts (write stalls
+under load, the legs held) is sent again (at most RETRIES times). The legs end at pose 0, the landing, and are released there; a run
+that ends anywhere else is stopped (brakes, holds) and a person decides.
+Kinematic reach only: no plate collision is checked; the box was checked corner by corner for reach and branch (all 64).
 
     uv run python -m host.cal.boardrun plan [--scale 0.5]            the poses, the thetas, the time: moves nothing
 """
@@ -33,7 +31,7 @@ ZMID = 3.0
 CORNER = 0.7
 BOARD_DT, MOVE_S, HOLD_S, PEAK_SOFT, PEAK, GATE = 0.01, 3.0, 1.5, 10.0, 40.0, 4.0
 PER_RUN = 4
-TH_OK = (1.0, 60.0)  # deg: legsd refuses < 0 (horizontal is the hard end)
+TH_OK = (1.0, 60.0)  # deg: the crank range the drive accepts (horizontal is the hard end)
 
 
 def design(scale: float, seed: int = 7) -> np.ndarray:
@@ -57,7 +55,7 @@ def design(scale: float, seed: int = 7) -> np.ndarray:
 
 
 def thetas(ik: CrankIK, poses: np.ndarray, steps: int = 20) -> np.ndarray:
-    """Each pose's legsd theta, walked from the one before in `steps` (the branch followed, never jumped)."""
+    """Each pose's crank theta, walked from the one before in `steps` (the branch followed, never jumped)."""
     out, q, prev = [], ik.solve(np.zeros(6)), np.zeros(6)
     for p in poses:
         for s in np.linspace(0, 1, steps + 1)[1:]:
@@ -68,7 +66,7 @@ def thetas(ik: CrankIK, poses: np.ndarray, steps: int = 20) -> np.ndarray:
 
 
 def segment(th0: np.ndarray, targets: np.ndarray) -> np.ndarray:
-    """legsd samples (dt BOARD_DT): from th0, a minimum-jerk move to each target then HOLD_S still."""
+    """Samples (dt BOARD_DT): from th0, a minimum-jerk move to each target then HOLD_S still."""
     out, a = [np.asarray(th0, float)], np.asarray(th0, float)
     for b in targets:
         T = max(MOVE_S, 1.875 * float(np.abs(b - a).max()) / PEAK_SOFT)

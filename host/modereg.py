@@ -31,7 +31,7 @@ MODES = {"idle": ModeSpec("Idle", summary="the host holds where it is", runs=Tru
                              tilt=True, trial=True)}
 RUNS = tuple(n for n, m in MODES.items() if m.runs)  # what the real host runs today (Stream, the wall's: host/streamverb.py)
 TILT_MODES = tuple(n for n, m in MODES.items() if m.tilt)  # the modes with a tilt cap
-TRIAL_MODES = tuple(n for n, m in MODES.items() if m.trial)  # the real trials (catch, return and rally wait for their stages)
+TRIAL_MODES = tuple(n for n, m in MODES.items() if m.trial)  # the real trials (balance waits for its stages)
 
 
 def hello_modes() -> list[dict]:

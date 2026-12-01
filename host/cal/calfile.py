@@ -9,7 +9,7 @@ The host's own keys, at the top level, exactly as host/cal/calib.py validates th
 The four are derived from the steps' sections whenever those exist, and `host.cal.calib.validate` runs on them at every save
 (a step whose result would not validate fails its gate, naming the field). The rest is the bring-up's own and the host
 ignores it: `can`, `leg_map` (address -> leg, as measured), `homing` (landing cranks, margins, the H5 result), `level`,
-`servo`, `latency`, `camera`, `ball` ({name: law}), `rally`, `validation`; `meta` (host/cal/calib.py's free-form) says who/when.
+`servo`, `latency`, `camera`, `ball` ({name: law}), `validation`; `meta` (host/cal/calib.py's free-form) says who/when.
 `steps` is the provenance: per step the status, `seq` (a counter, so "after" never depends on a clock), when, the run
 files it read, the estimator version, the gate's checks and the numbers. A step is STALE when something it was fitted
 on was redone after it (`DEPENDS`) or the host wrote a field it produced after it did (`PRODUCES`: a rezero); `status` says which.

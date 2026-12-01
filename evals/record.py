@@ -13,7 +13,7 @@ Each run is <runs_dir>/<ball>-<scenario>.json (core/paths.py: design/out/runs un
     ghost, no IK there; the page interpolates them), ball_pos (world mm), ball_quat (w, x, y, z), truth, est (the ball and the
     host's estimate of it, plate frame mm; null before the filter has a frame),
     meta: case, metrics (evals/scenarios.py), target (mm), ball: {kind, radius mm}, plate_top (mm above the platform center
-    at home: where the ball sits), wall (a rally's), frames: [exposure t, ready t, x, y] the host's reading of each frame with
+    at home: where the ball sits), wall (the wall fit, when a step made one), frames: [exposure t, ready t, x, y] the host's reading of each frame with
     the ball (plate frame mm)
 and index.json lists every run there: [{name, label}], newest first. Files recorded before hwc.run/1 are refused by the page
 (record them again).
