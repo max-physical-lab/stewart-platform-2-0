@@ -18,6 +18,9 @@ env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB fre
 from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
+# A negative check (a job the lane must still hold is not admitted) watches this long: a scan and a retry have run by then.
+NOT_YET_S = 3
+
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 
@@ -36,7 +39,7 @@ def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     narrow = lane(tmp_path, 3, 1, f"echo $SP2_WORKERS > {tmp_path}/n1")
     assert narrow.wait(10) == 0, stderr(narrow)  # the third slot: no wait behind the wide job
     other = lane(tmp_path, 3, 2, f"touch {tmp_path}/w2")
-    time.sleep(3)  # a scan and a retry
+    time.sleep(NOT_YET_S)  # a scan and a retry
     assert not (tmp_path / "w2").exists(), "two 2-slot jobs ran in a 3-slot lane"
     go.touch()
     assert wide.wait(10) == 0 and other.wait(10) == 0
@@ -57,7 +60,7 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     narrow = lane(tmp_path, 3, 1, f"touch {tmp_path}/x")
     time.sleep(1)
     go2.touch()  # one slot free: the wide job's, not yet enough for it
-    time.sleep(3)
+    time.sleep(NOT_YET_S)
     assert not (tmp_path / "x").exists(), "the narrow job took the slot the older wide job waits for"
     go1.touch()
     assert all(p.wait(15) == 0 for p in [*held, wide, narrow])
@@ -74,7 +77,7 @@ def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
     path_appears(tmp_path / "held", 10)
     assert lane(tmp_path, weight + 1, 1, "true").wait(10) == 0  # one spare
     two = lane(tmp_path, weight + 1, 2, f"touch {tmp_path}/two")
-    time.sleep(3)
+    time.sleep(NOT_YET_S)
     assert not (tmp_path / "two").exists()
     go.touch()
     assert old.wait(10) == 0 and two.wait(10) == 0
@@ -210,7 +213,7 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     one = job(1)  # 0.5 GB: 2.5 − 0.5 = 2.0, at the floor
     assert one.wait(10) == 0 and (tmp_path / "ran1").exists(), stderr(one)
     two = job(2)
-    time.sleep(3)  # a few looks
+    time.sleep(NOT_YET_S)  # a few looks
     assert two.poll() is None and not (tmp_path / "ran2").exists(), "admitted with 2.5 GB available and a 2 GB floor"
     avail.write_text("3.0\n")
     assert two.wait(10) == 0 and (tmp_path / "ran2").exists()
@@ -227,7 +230,7 @@ def test_a_job_waits_while_the_machine_pages_whatever_is_available(tmp_path):
     swapping.write_text("1\n")
     e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {"SP2_PLAT_SWAPPING": "", "SP2_PLAT_SWAPPING_FILE": str(swapping)}
     job = subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", f"touch {tmp_path}/ran"], env=e, stderr=subprocess.PIPE, text=True)
-    time.sleep(3)
+    time.sleep(NOT_YET_S)
     assert job.poll() is None and not (tmp_path / "ran").exists(), "admitted while the machine pages"
     swapping.write_text("0\n")
     assert job.wait(10) == 0 and (tmp_path / "ran").exists()
