@@ -70,16 +70,20 @@ def test_a_fast_verdict_is_the_poses_alone(space, stops):
             assert a == b, x
 
 
-def test_the_fast_gate_stops_no_later_than_the_kinematic_one_and_short_of_any_contact(space):
-    """Roll from home. On the 68.8 mm crank the kinematic walk stopped at an R1 limit with a rod 2.7 mm into its motor block,
-    the fast one at the clamps (-17.9°); on the 108.6 mm crank both stop at L0's R1 limit, -36.4°, no pair in contact."""
-    to = [0, 0, 30, -40, 0, 0]
+# a pose the kinematic gate admits in contact and the fast gate refuses (measured on the 108.6 mm crank by a grid search over
+# roll, pitch and yaw: the kinematic walk ends with a 0.9 mm pair penetration, the fast one short of it)
+CONTACT_WITNESS = np.array([0, 0, 0, -45, -20, 0], float)  # an offset from home
+
+
+def test_the_kinematic_gate_admits_a_contact_the_fast_one_stops_short_of(space):
+    to = home() + CONTACT_WITNESS
     k, f = _walk(space, to, False), _walk(space, to, FAST)
-    assert k.stop is not None and f.stop is not None and f.pose[3] >= k.pose[3] - 0.02, (k.pose, f.pose)  # (each walk bisects to TOL 0.01)
+    assert min(p["d"] for p in space.report(k.pose)["pairs"]) < -0.5  # the kinematic gate ends in contact
+    assert f.stop is not None and f.u <= k.u + 0.02, (k.u, f.u)  # (each walk bisects to TOL 0.01)
     assert not [p for p in space.report(f.pose)["pairs"] if p["d"] < 0]
 
 
-@pytest.mark.parametrize("k, end", [(3, -40), (1, -80)])  # phase 1's two examples (the walls: -39.2°, -63.1 mm on the 108.6 mm crank)
+@pytest.mark.parametrize("k, end", [(3, -40), (1, -80)])  # phase 1's two examples; the wall is the mesh walk's stop, derived per run
 def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end):
     to = home().copy()
     to[k] = end

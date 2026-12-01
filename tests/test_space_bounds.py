@@ -186,8 +186,7 @@ def test_the_joints_swing_over_the_ball_is_bounded_past_first_order():
     sampled on the ball, exceeds what its twelve extremes give to first
     order; the slack (second order and past) bounds every joint's."""
     P = Platform(load_scene().rig)
-    # 1.44x the 68.8 mm crank's pose: the 108.6 mm crank's joints swing 6.3° there, R1 0.0135° past first order (1.0x: 1.45°, under
-    # it; from 1.47x the slack has no bound; 1.5x does not close; 12-01)
+    # the scale is a pinned regime locator: at ~1.44x R1 swings past first order (1.0x: under it; from ~1.47x the slack has no bound)
     q = np.array([-23.961, -38.206, 23.976, -2.743, -16.245, -17.796]) * 1.44
     assert all(P.solve(u * q).ok for u in np.linspace(0, 1, 200)[1:])
     s, q0 = slack(P, ERR), P.last_q()

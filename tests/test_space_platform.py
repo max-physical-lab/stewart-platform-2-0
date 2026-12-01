@@ -57,18 +57,28 @@ def test_pure_heave_turns_mirror_pair_legs_equal_and_opposite(rig_json):
     assert (c[0::2] * c[1::2] < 0).all()  # pairs (0,1) (2,3) (4,5)
 
 
+def _first_unreachable_x(rig_json):
+    """The first whole-mm x along +x that the solve refuses (the reach edge of the first leg to run out), and that solve."""
+    for x in range(1, 400):
+        r = Platform(rig_json).solve([x, 0, 0, 0, 0, 0])
+        if not r.ok:
+            return x, r
+    raise AssertionError("no unreachable x along +x below 400 mm")
+
+
 def test_a_failure_keeps_every_leg_on_the_previous_state(rig_json):
     P = Platform(rig_json)
     before = P.solve([0, 0, 5, 0, 0, 0]).crank_deg
-    r = P.solve([140, 0, 0, 0, 0, 0])  # the built plate, 108.6 mm cranks: leg 2 out of reach (120 mm reaches; 180 loses leg 3 too)
-    assert not r.ok and r.legs_ok.tolist() == [True, True, False, True, True, True]
+    x, r = _first_unreachable_x(rig_json)
+    assert not r.ok and r.legs_ok.sum() == 5 and not r.legs_ok[2]  # one leg out of reach (leg 2 on this rig), the rest solve
+    r = P.solve([x, 0, 0, 0, 0, 0])
     assert np.array_equal(r.crank_deg, before) and np.array_equal(P.solve([0, 0, 5, 0, 0, 0]).crank_deg, before)
 
 
 def test_a_failure_partway_rolls_back_and_names_the_failed_legs(rig_json):
     """A target that closes from pose 0 but not on the way from `start`."""
     rng = np.random.default_rng(3)
-    span = np.array([40, 40, 45, 15, 15, 45]) * 1.5  # the 108.6 mm cranks close every both-ok pair of the 68.8 mm spans (383 of 383)
+    span = np.array([40, 40, 45, 15, 15, 45]) * 1.5  # pinned sampling box: a mid-path failure occurs within the 400 seeded trials (else the loop raises)
     for _ in range(400):
         start, target = rng.uniform(-1, 1, 6) * span, rng.uniform(-1, 1, 6) * span * 1.2
         P, Q = Platform(rig_json), Platform(rig_json)

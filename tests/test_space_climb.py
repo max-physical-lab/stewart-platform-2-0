@@ -5,7 +5,7 @@ adjacent facets' normals (an edge's tie), each also negated and nudged by an ulp
 
 import numpy as np
 import pytest
-from scipy.spatial import ConvexHull
+from scipy.spatial import ConvexHull, QhullError
 
 from space.collide import Collider
 from space.drift import Drift
@@ -30,11 +30,19 @@ def _directions(V, rng):
     return np.concatenate([d, d + rng.normal(size=d.shape) * 1e-15])
 
 
+def _climbs(P):
+    """A part climbs iff qhull keeps every one of its points as a vertex (a merged near-coplanar point: the scan)."""
+    try:
+        return len(ConvexHull(P).vertices) == len(P)
+    except QhullError:
+        return False
+
+
 def test_every_hull_climbs_to_the_scans_vertex(drift):
     H, off, G = drift.cH, drift.coff, drift.cgraph
-    # nearly every part's hull climbs; one qhull reads with fewer vertices (near-coplanar ones merged) is scanned instead, the same
-    # answer slower (12-01, the 108.6 mm crank's build: 251 of 254; leg 0's rod_yoke clamp_b, leg 4's motor block and end_plate_b)
-    assert G.ok.mean() > 0.98, (int(G.ok.sum()), len(off) - 1)
+    # the flag is exactly qhull's verdict per part; how many parts fall back is geometry, not a pin
+    assert [bool(G.ok[p]) for p in range(len(off) - 1)] == [_climbs(H[int(off[p]):int(off[p + 1])]) for p in range(len(off) - 1)]
+    assert G.ok.any()
     rng = np.random.default_rng(5)
     checked = 0
     for p in range(len(off) - 1):
