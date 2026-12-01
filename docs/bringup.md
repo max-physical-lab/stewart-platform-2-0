@@ -174,8 +174,6 @@ The lease (`hwc.serve.lease`, `host/leasing.py`) says who commands: everyone wat
 
 The solve's own 1σ over the test poses (`calibrate.check`, 14 holds): 0.135 mm / 0.038° rpy / 0.016° tilt: the actual misses above sit well inside it (2–3×).
 
-**Camera pose rows (optional, to take the mm out).** A marker pattern on the plate (`host/cal/marker.py`; on the real machine a printed pattern, **[open]** layout) lets the camera give the plate's whole pose in *its* frame = the frame the ball is seen in. `ident/camera.py pose_rows` adds 6-row observations; combined with the ball's tilt rows the translation/yaw part of `z` that tilt cannot see is measured directly. Result in the sim (3 seeds, z sd 0.02 rad, 7 bases + marker poses at the holds' setpoints, 0.3 px noise): pos **0.019–0.028 mm, rpy 0.012–0.015°** residual over the test poses, against up to 1.0 mm / 0.19° from tilt rows alone. **Caveat:** this assumes the camera extrinsics are exact; the real camera is placed with a few tenths of a degree/mm of error, which the rows would absorb into `z`. Use marker rows only after the camera's pose has been fixed against the tilt rows (they must agree to 0.1° / 1 mm); a disagreement is the camera calibration error, reported as such, not folded into the trim.
-
 ## 3. Servo response per joint: td, kp, kv, ceilings, J0
 
 | | |

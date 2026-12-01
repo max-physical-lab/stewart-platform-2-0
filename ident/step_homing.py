@@ -52,10 +52,6 @@ def record_legmap(ctx: Ctx) -> None:
     np.savez_compressed(ctx.path("legmap.npz"), px=px, step_deg=STEP_DEG)
 
 
-PROBE_RECIPE = ("Platform rig: marker camera on, plate at home, drives enabled. Write <dir>/runs/legmap_probe.npz with poses (2, 6) = home and the "
-                "probe pose (host/cal/legmap_pose.py probe_pose), px (2, 88, 2) = the board's corners in each pose (NaN where not seen).")
-
-
 def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     """The platform rig's legmap from one pose move (host/cal/legmap_pose.py): the commanded crank changes per index and the camera's
     physical ones, matched by assignment; the margin says whether the match is separated."""

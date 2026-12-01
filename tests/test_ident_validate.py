@@ -1,7 +1,6 @@
 """ident/validate.py: the dossier's files, the metrics on a log with no estimate yet, and (slow) the whole command on a
 simulated machine with a hidden drive: the refit sim must agree with it metric by metric (docs/bringup.md §6)."""
 
-import os
 import subprocess
 import sys
 
@@ -35,6 +34,5 @@ def test_balance_metrics_skip_the_frames_before_the_first_estimate():
 @pytest.mark.slow
 def test_the_command_passes_on_a_machine_with_a_hidden_drive(tmp_path):
     """Heavy (≈ 14 plants): `sh tools/lane.sh 8 uv run pytest tests/test_ident_validate.py`."""
-    r = subprocess.run([sys.executable, "-m", "ident.validate", "--selftest", "--out", str(tmp_path)], capture_output=True, text=True,
-                       env={**os.environ, "SP2_WORKERS": os.environ.get("SP2_WORKERS", "4")})
+    r = subprocess.run([sys.executable, "-m", "ident.validate", "--selftest", "--out", str(tmp_path)], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:]

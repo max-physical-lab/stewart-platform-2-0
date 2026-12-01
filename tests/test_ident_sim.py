@@ -3,7 +3,6 @@
 Heavy (a plant a run): go through the lane (`sh tools/lane.sh 4 uv run pytest tests/test_ident_sim.py`)."""
 
 import multiprocessing as mp
-import os
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -14,8 +13,9 @@ from plant.sensor import CameraSpec
 from host.cal import calibrate as C
 from ident import latency, sim
 from host.cal import levelhold as level
+from space.cores import workers
 
-WORKERS = max(1, min(int(os.environ.get("SP2_WORKERS", 2)), 7))
+WORKERS = workers()  # the one owner (space/cores.py): SP2_WORKERS under a lane, else the idle cores up to 2
 ZERO_SD = 0.02  # rad per crank (1.1°): a tilt of ~0.5–1° at home and mm-level offsets, the Monte Carlo's scale
 SEEDS = (0, 1)
 

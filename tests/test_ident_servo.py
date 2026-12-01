@@ -3,7 +3,6 @@
 the buses add (sim.chain_delay). Heavy (a plant a run, ~20 s of simulated stream, a fit): lane."""
 
 import multiprocessing as mp
-import os
 from concurrent.futures import ProcessPoolExecutor
 
 import pytest
@@ -13,10 +12,11 @@ from plant.plant import ASSETS
 from plant.servo import load
 from host import excite as stream
 from ident import servo, sim
+from space.cores import workers
 
 pytestmark = pytest.mark.slow  # the fits fixture: 566 s on oscar at 2 workers (12-01), at the 600 s timeout on a loaded felix
 
-WORKERS = max(1, min(int(os.environ.get("SP2_WORKERS", 2)), 4))
+WORKERS = workers()  # the one owner (space/cores.py): SP2_WORKERS under a lane, else the idle cores up to 2
 CASES = {"nominal": {}, "heavy": {"j0": 1.6}, "j0_up": {"j0": 1.3}, "light": {"j0": 0.7}, "kv_low": {"kv": 0.8},
          "slow": {"kp": 0.7, "kv": 0.7, "td": 2.0e-3, "j0": 1.5}, "kp_high": {"kp": 1.25}}
 J0_TOL = 0.07  # of nominal: the largest miss in the lane runs was 0.047 (docs/bringup.md §3)

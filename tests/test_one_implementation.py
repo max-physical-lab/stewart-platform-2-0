@@ -166,6 +166,37 @@ def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> Non
     assert got == owner, f"{concept}: found in {sorted(got)}"
 
 
+# The inline angle wrap atan2(sin(x), cos(x)) with one x: core/angle.py wrap is its one owner. A numba kernel cannot call it (wrap is
+# plain Python), so each kernel that writes the form keeps its own, allow-listed here with the reason.
+INLINE_WRAP_KERNELS: dict[str, str] = {
+    "space/ik.py": "numba kernel (@njit inline): cannot call core.angle.wrap, a plain-Python function",
+}
+
+
+def _callee(f: ast.expr) -> str | None:
+    return f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None
+
+
+def _inline_wraps() -> set[str]:
+    """Files outside core/angle.py that write arctan2(sin(x), cos(x)) with one x (np.* or math.*, any module prefix)."""
+    out = set()
+    for rel, tree in _trees().items():
+        if rel == "core/angle.py":
+            continue
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and _callee(n.func) in {"arctan2", "atan2"} and len(n.args) == 2:  # np.arctan2 and math.atan2
+                s, c = n.args
+                if (isinstance(s, ast.Call) and isinstance(c, ast.Call) and _callee(s.func) == "sin" and _callee(c.func) == "cos"
+                        and len(s.args) == 1 and len(c.args) == 1 and ast.dump(s.args[0]) == ast.dump(c.args[0])):
+                    out.add(rel)
+    return out
+
+
+def test_the_angle_wrap_is_inline_only_in_the_allow_listed_kernels() -> None:
+    """core/angle.py wrap is the one owner; a new inline copy fails here, and so does an allow-list entry whose copy is gone."""
+    assert _inline_wraps() == set(INLINE_WRAP_KERNELS), f"inline wraps: {sorted(_inline_wraps())}"
+
+
 def test_the_recorded_run_classes_name_what_they_hold():
     """The served recording (host/served/realrecord.py ServedRecording) and the tape read back (host/tapes/tape.py TapeFile) are not both `Recording`."""
     assert _defs("Recording") == set()

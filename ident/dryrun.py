@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing as mp
-import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -26,8 +25,8 @@ from . import bringup
 from core import paths
 from host.cal.calfile import CalFile
 from core.rig import rig_of
+from space.cores import workers
 
-LEVEL_SCALE = 0.0577  # the level error after bring-up (σ ×0.0577 = 0.09 deg; docs/bringup.md §2)
 BALANCE_MM = 3.0  # mm: the final ball radius Balance must hold under
 
 
@@ -128,7 +127,7 @@ def main() -> int:
     print("\n== recovered vs the hidden truth")
     for k, v in rec.items():
         print(f"  {k}: {v if isinstance(v, (bool, dict, str)) else np.round(v, 4).tolist()}")
-    with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as pool:
+    with ProcessPoolExecutor(workers(), mp_context=mp.get_context("spawn")) as pool:
         s = sessions(a.dir, truth, a, pool)
     print("\n== sessions on the hidden machine (ref: the sim as the benches draw it; uncal: this machine, nominal host; cal: this machine, calibrated host)")
     for mode in ("balance",):

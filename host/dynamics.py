@@ -41,6 +41,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from core.angle import wrap
 from kin.crank import CrankIK, euler_rates, pose_rotation
 from .planning import ReachBoundary  # (the one definition: host/planning.py, the planner's and the platform model's)
 from plant.params import drive
@@ -175,7 +176,7 @@ class Dynamics:
             J = self._close()
             if J is not None:
                 p = d.qpos[self.passive_adr]
-                d.qpos[self.passive_adr] = np.arctan2(np.sin(p), np.cos(p))  # free joints: no turns piled up
+                d.qpos[self.passive_adr] = wrap(p)  # free joints: no turns piled up
                 return q, J
         d.qpos[:] = before
         self._loops()

@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing as mp
-import os
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -23,8 +22,9 @@ import numpy as np
 from . import latency, servo, suite, tapfit
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 from core import paths
-from host.cal.marker import MARKS
 from core.rig import rig_of
+from host.cal.marker import local_of
+from space.cores import workers
 
 POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",
              "plate_rms_mm": "§2 level / §4 camera", "plate_rms_deg": "§2 level / §4 camera",
@@ -69,7 +69,7 @@ def analyse_servo(d: Dossier) -> dict:
 def analyse_latency(d: Dossier) -> dict:
     """Step 4's latency from latency.npz."""
     _, ik, cam, _, _ = _env()
-    local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
+    local = local_of(cam)
     c = d.cal()  # what the host trimmed by (the dossier's cal.json)
     return latency.estimate(d.run("latency"), ik, cam, local, trim=None if c is None else c.zero)
 
@@ -84,7 +84,7 @@ def measure(d: Dossier, td: float, tau: float, trace: tuple) -> dict[str, dict]:
     """{case: metrics} of a dossier, td (host tick → the shaft starts: the fit's `td_fit`) and tau as the machine's own fit gave them (the same for both sides); `trace`: the
     refit sim's own crank trace of the hold-out tap (sim.tap_trace), what the hold-out tap's reads are matched against."""
     _, _, cam, ratio, _ = _env()
-    local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
+    local = local_of(cam)
     out = {}
     for n in SCRIPTS:
         pose_of_t, _ = suite.scripted(n)
@@ -153,7 +153,7 @@ def main() -> None:
     ap.add_argument("--store", type=Path, default=None, help="the calibration store: the verdict goes into its validate section (calrun.step.run)")
     a = ap.parse_args()
     ik = _env()[1]
-    with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as pool:
+    with ProcessPoolExecutor(workers(), mp_context=mp.get_context("spawn")) as pool:
         kept = a.reuse and (a.out / "machine" / "servo.npz").exists()
         real = Dossier(a.real) if a.real else Dossier(a.out / "machine") if kept else record(hidden(a.case), a.out / "machine", pool, ik)
         est = analyse(real)

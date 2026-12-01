@@ -123,9 +123,9 @@ def record_latency(ctx: Ctx) -> None:
 
 def analyse_latency(ctx: Ctx) -> Outcome:
     from host.tapes.runlog import RunLog
-    from host.cal.marker import MARKS
+    from host.cal.marker import local_of
     cam, ik = ctx.camera, ctx.ik
-    local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
+    local = local_of(cam)
     names = ["latency.npz"] + [f"latency_{k}.npz" for k in range(2, REPEATS + 1)]
     o = Outcome(runs=[f"runs/{n}" for n in names])
     est = [latency.estimate(RunLog.load(ctx.need(n, RECIPE_LAT)), ik, cam, local, trim=ctx.zero) for n in names]

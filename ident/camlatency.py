@@ -166,11 +166,11 @@ def shake(dirs: list[Path]) -> dict:
     """ident/latency.py on each dossier's `latency` run: τ̂ per dossier and across repeats."""
     from ident import latency
     from ident.dossier import Dossier
-    from host.cal.marker import MARKS
+    from host.cal.marker import local_of
     from ident.validate import _env
 
     rig, ik, cam = _env()[:3]
-    local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
+    local = local_of(cam)
     taus = [latency.estimate(Dossier(d).run("latency"), ik, cam, local)["tau"] for d in dirs]
     sd = float(np.std(taus, ddof=1)) if len(taus) > 1 else float("nan")
     return {"taus": taus, "tau": float(np.mean(taus)), "sd": sd, "verdict": verdict(float(np.mean(taus)), sd if sd == sd else 0.0)}
