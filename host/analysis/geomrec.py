@@ -17,8 +17,8 @@ trains on them), each with its leg and its place on the line.
 Out: <board dir>/geom/<name>/stills.jsonl, a header line {header: ...} (the store's rev and zero: the encoders' frame the stills are in)
 then one line per still as it is taken, so the fit can run on what is in while the record goes on:
 
-    uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--rho R] [--plan]
-    uv run python -m host.cal.geomrec scan NAME --legs 0,1,2 [--steps 13] [--seed 1] [--plan]
+    uv run python -m host.analysis.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--rho R] [--plan]
+    uv run python -m host.analysis.geomrec scan NAME --legs 0,1,2 [--steps 13] [--seed 1] [--plan]
     uv run python -m host.cal.geomfit geom <board dir>/geom/NAME       (or calrun.fit geom geom/NAME through the hub)
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal that is not the space's), the legs are left as they are."""
@@ -37,8 +37,8 @@ import numpy as np
 from core import paths
 from space.scene import home_pose  # (the motion space's home: rig-derived, not a number here)
 
-BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose box sampled (the motion space certifies)
-BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
+from host.cal.geomsolve import BOX_HI, BOX_LO
+
 MIN_CORNERS = 70  # of the board's corners in the image (20 px in from its edge) at the pose
 APPROACH_DEG = 2.0  # deg every crank is below the pose before it
 CLEAR_LOAD = 4.0  # load units (kin/lash.py): a pose with a leg's load nearer its side's change than this is not taken (2 BAND)

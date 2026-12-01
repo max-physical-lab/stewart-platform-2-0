@@ -153,7 +153,7 @@ class VisionCal:
 
     def still(self, frames: int = FRAMES) -> dict:
         """One still now, as it is taken (host/cal/skipmonitor.py acquire: {q rad, ids, px raw, mono, frames}), not judged: the geometric
-        identification's (host/cal/geomrec.py). No still: {why, seen, corners, paired}. Taken on the caller's thread (at most ACQUIRE_S)."""
+        identification's (host/analysis/geomrec.py). No still: {why, seen, corners, paired}. Taken on the caller's thread (at most ACQUIRE_S)."""
         if self.busy or self._asked.is_set():
             raise ValueError(f"cal.vision.still: busy ({(self.progress or {}).get('job', 'measuring')}): wait for it")
         if not STILL_FRAMES[0] <= frames <= STILL_FRAMES[1]:

@@ -135,7 +135,7 @@ def fit(step: str, recs: str) -> dict:
     names = [r.strip() for r in recs.split(",") if r.strip()]
     if not names or not all(NAME_RE.match(r) for r in names):
         raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
-    base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/cal/geomrec.py's records)
+    base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/analysis/geomrec.py's records)
     dirs = [str(base / r) for r in names]
     job = _JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT)
     return job.view()

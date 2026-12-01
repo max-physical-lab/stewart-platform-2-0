@@ -28,6 +28,9 @@ from kin import mech as MK
 from kin.crank import CrankIK
 from space.scene import home_pose
 
+BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose box sampled (the motion space certifies)
+BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
+
 MECH = "mech"
 LOWER = {(MECH, "lash"): 0.0}  # a block's lower bound: a backlash is a dead band's width (12-01: held zeros let it go negative to
 # stand in for each crank's offset, nozero-anchored@all in ident/geomstudy)

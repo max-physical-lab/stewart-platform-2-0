@@ -1,4 +1,4 @@
-"""The geometric identification's record and fit (host/cal/geomrec.py, geomfit.py, geomstore.py): the poses are approached from below on
+"""The geometric identification's record and fit (host/analysis/geomrec.py, geomfit.py, geomstore.py): the poses are approached from below on
 every crank and are in view; the tags hold out the asked share; the store's sections give back the board and legs they were made from; a
 record of a hidden rig (camera, lens, legs, board placement off) fitted gives the camera-implied cranks on the held-out stills, and is
 written to the store only once the record has ended. The model fitted: CAD's legs, each crank's zero, each drive's backlash (kin/lash.py)."""
@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from host.cal import geomfit as GF
-from host.cal import geomrec as GR
+from host.analysis import geomrec as GR
+from host.cal.geomsolve import BOX_HI, BOX_LO
 from host.cal import geomstore as GS
 from host.cal import geomread
 from host.cal import geomsolve as ID
@@ -48,7 +49,7 @@ def test_tags_hold_out_the_share_spread_through_the_run():
 def test_design_keeps_poses_in_view_and_in_reach(rig_json):
     vb, ik = _board(rig_json), CrankIK(rig_json)
     P = GR.design(vb, vb.zeros(), ik, 10, seed=2, reversed_min=0)
-    assert P.shape == (10, 6) and ((P >= GR.BOX_LO) & (P <= GR.BOX_HI)).all()
+    assert P.shape == (10, 6) and ((P >= BOX_LO) & (P <= BOX_HI)).all()
     for p in P:
         px = vb.predict(p, vb.zeros(), np.arange(vb.n))
         assert (((px > 20) & (px < [vb.cam0.w - 20, vb.cam0.h - 20])).all(1)).sum() >= GR.MIN_CORNERS
@@ -84,7 +85,7 @@ def test_design_sees_every_legs_load_reversed_and_none_at_its_change(rig_json):
 
 
 def _record(vb, ik0, truth, n_train, n_test, seed, reversed_min=0, rho=None):
-    """Rows of a record of the hidden rig `truth`; the test stills every k-th (spread through it, as host/cal/geomrec.py tag)."""
+    """Rows of a record of the hidden rig `truth`; the test stills every k-th (spread through it, as host/analysis/geomrec.py tag)."""
     ikT, rng = MK.identified(ik0, truth), np.random.default_rng(seed)
     P = GR.design(vb, truth["board"], ikT, n_train + n_test, seed=seed, min_corners=40, reversed_min=reversed_min, rho=rho)
     every = (n_train + n_test) // max(n_test, 1)
@@ -147,7 +148,7 @@ def test_a_regions_record_has_its_poses_within_rho_of_home(rig_json):
     vb, ik = _board(rig_json), CrankIK(rig_json)
     P = GR.design(vb, vb.zeros(), ik, 12, seed=4, reversed_min=0, rho=0.5)
     d = GF.spread(P)
-    assert (d <= 0.5 + 1e-12).all() and d.min() < 0.25 and ((P >= GR.BOX_LO) & (P <= GR.BOX_HI)).all()  # (every distance up to rho)
+    assert (d <= 0.5 + 1e-12).all() and d.min() < 0.25 and ((P >= BOX_LO) & (P <= BOX_HI)).all()  # (every distance up to rho)
 
 
 def _views(poses, tip):
@@ -341,7 +342,7 @@ def test_the_judge_gives_the_plate_pose_its_crank_error_is_taken_from(rig_json):
 
 
 def test_a_scan_crosses_its_legs_backlash_on_a_line_in_view(rig_json):
-    """host/cal/geomrec.py scan_line: the leg's load runs from one side's SCAN_LOAD to the other's, every pose in BOX, reached and seen."""
+    """host/analysis/geomrec.py scan_line: the leg's load runs from one side's SCAN_LOAD to the other's, every pose in BOX, reached and seen."""
     from kin.lash import load
 
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
@@ -349,5 +350,5 @@ def test_a_scan_crosses_its_legs_backlash_on_a_line_in_view(rig_json):
         line = GR.scan_line(vb, vb.zeros(), ik0, leg, tries=200)
         L = np.array([load(ik0, p)[leg] for p in line])
         assert len(line) == GR.SCAN_STEPS and min(L[0], L[-1]) <= -GR.SCAN_LOAD and max(L[0], L[-1]) >= GR.SCAN_LOAD, L
-        assert ((line >= GR.BOX_LO) & (line <= GR.BOX_HI)).all() and all(ik0.reach(p)[1].all() for p in line)
+        assert ((line >= BOX_LO) & (line <= BOX_HI)).all() and all(ik0.reach(p)[1].all() for p in line)
         assert np.allclose(np.diff(line, axis=0), (line[1] - line[0]))  # (a straight line, evenly spaced)

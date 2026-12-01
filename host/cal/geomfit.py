@@ -1,4 +1,4 @@
-"""The geometric identification's fit: host/cal/geomrec.py's stills -> the vision blocks (lens, camera, map, place) and the
+"""The geometric identification's fit: host/analysis/geomrec.py's stills -> the vision blocks (lens, camera, map, place) and the
 mechanism as CAD's legs with each crank's zero and each drive's backlash (host/cal/geomsolve.py zero, lash; kin/lash.py), judged on
 the stills it never saw. The legs' 66 geometric deviations stay at the store's (CAD's): fitted free (12-01, geom-1201d), they moved the
 joints 12-19 mm off CAD to absorb the backlash, a machine no part could make, outside the motion space's certificate.
@@ -33,7 +33,7 @@ from host.cal import geomstore as GS
 
 from host.cal import geomread
 from host.cal import geomsolve as ID
-from host.cal.geomrec import BOX_HI, BOX_LO
+from host.cal.geomsolve import BOX_HI, BOX_LO
 from kin import mech as MK
 from kin.lash import crank_ik
 
@@ -102,7 +102,7 @@ def budget(v: dict, keep=None) -> dict:
 
 
 def spread(poses) -> np.ndarray:
-    """Each pose's distance from home as a share of the recorder's box (host/cal/geomrec.py BOX: its half widths, the largest axis)."""
+    """Each pose's distance from home as a share of the recorder's box (host/analysis/geomrec.py BOX: its half widths, the largest axis)."""
     from space.scene import home_pose
 
     return np.abs((np.asarray(poses, float) - home_pose()) / HALF).max(-1)
@@ -211,7 +211,7 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, 
 
     vb, p0 = GS.board(doc, rig)
     rows = [r for r in rows if len(r["ids"]) >= MIN_CORNERS]
-    tr = [still(r) for r in rows if r["tag"] in ("train", "home", "scan")]  # (scan: a backlash crossed, host/cal/geomrec.py scan_line)
+    tr = [still(r) for r in rows if r["tag"] in ("train", "home", "scan")]  # (scan: a backlash crossed, host/analysis/geomrec.py scan_line)
     te = [still(r) for r in rows if r["tag"] == "test"]
     if len(tr) < 12:
         raise ValueError(f"geomfit: {len(tr)} train stills (want at least 12)")

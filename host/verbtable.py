@@ -100,7 +100,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="one vision measurement now (its row comes in cal.vision)"),
     Verb("cal", "vision.still", rigs=BOTH, lease="free", args=args("frames?:int"), cli="cal vision-still [--frames N]",
          summary="one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; "
-                 "host/cal/geomrec.py's stills), or why there is none"),
+                 "host/analysis/geomrec.py's stills), or why there is none"),
     Verb("cal", "vision.tau", rigs=BOTH, lease="free", widget="cal-vision-tau", cli="cal vision-tau",
          summary="the camera's time offset τ from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating "
                  "motion; a measured τ is used by the rows from then on (cal.vision's tau: s, sd_s, lag)"),
