@@ -46,7 +46,7 @@ class RealRunner:
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
         self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
-        self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py Recording)
+        self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 

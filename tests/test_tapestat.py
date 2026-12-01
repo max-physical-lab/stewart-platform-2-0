@@ -12,7 +12,7 @@ from host.tapes import tape, tapestat
 from host.tapes import tapestat as runstat
 from host.analysis import gap
 from host.analysis.replay import request
-from host.tapes.tape import Recording
+from host.tapes.tape import TapeFile
 
 RUN = Path(__file__).resolve().parent / "fixtures/legs_realrun.jsonl.gz"
 GOLDEN = {'slow': False, 'n': 2031, 'peak': 96.37609372268753, 'delay_ms': 12.599999999999994, 'delay_leg_ms': [12.299999999999992, 12.499999999999996, 12.899999999999995, 12.399999999999991, 12.399999999999991, 13.099999999999994], 'delay_legs': [0, 1, 2, 3, 4, 5], 'rms': 0.12881291452451724, 'rms_leg': [0.11316024845347297, 0.1436213450678144, 0.12039386486496223, 0.14274583854746434, 0.11727026806633173, 0.13229095285987186], 'max': 0.7497713709678422, 'bias': 0.048290843148161545}
@@ -24,8 +24,8 @@ GAP_GOLDEN = [
 ]
 
 
-def _rec(ticks, header=None, end=None, path="x.jsonl") -> Recording:
-    return Recording(path, header=header or {}, ticks=ticks, end=end)
+def _rec(ticks, header=None, end=None, path="x.jsonl") -> TapeFile:
+    return TapeFile(path, header=header or {}, ticks=ticks, end=end)
 
 
 def _run_ticks(n: int, dt: float = tape.REPLAY_DT, traj=None) -> list[dict]:

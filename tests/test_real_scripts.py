@@ -10,6 +10,7 @@ from hwc import run as hwcrun
 
 from host import client as hc
 from host.served import realrecord, realscripts
+from host.tapes import tape_export
 from host import robotjson
 from host.cal.calibrate import HOME
 from host.tapes.runlog import RunLog
@@ -32,7 +33,7 @@ def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
     t = log.tick_t - log.tick_t[0]
     assert np.abs(log.setpoint - (HOME + np.array([s.trajectory(min(x, 3.0)) for x in t]))).max() < 1e-6
     rig = realrecord_rig()
-    doc = realrecord.document(rig, log, None, "sim-excite", "sim", {"script": "excite"})  # the recording's code, on the sim's run
+    doc = tape_export.script_document(rig, log, None, "sim-excite", "sim", {"script": "excite"})  # the recording's code, on the sim's run
     assert hwcrun.check(doc, robotjson.robot_of(rig)) == [] and doc["fps"] == pytest.approx(200, rel=0.05)
     assert np.allclose(np.array(doc["extra"]["setpoint"])[0], HOME, atol=1e-3)
 
@@ -118,7 +119,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 tp = tmp_path / "tapes" / "e1.tape.jsonl.gz"  # the record: the tape, the document is derived from it
                 assert tp.exists() and doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
                 assert len(RunLog.from_tape(tp).tick_t) > 100  # the tape reads back as the run it was written from
-                m = doc["meta"]  # the provenance and the loop the run was made on (realrecord.py make, Recording.attach/detach)
+                m = doc["meta"]  # the provenance and the loop the run was made on (realrecord.py make, ServedRecording.attach/detach)
                 assert {"git", "fw", "cfg", "calibration_sha", "rate", "loop"} <= set(m)
                 assert m["fw"] is not None and m["cfg"] is not None and m["rate"] > 0
                 assert set(m["loop"]) >= {"ticks", "overruns", "skipped", "mean_ms", "max_ms"} and m["loop"]["ticks"] > 0
@@ -136,8 +137,8 @@ def test_record_name_refused_if_either_file_exists(tmp_path, monkeypatch):
     (tmp_path / "runs" / "d1.json").write_text("{}")
     for taken in ("t1", "d1"):  # the tape alone, or the document alone: refused the same way
         with pytest.raises(ValueError, match="a recording of that name is there"):
-            realrecord.Recording(taken, "label", {})
-    realrecord.Recording("fresh", "label", {})
+            realrecord.ServedRecording(taken, "label", {})
+    realrecord.ServedRecording("fresh", "label", {})
 
 
 def realrecord_rig() -> dict:

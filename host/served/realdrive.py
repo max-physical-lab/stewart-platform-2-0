@@ -24,7 +24,7 @@ class Drive:
     spec: Any  # the machine's spec (its kind names the ladder's file)
     lease: Any
     started_by: Any
-    recording: realrecord.Recording | None
+    recording: realrecord.ServedRecording | None
     trial: Any  # the running trial (host/safety/trialmeter.py Trial) or None; meter: its Meter; trial_sig/trial_mark: the ladder signature and the runner's mark
     meter: Any
     trial_sig: str
@@ -36,7 +36,7 @@ class Drive:
     _out: Callable[[dict], None]
     _finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
 
-    def drive(self, page, mode, recording: realrecord.Recording | None = None, since=None, epoch: int | None = None) -> None:
+    def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None) -> None:
         """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
         `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
         under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;

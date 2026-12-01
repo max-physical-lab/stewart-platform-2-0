@@ -1,11 +1,9 @@
-"""The FK/IK copies pinned to kin/crank.py's CrankIK (docs/unify-plan/19-one-implementation.md §8, row P1.14h).
+"""The FK/IK copies pinned to kin/crank.py's CrankIK (docs/unify-plan/19-one-implementation.md §8).
 
-The numba kernels (space/ik.py, via space.platform's walk) stay separate code (merging their crank equation moves space's SEARCH
-signature and needs a space rerun). Each copy is
-checked against CrankIK here: a tolerance pin (active: agreement to 1e-12 rad, the float noise of two evaluation orders) and a
-strict xfail on bit-identity (0 of 60 random poses are bit-identical today). The row removes the copy, so the xfail flips.
+Allowed exception: space/ik.py's numba kernels stay a second IK, because merging them moves space's SEARCH signature and needs a space
+rerun. They are pinned to CrankIK to 1e-12 rad only, not bit for bit.
 twin/home.py is not a pure copy: it places each leg at its own home lift, which one platform pose cannot express (the platform
-home pose's cranks are ±0.031 rad, not 0), so it has no CrankIK pose to pin to; P1.14h decides its form."""
+home pose's cranks are ±0.031 rad, not 0), so it has no CrankIK pose to pin to."""
 
 from __future__ import annotations
 
@@ -42,14 +40,6 @@ def test_space_platform_cranks_agree_with_crankik(pair, rig_json) -> None:
         assert rep.ok, f"walk refused {p}"
         q_ref, _ = ik.reach(p)
         np.testing.assert_allclose(rep.q[:, 0], q_ref, rtol=0, atol=1e-12)
-
-
-@pytest.mark.xfail(strict=True, reason="P1.14h (X71): space/ik.py's kernels are a second IK; bit-identity needs the one owner")
-def test_space_platform_cranks_are_bit_identical_to_crankik(pair, rig_json) -> None:
-    ik, plat = pair
-    for p in _poses(rig_json):
-        q_ref, _ = ik.reach(p)
-        assert np.array_equal(plat.solve(p).q[:, 0], q_ref)
 
 
 def test_crankik_home_pose_is_the_rig_home(pair, rig_json) -> None:

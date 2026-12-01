@@ -71,7 +71,7 @@ def test_npz_without_frame_truth_loads(tmp_path):
 
 
 def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monkeypatch):
-    """realrecord.make: the tape (the record) and the hwc.run/1 document are written; the document is what document() makes from the tape
+    """realrecord.make: the tape (the record) and the hwc.run/1 document are written; the document is what script_document makes from the tape
     read back (RunLog.from_tape), array for array (docs/unify-plan/07 P4.3d: the derived file is byte-for-byte the same run)."""
     import json
 
@@ -79,6 +79,7 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
 
     from host.served import realrecord
     from host import robotjson
+    from host.tapes import tape_export
     from host.served.realsession import rig_of
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
@@ -98,6 +99,6 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
     assert tp.exists() and out["samples"] > 0
     doc = hwcrun.read(tmp_path / "runs" / "syn1.json", robotjson.robot_of(rig))
     assert doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
-    again = realrecord.document(rig, RunLog.from_tape(tp), None, "syn1", "synthetic", doc["meta"])
+    again = tape_export.script_document(rig, RunLog.from_tape(tp), None, "syn1", "synthetic", doc["meta"])
     assert json.loads(json.dumps(again)) == json.loads(json.dumps(doc))  # the whole document, as the page reads it
     assert json.loads((tmp_path / "runs" / "index.json").read_text())[0]["name"] == "syn1"

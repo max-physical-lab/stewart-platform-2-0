@@ -103,7 +103,7 @@ def append_stat(path: str, res: dict) -> None:
 
 
 @dataclass
-class Recording:
+class TapeFile:
     path: str
     header: dict = field(default_factory=dict)
     ticks: list[dict] = field(default_factory=list)
@@ -113,8 +113,8 @@ class Recording:
     schema: str = SCHEMA  # what the file says it is (LEGACY for a tape/0 file, read through `_tape0`)
 
 
-def read(path: str) -> Recording:
-    rec = Recording(path)
+def read(path: str) -> TapeFile:
+    rec = TapeFile(path)
     opener = gzip.open if str(path).endswith(".gz") else open
     with opener(path, "rt") as f:
         for ln in f:
@@ -138,7 +138,7 @@ def read(path: str) -> Recording:
     return rec
 
 
-def _tape0(rec: Recording) -> None:
+def _tape0(rec: TapeFile) -> None:
     """A tape/0 file (no `schema`) read as the current format: `mode` from the shape's text when absent; a scalar `to` is one angle for
     all six legs (the run computed it by numpy broadcasting); `dropped` is unknown (None) where the end line lacks it."""
     h = rec.header

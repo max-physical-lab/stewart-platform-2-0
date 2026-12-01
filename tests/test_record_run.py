@@ -17,7 +17,7 @@ from hwc.project import ConfigError
 from plant.plant import ASSETS
 from evals import record as record_mod
 from host import robotjson
-from host.record import run_doc, write_doc
+from host.tapes.tape_export import run_doc, write_doc
 from host.server import make_app
 
 N = 3
@@ -86,7 +86,7 @@ def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
 
 
 def test_a_run_that_cannot_be_recorded_does_not_stop_the_others(tmp_path, monkeypatch, capsys):
-    """host.record writes the index of the runs that succeeded and names the bad one."""
+    """tape_export.write_doc writes the index of the runs that succeeded and names the bad one."""
     _, _, good = doc()
     good["meta"]["metrics"] = {"settle": 0.5}
     docs = {"good": good, "bad": {**good, "name": "bad-run", "q": [[float("nan")] * 36] * N}}

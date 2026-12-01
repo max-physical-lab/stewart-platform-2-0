@@ -32,7 +32,7 @@ from hwc.project import ConfigError
 from control.balancer import ControlSpec
 from evals.scenarios import NAMED, run
 from core import paths
-from host.record import rows, run_doc, setpoint_joints, write_doc
+from host.tapes.tape_export import rows, run_doc, setpoint_joints, write_doc
 from plant import joints
 from plant.ball import BALLS
 from plant.plant import ASSETS, Plant

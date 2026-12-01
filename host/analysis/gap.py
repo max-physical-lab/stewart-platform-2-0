@@ -16,7 +16,7 @@ import sys
 from host.tapes import tape, tapestat
 
 
-def root_warning(recs: list[tape.Recording]) -> str | None:
+def root_warning(recs: list[tape.TapeFile]) -> str | None:
     """A warning when a run's command root is not the first run's: the gap is then not like-for-like."""
     roots = [tapestat.identity(r)["cmd_root"] for r in recs]
     differ = [tapestat.name(r.path) for r, root in zip(recs, roots, strict=True) if root != roots[0]]
@@ -26,7 +26,7 @@ def root_warning(recs: list[tape.Recording]) -> str | None:
             "(cmd_root differs; the gap is not a like-for-like one)")
 
 
-def drop_notes(recs: list[tape.Recording]) -> list[str]:
+def drop_notes(recs: list[tape.TapeFile]) -> list[str]:
     """One note per run whose drops are known to be lost lines, or unknown (tape/0)."""
     out = []
     for r in recs:

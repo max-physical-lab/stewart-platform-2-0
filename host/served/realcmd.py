@@ -126,7 +126,7 @@ def record(live, page, msg: dict) -> None:
     name = realscripts.known(msg.get("name"))
     meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec), "hz": live.session.runner.rate}
     label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
-    rec = realrecord.Recording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
+    rec = realrecord.ServedRecording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
     realscripts.start(live, page, name, msg, rec)
 
 

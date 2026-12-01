@@ -54,8 +54,9 @@ def test_g_e1_flags_an_unverified_mapping(tmp_path):
     assert doc["meta"]["drawn"] == "unverified crank mapping" and doc["meta"]["crank_check_deg"] > tape_export.G_E1_TOL
 
 
-def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
-    """realrecord.make writes a script recording's tape and document; exporting that tape gives the same document, byte for byte."""
+def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
+    """A served recording's document is exported from its tape: the tape holds everything the document uses, so the export equals the
+    document built straight from the in-memory run (no tape), and exporting the file gives the same bytes."""
     from hwc import run as hwcrun
 
     from host.served import realrecord
@@ -83,7 +84,10 @@ def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
     res = tape_export.export(tmp_path / "tapes" / "syn1.tape.jsonl.gz", tmp_path / "exported")
     assert res["kind"] == "script" and res["problems"] == []
     exported = json.loads(Path(res["path"]).read_text())
-    assert exported == made  # the tape's own maker and the export are one code path: the same document
+    assert exported == made
+    own = {k: v for k, v in made["meta"].items() if k not in ("kind", "trim")}  # the meta make gave the tape-less document
+    direct = tape_export.script_document(rig, run, None, "syn1", "synthetic", own)
+    assert direct == made  # nothing the document uses is lost on the way through the tape
     assert hwcrun.check(made, robotjson.robot_of(rig)) == []
 
 

@@ -1,34 +1,95 @@
-"""A tape as an hwc.run/1 document (docs/unify-plan/07 P4.3e): offline, one tape at a time, the file the replay page plays.
+"""The one builder of the replay page's runs (hwc.run/1 documents), and a tape's export to one.
 
     uv run python -m host.tapes.tape_export TAPE [-o RUNS_DIR] [--name N]
 
-The tape's run_kind picks the maker (a tape/0 file is a legs run): `script` is realrecord.document of its Run (the same code that made
-the recording); `legs-run` is the legs bench's run: the joint A of each leg set to the crank angle the encoder read (radians of
-r_deg + zero_deg: the frame engine.theta() reads, to_target(r + zero)), the rest at the home pose; theta_cmd, theta_read and err (read −
-command at t − D, D the run's delay) as extras at 200 fps. G-E1: the crank mapping is trusted only when crank_check() of the tape is within
-G_E1_TOL degrees of its theta_read; otherwise meta.drawn says "unverified crank mapping" and the page shows it. Nothing is converted in
-bulk: the user picks the tape."""
+Every hwc.run/1 document is built in this module and written by `write_doc`, the only caller of hwc.run's make and write:
+- `legs-run` tape: `legs_doc`, the legs bench's run: the joint A of each leg set to the crank angle the encoder read (radians of
+  r_deg + zero_deg: the frame engine.theta() reads, to_target(r + zero)), the rest at the home pose; theta_cmd, theta_read and err (read −
+  command at t − D, D the run's delay) as extras at 200 fps. G-E1: the crank mapping is trusted only when crank_check() of the tape is within
+  G_E1_TOL degrees of its theta_read; otherwise meta.drawn says "unverified crank mapping" and the page shows it.
+- `script` tape: `script_doc` → `script_document`, a served script's run (host/served/realrecord.py make writes the tape, then exports it).
+- a simulated trial (evals/record.py): `run_doc` takes the arrays of its run (ball, truth, estimate), which no tape carries.
+
+Nothing is converted in bulk: the user picks the tape."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
+import math
 import sys
 from pathlib import Path
 
 import numpy as np
-
-from host.cranklevel.rigmap import to_target
+from hwc import run as hwcrun
 
 from core import paths
+from host import robotjson
+from host.cranklevel.rigmap import to_target
 from host.tapes import tape, tapestat
-from host.tapes.tape import Recording
+from host.tapes.tape import TapeFile
+from plant import joints
 
+FPS = 200  # a sample every 5 ms
 KINDS = ("legs-run", "script")  # run_kind values this exporter knows (a tape/0 file reads as legs-run)
 G_E1_TOL = 0.01  # deg: the crank mapping's check against the tape's own theta_read
 
 
-def crank_check(rec: Recording) -> float | None:
+def rows(a: np.ndarray, digits: int = 4) -> list:
+    return [[None if np.isnan(x) else round(float(x), digits) for x in r] for r in a]
+
+
+def setpoint_joints(rig: dict, cmd) -> np.ndarray:
+    """The joint vector of each setpoint (n×6×6 rad), one IK branch tracked along the run (each from the
+    last), unwrapped in time: the page interpolates between samples."""
+    from space.platform import Platform  # (the numba kernels: imported where a run is built)
+
+    P, out = Platform(rig), []
+    for pose in cmd:
+        r = P.solve(pose)
+        if not r.ok:
+            legs = np.flatnonzero(~r.legs_ok).tolist()
+            raise RuntimeError(f"the setpoint {np.round(pose, 3).tolist()} does not close (legs {legs})")
+        out.append(r.q)
+    return np.unwrap(np.array(out), axis=0)
+
+
+def _finite(x):
+    """`x` with a NaN or inf number as null, through dicts and lists: a metric that has no value (a rally's `per_hit` estimate age
+    before the filter had one) is not a diverged run. Only meta goes through this; q, base and extra stay strict (hwc.run.write)."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: _finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_finite(v) for v in x]
+    return x
+
+
+def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_joints, meta: dict, fps: float = FPS,
+            ball_pos=None, ball_quat=None, truth=None, est=None) -> dict:
+    """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
+    per-sample arrays under `extra` (the ball's, when there is one: a script of the served machine has none), what is not per sample under
+    `meta`. The arrays come in the digits the page draws them in."""
+    flat = [[x for leg in row for x in leg] for row in q]
+    ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
+    return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=fps, scene=robotjson.SCENE, t=t, q=flat,
+                       base=[{"pose": p} for p in pose], meta=_finite(meta),
+                       extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}})
+
+
+def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
+    """<out>/<name>.json, checked against the robot document of `rig` (default: the built assets' rig.json; hwc.run.write: a NaN or
+    inf in q, base or extra, which is a run that diverged, and a mismatch are refused with a ConfigError), and <out>/index.json made
+    again. The one writer of the replay page's runs."""
+    robot = robotjson.robot_of(json.loads(paths.rig_json().read_text()) if rig is None else rig)
+    path = hwcrun.write(out / f"{doc['name']}.json", doc, robot)
+    hwcrun.write_index(out)
+    return path
+
+
+def crank_check(rec: TapeFile) -> float | None:
     """G-E1: max over the reads of |theta_read − to_target(r_deg + zero_deg)| (deg); None when no tick carries r_deg."""
     z = np.asarray(rec.header.get("zero_deg") or np.zeros(6), float)
     T = [x for x in rec.ticks if x.get("r_deg") is not None and x.get("theta_read") is not None]
@@ -39,15 +100,14 @@ def crank_check(rec: Recording) -> float | None:
     return float(np.abs(th - to_target("crank", x)).max())  # the one map (host/cranklevel/rigmap.py)
 
 
-def _tape_meta(rec: Recording, path: Path) -> dict:
+def _tape_meta(rec: TapeFile, path: Path) -> dict:
     return {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "schema": rec.schema}
 
 
-def legs_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> dict:
+def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
     from host.hostframe import Aim  # MuJoCo: host/hostframe.py -> host/plan.py; this is an offline tool
     from host.host import ZERO
-    from host.record import FPS, run_doc
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]
     if len(T) < 2:
@@ -60,7 +120,7 @@ def legs_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> di
     st = tapestat.stat(t, cmd, read)
     D = 0.0 if st.get("slow") else st["delay_ms"] * 1e-3
     err = read - np.stack([np.interp(t - D, t, cmd[:, i]) for i in range(6)], 1)
-    home = np.asarray(Aim(rig).target(ZERO), float)  # the home pose's joints (6 legs × 6), as realrecord.document solves them
+    home = np.asarray(Aim(rig).target(ZERO), float)  # the home pose's joints (6 legs × 6), the frame solver's
     q = np.tile(home, (len(T), 1, 1))
     q[:, :, 0] = crank  # joint A (the first of each leg) carries the crank angle
     ident = tapestat.identity(rec)
@@ -77,9 +137,47 @@ def legs_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> di
     return doc
 
 
-def script_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> dict:
-    """A script recording's document: realrecord.document of the tape's RunLog, with the meta its recording made (host/served/realrecord.py make)."""
-    from host.served import realrecord
+def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
+    """The hwc.run/1 document of a served script's `run` (host/tapes/runlog.py RunLog). Its samples: `t` from the first tick, a sample every
+    tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say (their reads, trim applied, through the host's
+    FK), `base.pose` that pose; `extra.setpoint` and `extra.setpoint_joints` the host's setpoint and its joints. Joints are solved by the one
+    function the live frames use (host/hostframe.py Aim.target, a pose past the reach keeps the last), then unwrapped in time as the
+    setpoint's are. No ball, camera or estimate: `meta.kind` is "script".
+    `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
+    angles the host sent that tick."""
+    from host.host import Host, ZERO
+    from host.hostframe import Aim
+
+    sent = run.sent_log if sent is None else sent
+    dt = float(np.median(np.diff(run.tick_t)))
+    step = max(1, round(1 / FPS / dt))
+    idx = np.arange(0, len(run.tick_t), step)
+    ref, aim = Host(rig), Aim(rig)
+    trim = np.zeros(6) if trim is None else np.asarray(trim, float)
+    pose, last = [], ZERO.copy()
+    for i in idx:
+        q = run.read_q[i] + trim
+        last = ref.fk(q) if np.isfinite(q).all() else last  # (a read not there yet: the pose before)
+        pose.append(last)
+    q6: list = []
+    for p in pose:
+        q6.append(aim.target(p) or (q6[-1] if q6 else aim.target(ZERO)))
+    qs = np.unwrap(np.array(q6), axis=0)
+    sp = run.setpoint[idx]
+    doc = run_doc(rig, name=name, label=label, fps=round(1 / (dt * step), 1), t=np.round(run.tick_t[idx] - run.tick_t[0], 5).tolist(),
+                  q=joints.rounded(qs), pose=[np.round(p, 4).tolist() for p in pose], setpoint=np.round(sp, 4).tolist(),
+                  setpoint_joints=joints.rounded(setpoint_joints(rig, sp)), meta={**meta, "kind": "script", "trim": trim.tolist()})
+    if sent is not None:
+        st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
+        if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
+            doc["extra"]["sent"] = np.round(sq[idx], 6).tolist()  # (the samples' rows: the sent angles, rad, as the host sent them)
+        else:  # the tap and the sends disagree: the run is still recorded, without the sent angles, and says so
+            doc["meta"]["sent_mismatch"] = [len(st), len(run.tick_t)]
+    return doc
+
+
+def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
+    """A script tape's document: script_document of the tape's RunLog, with the meta its recording made (host/served/realrecord.py make)."""
     from host.tapes.runlog import RunLog
 
     h = rec.header
@@ -88,16 +186,12 @@ def script_doc(rec: Recording, path: Path, rig: dict, name: str, label: str) -> 
             "tape": _tape_meta(rec, path)}
     if rec.end and rec.end.get("loop") is not None:
         meta["loop"] = rec.end["loop"]
-    return realrecord.document(rig, RunLog.from_tape(path), (rec.end or {}).get("trim"), name, label, meta)
+    return script_document(rig, RunLog.from_tape(path), (rec.end or {}).get("trim"), name, label, meta)
 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:
     """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, problems}."""
-    from hwc import run as hwcrun
-
-    from host import robotjson
     from host.served.realsession import rig_of
-    from host.record import write_doc
 
     p = Path(path)
     rec = tape.read(str(p))
@@ -110,8 +204,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     doc = legs_doc(rec, p, rig, stem, label) if kind == "legs-run" else script_doc(rec, p, rig, stem, label)
     out = Path(out_dir) if out_dir is not None else paths.runs_dir()
     out.mkdir(parents=True, exist_ok=True)
-    robot = robotjson.robot_of(rig)
-    problems = hwcrun.check(doc, robot)
+    problems = hwcrun.check(doc, robotjson.robot_of(rig))
     written = write_doc(out, doc, rig)
     return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "problems": [str(x) for x in problems]}
 

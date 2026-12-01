@@ -25,7 +25,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
   - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
-  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/record.py`；實機與 emu 的腳本錄製為 `host/served/realrecord.py`）。
+  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/tapes/tape_export.py` 匯出；實機與 emu 的腳本錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1 再匯出）。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
@@ -96,7 +96,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 | ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支 | `host/served/realframe.py` |
 | agent 頁 `twin.setPose` | `POST /api/place` | `host/place.py` |
 | agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/simulate.py` |
-| 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/record.py`、`host/served/realrecord.py` |
+| 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/tapes/tape_export.py`、`host/served/realrecord.py` |
 
 - `/api/place` 的分支追蹤無狀態：請求帶 `from`（頁面上一個答案），主機 `Platform.restore` 到那裡再走；沒有 `from` 就從零位。主機不存每頁狀態，重啟不丟。每個答案都驗閉合。
 - ws 契約是 hw-console 的 `hwc/schema/wire.schema.json`：hello 必備 `proto robot robot_hash rate joints q_home scene mode modes …`；frame 必備 `t w q base.pose mode paused k rt`。本機的 `host{}`／`sim{}` 原樣在旁邊。`host/robotjson.py` 把 rig.json 讀成 hwc.robot/1。

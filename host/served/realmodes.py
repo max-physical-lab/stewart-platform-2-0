@@ -103,7 +103,7 @@ def start(live, page, msg: dict) -> None:
     from .. import automodes, modectx
     from . import realrecord
 
-    rec = realrecord.Recording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
+    rec = realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
         if p.request.record is not None else None  # (a bad or taken name is refused here, before the machine moves)
     s = live.session
     if s.runner.sensor_fault is not None:

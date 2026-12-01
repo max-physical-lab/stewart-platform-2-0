@@ -42,6 +42,23 @@ def _defs(*names: str) -> set[str]:
     return set().union(*(_module_names().get(n, frozenset()) for n in names))
 
 
+def _run_writers() -> set[str]:
+    """Files that call hwc.run's writers (make, write, write_index), reached through `from hwc import run` or `import hwc.run as …`."""
+    out = set()
+    for rel, tree in _trees().items():
+        names: set[str] = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom) and n.module == "hwc":
+                names |= {a.asname or a.name for a in n.names if a.name == "run"}
+            elif isinstance(n, ast.Import):
+                names |= {a.asname for a in n.names if a.name == "hwc.run" and a.asname}
+        for n in ast.walk(tree):
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in {"make", "write", "write_index"}
+                    and isinstance(n.func.value, ast.Name) and n.func.value.id in names):
+                out.add(rel)
+    return out
+
+
 def _code_strings(tree: ast.Module) -> list[str]:
     """Every string constant except docstrings and other bare expression statements (a mention is not code)."""
     bare = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
@@ -128,11 +145,11 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, None, "move-planner"),
     ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, None, "script-runner"),
     ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/cranklevel/rigmap.py"}, None, "rig-map"),
-    ("engine: one controller", _defs("Host", "Engine"), {"host/host.py"},
-     "the crank-level rig's Engine (host/cranklevel/rigengine.py) beside Host: the machine-unify backlog", "one-engine"),
+    ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate; space/runtime.py's Engine is the "
+     "motion space, not a controller", _defs("Host", "Engine"), {"host/host.py", "host/cranklevel/rigengine.py", "space/runtime.py"},
+     None, "one-engine"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, None, "tape-format"),
-    ("record: hwc.run/1 is an export only", _files_with("hwc.run/1"), {"host/tapes/tape_export.py"},
-     "P4.3 (D2: hwc.run/1 only as export; host/record.py and realrecord write it)", "run-format"),
+    ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, None, "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, None, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, None, "pose-rotation"),
     ("page: the throw range table is host-owned (D3)", _range_tables(), set(),
@@ -149,6 +166,11 @@ def _role_cases():
 @pytest.mark.parametrize(("concept", "got", "owner"), list(_role_cases()))
 def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> None:
     assert got == owner, f"{concept}: found in {sorted(got)}"
+
+
+def test_the_recorded_run_classes_name_what_they_hold():
+    """The served recording (host/served/realrecord.py ServedRecording) and the tape read back (host/tapes/tape.py TapeFile) are not both `Recording`."""
+    assert _defs("Recording") == set()
 
 
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():

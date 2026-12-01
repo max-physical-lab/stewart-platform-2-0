@@ -21,7 +21,7 @@ from host.client.cli import hub_url
 from host.tapes import tape, tapestat
 
 
-def request(rec: tape.Recording, peak: float = 600.0, gate: float | None = None) -> dict:
+def request(rec: tape.TapeFile, peak: float = 600.0, gate: float | None = None) -> dict:
     """The `legs start` body of a replay: the executed command as a traj at DT, labelled with the hash of the bytes sent and the original's
     root (its own `cmd_root`, so a replay of a replay keeps the root: host/analysis/gap.py groups by it)."""
     traj = tapestat.command(rec).tolist()

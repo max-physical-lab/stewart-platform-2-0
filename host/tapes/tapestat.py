@@ -17,7 +17,7 @@ import numpy as np
 
 from core import paths
 from host.tapes import tape
-from host.tapes.tape import REPLAY_DT, Recording
+from host.tapes.tape import REPLAY_DT, TapeFile
 
 # A leg's delay is identified only if it moves at least one encoder count per fine search step (the fit's own grid, FINE_STEP): below
 # that the read position is quantization, not the command's delay (X47's derivation, on main). The same bound gates the run (its fastest leg).
@@ -70,20 +70,20 @@ WHICH: dict[str, Callable[[dict], bool]] = {
 }
 
 
-def ticks(rec: Recording, which: str = "commanded") -> list[dict]:
+def ticks(rec: TapeFile, which: str = "commanded") -> list[dict]:
     """The ticks `which` names (WHICH): the one selector, so a caller says which ticks its statistic counts."""
     if which not in WHICH:
         raise ValueError(f"which={which!r}: one of {sorted(WHICH)}")
     return [x for x in rec.ticks if WHICH[which](x)]
 
 
-def stat_of(rec: Recording, which: str = "commanded", *, min_peak: float = MIN_PEAK) -> dict:
+def stat_of(rec: TapeFile, which: str = "commanded", *, min_peak: float = MIN_PEAK) -> dict:
     """stat() of a run's ticks (the commanded ones by default: what the engine computes at the end of a run)."""
     T = ticks(rec, which)
     return stat([x["t"] for x in T], [x["theta_cmd"] for x in T], [x["theta_read"] for x in T], min_peak=min_peak)
 
 
-def command(rec: Recording, dt: float = REPLAY_DT) -> np.ndarray:
+def command(rec: TapeFile, dt: float = REPLAY_DT) -> np.ndarray:
     """The executed path: theta_cmd (deg, N x 6) of the running ticks over prog, resampled every `dt` of prog, the last sample included."""
     T = ticks(rec, "running")
     if len(T) < 2:
@@ -93,18 +93,18 @@ def command(rec: Recording, dt: float = REPLAY_DT) -> np.ndarray:
     return np.stack([np.interp(u, pr, th[:, i]) for i in range(6)], 1)
 
 
-def recording_hash(rec: Recording) -> str:
+def recording_hash(rec: TapeFile) -> str:
     """The identity of what the run was told to do: its header's `cmd_sha1` (a traj run), else the hash of its executed path."""
     return rec.header.get("cmd_sha1") or tape.command_hash(command(rec))
 
 
-def identity(rec: Recording) -> dict:
+def identity(rec: TapeFile) -> dict:
     """{cmd_sha1: the hash of the bytes this run was given; cmd_root: the same through replays (a replay's `replay_of`, else its own)}."""
     sha = recording_hash(rec)
     return {"cmd_sha1": sha, "cmd_root": rec.header.get("replay_of") or sha}
 
 
-def lossy(rec: Recording) -> bool | None:
+def lossy(rec: TapeFile) -> bool | None:
     """True when the file lost lines (a drop, or a write error); None for a tape/0 file, which does not say; False otherwise."""
     end = rec.end or {}
     if end.get("write_error") or (end.get("dropped") or 0) > 0:
@@ -150,7 +150,7 @@ def ledger_path() -> str:
     return str(paths.state_dir() / "legs-ledger.jsonl")
 
 
-def ledger_row(rec: Recording, st: dict) -> dict:
+def ledger_row(rec: TapeFile, st: dict) -> dict:
     """One ledger row of a run: its date, name, machine, firmware, command identity, drop accounting and stat."""
     wall = rec.header.get("wall")
     date = datetime.datetime.fromtimestamp(wall, datetime.UTC).isoformat(timespec="seconds") if wall else None
