@@ -17,7 +17,7 @@ import { ang, dist } from './units.js';
 
 // hello → status's balance inputs (the page passes them where it passes the mode and goal)
 export function balanceInputs(h) {
-  const settle = h.judge?.settle; // (balance needs only this: judgeOf gates on the catch page's fields too)
+  const settle = h.judge?.settle; // (balance needs only this; the catch page's judge reads its other fields too)
   return { target: h.balance?.target ?? [0, 0], settle: Number.isFinite(settle) ? settle : NaN };
 }
 

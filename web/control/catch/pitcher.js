@@ -16,6 +16,10 @@
 import { show } from 'hwc/ui/format.js';
 import { svg } from 'hwc/ui/dom.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
+
+// v when the select lists it, else none (null): the kit's select throws on a value it does not list
+const listed = (list, v) => (v != null && list.includes(v) ? v : null);
+
 import { button, el, note, put, select, tag } from '../ui.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
@@ -173,15 +177,16 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       const L = world?.launch ?? null; // the host's launch table: the sliders' ranges and the envelopes (host/world/pitch.py launch_table)
       buildLaunch(L?.range ?? {});
       height.range(L?.height ?? null); distance.range(L?.distance ?? null); spin.range(L?.spin ?? null);
-      if (L) pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), 'drops20');
+      if (L) pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), listed(Object.keys(L.envelopes), 'drops20'));
       flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${show(world?.hand?.flick)} mm/s)`;
       pushBtn.dataset.base = pushBtn.title = `a steady push on the ball for ${show(world?.hand?.pushS)} s`;
       envelope = world?.drop ?? null;
       status.set('');
       if (world) {
-        kind.options(world.balls.map((b) => [b, b === 'pingpong' ? 'ping-pong' : b]), world.kind);
-        kind.set(world.kind);
-        put(mini, world.kind);
+        const chosen = listed(world.balls, world.kind);
+        kind.options(world.balls.map((b) => [b, b === 'pingpong' ? 'ping-pong' : b]), chosen);
+        kind.set(chosen);
+        put(mini, chosen ?? '');
       } // none: a hub with no simulated world (the window is hidden: main.js, hello.verbs)
       env.setAttribute('r', envelope?.r_mm ?? 0);
       envText.setAttribute('y', String(-(envelope?.r_mm ?? 0) - P * 0.04));
@@ -190,7 +195,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       if (world) ask(); else onPreview(null);
     },
     frame(f) { // chosen on another page
-      if (f.sim && kind.get() !== f.sim.kind) { if (world?.balls?.includes(f.sim.kind)) kind.set(f.sim.kind); put(mini, f.sim.kind); }
+      if (f.sim && kind.get() !== f.sim.kind) { const k = listed(world?.balls ?? [], f.sim.kind); kind.set(k); put(mini, k ?? ''); }
     },
     // why the commands wait (a pause, no link; null: they do not): the host refuses a new ball, and no frame would
     // put the old one back in the select. Preview stays (a paused world takes it: host/session/policy.py TAKEN)

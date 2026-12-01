@@ -3,8 +3,9 @@
 // listeners and text; no layout, no CSS. install() sets globalThis.document.
 class Node {
   constructor(tag) {
-    Object.assign(this, { tagName: tag.toUpperCase(), nodeType: tag === '#text' ? 3 : 1, children: [], attrs: {}, listeners: {}, className: '', id: '', value: '',
-      hidden: false, _text: '', dataset: {} });
+    Object.assign(this, { tagName: tag.toUpperCase(), nodeType: tag === '#text' ? 3 : 1, children: [], attrs: {}, listeners: {}, className: '',
+      id: '', hidden: false, _text: '', dataset: {} });
+    this._v = ''; // the value as set; a select's is its selected option's (value below), so no value is set in the literal above
     // title reflects the attribute, as in a DOM: a lock's own title is read and restored through getAttribute / removeAttribute
     Object.defineProperty(this, 'title', { get() { return this.attrs.title ?? ''; }, set(v) { if (v == null) delete this.attrs.title; else this.attrs.title = String(v); }, enumerable: true, configurable: true });
     this.style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; // custom properties too
@@ -17,11 +18,28 @@ class Node {
     if (k === 'value') this.value = String(v);
     if (k === 'hidden') this.hidden = true;
   }
-  // a select's selection as a browser has it: the index of the option whose value is the select's value (-1: none)
-  get selectedIndex() { return this.children.findIndex((c) => c.tagName === 'OPTION' && c.value === this.value); }
-  set selectedIndex(i) { const o = this.children[i]; this.value = i >= 0 && o ? o.value : ''; }
+  // value as a browser keeps it. A range's value is sanitized on read (clamped to [min, max], snapped to step when step is a number;
+  // an invalid one is the midpoint). A select's is its selected option's value, '' with none. The selection is an option node:
+  // none picked (selectedIndex -1) is an explicit null, the first option once the picked one is gone, and the first option
+  // when nothing was picked (a fresh select with options is at 0).
+  get value() {
+    if (this.tagName === 'SELECT') { const i = this.selectedIndex; return i >= 0 ? this.children[i].value : ''; }
+    if (this.attrs.type === 'range') return String(rangeValue(this, this._v));
+    return this._v;
+  }
+  set value(v) {
+    if (this.tagName === 'SELECT') { this._sel = this.children.find((c) => c.tagName === 'OPTION' && c.value === String(v)) ?? null; return; }
+    this._v = v == null ? '' : String(v);
+  }
+  get selectedIndex() {
+    if (this.tagName !== 'SELECT') return -1;
+    if (this._sel === undefined && !this.children.length) return -1; // a fresh select: the first option once it has one
+    if (this._sel === undefined || (this._sel && !this.children.includes(this._sel))) this._sel = this.children[0] ?? null;
+    return this._sel ? this.children.indexOf(this._sel) : -1;
+  }
+  set selectedIndex(i) { this._sel = i >= 0 ? this.children[i] ?? null : null; }
   getAttribute(k) { return k === 'class' ? (this.className || null) : (this.attrs[k] ?? null); }
-  removeAttribute(k) { delete this.attrs[k]; if (k === 'class') this.className = ''; if (k === 'id') this.id = ''; }
+  removeAttribute(k) { delete this.attrs[k]; if (k === 'class') this.className = ''; if (k === 'id') this.id = ''; if (k === 'hidden') this.hidden = false; }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   dispatch(type) { for (const fn of this.listeners[type] ?? []) fn({ type, target: this }); }
   append(...cs) { this.children.push(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); }
@@ -52,6 +70,20 @@ class Node {
   querySelectorAll(tag) { return [...this.all()].filter((n) => n.tagName === tag.toUpperCase()); }
 }
 const text = (t) => Object.assign(new Node('#text'), { _text: t });
+
+// a number attribute as a browser reads it: the default when absent or not a number
+const num = (a, d) => (a == null || !Number.isFinite(+a) ? d : +a);
+// the range's value as a browser sanitizes it: a number (an invalid one is the midpoint), clamped to [min, max] (default 0 and 100),
+// snapped to the nearest step from min (step 'any' is none; absent is 1)
+function rangeValue(n, raw) {
+  const min = num(n.attrs.min, 0), max = num(n.attrs.max, 100);
+  const st = n.attrs.step === 'any' ? null : num(n.attrs.step, 1) > 0 ? num(n.attrs.step, 1) : 1;
+  let v = raw === '' || !Number.isFinite(+raw) ? min + (max - min) / 2 : +raw;
+  const clamp = (x) => Math.min(max, Math.max(min, x));
+  v = clamp(v);
+  if (st != null) v = clamp(Number((min + Math.round((v - min) / st) * st).toFixed(10)));
+  return v;
+}
 
 // parseFromString(src, 'image/svg+xml'): the root element only, read as an XML parse reads it: its tag and attributes, and
 // namespaceURI from its xmlns (null without one: the null namespace, where a browser draws nothing for an SVG there)

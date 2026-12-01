@@ -135,11 +135,11 @@ def test_shared_web_modules_take_no_input() -> None:
     web = hwc_web()
     shared = [f for f in tracked(".js") if f.startswith(("web/shared/", "web/look/"))]
     assert {"web/shared/boot.js", "web/shared/rig.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
-    # hwc's operator/, replay/ and ui/ (the kit: its inputs) are its input-taking pages, as hwc's own test_repo_rules
-    # lists them (PAGE_DIRS); the kit must not be reached from a shared module, which the next check pins
-    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js" and not {"operator", "replay", "ui"} & set(p.relative_to(web).parts)]
+    # hwc's top-level operator/, replay/ and ui/ (the kit: its inputs) are its input-taking pages, as hwc's own test_repo_rules
+    # lists them (PAGE_DIRS); only those top-level directories are exempt. Nothing reached from the agent page may be the kit:
+    # tests/web_reach.test.mjs follows the import graph for that.
+    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js" and p.relative_to(web).parts[0] not in {"operator", "replay", "ui"}]
     assert {"viewer.js", "parts.js", "boot.js", "fk.js"} <= {p.name for p in theirs}
-    assert not [f for f in shared if "hwc/ui/" in (ROOT / f).read_text()], "a shared module imports the ui kit (input-taking)"
     for f, text in [(f, (ROOT / f).read_text()) for f in shared] + [(str(p), p.read_text()) for p in theirs]:
         found = takes_input(text, any_listener=False)
         assert not found, f"{f} is shared with the agent page and takes input ({found}): put it in control/ or replay/"

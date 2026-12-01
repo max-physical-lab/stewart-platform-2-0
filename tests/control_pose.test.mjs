@@ -17,11 +17,11 @@ test('the target starts at the host home, and the sliders read 0 there (not pose
 
 test('a slider moves the target from home; Home puts it back', async () => {
   const { p, ranges, calls, rest } = panel();
-  ranges[2].value = '10';
+  ranges[2].value = '10.25'; // on the z step grid (-80.75 + k·0.5): a browser snaps to it, as the fake does
   ranges[2].dispatch('input');
   await tick(); // no walls yet: the host's answer decides
-  assert.deepEqual(p.pose(), [0, 0, 40, 0, 0, 0]); // absolute: home + 10
-  assert.deepEqual(calls.pose.at(-1), [[0, 0, 40, 0, 0, 0], false]); // the user's
+  assert.deepEqual(p.pose(), [0, 0, 40.25, 0, 0, 0]); // absolute: home + 10
+  assert.deepEqual(calls.pose.at(-1), [[0, 0, 40.25, 0, 0, 0], false]); // the user's
   rest.dispatch('click');
   await tick();
   assert.deepEqual(p.pose(), HOME);
@@ -108,18 +108,18 @@ test('inside the dragged slider\'s fresh wall the target moves at once; the host
   await tick();
   p.ask();
   p.ranges(WALLS);
-  drag(ranges, 2, 20);
-  assert.deepEqual(p.pose(), [0, 0, 50, 0, 0, 0]); // no answer yet: taken (sure)
-  assert.deepEqual(calls.shown.at(-1).plate, [0, 0, 50, 0, 0, 0]);
+  drag(ranges, 2, 20.25);
+  assert.deepEqual(p.pose(), [0, 0, 50.25, 0, 0, 0]); // no answer yet: taken (sure)
+  assert.deepEqual(calls.shown.at(-1).plate, [0, 0, 50.25, 0, 0, 0]);
   assert.ok(calls.shown.at(-1).legs); // trailing: the last that closed, while it is asked
   await tick();
   drag(ranges, 0, 4); // a second axis off the walls' target: not covered, the host decides
-  assert.deepEqual(p.pose(), [0, 0, 50, 0, 0, 0]);
+  assert.deepEqual(p.pose(), [0, 0, 50.25, 0, 0, 0]);
   assert.equal(calls.shown.at(-1).legs, null);
   await tick();
   answer({ ok: true, joints: J });
   await tick();
-  assert.deepEqual(p.pose(), [4, 0, 50, 0, 0, 0]);
+  assert.deepEqual(p.pose(), [4, 0, 50.25, 0, 0, 0]);
 });
 
 test('a pose the host refuses leaves the target at the last it closed, and says so', async () => {
@@ -140,18 +140,18 @@ test('a sure target the host refuses after all goes back to the last it closed, 
   await tick();
   p.ask();
   p.ranges(WALLS);
-  drag(ranges, 2, 5);
+  drag(ranges, 2, 5.25);
   await tick(); // closed
   refuse = true;
-  drag(ranges, 2, 10);
+  drag(ranges, 2, 10.25);
   ranges[2].dispatch('change');
-  assert.deepEqual(p.pose(), [0, 0, 40, 0, 0, 0]); // taken as sure
-  assert.deepEqual(calls.settle.at(-1), [0, 0, 40, 0, 0, 0]); // and settled there at once
+  assert.deepEqual(p.pose(), [0, 0, 40.25, 0, 0, 0]); // taken as sure
+  assert.deepEqual(calls.settle.at(-1), [0, 0, 40.25, 0, 0, 0]); // and settled there at once
   await tick();
-  assert.deepEqual(p.pose(), [0, 0, 35, 0, 0, 0]); // the host's verdict wins
-  assert.deepEqual(calls.pose.at(-1)[0], [0, 0, 35, 0, 0, 0]); // sent back
-  assert.deepEqual(calls.settle.at(-1), [0, 0, 35, 0, 0, 0]); // checked anew where it went back to
-  assert.deepEqual(calls.ask.at(-1), [0, 0, 35, 0, 0, 0]); // and its walls
+  assert.deepEqual(p.pose(), [0, 0, 35.25, 0, 0, 0]); // the host's verdict wins
+  assert.deepEqual(calls.pose.at(-1)[0], [0, 0, 35.25, 0, 0, 0]); // sent back
+  assert.deepEqual(calls.settle.at(-1), [0, 0, 35.25, 0, 0, 0]); // checked anew where it went back to
+  assert.deepEqual(calls.ask.at(-1), [0, 0, 35.25, 0, 0, 0]); // and its walls
   assert.match(p.root.textContent, /out of reach: leg 1/);
 });
 

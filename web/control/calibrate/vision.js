@@ -147,8 +147,11 @@ export function visionCal({ send }) {
       calib.hidden = !over.length && d.progress?.job !== 'calibrate';
       if (over.length) put(calib, `Calibrate legs ${over.join(', ')}`);
       const p = d.progress;
-      busy.show(p && { value: p.k, max: p.n,
-        text: `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${p.n > 1 ? ` · ${p.k}/${p.n}` : ''}` });
+      // the bar's value is clamped into [0, n] here (progressRow throws beyond it); no bar without a positive finite n (a job's
+      // count the host has not given), and a value that is not finite runs the bar with no measure
+      const n = p?.n;
+      busy.show(p && Number.isFinite(n) && n > 0 ? { value: Number.isFinite(p.k) ? Math.min(n, Math.max(0, p.k)) : null, max: n,
+        text: `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${n > 1 ? ` · ${p.k}/${n}` : ''}` } : null);
       const res = d.result;
       outcome.hidden = !res;
       if (res) {

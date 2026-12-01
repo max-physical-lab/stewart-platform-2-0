@@ -36,18 +36,23 @@ export function shut(region, closed) {
   region.inert = closed;
 }
 
-// The kit's slider with the host's walls. band({lo, hi}, soft) | band(null): the wall the value stays inside (band.js:
-// clamped while dragging or typing, the track painted: hatched past it, amber near it); stale(on): the band shown is for
-// another target (dimmed until a new one, and not clamped to: the walk stops at the wall instead). span(min, max): the
-// track's ends anew (the value clamped into them).
+// The kit's slider with the host's walls. band({lo, hi}, soft) | band(null): the wall the value stays inside (band.js: a drag
+// or a typed value is clamped to it, the track painted: hatched past it, amber near it; the box keeps the text typed until
+// change or blur, the thumb and onInput take the walled value); stale(on): the band shown is for another target (dimmed until
+// a new one, and not clamped to: the walk stops at the wall instead). span(min, max): the track's ends anew; the value is kept,
+// beyond the new ends too (overflow: true; the thumb sits at the nearer end). The track's ends bound the thumb only: a value
+// beyond them (set(), a typed value) is kept, the wall alone clamps it. min === max is a zero-width track: no band to paint.
 export function slider({ label, unit, min, max, step, value = 0, onInput, onChange = undefined }) {
   let wall = null, soft = 0, old = false; // the value's band in effect, its soft zone, stale
   let lo = min, hi = max; // the track's ends, which band.js paints against
   // no step to the kit: its grid would snap every set() and drag to multiples of step, a visible change; the step stays the range's
   // and the box's own (the arrow keys and the spinner), as it was
-  const k = kitSlider({ label, unit, min, max, value, onInput, onChange, limit: (x) => clamp(x, old ? null : wall) });
+  const k = kitSlider({ label, unit, min, max, value, onInput, onChange, overflow: true,
+    limit: (x) => clamp(x, old ? null : wall) });
   if (step != null) { k.range.setAttribute('step', String(step)); k.num?.setAttribute('step', String(step)); }
-  const paintBand = () => k.range.style.setProperty('--band-bg', background(wall, lo, hi, soft));
+  const paintBand = () => (lo === hi
+    ? k.range.style.removeProperty('--band-bg')
+    : k.range.style.setProperty('--band-bg', background(wall, lo, hi, soft)));
   return { ...k,
     band(b, s = 0) {
       wall = b;
@@ -59,9 +64,9 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
       else k.range.style.removeProperty('--band-bg');
     },
     span(a, b) {
+      k.span(a, b); // first: a refused span (lo above hi) throws with both the kit and this wrapper unchanged
       lo = a;
       hi = b;
-      k.span(a, b);
       if (wall) paintBand();
     },
     stale(on) { old = on; k.range.classList.toggle('stale', on && !!wall); } };

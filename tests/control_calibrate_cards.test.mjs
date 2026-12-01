@@ -174,6 +174,8 @@ test('the Fit button\'s widget follows the fit step', () => {
   const all = [card.root, ...card.root.all()];
   const sel = all.find((n) => n.attrs?.['aria-label'] === 'fit step');
   const fit = all.find((n) => n.attrs?.['data-verb'] === 'calrun.fit');
+  // the options are the fit row's enum (the hello's rows): a browser selects only an option that is there
+  sel.replaceChildren(...['selfcal', 'baseline', 'lens'].map((v) => Object.assign(document.createElement('option'), { value: v })));
   for (const s of ['selfcal', 'baseline', 'lens']) {
     sel.value = s;
     sel.dispatch('change');
