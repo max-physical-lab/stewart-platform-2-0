@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from source.jitcache import fresh
+from kin.crankkernel import euler_rpy, rpy_matrix
 
 from .ik import _mm, _mv, rot_into, _wrap, njit
 
@@ -18,15 +19,12 @@ fresh(__file__)  # cached kernels keyed to every source they inline (source/jitc
 @njit()
 def pose_T(pose, center, R, t):
     """Poses B×6 (mm, deg) about `center` -> R B×3×3, t B×3 (filled):
-    R = Rz(yaw)·Ry(pitch)·Rx(roll), t = center − R·center + xyz."""
-    X, Y, Z = np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3))
-    ex, ey, ez = np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
-    d = math.pi / 180
+    R = Rz(yaw)·Ry(pitch)·Rx(roll) (kin's rpy_matrix), t = center − R·center + xyz."""
     for n in range(pose.shape[0]):
-        rot_into(ez, pose[n, 5] * d, Z)
-        rot_into(ey, pose[n, 4] * d, Y)
-        rot_into(ex, pose[n, 3] * d, X)
-        _mm(Z, _mm(Y, X, np.empty((3, 3))), R[n])
+        m9 = rpy_matrix(pose[n, 3], pose[n, 4], pose[n, 5])
+        for i in range(3):
+            for j in range(3):
+                R[n, i, j] = m9[3 * i + j]
         m = _mv(R[n], center)
         for j in range(3):
             t[n, j] = center[j] - m[j] + pose[n, j]
@@ -63,8 +61,7 @@ def extremes(pose, center, e, rho, out):
             ax[k] = 1.0
             rot_into(ax, s * e / rho, S)
             _mm(S, R[0], M)
-            a = (math.atan2(M[2, 1], M[2, 2]) / d, -math.asin(min(1.0, max(-1.0, M[2, 0]))) / d,
-                 math.atan2(M[1, 0], M[0, 0]) / d)
+            a = euler_rpy(M)
             o = out[6 * n + 3 + k]
             o[:3] = pose[:3]
             for j in range(3):

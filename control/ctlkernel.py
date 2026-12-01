@@ -11,7 +11,7 @@ import numba
 
 from source.jitcache import fresh
 
-from kin.crankkernel import fma
+from kin.crankkernel import fma, rpy_matrix
 from core.angle import DEG
 from core.units import G_MM
 
@@ -92,12 +92,8 @@ def tilt_pose(ax, ay, k, tilt_max, c, pose):
         n0, n1 = n0 * cap / hn, n1 * cap / hn
     p = math.asin(n0)
     roll, pitch = math.asin(-n1 / math.cos(p)) / DEG, p / DEG
-    rr, pp = roll * DEG, pitch * DEG  # kin/crank.py pose_rotation (yaw 0: cos 1, sin 0)
-    sr, cr, sp, cp = math.sin(rr), math.cos(rr + 0.0), math.sin(pp), math.cos(pp + 0.0)
-    cy, sy = 1.0, 0.0
-    R00, R01, R02 = cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr
-    R10, R11, R12 = sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr
-    R20, R21, R22 = -sp, cp * sr, cp * cr
+    # the kernel's one convention; yaw is 0 (the balancer commands no yaw), whose sin and cos are exact (0, 1)
+    R00, R01, R02, R10, R11, R12, R20, R21, R22 = rpy_matrix(roll, pitch, 0.0)
     pose[0] = c[0] - (R00 * c[0] + R01 * c[1] + R02 * c[2])
     pose[1] = c[1] - (R10 * c[0] + R11 * c[1] + R12 * c[2])
     pose[2] = c[2] - (R20 * c[0] + R21 * c[1] + R22 * c[2])

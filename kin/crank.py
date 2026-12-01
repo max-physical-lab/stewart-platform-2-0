@@ -20,7 +20,6 @@ cached Jacobians, the folded legs, the errors.
 
 from __future__ import annotations
 
-import math
 
 import numpy as np
 
@@ -34,13 +33,8 @@ _NO_J = np.zeros((6, 6))  # the chord Jacobian of a Newton iteration (unused)
 
 
 def pose_rotation(roll: float, pitch: float, yaw: float) -> np.ndarray:
-    """deg -> R = Rz(yaw)·Ry(pitch)·Rx(roll). (math's cos, sin: numpy's on a scalar, bit for bit (3·10⁵
-    samples), at a third of the cost: 2.2 calls a host tick in Balance.)"""
-    r, p, y = roll * DEG, pitch * DEG, yaw * DEG
-    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
-    return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
-                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
-                     [-sp, cp * sr, cp * cr]])
+    """deg -> R = Rz(yaw)·Ry(pitch)·Rx(roll): the kernel's rpy_matrix, the one forward of the convention."""
+    return np.array(KK.rpy_matrix(float(roll), float(pitch), float(yaw))).reshape(3, 3)
 
 
 def euler_rates(roll: float, pitch: float, yaw: float) -> np.ndarray:
@@ -49,11 +43,16 @@ def euler_rates(roll: float, pitch: float, yaw: float) -> np.ndarray:
     return np.array([[cy * cp, -sy, 0], [sy * cp, cy, 0], [-sp, 0, 1.0]])
 
 
+def euler_of(R) -> np.ndarray:
+    """(…×3×3) R = Rz·Ry·Rx -> [roll, pitch, yaw] (…×3, deg): the one inverse of pose_rotation (the kernel's euler_rpy)."""
+    R = np.asarray(R, float)
+    out = [KK.euler_rpy(np.ascontiguousarray(m)) for m in R.reshape(-1, 3, 3)]
+    return np.array(out, float).reshape(R.shape[:-2] + (3,))
+
+
 def pose_of(R: np.ndarray, offset_mm) -> np.ndarray:
     """Inverse of pose_rotation plus the center's offset: the pose [mm, deg]."""
-    pitch = np.arcsin(np.clip(-R[2, 0], -1, 1))
-    roll, yaw = np.arctan2(R[2, 1], R[2, 2]), np.arctan2(R[1, 0], R[0, 0])
-    return np.array([*offset_mm, roll / DEG, pitch / DEG, yaw / DEG])
+    return np.array([*offset_mm, *euler_of(R)])
 
 
 class CrankIK:

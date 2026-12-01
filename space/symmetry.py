@@ -17,7 +17,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .kin import euler_of, pose_T
+from kin.crank import euler_of
+from .kin import pose_T
 from core.angle import DEG
 from core.rot import rot
 

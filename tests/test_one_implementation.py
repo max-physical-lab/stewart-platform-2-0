@@ -151,6 +151,8 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, None, "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, None, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, None, "pose-rotation"),
+    ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"}, None,
+     "rpy-convention"),
     ("page: the throw range table is host-owned", _range_tables(), set(), None, "page-ranges"),
 ]
 

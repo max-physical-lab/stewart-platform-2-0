@@ -80,14 +80,30 @@ def _wrap(x):
 
 
 @_njit(cache=True, error_model="numpy", nogil=True)
+def rpy_matrix(roll, pitch, yaw):
+    """R = Rz(yaw)·Ry(pitch)·Rx(roll) (deg in) as its nine entries, row-major: the one forward of the pose convention
+    (kin/crank.py pose_rotation, space/ikpose.py pose_T, control/ctlkernel.py tilt_pose). A tuple: no array per call."""
+    sr, cr = _sincos(roll * DEG)
+    sp, cp = _sincos(pitch * DEG)
+    sy, cy = _sincos(yaw * DEG)
+    return (cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr,
+            sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr,
+            -sp, cp * sr, cp * cr)
+
+
+@_njit(cache=True, error_model="numpy", nogil=True)
+def euler_rpy(R):
+    """The inverse of rpy_matrix: (roll, pitch, yaw) deg of R (3×3) = Rz·Ry·Rx, the one inverse (kin/crank.py euler_of and
+    space/ikpose.py's extremes call it). The pitch's asin takes np.clip's bounds, so a NaN stays NaN."""
+    s = -R[2, 0]
+    s = -1.0 if s < -1.0 else (1.0 if s > 1.0 else s)
+    return math.atan2(R[2, 1], R[2, 2]) / DEG, math.asin(s) / DEG, math.atan2(R[1, 0], R[0, 0]) / DEG
+
+
+@_njit(cache=True, error_model="numpy", nogil=True)
 def _core(pose, center, K, cand, ok):
     """CrankIK._candidates into cand (2, legs) and ok (legs). K: per leg upper(3), pivot(3), e1(3), e2(3), c, rod."""
-    sr, cr = _sincos(pose[3] * DEG)
-    sp, cp = _sincos(pose[4] * DEG)
-    sy, cy = _sincos(pose[5] * DEG)
-    r00, r01, r02 = cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr  # kin.pose_rotation
-    r10, r11, r12 = sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr
-    r20, r21, r22 = -sp, cp * sr, cp * cr
+    r00, r01, r02, r10, r11, r12, r20, r21, r22 = rpy_matrix(pose[3], pose[4], pose[5])
     t0 = (center[0] - ((r00 * center[0] + r01 * center[1]) + r02 * center[2])) + pose[0]
     t1 = (center[1] - ((r10 * center[0] + r11 * center[1]) + r12 * center[2])) + pose[1]
     t2 = (center[2] - ((r20 * center[0] + r21 * center[1]) + r22 * center[2])) + pose[2]

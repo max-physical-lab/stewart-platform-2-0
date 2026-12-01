@@ -32,6 +32,7 @@ import numpy as np
 
 from .collide import CLEAR, Collider
 from .error import ERR, Err, extremes
+from kin.crank import euler_of
 from .kin import pose_T
 from core.angle import wrap
 from .limits import Limits
@@ -50,11 +51,6 @@ def fib(n: int) -> np.ndarray:
     return np.stack([np.cos(th) * np.sin(phi), np.sin(th) * np.sin(phi), np.cos(phi)], 1)
 
 
-def _euler(M) -> np.ndarray:  # pose_T's: R = Rz(yaw)·Ry(pitch)·Rx(roll)
-    return np.degrees([math.atan2(M[2, 1], M[2, 2]), -math.asin(max(-1.0, min(1.0, M[2, 0]))),
-                       math.atan2(M[1, 0], M[0, 0])])
-
-
 def ball(pose, center, err, n: int, seed: int = 0) -> tuple[np.ndarray, list]:
     """Samples of the error ball's boundary around `pose` -> (m×6 poses, tags)."""
     pose, e, rho = np.asarray(pose, float), float(err["e"]), float(err["rho"])
@@ -65,7 +61,7 @@ def ball(pose, center, err, n: int, seed: int = 0) -> tuple[np.ndarray, list]:
         p = pose.copy()
         p[:3] += dc
         if a:
-            p[3:] = pose[3:] + np.degrees(wrap(np.radians(_euler(rot(np.asarray(w, float) / np.linalg.norm(w), a) @ R0) - pose[3:])))
+            p[3:] = pose[3:] + np.degrees(wrap(np.radians(euler_of(rot(np.asarray(w, float) / np.linalg.norm(w), a) @ R0) - pose[3:])))
         return p
 
     out, tags = [], []

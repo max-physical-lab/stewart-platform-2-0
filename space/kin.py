@@ -61,12 +61,6 @@ def pose_T(pose, center):
     return R.reshape(pose.shape[:-1] + (3, 3)), t.reshape(pose.shape[:-1] + (3,))
 
 
-def euler_of(R):
-    """[roll, pitch, yaw] (deg) of R = Rz·Ry·Rx."""
-    p = -np.arcsin(np.clip(R[..., 2, 0], -1, 1))
-    return np.stack([np.arctan2(R[..., 2, 1], R[..., 2, 2]), p, np.arctan2(R[..., 1, 0], R[..., 0, 0])], -1) / DEG
-
-
 def _dot(a, b):
     return np.einsum("...i,...i->...", a, b)
 

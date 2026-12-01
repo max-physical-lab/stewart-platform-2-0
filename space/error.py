@@ -25,7 +25,8 @@ from types import MappingProxyType
 import numpy as np
 
 from . import ikpose, nbfall, reach
-from .kin import euler_of, pose_T
+from kin.crank import euler_of
+from .kin import pose_T
 from core.angle import wrap
 from core.rot import rot
 
