@@ -36,4 +36,5 @@ void ut_dcmp(void);
 void ut_continuity(void);
 void ut_turnpick(void);
 void ut_held(void);
+void ut_playout(void);
 #endif

@@ -59,14 +59,28 @@ void fw_play_curve(const fw_play *p, int i, double h, double *q, double *qd) {
     *qd = d12 + c * (2 * h - t1 - t2);
 }
 
+/* the host time past which the curve is not followed: its velocity, linear in h, runs down to zero against the last segment
+ * d12 (a decelerating curve turns and would run back past the last frame). A velocity already opposing d12 at t2 (or a
+ * stopped last segment) gives t2: hold the last frame. +INFINITY when the velocity never turns */
+static double turn(const fw_play *p, int i) {
+    if (p->count < 3) return INFINITY;
+    double t0 = p->tag[0], t1 = p->tag[1], t2 = p->tag[2];
+    double q0 = p->q[0][i], q1 = p->q[1][i], q2 = p->q[2][i];
+    double d01 = (q1 - q0) / gap(t1 - t0), d12 = (q2 - q1) / gap(t2 - t1), c = (d12 - d01) / gap(t2 - t0);
+    if ((d12 + c * (t2 - t1)) * d12 <= 0) return t2;
+    if (c * d12 >= 0) return INFINITY;
+    return (t1 + t2) / 2 - d12 / (2 * c);
+}
+
+/* the curve through the frames, followed no further than its turn (interior points are never clipped), then a linear
+ * extrapolation at the velocity at t2 + FW_QUAD up to FW_HOLD (the design's bound: FW_HOLD · FW_SLEW) */
 double fw_play_at(const fw_play *p, int i, double local) {
     double h = local - p->off, t2 = p->tag[p->count - 1];
-    double over = h - t2, q, qd;
-    if (over <= FW_QUAD) {
-        fw_play_curve(p, i, h, &q, &qd);
+    double stop = fmin(h, turn(p, i)), q, qd;
+    if (stop - t2 <= FW_QUAD) {
+        fw_play_curve(p, i, stop, &q, &qd);
         return q;
     }
     fw_play_curve(p, i, t2 + FW_QUAD, &q, &qd);
-    if (over > FW_HOLD) return q + qd * (FW_HOLD - FW_QUAD);
-    return q + qd * (over - FW_QUAD);
+    return q + qd * (fmin(stop, t2 + FW_HOLD) - (t2 + FW_QUAD));
 }

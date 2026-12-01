@@ -22,6 +22,7 @@ int main(void) {
     ut_continuity();
     ut_turnpick();
     ut_held();
+    ut_playout();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }
