@@ -315,3 +315,25 @@ def test_the_anchor_puts_the_camera_back_on_the_mechanism(rig_json):
     cam, rms = refit(vb, off, ik0, stills)
     assert np.allclose(cam, truth["board"]["camera"], atol=0.02), cam - truth["board"]["camera"]
     assert rms[-1] < 0.05 * rms[0], rms
+
+
+def test_the_judge_gives_the_plate_pose_its_crank_error_is_taken_from(rig_json):
+    """host/cal/geomjudge.py GeomModel.judge: the crank error is crank_error's, and the pose is the still's plate pose (the same
+    VisionBoard.estimate), near the pose the record was rendered at."""
+    from host.cal.geomjudge import GeomModel
+
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    rng = np.random.default_rng(2)
+    p = {"lens": np.zeros(9), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])}
+    d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(1), .2, .3, .3, .3, .3], 6))
+    beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
+    doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": True}, beta)))
+    m = GeomModel(doc, rig_json)
+    for r in _record(vb, ik0, {"board": p, "legs": d, "lash": beta}, 3, 0, seed=4):
+        q = np.asarray(r["q"]) + np.radians([0.3, -0.2, 0.1, 0, 0.4, -0.1])
+        ids, px = np.asarray(r["ids"]), np.asarray(r["px"])
+        e, rms, pose = m.judge(q, ids, px)
+        e0, rms0 = m.crank_error(q, ids, px)
+        assert np.array_equal(e, e0) and rms == rms0
+        assert pose.shape == (6,) and np.abs(pose[:3] - r["pose"][:3]).max() < 0.5, (pose, r["pose"])
+        assert np.abs(pose[3:] - r["pose"][3:]).max() < 0.2, (pose, r["pose"])

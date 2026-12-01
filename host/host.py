@@ -138,6 +138,8 @@ class Host:
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
         self._target: np.ndarray | None = None  # the trim's target as last computed (`_trim_target`)
         self.camera = CameraPose()  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
+        self.lost_camera: dict | None = None  # the structured lost report: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
+        self._seen: dict | None = None  # _solve_seen's record of the last lost solve, taken by tick at once
 
     def use_ik(self, ik) -> None:
         """Drive the legs `ik` describes (host/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
@@ -164,13 +166,14 @@ class Host:
         was, self.power = self.power, status.state
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
             now = self.enc.at(self.sync.local(t))
+            self._seen = None
             pose, why = self._solve(now)
             if why:  # no pose to drive from: the cranks held where they were when it was lost
                 if self.lost is None or not np.isfinite(self.q).all():  # (lost while booting: none were known)
                     self.q = now
-                self.lost = why
+                self.lost, self.lost_camera = why, self._seen
                 return self._keep(t)
-            self.lost, self.q, self.setpoint = None, now, pose
+            self.lost, self.lost_camera, self.q, self.setpoint = None, None, now, pose
             self.unreachable = False
             if self.power == "on":  # on again, or found again: hold there
                 self.mode = Hold(self.setpoint)
@@ -338,7 +341,10 @@ class Host:
             if not any(np.abs(x - y).max() < 1e-6 for y in sols):
                 sols.append(x)
         if sols:
-            self._fk = min(sols, key=lambda x: np.linalg.norm(x[:3] - seen[:3]) + np.degrees(np.linalg.norm(x[3:] - seen[3:])))
+            def dist(x: np.ndarray) -> float:  # mm + deg: the FK's own units (kin/crank.py)
+                return float(np.linalg.norm(x[:3] - seen[:3]) + np.linalg.norm(x[3:] - seen[3:]))
+
+            self._fk = min(sols, key=dist)
             self.folded, self._unsolved = None, 0
             return self._fk.copy(), None
         self._unsolved += 1
@@ -346,10 +352,14 @@ class Host:
             return self._fold(*got)
         self.folded = None
         q_seen, ok = self.ik.reach(seen, self._fk)
-        angles = (f"approximately {', '.join(f'{a:.2f}' for a in np.degrees(q_seen))} deg" if ok.all()
+        age = self.camera.age(self.t) or 0.0
+        self._seen = {"pose": [round(float(v), 3) for v in seen],  # (mm, deg)
+                      "q_deg": [round(math.degrees(a), 3) if k else None for a, k in zip(q_seen, ok, strict=True)],
+                      "age": round(age, 3)}
+        angles = (f"approximately {', '.join(f'{a:.2f}' for a in self._seen['q_deg'])} deg" if ok.all()
                   else "not reachable by every leg")
         why = (f"{why}; the camera saw the plate at {', '.join(f'{v:.2f}' for v in seen[:3])} mm, "
-               f"{', '.join(f'{v:.2f}' for v in np.degrees(seen[3:]))} deg ({self.camera.age(self.t):.2f} s ago), "
+               f"{', '.join(f'{v:.2f}' for v in seen[3:])} deg ({age:.2f} s ago), "
                f"whose crank angles are {angles}")
         return self._fk.copy(), why
 

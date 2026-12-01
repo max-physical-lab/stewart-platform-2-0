@@ -29,6 +29,11 @@ class GeomModel:
 
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float]:
         """(e deg (6,): the camera-implied crank less the encoders', rms px of the residual at the camera's pose, in the model camera)."""
+        e, rms, _ = self.judge(q, ids, px_raw)
+        return e, rms
+
+    def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, np.ndarray]:
+        """crank_error, and the plate's pose (mm, deg) the same estimate gives (host/sense/board.py VisionBoard.estimate: one estimator)."""
         from host.sense.board import BoardObs
 
         from host.cal.stills import MIN_IDS
@@ -43,4 +48,4 @@ class GeomModel:
         e = self.ik.reach(pose)[0] - q
         lens, cam0 = self.vb.lens(self.p), self.vb.cam0  # rms in the model camera's pixels, as skipwatch.Model's (TRUST_PX's basis)
         r = lens.to_model(self.vb.predict(pose, self.p, obs.ids), cam0) - lens.to_model(obs.raw, cam0)
-        return np.degrees(e), float(np.sqrt(np.mean(r ** 2)))
+        return np.degrees(e), float(np.sqrt(np.mean(r ** 2))), np.asarray(pose, float)

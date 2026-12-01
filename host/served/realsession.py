@@ -234,12 +234,20 @@ class Session:
             self.mode = "idle"
         self.log.add("mode", mode="idle")
 
-    def require_on(self) -> None:
-        """What anything that drives needs (ValueError: not): the machine on, and the pose known."""
+    def require_on(self, planning: bool = False) -> None:
+        """What anything that drives needs (ValueError: not): the machine on, and the pose known. `planning`: a plan that drives nothing
+        (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start)."""
         if self.machine.status().state != "on":
             raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
-        if self.host.lost:
+        if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):
             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
+
+    def plan_start(self) -> np.ndarray:
+        """The pose a plan starts from (the caller holds the runner's lock): the setpoint, except a lost host with a fresh camera pose, which
+        plans from the plate's pose the camera saw (the machine is there; its setpoint is not known to be). The one place this choice is made:
+        the move verb (host/served/realmove.py) and way_home both start from it."""
+        seen = self.host.camera.fresh(self.host.t) if self.host.lost else None
+        return self.host.setpoint.copy() if seen is None else seen
 
     def way_home(self, plan=None):
         """The planned, certified straight way from the setpoint to home (ValueError: it leaves the motion space), to be run from the tick that
@@ -247,7 +255,7 @@ class Session:
         the certify worker's process, so the host's tick is not made late by seconds of work on this one); default: here."""
         p, safety = self.ready()
         with self.runner.lock:
-            start = self.host.setpoint.copy()
+            start = self.plan_start()
         if plan is not None:
             return plan(start, p.home, self.runner.rate)
         return home_plan(safety, p.rig, self.runner.rate, start, p.home)

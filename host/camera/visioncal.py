@@ -100,7 +100,8 @@ class VisionCal:
         if on and self.stream is None:
             reads = machine_feed(lambda: self.live.session)
             self.stream = VisionStream(reads=reads, store_path=self.store_path, on_row=self.record, tau_s=self.tau[0],
-                                       tau_sd_s=self.tau[1], worker=self._judge(), geom=lambda: applied_geom(self.live))
+                                       tau_sd_s=self.tau[1], worker=self._judge(), geom=lambda: applied_geom(self.live),
+                                       on_pose=self._camera_pose)
             self.stream.start()
         elif not on:
             if not self._end_stream():
@@ -113,6 +114,13 @@ class VisionCal:
         if on:
             self.set_live(True)
         self.follow.set_on(on)
+
+    def _camera_pose(self, pose, t_mono: float) -> None:
+        """A judged still's plate pose (mm, deg) into the served host's camera pose (host/sense/campose.py), at the link's time of the
+        exposure: the FK seed while it is fresh. Nothing without a session (an absent machine has no host to seed)."""
+        s = getattr(self.live, "session", None)
+        if s is not None:
+            s.host.camera.set(pose, float(s.clock.at_monotonic(t_mono)))
 
     def measure_tau(self) -> dict:
         """The camera's time offset from the motion Live has streamed (host/camera/visiondelay.py); a measured one is used by the rows judged

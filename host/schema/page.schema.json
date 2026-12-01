@@ -418,6 +418,7 @@
         "qd",
         "unreachable",
         "lost",
+        "lostCamera",
         "folded",
         "target",
         "targetJoints",
@@ -513,6 +514,42 @@
             "string",
             "null"
           ]
+        },
+        "lostCamera": {
+          "description": "the camera's plate pose while the host is lost with a fresh one (host/host.py _solve_seen): pose mm and deg, q_deg the crank angles IK gives for it (null: that leg does not close), age s; null when not lost or no camera pose",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "pose",
+            "q_deg",
+            "age"
+          ],
+          "properties": {
+            "pose": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "q_deg": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "age": {
+              "type": "number"
+            }
+          }
         },
         "folded": {
           "type": [

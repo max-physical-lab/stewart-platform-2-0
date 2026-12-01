@@ -206,3 +206,43 @@ def test_each_row_is_judged_on_the_legs_the_session_drives_at_that_row():
     s._submit(det(2, mono=2.5))
     drain(s)
     assert w.geoms == [None, {"mech": {"legs": [0.0] * 66}}]
+
+
+PLATE = [1.0, 2.0, 60.0, 0.1, 0.2, 0.3]  # (mm, deg): the still's plate pose the judge child reports
+
+
+class PlateWorker(FakeWorker):
+    """The judge child, with the plate pose of each still (its `plate`)."""
+
+    def _settle(self, f):
+        f.set_result({"e_deg": self.e, "rms_px": self.rms_px, "corners": 40, "bad": [], "q_rad": [0.0] * LEGS, "mono": 0.0, "plate": PLATE})
+
+
+def test_a_judged_still_hands_its_plate_pose_and_exposure_instant_to_on_pose():
+    rows, got = [], []
+    s = make(rows, PlateWorker(), tau=0.03)
+    s.on_pose = lambda pose, t: got.append((np.asarray(pose, float), t))
+    linear_reads(s, v=1.0)
+    s._submit(det(1, mono=2.0))
+    drain(s)
+    assert len(got) == 1 and np.array_equal(got[0][0], PLATE) and abs(got[0][1] - 1.97) < 1e-12  # t = arrival − τ: the exposure
+
+
+def test_a_still_whose_pixels_do_not_fit_gives_no_plate_pose():
+    rows, got = [], []
+    s = make(rows, PlateWorker(rms_px=1e3), tau=0.03)
+    s.on_pose = lambda pose, t: got.append(t)
+    linear_reads(s, v=1.0)
+    s._submit(det(1, mono=2.0))
+    drain(s)
+    assert rows[0]["ok"] and got == []
+
+
+def test_a_judge_without_a_plate_gives_no_plate_pose():
+    rows, got = [], []
+    s = make(rows, FakeWorker(), tau=0.03)  # (the board model's judge: no plate)
+    s.on_pose = lambda pose, t: got.append(t)
+    linear_reads(s, v=1.0)
+    s._submit(det(1, mono=2.0))
+    drain(s)
+    assert rows[0]["ok"] and got == []

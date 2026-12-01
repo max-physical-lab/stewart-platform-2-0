@@ -7,7 +7,8 @@ Only this child imports the models (mujoco, cv2, scipy, and the identified legs'
 model is built once per store content (the hash of the sections it is made from), so a still costs one crank-error solve, not a rebuild.
 
     w = Worker("host.camera.visionwork:VisionWork", rig)
-    w.call("judge", store_path, still, geom).result()   -> {e_deg, rms_px, corners, bad, q_rad, mono}   (geom: applied_geom(live))
+    w.call("judge", store_path, still, geom).result()   -> {e_deg, rms_px, corners, bad, q_rad, mono, plate}   (geom: applied_geom(live);
+                                                        plate: the still's pose (mm, deg), None on the board model)
     w.call("warm", store_path, geom)                    the model built ahead of the first still (host/camera/visioncal.py: at the hub's start)
 """
 
@@ -82,6 +83,8 @@ class VisionWork:
         q = np.asarray(still["q"], float)
         ids = np.asarray(still["ids"], int)
         px = np.asarray(still["px"], float).reshape(-1, 2)
-        e, rms = model.crank_error(q, ids, px)
+        e, rms, pose = model.judge(q, ids, px)
         bad = [i for i in range(6) if abs(e[i]) >= LIMIT] if rms <= TRUST_PX else []
-        return {"e_deg": e.tolist(), "rms_px": rms, "corners": int(len(ids)), "bad": bad, "q_rad": q.tolist(), "mono": float(still["mono"])}
+        plate = None if pose is None else pose.tolist()  # the plate's pose (mm, deg) the still gives, for the host's camera pose (host/sense/campose.py)
+        return {"e_deg": e.tolist(), "rms_px": rms, "corners": int(len(ids)), "bad": bad, "q_rad": q.tolist(), "mono": float(still["mono"]),
+                "plate": plate}

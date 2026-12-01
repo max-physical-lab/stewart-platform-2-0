@@ -56,11 +56,11 @@ def start(live, page, msg: dict) -> None:
     s = live.session
     if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
-    s.require_on()
+    s.require_on(planning=dry)  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
     p = s.ready()[0]
     epoch = live._stop_epoch  # (a Stop from now on voids this Go, even after an Enable: `drive`)
     with s.runner.lock:
-        since = s.host.setpoint.copy()  # what the certification starts from: `drive` looks at it again
+        since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
     walks = certify.worker(p.signature)
     live.planning = certify.Watch({"move": target.tolist(), "mode": "move"}, walks)  # the frames' `certifying` meanwhile (host/served/realframe.py)
     try:

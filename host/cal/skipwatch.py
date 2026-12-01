@@ -80,6 +80,11 @@ class Model:
             raise ValueError("no board.model in the calibration store: run `skipwatch baseline <recs>` first")
         return cls(rig, Baseline(m["cam"], m["board"], m["rod_mm"], BS.lens_of(doc).to_json(), m["rms_px"], m["stills"], m.get("target") or asdict(Target())))
 
+    def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, None]:
+        """crank_error, and no plate pose: this model holds no board pose (the identified model's pose is host/cal/geomjudge.py's)."""
+        e, rms = self.crank_error(q, ids, px_raw)
+        return e, rms, None
+
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
         px = to_model(self.intr, px_raw, self.cam0)
         g, y, e = pnp_pose(self.cam, self.L[ids], px), px.ravel(), np.zeros(6)

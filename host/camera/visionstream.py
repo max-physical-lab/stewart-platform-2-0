@@ -44,10 +44,13 @@ SAMPLES = 20000  # ok rows kept for estimate_tau (about an hour at camd's 10 Hz)
 class VisionStream:
     def __init__(self, *, reads: ReadFeed, store_path: str, on_row: Callable[[dict], None], tau_s: float = 0.0,
                  tau_sd_s: float = math.nan, exposure_s: float = 1 / 30, fetch: Callable[[int | None, float], dict] | None = None,
-                 worker: Worker, geom: Callable[[], dict | None] = lambda: None):
+                 worker: Worker, geom: Callable[[], dict | None] = lambda: None,
+                 on_pose: Callable[[np.ndarray, float], None] | None = None):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
-        order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s)."""
+        order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s).
+        on_pose(pose, t_mono): the plate's pose a judged still gives (the judge's `plate`), at its exposure's monotonic instant."""
         self.reads, self.store_path, self.on_row = reads, store_path, on_row
+        self.on_pose = on_pose  # (pose mm/deg, the exposure's monotonic time) of each still whose pixels fit (rms_px ≤ TRUST_PX): the host's camera pose
         self.geom = geom  # the identification the session's host drives (host/camera/visionwork.py applied_geom), read at each row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
@@ -147,6 +150,8 @@ class VisionStream:
         # the camera's crank angle at the exposure (its read plus its error): the offset's sample, whatever τ paired it
         with self._lock:
             self._samples.append((meta["mono"], meta["q"] + np.radians(np.asarray(j["e_deg"], float))))
+        if self.on_pose is not None and j.get("plate") is not None and rms_px <= TRUST_PX:  # the still's pose, not its crank: pixels only
+            self.on_pose(np.asarray(j["plate"], float), meta["t_exp"])  # (t_exp = arrival − τ: the exposure's own monotonic instant)
         return {"at": meta["at"], "mono": meta["mono"], "t_exp": meta["t_exp"], "seq": meta["seq"], "ok": True, "why": None,
                 "e_deg": e, "read_deg": [round(math.degrees(x), 4) for x in meta["q"]],
                 "rms_deg": round(float(np.sqrt(np.mean(np.square(e)))), 4), "rms_px": round(rms_px, 3), "corners": int(j["corners"]),
