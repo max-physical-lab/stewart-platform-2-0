@@ -22,7 +22,7 @@ from host.simtrial import Trial
 from plant.plant import Plant
 from evals.scenarios import WARMUP, lag
 from plant.sensor import CameraSpec
-from plant.whatif import set_j0
+from host.shadow.plantver import plant as make_plant
 from host.applied import TAU_NOMINAL
 from host.host import Follow
 from core.profile import smoothstep
@@ -44,28 +44,14 @@ class World:
 
 
 def plant_of(w: World) -> Plant:
-    p = Plant(w.ball, servo=w.servo)
-    if w.j0 is not None:
-        set_j0(p, w.j0)
-    return p
-
-
-def _machine(machine, host, w: World, cal, sensor=None) -> None:
-    """The hidden truth set on a run's machine and its host's calibration: the encoders' zero error (`w.zero`), the camera
-    that sees off the rig's by `w.cam` (`sensor`, when the run has one), and the host trimmed by `cal` (None: untrimmed)."""
-    machine.set_zero(w.zero)
-    if sensor is not None and w.cam is not None:  # the camera that sees is off the rig's (the host's `host_cam` is the nominal, or the fitted one)
-        from host.cal.extrinsics import moved
-        sensor.cam = moved(sensor.cam, w.cam)
-    if cal is not None:
-        host.cal = np.asarray(cal, float)
-        host.trim = host.cal.copy()
+    """The plant of the hidden truth: the host's plant factory (host/shadow/plantver.py), the fit as the host's fit is built."""
+    fit = None if w.servo is None and w.j0 is None else {"servo": w.servo, "j0": w.j0}
+    return make_plant(w.ball, fit)
 
 
 def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=None) -> Trial:
-    t = Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam)
-    _machine(t.machine, t.host, w, cal, t.sensor)
-    return t
+    return Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam,
+                 zero=w.zero, cam_off=w.cam, host_cal=cal)
 
 
 def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
@@ -109,24 +95,19 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
 
 
 def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
-    from host.emu.cmachine import CMachine
-    from host.host import Host
-    from host.rate import HOST_HZ
-    from host.runner import Runner
-
-    from host.tapes.runlog import Recorder
     from host.cal.marker import MarkerSensor
+    from host.emu.inproc import assemble
+    from host.tapes.runlog import Recorder
 
     p = plant_of(w)
-    machine = CMachine(plant=p)  # the G474's own firmware, booted at pose 0 (its magnets' error none: the host's cal is `cal`'s)
-    host = Host(p.rig, HOST_HZ)
+    t0 = p.t
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
-    _machine(machine, host, w, cal, sensor)
+    sim = assemble(np.random.default_rng(0), plant=p, usb=False, sensor=sensor, events=[(t0 + t, fn) for t, fn in taps],
+                   zero=w.zero, cam_off=w.cam, host_cal=cal)
+    machine, host = sim.machine, sim.host
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host, machine)
-    t0 = p.t
-    events = [(t0 + t, fn) for t, fn in taps]
-    Runner(host, machine, sensor, events).advance(t0 + seconds)
+    sim.runner.advance(t0 + seconds)
     run = rec.run(latency=w.camera.latency)
     return (run, None, None, machine) if sensor is None else (run, sensor.local, sensor.cam, machine)
 

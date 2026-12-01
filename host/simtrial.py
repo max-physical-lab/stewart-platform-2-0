@@ -63,6 +63,9 @@ class Trial:
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
     host_ball: Ball | None = None  # the ball the host plans with (None: the plant's; evals/perturb.py)
     host_cam: Camera | None = None  # the camera the host reads frames with (None: the sensor's)
+    zero: np.ndarray | None = None  # crank rad: the encoders' zero error hidden from the host (host/emu/inproc.py assemble)
+    cam_off: np.ndarray | None = None  # the sensor's hidden offset from the rig's (host/emu/inproc.py assemble)
+    host_cal: np.ndarray | None = None  # the host's calibration (None: the machine's own, host/emu/inproc.py assemble)
 
     def __post_init__(self):
         check_rate(self.rate)  # the Host's budget rests on the delivery measured at one rate
@@ -71,10 +74,11 @@ class Trial:
                              f"one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")
         p = self.plant
         self.sensor = Sensor(p, self.camera, self.seed)
+        read_cam = self.host_cam or self.sensor.cam  # the host's camera model: the nominal one, never the hidden offset
         # The lumped machine: the G474's own firmware over the plant, no USB model (the host's tick reaches it at once). Its
         # draws come from rng 0 as the machine always had (CMachine's default seed), the F5 timer among them.
         sim = assemble(np.random.default_rng(0), plant=p, level=self.level, usb=False, rate=self.rate, belief=self.belief,
-                       sensor=self.sensor, events=self.events)
+                       sensor=self.sensor, events=self.events, zero=self.zero, cam_off=self.cam_off, host_cal=self.host_cal)
         self.machine, self.host = sim.machine, sim.host
         base, approach = np.asarray(self.base, float), None
         if base.any():
@@ -83,7 +87,7 @@ class Trial:
             approach = plan, p.t
         self.t_base = p.t + (approach[0].T if approach else 0.0)
         hb: Ball = self.host_ball or p.ball  # pyright: ignore[reportAssignmentType] — a Trial has a ball
-        self.mode = Balance(self.policy, hb.k, hb.radius_mm, self.host_cam or self.sensor.cam, self.kf, self.lag,
+        self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag,
                             base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = sim.runner
