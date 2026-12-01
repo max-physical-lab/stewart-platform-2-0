@@ -21,7 +21,7 @@ from core.rig import rig_of
 from twin.massmodel import mech_model
 
 BOARD = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place")]
-VARIANTS = {  # name -> (records, free blocks, widened priors[, start]): the models compared (doc §5) and the observability controls (§8);
+VARIANTS = {  # name -> (records, free blocks, widened priors[, start[, ruler sd]]): the models compared (doc §5) and the observability controls (§8);
     # start "anchored": the camera re-fitted to the store's mechanism first (host/cal/geomanchor.py, geomfit's default), else the store's
     "zeros@d": (("geom-1201d",), BOARD + [(ID.MECH, "zero")], {}),
     "legs66@d": (("geom-1201d",), BOARD + [(ID.MECH, "legs")], {}),
@@ -41,6 +41,9 @@ VARIANTS = {  # name -> (records, free blocks, widened priors[, start]): the mod
     "B-anchored@all": (RECS, GF.FREE, {}, "anchored"),
     # its zeros still move home (+3.2 mm z against the ruler's 157): the zeros held at the homing's (the ruler's machine), backlash free
     "nozero-anchored@all": (RECS, BOARD + [(ID.MECH, "lash")], {}, "anchored"),
+    # main (anchored, the scans' second frame, the ruler at its 1 mm) gives the gap 2.6 mm over the ruler: does the data truly oppose
+    # it, or only outweigh it (many stills, one direction the camera cannot see)? The ruler held to 0.2 mm, the held-out cards compared
+    "B-ruler0.2@main": (RECS + SCAN_RECS, GF.FREE, {}, "anchored", 0.2),
 }
 N_BOX, SEED = 300, 0  # the load experiment's poses drawn from the recorder's box, and its seed
 
@@ -122,8 +125,9 @@ def main(data: Path = DATA, max_nfev: int = 300, log=print) -> dict:
 
 
 def variant(name: str, data: Path = DATA, max_nfev: int = 300) -> tuple[str, dict]:
-    recs, free, widen, *start = VARIANTS[name]
-    doc, _ = _fit(recs, free, widen, max_nfev, data, log=lambda s: None, start=start[0] if start else None)
+    recs, free, widen, *opt = VARIANTS[name]  # opt: the start ("anchored" or the store's), the ruler's sd (mm; absent: no ruler)
+    refs = [{**D.ruler(data), "sd_mm": opt[1]}] if len(opt) > 1 else None
+    doc, _ = _fit(recs, free, widen, max_nfev, data, log=lambda s: None, start=opt[0] if opt else None, refs=refs)
     return name, {"name": name, **doc}
 
 
