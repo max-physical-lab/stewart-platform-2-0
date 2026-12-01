@@ -8,6 +8,7 @@ import pytest
 
 from kin.crank import CrankIK
 from plant.plant import ASSETS
+from host import scripts
 from host.served import realscripts
 from host.safety import accel
 from host.safety.accel import A_LIM
@@ -29,7 +30,7 @@ def _ik() -> CrankIK:
 
 
 def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_and_leg():
-    poses = _ticks(realscripts.excite(1.0, 6.0, 1.0), HOME, HOST_HZ)
+    poses = _ticks(scripts.excite(1.0, 6.0, 1.0), HOME, HOST_HZ)
     th = accel.crank_path(_ik(), poses, HOST_HZ)
     acc, k, leg = accel.peak_accel(th, 1 / HOST_HZ)
     assert not accel.plannable(acc)
@@ -40,7 +41,7 @@ def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_
 
 
 def test_excite_at_the_default_scale_is_inside_the_cap():
-    poses = _ticks(realscripts.excite(**realscripts.DEFAULTS), HOME, HOST_HZ)
+    poses = _ticks(scripts.excite(**realscripts.DEFAULTS), HOME, HOST_HZ)
     th = accel.crank_path(_ik(), poses, HOST_HZ)
     acc, _, _ = accel.peak_accel(th, 1 / HOST_HZ)
     assert accel.plannable(acc), acc

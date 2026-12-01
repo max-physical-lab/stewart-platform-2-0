@@ -266,5 +266,5 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)))
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
-    out = visionzero._run(vc)
+    out = visionzero._run(vc, (None, None))
     assert out["ok"] is False and "nothing was written" in out["msg"] and zeros == []

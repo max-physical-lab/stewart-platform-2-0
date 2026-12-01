@@ -9,6 +9,7 @@ import pytest
 from hwc import run as hwcrun
 
 from host import client as hc
+from host import scripts
 from host.served import realrecord, realscripts
 from host.tapes import tape_export
 from host import robotjson
@@ -22,12 +23,12 @@ from tests.test_real_client import _url, off_loop
 
 
 def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
-    s = realscripts.excite(0.25, 3.0, 1.0)
+    s = scripts.excite(0.25, 3.0, 1.0)
     assert np.allclose(s.trajectory(0.0), 0) and np.allclose(s.trajectory(3.0), 0)  # from home, back to home
     assert np.abs(s.trajectory(1.2)).max() > 0.2
     for bad, why in ((dict(scale=0), "scale"), (dict(secs=99), "secs"), (dict(taper=0.0), "taper"), (dict(taper=9.0), "taper")):
         with pytest.raises(ValueError, match=why):
-            realscripts.excite(**{"scale": 0.25, "secs": 3.0, "taper": 1.0, **bad})
+            scripts.excite(**{"scale": 0.25, "secs": 3.0, "taper": 1.0, **bad})
     w = World()
     log = stream(w, Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5)  # the host's Follow on the simulated machine
     t = log.tick_t - log.tick_t[0]
