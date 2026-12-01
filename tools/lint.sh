@@ -49,8 +49,12 @@ else
   changed=$( { git diff --name-only --no-renames --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
   if [ -n "$changed" ]; then
     # shellcheck disable=SC2086 — paths in this repo have no spaces
-    scoped=$(uv run python -I tools/pyright_scope.py $changed) || { echo "lint: tools/pyright_scope.py failed: the type check's scope is unknown" >&2; failed="$failed pyright-scope"; }
-    changed=${scoped:-$changed}
+    if scoped=$(uv run python -I tools/pyright_scope.py $changed); then
+      changed=$scoped  # (empty: only deleted files, imported by nothing)
+    else
+      echo "lint: tools/pyright_scope.py failed: the type check's scope is unknown" >&2; failed="$failed pyright-scope"
+      changed=$(for f in $changed; do [ -f "$f" ] && echo "$f"; done)  # the changed files that still exist, at least
+    fi
   fi
   if [ -z "$changed" ]; then
     echo "lint: basedpyright skipped: no .py changed since $(echo "$base" | cut -c1-8) (npm run lint:all checks everything)" >&2
