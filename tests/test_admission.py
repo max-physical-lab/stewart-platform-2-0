@@ -1,6 +1,7 @@
-"""host/safety/admission.py: the one judgement of a motion request, served and in-process alike. A script refused on the served
-machine (host/safety/certify.py Walks.script_check) is refused in-process (`in_process`, host/simulate.py), and one slowed there is
-slowed by the same k, to the same path in k times the time. A planned path over the crank's room is refused by `move`."""
+"""host/safety/admission.py: the one judgement of a motion request, served and in-process alike. A script the served path refuses
+(host/served/realscripts.py certified, through the certify worker's Walks) is refused in-process (`in_process`, host/simulate.py), and one it
+slows is slowed by the same k, to the same path in k times the time. A planned path over the crank's room is refused by `move`.
+The served side is pinned by what it answers (its refusal's time, its k), not by the judge it calls."""
 
 import numpy as np
 import pytest
@@ -8,9 +9,9 @@ import pytest
 from host.excite import home as stream_home
 from host.rate import HOST_HZ
 from host.refused import Refused
-from host.safety import admission, certify, accel
-from host.safety.guard import Safety
+from host.safety import accel, admission, certify
 from host.safety.admission import in_process
+from host.safety.guard import Safety
 from host.served import realscripts
 from host.scriptgen import speed
 from core.rig import rig_of
@@ -36,32 +37,63 @@ class _Call:
         pass
 
 
-def _served(safety, name: str, params: dict, home) -> dict:
-    """The served check itself: the certify worker's Walks.script_check, on this motion space (its __init__ builds a worker's own)."""
-    w = certify.Walks.__new__(certify.Walks)
-    w.safety = safety
-    return w.script_check(_Call(), name, params, home, HOST_HZ)
+class _Done:
+    """A finished worker call: its answer is there at once."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def result(self, timeout=None):
+        return self.value
 
 
-def _script(amp, hz, secs=3, mix=1, ramp=1):
-    return realscripts.build("wave", realscripts.params("wave", {"amp": amp, "hz": hz, "secs": secs, "mix": mix, "ramp": ramp}))
+class _Walks:
+    """The served path's worker handle (host/served/realscripts.py `_ask` calls `call`): the certify worker's `script_check` run here,
+    in this process, on this motion space."""
+
+    def __init__(self, safety):
+        self.w = certify.Walks.__new__(certify.Walks)
+        self.w.safety = safety
+
+    def call(self, name, *args, progress=None):
+        return _Done(getattr(self.w, name)(_Call(), *args))
 
 
-def test_a_script_refused_on_served_is_refused_in_process(safety, home):
-    params = {"amp": [0, 0, 0, 60, 0, 0], "hz": 0.5, "secs": 3, "mix": 1, "ramp": 1}  # 60 deg roll: out of the crank reach
-    got = _served(safety, "wave", params, home)
-    assert got["bad"] is not None
-    with pytest.raises(Refused, match="leaves the motion space"):
-        in_process(safety.mover, _script(params["amp"], 0.5), home, HOST_HZ)
+def _served(safety, name: str, params: dict, home):
+    """What the served path answers for a script: realscripts.certified -> (the planner, the check) or its Refused."""
+    return realscripts.certified(_Walks(safety), name, params, home, HOST_HZ)
+
+
+def _refused_time(err: str) -> str:
+    return err.split("leaves the motion space at ")[1].split(" s")[0]
+
+
+# Measured on this checkout (2026-12-01): the wave's 60 deg roll leaves the motion space at 1.19 s.
+REFUSED = {"amp": [0, 0, 0, 60, 0, 0], "hz": 0.5, "secs": 3, "mix": 1, "ramp": 1, "vmax": 0}
+# Measured on this checkout (2026-12-01): the wave's acceleration binds, k = sqrt(7766 / A_PLAN) = 1.2535, the same as in-process.
+SLOWED = {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1, "vmax": 0}
+
+
+def test_a_script_refused_on_served_is_refused_in_process_at_the_same_time(safety, home):
+    params = realscripts.params("wave", REFUSED)
+    with pytest.raises(Refused, match="leaves the motion space") as served:
+        _served(safety, "wave", params, home)
+    assert _refused_time(str(served.value)) == "1.19"
+    script = realscripts.build("wave", params)
+    with pytest.raises(Refused, match="leaves the motion space") as local:
+        in_process(safety.mover, script, home, HOST_HZ)
+    assert _refused_time(str(local.value)) == "1.19"
 
 
 def test_a_script_slowed_on_served_is_slowed_identically_in_process(safety, home):
-    params = {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}  # acceleration binds (test_scriptgen)
-    got = _served(safety, "wave", params, home)
-    assert got["bad"] is None and got["k"] > 1 and got["accel"] > accel.A_PLAN
-    script = _script(params["amp"], 4)
-    ran = in_process(safety.mover, script, home, HOST_HZ)
-    assert ran.duration == pytest.approx(script.duration * got["k"], rel=1e-12)  # the same path, the same k
+    params = realscripts.params("wave", SLOWED)
+    _, got = _served(safety, "wave", params, home)
+    assert got["bad"] is None and got["k"] == pytest.approx(1.2535, abs=1e-3)
+    assert got["accel"] > accel.A_PLAN and got["peak"] < got["cap"]  # acceleration binds, not the speed cap
+    script = realscripts.build("wave", params)
+    ran, k = in_process(safety.mover, script, home, HOST_HZ)
+    assert k == got["k"]  # the same k, from the same judge
+    assert ran.duration == pytest.approx(script.duration * got["k"], rel=1e-12)  # the same path, in k times the time
     np.testing.assert_allclose(ran.trajectory(1.0), script.trajectory(1.0 / got["k"]))
     assert speed(ran, home, HOST_HZ, None)["k"] == pytest.approx(1.0, abs=0.02)  # the slowed script is within the cap
 
@@ -78,6 +110,8 @@ class _Move:
 
 
 def test_a_path_within_the_room_passes_and_one_over_it_is_refused(home):
+    # The served way home (host/served/realtwin.py home_plan) runs plan_path, which needs the delivery asset refreshed
+    # (`host.delivery` says it is stale in this checkout), so the cases here are hand-built plans of the same profile.
     rig = rig_of()
     target = home + np.array([0, 0, 0, 10, 0, 0])
     with pytest.raises(ValueError, match="crank acceleration"):
