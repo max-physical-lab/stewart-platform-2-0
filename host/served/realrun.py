@@ -44,7 +44,9 @@ def tick_thread_qos() -> None:
         return
     import ctypes
 
-    ctypes.CDLL("libSystem.B.dylib").pthread_set_qos_class_self_np(0x21, 0)  # QOS_CLASS_USER_INTERACTIVE
+    rc = ctypes.CDLL("libSystem.B.dylib").pthread_set_qos_class_self_np(0x21, 0)  # QOS_CLASS_USER_INTERACTIVE
+    if rc != 0:  # not fatal (the tick still runs, at default QoS), but said: the scheduling the tick was measured with is not in place
+        print(f"realrun: pthread_set_qos_class_self_np failed ({rc}): the tick runs at default QoS", file=sys.stderr, flush=True)
 
 
 def tick_thread_time_constraint(period: float, computation: float, constraint: float) -> None:
@@ -66,7 +68,9 @@ def tick_thread_time_constraint(period: float, computation: float, constraint: f
     per_s = tb.denom / tb.numer * 1e9  # mach absolute units per second
     pol = TimeConstraint(int(period * per_s), int(computation * per_s), int(constraint * per_s), 0)
     THREAD_TIME_CONSTRAINT_POLICY = 2
-    lib.thread_policy_set(lib.mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(pol), 4)
+    kr = lib.thread_policy_set(lib.mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(pol), 4)
+    if kr != 0:  # KERN_SUCCESS is 0; as above, said and not fatal
+        print(f"realrun: thread_policy_set(time constraint) failed (kern {kr}): the tick has no real-time policy", file=sys.stderr, flush=True)
 
 
 class RealRunner:
