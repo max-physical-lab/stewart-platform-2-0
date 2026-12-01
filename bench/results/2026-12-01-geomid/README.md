@@ -31,6 +31,6 @@ uv run python -m ident.geomstudy plots doc
 | `study/pilot.json` | 試行只擬合視覺（鏡頭、板圖）前後的留出像素誤差 |
 | `plots/distance.png` | 每張靜照最差腿的尖端誤差對離 home 的距離 |
 | `plots/lash.png` | 掃描三腿扣背隙項前的誤差對負載，與擬合的 β/2·tanh(load/2) |
-| `plots/jumps.png` | 相機直接量的誤差（減去各自負側平均）對負載，每條掃描每腿一條；虛線是 c + kL + β/2·sign L |
+| `plots/jumps.png` | 相機直接量的誤差（減去各自負側平均）對負載，對稱掃描（1201t、1201u）每腿一條，1201d 只列在表中；虛線是 c + kL + β/2·sign L |
 
 錄製一覽（哪些可用、為何中斷）見研究本文 §3。d、f、h、i 屬同一編碼器座標框（rev 88、同零點、圈數 [−2, 1, −2, 1, −2, 1]），是合併擬合的四筆；a、b、c、e、g 是中斷的錄製，保留作為事故紀錄。t、u 在 rev 92 下錄（rev 90 那次錯誤的 rezero 之後重設了腿 2、3，見研究本文 §9），只進 `jumps`：跳變與常數零點無關，所以不同 rev 的掃描可以並列。
