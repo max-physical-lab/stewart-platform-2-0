@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { KEY, getTheme, initTheme, setTheme } from 'hwc/shared/theme.js';
+import { viewMenu } from '../web/control/viewmenu.js';
+import { install } from './fake_dom.mjs';
 
 // A page: its <html>, the system's preference, a storage (a Map-backed one, or one that throws), the listeners.
 function page({ system = false, stored = null, blocked = false } = {}) {
@@ -93,4 +95,21 @@ test('a change of the system look repaints the page', () => {
   initTheme(() => { repaints++; });
   p.listeners['media change']();
   assert.equal(repaints, 2); // the startup call and this one
+});
+
+test('View ▾ Dark pins the look under the control key; another tab\'s storage event repaints the button', () => {
+  const p = page({ system: false });
+  install(); // the builders need only createElement; viewMenu also takes the document's listeners
+  Object.assign(globalThis.document, { documentElement: p.root, addEventListener() {} });
+  const { pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {} });
+  const dark = pop.querySelectorAll('button').find((b) => b.textContent === 'Dark');
+  Object.defineProperty(dark, 'classList', { value: { toggle: (_c, on) => { dark.lit = on; } } }); // the fake DOM has no classes
+  dark.dispatch('click');
+  assert.equal(p.root.dataset.theme, 'dark');
+  assert.equal(p.map.get(KEY), 'dark'); // the control page's key (the one replay/main.js themeKey names)
+  assert.equal(dark.lit, true);
+  p.map.delete(KEY); // the other tab follows the system again
+  p.listeners.storage({ key: KEY });
+  assert.equal(p.root.dataset.theme, undefined);
+  assert.equal(dark.lit, false); // the other tab's choice repaints this page's button
 });

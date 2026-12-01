@@ -2,14 +2,11 @@
 // Show (inspect.js's part controls), Dark, the charts' window (chart/timeaxis.js), Reset layout, and the help (mouse,
 // keys, Disturb). One popover under its button, right-aligned with it; a press outside or Escape shuts it. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and remembered in this browser (a convenience).
+import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { el, put } from './ui.js';
 
-const KEY = 'stewart-control-theme';
-const store = {
-  get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
-  set: (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private */ } },
-};
+const THEME_KEY = 'stewart-control-theme'; // the replay page keeps its choice under this key too (replay/main.js themeKey)
 // the help: groups of items (a heading and a list each)
 export const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },
@@ -24,19 +21,14 @@ const helpNodes = () => HELP.flatMap(({ title, items }) => [el('h3', {}, title),
 /** show: Show's nodes; feed: the charts' (span, setSpan, onSpan); onReset: the layout's -> {button, pop} */
 export function viewMenu({ show, feed, onReset }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
-  const doc = document.documentElement, system = window.matchMedia('(prefers-color-scheme: dark)');
-  const dark = () => (doc.dataset.theme ? doc.dataset.theme === 'dark' : system.matches);
-  if (store.get() && (store.get() === 'dark') !== system.matches) doc.dataset.theme = store.get();
-  else store.set(null); // a pin equal to the system's look: follow the system
+  // the look is hwc's (shared/theme.js): the pin, the stored choice, the system's change and another tab's storage event
   const theme = opt('Dark', 'light / dark', () => {
-    const want = dark() ? 'light' : 'dark';
-    if ((want === 'dark') === system.matches) delete doc.dataset.theme; else doc.dataset.theme = want;
-    store.set(doc.dataset.theme ?? null);
+    setTheme(getTheme() === 'dark' ? 'light' : 'dark');
     paint();
   });
-  const paint = () => theme.classList.toggle('on', dark());
-  system.addEventListener('change', paint);
-  paint();
+  const paint = () => theme.classList.toggle('on', getTheme() === 'dark');
+  setThemeKey(THEME_KEY);
+  initTheme(paint); // applies the stored choice and paints once
 
   const span = el('input', { type: 'range', id: 'span', min: 0, max: 1, step: 'any', value: sliderOf(feed.span()), 'aria-label': 'chart window' });
   const spanOut = el('output', { id: 'span-out' }, spanText(feed.span()));
