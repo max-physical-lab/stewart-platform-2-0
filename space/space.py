@@ -84,6 +84,7 @@ class Space:
             self._slot = collider.slot[moving]
             self._c, self._r = prober.c_whole[moving], prober.r_whole[moving]
         self._cleared = weakref.WeakKeyDictionary()  # P -> (its last state cleared, by which test: True or FAST)
+        self._ladder: list | None = None  # sp and its twins at error balls e·2^j (space/project.py ladder)
 
     def platform(self) -> Platform:
         return Platform(self.rig)
