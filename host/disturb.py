@@ -44,7 +44,7 @@ KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
 SAMPLE = 2.5e-3  # s between the live session's samples of an open response (a host slower than 400 Hz: every tick)
 DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axis", "mass", "puck", "f", "f0", "f1",
-         "T", "seed", "t0", "t1", "off", "open", "say", "cmd", "last")  # what a frame says of an event
+         "T", "hold", "seed", "t0", "t1", "off", "open", "say", "cmd", "last")  # what a frame says of an event: T is a series' duration, hold a ball push's
 
 
 class Disturber:
@@ -94,8 +94,7 @@ class Disturber:
         ev["pulse"] = p.t
         self.n += 1
         ev.update(id=self.n, t0=p.t, t1=t1, off=None)
-        ev["response"] = Response(p.t, t1, baseline([d for t, d in self.recent if t >= p.t - WINDOW]), p.placed,
-                                  settle_ball if p.placed else None)
+        ev["response"] = Response(p.t, t1, baseline([d for t, d in self.recent if t >= p.t - WINDOW]), p.placed, settle_ball)
         self.events.append(ev)
         return ev
 
@@ -104,6 +103,11 @@ class Disturber:
 
     def stream(self, eid, vec, end=False) -> None:
         dstream.stream(self, eid, vec, end)
+
+    @staticmethod
+    def running(e: dict) -> bool:
+        """An event that has not ended (its `off` unset): what a stop, a weight's replacement and a frame count as live."""
+        return e["off"] is None
 
     def _weight(self, ev: dict) -> None:
         p, at = self.plant, ev["at"]
@@ -118,7 +122,7 @@ class Disturber:
         except ValueError as e:
             raise Refused(str(e)) from None
         for e in self.events:  # one weight: it replaces the last (its response ends as it stood: the new one's sag is not its)
-            if e["kind"] == "weight" and e["off"] is None:
+            if e["kind"] == "weight" and self.running(e):
                 e["off"] = p.t
                 e["response"].close()
         if ev["mass"] > 0:  # the frame's, in mm
@@ -131,7 +135,7 @@ class Disturber:
         """Event eid ends now (None: every profile, and the weight comes off, listed or not)."""
         p, hit, weight = self.plant, False, eid is None
         for e in self.events:
-            acting = e["off"] is None and self._acting(e)
+            acting = self.running(e) and self._acting(e)
             if (eid is None or e["id"] == eid) and acting:
                 hit = True
                 e["off"] = p.t
@@ -164,7 +168,7 @@ class Disturber:
 
     def loads(self) -> bool:
         """A stream or a force on the ball acts: the session ticks until it ends (a stream the page dropped ends by TTL)."""
-        return any(e["off"] is None and (e.get("shape") == "stream" or e.get("hold_force")) for e in self.events)
+        return any(self.running(e) and (e.get("shape") == "stream" or e.get("hold_force")) for e in self.events)
 
     def note(self, t: float, dev) -> None:
         """A deviation now: the window the next event's baseline is read from."""
@@ -210,10 +214,10 @@ class Disturber:
         self.t_read = p.t
         evs = []
         for e in list(self.events)[-KEEP:]:
-            live = e["off"] is None and self._acting(e)
+            live = self.running(e) and self._acting(e)
             evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "now": dstream.now(p, e) if live else None,
                         "metrics": e["response"].metrics()})
-        puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and e["off"] is None
+        puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and self.running(e)
                      and "puck" in e), None)
         return {"events": evs, "weight": puck, "applied": applied(m, dt),
                 "cap": {"stream": round(self.stream_cap("ball"), 6), "hit": round(self.hit_cap("ball"), 6)}}  # this ball's

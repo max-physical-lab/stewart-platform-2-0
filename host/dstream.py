@@ -25,22 +25,23 @@ def ball(self, ev: dict) -> float | None:
         p.kick((R.T @ u) * ev["size"] / p.ball.mass * 1e3)  # N·s / kg = m/s -> mm/s
         ev["last"] = ev["size"]
         return p.t
-    if any(e["off"] is None and e.get("on") == "ball" and e.get("hold_force") for e in self.events):
+    if any(self.running(e) and e.get("on") == "ball" and e.get("hold_force") for e in self.events):
         raise Refused("a force on the ball acts already: stop it first")
     f = 0.0 if ev["shape"] == "stream" else ev["size"]
     p.push[:] = f * u
     ev["hold_force"], ev["last"] = True, f
-    ev["T"] = ev.get("hold") if ev["shape"] == "push" else None
-    return None if ev["T"] is None else p.t + ev["T"]
+    ev["T"] = None  # (T is a series' duration; a ball's load has none: a push holds for its `hold`)
+    hold = ev.get("hold") if ev["shape"] == "push" else None
+    return None if hold is None else p.t + hold
 
 def stream(self, eid, vec, end=False) -> None:
     """The level of streamed event `eid` (None: the newest live stream) now: `vec` [x, y, z] in the event's unit,
     held to its cap (Disturber.stream_cap); refused if it is not a live stream. `end`: it ends then (a stream that ended by itself, TTL, is
     not an error to end)."""
     p = self.plant
-    live = [e for e in self.events if e["off"] is None and e.get("shape") == "stream"]
+    live = [e for e in self.events if self.running(e) and e.get("shape") == "stream"]
     e = next((e for e in self.events if e["id"] == eid), None) if eid is not None else (live[-1] if live else None)
-    if e is None or e["off"] is not None or e["shape"] != "stream":
+    if e is None or not self.running(e) or e["shape"] != "stream":
         if end:
             return
         raise ValueError(f"stream: no live stream event {eid!r}")
@@ -72,10 +73,10 @@ def stream(self, eid, vec, end=False) -> None:
 def expire(self, p) -> None:
     """Streams the page stopped feeding, and bounded ball forces whose time is up, end."""
     for e in self.events:
-        if e["off"] is None and e.get("on") == "ball" and e.get("hold_force") \
+        if self.running(e) and e.get("on") == "ball" and e.get("hold_force") \
                 and e["t1"] is not None and p.t >= e["t1"]:
             self.stop(e["id"])
-        elif e["off"] is None and e.get("shape") == "stream" and p.t - e["pulse"] > TTL:
+        elif self.running(e) and e.get("shape") == "stream" and p.t - e["pulse"] > TTL:
             self.stop(e["id"])
 
 

@@ -39,15 +39,16 @@ def size(dev) -> tuple[float, float]:
 
 
 class Response:
-    def __init__(self, t0: float, t1: float | None, baseline=(0.0, 0.0), ball: bool = False, settle_ball=None):
+    def __init__(self, t0: float, t1: float | None, baseline=(0.0, 0.0), placed: bool = False, settle=None):
         """t0, t1: the disturbance's start and end (None: until removed, a weight: settled from t0);
-        baseline: the deviation's peak (mm, deg) just before it; ball: one on the plate at t0;
-        settle_ball: (target xy mm, band mm): settled is the ball's (Balance)."""
-        self.t0, self.t1, self.settle_ball = t0, t1, settle_ball
+        baseline: the deviation's peak (mm, deg) just before it; placed: a ball on the plate at t0;
+        settle: (target xy mm, band mm), the ball's settle band (Balance); used only while placed."""
+        self.t0, self.t1 = t0, t1
+        self.settle_ball = settle if placed else None
         self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline, strict=True))
         self.peak, self.peak_t = [0.0, 0.0], None
         self.load, self.fault, self.space, self.pending = 0.0, None, None, None  # space None: not checked
-        self.ball, self.ball_max = ("kept" if ball else "none"), 0.0
+        self.fate, self.ball_max = ("kept" if placed else "none"), 0.0  # the ball's: none, kept, or fell
         self.out_t = t0  # the last sample outside the band
         self.rest = None  # an open-ended load: the deviation it rests at (the band is about it)
         self.last_check, self.t, self.done = -math.inf, t0, False
@@ -91,9 +92,9 @@ class Response:
         self.load = max(self.load, load)
         if fault and self.fault is None:
             self.fault = fault
-        if self.ball == "kept":
+        if self.fate == "kept":
             if ball is None:
-                self.ball = "fell"
+                self.fate = "fell"
             else:
                 self.ball_max = max(self.ball_max, math.hypot(ball[0], ball[1]))
         settled = t - max(self.out_t, self.end) >= HOLD_S or t - self.end >= TIMEOUT_S
@@ -111,13 +112,13 @@ class Response:
 
     def survived(self) -> bool:
         """No fault, the ball kept (if there was one), not out of the space, settled."""
-        return not (self.fault is not None or self.ball == "fell" or self.space is False or self.settle is None)
+        return not (self.fault is not None or self.fate == "fell" or self.space is False or self.settle is None)
 
     def metrics(self) -> dict:
         r = lambda x, n=4: None if x is None else round(float(x), n)
         return {"peakMm": r(self.peak[0]), "peakDeg": r(self.peak[1]), "peakT": r(self.peak_t and self.peak_t - self.t0),
                 "settle": r(self.settle, 3), "load": r(self.load, 3), "saturated": self.load >= 0.999,
-                "fault": self.fault, "ball": self.ball, "ballMaxMm": r(self.ball_max, 2), "inSpace": self.space,
+                "fault": self.fault, "ball": self.fate, "ballMaxMm": r(self.ball_max, 2), "inSpace": self.space,
                 "offsetMm": None if self.rest is None else r(size(self.rest)[0]),
                 "done": self.done, "survived": self.survived() if self.done else None}
 
