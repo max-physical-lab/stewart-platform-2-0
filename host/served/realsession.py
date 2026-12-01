@@ -168,7 +168,7 @@ class Session:
     def drive_power(self, action: str, leg: int | None = None) -> None:
         """The power verb on the platform: the one rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py), then the
         machine's action (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
-        powerrules.check(action, powerview.view(self.host, self.machine, failed=getattr(self.runner, "failed", None), lock=self.runner.lock),
+        powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock),
                          powerrules.Ctx("real", leg=leg))
         self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):

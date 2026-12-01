@@ -285,7 +285,7 @@ class SerialTransport:
         try:
             self.port = open_serial(device, baud, timeout=0, write_timeout=write_timeout)
         except (OSError, serial.SerialException) as e:
-            busy = "exclusively lock" in str(e) or getattr(e, "errno", None) in (errno.EBUSY, errno.EAGAIN)
+            busy = "exclusively lock" in str(e) or e.errno in (errno.EBUSY, errno.EAGAIN)
             raise LinkClosed(f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may "
                                               "drive the G474" if busy else str(e))) from e
         self.device = device

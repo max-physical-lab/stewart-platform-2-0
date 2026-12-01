@@ -23,7 +23,7 @@ from ..verbtable import BALL_ACTIONS, DISTURB_ACTIONS
 
 def admit(live, msg, page) -> bool | str:
     """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause)."""
-    verdict = admit_common(live, msg, page, live.spec.kind, getattr(live, "rig_kind", "platform"), live.policy, device=_device)
+    verdict = admit_common(live, msg, page, live.spec.kind, live.rig_kind, live.policy, device=_device)
     if verdict is not None or live.spec.kind != verbs.EMU:
         return True if verdict is None else verdict
     try:
@@ -69,7 +69,7 @@ def shadow(live, msg: dict) -> None:
     action = msg.get("action")
     if action not in ("on", "off"):
         raise ValueError(f"shadow: action on or off, not {action!r}")
-    feed = getattr(live, "shadow", None)
+    feed = live.shadow
     if feed is None:
         raise ValueError("shadow disabled: SP2_SHADOW=0")
     feed.set(action == "on")

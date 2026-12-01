@@ -53,9 +53,9 @@ def hello(live) -> dict:
     return hostframe.hello_of(hostframe.HelloView(
         robot=robotjson.robot_of(live.rig), frame_hz=FRAME_HZ, ctrl_hz=live.session.runner.rate, mode=mode_of(live.session),
         modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
-        **emutime.state(live.session.clock), build=BUILD, kind=live.spec.kind, rig=getattr(live, "rig_kind", "platform"), spec=str(live.spec),
+        **emutime.state(live.session.clock), build=BUILD, kind=live.spec.kind, rig=live.rig_kind, spec=str(live.spec),
         device=live.spec.device, shadow=_shadow_hello(live),
-        calibrated=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
+        calibrated=plantver.hello(None if live.shadow is None else live.shadow.fit),
         ratio=live.ratio, home=plant.home.tolist(), safety=safety,
         balance={"target": list(spec.target), "tiltMax": min(spec.tilt_max, cap)}, scripts=live.scripts,
         extra=_sim_hello(live, plant, min(spec.tilt_max, cap))))
@@ -77,10 +77,10 @@ def frame(live) -> dict:
     with run.lock:
         st = s.machine.status()
         blk = hostframe.block(h, st)
-        can = hostframe.can(h, s.machine, live.spec.kind, getattr(live, "rig_kind", "platform"), run.failed)  # (under the tick's lock)
+        can = hostframe.can(h, s.machine, live.spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
-        lost = getattr(s.machine, "lost", None)  # (host/served/realmachine.py: why the link is down, None while it is up)
+        lost = s.machine.lost  # (host/served/realmachine.py: why the link is down, None while it is up)
         script = h.mode.state(h.t) if isinstance(h.mode, ScriptRun) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
     d = hostframe.drawn(plant)
@@ -104,16 +104,16 @@ def frame(live) -> dict:
               "late_frames": live.late_frames, "zeros": zerocheck.frame_block(live)},
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
-        **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}))
+        **({"cal": {"skip": live.skip.snapshot()}} if live.skip is not None else {}))
 
 
 def _shadow_hello(live) -> dict | None:
-    feed = getattr(live, "shadow", None)  # (host/shadow/feed.py ShadowFeed; None: no shadow in this session)
+    feed = live.shadow  # (host/shadow/feed.py ShadowFeed; None: no shadow in this session)
     return None if feed is None else feed.hello()
 
 
 def _shadow_block(live) -> dict | None:
-    feed = getattr(live, "shadow", None)
+    feed = live.shadow
     return None if feed is None else feed.block()
 
 

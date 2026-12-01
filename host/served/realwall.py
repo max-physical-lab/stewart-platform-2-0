@@ -62,7 +62,7 @@ class RealWall:
 
     def _run(self) -> None:
         while not self._stop.wait(POLL_S):
-            if self.live.session.machine is None or getattr(self.live.session, "_twin", None) is None:
+            if self.live.session.machine is None or self.live.session._twin is None:
                 continue  # no twin yet: nothing was asked of the wall
             self._follow()
             with self.lock:

@@ -165,7 +165,7 @@ class RealRunner:
                 raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
                                    f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})")
             self._sent, self._sent_t = np.asarray(q, float).copy(), t
-            if (n := getattr(self.host, "rebased", 0)) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
+            if (n := self.host.rebased) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them
                 self.accel.reset()
             self.accel.push(t, q)  # raises past the cap: _loop's death (the drives told to stop), not a smoothed angle
@@ -184,7 +184,7 @@ class RealRunner:
             self.host.frame(f)
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
-            if getattr(self.host.mode, "frame", None) is not None:
+            if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)
                 self.host.mode = Hold(self.host.setpoint)
             if self.log is not None:
                 self.log.add("camera_fault", why=self.sensor_fault)

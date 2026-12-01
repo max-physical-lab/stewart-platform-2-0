@@ -59,7 +59,7 @@ class ServedRecording:
         firmware id and config crc as the G474 last reported them (what the run is a run of)."""
         self._host = host
         self._tap.attach(host, machine)
-        msg = getattr(machine, "msg", None)
+        msg = machine.msg
         self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg),
                       "calibration_sha": tape.calibration_identity()["calibration_sha"]}  # the calibration the run starts with (as the legs' arm)
         if runner is not None:

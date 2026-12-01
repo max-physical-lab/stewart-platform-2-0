@@ -118,7 +118,7 @@ class Unplug:
     def check(self) -> bool:
         """One look: True when the session was taken down (the thread ends)."""
         live = self.live
-        if live.absent or live.spec.serial is None or getattr(live.session.machine, "lost", None) is None:
+        if live.absent or live.spec.serial is None or live.session.machine.lost is None:
             return False  # (connected, or not a device by serial: nothing to judge)
         try:
             machsel.resolve(machsel.MachineSpec(live.spec.kind, None, live.spec.serial))
