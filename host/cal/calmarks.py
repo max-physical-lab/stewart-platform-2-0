@@ -54,8 +54,9 @@ def collect_holds(tape: str, dest) -> str:
     from host.tapes.runlog import RunLog
 
     rec = _tape.read(tape)
-    par, t0 = rec.header.get("params") or {}, rec.header.get("script_t0")
-    if rec.header.get("script") != "pose-hold" or t0 is None:  # (the script's name is the header's `script`; params are its numbers)
+    m = _tape.run_meta(rec.header)
+    par, t0 = m.get("params") or {}, m.get("script_t0")
+    if m.get("script") != "pose-hold" or t0 is None:  # (the script's name is the run's `script`; params are its numbers)
         raise ValueError(f"collect {tape}: not a pose-hold recording with its script time 0 (its header: {sorted(rec.header)})")
     run = RunLog.from_tape(tape)
     px, count = holds(run.frame_t, run.frame_px, float(t0), par["poses"], float(par["dwell"]), float(par["move"]))

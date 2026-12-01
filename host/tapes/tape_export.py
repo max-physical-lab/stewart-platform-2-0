@@ -18,10 +18,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import sys
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 from hwc import run as hwcrun
@@ -30,7 +28,7 @@ from core import paths
 from host import robotjson
 from host.cranklevel.rigmap import to_target
 from host.tapes import tape, tapestat
-from host.tapes.tape import TapeFile
+from host.tapes.tape import TapeFile, json_safe, run_meta
 from plant import joints
 
 FPS = 200  # a sample every 5 ms
@@ -57,18 +55,6 @@ def setpoint_joints(rig: dict, cmd) -> np.ndarray:
     return np.unwrap(np.array(out), axis=0)
 
 
-def finite_meta(x: Any) -> Any:
-    """`x` with a NaN or inf number as null, through dicts and lists: a metric that has no value (a rally's `per_hit` estimate age
-    before the filter had one) is not a diverged run. Only meta goes through this; q, base and extra stay strict (hwc.run.write)."""
-    if isinstance(x, float):
-        return x if math.isfinite(x) else None
-    if isinstance(x, dict):
-        return {k: finite_meta(v) for k, v in x.items()}
-    if isinstance(x, (list, tuple)):
-        return [finite_meta(v) for v in x]
-    return x
-
-
 def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_joints, meta: dict, fps: float = FPS,
             ball_pos=None, ball_quat=None, truth=None, est=None) -> dict:
     """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
@@ -77,7 +63,7 @@ def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_
     flat = [[x for leg in row for x in leg] for row in q]
     ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
     return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=fps, scene=robotjson.SCENE, t=t, q=flat,
-                       base=[{"pose": p} for p in pose], meta=finite_meta(meta),
+                       base=[{"pose": p} for p in pose], meta=json_safe(meta),
                        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}})
 
 
@@ -178,15 +164,23 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     return doc
 
 
+PROVENANCE_META = ("machine", "fw", "cfg", "git", "calibration_sha")  # the header's top-level provenance keys, in the document's meta as they were
+
+
 def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
-    """A script tape's document: script_document of the tape's RunLog, with the whole meta its recording made (the header's `meta`,
-    host/served/realrecord.py make) and the tape's identity. The sent samples are the tape's sent events when the run had a sender
-    (the end line's `sent_samples` is null otherwise), so an empty sender is still a mismatch, as it was before the tape."""
+    """A script tape's document: script_document of the tape's RunLog, with the meta its recording made (tape.run_meta: the header's
+    `meta`, or the run keys of a tape written before it), the provenance keys from the header, `ended` and `loop` from the end line, and
+    the tape's identity. The sent samples are the tape's sent events when the run had a sender (the end line's `sent_samples` is null
+    otherwise), so an empty sender is still a mismatch, as it was before the tape."""
     from host.tapes.runlog import RunLog
 
-    meta = {**rec.header.get("meta", {}), "tape": _tape_meta(rec, path)}
-    sent = None if (rec.end or {}).get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
-    return script_document(rig, RunLog.from_tape(path), (rec.end or {}).get("trim"), name, label, meta, sent)
+    h, end = rec.header, rec.end or {}
+    prov = {k: h[k] for k in PROVENANCE_META if k in h}
+    meta = {**prov, "rate": h.get("hz"), **run_meta(h), "ended": end.get("ended"), "tape": _tape_meta(rec, path)}
+    if end.get("loop") is not None:
+        meta["loop"] = end["loop"]
+    sent = None if end.get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
+    return script_document(rig, RunLog.from_tape(path), end.get("trim"), name, label, meta, sent)
 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:

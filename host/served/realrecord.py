@@ -24,6 +24,7 @@ from host.tapes.runlog import Recorder, RunLog
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 RESERVED = {"index"}  # the run list's own file (index.json)
+TAPE_OWNED = ("machine", "fw", "cfg", "git", "calibration_sha", "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
 
 
 def tape_path(name: str) -> Path:
@@ -84,18 +85,20 @@ def make(run: RunLog, trim, name: str, label: str, meta: dict, out: str, sent: l
     from the tape's provenance builder, the same as a legs run's header. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
     session's folders, passed in: the certify worker is a process started once, its environment the first session's (11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
-    from host.tapes.tape_export import export, finite_meta
+    from host.tapes.tape import json_safe
+    from host.tapes.tape_export import export
 
     out_dir = Path(out)
     tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
     tpath.parent.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = {**meta, "git": tape.static_provenance()["git"], "calibration_sha": tape.calibration_identity()["calibration_sha"]}
-    # the whole meta is kept in the header (the export's meta is this, and the tape's own identity): nothing the recording made is dropped
+    # each key once: the provenance keys go to tape.header's top level, `ended` and `loop` to the end line, the rest of the recording's meta
+    # to the header's `meta` (tape.run_meta reads it back; the export composes the document's meta from all three)
+    run_meta = json_safe({k: v for k, v in meta.items() if k not in TAPE_OWNED})
     hdr = tape.header("script", channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
-                      cfg=meta.get("cfg"), name=name, label=label, script=meta.get("script"), params=meta.get("params"),
-                      ended=meta.get("ended"), script_t0=meta.get("script_t0"), meta=finite_meta(meta))
-    write_run(tpath, hdr, run, trim=trim, loop=meta.get("loop"), ended=meta.get("ended"), sent=sent)
+                      cfg=meta.get("cfg"), name=name, label=label, meta=run_meta)
+    write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent)
     res = export(tpath, out_dir, name)
     return {"name": name, "path": res["path"], "samples": res["samples"]}
 

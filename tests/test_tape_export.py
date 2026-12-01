@@ -4,6 +4,7 @@ export is the document its own recording wrote; an unknown run_kind is refused w
 tape's own theta_read) is zero on a tape whose reads were made by that mapping; the felix tape/0 files give 0.0 deg (in the commit)."""
 
 import gzip
+import hashlib
 import json
 from pathlib import Path
 
@@ -11,7 +12,13 @@ import numpy as np
 import pytest
 
 from host.tapes import tape, tape_export
+from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.cranklevel.rigmap import to_crank
+
+# a script tape written before the header's `meta` (its run keys at the top level, as the tape writer had them)
+LEGACY_HEADER = {"schema": tape.SCHEMA, "run_kind": "script", "channels": SCRIPT_CHANNELS, "machine": "emu", "scale": None, "hz": 200.0,
+                 "fw": 1, "cfg": 2, "git": "abc1234", "calibration_sha": "cafe", "rig": "rig-x", "name": "old1", "label": "old run",
+                 "script": "excite", "params": {"secs": 5.0}, "ended": "done", "script_t0": 52.5}
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "legs_realrun.jsonl.gz"
 
@@ -114,9 +121,33 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
     assert m["sent_mismatch"] == [0, len(run.tick_t)]
 
 
-def test_unknown_run_kind_refused_with_list(tmp_path):
-    from host.tapes.tapeout import write_run
+def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_path):
+    """The exporter of 9666fcab (script_doc over the header's top-level keys) gave this tape's document exactly this meta; the export keeps it
+    and adds `script_t0`, which the header held at the top level and the old exporter did not read."""
+    p = write_run(tmp_path / "old1.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
+    res = tape_export.export(p, tmp_path / "runs")
+    m = json.loads(Path(res["path"]).read_text())["meta"]
+    assert m == {"calibration_sha": "cafe", "cfg": 2, "ended": "done", "fw": 1, "git": "abc1234", "kind": "script", "loop": {"ticks": 1000},
+                 "machine": "emu", "params": {"secs": 5.0}, "rate": 200.0, "script": "excite", "script_t0": 52.5,
+                 "tape": {"file": "old1.tape.jsonl.gz", "schema": tape.SCHEMA, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()},
+                 "trim": [0.0] * 6}
 
+
+def test_numpy_and_nan_in_the_meta_reach_the_document_as_json(tmp_path, monkeypatch):
+    """Numpy values and NaN in a recording's meta are written as their JSON values (native numbers, null for NaN): the tape is written, and
+    nothing is dropped."""
+    from host.served import realrecord
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    meta = {"script": "excite", "params": {"n": np.int64(3), "w": np.array([1.0, np.nan])}, "machine": "emu", "rate": 200.0, "fw": 1,
+            "cfg": 2, "ended": "done", "loop": {"ticks": np.int64(1000), "late": np.float64("nan")}, "mode": "balance", "stage": "s2",
+            "scale": np.float32(0.5)}
+    realrecord.make(_served_run(1000), None, "npy1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
+    m = json.loads((tmp_path / "runs" / "npy1.json").read_text())["meta"]
+    assert m["params"] == {"n": 3, "w": [1.0, None]} and m["loop"] == {"ticks": 1000, "late": None} and m["scale"] == 0.5
+
+
+def test_unknown_run_kind_refused_with_list(tmp_path):
     from host.tapes.runlog import RunLog
 
     from host.tapes.runlog import Health

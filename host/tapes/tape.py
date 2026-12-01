@@ -10,12 +10,14 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import math
 import os
 import queue
 import socket
 import threading
 from dataclasses import dataclass, field
 from functools import cache
+from typing import Any
 
 import numpy as np
 
@@ -200,6 +202,34 @@ def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, 
 
 def header(run_kind: str, *, channels: dict, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None,
            rig: str | None = None, **fields) -> dict:
-    """The first line of a tape (the writer adds its `kind`): the schema, the run's kind and channels, the provenance, the caller's fields."""
+    """The first line of a tape (the writer adds its `kind`): the schema, the run's kind and channels, the provenance, the caller's fields
+    (a script recording's `meta`: the run's own meta, see run_meta)."""
     return {"schema": SCHEMA, "run_kind": run_kind, "channels": channels,
             **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig), **fields}
+
+
+RUN_KEYS_BEFORE_META = ("script", "params", "script_t0")  # what a script tape written before the header's `meta` kept at the top level
+
+
+def run_meta(header: dict) -> dict:
+    """A script tape's run meta: what its recording made, apart from the provenance (the header's top-level keys) and the end line's
+    (`ended`, `loop`). Tapes with a `meta` key carry it there; a tape written before has its run keys at the top level."""
+    if "meta" in header:
+        return dict(header["meta"])
+    return {k: header[k] for k in RUN_KEYS_BEFORE_META if k in header}
+
+
+def json_safe(x: Any) -> Any:
+    """`x` for a JSON document: numpy values as Python ones, a NaN or inf number as null, through dicts and lists. A value that is not a
+    number, string, bool, None, dict or list is left as it is (json then refuses it: nothing is dropped)."""
+    if isinstance(x, np.generic):
+        x = x.item()
+    if isinstance(x, np.ndarray):
+        return json_safe(x.tolist())
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: json_safe(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [json_safe(v) for v in x]
+    return x

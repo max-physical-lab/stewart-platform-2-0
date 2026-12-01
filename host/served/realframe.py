@@ -21,6 +21,7 @@ from ..host import Hold
 from .realmove import Go
 from .realstream import Stream
 from ..scriptrun import ScriptRun
+from ..tapes.tape import json_safe
 from ..buildid import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
@@ -99,7 +100,7 @@ def frame(live) -> dict:
         driver=leasing.driver(live), lease=leasing.lease_frame(live), power_can=can,
         machine=machine(live.spec, lost, absent=live.absent), shadow=_shadow_block(live),
         host={"t": t, "mode": mode, **blk, "target": blk["setpoint"], "targetJoints": tj,
-              **hostframe.no_mode(script=script, move=move, certifying=_planning(live), **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
+              **hostframe.no_mode(script=script, move=move, certifying=_planning(live), **_walk(live)), "link": json_safe(link), "tick": run.jitter(), "failed": failed,
               "late_frames": live.late_frames},
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
@@ -122,11 +123,6 @@ def machine(spec, lost: str | None, absent: bool = False) -> dict:
     if absent:
         return {"kind": spec.kind, "link": "no_device", "why": lost, "device": None, "sn": spec.serial}
     return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device, "sn": spec.serial}
-
-
-def _finite(d: dict) -> dict:
-    """The link's counters for JSON: a NaN (none yet) is null."""
-    return {k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in d.items()}
 
 
 def _planning(live) -> dict | None:
