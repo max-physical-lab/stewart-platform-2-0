@@ -25,7 +25,7 @@ def code(action, view, kind="real", rig=R.PLATFORM, **kw) -> str:
 
 def test_stop_is_never_refused_here():
     for kind, rig, st in itertools.product(KINDS, RIGS, (*STATES, "unknown")):
-        bad = v(state=st, link_lost="x", pose_lost="y", qok=0, host_dead="z")
+        bad = v(state=st, pose_lost="y", qok=0, host_dead="z")
         assert R.verdict("stop", bad, Ctx(kind, rig)).ok
         assert R.can_all(bad, Ctx(kind, rig))["stop"]["ok"]
 
@@ -50,7 +50,7 @@ def test_release_is_not_guarded_on_the_pose():
     """2.0's 16:1 gearbox holds a released plate by its friction (user, 12-01): a release is taken whatever the pose, known or not, tilted
     or not, on either rig; only the state (and the firmware's at-rest rule, `moving`) refuses it."""
     for kind, rig in itertools.product(KINDS, RIGS):
-        for bad in (v(link_lost="x"), v(pose_lost="folded"), v(qok=0x1F), v(state="fault", qok=0)):
+        for bad in (v(pose_lost="folded"), v(qok=0x1F), v(state="fault", qok=0)):
             assert code("release", bad, kind, rig) == "ok", (kind, rig, bad)
         assert code("release", v(crank_speed=1.0), kind, rig) == "moving"
 
@@ -109,7 +109,7 @@ def test_power_can_matches_check():
     for _ in range(200):
         v = R.View(rng.choice(["off", "on", "stopped", "fault", "booting", "unknown"]),
                     tuple(rng.choice(["on", "off", "stopped"]) for _ in range(6)), rng.random() < 0.3, rng.choice([0x3F, 0x3E, 0x1F]),
-                    rng.choice([None, "lost"]), rng.choice([None, "pose lost"]), crank_speed=rng.choice([None, 0.0, 1.0]))
+                    rng.choice([None, "pose lost"]), crank_speed=rng.choice([None, 0.0, 1.0]))
         c = R.Ctx(rng.choice(["emu", "real"]), rng.choice(["platform", "crank-level"]))
         enc = hostframe.power_can(R.can_all(v, c))
         for a in ("enable", "release", "clear"):

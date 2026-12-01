@@ -33,7 +33,6 @@ class View:
     drives: tuple[str, ...] = ()
     clearable: bool = False
     qok: int = QOK_ALL
-    link_lost: str | None = None  # the link's loss (RealMachine.lost)
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads

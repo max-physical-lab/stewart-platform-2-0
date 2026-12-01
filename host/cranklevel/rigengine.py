@@ -40,7 +40,6 @@ from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold 
 
 
 class Engine:
-    _last_t: float | None = None  # the previous tick's link time (tick's period); class default: a partial engine has none yet
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
 
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None):
@@ -209,7 +208,6 @@ class Engine:
     def tick(self, t: float, st) -> np.ndarray:
         """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. The runner of the one tick (host/served/realrun.py)
         sends what this returns. A folded zero sends what the legs read (no move), and no status."""
-        self._last_t = t
         r = np.degrees(st.q)
         if st.state == "on":
             q, folded = self._tick_on(t, st, r)

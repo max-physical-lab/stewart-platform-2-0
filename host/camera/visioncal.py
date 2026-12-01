@@ -201,9 +201,9 @@ class VisionCal:
             try:
                 if job == "calibrate":
                     self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer)}
-                    self.zeros_result = {"at": time.time(), **zerocheck.run(self)}  # (the re-zero's zeros, checked by a still taken after it)
+                    zerocheck.run(self)  # the re-zero's zeros, checked by a still taken after it
                 elif job == "zerocheck":
-                    self.zeros_result = {"at": time.time(), **zerocheck.run(self)}
+                    zerocheck.run(self)
                 else:
                     self.record(self.one())
             finally:

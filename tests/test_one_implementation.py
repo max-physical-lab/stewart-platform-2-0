@@ -104,6 +104,7 @@ OWNERS: dict[str, str | None] = {
     "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/machine/timing.py", "CAN_BIT_RATE": "hw/can.py",
     "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
     "FEED_HZ": "host/shadow/feed.py",
+    "NONE_TEXT": None, "BUILTINS": None, "SAMPLE_HZ": None, "J_B_DOC": None, "J_COIN_DOC": None, "ASSUMED_D": None,  # unused, deleted
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/world/launch.py", "BOARD_DT": "host/calrun/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/session/simulate.py", "AT_ZERO": "host/session/scripts.py",
     "PEAK": "host/calrun/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
@@ -131,6 +132,22 @@ def _constant_cases():
 def test_constant_has_one_definition(name: str, owner: str | None) -> None:
     got = _defs(name)
     assert got == ({owner} if owner else set()), f"{name}: defined in {sorted(got)}"
+
+
+# Re-exports nobody imports: a module that imports a name only to pass it on. Each name must not be bound by a module-level
+# import there; its one owner is the module that defines it, and a user imports it from there.
+GONE_REEXPORTS: dict[str, frozenset[str]] = {
+    "host/calrun/boardcal.py": frozenset({"MIN_IDS", "STILL_DEG", "STILL_PX", "STILL_S"}),
+    "host/machine/realmachine.py": frozenset({"CONNECT_TIMEOUT", "RECONNECT", "RUNNING"}),
+    "evals/scenarios.py": frozenset({"DROP", "DROP_V"}),
+    "twin/proxies.py": frozenset({"pieces_fatness"}),
+}
+
+
+@pytest.mark.parametrize(("rel", "name"), [(r, n) for r, names in GONE_REEXPORTS.items() for n in sorted(names)])
+def test_reexport_is_gone(rel: str, name: str) -> None:
+    bound = {a.asname or a.name for node in _trees()[rel].body if isinstance(node, ast.ImportFrom) for a in node.names}
+    assert name not in bound, f"{rel} re-exports {name}, which no module imports from it"
 
 
 # Roles: (concept, defining files, the one owner); the case fails when a second module defines the concept.

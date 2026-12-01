@@ -59,7 +59,7 @@ from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
 from .decomp import MAX_PIECES, convex_pieces_many
 from .planes import cut_planes
-from .fat import fat_report, fatness, flag_fat, pieces_fatness  # noqa: F401 (fatness, pieces_fatness: the tests)
+from .fat import fat_report, fatness, flag_fat  # noqa: F401 (fatness: the tests)
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD

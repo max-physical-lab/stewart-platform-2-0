@@ -5,8 +5,7 @@ trim, so the plate stands at FK(IK(sp) + z − trim) for a setpoint sp: a pose t
 observation fix z (Gauss–Newton on the same FK/IK the host uses, kin/crank.py CrankIK):
 - `tilt`: the plate's normal (x, y components, rad) at a setpoint. A ball at rest on a plate that is level, or one
   rolling at a (host/cal/levelhold.py), says it. 2 numbers a pose, about gravity: the modes' error that matters most.
-- `pose`: the plate's whole pose (mm, deg) in the camera's frame, from a marker on it (host/sense/marker.py). 6 a pose.
-Tilt alone cannot see the translation or yaw part of z (it moves the plate level); `covariance` says by how much
+Tilt cannot see the translation or yaw part of z (it moves the plate level); `covariance` says by how much
 (docs/bringup.md §2). The prior N(0, prior²) keeps the solve bounded there.
 """
 
@@ -31,7 +30,7 @@ def central_jacobian(f, z, h: float = H) -> np.ndarray:
 class Homing:
     ik: CrankIK
     prior: float = PRIOR
-    rows: list = field(default_factory=list)  # (kind, sp, trim, meas, sd)
+    rows: list = field(default_factory=list)  # (sp, trim, meas, sd)
 
     def __post_init__(self) -> None:
         self.q0 = self.ik.solve(ZERO, np.zeros(self.ik.n))
@@ -65,17 +64,12 @@ class Homing:
 
     def add_tilt(self, sp, n_xy, sd: float, trim=None) -> None:
         """The plate at setpoint sp had normal (n_x, n_y) (rad; 0: level) ± sd, per component."""
-        self.rows.append(("tilt", np.asarray(sp, float), trim, np.asarray(n_xy, float), np.full(2, float(sd))))
-
-    def add_pose(self, sp, pose, sd, trim=None) -> None:
-        """The plate stood at pose (mm, deg) ± sd (6, or one number) at setpoint sp."""
-        self.rows.append(("pose", np.asarray(sp, float), trim, np.asarray(pose, float), np.broadcast_to(sd, 6).astype(float)))
+        self.rows.append((np.asarray(sp, float), trim, np.asarray(n_xy, float), np.full(2, float(sd))))
 
     def _model(self, z) -> np.ndarray:
         out = []
-        for kind, sp, trim, _, _ in self.rows:
-            p = self.stands(sp, z, trim)
-            out.append(pose_rotation(*p[3:])[:2, 2] if kind == "tilt" else p)
+        for sp, trim, _, _ in self.rows:
+            out.append(pose_rotation(*self.stands(sp, z, trim)[3:])[:2, 2])
         return np.concatenate(out) if out else np.zeros(0)
 
     def _jac(self, z) -> np.ndarray:
@@ -84,8 +78,8 @@ class Homing:
     def solve(self, z0=None, iters: int = 8) -> tuple[np.ndarray, np.ndarray]:
         """(z, covariance 6×6): the MAP estimate under the prior, from every row added."""
         z = np.zeros(self.ik.n) if z0 is None else np.asarray(z0, float).copy()
-        y = np.concatenate([r[3] for r in self.rows])
-        w = 1 / np.concatenate([r[4] for r in self.rows]) ** 2
+        y = np.concatenate([r[2] for r in self.rows])
+        w = 1 / np.concatenate([r[3] for r in self.rows]) ** 2
         P0 = np.eye(len(z)) / self.prior ** 2
         for _ in range(iters):
             J = self._jac(z)

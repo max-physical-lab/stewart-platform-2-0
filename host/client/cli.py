@@ -27,8 +27,6 @@ from host.base.rigdata import MOVE_SPEED
 from host.tools.routetable import ROUTES, Route
 from .api import Client, Refused
 
-BUILTINS = ("hello", "frame", "watch", "wait", "verbs")
-
 
 def words(cli: str) -> list[str]:
     """A row's command words: its leading lowercase tokens (placeholders are upper case, flags start with -, [ is optional)."""

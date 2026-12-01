@@ -61,7 +61,6 @@ def bind(lib: C.CDLL) -> C.CDLL:
 bind(L)
 
 DRIVE_C = {"off": 0, "on": 1, "tripped": 2, "clearing": 3}  # core/fw_core.h fw_dv: the firmware's own order
-NONE_TEXT = b""
 
 
 def crc16(b: bytes) -> int:

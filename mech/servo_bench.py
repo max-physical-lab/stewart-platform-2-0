@@ -32,7 +32,6 @@ ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "bench" / "results" / "2026-10-17-servo42d-load"
 PART_G = 10.0  # g, the printed arm on a 0.1 g scale (servo42d-model.md §9 L2)
 G = 1e-7  # g·cm² -> kg·m²
-J_B_DOC, J_COIN_DOC = 293.0, 193.8  # g·cm², what this module computes (for an old servo.json without them)
 MA = 3000  # the machine's current
 TW_MIN_RPM = 500  # the voltage-limited band (2 A and 3 A agree above it)
 

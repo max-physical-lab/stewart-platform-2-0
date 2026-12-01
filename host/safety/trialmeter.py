@@ -18,7 +18,6 @@ from host.cal.calfile import Check
 
 from .ladder import STAGES, CheckEntry, Evidence, Summary
 
-SAMPLE_HZ = 20.0  # the watchdog's sampling rate (not the tick's)
 TRIAL_MAX_S = 120.0
 
 

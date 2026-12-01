@@ -69,12 +69,12 @@ def view(host: HostLike, machine: MachineLike, *, failed: str | None = None,
     """The platform's View: the pose the encoders give (host.reads) and the link's facts."""
     try:
         st = machine.status()
-    except RuntimeError as e:  # (LinkError: no STATUS yet)
-        return View("unknown", link_lost=str(e), host_dead=failed)
+    except RuntimeError:  # (LinkError: no STATUS yet)
+        return View("unknown", host_dead=failed)
     with lock if lock is not None else contextlib.nullcontext():
         speed = None if host.enc is None else float(np.abs(host.enc.qd).max())
-    return View(st.state, tuple(st.drives), bool(st.clearable), int(machine.qok), machine.lost,
-                host.lost, host_dead=failed, crank_speed=speed, held=machine.hold_enable)
+    return View(st.state, tuple(st.drives), bool(st.clearable), int(machine.qok),
+                pose_lost=host.lost, host_dead=failed, crank_speed=speed, held=machine.hold_enable)
 
 
 def crank(eng: CrankEngine, now: float) -> View:
@@ -82,7 +82,7 @@ def crank(eng: CrankEngine, now: float) -> View:
     failed = eng.runner.failed
     try:
         st = eng.m.status()
-    except RuntimeError as e:  # (LinkError: no STATUS yet)
-        return View("unknown", link_lost=str(e), host_dead=failed)
-    return View(st.state, tuple(st.drives), bool(st.clearable), int(eng.m.qok), eng.m.lost,
+    except RuntimeError:  # (LinkError: no STATUS yet)
+        return View("unknown", host_dead=failed)
+    return View(st.state, tuple(st.drives), bool(st.clearable), int(eng.m.qok),
                 host_dead=failed, held=eng.m.hold_enable)

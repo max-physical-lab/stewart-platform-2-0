@@ -32,7 +32,7 @@ from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
 from host.link.linkio import Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
-from host.link.linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
+from host.link.linksup import Supervisor, running
 from host.link.wiremsg import Status
 
 

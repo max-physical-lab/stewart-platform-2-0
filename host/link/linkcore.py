@@ -77,7 +77,6 @@ class LinkCore:
         self.fw: int | None = None
         self.last_state: str | None = None
         self.cfg_sent, self.cfg_seq, self.cfg_note = -math.inf, -1, ""
-        self.last_send = -math.inf  # link time of the last TARGET written
         self.rx_seq: int | None = None
         self.bad_done = 0  # unparseable frames on earlier connections
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
@@ -138,7 +137,6 @@ class LinkCore:
 
     def _target_sent(self, now: float) -> None:
         """A TARGET was written at link time `now`."""
-        self.last_send = now
         self.sent_times.append(now)
         self.stats["sent"] += 1
 

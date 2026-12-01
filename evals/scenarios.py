@@ -44,7 +44,7 @@ from host.session.simtrial import Trial, lag
 from evals.perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
 from plant.plant import Plant
 from hw.camera import CameraSpec
-from hw.drop import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (re-exported: the drop's one definition)
+from hw.drop import DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (drop_case: evals/montecarlo.py imports it from here)
 from plant.whatif import set_j0
 
 WARMUP = 0.3  # s at home before the ball

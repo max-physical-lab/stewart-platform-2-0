@@ -91,7 +91,7 @@ class Camd:
         self.watched = 0.0  # monotonic: a consumer asked until then (frames are detected at max_fps, not 1/s)
         self.dead: str | None = None
         self.exit = 0  # the process exit code once the camera died (EXIT_DEAD), else 0
-        self.errors, self.error_last = 0, None  # detector exceptions (the head carries on)
+        self.errors = 0  # detector exceptions (the head carries on)
         self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
         self.taps: list[TapSource] = []
         self.board_tap = self.tap()
@@ -165,9 +165,9 @@ class Camd:
                                       "ids": ids, "px": px})
                     self.cv.notify_all()
                 self._log(img, g.t_recv, ids, px)
-            except Exception as e:  # noqa: BLE001 a detector exception is counted; the head carries on
+            except Exception:  # noqa: BLE001 a detector exception is counted; the head carries on
                 with self.lock:
-                    self.errors, self.error_last = self.errors + 1, repr(e)
+                    self.errors += 1
 
     def _log(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray) -> None:
         with self.lock:

@@ -157,12 +157,6 @@ class Entry(TypedDict):
     git: str | None
 
 
-class Store(TypedDict):
-    """The evidence file's document (sp2.ladder/1)."""
-    schema: str
-    entries: list[Entry]
-
-
 def status(lad: Ladder, sig: str) -> dict[str, object]:
     """What `ladder.status` answers: each stage's done scale, its allowance, whether it has passed, and the signature."""
     return {"sig": sig, "machine": lad.machine,

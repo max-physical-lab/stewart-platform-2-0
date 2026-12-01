@@ -35,10 +35,6 @@ class Budget:
     w_max: float  # crank rad/s, the speed ceiling
     a_crank: float = float("inf")  # crank rad/s², the acceleration cap of the transmission; inf: none beyond a_max
 
-    def share(self, a: float, w: float) -> float:
-        """Share of the drive ceiling used by acceleration need a (rad/s²) at crank speed w."""
-        return a / min(self.a_max, self.p_max / max(self.ratio * w, 1e-9))
-
 
 class ReachBoundary(ValueError):
     """The pose, or a finite-difference neighbor, has a leg that cannot close."""
