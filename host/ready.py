@@ -39,7 +39,7 @@ def await_ready(s, timeout: float) -> None:
     while True:
         st = s.machine.status()
         with s.runner.lock:
-            why = missing(st, s.host.enc, getattr(s.machine, "lost", None))
+            why = missing(st, s.host.enc, s.machine.lost)
         if not why:
             return
         if s.clock.now() >= end:

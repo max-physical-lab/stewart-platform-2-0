@@ -19,6 +19,7 @@ import numpy as np
 
 from core import durable
 from host.link import reads as rd
+from host.cal.marker import MarkFrame, pad
 from host.tapes import tape as _tape
 
 
@@ -170,11 +171,11 @@ class Recorder:
             return q
 
         def frame_(f):
-            if getattr(f, "ids", None) is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (host/cal/marker.py)
-                from ..cal.marker import pad  # ident/marker loads the camera model: the real hub's frames come in unpadded
-                px = None if f.marks is None else pad(f.ids, f.marks)
+            marks = f.marks if isinstance(f, MarkFrame) else None
+            if isinstance(f, MarkFrame) and f.ids is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (host/cal/marker.py)
+                px = None if marks is None else pad(f.ids, marks)
             else:
-                px = getattr(f, "marks", None) if getattr(f, "marks", None) is not None else (None if f.px is None else np.asarray(f.px)[None])
+                px = marks if marks is not None else (None if f.px is None else np.asarray(f.px)[None])
             self.frames.append((f.ready, px, f.t))
             return frame(f)
 

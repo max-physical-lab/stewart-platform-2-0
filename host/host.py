@@ -32,13 +32,15 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, replace
-from typing import Protocol
+from collections.abc import Callable
+from typing import Any, Protocol
 
 import numpy as np
 from numpy.typing import ArrayLike
 
 from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, pose_rotation
+from kin.lash import crank_ik
 
 from .link.clocksync import ClockSync
 from .level import ramp
@@ -78,13 +80,18 @@ class Reading:
 
 
 class Mode(Protocol):
-    """What the host asks its mode each tick; `may_trim`, `ext`, `frame` are optional (read with getattr/hasattr)."""
+    """What the host asks its mode each tick. `frame`: the camera frames it takes (host/modes.py Balance), None for a mode that takes none."""
+
+    @property
+    def frame(self) -> Callable[[Any, Host], None] | None: ...
 
     def pose(self, t: float, host: Host) -> np.ndarray: ...
 
 
 class Hold:
     """Hold one pose."""
+
+    frame = None  # (takes no camera frames)
 
     def __init__(self, pose: ArrayLike = ZERO):
         self.target = np.array(pose, float)
@@ -95,6 +102,8 @@ class Hold:
 
 class Follow:
     """A trajectory f(t − t0) -> pose, t0 = its first tick; holds f(duration) after."""
+
+    frame = None  # (takes no camera frames)
 
     def __init__(self, f, duration: float = np.inf):
         self.f, self.duration, self.t0 = f, duration, None
@@ -124,6 +133,7 @@ class Host:
         self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
+        self.rebased = 0  # times the command was let go (a stop, a release); only the crank rig's Engine counts them (host/cranklevel/rigengine.py)
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
@@ -149,7 +159,7 @@ class Host:
         if self.enc is not None:
             raise ValueError("use_ik: the host has ticked (its reads and pose are the old legs'): set the legs before the machine runs")
         self.lash = ik if hasattr(ik, "offset") else None
-        ik = getattr(ik, "geo", ik)
+        ik = crank_ik(ik)
         self.ik, self.center = ik, ik.center
         self.q = ik.solve(ZERO, np.zeros(ik.n))
         self._solved, self._near, self._fk = None, None, ZERO.copy()
@@ -228,8 +238,7 @@ class Host:
         return self.q
 
     def _retrim(self, t: float) -> None:
-        """The trim toward its target (`_trim_target`: the calibrated zero error, the backlash at the setpoint) while the mode allows a
-        change (`may_trim()`, default yes):
+        """The trim toward its target (`_trim_target`: the calibrated zero error, the backlash at the setpoint) ramped by
         host/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
         dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
         self._trim_t = t
@@ -237,15 +246,11 @@ class Host:
         if self.trim is None and want is None:
             self._trim_v = None
             return
-        may = getattr(self.mode, "may_trim", None)
-        if may is None or may():
-            if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
-                self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
-                self._trim_v = None  # (2026-11-27, real machine: 2-6° in 4 s)
-                return
-            self.trim, self._trim_v = ramp(self.trim, want, dt, self._trim_v)
-        else:
-            self._trim_v = None
+        if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
+            self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
+            self._trim_v = None  # (2026-11-27, real machine: 2-6° in 4 s)
+            return
+        self.trim, self._trim_v = ramp(self.trim, want, dt, self._trim_v)
 
     def _trim_target(self) -> np.ndarray | None:
         """The trim's target: the calibrated zero error, plus the drives' backlash where it rests at the setpoint (kin/lash.py: the
@@ -375,11 +380,8 @@ class Host:
         return ZERO.copy() if q is None else self._solve(q)[0]
 
     def frame(self, f) -> None:
-        """A camera frame reached the host (plant/sensor.py Frame); an external camera's view (`external`) goes to the mode's `ext`, if it takes them."""
-        if getattr(f, "external", False):
-            if (ext := getattr(self.mode, "ext", None)) is not None:
-                ext(f, self)
-        elif (frame := getattr(self.mode, "frame", None)) is not None:
+        """A camera frame reached the host (plant/sensor.py Frame): the mode's, if it takes frames (Mode.frame)."""
+        if (frame := self.mode.frame) is not None:
             if f.t > f.ready:  # a stamp is a clock's claim: one after the frame's arrival (a clock offset) is clamped to it, since
                 f = replace(f, t=f.ready)  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
             frame(f, self)

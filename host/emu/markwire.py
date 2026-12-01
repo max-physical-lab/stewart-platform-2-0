@@ -37,4 +37,4 @@ class MarkWire(CamWire):
         return MarkerSensor(plant, seed=seed)
 
     def _row(self, f) -> bytes:
-        return pack_row(f.t, f.ready, pad(getattr(f, "ids", None), getattr(f, "marks", None)))  # (the marker sensor's: ids and marks)
+        return pack_row(f.t, f.ready, pad(f.ids, f.marks))  # (the marker sensor's: ids and marks)

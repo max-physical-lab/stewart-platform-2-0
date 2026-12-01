@@ -32,6 +32,8 @@ SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog
 
 
 class ScriptRun:
+    frame = None  # (takes no camera frames)
+
     def __init__(self, name: str, home_plan, t0: float, *, script: Script | None = None, scale: float = 0.0):
         """A script about its home: `script` is given by the real path (its numbers), else the sim's registry looks `name` up."""
         self.name, self.script, self.home, self.t0, self.scale = name, SCRIPTS[name] if script is None else script, home_plan, t0, scale

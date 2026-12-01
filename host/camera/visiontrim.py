@@ -40,6 +40,7 @@ class VisionTrim:
         self.since = -math.inf  # the last increment's instant (monotonic): rows exposed before it + SETTLE wait
         self.events: deque[dict] = deque(maxlen=EVENTS)  # {at, legs, deg}: the increments applied
         self.counts = {"rows": 0, "used": 0, "estimates": 0, "applied": 0}
+        self.issuer: tuple = (None, None)  # (who, client) of the page that turned the follow on (set_on)
         self._rows: list[np.ndarray] = []
         self._lock = threading.Lock()
 
@@ -52,7 +53,7 @@ class VisionTrim:
 
     def origin(self) -> dict:
         from host.cal.calstore import origin_of
-        who, client = getattr(self, "issuer", (None, None))
+        who, client = self.issuer
         return origin_of("vision", verb="calrun.vision.follow", who=who, client=client)
 
     def consume(self, row: dict) -> None:

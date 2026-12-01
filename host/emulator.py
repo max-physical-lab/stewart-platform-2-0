@@ -313,14 +313,16 @@ def main(argv=None) -> None:
     board = B.build(args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash)
     clock = Clock(args.timescale, args.clock)
     cam = None
+    plant = board.world.p
+    plant = plant.plant if isinstance(plant, MujocoPlant) else plant  # (the MuJoCo adapter's plant; the crude plant is its own)
     if args.camera_fd is not None and args.camera_marks:
         from .emu.markwire import MarkWire
 
-        cam = MarkWire(getattr(board.world.p, "plant", board.world.p), args.camera_fd, args.seed)
+        cam = MarkWire(plant, args.camera_fd, args.seed)
     elif args.camera_fd is not None:
         from .emu.camwire import CamWire
 
-        cam = CamWire(getattr(board.world.p, "plant", board.world.p), args.camera_fd, args.seed, args.camera_truth)
+        cam = CamWire(plant, args.camera_fd, args.seed, args.camera_truth)
     world = None
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
         assert isinstance(board.world.p, MujocoPlant)

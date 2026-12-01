@@ -71,7 +71,7 @@ class Balance:
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
             self.load = Load(self.kf) if self.load is not None else None
-        see = getattr(self.policy, "see", None)  # a policy that reads the encoders (rl/policy.py RLPose)
+        see = getattr(self.policy, "see", None)  # (c) a policy from outside may read the encoders (rl/policy.py RLPose); most have none
         if see is not None:
             see(host.reads(t, self.base))
         est = self.est.state()
@@ -122,7 +122,7 @@ class Balance:
     def aloft(self, f, R: np.ndarray, x: np.ndarray, above: float = AIR_MM) -> bool:
         """The sighting is of a ball more than `above` mm above the plate (plate pose R, x); False
         without an apparent diameter to tell."""
-        d = getattr(f, "d_px", None)
+        d = f.d_px
         if d is None or not d > 0:
             return False
         p = R.T @ (self.cam.point(f.px, d, self.radius, R) - x)

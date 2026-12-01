@@ -47,6 +47,7 @@ STILL_FRAMES = (FRAMES, 48)  # a still's frames (cal.vision.still): camd's 15 Hz
 class VisionCal:
     def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None):
         self.live = live
+        self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
         self.store_path = store_path or str(calib.default_path())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
@@ -119,7 +120,7 @@ class VisionCal:
     def _camera_pose(self, pose, t_mono: float) -> None:
         """A judged still's plate pose (mm, deg) into the served host's camera pose (host/sense/campose.py), at the link's time of the
         exposure: the FK seed while it is fresh. Nothing without a session (an absent machine has no host to seed)."""
-        s = getattr(self.live, "session", None)
+        s = self.live.session
         if s is not None:
             s.host.camera.set(pose, float(s.clock.at_monotonic(t_mono)))
 
@@ -185,8 +186,8 @@ class VisionCal:
                 "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result, "follow": self.follow.snapshot(),
                 "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
                         "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
-                "stream": None if (st := self.stream) is None else {"error": st.error or getattr(getattr(st, "reads", None), "error", None),
-                                                                  "counts": dict(getattr(st, "counts", {}))}}
+                "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error,
+                                                                  "counts": dict(st.counts)}}
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -199,7 +200,7 @@ class VisionCal:
             self.busy, self.progress = True, {"job": job, "step": "", "k": 0, "n": 1}
             try:
                 if job == "calibrate":
-                    self.result = {"at": time.time(), **visionzero.calibrate(self, getattr(self, "issuer", (None, None)))}
+                    self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer)}
                     self.zeros_result = {"at": time.time(), **zerocheck.run(self)}  # (the re-zero's zeros, checked by a still taken after it)
                 elif job == "zerocheck":
                     self.zeros_result = {"at": time.time(), **zerocheck.run(self)}
@@ -272,7 +273,7 @@ def no_still(st: dict) -> str:
 def verb(live, msg: dict) -> dict:
     """cal.vision {since?} (the rows after `since`), cal.vision.live {on}, cal.vision.measure: each answers with the snapshot;
     cal.vision.still {frames?}: with the still (VisionCal.still)."""
-    vc = getattr(live, "vision", None)
+    vc = live.vision
     if vc is None:
         raise ValueError("cal.vision: this machine has no vision calibration (no camera)")
     action = msg.get("action")

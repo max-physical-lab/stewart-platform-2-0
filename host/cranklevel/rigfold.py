@@ -33,7 +33,7 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
 def snapshot(eng: Engine, st, r) -> dict:
     """The frame's legs block: the machine's state, the engine's task and note, the loop's timing, theta (deg) and the run."""
     m, run = eng.m, eng.run
-    msg = getattr(m, "msg", None)
+    msg = m.msg
     lp = eng.runner.period.summary()
     return {"state": st.state, "drives": list(st.drives), "fault": st.fault or "", "task": eng.task, "note": eng.note,
                  "current": list(eng.s.calib.current_ma), **lp, "loop_window": eng.runner.period.window(),

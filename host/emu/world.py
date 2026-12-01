@@ -54,7 +54,7 @@ class World:
             self.sent.append((bus, ident, data[0]))
             leg = self.addr.index(ident)
             arrive = self._arrive(leg, data)
-            if getattr(self.fw, "fifo", 0):  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
+            if self.fw.fifo:  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
                 arrive = self._on_wire(bus, arrive)
             self.buses[bus].send(t, len(data), arrive)
 

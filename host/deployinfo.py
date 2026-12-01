@@ -91,7 +91,7 @@ def energized(state: str | None, drives) -> bool:
 
 def power_info(live) -> dict | None:
     """The drives as the machine reports them (emu/real: a RealLive's session); None for the simulated one or before it is built."""
-    session = getattr(live, "session", None)
+    session = None if live is None else live.session
     if session is None or not hasattr(session, "status"):
         return None
     st = session.status()

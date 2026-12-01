@@ -107,7 +107,7 @@ class Engine:
         run = self.run
         assert run is not None and self.c_deg is not None
         th0 = self.theta(self.c_deg)
-        msg = getattr(self.m, "msg", None)
+        msg = self.m.msg
         self.runner.period.mark()  # the loop window of this run: its end line carries it
         run.begin(self.clock.now(), th0, self.runs_dir, zero_deg=self.zero_deg.tolist(), turns=list(self.s.calib.turns), fw=msg.fw if msg else None,
                   cfg=msg.cfg if msg else None, link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",

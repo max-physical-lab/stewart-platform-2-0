@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from typing import Any
 
 import aiohttp
 
@@ -42,6 +43,8 @@ class Client:
         self.fatal: str | None = None
         self.lost: str | None = None  # why the lease is gone (renewal refused), once it is
         self._frame: dict | None = None
+        self._session: Any = None  # the aiohttp session, opened by connect
+        self._ws: Any = None  # the websocket, opened by connect
         self._seq = 0
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
@@ -268,11 +271,11 @@ class Client:
             return
         if self._renewing is not None:
             self._renewing.cancel()
-        ws = getattr(self, "_ws", None)
+        ws = self._ws
         try:
             if ws is not None and not ws.closed:
                 self._call(ws.close())
-            if getattr(self, "_session", None) is not None:
+            if self._session is not None:
                 self._call(self._session.close())
         except Exception as e:  # noqa: BLE001 closing a socket that is already gone
             print(f"client: close failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)

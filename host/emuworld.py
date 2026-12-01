@@ -46,7 +46,7 @@ def disturb(live, page, msg: dict) -> None:
 
 
 def _world(live) -> dict | None:
-    emu = getattr(live.session, "emulator", None)
+    emu = live.session.emulator
     return None if emu is None else emu.world
 
 
@@ -60,7 +60,7 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     """hello.sim: what only a simulation has, as the page's tools read it (the pitcher, the disturbances, pause and the timescale): the
     balls and this one, the plate's top, the timescale and its ceiling, the hand, the drops Balance is verified for, the disturbances'
     kinds and caps (host/disturb.py hello), the launch table and envelopes (host/pitch.py launch_table). None: no emulator (a real machine)."""
-    emu = getattr(live.session, "emulator", None)
+    emu = live.session.emulator
     if emu is None:
         return None
     from hw.ball import BALLS

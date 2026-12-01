@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from core import durable
+from host.modes import Balance
 
 
 SETTLED_MM_S = 20.0  # mm/s: the ball counts as released-and-settled below this (a proposed value)
@@ -26,7 +27,7 @@ class HoldTap:
 
         def tick_(t, status):
             q = tick(t, status)
-            x = getattr(getattr(host.mode, "est", None), "x", None)
+            x = host.mode.est.x if isinstance(host.mode, Balance) else None  # (the balance's estimate; no other mode has one)
             if x is None:  # no estimate yet: the frame has not come (NaN: the analyser counts it as no estimate)
                 pos = vel = np.full(2, np.nan)
             else:

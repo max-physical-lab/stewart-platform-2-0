@@ -45,11 +45,11 @@ def on_page(lease: Lease):
 
 def role(live, page) -> str:
     """"gui" or "agent" (a page this module never saw: an agent)."""
-    return _info(getattr(live, "lease", None), page).get("role", "agent")
+    return _info(live.lease, page).get("role", "agent")
 
 
 def who(live, page) -> str | None:
-    return _info(getattr(live, "lease", None), page).get("who")
+    return _info(live.lease, page).get("who")
 
 
 def gui_refusal(live, msg: dict, page) -> str | None:
@@ -66,7 +66,7 @@ def gui_refusal(live, msg: dict, page) -> str | None:
 def admit_claim(live, msg: dict, page) -> str:
     """A claim (taken: "claimed", the hub then gives the page the lease) or `claim.take` (a GUI's: the lease is handed over now)."""
     w = msg.get("who")
-    lease = getattr(live, "lease", None)
+    lease = live.lease
     if isinstance(w, str) and lease is not None:
         _PAGES.setdefault(lease, {}).setdefault(page, {"role": "agent"})["who"] = w[:WHO_MAX]
     if msg.get("action") == "take" and lease is not None:
@@ -76,7 +76,7 @@ def admit_claim(live, msg: dict, page) -> str:
 
 def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
     """Whether `page` may send this now: a free verb, or the lease nobody's or this page's; a lapsed one (not strict) too."""
-    lease = getattr(live, "lease", None)  # (a session without a hub: a test's)
+    lease = live.lease
     if policy.key(msg) in policy.free or lease is None or lease.holder in (None, page):
         return True
     return not (STRICT_TAKEOVER if strict is None else strict) and lease.clock() - lease.last > LEASE
@@ -90,13 +90,13 @@ def not_leading(live, msg: dict) -> str:
 
 def driver(live):
     """frame.driver: the page that holds the lease (None: nobody)."""
-    lease = getattr(live, "lease", None)
+    lease = live.lease
     return None if lease is None else lease.holder
 
 
 def lease_frame(live) -> dict:
     """frame.lease: {holder, who, ttl} (ttl: s until it lapses; None values with no holder)."""
-    lease = getattr(live, "lease", None)
+    lease = live.lease
     if lease is None or lease.holder is None:
         return {"holder": None, "who": None, "ttl": None}
     return {"holder": lease.holder, "who": who(live, lease.holder), "ttl": round(max(0.0, LEASE - (lease.clock() - lease.last)), 2)}

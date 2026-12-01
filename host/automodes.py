@@ -21,7 +21,7 @@ def build(ctx: ModeContext, mode: str, plan):
                    log=False, base=ctx.home, approach=(plan, ctx.next_tick()))
 
 
-def rebase(mode, t0: float) -> None:
+def rebase(mode: Balance, t0: float) -> None:
     """A built mode's way home started at `t0` instead (the real machine installs it under its lock, ticks after building)."""
-    if getattr(mode, "approach", None) is not None:
+    if mode.approach is not None:
         mode.approach = (mode.approach[0], t0)

@@ -143,9 +143,9 @@ def parser() -> argparse.ArgumentParser:
         if rest:
             if head not in groups:
                 groups[head] = sub.add_parser(head).add_subparsers(dest="sub", required=True)
-            sp = groups[head].add_parser(rest[0], help=getattr(row, "summary", None))
+            sp = groups[head].add_parser(rest[0], help=row.summary if isinstance(row, verbs.Verb) else None)
         else:
-            sp = sub.add_parser(head, help=getattr(row, "summary", None))
+            sp = sub.add_parser(head, help=row.summary if isinstance(row, verbs.Verb) else None)
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a)
@@ -158,8 +158,8 @@ def message(ns: argparse.Namespace) -> dict:
     msg: dict = {"type": v.type, **({"action": v.action} if v.action else {})}
     for a in v.args:
         if a.type == "params":
-            msg.update(params(getattr(ns, "params", [])))
-        elif getattr(ns, a.name, None) is not None:
+            msg.update(params(ns.params))
+        elif getattr(ns, a.name, None) is not None:  # (c) argparse's dests are the args' names: computed, and an unset one is None
             msg[a.name] = getattr(ns, a.name)
     return msg
 
@@ -186,7 +186,7 @@ def banner(hello: dict) -> str:
 
 
 def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
-    a = {x.name: getattr(ns, x.name, None) for x in r.args}
+    a = {x.name: getattr(ns, x.name, None) for x in r.args}  # (c) argparse's dests are computed names: unset ones are None
     body = r.body(a)
     req = urllib.request.Request(url.rstrip("/") + r.url(a), method="GET" if body is None else "POST",
                                  data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
@@ -275,7 +275,7 @@ def main(argv=None) -> None:
     argv = joined(sys.argv[1:] if argv is None else list(argv))
     ap = parser()
     ns = ap.parse_args(argv)
-    url, row = hub_url(ns.hub), getattr(ns, "row", None)
+    url, row = hub_url(ns.hub), getattr(ns, "row", None)  # (c) watch and wait are subcommands without a verb row
     try:
         msg = message(ns) if isinstance(row, verbs.Verb) else None
     except (argparse.ArgumentTypeError, ValueError) as e:

@@ -40,7 +40,7 @@ def model_kind(doc: dict) -> str | None:
 
 def applied_geom(live) -> dict | None:
     """The identification the live session's host drives (host/applied.py geom), None: CAD's (or no session)."""
-    return getattr(getattr(getattr(live, "session", None), "applied", None), "geom", None)
+    return live.session.applied.geom
 
 
 class VisionWork:
