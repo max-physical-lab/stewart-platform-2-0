@@ -6,7 +6,7 @@
 // (the Tracking panel's; the shadow's residual reuses them).
 import { LEGS } from '../common.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { el, put } from '../ui.js';
 
 /** @param {{ qTarget?: number[] | null, q?: number[] | null } | null | undefined} host

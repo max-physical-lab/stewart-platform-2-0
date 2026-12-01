@@ -4,7 +4,8 @@
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
 // E-stop is never disabled (DV8). Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
-import { show, words } from './hostwords.js';
+import { show } from 'hwc/ui/format.js';
+import { words } from './hostwords.js';
 import { ARM_MS, arming, button, el, note, tag } from './ui.js';
 import { sendVerb } from './verbmsg.js';
 import { has } from './status.js';

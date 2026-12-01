@@ -10,8 +10,10 @@
 //   balanced), NaN when hello gives none (then balance says "not judged").
 //   Both come from hello through balanceInputs (target: hello.balance.target,
 //   settle: hello.judge.settle).
-import { show, words } from './hostwords.js';
+import { show } from 'hwc/ui/format.js';
+import { words } from './hostwords.js';
 import { powerView } from './power.js';
+import { ang, dist } from './units.js';
 
 // hello → status's balance inputs (the page passes them where it passes the mode and goal)
 export function balanceInputs(h) {
@@ -20,9 +22,6 @@ export function balanceInputs(h) {
 }
 
 const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
-
-const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < SETTLED
-  && Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))) < SETTLED;
 
 function detail(f) {
   if (!f.sim) return `host ${f.host.mode}`;
@@ -67,7 +66,7 @@ export function status(f, { mode, goal = null, target, settle }) {
     say: outOfReach(`outside the motion space (${h.limit}): the host goes as far as it can`) };
   if (h.move) return { text: `moving ${(100 * h.move.progress).toFixed(0)} %`, tone: 'hot', detail: d,
     say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
-  if (goal && near(h.pose, goal)) return { text: 'at target', tone: 'fine', detail: d,
+  if (goal && dist(h.pose, goal) < SETTLED && ang(h.pose, goal) < SETTLED) return { text: 'at target', tone: 'fine', detail: d,
     say: `within ${SETTLED} mm / ${SETTLED}° of the target, held against gravity` };
   if (mode === 'move') return { text: 'waiting for Go', tone: 'cool', detail: d,
     say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };

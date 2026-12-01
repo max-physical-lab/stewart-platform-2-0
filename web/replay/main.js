@@ -10,7 +10,7 @@ import { makeBall } from '../shared/ball.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
 import * as ui from '../control/ui.js';
-import { fetchJSON, put } from '../shared/dom.js';
+import { fetchJSON, put } from 'hwc/ui/dom.js';
 import { viewCube } from '../control/viewcube.js';
 import { runPlot } from './plot.js';
 import { loadRun, frameRun } from './kinds.js';

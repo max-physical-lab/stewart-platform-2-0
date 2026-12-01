@@ -15,7 +15,7 @@
 import { LEGS } from '../common.js';
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { el, progressRow, put, tag } from '../ui.js';
 import { sendVerb } from '../verbmsg.js';
 

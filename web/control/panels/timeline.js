@@ -11,7 +11,7 @@ import { LEGS } from '../common.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
 import { crankSense } from '../chart/timeaxis.js';
 import { timeChart } from '../chart/timechart.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { el, put } from '../ui.js';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
@@ -71,7 +71,7 @@ export function timelinePanel(desk, feed) {
     labels();
     feed.redraw();
   }
-  seg.addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.v; if (v) show(v); });
+  seg.addEventListener('click', (e) => { const v = /** @type {Element} */ (e.target).closest('button')?.dataset.v; if (v) show(v); });
   function labels() {
     cells.forEach((c, k) => {
       c.dot.style.background = `var(${view === 'pose' ? axis(k) : `--leg${k}`})`;

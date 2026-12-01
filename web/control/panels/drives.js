@@ -12,7 +12,7 @@
 // and each leg's crank lag (panels/legbars.js).
 import { LEGS } from '../common.js';
 import { timeChart } from '../chart/timechart.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { legBars } from './legbars.js';
 import { el, put } from '../ui.js';
 

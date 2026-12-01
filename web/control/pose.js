@@ -20,7 +20,7 @@
 import { SOFT, current } from './band.js';
 import { makeTarget } from './target.js';
 import { inWall } from './wall.js';
-import { num } from './readout.js';
+import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
 import { button, el, note, put, slider } from './ui.js';
 

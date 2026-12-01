@@ -21,7 +21,7 @@ export function attachPick(app, router, { show, shown }) {
   let picked = null; // {mesh, emissive, intensity}
 
   const name = el('div', { class: 'name' }), meta = el('div', { class: 'muted' });
-  const isolate = button('Isolate', () => toggle(), true);
+  const isolate = button('Isolate', () => toggle(), { variant: 'primary' });
   const card = el('div', { class: 'sys pick', hidden: '' }, name, meta, // about the view: a system popover
     el('div', { class: 'buttons' }, isolate, button('Close', () => close())));
   document.body.append(card);

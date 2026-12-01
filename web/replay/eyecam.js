@@ -7,7 +7,7 @@
 // (panels/camera.js).
 import { eyeView } from '../control/eyeview.js';
 import { el, settled, shut } from '../control/ui.js';
-import { store } from '../shared/dom.js';
+import { store } from 'hwc/ui/dom.js';
 
 const KEY = 'stewart.eyecam';
 const MARGIN = 8; // px: the panel stays this far inside the window
@@ -69,7 +69,7 @@ export function eyeCam(app) {
   // drag by the title (not its button); pointer capture keeps the drag when the pointer outruns the panel
   let grab = null; // one pointer drags; a second finger is ignored
   title.addEventListener('pointerdown', (e) => {
-    if (grab || e.button !== 0 || e.target.closest('button')) return;
+    if (grab || e.button !== 0 || /** @type {Element} */ (e.target).closest('button')) return;
     grab = { id: e.pointerId, dx: e.clientX - state.x, dy: e.clientY - state.y };
     title.setPointerCapture(e.pointerId);
     root.classList.add('dragging');

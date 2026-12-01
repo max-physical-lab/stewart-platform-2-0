@@ -6,7 +6,7 @@
 // browser; the others move aside for it. The fixed cards (band()) are obstacles; each column starts under the ones over its edge.
 // A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
 import { el } from '../ui.js';
-import { store } from '../../shared/dom.js';
+import { store } from 'hwc/ui/dom.js';
 import { G, M, anchorOf, defaults, fromAnchor, keep, stepped } from './geometry.js';
 import { clashes, clear, valid } from './layout.js';
 import { dragging } from './drag.js';
@@ -247,12 +247,12 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     max.addEventListener('click', () => onClose?.());
     grip.addEventListener('pointerdown', (e) => dragger.grab(w, grip, e));
     // the head's blank room drags too; a drag's moves reach the window (pointer capture), so it hears them all
-    hd.addEventListener('pointerdown', (e) => { if (!e.target.closest(NO_DRAG)) dragger.grab(w, hd, e); });
+    hd.addEventListener('pointerdown', (e) => { if (!/** @type {Element} */ (e.target).closest(NO_DRAG)) dragger.grab(w, hd, e); });
     r.addEventListener('pointermove', dragger.track);
     r.addEventListener('pointerup', dragger.drop);
     r.addEventListener('pointercancel', dragger.drop);
     r.addEventListener('pointerdown', () => lift(w), true);
-    if (plan.safety.includes(id)) r.style.zIndex = 1000;
+    if (plan.safety.includes(id)) r.style.zIndex = String(1000);
     setSize(w, plan.sizes[id] ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again, a user's window keeps its corner (a strip tile: the strip does)

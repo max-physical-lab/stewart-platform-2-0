@@ -6,7 +6,7 @@
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
 import { ESC, onEscape } from './pointer.js';
 import { el } from './ui.js';
-import { store } from '../shared/dom.js';
+import { store } from 'hwc/ui/dom.js';
 
 export const GROUPS = {
   Control: ['power', 'target', 'pitcher', 'disturb', 'legs'],
@@ -88,7 +88,7 @@ export function libraryMenu(td) {
     paint();
   };
   for (const b of [fab, phone]) b.addEventListener('click', () => open(b, pop.hidden));
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !fab.contains(e.target) && !phone.contains(e.target)) open(fab, false); });
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !fab.contains(/** @type {Node} */ (e.target)) && !phone.contains(/** @type {Node} */ (e.target))) open(fab, false); });
   onEscape(() => { open(fab, false); return false; }, ESC.dismiss);
   td.tabs.onChange(paint);
   document.body.append(fab, pop);

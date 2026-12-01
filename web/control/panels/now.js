@@ -5,9 +5,9 @@
 // otherwise); under it how far the machine is from its target. Larger: the
 // host's sentence, the simulation's speed and clock. An alarm (an error, a
 // refused command) shows in every size for a while (sticky: until the next).
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { stateOf } from '../status.js';
-import { svg } from '../../shared/dom.js';
+import { svg } from 'hwc/ui/dom.js';
 import { el, put } from '../ui.js';
 
 const ALARM_MS = 8000;

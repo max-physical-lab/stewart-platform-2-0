@@ -13,8 +13,8 @@
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
-import { show } from '../hostwords.js';
-import { svg } from '../../shared/dom.js';
+import { show } from 'hwc/ui/format.js';
+import { svg } from 'hwc/ui/dom.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
 import { button, el, note, put, select, tag } from '../ui.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
@@ -44,8 +44,8 @@ function row(label, onInput) {
   const root = el('label', { class: 'prow' }, el('span', {}, label), slide, out);
   const api = {
     root,
-    range(x) { r = x ?? null; root.hidden = !r; if (r) { slide.value = pos(cur); show(); } return api; },
-    set(x) { cur = x; if (r) { slide.value = pos(x); show(); } },
+    range(x) { r = x ?? null; root.hidden = !r; if (r) { slide.value = String(pos(cur)); show(); } return api; },
+    set(x) { cur = x; if (r) { slide.value = String(pos(x)); show(); } },
     get: () => cur,
   };
   return api;
@@ -55,13 +55,13 @@ function row(label, onInput) {
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
   const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
-  const kind = select('', [], '', (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
+  const kind = select('', [], null, (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
   const remove = tag(el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×'), 'sim.remove', 'pitcher.remove');
   const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
   const flickBtn = tag(act('Flick', 'flick', ''), 'sim.flick', 'pitcher.flick'); // titles from the host's hand (configure)
   const pushBtn = tag(act('Push', 'push', ''), 'sim.push', 'pitcher.push');
   const placeBtn = tag(act('Place', 'place', 'set a ball down at the center'), 'sim.place', 'pitcher.place');
-  const throwBtn = tag(button('Throw', go, true), 'sim.throw', 'pitcher.throw');
+  const throwBtn = tag(button('Throw', go, { variant: 'primary' }), 'sim.throw', 'pitcher.throw');
   tag(kind.root, 'sim.kind', 'pitcher.kind');
   let shot = { ...presets(null).drop1[1] }, envelope = null, world = null, timer = 0;
 
@@ -76,12 +76,12 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     svg('line', { class: 'cross', x1: -plate, x2: plate }), svg('line', { class: 'cross', y1: -plate, y2: plate }),
     env, envText, way, hand, ball);
 
-  const preset = select('', [['', 'preset…'], ...Object.entries(presets(null)).map(([k, [t]]) => [k, t])], '', (k) => {
+  const preset = select('', [['', 'preset…'], ...Object.entries(presets(null)).map(([k, [t]]) => /** @type {[string, string]} */ ([k, t]))], '', (k) => {
     if (!k || !world?.launch) return; // (the presets' heights are the host's, from its launch table)
     set({ ...presets(world.launch)[k][1], azimuth: shot.azimuth, aim: shot.aim });
     preset.set('');
   });
-  const pool = select('', [], 'drops20', (..._a) => {}); // its options: the host's envelopes (configure)
+  const pool = select('', [], null, (..._a) => {}); // its options: the host's envelopes (configure)
   const die = tag(Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' }), 'sim.drop', 'pitcher.drop');
   const height = row('height', (x) => set({ ...shot, height: x })); // ranges from hello (configure)
   const distance = row('distance', (x) =>
@@ -127,9 +127,9 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   }
   function draw() {
     const [x, y] = shot.aim, a = shot.azimuth * RAD_PER_DEG, side = shot.by !== 'rest' && shot.distance > 0;
-    ball.setAttribute('cx', x); ball.setAttribute('cy', -y);
+    ball.setAttribute('cx', x); ball.setAttribute('cy', String(-y));
     const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
-    hand.setAttribute('cx', hx); hand.setAttribute('cy', hy);
+    hand.setAttribute('cx', String(hx)); hand.setAttribute('cy', String(hy));
     for (const [k, v] of [['x1', x], ['y1', -y], ['x2', hx], ['y2', hy]]) way.setAttribute(k, v);
     hand.style.display = way.style.display = side ? '' : 'none';
     height.set(shot.height); distance.set(shot.by === 'rest' ? 0 : shot.distance); spin.set(shot.spin);
@@ -184,13 +184,13 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
         put(mini, world.kind);
       } // none: a hub with no simulated world (the window is hidden: main.js, hello.verbs)
       env.setAttribute('r', envelope?.r_mm ?? 0);
-      envText.setAttribute('y', -(envelope?.r_mm ?? 0) - P * 0.04);
+      envText.setAttribute('y', String(-(envelope?.r_mm ?? 0) - P * 0.04));
       paint();
       draw();
       if (world) ask(); else onPreview(null);
     },
     frame(f) { // chosen on another page
-      if (f.sim && kind.get() !== f.sim.kind) { kind.set(f.sim.kind); put(mini, f.sim.kind); }
+      if (f.sim && kind.get() !== f.sim.kind) { if (world?.balls?.includes(f.sim.kind)) kind.set(f.sim.kind); put(mini, f.sim.kind); }
     },
     // why the commands wait (a pause, no link; null: they do not): the host refuses a new ball, and no frame would
     // put the old one back in the select. Preview stays (a paused world takes it: host/session/policy.py TAKEN)

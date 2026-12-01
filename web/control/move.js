@@ -9,7 +9,7 @@
 // The job's row (ui.js progressRow) is this Go's live progress: its planning (the host's stages as the frames say them, `certifying`:
 // certified and planned off the host's tick, ~0.1 s, seconds for a way out or a worker still building), then the move; the status line
 // says only how it ended or why Go waits.
-import { num } from './readout.js';
+import { num } from 'hwc/ui/format.js';
 import { button, el, note, progressRow, tag } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
@@ -28,7 +28,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   const out = el('output', {}, '60 %');
   range.addEventListener('input', () => { out.textContent = `${range.value} %`; });
   const speed = { get: () => +range.value };
-  const goBtn = tag(button('Go', go, true), 'move', 'move.go'), goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
+  const goBtn = tag(button('Go', go, { variant: 'primary' }), 'move', 'move.go'), goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
 
   function go() {

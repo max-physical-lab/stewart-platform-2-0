@@ -49,7 +49,7 @@ export function viewMenu({ show, feed, onReset }) {
     const r = button.getBoundingClientRect();
     pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`; pop.style.top = `${r.bottom + 8}px`;
   };
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !button.contains(e.target)) open(false); });
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !button.contains(/** @type {Node} */ (e.target))) open(false); });
   onEscape(() => { open(false); return false; }, ESC.dismiss);
   return { button, pop };
 }

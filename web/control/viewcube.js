@@ -14,7 +14,7 @@
 // (tests/viewcube.test.mjs); nothing touches the DOM until viewCube() is
 // called.
 import { DEG_PER_RAD } from '../shared/units.js';
-import { svg } from '../shared/dom.js';
+import { svg } from 'hwc/ui/dom.js';
 import { el } from './ui.js';
 
 const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
@@ -141,7 +141,7 @@ export function viewCube(v, orbit, parent = document.body) {
     if (press || e.button !== 0) return;
     orbit.stop(); // a turn under way ends where it is: the drag starts from what is shown
     const n = orbit.now();
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, cell: e.target.closest('.cell'), az: n.az, el: n.el, drag: false };
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, cell: /** @type {Element} */ (e.target).closest('.cell'), az: n.az, el: n.el, drag: false };
     cube.setPointerCapture(e.pointerId);
   });
   cube.addEventListener('pointermove', (e) => {

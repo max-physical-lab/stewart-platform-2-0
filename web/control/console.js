@@ -35,12 +35,12 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
   let kMax = null, top = 2, asked = null, held = false; // top: the ceiling, log2; asked: sent, until the frames carry it; held: a hand on it
   const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };
-  rate.addEventListener('input', () => { const v = settle(+rate.value, +rate.max); rate.value = v; show_(2 ** v); });
+  rate.addEventListener('input', () => { const v = settle(+rate.value, +rate.max); rate.value = String(v); show_(2 ** v); });
   const ask = (v) => { asked = { k: 2 ** v, t: performance.now() }; onRate(2 ** v); };
   rate.addEventListener('pointerdown', () => { held = true; });
   window.addEventListener('pointerup', () => { held = false; });
   rate.addEventListener('change', () => ask(+rate.value));
-  rate.addEventListener('dblclick', () => { const v = Math.min(0, +rate.max); rate.value = v; show_(2 ** v); ask(v); });
+  rate.addEventListener('dblclick', () => { const v = Math.min(0, +rate.max); rate.value = String(v); show_(2 ** v); ask(v); });
   const time = row('time', 'TIME', pause, rate, rateOut, rateMax);
   time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×';
 
@@ -120,7 +120,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       if (machine?.link) machine.link.hidden = !!simInfo;
       if (toolBtn) toolBtn.disturb.hidden = !simInfo?.disturb;
       if (!kMax) return;
-      rate.max = Math.log2(kMax);
+      rate.max = String(Math.log2(kMax));
       asked = null;
     },
     // every frame of a simulation: k the session's timescale, rtMax its ceiling (null: not measured yet)
@@ -132,7 +132,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       if (asked && (Math.abs(k - asked.k) < 1e-9 || performance.now() - asked.t > 2000)) asked = null;
       if (held) return;
       const want = Math.min(+rate.max, Math.log2(asked?.k ?? k));
-      if (Math.abs(+rate.value - want) > 1e-6) rate.value = want;
+      if (Math.abs(+rate.value - want) > 1e-6) rate.value = String(want);
       show_(2 ** want);
     },
     failedRate: () => { asked = null; },

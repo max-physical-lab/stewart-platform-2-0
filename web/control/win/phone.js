@@ -10,7 +10,7 @@
 // Not a phone: nothing here applies, the desk is as it was.
 import { phoneGroups, PLAN } from '../plan.js';
 import { ESC, onEscape } from '../pointer.js';
-import { store } from '../../shared/dom.js';
+import { store } from 'hwc/ui/dom.js';
 import { el } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
@@ -63,7 +63,7 @@ export function phoneShell({ desk, bar, onCover }) {
   const put = (x) => { h = x; desk.style.setProperty('--sheet', `${x}px`); onCover(); };
   head.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !mq.matches || window.innerWidth > window.innerHeight) return; // on its side: a column
-    if (e.target.closest('.segbar')) return; // a tap on Control | Monitor (a capture would take its click)
+    if (/** @type {Element} */ (e.target).closest('.segbar')) return; // a tap on Control | Monitor (a capture would take its click)
     drag = { y: e.clientY, from: h, dy: 0, t: performance.now(), v: 0, tap: e.target === grabber };
     head.setPointerCapture(e.pointerId);
     desk.classList.add('dragging');

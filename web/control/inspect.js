@@ -95,7 +95,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
     onShow();
   }
 
-  const now = button('Check now', check, true);
+  const now = button('Check now', check, { variant: 'primary' });
   const auto = liveSwitch({ key: 'stewart.collision.live', initial: true, titles: { live: 'check the target after every settled move',
     off: 'check on Check now only' }, onChange: (live) => { now.hidden = live; if (live) check(); } });
   const legs = rig.legs.map((_, i) => [`legs/leg_${i}`, `leg ${i}`]);
@@ -105,7 +105,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   const ghosted = checkbox('ghost the rest instead of hiding', false, (g) => { ghost = g; applyView(); });
   const menu = show.root.querySelector('select');
   // Show any pattern (a picked part): listed under `label` while it is shown.
-  const dropPicked = () => { const o = menu.querySelector('option[data-picked]'); if (o && o.value !== pattern) o.remove(); };
+  const dropPicked = () => { const o = /** @type {HTMLOptionElement | null} */ (menu.querySelector('option[data-picked]')); if (o && o.value !== pattern) o.remove(); };
   function showPattern(p, label = p) {
     menu.querySelector('option[data-picked]')?.remove();
     if (![...menu.options].some((o) => o.value === p)) {

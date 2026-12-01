@@ -6,8 +6,8 @@
 // parts (main.js): ghost, plot, showEst, word, say, now, facts, right (the column), makeBall, and `state`: the kinds' memory
 // between runs (the ball, the legs panel). Nothing here imports three: the page passes its builders in.
 import * as ui from '../control/ui.js';
-import { num } from '../control/readout.js';
-import { put } from '../shared/dom.js';
+import { num } from 'hwc/ui/format.js';
+import { put } from 'hwc/ui/dom.js';
 const LEG_SCALE = 0.5; // deg: a leg's error that fills its bar
 
 const simBall = {

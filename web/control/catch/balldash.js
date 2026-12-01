@@ -6,7 +6,7 @@
 // over time (the charts' feed: samples' ballR, estR) and the numbers.
 // Collapsed: how far off center the ball is.
 import { timeChart } from '../chart/timechart.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { el, put } from '../ui.js';
 
 const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);

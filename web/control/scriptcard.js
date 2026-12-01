@@ -12,14 +12,14 @@ export function scriptCard(send) {
   // state: idle | sent (Run sent, the host has not shown it yet) | running
   let scripts = {}, state = 'idle', mine = null; // mine: the script this page ran (only that one loops)
   const describe = note(), status = note();
-  const pick = select('script', [], '', (n) => describe.set(scripts[n] ?? ''));
+  const pick = select('script', [], null, (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   describe.root.dataset.min = loop.root.dataset.min = 'm';
 
   function run() {
     state = 'sent';
-    mine = pick.get();
+    mine = pick.get() ?? '';
     status.set('');
     send({ type: 'script', name: mine });
   }
@@ -30,7 +30,7 @@ export function scriptCard(send) {
 
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, tag(button('Run', run, true), 'script', 'script.run'), tag(button('Stop', stop), 'stopScript', 'script.stop')), status.root),
+      el('div', { class: 'cells two' }, tag(button('Run', run, { variant: 'primary' }), 'script', 'script.run'), tag(button('Stop', stop), 'stopScript', 'script.stop')), status.root),
     mini,
     // hello.scripts: name -> label
     configure(list) {
@@ -41,7 +41,7 @@ export function scriptCard(send) {
     // every frame: loop a finished script; a script stopped elsewhere is not ours to loop
     frame(f) {
       const s = f.host.script;
-      const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : pick.get();
+      const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : pick.get() ?? '';
       if (mini.textContent !== m) mini.textContent = m;
       if (state === 'sent') { if (s?.name === mine && s.elapsed < s.T) state = 'running'; return; } // another script still running is not ours starting
       if (!s) { state = 'idle'; return; }

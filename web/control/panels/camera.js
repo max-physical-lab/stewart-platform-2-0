@@ -3,7 +3,7 @@
 // and how old the host's last frame of it is (Balance); collapsed, whether
 // the ball is seen.
 import { eyeView } from '../eyeview.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { el, put } from '../ui.js';
 
 export function cameraPanel(desk, app) {

@@ -4,7 +4,7 @@
 // The kind (Hit | Hold | Sine | Wind) and the cap are the view's (view.js): the card shows them and reports the cap.
 // End loads is in the head (the title row), so it shows with the dock closed; the window's width is the dock's (guia.js).
 import { timeChart } from '../chart/timechart.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { button, el, note, put, slider, tag } from '../ui.js';
 import { copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
@@ -22,7 +22,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const sizeBox = el('div', {}, capSlider.root, capNote);
   const fieldsBox = el('div', { 'data-min': 'm' });
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
-  const apply = tag(button('Apply', () => fire(), true), 'sim.disturb', 'disturb.add');
+  const apply = tag(button('Apply', () => fire(), { variant: 'primary' }), 'sim.disturb', 'disturb.add');
   const endAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
   const stop = el('button', { class: 'btn', type: 'button', title: 'end every load and take the weight off (always on)',
     'aria-label': 'End loads', 'data-c': 'also', 'data-verb': 'sim.undisturb', 'data-widget': 'disturb.off', onclick: endAll }, 'End loads');

@@ -1,10 +1,10 @@
-// Small DOM builders for the user's control panel (control.html). Each
-// returns its root element plus the accessors the panel needs; styling lives
-// in look/components.css.
+// The control page's own builders: the tag helper (the data-verb / data-widget parity hook), the settled and shut transitions,
+// and the band slider (the Target sliders' walls, band.js). Every other builder is hwc's ui kit (hwc/ui/index.js), re-exported
+// here so the panels keep importing them from this file.
+import { slider as kitSlider } from 'hwc/ui/index.js';
 import { background, clamp } from './band.js';
-import { el, put } from '../shared/dom.js';
 
-export { el, put }; // the shared builders (shared/dom.js): the panels import them from here
+export * from 'hwc/ui/index.js';
 
 // the control's verb (`type.action`) and widget (the row's `widget`), on the element (the GUI half of the parity hook;
 // tests/control_verbs.test.mjs reads these literals, so both are written out at the call)
@@ -12,85 +12,6 @@ export function tag(node, verb, widget) {
   node.setAttribute('data-verb', verb);
   node.setAttribute('data-widget', widget);
   return node;
-}
-
-const heading = (text) => el('h2', {}, text);
-
-// A light control card (look/components.css .card) with a small-caps title.
-export const card = (title, ...children) => el('section', { class: 'card' }, heading(title), ...children);
-
-export function button(label, onclick, primary = false) {
-  return el('button', { class: primary ? 'btn primary' : 'btn', onclick }, label);
-}
-
-export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);
-
-// Range slider + number box kept in sync. onInput fires while dragging or
-// typing; onChange once the value settles (release / enter / blur). An
-// emptied or invalid box falls back to the value in effect. band({lo, hi},
-// soft) | band(null): the wall the value stays inside (band.js: clamped while
-// dragging or typing, the track painted: hatched past it, amber near it);
-// stale(on): the band shown is for another target (dimmed until a new one, and
-// not clamped to: the walk stops at the wall instead).
-// span(min, max): the track's ends anew (the value clamped into them).
-export function slider({ label, unit, min, max, step, value = 0, onInput, onChange = undefined }) {
-  const range = el('input', { type: 'range', min, max, step, value });
-  const num = el('input', { type: 'number', min, max, step, value, title: unit });
-  let cur = +value, wall = null, soft = 0, old = false; // the value in effect; its band, soft zone, stale
-  const set = (x) => { cur = x; range.value = x; num.value = x; };
-  const take = (x) => { // a value the user asked for, kept inside the wall
-    const y = clamp(x, old ? null : wall);
-    if (y !== x) { range.value = y; num.value = y; }
-    cur = y;
-    onInput(cur);
-  };
-  range.addEventListener('input', () => { num.value = range.value; take(+range.value); });
-  range.addEventListener('change', () => onChange?.(cur));
-  num.addEventListener('input', () => {
-    if (num.value === '' || !Number.isFinite(+num.value)) return;
-    range.value = num.value;
-    take(+num.value);
-  });
-  num.addEventListener('change', () => { num.value = cur; onChange?.(cur); });
-  const root = el('div', { class: 'row' }, el('label', { title: unit }, label), range, num);
-  return { root, set, get: () => cur,
-    band(b, s = 0) {
-      wall = b;
-      soft = s;
-      old = false;
-      range.classList.toggle('banded', !!b);
-      range.classList.remove('stale');
-      if (b) range.style.setProperty('--band-bg', background(b, min, max, soft));
-      else range.style.removeProperty('--band-bg');
-    },
-    span(lo, hi) {
-      min = lo;
-      max = hi;
-      for (const e of [range, num]) { e.min = lo; e.max = hi; }
-      set(Math.min(hi, Math.max(lo, cur)));
-      if (wall) range.style.setProperty('--band-bg', background(wall, min, max, soft));
-    },
-    stale(on) { old = on; range.classList.toggle('stale', on && !!wall); } };
-}
-
-export function select(label, options, value, onchange) {
-  const s = el('select', { onchange: () => onchange(s.value) },
-    ...options.map(([v, text]) => el('option', { value: v }, text)));
-  s.value = value;
-  return { root: el('label', { class: 'field' }, el('span', {}, label), s), get: () => s.value,
-    // new options ([[value, text]]), keeping the chosen one if it is still there
-    options(list, fallback) {
-      const keep = s.value;
-      s.replaceChildren(...list.map(([v, text]) => el('option', { value: v }, text)));
-      s.value = list.some(([v]) => String(v) === keep) ? keep : fallback;
-    },
-    set: (v) => { s.value = v; }, lock: (on) => { s.disabled = on; } };
-}
-
-export function checkbox(label, checked, onchange) {
-  const c = el('input', { type: 'checkbox', onchange: () => onchange?.(c.checked) });
-  c.checked = checked;
-  return { root: el('label', { class: 'check' }, c, label), get: () => c.checked };
 }
 
 // Apply a change without its transitions (look/components.css .settling): a
@@ -115,50 +36,33 @@ export function shut(region, closed) {
   region.inert = closed;
 }
 
-// A status line whose tone (ok / bad / warn / '') can change. lines (1 | 2):
-// a live note that keeps that many lines, empty or not, so the card does not
-// change height as it changes (longer text is clipped; its title has it all) —
-// except an error (tone bad), which is never clipped: it shows whole, however
-// many lines it takes (user 11-30: a refusal cut to "…" told nothing).
-export function note(lines = 0) {
-  const base = lines ? `note keep${lines}` : 'note';
-  const p = el('p', { class: base });
-  return { root: p, set: (text, tone = '') => {
-    p.textContent = text;
-    p.className = `${tone === 'bad' ? 'note' : base} ${tone}`;
-    if (lines) p.title = text;
-  } };
-}
-
-// A host job's live progress (Move's planning, the vision calibration's stills): a bar and its words, hidden while none runs.
-// show({value, max, text}): value null = the bar runs with no measure (a stage that says no fraction yet); show(null): hidden.
-export function progressRow() {
-  const bar = el('progress', { max: 1 }), words = el('span', { class: 'note' }, '');
-  const root = el('div', { class: 'progress-row', role: 'status', hidden: '' }, bar, words);
-  return { root, show(p) {
-    root.hidden = !p;
-    if (!p) return;
-    bar.max = Math.max(1, p.max ?? 1);
-    if (p.value == null) bar.removeAttribute('value'); else bar.value = p.value;
-    put(words, p.text);
-  } };
-}
-
-// Two presses within ARM_MS: the first arms (the page says so), a second of the same `what` within it sends (power.js Release, lease.js
-// Take control, the calibration's restore). clock(): ms.
-export const ARM_MS = 3000;
-export function arming(clock = () => performance.now()) {
-  let at = -Infinity, what = null;
-  return {
-    /** true: this press completes the two (and disarms); false: it arms `what` */
-    press(w) {
-      if (what === w && clock() - at < ARM_MS) { at = -Infinity; what = null; return true; }
-      at = clock(); what = w;
-      return false;
+// The kit's slider with the host's walls. band({lo, hi}, soft) | band(null): the wall the value stays inside (band.js:
+// clamped while dragging or typing, the track painted: hatched past it, amber near it); stale(on): the band shown is for
+// another target (dimmed until a new one, and not clamped to: the walk stops at the wall instead). span(min, max): the
+// track's ends anew (the value clamped into them).
+export function slider({ label, unit, min, max, step, value = 0, onInput, onChange = undefined }) {
+  let wall = null, soft = 0, old = false; // the value's band in effect, its soft zone, stale
+  let lo = min, hi = max; // the track's ends, which band.js paints against
+  // no step to the kit: its grid would snap every set() and drag to multiples of step, a visible change; the step stays the range's
+  // and the box's own (the arrow keys and the spinner), as it was
+  const k = kitSlider({ label, unit, min, max, value, onInput, onChange, limit: (x) => clamp(x, old ? null : wall) });
+  if (step != null) { k.range.setAttribute('step', String(step)); k.num?.setAttribute('step', String(step)); }
+  const paintBand = () => k.range.style.setProperty('--band-bg', background(wall, lo, hi, soft));
+  return { ...k,
+    band(b, s = 0) {
+      wall = b;
+      soft = s;
+      old = false;
+      k.range.classList.toggle('banded', !!b);
+      k.range.classList.remove('stale');
+      if (b) paintBand();
+      else k.range.style.removeProperty('--band-bg');
     },
-    /** armed for `w` and still within ARM_MS */
-    live: (w) => what === w && clock() - at < ARM_MS,
-    /** nothing armed (a press that sent something else) */
-    disarm() { at = -Infinity; what = null; },
-  };
+    span(a, b) {
+      lo = a;
+      hi = b;
+      k.span(a, b);
+      if (wall) paintBand();
+    },
+    stale(on) { old = on; k.range.classList.toggle('stale', on && !!wall); } };
 }

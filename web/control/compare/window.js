@@ -6,7 +6,7 @@
 import { DEG_PER_RAD } from '../../shared/units.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
-import { num } from '../readout.js';
+import { num } from 'hwc/ui/format.js';
 import { el, put } from '../ui.js';
 
 const LEG_SCALE = 0.5; // deg: a leg's residual bar's full width

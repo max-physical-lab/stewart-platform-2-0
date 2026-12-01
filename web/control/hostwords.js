@@ -7,5 +7,3 @@ export function setWords(m) {
   words.flick = m.sim?.hand?.flick ?? null;
   words.pushS = m.sim?.hand?.pushS ?? null;
 }
-// A host number for a sentence: '–' before hello; digits: decimals (toFixed) when given.
-export const show = (x, digits) => (x == null ? '–' : digits == null ? `${x}` : x.toFixed(digits));

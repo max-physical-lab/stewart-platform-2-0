@@ -4,7 +4,7 @@
 // the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
 import { el } from '../ui.js';
 import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
-import { show } from '../hostwords.js';
+import { show } from 'hwc/ui/format.js';
 import { rowOf } from '../verbmsg.js';
 
 /** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
