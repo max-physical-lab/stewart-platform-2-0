@@ -15,7 +15,7 @@ import numpy as np
 from host.verbs import PLATFORM
 from host.base.worker import Worker
 
-from .wiretap import WireTap
+from host.link.wiretap import WireTap
 
 ENV = "SP2_SHADOW"
 FEED_HZ = 20.0  # Hz: the feed's period

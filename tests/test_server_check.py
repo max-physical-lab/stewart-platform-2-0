@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from host.cal import calgeom
+from host.link import calgeom
 from host.link import linkio
 from host import machsel, preflight
 from core import paths

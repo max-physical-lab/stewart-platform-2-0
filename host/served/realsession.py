@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..cal import calgeom, geomsim, rezero, zerocheck
+from host.link import calgeom
+from host.cal import geomsim, rezero, zerocheck
 from .. import machsel
 from core import paths
 from ..safety import powerrules, powerview
@@ -58,7 +59,7 @@ class Session:
         self.host.power = "unknown"
         self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
-        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/cal/calgeom.py geom_of): the real machine's only
+        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
         self.mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu

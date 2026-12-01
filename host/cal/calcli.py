@@ -24,7 +24,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import calgeom, calhist
+from host.link import calgeom
+from host.cal import calhist
 from ..link.calmodel import CalibrationError
 from .calstore import CalStore, Conflict
 from core.rig import rig_of

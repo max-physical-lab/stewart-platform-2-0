@@ -8,7 +8,7 @@ from pathlib import Path
 from host.link import clocksync
 from host.shadow import events as ev
 from host.shadow import replay
-from host.shadow.wiretap import DOWN, UP
+from host.link.wiretap import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
 UPWARD = {"reply", "status", "health"}

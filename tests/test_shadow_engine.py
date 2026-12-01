@@ -13,7 +13,7 @@ from host.runner import Runner
 from host.shadow import engine
 from host.shadow import machine as shm
 from host.shadow.engine import Shadow
-from host.shadow.wiretap import DOWN, UP
+from host.link.wiretap import DOWN, UP
 
 SEED = 7
 

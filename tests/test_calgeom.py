@@ -1,10 +1,11 @@
-"""The geometry stamp (host/cal/calgeom.py geom_of) as the writers keep it: a trim stamps it, a writer with no rig drops it, restore brings back
+"""The geometry stamp (host/link/calgeom.py geom_of) as the writers keep it: a trim stamps it, a writer with no rig drops it, restore brings back
 the rev's own, and `calcli restamp --by NAME` stamps the rig's."""
 
 import json
 from dataclasses import replace
 
-from host.cal import calcli, calgeom, calib
+from host.cal import calcli, calib
+from host.link import calgeom
 from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.cal import calwrites

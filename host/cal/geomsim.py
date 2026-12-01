@@ -5,7 +5,7 @@ two cannot disagree on the mechanism (docs/bringup.md §4.2 Apply). No file: the
     uv run python -m host.cal.geomsim export [--store PATH]    REAL's accepted fit (its calibration store) -> core/paths.identified_path()
     uv run python -m host.cal.geomsim show                     what the file holds, or that there is none (CAD)
 
-The file carries the CAD geometry stamp (host/cal/calgeom.py `geom_of`) it was fitted against: a rig.json that has changed since is
+The file carries the CAD geometry stamp (host/link/calgeom.py `geom_of`) it was fitted against: a rig.json that has changed since is
 refused, not silently applied to a different CAD.
 """
 
@@ -20,7 +20,7 @@ import numpy as np
 
 from core import paths
 from core.rig import rig_of
-from host.cal import calgeom
+from host.link import calgeom
 from host.cal import geomread
 from kin import lash as LA
 from kin import mech as MK

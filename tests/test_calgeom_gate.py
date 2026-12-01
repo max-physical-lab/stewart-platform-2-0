@@ -1,5 +1,5 @@
 """The real machine's calibration gate (host/machsel.py gate): a file that loads opens the real machine, a store file included, with no
-human step in between; a file stamped for another geometry is refused (host/cal/calgeom.py), naming both values."""
+human step in between; a file stamped for another geometry is refused (host/link/calgeom.py), naming both values."""
 
 import copy
 import json
@@ -7,7 +7,8 @@ import json
 import numpy as np
 import pytest
 
-from host.cal import calgeom, calib, rezero
+from host.link import calgeom
+from host.cal import calib, rezero
 from host import machsel
 from host.cal.calstore import CalStore
 from host.served.realsession import Session

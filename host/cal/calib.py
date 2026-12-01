@@ -82,7 +82,7 @@ def trim_put(zero, at: str):
 def store_write(base: Calib, actor: str, reason: str, put, guard: tuple[str, ...], path: str | Path | None = None, *,
                 lock_timeout: float = 10.0, geom: dict | None = None, origin: dict | None = None) -> dict:
     """`put(doc)` changes the keys `actor` owns, under the store's lock. `base.rev` guards `guard` against a writer that came since
-    (Conflict); a file that is not there yet is created whole from `base`. `geom`: the rig's geometry (host/cal/calgeom.py geom_of) the
+    (Conflict); a file that is not there yet is created whole from `base`. `geom`: the rig's geometry (host/link/calgeom.py geom_of) the
     numbers are made for; the store stamps it on a host write. -> the file as written."""
     from .calstore import CalStore  # calstore imports this module lazily too
     path = Path(path) if path else default_path()

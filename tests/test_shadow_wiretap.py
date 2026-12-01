@@ -1,6 +1,6 @@
-"""The shadow's wire tap (host/shadow/wiretap.py): a bounded ring that counts what it drops and never raises; drained in order."""
+"""The shadow's wire tap (host/link/wiretap.py): a bounded ring that counts what it drops and never raises; drained in order."""
 
-from host.shadow.wiretap import DOWN, UP, WireTap
+from host.link.wiretap import DOWN, UP, WireTap
 
 
 class Clock:

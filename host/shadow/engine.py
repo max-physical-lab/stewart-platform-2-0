@@ -1,6 +1,6 @@
 """The shadow's engine: a simulator fed the bytes that crossed a real machine's link, beside it.
 A Worker factory (host/base/worker.py): `Shadow(rig, cal, opts)` builds once in the child; `feed(call, records, info)` replays the
-wire tap's records (host/shadow/wiretap.py; offline: a raw log's) and returns the frame's `shadow` block.
+wire tap's records (host/link/wiretap.py; offline: a raw log's) and returns the frame's `shadow` block.
 
 Time: the shadow's plant time is link time plus `shift` (the tape host's). The tape host sends what the real host sent, the
 last real TARGET with tag ≤ t − shift − L_down (L_down = off − θ, the downlink's one-way delay, a 10 s sliding minimum),

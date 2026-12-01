@@ -8,7 +8,7 @@ import numpy as np
 
 from host.link import wire
 from host.shadow import events as ev
-from host.shadow.wiretap import DOWN, UP
+from host.link.wiretap import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
 KIND = {"target": ev.Target, "power": ev.Power, "config": ev.Config, "origin": ev.Origin, "reply": ev.Reply, "status": ev.Status}

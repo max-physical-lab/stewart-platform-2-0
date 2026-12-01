@@ -10,7 +10,7 @@ import json
 
 
 def _refuse(msg: str) -> None:
-    from ..link.calmodel import CalibrationError  # host.cal.calib imports this module lazily too
+    from host.link.calmodel import CalibrationError  # host.cal.calib imports this module lazily too
     raise CalibrationError(msg)
 
 

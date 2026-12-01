@@ -21,7 +21,7 @@ from .linkwatch import LinkWatch
 from .rtt import Rtt
 
 if TYPE_CHECKING:
-    from ..shadow.wiretap import WireTap
+    from host.link.wiretap import WireTap
 
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STATUS gaps in a W-C session (1,324,244 within a connection): p50 1.25,
 # p99 1.65, p99.99 6.84 ms, max 108.6 ms; over 10 ms 57, over 20 ms 9, over 50 ms 2 (both host stalls, 87.6 and 108.6 ms). All 146 W-C
@@ -57,7 +57,7 @@ class LinkCore:
         self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/served/realdiag.py)
         self.cond = threading.Condition(self.lock)
         self.tp: Transport | None = None
-        self.tap: WireTap | None = None  # a read-only byte tap (host/shadow/wiretap.py WireTap): the raw log's bytes, also to the shadow
+        self.tap: WireTap | None = None  # a read-only byte tap (host/link/wiretap.py WireTap): the raw log's bytes, also to the shadow
         self.dec = wire.Decoder()
         self.msg: wire.StatusMsg | None = None  # the newest STATUS (kept across a loss: its last word)
         self.conn_status = 0  # STATUS frames on this connection

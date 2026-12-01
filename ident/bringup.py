@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 from core import paths
-from host.cal.calgeom import geom_of
+from host.link.calgeom import geom_of
 from host.cal.calstore import Conflict
 
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
@@ -139,7 +139,7 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
         print(f"{step}: {e}", file=sys.stderr)
         return 2
     try:
-        # the real file is stamped with the geometry the numbers were measured on (host/cal/calgeom.py); the sim's is not stamped
+        # the real file is stamped with the geometry the numbers were measured on (host/link/calgeom.py); the sim's is not stamped
         f.record(step, out, ctx.mode, geom=geom_of(ctx.rig) if ctx.mode == "real" else None)
     except Conflict as e:  # the host wrote a field this step is about to write (a rezero, a trim): its numbers were made for the old one
         print(f"{step}: {_changed(e, f)}", file=sys.stderr)

@@ -10,7 +10,7 @@ from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
 from host.link.wiremsg import Status
 from host.served.realmachine import RealMachine
-from host.shadow.wiretap import DOWN, UP, WireTap
+from host.link.wiretap import DOWN, UP, WireTap
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, Sender, StubPipe
 

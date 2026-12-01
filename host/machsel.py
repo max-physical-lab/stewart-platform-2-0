@@ -7,7 +7,7 @@
 `real` is refused unless the machine's calibration is present and valid (host/link/calmodel.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
 or the right one the wrong way. The refusal names the bring-up step that makes the missing part; a file made for another geometry is
-refused too (host/cal/calgeom.py). `emu` is wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
+refused too (host/link/calgeom.py). `emu` is wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from core import paths
 from .emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
 from .cal import calib as calibration
 from .link import calmodel
-from .cal import calgeom
+from host.link import calgeom
 from .link.calmodel import Calib, CalibrationError
 from .link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .opening import Opening
