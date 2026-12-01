@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { PRESET, endMsg, escapeStep, handsOn, impulseOf, streamMsg } from '../web/control/disturb/gmodel.js';
+import { endMsg, escapeStep, handsOn, impulseOf, streamMsg } from '../web/control/disturb/gmodel.js';
 import { analyse } from '../web/control/disturb/gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg } from '../web/control/disturb/gtarget.js';
 
@@ -48,12 +48,8 @@ test('Sine: a wiggle is read, and looped at its own frequency', () => {
 });
 
 test('Wind: a gust on release, its size the level, for 10 s', () => {
-  const g = noiseMsg(TARGETS.plate, [0, 0], 4, [1, 0, 0]);
+  const g = noiseMsg(TARGETS.plate, [0, 0], 4, [1, 0, 0], 10);
   assert.deepEqual([g.profile, g.size, g.T], ['noise', 4, 10]);
-});
-
-test('the kinds the dock offers are the card’s presets', () => {
-  assert.deepEqual(Object.values(PRESET), ['tap', 'press', 'sine', 'wind']);
 });
 
 test('Escape: a press in progress is pointer.js’s; else Lift off, the kind to Hit, the tool to Move, in that order', () => {

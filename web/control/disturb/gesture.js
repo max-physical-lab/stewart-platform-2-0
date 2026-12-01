@@ -166,7 +166,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
       if (s.kind === 'wind') { // a gust: the level's size, along the level's direction
         const L = level(p, e);
         endPress(false);
-        if (L && L.level > 0) ctx.send(noiseMsg(p.T, p.hit.xy, L.level, L.dir));
+        if (L && L.level > 0) ctx.send(noiseMsg(p.T, p.hit.xy, L.level, L.dir, ctx.windS()));
         hud.clearSay();
         return;
       }

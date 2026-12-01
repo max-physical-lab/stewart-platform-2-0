@@ -15,7 +15,7 @@
 // sliders; large: spin and the numbers.
 import { words } from '../hostwords.js';
 import { button, el, note, put, select, tag } from '../ui.js';
-import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from './throwspec.js';
+import { BY, PRESETS, command, fromLog, randomShot, toLog } from './throwspec.js';
 
 // Keep (x, y) within R: the axis being moved gives way.
 export function clampDisc(xy, R, moved) {
@@ -78,16 +78,20 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     set({ ...PRESETS[k][1], azimuth: shot.azimuth, aim: shot.aim });
     preset.set('');
   });
-  const pool = select('', Object.entries(ENVELOPES), 'drops20', (..._a) => {});
+  const pool = select('', [], 'drops20', (..._a) => {}); // its options: the host's envelopes (configure)
   const die = tag(Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' }), 'sim.drop', 'pitcher.drop');
   const height = row('height', { lo: 10, hi: 20000, unit: 'mm' }, (x) => set({ ...shot, height: x }));
   const distance = row('distance', { lo: 100, hi: 20000, zero: true, unit: 'mm' }, (x) =>
     set({ ...shot, distance: x, by: x && shot.by === 'rest' ? 'apex' : shot.by, value: x && shot.by === 'rest' ? shot.height + 1000 : shot.value }));
   const by = select('', BY.map((b) => [b, b === 'rest' ? 'from rest' : b]), 'rest', (b) => set({ ...shot, by: b, value: start(b) }));
-  const rows = Object.fromEntries(Object.entries(RANGE).map(([b, r]) => [b, row('', r, (x) => set({ ...shot, value: x }))]));
+  let rows = {}; // the launch sliders by mode, from the host's table: built by buildLaunch (configure)
+  function buildLaunch(range) {
+    rows = Object.fromEntries(Object.entries(range).map(([b, r]) => [b, row('', r, (x) => set({ ...shot, value: x }))]));
+    launch.replaceChildren(by.root, ...Object.values(rows).map((r) => r.root), arc.root);
+  }
   const arc = select('', [['low', 'flat arc'], ['high', 'lob arc']], 'low', (a) => set({ ...shot, arc: a }));
   const spin = row('spin', { lo: -100, hi: 100, log: false, unit: 'rev/s' }, (x) => set({ ...shot, spin: x }));
-  const launch = el('div', { class: 'launch' }, by.root, ...Object.values(rows).map((r) => r.root), arc.root);
+  const launch = el('div', { class: 'launch' }, by.root, arc.root);
   const outs = Object.fromEntries(['speed', 'time', 'impact', 'where'].map((k) => [k, el('b', {}, '–')]));
   const badge = el('span', { class: 'badge' }, '');
   const readout = el('div', { class: 'readout four' }, el('span', {}, 'release ', outs.speed), el('span', {}, 'flight ', outs.time),
@@ -139,7 +143,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     status.set('');
     if (pool.get() === 'verified' && envelope) { // the host rolls it, as Balance's Monte Carlo draws them (host/world.py)
       sim('drop', { roll: 'verified' }); onThrow(); // and drops it: its sideways speed is no field of the card's throw
-    } else set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate));
+    } else if (world?.launch) set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate, world.launch.envelopes));
   }
   function go() { status.set(''); sim('throw', command(shot)); onThrow(); }
 
@@ -163,6 +167,10 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a hub with no simulated world
     configure(sim_) {
       world = sim_ ?? null;
+      if (world?.launch) { // the host's launch table and envelopes (host/pitch.py)
+        buildLaunch(world.launch.range);
+        pool.options(Object.entries(world.launch.envelopes).map(([k, e]) => [k, e.label]), 'drops20');
+      }
       flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${world?.hand?.flick ?? words.flick} mm/s)`;
       pushBtn.dataset.base = pushBtn.title = `a steady push on the ball for ${world?.hand?.pushS ?? words.pushS} s`;
       envelope = world?.drop ?? null;

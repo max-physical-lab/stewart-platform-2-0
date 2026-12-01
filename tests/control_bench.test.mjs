@@ -10,6 +10,8 @@ import { rowOf, setVerbs } from '../web/control/verbmsg.js';
 
 // the host's rows (tests/verb_rows.json: hello.verbs of the crank-level rig, pinned by tests/test_verbs.py): every bound comes from them
 setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
+// hello.moveLimits (tests/hello_rows.json, pinned by tests/test_hello_rows.py): the move's budget and theta range
+const LIM = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')).moveLimits;
 const TRIM = rowOf('calrun', 'trim'), CURRENT = rowOf('calrun', 'current'), MOVE = rowOf('move');
 import { makeGauge } from '../web/control/bench/gauge.js';
 
@@ -31,13 +33,14 @@ test('trim: a leg 0-5 and a step within the row bound (|deg| <= 2), not 0: the h
 });
 
 test('move: legs, a theta in the rig range, a speed share in (0,1] (the row bound)', () => {
-  assert.deepEqual(moveMsg(MOVE, [1, 2], 40, 0.5), { type: 'move', target: 40, legs: [1, 2], speed: 0.5 });
-  assert.equal(moveMsg(MOVE, [1], 40).speed * 15, 7);
-  assert.equal(moveMsg(MOVE, 'all', 40).legs, 'all');
-  assert.throws(() => moveMsg(MOVE, [], 40), RangeError);
-  assert.throws(() => moveMsg(MOVE, [0], 96), RangeError);
-  assert.throws(() => moveMsg(MOVE, [0], 40, 1.5), RangeError);
-  assert.throws(() => moveMsg(MOVE, [0], 40, 0), RangeError);
+  assert.deepEqual(moveMsg(MOVE, [1, 2], 40, 0.5, LIM), { type: 'move', target: 40, legs: [1, 2], speed: 0.5 });
+  assert.equal(moveMsg(MOVE, [1], 40, 7 / 15, LIM).speed * 15, 7);
+  assert.throws(() => moveMsg(MOVE, [1], 40, 0.5), RangeError); // no limits before the first hello
+  assert.equal(moveMsg(MOVE, 'all', 40, 0.5, LIM).legs, 'all');
+  assert.throws(() => moveMsg(MOVE, [], 40, 0.5, LIM), RangeError);
+  assert.throws(() => moveMsg(MOVE, [0], 96, 0.5, LIM), RangeError);
+  assert.throws(() => moveMsg(MOVE, [0], 40, 1.5, LIM), RangeError);
+  assert.throws(() => moveMsg(MOVE, [0], 40, 0, LIM), RangeError);
 });
 
 test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate is kept only when positive', () => {

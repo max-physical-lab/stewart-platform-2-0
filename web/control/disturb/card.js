@@ -6,7 +6,7 @@
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
 import { button, el, note, put, slider, tag } from '../ui.js';
-import { PRESET, copyText } from './gmodel.js';
+import { copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 import { dockPx } from './guia.js';
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
@@ -35,6 +35,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
     return el('div', { class: 'chart', style: 'height: 64px' }, c); };
   let feed = null; // set by configure (the charts read it)
+  let presets = {}; // the dock's kind → its preset: hello.sim.disturb.dock.presets (host/kinds.py DOCK)
 
   // the preset as the card edits it, and its range (the host's limit for the shape and target)
   const preset = () => (name ? { ...kinds[name], ...edits } : null);
@@ -88,9 +89,10 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   return {
     win: w,
     copyLast, stopAll: endAll, hasLast: () => !!last,
-    // hello.sim.disturb: {kinds, limits, massMax}; null: a real machine (nothing to disturb with)
+    // hello.sim.disturb: {kinds, limits, massMax, dock}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
       kinds = d?.kinds ?? {};
+      presets = d?.dock?.presets ?? {};
       limits = d?.limits ?? {};
       massMax = d?.massMax ?? 1;
       if (theFeed && !feed) {
@@ -105,7 +107,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
     },
     // the view's kind (Hit | Hold | Sine | Wind, as its preset) and cap: shown and sent by the card
     show(kind, cap) {
-      const next = PRESET[kind] ?? null;
+      const next = presets[kind] ?? null;
       if (next !== name) edits = {};
       name = next;
       pct = cap;

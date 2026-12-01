@@ -3,7 +3,8 @@
 
 - `block(h, st)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
   and rates, `unreachable`, `lost`, `folded` (host/host.py);
-- `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance);
+- `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance,
+  moveLimits from `move_limits()`);
 - `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant;
 - `HelloView`/`hello_of` and `envelope`: the one hello and the one frame envelope both sessions build (realframe.py, report.py)."""
 
@@ -27,6 +28,7 @@ from . import verbs
 from .safety import powerrules, powerview
 from .leasing import LEASE_RENEW_S
 from .plan import RPM_MAX, TORQUE_SHARE
+from .cranklevel.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
 from .scripts import SCRIPTS
 
 CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
@@ -105,12 +107,18 @@ def no_mode(**running) -> dict:
                                certifying=None), **running})
 
 
+def move_limits() -> dict:
+    """hello.moveLimits: the crank rig's move budget (deg/s) and theta range (deg); the legs bench checks its inputs against them."""
+    return {"peakMaxDegS": MOVE_PEAK_MAX, "thetaDeg": [TH_MIN, TH_MAX]}
+
+
 def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
     """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target."""
     return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE, "ratio": ratio,
             "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
-            "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance}
+            "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance,
+            "moveLimits": move_limits()}
 
 
 def calibration_info(kind: str, path=None) -> dict | None:

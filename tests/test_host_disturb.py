@@ -200,3 +200,15 @@ def test_reading_the_plant_does_not_move_it():
                 p.ball_state()
         out.append((p.d.qpos.copy(), p.d.qvel.copy(), p.s))
     assert out[0][2] == out[1][2] and np.array_equal(out[0][0], out[1][0]) and np.array_equal(out[0][1], out[1][1])
+
+
+def test_the_dock_presets_and_the_shapes_that_stay_are_in_hello():
+    """The page's dock opens the host's presets and ends the loads the host says stay (hello.sim.disturb.dock): none copied on the page."""
+    from host.kinds import GESTURES
+
+    dock = disturb.hello()["dock"]
+    assert dock["presets"] == {"hit": "tap", "hold": "press", "sine": "sine", "wind": "wind"}
+    assert set(dock["presets"].values()) <= set(KINDS) | set(GESTURES)
+    assert dock["stays"] == ["hold", "sine", "chirp"]
+    assert dock["windS"] == KINDS["wind"]["T"]
+

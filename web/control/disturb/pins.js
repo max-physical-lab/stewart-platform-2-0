@@ -1,8 +1,6 @@
 // A load that stays (held with Hold or Shift, looped with Sine, a weight set down) keeps its arrow in the scene (draw.js)
 // and gets a small ✕ chip at the spot it acts, named in the shared words: pressing it ends that load (`undisturb` with
 // its id). Chips are DOM over the canvas, moved when a frame or the camera does; nothing runs while there are none.
-const STAYS = ['hold', 'sine', 'chirp']; // the shapes a hand leaves acting (host/kinds.py)
-const stays = (e) => e.kind === 'weight' || STAYS.includes(e.shape); // a weight stays too (its id ends it)
 
 // v: viewer; loads: draw.js (anchor, onTop); send(msg): to the host; controls: the orbit's (the chips follow the camera)
 export function makePins(v, loads, send, controls) {
@@ -27,8 +25,13 @@ export function makePins(v, loads, send, controls) {
   controls?.addEventListener('change', onChange);
   window.addEventListener('resize', onResize);
 
+  let stayShapes = []; // the shapes a hand leaves acting: hello.sim.disturb.dock.stays (host/kinds.py STAYS)
+  const stays = (e) => e.kind === 'weight' || stayShapes.includes(e.shape); // a weight stays too (its id ends it)
+
   return {
     place,
+    // hello.sim.disturb.dock (the host's shapes that stay)
+    hello(dock) { stayShapes = dock?.stays ?? []; },
     // the frame's sim.disturb events and ball: chips for the loads that stay
     frame(d, ball) {
       const mine = (d?.events ?? []).filter((e) => e.live && stays(e));

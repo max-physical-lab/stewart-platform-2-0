@@ -7,6 +7,7 @@
 // a side throw followed in the air beyond the edge; the trail's window.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { arcPoints, makeAim } from '../web/control/catch/aim.js';
 import { clampDisc } from '../web/control/catch/pitcher.js';
@@ -14,7 +15,10 @@ import { catchStatus } from '../web/control/catch/status.js';
 import { rotationOf } from 'hwc/shared/kin/math.js';
 import { dropHeight, makeTracker, onPlate } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
-import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
+import { BY, PRESETS, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
+
+// the host's launch table (hello.sim.launch: tests/hello_rows.json, pinned by tests/test_hello_rows.py): the sliders' ranges and the envelopes
+const { range: RANGE, envelopes: ENVELOPES } = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')).launch;
 
 const DEG = Math.PI / 180;
 const C = [0, 0, 148.568], TOP = 43, R = 21.35;
@@ -174,7 +178,7 @@ test('presets and random throws are complete shots; the log sliders invert', () 
   const rng = () => (x = (x * 9301 + 49297) % 233280 / 233280);
   for (const kind of Object.keys(ENVELOPES).filter((k) => k !== 'verified')) {
     for (let i = 0; i < 50; i++) {
-      const s = randomShot(kind, 140, rng);
+      const s = randomShot(kind, 140, ENVELOPES, rng);
       assert.ok(Math.hypot(...s.aim) <= 0.6 * 140 + 1 && s.height >= 10 && s.height <= 20000, kind);
       if (kind === 'throws') assert.ok(s.distance >= 1000 && s.by === 'apex' && s.value > s.height);
       if (kind === 'drops1') assert.ok(s.height <= 1000 && s.by === 'rest');

@@ -3,7 +3,7 @@
 // primitive (host/primitive.py): target × kind × profile, and the same press gives all of them by the dock's kind:
 // a click is an impulse, a drag a stream (Hold: kept on release, Sine: looped, Wind: a gust on release).
 // The caps are the host's (hello.sim.disturb.gesture), scaled by the card's percentage.
-import { MIN_PX, WIND_S, magnitude } from './gmodel.js';
+import { MIN_PX, magnitude } from './gmodel.js';
 
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
 const LOOP_S = 20; // s a looped wiggle lasts (the ✕ ends it sooner)
@@ -36,9 +36,9 @@ export function loopMsg(T, xy, l) {
     ...(f1 === undefined ? { f: +f.toFixed(2) } : { f0: +f.toFixed(2), f1: +f1.toFixed(2) }), T: LOOP_S,
     dir: T.kind === 'torque' ? 'yaw' : r4(axis) };
 }
-// Wind: a gust of rms `size` along dir for WIND_S s (host/primitive.py noise)
-export const noiseMsg = (T, xy, size, dir) => ({ ...head(T, 'noise'), size: +size.toPrecision(3), ...where(T, xy),
-  dir: T.kind === 'torque' ? [0, 0, 1] : r4(dir), T: WIND_S });
+// Wind: a gust of rms `size` along dir for windS s (hello.sim.disturb.dock.windS: the host's wind preset)
+export const noiseMsg = (T, xy, size, dir, windS) => ({ ...head(T, 'noise'), size: +size.toPrecision(3), ...where(T, xy),
+  dir: T.kind === 'torque' ? [0, 0, 1] : r4(dir), T: windS });
 export const weightMsg = (xy, kg) => ({ type: 'sim', action: 'disturb', target: 'plate', kind: 'mass', size: kg, point: r1(xy) });
 
 // the level a drag makes now: h = [x, y] the unit horizontal drag on the plate (world), s = [x, up] the unit screen

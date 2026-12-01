@@ -13,8 +13,6 @@ export const TOUCH_PX = 14; // ...and a finger's (less exact)
 // the four kinds of the dock: Hit (a click is a hit, a drag the level while it is held), Hold (the level stays after
 // release, until its ✕), Sine (a wiggle is looped at its own frequency), Wind (a drag's release is a gust)
 export const KINDS = [['hit', 'Hit'], ['hold', 'Hold'], ['sine', 'Sine'], ['wind', 'Wind']];
-export const PRESET = { hit: 'tap', hold: 'press', sine: 'sine', wind: 'wind' }; // the card's preset of each kind (host/kinds.py)
-export const WIND_S = 10; // s a gust lasts (host/primitive.py noise)
 // a click on the ball or the table, with no drag: the direction the dock's arrow cycles through
 export const DIRS = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
 

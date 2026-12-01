@@ -59,7 +59,7 @@ def rt(live, k: float) -> float:
 def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     """hello.sim: what only a simulation has, as the page's tools read it (the pitcher, the disturbances, pause and the timescale): the
     balls and this one, the plate's top, the timescale and its ceiling, the hand, the drops Balance is verified for, the disturbances'
-    kinds and caps (host/disturb.py hello). None: no emulator (a real machine)."""
+    kinds and caps (host/disturb.py hello), the launch table and envelopes (host/pitch.py launch_table). None: no emulator (a real machine)."""
     emu = getattr(live.session, "emulator", None)
     if emu is None:
         return None
@@ -68,12 +68,14 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
 
     from . import disturb, emutime
     from .link.linkio import MAX_K
+    from .pitch import launch_table
     from .world import FLICK, PUSH_S
 
     t = emutime.state(live.session.clock)
     return {"balls": list(BALLS), "kind": emu.ball_kind, "plateTop": plate_top, "k": t["k"], "paused": t["paused"], "throw": live.throw,
             "hand": {"flick": FLICK, "pushS": PUSH_S}, "kMax": MAX_K,
             "drop": {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}, "landed_mm": LANDED_MM, "dwell": DWELL,
+            "launch": launch_table(),
             "disturb": disturb.hello(rate, BALLS[emu.ball_kind], tilt_max)}
 
 

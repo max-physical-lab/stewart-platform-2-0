@@ -47,6 +47,25 @@ AIM_OFF = 500.0  # mm: an aim beyond the plate's edge by at most this much
 SLACK = 1000.0  # mm: a release's own bounds past the aimed form's (an aim off the axis, on a tilted plate)
 ARC_DT, ARC_EVERY, ARC_T = 2e-3, 5, 12.0  # s: the arc's RK4 step, every 5th row drawn (10 ms), its longest flight
 MM = 1e-3
+# the launch sliders the Pitcher page offers, per mode (lo, hi, unit; log: a log slider; fix: decimals shown)
+LAUNCH_RANGE = {
+    "speed": {"lo": 0.5, "hi": 60, "unit": "m/s", "log": True, "fix": 1},
+    "elevation": {"lo": -89, "hi": 89, "unit": "°", "log": False, "fix": 0},
+    "time": {"lo": 0.05, "hi": 5, "unit": "s", "log": True, "fix": 2},
+    "apex": {"lo": 10, "hi": 30000, "unit": "mm", "log": True, "fix": 0},
+}
+# the random envelopes the die rolls: a drop's height, or a throw's height, distance and apex above it (log-uniform, mm)
+ENVELOPES = {
+    "drops1": {"label": "drops ≤ 1 m", "height": [10, 1000]},
+    "drops20": {"label": "drops ≤ 20 m", "height": [10, 20000]},
+    "throws": {"label": "throws", "height": [200, 3000], "distance": [1000, 6000], "apex": [200, 2500]},
+    "verified": {"label": "Balance's drops"},  # rolled by the host (host/world.py), not here
+}
+
+
+def launch_table() -> dict:
+    """hello.sim.launch: the launch sliders per mode and the random envelopes the page's die rolls."""
+    return {"range": LAUNCH_RANGE, "envelopes": ENVELOPES}
 
 
 @dataclass(frozen=True)

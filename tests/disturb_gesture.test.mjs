@@ -55,7 +55,7 @@ test('every target is a host primitive: its stream, tap, hold, noise and loop', 
   const ch = loopMsg(TARGETS.table, [0, 0], { f: 1, f1: 4, amp: 3, axis: [0, 1, 0] });
   assert.deepEqual([ch.f0, ch.f1, ch.f], [1, 4, undefined]);
   assert.equal(loopMsg(TARGETS.rim, [0, 0], { f: 2, amp: 1, axis: [0, 0, 1] }).dir, 'yaw');
-  assert.deepEqual(noiseMsg(TARGETS.plate, [1, 2], 1.23456, [0, 1, 0]), { type: 'sim', action: 'disturb', target: 'plate',
+  assert.deepEqual(noiseMsg(TARGETS.plate, [1, 2], 1.23456, [0, 1, 0], 10), { type: 'sim', action: 'disturb', target: 'plate',
     kind: 'force', profile: 'noise', size: 1.23, point: [1, 2], dir: [0, 1, 0], T: 10 });
   assert.deepEqual(weightMsg([10.04, 3], 0.2), { type: 'sim', action: 'disturb', target: 'plate', kind: 'mass', size: 0.2, point: [10, 3] });
 });

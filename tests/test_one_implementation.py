@@ -151,8 +151,7 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, None, "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, None, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, None, "pose-rotation"),
-    ("page: the throw range table is host-owned (D3)", _range_tables(), set(),
-     "19 §14 D3 (no plan row yet: the page reads hello)", "page-ranges"),
+    ("page: the throw range table is host-owned (D3)", _range_tables(), set(), None, "page-ranges"),
 ]
 
 

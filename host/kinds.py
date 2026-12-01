@@ -53,6 +53,10 @@ GESTURES = {  # the primitive's own recipes (host/primitive.py): not offered as 
     "drag": {"label": "Dragged push", "shape": "stream", "on": "force", "size": 1.0, "at": [0, 0], "dir": [1, 0, 0]},
 }
 ALL = {**KINDS, **GESTURES}
+# the shapes a hand leaves acting until its ✕ ends them (the page's pins)
+STAYS = ("hold", "sine", "chirp")
+# the dock's kinds and the preset each one opens (KINDS or GESTURES above)
+DOCK = {"hit": "tap", "hold": "press", "sine": "sine", "wind": "wind"}
 FIELDS = {"shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "mean", "lo", "hi", "at", "dir", "axis",
           "mass", "seed"}
 

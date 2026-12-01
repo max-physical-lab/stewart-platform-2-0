@@ -3,7 +3,7 @@
 // leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
 // the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
 import { el } from '../ui.js';
-import { PEAK_MAX, TH_RANGE, legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
+import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
 import { rowOf } from '../verbmsg.js';
 
 const fmt = (x) => (x === null || x === undefined ? '–' : x.toFixed(1));
@@ -18,8 +18,9 @@ export function legsPanel(desk, send) {
     rows.push(cells);
     table.append(el('tr', {}, el('th', {}, `leg ${leg}`), cells.th, cells.cmd, cells.err));
   }
-  const to = el('input', { type: 'number', value: '40', min: String(TH_RANGE[0]), max: String(TH_RANGE[1]), step: '0.5', class: 'legs-to' });
-  const peak = el('input', { type: 'number', value: '7', min: '0.1', max: String(PEAK_MAX), step: '0.5', class: 'legs-peak' });
+  const to = el('input', { type: 'number', value: '40', step: '0.5', class: 'legs-to' });
+  const peak = el('input', { type: 'number', value: '7', min: '0.1', step: '0.5', class: 'legs-peak' });
+  let lim = null; // hello.moveLimits: the bounds the inputs and the move are checked against (none until the first hello)
   const run = el('p', { class: 'legs-run' }, 'no run');
 
   function attempt(build) {
@@ -34,7 +35,7 @@ export function legsPanel(desk, send) {
   const controls = el('div', { class: 'legs-controls' },
     el('button', { type: 'button', onclick: () => attempt(() => startMsg({ mode: 'arrive', to: +to.value, peak: +peak.value })) }, 'arrive'),
     el('button', { type: 'button', onclick: () => attempt(() => startMsg({ mode: 'roundtrip', to: +to.value, peak: +peak.value })) }, 'roundtrip'),
-    el('button', { type: 'button', onclick: () => attempt(() => moveMsg(rowOf('move'), 'all', +to.value, Math.min(1, +peak.value / PEAK_MAX))) }, 'move all'),
+    el('button', { type: 'button', onclick: () => attempt(() => moveMsg(rowOf('move'), 'all', +to.value, Math.min(1, +peak.value / (lim?.peakMaxDegS ?? NaN)), lim)) }, 'move all'),
     el('button', { type: 'button', onclick: () => attempt(() => pauseMsg(false)) }, 'pause'),
     el('button', { type: 'button', onclick: () => attempt(() => pauseMsg(true)) }, 'resume'));
   const root = el('div', { class: 'legs-bench' }, table, el('label', {}, 'to ', to, ' deg, peak ', peak, ' deg/s'), controls, run, say);
@@ -44,6 +45,13 @@ export function legsPanel(desk, send) {
 
   return {
     card,
+    /** hello.moveLimits (host/hostframe.py): the inputs' bounds, and what the move is checked against */
+    hello(m) {
+      lim = m.moveLimits ?? null;
+      if (!lim) return;
+      to.min = String(lim.thetaDeg[0]); to.max = String(lim.thetaDeg[1]);
+      peak.max = String(lim.peakMaxDegS);
+    },
     /** the frame's legs block: { state, theta, note, run, … } (host/cranklevel/rigengine.py snapshot) */
     frame(legs) {
       if (has !== (legs !== undefined)) card.show(has = legs !== undefined);

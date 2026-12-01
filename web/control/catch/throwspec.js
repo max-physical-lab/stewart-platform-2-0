@@ -52,23 +52,14 @@ export function fromLog(p, lo, hi, zero = false) {
   return lo * (hi / lo) ** Math.min(1, Math.max(0, p));
 }
 
-// Each `by`'s value range and unit (the card's slider: log but elevation's).
-export const RANGE = {
-  speed: { lo: 0.5, hi: 60, unit: 'm/s', log: true, fix: 1 },
-  elevation: { lo: -89, hi: 89, unit: '°', log: false, fix: 0 },
-  time: { lo: 0.05, hi: 5, unit: 's', log: true, fix: 2 },
-  apex: { lo: 10, hi: 30000, unit: 'mm', log: true, fix: 0 },
-};
-
-// Random throws over an envelope (rng() in [0, 1)); plate: the plate's radius mm.
-// verified: one of Balance's drops (hello.sim.drop): rolled and dropped by the host (pitcher.js roll).
-export const ENVELOPES = { drops1: 'drops ≤ 1 m', drops20: 'drops ≤ 20 m', throws: 'throws', verified: 'Balance\'s drops' };
+// Random throws over the host's envelope (hello.sim.launch.envelopes: kind → { height: [lo, hi] mm, and for a throw distance and
+// apex: the offset above the height, log-uniform }); rng() in [0, 1); plate: the plate's radius mm. A kind with no distance is a drop.
 const logU = (rng, lo, hi) => lo * (hi / lo) ** rng();
-export function randomShot(kind, plate, rng = Math.random) {
+export function randomShot(kind, plate, env, rng = Math.random) {
   const a = 2 * Math.PI * rng(), r = 0.6 * plate * Math.sqrt(rng());
   const aim = [Math.round(r * Math.cos(a)), Math.round(r * Math.sin(a))];
-  const az = Math.round(360 * rng());
-  if (kind === 'drops1' || kind === 'drops20') return shot({ aim, azimuth: az, height: Math.round(logU(rng, 10, kind === 'drops1' ? 1000 : 20000)) });
-  const height = Math.round(logU(rng, 200, 3000)), distance = Math.round(logU(rng, 1000, 6000));
-  return shot({ aim, azimuth: az, height, distance, by: 'apex', value: Math.round(height + logU(rng, 200, 2500)) });
+  const az = Math.round(360 * rng()), e = env[kind];
+  if (!e.distance) return shot({ aim, azimuth: az, height: Math.round(logU(rng, ...e.height)) });
+  const height = Math.round(logU(rng, ...e.height)), distance = Math.round(logU(rng, ...e.distance));
+  return shot({ aim, azimuth: az, height, distance, by: 'apex', value: Math.round(height + logU(rng, ...e.apex)) });
 }

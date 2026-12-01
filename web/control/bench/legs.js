@@ -1,14 +1,13 @@
 // The legs bench's logic (the crank-level rig's page, docs/unify-plan/12 §3.6): the six-leg table, the messages of its verbs, the run's
 // progress. Pure: no DOM, no socket. The window that shows it is the layout's (U7, not yet chosen). Every verb message is built by
 // verbMsg from the verb's row in hello.verbs (web/control/verbmsg.js): its bounds are the host's, not copied here. What stays here is
-// what no verb row declares: a theta (the rig-typed `target`), a script's peak (deg/s), the run shapes.
+// what no verb row declares: a theta (the rig-typed `target`), a script's peak (deg/s), the run shapes. The move's limits are the host's
+// (hello.moveLimits, host/hostframe.py), passed in.
 
 import { verbMsg } from '../verbmsg.js';
 
 export const LEGS = [0, 1, 2, 3, 4, 5];
 export const TRIM_STEPS = [-1, -0.1, 0.1, 1]; // deg: the trim buttons (a ± step each)
-export const TH_RANGE = [0, 95]; // deg: a move's theta (crankmap TH_MIN..TH_MAX)
-export const PEAK_MAX = 15; // deg/s: the fastest move (crankmap MOVE_PEAK_MAX)
 export const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -30,11 +29,13 @@ export function trimMsg(row, leg, deg) {
 }
 
 /** move on the crank-level rig (12 §3.3) from the move row: `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the
- *  budget PEAK_MAX deg/s (host/cranklevel/rigdata.py MOVE_SPEED['crank-level'] = 7 / 15). The theta range is the rig's (TH_RANGE: rig-typed, no row bound). */
-export function moveMsg(row, legs, theta, speed = 7 / PEAK_MAX) {
+ *  budget lim.peakMaxDegS. `lim` is hello.moveLimits ({peakMaxDegS, thetaDeg: [lo, hi]}); none before the first hello: refused. */
+export function moveMsg(row, legs, theta, speed, lim) {
+  if (!lim) throw new RangeError('move: the rig\'s limits are not in hello yet');
+  const [lo, hi] = lim.thetaDeg;
   const list = legs === 'all' ? LEGS : [].concat(legs);
   if (!list.length || !list.every(legOk)) throw new RangeError('move: legs 0-5 (or all)');
-  if (!finite(theta) || theta < TH_RANGE[0] || theta > TH_RANGE[1]) throw new RangeError(`move: theta ${TH_RANGE[0]}..${TH_RANGE[1]} deg`);
+  if (!finite(theta) || theta < lo || theta > hi) throw new RangeError(`move: theta ${lo}..${hi} deg`);
   if (!finite(speed) || speed <= 0 || speed > 1) throw new RangeError('move: speed 0 < speed <= 1 (a share of the budget)');
   return verbMsg(row, { target: theta, legs: legs === 'all' ? 'all' : list, speed });
 }

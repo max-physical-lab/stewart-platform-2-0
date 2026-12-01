@@ -30,7 +30,7 @@ import numpy as np
 
 from plant.external import puck_radius
 
-from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
+from .kinds import AXES, DOCK, KINDS, LIMITS, MASS_MAX, STAYS, Refused, check_peak, resolve
 from .safety.nominal import nominal
 from . import dstream
 from .ballcaps import gesture_caps
@@ -229,4 +229,5 @@ def hello(rate: float = RATE, ball=None, tilt: float = 12.0) -> dict:
     """`rate`: the host's tick (Hz): the samples are no closer than its ticks; `ball`: the machine's (the gestures' ball
     caps are its own; the frames repeat them, another ball can come)."""
     return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate),
-            "gesture": {**gesture_caps(STREAM, HIT, ball, tilt), "ttl": TTL}}
+            "gesture": {**gesture_caps(STREAM, HIT, ball, tilt), "ttl": TTL},
+            "dock": {"presets": DOCK, "stays": list(STAYS), "windS": KINDS["wind"]["T"]}}

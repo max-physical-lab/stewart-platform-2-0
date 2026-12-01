@@ -1,0 +1,75 @@
+{
+  "launch": {
+    "range": {
+      "speed": {
+        "lo": 0.5,
+        "hi": 60,
+        "unit": "m/s",
+        "log": true,
+        "fix": 1
+      },
+      "elevation": {
+        "lo": -89,
+        "hi": 89,
+        "unit": "°",
+        "log": false,
+        "fix": 0
+      },
+      "time": {
+        "lo": 0.05,
+        "hi": 5,
+        "unit": "s",
+        "log": true,
+        "fix": 2
+      },
+      "apex": {
+        "lo": 10,
+        "hi": 30000,
+        "unit": "mm",
+        "log": true,
+        "fix": 0
+      }
+    },
+    "envelopes": {
+      "drops1": {
+        "label": "drops ≤ 1 m",
+        "height": [
+          10,
+          1000
+        ]
+      },
+      "drops20": {
+        "label": "drops ≤ 20 m",
+        "height": [
+          10,
+          20000
+        ]
+      },
+      "throws": {
+        "label": "throws",
+        "height": [
+          200,
+          3000
+        ],
+        "distance": [
+          1000,
+          6000
+        ],
+        "apex": [
+          200,
+          2500
+        ]
+      },
+      "verified": {
+        "label": "Balance's drops"
+      }
+    }
+  },
+  "moveLimits": {
+    "peakMaxDegS": 15.0,
+    "thetaDeg": [
+      0.0,
+      95.0
+    ]
+  }
+}

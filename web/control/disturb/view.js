@@ -23,14 +23,14 @@ const PAUSED = 'Resume to disturb';
 export function makeDisturb(app, { send, desk, feed, controls, router, onLoads = (..._a) => {} }) {
   const state = { kind: 'hit', lift: false, pct: 100, dir: 0, twist: 1 };
   const paused = () => document.body.classList.contains('sim-paused'); // pause.js: the badge is up while paused or resuming
-  let caps = null, ball = null, lastUi = null, isPaused = paused(), shownDone = null, dock = null;
+  let caps = null, hostDock = null, ball = null, lastUi = null, isPaused = paused(), shownDone = null, dock = null; // hostDock: hello.sim.disturb.dock
   const radius = app.rig.platform.radius, here = () => ball;
   const loads = makeLoads(app.v, app.rig);
   const card = disturbCard(desk, send, { onSet: (p) => set(p), onSay: (t, tone) => hud.result(t, tone) });
   const picker = makePicker(app.v, loads, radius, app.parts, here);
   const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
   const ctx = {
-    send, caps: () => caps, enabled: () => handsOn(router.tool(), isPaused) && !!caps,
+    send, caps: () => caps, windS: () => hostDock?.windS, enabled: () => handsOn(router.tool(), isPaused) && !!caps,
     state: () => state, set,
     ui: (s) => { lastUi = s; dock?.sync(s, state); },
   };
@@ -69,6 +69,8 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
       card.configure(m.sim?.disturb ?? null, feed);
       picker.forget();
       caps = m.sim?.disturb?.gesture ?? null;
+      hostDock = m.sim?.disturb?.dock ?? null;
+      pins.hello(hostDock);
       card.show(state.kind, state.pct);
       refresh();
     },
