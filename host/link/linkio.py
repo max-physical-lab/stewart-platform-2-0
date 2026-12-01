@@ -17,8 +17,9 @@ import errno
 import math
 import os
 import select
+import threading
 import time
-from typing import Protocol
+from typing import Callable, Protocol
 
 from core import owner
 from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
@@ -57,6 +58,14 @@ EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link 
 # 8 s is 3.2 times that, rounded up to whole seconds. A SIGSTOP shorter than this is latency, not a loss.
 
 
+REBASE_LAG = AHEAD  # link s: the hub restarts its segment at the capped time once the cap has held its link time this far behind the segment (a
+# stall's time is not repaid when the emulator runs again: the next segment starts from the held time)
+HELD_POLL = 0.001  # wall s a waiter looks again while the link is held: a resume is seen within it
+_N = 8  # float64s in the shared file: the hub's segment [0:4] (seq, link0, wall0, scale) and the emulator's progress [4:8] (seq, world, wall, spare)
+_BYTES = 8 * _N
+READ_TRIES = 10_000  # reads of a seqlock record before it is a dead writer's (raise, never spin)
+
+
 def shared_clock() -> str:
     """A new file for a shared Clock (a session's own: two sessions in one process never share one; the session removes it)."""
     import tempfile
@@ -67,43 +76,61 @@ def shared_clock() -> str:
 
 
 class Clock:
-    """Link time: link0 + (monotonic − wall0)·scale. `path`: the state shared through a small mapped file, so another process (the emulator:
-    host/emulator.py --clock) reads the same link time (monotonic is the machine's, not the process's); one process sets it (`set_scale`),
-    the others read. A scale change rebases link0 at the change, so link time never jumps; scale 0 is paused (link time stands still)."""
+    """Link time. Two records in one small mapped file (`path`), each with exactly one writer:
 
-    def __init__(self, scale: float = 1.0, path: str | None = None):
+    - the hub's segment [seq, link0, wall0, scale]: link time is link0 + (monotonic − wall0)·scale. Written only by the owner (the process that
+      made the file, or path None); `set_scale` rebases it at the capped `now()`, and a cap held too long rebases it too.
+    - the emulator's progress [seq, world, world_wall]: the emulator's world in link time, and the monotonic instant it was published. Written
+      only by the emulator (`publish`). Until it is published there is no cap (the real machine never publishes).
+
+    `now()` = min(segment, world + AHEAD): the emulated machine holds link time once it is AHEAD behind, so a starved emulator slows the
+    emulated system instead of expiring its budgets. Monotone per process. Without a progress record, `now()` is the segment itself (the real
+    machine, I2). Reads are seqlocks with a bound: a record that stays mid-write raises instead of spinning."""
+
+    def __init__(self, scale: float = 1.0, path: str | None = None, mono: Callable[[], float] = time.monotonic):
         import numpy as np
 
         if not scale > 0:
             raise ValueError(f"clock scale {scale}: need > 0")
-        self.path, self.k = path, float(scale)  # k: the scale a resume goes back to (this process's; the file holds the scale now)
+        self.path, self.k, self._mono = path, float(scale), mono
+        self._lock = threading.Lock()  # this process's writers (set_scale, a rebase); each record still has one writer across processes
+        self._last = -math.inf  # the last link time this process returned: now() never goes back
         if path is None:
-            self._s = np.zeros(4)  # [seq, link0, wall0, scale]: seq odd while a write is in progress (a seqlock)
+            self._s = np.zeros(_N)
+            self.owner = True
         else:
-            fresh = not os.path.exists(path) or os.path.getsize(path) != 32
-            self._s = np.memmap(path, np.float64, "w+" if fresh else "r+", shape=(4,))
+            fresh = not os.path.exists(path) or os.path.getsize(path) != _BYTES
+            self._s = np.memmap(path, np.float64, "w+" if fresh else "r+", shape=(_N,))
+            self.owner = fresh
             if not fresh:
                 self.k = self.scale or self.k  # (another process made it: read its link time)
                 return
-        self._write(0.0, time.monotonic(), scale)
+        with self._lock:
+            self._write(0, (0.0, self._mono(), scale))
 
-    def _write(self, link0: float, wall0: float, scale: float) -> None:
+    def _write(self, at: int, vals: tuple) -> None:
         s = self._s
-        s[0] += 1
-        s[1], s[2], s[3] = link0, wall0, scale
-        s[0] += 1
+        s[at] += 1
+        s[at + 1:at + 1 + len(vals)] = vals
+        s[at] += 1
 
-    def _read(self) -> tuple[float, float, float]:
+    def _read(self, at: int) -> tuple:
+        """(seq, a, b, c) of the record at `at`, consistent (a seqlock); bounded: a writer that died mid-write raises."""
         s = self._s
-        while True:
-            q = s[0]
-            link0, wall0, scale = float(s[1]), float(s[2]), float(s[3])
-            if q == s[0] and q % 2 == 0:
-                return link0, wall0, scale
+        for _ in range(READ_TRIES):
+            q = s[at]
+            vals = (float(q), float(s[at + 1]), float(s[at + 2]), float(s[at + 3]))
+            if q == s[at] and q % 2 == 0:
+                return vals
+        raise RuntimeError(f"clock record {at} stays mid-write after {READ_TRIES} reads: its writer died")
+
+    def _world(self) -> tuple[float, float] | None:
+        """(world link time, its wall instant) of the emulator's last publish; None: none yet (no cap)."""
+        q, world, wall, _ = self._read(4)
+        return None if q == 0 else (world, wall)
 
     def detach(self) -> None:
-        """Let go of the shared file (its owner closing: the other process is gone): the state from now on is this process's own copy. The
-        mapping (and the fd it holds) is freed once no `_read` or `_write` in flight still holds it; never unmapped under a reader."""
+        """Let go of the shared file (its owner closing: the other process is gone): the state from now on is this process's own copy."""
         import numpy as np
 
         if self.path is not None:
@@ -111,26 +138,66 @@ class Clock:
 
     @property
     def scale(self) -> float:
-        return self._read()[2]
+        return self._read(0)[3]
+
+    def linear(self) -> float:
+        """The segment's line alone, uncapped: what the emulator paces on (its world follows this, never the capped now())."""
+        _, link0, wall0, scale = self._read(0)
+        return link0 + (self._mono() - wall0) * scale
+
+    def _capped(self, m: float) -> float:
+        _, link0, wall0, scale = self._read(0)
+        lin = link0 + (m - wall0) * scale
+        world = self._world()
+        return lin if world is None else min(lin, world[0] + AHEAD)
 
     def now(self) -> float:
-        """Link seconds since the clock was made."""
-        link0, wall0, scale = self._read()
-        return link0 + (time.monotonic() - wall0) * scale
+        """Link seconds since the clock was made, held while the emulator's world is behind (see the class docstring)."""
+        with self._lock:  # (a rebase in another thread of this process must not interleave)
+            m = self._mono()
+            _, link0, wall0, scale = self._read(0)
+            lin = link0 + (m - wall0) * scale
+            world = self._world()
+            t = lin if world is None else min(lin, world[0] + AHEAD)
+            if self.owner and world is not None and lin - t > REBASE_LAG:  # the hub: the cap held the time, so the segment restarts at it
+                self._write(0, (t, m, scale))  # (a stall's time is not repaid when the emulator runs again)
+            t = max(t, self._last)
+            self._last = t
+            return t
+
+    def held(self) -> bool:
+        """The emulator's world holds link time (the segment is ahead of the cap): time stands still while the machine catches up."""
+        m = self._mono()
+        _, link0, wall0, scale = self._read(0)
+        world = self._world()
+        return world is not None and link0 + (m - wall0) * scale > world[0] + AHEAD
+
+    def publish(self, world: float) -> None:
+        """The emulator's world in link time (its plant time mapped by base and c0) and the instant it was published. Emulator only."""
+        with self._lock:
+            self._write(4, (world, self._mono()))
+
+    def world_wall(self) -> float | None:
+        """The monotonic instant of the emulator's last publish (None: it has not published). The hub's liveness check (I4)."""
+        w = self._world()
+        return None if w is None else w[1]
 
     def at_monotonic(self, mono):
-        """Link time at a time.monotonic() instant (another process's stamp: camd's frames), on the current segment (since the last
-        scale change: an instant before it maps as if the scale had held). Takes a number or an array."""
-        link0, wall0, scale = self._read()
-        return link0 + (mono - wall0) * scale
+        """Link time at a time.monotonic() instant (another process's stamp: camd's frames), on the current segment (since the last scale change:
+        an instant before it maps as if the scale had held), clamped to now() while the emulator's world caps the time. Takes a number or an array."""
+        import numpy as np
+
+        _, link0, wall0, scale = self._read(0)
+        v = link0 + (mono - wall0) * scale
+        return v if self._world() is None else np.minimum(v, self.now())
 
     def set_scale(self, scale: float) -> None:
-        """Link seconds per wall second from now on (0: paused); link time goes on from where it is."""
+        """Link seconds per wall second from now on (0: paused); link time goes on from where it is (the capped time: a held time stays held)."""
         if not scale >= 0:
             raise ValueError(f"clock scale {scale}: need >= 0")
-        t = time.monotonic()
-        link0, wall0, old = self._read()
-        self._write(link0 + (t - wall0) * old, t, scale)
+        with self._lock:
+            m = self._mono()
+            self._write(0, (self._capped(m), m, scale))
         if scale > 0:
             self.k = scale
 
@@ -147,13 +214,15 @@ class Clock:
         self.set_scale(0.0 if on else self.k)
 
     def wall(self, dt: float) -> float:
-        """Wall seconds that last `dt` link seconds; while paused PAUSED_POLL: every caller waits that long and looks again (a read or a
-        wait with no end would never see the resume: select takes no inf)."""
+        """Wall seconds that last `dt` link seconds; while paused, or held: PAUSED_POLL / HELD_POLL, so every caller looks again soon (a resume is
+        seen within it: select takes no inf)."""
+        if self.held():
+            return HELD_POLL
         scale = self.scale
         return dt / scale if scale > 0 else PAUSED_POLL
 
     def sleep(self, dt: float) -> None:
-        """Until `dt` link seconds have passed (a pause in between waits it out)."""
+        """Until `dt` link seconds have passed (a pause or a hold in between waits it out)."""
         if dt <= 0:
             return
         end = self.now() + dt
