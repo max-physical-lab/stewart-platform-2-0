@@ -1,6 +1,11 @@
 """host/cal/skipwatch.Model, the judge every skip, vision and calibration path runs: its outputs on fixed synthetic stills are the base
 code's (tests/skipwatch_judge_golden.json, generated before the board frame was built through boardfit.BoardCal). The camera, the
-corners and each crank error agree within 1e-12, across a lens with and without the cover, and the surface under the plate."""
+corners and each crank error agree within 1e-12, across a lens with and without the cover, and the surface under the plate.
+
+The golden is generated from base 9666fcab by the script beside this file, which is not a test (no test_ prefix):
+    uv run python -I tests/make_skipwatch_judge_golden.py <out.json>     (from the worktree root)
+Regenerate only when the judge's outputs are meant to change; a changed golden is a changed judge.
+"""
 
 import json
 from pathlib import Path
