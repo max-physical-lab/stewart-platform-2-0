@@ -88,7 +88,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
     if v.state not in STATES[action]:
         return _no("state_not_allowed", f"{action}: not while {v.state}")
     if action in ("enable", "release") and v.state != "fault" and v.crank_speed is not None and v.crank_speed > REST:
-        # the firmware's own refusal (fw_power.c at_rest; force or not), drawn before it is pressed: the page
+        # the firmware's own refusal (fw_power.c at_rest), drawn before it is pressed: the page
         # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
     if action == "enable":

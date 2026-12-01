@@ -147,7 +147,7 @@ def h5(live, page, msg: dict) -> dict:
     if not _at_home(s):
         raise ValueError("h5: the plate is not at home: put it on home first (a way home is not on the hub yet)")
     home = np.degrees(s.status().q)
-    s.drive_power("release")  # (refused by the platform's guard if it is tilted: nothing is let go)
+    s.drive_power("release")
     if not s.wait(("off", "fault"), 10.0):
         raise ValueError("h5: the drives did not release in 10 s")
     _rest(s)

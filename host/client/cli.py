@@ -7,7 +7,7 @@ Every subcommand is a row's `cli` string: its leading words are the command, its
 only module that builds an argparse (tests/test_verbs_parity.py). Built in, sending nothing: hello, frame, watch, wait, verbs.
 The hub defaults to `dev` (127.0.0.1:8710), never to real: a hub that says it is real takes a lease command only when the command
 line says `--hub real` literally. Each command first prints `[KIND device rig=R sha=S]` to stderr. A `lease` verb claims first
-(and renews while it runs); Stop and a script's Stop never claim. A `gui_only` argument (a forced release) has no flag here (U3)."""
+(and renews while it runs); Stop and a script's Stop never claim. """
 
 from __future__ import annotations
 
@@ -148,8 +148,7 @@ def parser() -> argparse.ArgumentParser:
             sp = sub.add_parser(head, help=getattr(row, "summary", None))
         sp.set_defaults(row=row)
         for a in row.args:
-            if a.name not in getattr(row, "gui_only", ()):
-                _add(sp, a)
+            _add(sp, a)
     return ap
 
 

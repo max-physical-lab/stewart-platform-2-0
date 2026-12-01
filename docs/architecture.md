@@ -229,7 +229,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
   - 已知韌體缺口（未修，`fw_reads.c` follow_check；改韌體會換 binary，列 controller-g474 §10）：靜止的驅動器遇到一步跳 > 2° 的目標，可能被判「does not follow F5」。主機的 Follow 從現在位置連續起步時不發生。
 - **入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev> [--scale S] [--log PATH]`。一個行程擁有機器，所有人都能看，lease 決定誰能下指令。`RealLive` 不 park（G474 對靜默 250 ms 會 fault，`RealGate` 恆開）。Stop 永遠可送且不排隊；Release 與其他驅動指令只收 lease 持有者的。看門狗（20 Hz）：沒有 lease 的非 Hold 頁 → 換成 `Hold(setpoint)`，絕不 Release。每條執行緒有兜底：任一條死亡、連續 12 個 frame 失敗 → 對頁面發 fatal error、立刻 `close(stop=True)`，不自動重建。
 - **腳本與認證**（`host/served/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/safety/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/safety/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。`{type: record, …}` 同時錄到 `design/out/runs/<name>.json`（hwc.run/1）。
-- **Release 守衛**（`host/served/realsession.py`）：`release` 在位姿未知或傾斜 > 5° 時拒絕，`force` 才放行。主機沒有「降落位」的概念（待使用者決定，bringup §1.1）。實機沒有球與相機，Balance 只是繞 home 的調平。
+- **Release**（`host/safety/powerrules.py`）：不設位姿守衛；2.0 有 16:1 減速箱，任何機器到得了的姿態 release 後，平台會被摩擦力撐住或只下沉一點（使用者 12-01；舊的 5° 傾斜守衛與「手扶平台強制 release」是 1.0 的教訓，1.0 沒有減速箱）。只有狀態與韌體的靜止規則（`moving`）會拒絕。實機沒有球與相機，Balance 只是繞 home 的調平。
 
 ## 主機的存取
 

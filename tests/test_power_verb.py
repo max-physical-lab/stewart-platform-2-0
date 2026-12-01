@@ -10,7 +10,7 @@ from host import powerverb
 
 
 def platform_live(calls):
-    session = SimpleNamespace(drive_power=lambda action, force=False, leg=None: calls.append(("session", action, force, leg)))
+    session = SimpleNamespace(drive_power=lambda action, leg=None: calls.append(("session", action, leg)))
     return SimpleNamespace(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
 
 
@@ -24,7 +24,7 @@ def test_a_platform_action_goes_to_the_session_and_the_run_holds_after_it_unless
     live = platform_live(calls)
     powerverb.power(live, {"type": "power", "action": "release"})
     powerverb.power(live, {"type": "power", "action": "enable"})
-    assert calls == [("session", "release", False, None), ("hold",), ("session", "enable", False, None)]
+    assert calls == [("session", "release", None), ("hold",), ("session", "enable", None)]
 
 
 def test_an_unknown_action_is_refused_before_the_machine():
@@ -34,13 +34,13 @@ def test_an_unknown_action_is_refused_before_the_machine():
     assert calls == []
 
 
-def test_a_crank_action_goes_to_the_rig_under_its_lock_with_force_and_leg(monkeypatch):
+def test_a_crank_action_goes_to_the_rig_under_its_lock_with_its_leg(monkeypatch):
     seen = []
-    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg, force=False: seen.append((action, leg, force)))
+    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg: seen.append((action, leg)))
     calls = []
     powerverb.power(crank_live(calls), {"type": "power", "action": "reboot", "leg": 3})
-    powerverb.power(crank_live(calls), {"type": "power", "action": "release", "force": True})
-    assert seen == [("reboot", 3, False), ("release", None, True)] and calls == []  # the crank holds nothing: its engine does
+    powerverb.power(crank_live(calls), {"type": "power", "action": "release"})
+    assert seen == [("reboot", 3), ("release", None)] and calls == []  # the crank holds nothing: its engine does
 
 
 def test_recover_is_the_crank_rigs_ladder_and_refused_elsewhere(monkeypatch):
