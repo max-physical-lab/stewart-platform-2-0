@@ -71,7 +71,7 @@ class Walks:
             warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
     def script_check(self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float) -> dict[str, object]:
-        """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptgen.speed}
+        """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptmath.speed}
         (the judgement: host/safety/admission.py script)."""
         from ..served import realscripts
         from . import admission

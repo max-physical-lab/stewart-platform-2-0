@@ -26,6 +26,7 @@ import numpy as np
 from host import excite as stream
 from host.cranklevel.rigdata import EASE
 from core.profile import smoothstep
+from host.scriptmath import Script
 
 
 def _move(to, T: float):
@@ -37,14 +38,6 @@ def _sine(amp, f: float):  # faded in over its first period (no velocity step at
 
 
 AT_ZERO = lambda t: np.zeros(6)  # the offset 0 at every t: stand at home (not host.cal.calibrate.HOME, the home pose)
-
-
-@dataclass(frozen=True)
-class Script:
-    label: str
-    trajectory: Callable[[float], np.ndarray]
-    duration: float
-    push: tuple[tuple, float, float] | None = None
 
 
 _FIXED = {

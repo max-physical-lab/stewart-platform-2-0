@@ -27,7 +27,7 @@ from .accel import Plan, check_poses, ticks
 
 if TYPE_CHECKING:
     from space.runtime import Space
-    from ..scripts import Script
+    from ..scriptmath import Script
 
 QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
 
@@ -72,7 +72,7 @@ def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict
     script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
     from space.space import FAST  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)
 
-    from ..scriptgen import speed
+    from ..scriptmath import speed
 
     times, poses = trajectory(scr, home, rate)
     mover.reset()
@@ -86,7 +86,7 @@ def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict
 def in_process(mover: Space, scr: Script, home: ArrayLike, rate: float) -> tuple[Script, float]:
     """(the script an in-process run plays, its k), judged as the served machine judges it (vmax: the host's ceiling): Refused where the
     served machine refuses it, else the same path stretched by the k the served machine would take (host/scriptgen.py stretched)."""
-    from ..scriptgen import stretched
+    from ..scriptmath import stretched
 
     judged = script(mover, scr, home, rate, {})
     if (r := refusal(scr.label, {}, judged)) is not None:

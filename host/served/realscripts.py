@@ -29,13 +29,14 @@ import numpy as np
 from host.cal import zerocheck
 from host.excite import home as stream_home
 
-from .. import scriptgen
+from .. import scriptmath
 from ..safety import admission, certify
 from ..safety.ladder import FIRST_SCALE, RUNG, max_scale, scale_ok  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from ..policy import CERTIFY_S
 from ..posehold import pose_hold
 from ..scriptrun import ScriptRun
-from ..scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, VMAX, Progress, Script, excite, smoothstep  # noqa: F401 (the one table)
+from ..scriptmath import Script
+from ..scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
@@ -147,7 +148,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
     plan, got = certified(certify.worker(p.signature), name, pr, p.home, s.runner.rate)
     way = s.way_home(plan)
-    script = scriptgen.stretched(script, got["k"])  # the speed and acceleration caps (scriptgen.speed): the same path, slower
+    script = scriptmath.stretched(script, got["k"])  # the speed and acceleration caps (scriptmath.speed): the same path, slower
     t0 = s.runner.next
     if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
         recording.meta["script_t0"] = t0 + way.T

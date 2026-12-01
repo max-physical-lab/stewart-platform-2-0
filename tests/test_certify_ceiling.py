@@ -20,4 +20,4 @@ def test_anything_else_is_refused(v):
 
 
 def test_zero_is_the_host_ceiling_and_passes_through_as_zero():
-    assert speed_ceiling({"vmax": 0}) == 0.0  # scriptgen.speed maps 0 to the ceiling
+    assert speed_ceiling({"vmax": 0}) == 0.0  # scriptmath.speed maps 0 to the ceiling

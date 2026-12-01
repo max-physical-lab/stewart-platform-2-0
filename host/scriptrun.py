@@ -23,7 +23,8 @@ import numpy as np
 from host.tapes import tape
 from host.cranklevel.admit import ACTIVE, LIVE, Start
 from host.cranklevel.rigdata import EASE
-from host.scripts import SCRIPTS, Progress, Script
+from .scriptmath import Script
+from host.scripts import SCRIPTS, Progress
 from host.tapes.tapeout import LEGS_CHANNELS
 
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",

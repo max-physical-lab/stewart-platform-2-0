@@ -13,7 +13,7 @@ from host.safety import accel, admission, certify
 from host.safety.admission import in_process
 from host.safety.guard import Safety
 from host.served import realscripts
-from host.scriptgen import speed
+from host.scriptmath import speed
 from core.rig import rig_of
 
 
