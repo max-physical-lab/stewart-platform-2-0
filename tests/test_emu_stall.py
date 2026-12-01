@@ -37,7 +37,8 @@ def test_a_short_stop_of_the_emulator_is_latency_not_a_loss(booted):
         time.sleep(seconds)
         os.kill(pid, signal.SIGCONT)
         s.clock.sleep(1.0)  # link s: the emulator catches up, the link time moves on again
-    assert s.machine.stats["losses"] == 0 and s.status().fault is None and s.status().state == "on"
+    lost = [(e["t"], e.get("why")) for e in s.machine.log.events("lost")]
+    assert s.machine.stats["losses"] == 0 and s.status().fault is None and s.status().state == "on", lost
     s.drive_power("stop")  # the emulator takes the host's commands again
     assert s.wait("stopped", 30), s.status()
 

@@ -279,7 +279,8 @@ class LinkCore:
         deaf (its USB receive hung), whatever else its STATUS says. Only a stall is looked at, so a frame the wire lost costs nothing.
         The stall is timed on the G474's own clock (STATUS.now), not by when its STATUS reached us: an emulator a loaded computer held
         for 150 ms sends its STATUS late, each with the count as it was then, and read by our clock that was a deaf G474 (11-30)."""
-        if m.tgt != self.tgt_last:
+        if m.tgt != self.tgt_last or self.clock.held():  # (held: the emulator's world is behind the cap, so its TARGET labels are not yet due: the
+            # stall is timed from the release. A deaf emulator still advances its world, so it is not held and is caught as before.)
             self.tgt_last, self.tgt_changed, self.tgt_changed_g = m.tgt, now, m.status.now
             return
         stood = m.status.now - self.tgt_changed_g
