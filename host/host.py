@@ -44,6 +44,7 @@ from .link.clocksync import ClockSync
 from .level import ramp
 from .machine import Status
 from .rate import HOST_HZ
+from .sense.campose import CameraPose
 
 BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
@@ -136,6 +137,7 @@ class Host:
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
         self._target: np.ndarray | None = None  # the trim's target as last computed (`_trim_target`)
+        self.camera = CameraPose()  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
 
     def use_ik(self, ik) -> None:
         """Drive the legs `ik` describes (host/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
@@ -304,8 +306,10 @@ class Host:
             return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
         if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
             return self._fold(*got)
-        why = None
         far = FAR_SEEDS if self._unsolved % FAR_EVERY == 0 else ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
+        if (seen := self.camera.fresh(self.t)) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
+            return self._solve_seen(q, seen, far)
+        why = None
         for guess in (self._fk, ZERO, *far):
             try:
                 self._fk = self.ik.forward(q, guess)
@@ -317,6 +321,36 @@ class Host:
         if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
             return self._fold(*got)
         self.folded = None
+        return self._fk.copy(), why
+
+    def _solve_seen(self, q: np.ndarray, seen: np.ndarray, far: tuple) -> tuple[np.ndarray, str | None]:
+        """_solve with a fresh camera pose `seen`: Newton from it, the last pose, pose 0 and `far`; of the distinct solutions that close,
+        the one nearest `seen` (mm + deg: near a type-2 singularity several poses fit the same crank angles). Lost: the reason names the
+        camera's pose and the crank angles IK gives for it (approximate, the way out's start), nothing is driven from it."""
+        sols: list[np.ndarray] = []
+        why = None
+        for guess in (seen, self._fk, ZERO, *far):
+            try:
+                x = self.ik.forward(q, guess)
+            except ValueError as e:
+                why = f"the crank angles have no platform pose ({e})"
+                continue
+            if not any(np.abs(x - y).max() < 1e-6 for y in sols):
+                sols.append(x)
+        if sols:
+            self._fk = min(sols, key=lambda x: np.linalg.norm(x[:3] - seen[:3]) + np.degrees(np.linalg.norm(x[3:] - seen[3:])))
+            self.folded, self._unsolved = None, 0
+            return self._fk.copy(), None
+        self._unsolved += 1
+        if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
+            return self._fold(*got)
+        self.folded = None
+        q_seen, ok = self.ik.reach(seen, self._fk)
+        angles = (f"approximately {', '.join(f'{a:.2f}' for a in np.degrees(q_seen))} deg" if ok.all()
+                  else "not reachable by every leg")
+        why = (f"{why}; the camera saw the plate at {', '.join(f'{v:.2f}' for v in seen[:3])} mm, "
+               f"{', '.join(f'{v:.2f}' for v in np.degrees(seen[3:]))} deg ({self.camera.age(self.t):.2f} s ago), "
+               f"whose crank angles are {angles}")
         return self._fk.copy(), why
 
     def _fold(self, pose, legs: list[int]) -> tuple[np.ndarray, str]:

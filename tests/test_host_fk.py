@@ -8,6 +8,7 @@ import numpy as np
 
 from kin.crank import ZERO, CrankIK
 from host.host import FAR_SEEDS, NEAR_STEP, Host
+from host.sense.campose import CameraPose
 from tests.built import _built
 
 
@@ -16,6 +17,7 @@ def _Fk(ik) -> Host:
     h = Host.__new__(Host)
     h.ik, h.enc, h._fk = ik, None, ZERO.copy()
     h.folded, h._unsolved, h._near = None, 0, None
+    h.camera, h.t = CameraPose(), 0.0
     return h
 
 
