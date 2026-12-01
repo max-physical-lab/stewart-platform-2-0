@@ -21,20 +21,27 @@ from ..scriptrun import ScriptRun
 
 
 class Go:
-    """Host mode: `plan` (host/plan.py Plan or Path) from host time t0, then the watchdog holds where it ends."""
+    """Host mode: `plan` (host/plan.py Plan or Path) from its first tick (t0), then the watchdog holds where it ends.
 
-    def __init__(self, plan, t0: float):
+    The clock starts at the first tick that runs it, not when the Go is made: between the two the certification's handover waits for the
+    tick's lock, and on a loaded host that took ~20 ms (12-01, felix under the lanes' load): a 0.1 s approach move then began 8 % along
+    its path, a 0.16 deg step in one tick, and the runtime guard (host/safety/accel.py X68) stopped the host."""
+
+    def __init__(self, plan, t0: float | None = None):
         self.plan, self.t0 = plan, t0
 
     def pose(self, t: float, host) -> np.ndarray:
+        if self.t0 is None:
+            self.t0 = t
         return self.plan(min(max(t - self.t0, 0.0), self.plan.T))
 
     def over(self, t: float) -> bool:
-        return t - self.t0 >= self.plan.T
+        return self.t0 is not None and t - self.t0 >= self.plan.T
 
     def state(self, t: float) -> dict:
         """The frame's `move` (progress 0..1, its length T s)."""
-        return {"progress": 1.0 if self.plan.T <= 0 else min(1.0, max(0.0, (t - self.t0) / self.plan.T)), "T": self.plan.T}
+        done = 0.0 if self.t0 is None else (t - self.t0) / self.plan.T if self.plan.T > 0 else 1.0
+        return {"progress": min(1.0, max(0.0, done)), "T": self.plan.T}
 
 
 def start(live, page, msg: dict) -> None:
@@ -61,7 +68,7 @@ def start(live, page, msg: dict) -> None:
     finally:
         live.planning = None
     if not dry:
-        live.drive(page, Go(plan, s.runner.next), None, since, epoch)
+        live.drive(page, Go(plan), None, since, epoch)
         s.mode = "move"
         s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     live._out({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": dry})
