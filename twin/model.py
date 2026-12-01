@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 ACCESSORIES = {"cam": ROOT / "cad" / "camera.step"}  # id namespace -> file
 FRAME_TOL_MM = 0.01  # reference bbox agreement
-VOL_TOL = 1e-4  # relative; same-named bodies differ by far more
+TWIN_VOL_TOL = 1e-4  # relative: an accessory body and its main-CAD twin (same name); they differ by far more
 SPECK_MM3 = 0.01  # smallest real solid in the model is ~15 mm^3
 
 
@@ -37,7 +37,7 @@ def register(acc: list[Part], main: list[Part], what: str) -> list[Part]:
     twins = {}
     for p in acc:
         same = [m for m in main if p.body and m.body == p.body
-                and abs(m.solid.volume - p.solid.volume) <= VOL_TOL * m.solid.volume]
+                and abs(m.solid.volume - p.solid.volume) <= TWIN_VOL_TOL * m.solid.volume]
         if same:
             off = min(np.abs(_bbox(m) - _bbox(p)).max() for m in same)
             if off > FRAME_TOL_MM:

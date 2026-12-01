@@ -23,7 +23,7 @@ from .features import cylinder_axes
 from .step_parts import Part
 
 SUFFIX = re.compile(r"\s*\(\d+\)$")
-VOL_TOL = 0.01  # relative volume tolerance for fingerprints
+FINGERPRINT_VOL_TOL = 0.01  # relative: a catalog rule's volume against a part's
 
 # owner path below an arm (instance suffix stripped) -> (volume, group, name)
 ARM_RULES = {
@@ -91,7 +91,7 @@ def line_dist(x, p, d) -> float:
 
 
 def by_volume(rules, vol: float, what: str):
-    hits = [r for r in rules if abs(vol - r[0]) <= VOL_TOL * r[0]]
+    hits = [r for r in rules if abs(vol - r[0]) <= FINGERPRINT_VOL_TOL * r[0]]
     if len(hits) != 1:
         raise ValueError(f"{what} vol={vol:.0f}: {len(hits)} rule matches")
     return hits[0]

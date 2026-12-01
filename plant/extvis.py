@@ -20,14 +20,17 @@ The cameras: spheres of 30 mm radius (board, lens barrel, mount) at the others' 
 
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
+from core.rig import rig_of
+
 CAM_R = 30.0  # mm: another camera's body as a sphere
 PLATE_TOP = 43.0  # mm: the plate's top face above its origin (rig.json: acrylic slab top − platform center)
-PLATE_R, PLATE_T = 140.0, 6.0  # mm: the disc's radius and thickness (rig.json platform.radius)
+PLATE_T = 6.0  # mm: the disc's thickness (its radius is the rig's, plate_radius())
 POST_R, POST_RAD = 163.0, 20.0  # mm: leg mounts' distance from the axis and their stand-in radius
 POSTS = tuple((POST_R * math.cos(math.radians(a)), POST_R * math.sin(math.radians(a)))
               for k in range(3) for a in (75.0 + 120 * k, 105.0 + 120 * k))
@@ -82,9 +85,15 @@ def blocked_by_cylinder(c, P, center, radius: float, z0: float, z1: float) -> np
     return lo < hi - 1e-9
 
 
+@functools.cache
+def plate_radius() -> float:
+    """The disc's radius, mm: the served rig's platform.radius (the one geometry source; read once)."""
+    return float(rig_of()["platform"]["radius"])
+
+
 def blocked_on_plate(c, P) -> np.ndarray:
     """Plate frame: does the segment c -> P meet the plate disc or one of the leg mounts?"""
-    out = blocked_by_cylinder(c, P, (0.0, 0.0), PLATE_R, PLATE_TOP - PLATE_T, PLATE_TOP)
+    out = blocked_by_cylinder(c, P, (0.0, 0.0), plate_radius(), PLATE_TOP - PLATE_T, PLATE_TOP)
     for x, y in POSTS:
         out |= blocked_by_cylinder(c, P, (x, y), POST_RAD, *POST_Z)
     return out

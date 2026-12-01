@@ -22,7 +22,8 @@ import numpy as np
 from source.jitcache import fresh
 
 from . import ik, ikpose
-from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, rot_into, _sc, _sub, _wrap, forward, njit
+from core.tol import G2_TOL
+from .ik import _add, _dot, _mtm, _mtv, _mv, g2_form, rot_into, _sc, _sub, _wrap, forward, njit
 
 if TYPE_CHECKING:
     from .platform import Platform
@@ -32,12 +33,7 @@ fresh(__file__)  # cached kernels keyed to every source they inline (source/jitc
 
 @njit()
 def _g2(w1, w2, p, q):
-    c = _dot(w1, w2)
-    den = c * c - 1
-    alpha = (c * _dot(w2, p) - _dot(w1, q)) / den
-    beta = (c * _dot(w1, q) - _dot(w2, p)) / den
-    n = _cross(w1, w2)
-    return (_dot(p, p) - alpha * alpha - beta * beta - 2 * alpha * beta * c) / _dot(n, n) + G2_TOL
+    return g2_form(w1, w2, p, q)[2] + G2_TOL
 
 
 @njit()

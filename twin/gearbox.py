@@ -49,13 +49,13 @@ ID_BASE = 100  # detailed parts get ids "1<leg>-…", clear of the CAD tree
 ROLES = [("base", 145530.0, "base"), ("part_1", 3491.1, "motor_pulley"),
          ("part_2", 28331.6, "intermediate"), ("part_3", 37939.5, "output"),
          ("part_1", 1384.8, "tensioner_arm"), ("part_2", 135.7, "tensioner_spacer")]
-VOL_TOL = 0.01
+ROLE_VOL_TOL = 0.01  # relative: a named gearbox body's volume against its role's ROLES entry
 
 
 def _role(p: Part) -> str:
     s = slug(p.body)
     for name, vol, role in ROLES:
-        if s == name and abs(p.solid.volume - vol) <= VOL_TOL * vol:
+        if s == name and abs(p.solid.volume - vol) <= ROLE_VOL_TOL * vol:
             return role
     return s
 

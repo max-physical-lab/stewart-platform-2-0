@@ -14,12 +14,10 @@ import math
 import numpy as np
 from source.jitcache import fresh
 
+from core.tol import G2_TOL, POS_TOL, ROT_TOL
 from .nbjit import njit  # the kernels' modules import it from here
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
-
-POS_TOL, ROT_TOL, G2_TOL = 1e-6, 1e-5, 1e-9  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad); PK2's g2 ≥ −G2_TOL
-
 
 # 3-vectors as tuples (stack values: an array per temporary costs ~50 ns and a
 # leg solve has ~70), 3×3 as arrays; numba's `@` dispatches to BLAS (~0.5 µs on 3×3)
@@ -122,16 +120,24 @@ def _pk1(w, u, v):
 
 
 @njit()
-def _pk2_nearest(w1, w2, p, q, prev0, prev1):
-    """(a, b) with Rot(w1,a)·Rot(w2,b)·p = q nearest (prev0, prev1), the
-    first on a tie -> (a, b, ok, g2: the subproblem's discriminant, ok iff
-    g2 ≥ −G2_TOL; space/reach.py reads it)."""
+def g2_form(w1, w2, p, q):
+    """PK2's coefficients and discriminant for Rot(w1,a)·Rot(w2,b)·p = q -> (alpha, beta, g2): the solutions are
+    α·w1 + β·w2 ± √g2·(w1×w2). The sums keep this order (the bits of every caller's g2)."""
     c = _dot(w1, w2)
     den = c * c - 1
     alpha = (c * _dot(w2, p) - _dot(w1, q)) / den
     beta = (c * _dot(w1, q) - _dot(w2, p)) / den
     n = _cross(w1, w2)
-    g2 = (_dot(p, p) - alpha * alpha - beta * beta - 2 * alpha * beta * c) / _dot(n, n)
+    return alpha, beta, (_dot(p, p) - alpha * alpha - beta * beta - 2 * alpha * beta * c) / _dot(n, n)
+
+
+@njit()
+def _pk2_nearest(w1, w2, p, q, prev0, prev1):
+    """(a, b) with Rot(w1,a)·Rot(w2,b)·p = q nearest (prev0, prev1), the
+    first on a tie -> (a, b, ok, g2: the subproblem's discriminant, ok iff
+    g2 ≥ −G2_TOL; space/reach.py reads it)."""
+    alpha, beta, g2 = g2_form(w1, w2, p, q)
+    n = _cross(w1, w2)
     if not g2 >= -G2_TOL:  # also NaN
         return 0.0, 0.0, False, g2
     g = math.sqrt(max(0.0, g2))

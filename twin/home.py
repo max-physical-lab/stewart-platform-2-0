@@ -14,9 +14,7 @@ from __future__ import annotations
 import numpy as np
 from core.rot import rot
 from core.angle import wrap
-
-CLOSE_MM = 1e-6  # mount closure, as space/ik.py's
-CLOSE_RAD = 1e-5  # as space/ik.py's
+from core.tol import G2_TOL, POS_TOL, ROT_TOL
 
 
 def screw(p, w, a: float) -> tuple[np.ndarray, np.ndarray]:
@@ -47,7 +45,7 @@ def pk2(w1, w2, p, q) -> list[tuple[float, float]]:
     beta = (c * (w1 @ q) - w2 @ p) / den
     n = np.cross(w1, w2)
     g2 = (p @ p - alpha ** 2 - beta ** 2 - 2 * alpha * beta * c) / (n @ n)
-    if g2 < -1e-9:
+    if g2 < -G2_TOL:
         return []
     g = np.sqrt(max(0.0, g2))
     out = []
@@ -79,7 +77,7 @@ def home_q(leg: dict) -> np.ndarray:
     lower, upper = np.array(leg["lower"]), np.array(leg["upper"])
     target = (np.array(leg["mount"]["R"]), np.array(leg["mount"]["t"]))
     u = target[0] @ upper + target[1]
-    if abs(np.linalg.norm(u - lower) - np.linalg.norm(upper - lower)) > CLOSE_MM:
+    if abs(np.linalg.norm(u - lower) - np.linalg.norm(upper - lower)) > POS_TOL:
         raise ValueError("home pose: crank at its CAD angle does not reach the mount")
     d0 = (upper - lower) / np.linalg.norm(upper - lower)
     lo = _nearest(pk2(w[1], w[2], d0, (u - lower) / np.linalg.norm(u - lower)), (0, 0))
@@ -91,6 +89,6 @@ def home_q(leg: dict) -> np.ndarray:
     m = forward(leg, q)[5]
     pos = np.linalg.norm(m[0] @ upper + m[1] - u)
     ang = np.arccos(np.clip((np.trace(m[0].T @ target[0]) - 1) / 2, -1, 1))
-    if pos > CLOSE_MM or ang > CLOSE_RAD:
+    if pos > POS_TOL or ang > ROT_TOL:
         raise ValueError(f"home pose: mount closure off by {pos:.2e} mm, {ang:.2e} rad")
     return q
