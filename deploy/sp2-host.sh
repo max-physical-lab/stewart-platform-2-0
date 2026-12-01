@@ -28,16 +28,10 @@ cd "$root" || exit 78
 state=${SP2_STATE_DIR:-$HOME/sp2-state}
 envfile="$state/env/$svc.env"
 [ -r "$envfile" ] || { echo "sp2-host: no $envfile (SP2_MACHINE=…): docs/entrypoints.md" >&2; exit 78; }
-set -a
-. "$envfile"
-set +a
-hub=$state
-[ "$svc" != sim ] || hub="$state/sim"
-mkdir -p "$hub"
-SP2_STATE_DIR=$hub SP2_SERVICE=$svc
 ep="$root/deploy/endpoints.json"
-SP2_ALLOW=$(jq -r '.allow | [.[]] | join(",")' "$ep") || { echo "sp2-host: needs jq and $ep" >&2; exit 78; }
-export SP2_STATE_DIR SP2_SERVICE SP2_ALLOW
+. "$here/svc-env.sh"  # the environment, read the way deploy-felix.sh's --check reads it
+sp2_service_env "$svc" "$state" "$ep" || { echo "sp2-host: needs jq and $ep, and a readable $envfile" >&2; exit 78; }
+mkdir -p "$SP2_STATE_DIR"
 port=$(jq -r ".services.$svc.port" "$ep") bind=$(jq -r ".services.$svc.bind" "$ep") host=$(jq -r ".services.$svc.host" "$ep")
 if [ "$bind" = tailnet ]; then ip=$(jq -r ".hosts.$host.ip" "$ep"); else ip=127.0.0.1; fi
 

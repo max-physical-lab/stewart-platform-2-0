@@ -23,10 +23,10 @@ import numpy as np
 from host.camera import camproxy
 from core import paths
 from host.cranklevel.rigengine import Engine
-from host.served.realtwin import rig_of
 from kin.crank import CrankIK
 from source import provenance
 from host.cal.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
+from core.rig import rig_of
 
 GATE = 4.0  # deg: a run's tracking limit (host/cal/boardrun.py GATE)
 RETRIES = 2  # a run that aborts is sent again this many times (the write stalls of felix's load: host/cal/boardrun.py's history)

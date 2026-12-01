@@ -1,6 +1,6 @@
 """The `stream` verb's one handler: a pose or theta target, followed as it comes.
 
-The backend is the rig (host/backends.py `rig_of`): the crank-level rig (host/cranklevel/rigverbs.py stream: the one stream filter on the rig's
+The backend is the rig (host/backends.py `rig_kind_of`): the crank-level rig (host/cranklevel/rigverbs.py stream: the one stream filter on the rig's
 budget) or the platform (host/served/realstream.py: the simulation's stream filter, host/streambudget.py stream_filter; a pose with no budget, the edge of reach
 or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired).
 """
@@ -9,13 +9,13 @@ from __future__ import annotations
 
 from .cranklevel import rigverbs
 from . import verbs
-from .backends import rig_of
+from .backends import rig_kind_of
 from .poseio import as_pose
 from .served.realstream import Stream
 
 
 def stream(live, page, msg: dict) -> None:
-    if rig_of(live) == verbs.CRANK:
+    if rig_kind_of(live) == verbs.CRANK:
         with live.crank.lock:
             live.crank.note = rigverbs.stream(live.crank, msg)
     else:

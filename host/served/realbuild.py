@@ -11,9 +11,10 @@ from ..cal.calstore import CalStore, Conflict
 from . import realwarm
 from ..opening import Opening
 from ..rate import RATE
-from .realsession import Session, rig_of
+from .realsession import Session
 from ..shadow.attach import attach as shadow_attach
 from ..worker import Worker
+from core.rig import rig_of
 
 
 class RealGate(Gate):

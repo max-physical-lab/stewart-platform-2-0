@@ -5,9 +5,11 @@ calibration against it (host/cal/calgeom.py), the plans run on it (host/served/r
 stdlib only, the file read at each call (a rebuilt rig.json is what the next caller sees)."""
 
 import json
+from pathlib import Path
 
 from core import paths
 
 
-def rig_of() -> dict:
-    return json.loads(paths.rig_json().read_text())
+def rig_of(assets: Path | None = None) -> dict:
+    """The served rig, or the rig.json of the assets directory `assets` (a build being checked)."""
+    return json.loads(((assets / "rig.json") if assets is not None else paths.rig_json()).read_text())

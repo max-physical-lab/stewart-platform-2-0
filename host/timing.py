@@ -1,0 +1,46 @@
+"""The terms the F5 delivery measurement depends on, as data: timing() is what delivery.json stores and what the judge
+(source/assetsfresh.py delivery_check) compares with the live model. Pure: it loads no simulator (no MuJoCo, no coal), so the
+real hub can judge a measurement. host/delivery.py measures and documents what the constants mean."""
+
+from __future__ import annotations
+
+from core import paths
+from host.emu import board as emu_board
+from host.emu.lib import FW
+from host.link import usb
+from host.link.fwcfg import const
+from host.machine import DRIFT, XTAL
+from host.rate import RATE as HOST_RATE
+from plant import can, drive
+from plant.drive import TICK as DRIVE_TICK
+from plant.servo import MACHINE_VDC, load
+from plant.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
+from source import provenance
+from twin import materials
+
+OUT = paths.delivery_json()
+RATE = round(HOST_RATE)  # the host's tick (host/rate.py), integral as delivery.json has always had it
+PHASES = 16
+SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
+SECONDS = 2.5
+SKIP = 0.5  # s: the start (the host's first move from rest)
+REST = 2.0  # s held at rest after the boot before the sweep: each drive's tick fit locks first, as a machine enabled before it moves
+F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
+FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
+WINDOW = 200  # plant steps (20 ms)
+FILES = (paths.ASSETS / "stewart.xml", paths.ASSETS / "rig.json", paths.ASSETS / "servo.json", materials.PATH)  # the plant's
+# (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)
+FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
+
+
+def timing() -> dict:
+    """The model terms the measurement reads: a change makes the stored measurement stale."""
+    p, _ = load()
+    return {"rate": RATE, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
+            "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
+            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_board.JITTER),
+            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
+            "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
+            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,
+            "files": provenance.digests(FILES[:-1], raw=True) | provenance.digests(FILES[-1:]),
+            "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS}}

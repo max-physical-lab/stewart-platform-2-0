@@ -39,11 +39,10 @@ def leg_job(a):
 
 
 def _ik(w):
-    import json as _json
-
     from kin.crank import CrankIK
+    from core.rig import rig_of
     from plant.plant import ASSETS
-    return CrankIK(_json.loads((ASSETS / "rig.json").read_text()))
+    return CrankIK(rig_of(ASSETS))
 
 
 def record_legmap(ctx: Ctx) -> None:

@@ -16,6 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+from core.rig import rig_of
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 _TYPES = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
@@ -152,7 +153,7 @@ def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
             raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): "
                              "npm run build")
         parts.update(held)
-    return Scene(parts, catalog, read("rig.json"), render=meshes == "render")
+    return Scene(parts, catalog, rig_of(assets), render=meshes == "render")
 
 
 def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:

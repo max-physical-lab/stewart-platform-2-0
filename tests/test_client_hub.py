@@ -88,5 +88,5 @@ def test_a_value_starting_with_a_minus_reaches_its_option():
 
 
 def test_the_rig_is_read_where_hello_carries_it():
-    assert cli.rig_of({"machineInfo": {"rig": "crank-level"}}) == "crank-level"
-    assert cli.rig_of({"rig": "platform"}) == "platform" and cli.rig_of({}) == "platform"
+    assert cli.rig_kind_of({"machineInfo": {"rig": "crank-level"}}) == "crank-level"
+    assert cli.rig_kind_of({"rig": "platform"}) == "platform" and cli.rig_kind_of({}) == "platform"

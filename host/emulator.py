@@ -42,9 +42,9 @@ import tty
 
 from .emu import board as B
 from .emu.worldwire import WorldWire
-from .served.realtwin import rig_of
 from .link import wire
 from .link.linkio import Clock, FdTransport, LinkClosed
+from core.rig import rig_of
 
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
 

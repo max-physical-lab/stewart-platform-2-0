@@ -20,6 +20,7 @@ from collections.abc import Callable
 from aiohttp import web
 
 from core import paths
+from core.rig import rig_of
 
 SCHEMA = "sp2.deploy/1"
 DESCRIBE = re.compile(r"(?:g)?([0-9a-f]{12})(-dirty)?$")
@@ -54,14 +55,18 @@ def calibration(spec) -> dict | None:
 
 
 def assets() -> dict:
-    from source import provenance  # reads the terms' modules
+    from source import assetsfresh  # the one freshness judgement (the deploy's and the harvest's)
 
     from . import robotjson
     try:
-        robot_hash = robotjson.robot_hash(json.loads(paths.rig_json().read_text()))
+        robot_hash = robotjson.robot_hash(rig_of())
     except (OSError, ValueError):
         robot_hash = None
-    return {"robot_hash": robot_hash, "stale": provenance.stale_lines(provenance.report())}
+    try:
+        stale = assetsfresh.refusals()
+    except Exception as e:  # the pill shows it; a crashing judge is reported, not hidden as fresh
+        stale = [f"the freshness check does not run: {type(e).__name__}: {e}"]
+    return {"robot_hash": robot_hash, "stale": stale}
 
 
 def facts(spec, rig: str | None = None, started: float | None = None) -> dict:

@@ -11,8 +11,8 @@ from host.cal import calgeom, calib, rezero
 from host import machsel
 from host.cal.calstore import CalStore
 from host.served.realsession import Session
-from host.served.realtwin import rig_of
 from host.cal.calfile import CalFile, Outcome
+from core.rig import rig_of
 
 PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg PERM[a], +q turns it by SIGN[a]
 ZERO = [0.01, -0.02, 0.0, 0.03, 0.0, -0.01]

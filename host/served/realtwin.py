@@ -9,8 +9,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from numpy.typing import ArrayLike
 
-from core.rig import rig_of  # noqa: F401  (re-exported: the served modules import the rig from here)
-
 
 if TYPE_CHECKING:
     from ..safety.guard import Safety

@@ -35,11 +35,12 @@ from .kin import compose, pose_T
 from .limits import Limits
 from .platform import Placement, Platform
 from .scene import ASSETS, load_scene
+from core.rig import rig_of
 
 
 def place(poses, rig: dict | None = None) -> list[dict]:
     """Each pose's placement, walked from zero: {ok, q 6×6 rad, Tp {R, t}} or {ok: False, legs}."""
-    P = Platform(rig or json.loads((ASSETS / "rig.json").read_text()))
+    P = Platform(rig or rig_of(ASSETS))
     out = []
     for pose in poses:
         P.reset()

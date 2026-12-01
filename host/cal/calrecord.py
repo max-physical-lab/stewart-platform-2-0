@@ -274,7 +274,7 @@ def legmap(live, page, msg: dict) -> dict:
     from kin.crank import CrankIK  # numpy and the IK: the real hub's process loads no simulator
     from host.cal import calmarks
     from host.served import realcmd
-    from host.served.realtwin import rig_of  # the served rig (the real hub's own read of rig.json)
+    from core.rig import rig_of  # the served rig (the real hub's own read of rig.json)
     from host.cal import legmap_pose
     from host.cal.calibrate import HOME
 

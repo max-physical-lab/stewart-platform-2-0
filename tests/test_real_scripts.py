@@ -142,7 +142,7 @@ def test_record_name_refused_if_either_file_exists(tmp_path, monkeypatch):
 
 
 def realrecord_rig() -> dict:
-    from host.served.realsession import rig_of
+    from core.rig import rig_of
     return rig_of()
 
 

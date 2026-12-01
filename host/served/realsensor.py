@@ -63,6 +63,21 @@ class RealSensor:
         self.sensor.stop()
 
 
+def check_spec(spec: str, machine_kind: str) -> None:
+    """The camera spec a session is opened with, judged before any link opens (Session.open and host/preflight.py both call it): `none`;
+    `emu` and `emu-marks` are the emulator's pipe, which only --machine emu has; usb:<i> | video:<f> | camd[:<socket>] are vision/cli.parse's.
+    ValueError names what is wrong."""
+    if spec == "none":
+        return
+    if spec in ("emu", "emu-marks"):
+        if machine_kind != "emu":
+            raise ValueError(f"camera {spec} is the emulator's: --machine emu")
+        return
+    from vision import cli  # a video or UVC source loads OpenCV; a camera-less check does not
+
+    cli.parse(spec)
+
+
 def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | None = None,
                 theta: Callable[[], float] | None = None, options: dict | None = None) -> RealSensor | None:
     """`none` → None; `emu` → EmuCam on the pipe `fd` (theta: the host's ClockSync theta); `usb:<i>` | `video:<file>` → the

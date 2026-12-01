@@ -9,13 +9,13 @@ from __future__ import annotations
 from .served import realscripts
 from .cranklevel import rigverbs
 from . import verbs
-from .backends import rig_of
+from .backends import rig_kind_of
 from .scriptrun import ScriptRun
 
 
 def script(live, page, msg: dict) -> None:
     """`script{name | traj.., record?}`, or `script{action: pause | resume}`. Refused (ValueError) before anything changes."""
-    rig = rig_of(live)
+    rig = rig_kind_of(live)
     action = msg.get("action")
     if action in ("pause", "resume"):
         _pause(live, rig, action)
@@ -30,7 +30,7 @@ def script(live, page, msg: dict) -> None:
 
 def stop_script(live, page, msg: dict) -> None:
     """`stopScript`: a running script ends in a Hold where the machine is; nothing running is refused."""
-    if rig_of(live) == verbs.CRANK:
+    if rig_kind_of(live) == verbs.CRANK:
         with live.crank.lock:
             live.crank.script_stop("the script was stopped")
     else:

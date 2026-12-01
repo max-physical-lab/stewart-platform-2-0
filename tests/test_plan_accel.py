@@ -6,8 +6,9 @@ import pytest
 
 from host.safety.accel import A_PLAN
 from host.safety.accel import crank_path, peak_accel, ticks
-from host.served.realtwin import home_plan, rig_of, twin_of
+from host.served.realtwin import home_plan, twin_of
 from host.cal.calibrate import HOME
+from core.rig import rig_of
 
 RATE = 800.0
 MOVES = ([0, 0, 4, 0, 0, 0], [0, 0, 30, 0, 0, 0], [15, -10, 10, 0, 0, 0], [0, 0, 10, 8, 0, 0], [0, 0, 10, 0, -6, 5])

@@ -1,48 +1,88 @@
-"""The push gate's asset check: the same refusals a Plant makes, asked before any test is selected or shipped.
+"""The freshness judgement of the built assets: the one place that says whether a Plant, a deploy or a harvest may use them.
 
-A test that loads the plant is refused, in this order, by plant/plant.py Plant.__init__:
-  1. the motion space: _constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
-  2. the build: source.provenance.check("build") — content hashes of its inputs (`npm run assets`);
-     and the provenance's own stale products (source.provenance.report(): the same lines `npm run assets` prints);
-then a session (the planner's chatter budget) by host/delivery.py spread():
-  3. the delivery: delivery.json measured on this timing model — the G474 firmware's every line, the plant, the link (`npm run delivery`).
-A firmware commit makes 3 stale: its own gate then says so once, instead of every plant test erroring (11-30/12-01: 100+ per run).
+A Plant refuses, in this order (plant/plant.py Plant.__init__, which asks constrained() and build_check() below):
+  1. the motion space: constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
+  2. the build: build_check(xml) — content hashes of its inputs (`npm run assets`);
+and a session (the planner's chatter budget) by host/plan.py through delivery_check():
+  3. the delivery: delivery.json measured on this timing model (host/timing.py; `npm run delivery`);
+plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
 
-    uv run python -m source.assetsfresh     # 0 fresh | 1 refused: a line on stderr per refusal, naming the check and the fix
+This module is a leaf: it imports no simulator and no package that loads one. Terms that belong to another module are asked
+through source/provenance.py's TERMS table (resolved where they are read), so the real hub's deployinfo.assets() judges with no
+MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
+
+    uv run python -m source.assetsfresh     # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
+                                            #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
 """
 
 from __future__ import annotations
 
+import json
 import sys
+import traceback
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy as np
+
+from core import paths
 from source import provenance
+
+
+def constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
+    """(The motion space `xml` was constrained for (space/constrain.py), its home pose: the rest pose with the widest tilt cone
+    (mm, deg), the balancer's certified tilt caps there: home.balance); refuses a model without one or one older than
+    motion_space.json beside it."""
+    texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
+    space = xml.parent / "motion_space.json"
+    if not space.exists():
+        raise RuntimeError(f"no {space.parent.name}/{space.name}: run `npm run space`")
+    data = json.loads(space.read_text())
+    want = data["signature"]
+    if texts.get("motion_space") != want:
+        raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
+                           f"({texts.get('motion_space')} vs {want}): run `npm run space`")
+    return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
+
+
+def build_check(xml: Path) -> None:
+    """RuntimeError when the build beside `xml` was made from other inputs (its STEPs, materials): source/provenance.py "build"."""
+    provenance.check("build", path=xml.parent / "provenance.json")
+
+
+def delivery_check(path: Path | None = None) -> float:
+    """s: the measured band beyond the even step; RuntimeError when the measurement is missing or was made on another timing model."""
+    path = paths.delivery_json() if path is None else path
+    if not path.exists():
+        raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.delivery`")
+    js = json.loads(path.read_text())
+    if js["timing"] != json.loads(json.dumps(provenance.terms_now("delivery.json"))):
+        raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.delivery`")
+    return js["spread"]
 
 
 def stale(xml: Path | None = None) -> str | None:
     """None when a Plant on `xml` (default: the built assets' stewart.xml) would load; else the one line the gate prints."""
-    from plant import plant  # the runtime's own checks (mujoco loads here, as it would in the tests)
-
-    xml = Path(xml) if xml is not None else plant.ASSETS / "stewart.xml"
+    xml = Path(xml) if xml is not None else paths.ASSETS / "stewart.xml"
     if not xml.is_file():
         return f"no built assets: {xml} missing (`npm run assets`, or sh tools/run.sh it on felix)"
     try:
-        plant._constrained(xml)
+        constrained(xml)
     except RuntimeError as e:
-        return f"stale assets (check: motion space, plant/plant.py _constrained): {e}"
+        return f"stale assets (check: motion space, source/assetsfresh.py constrained): {e}"
     try:
-        provenance.check("build", path=xml.parent / "provenance.json")
+        build_check(xml)
     except RuntimeError as e:
         return f"stale assets (check: build content hashes, source/provenance.py): {e}"
-    if xml.parent == plant.ASSETS:  # (the delivery is the built assets' own: another model's xml has none)
-        from host import delivery
+    if xml.parent == paths.ASSETS:  # (the delivery is the built assets' own: another model's xml has none)
         try:
-            delivery.spread()
+            delivery_check()
         except RuntimeError as e:
-            return f"stale assets (check: delivery, host/delivery.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery on felix): {e}"
+            return (f"stale assets (check: delivery, host/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
+                    f"on felix): {e}")
     return None
 
 
@@ -54,7 +94,11 @@ def refusals() -> list[str]:
 
 
 def main() -> int:
-    lines = refusals()
+    try:
+        lines = refusals()
+    except Exception:  # a crash is not a stale product: the callers must not tell a user to rebuild the assets for a bug
+        traceback.print_exc()
+        return 2
     for line in lines:
         print(line, file=sys.stderr)
     return 1 if lines else 0

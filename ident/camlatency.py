@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Callable, Protocol
 
 import numpy as np
+from core.rig import rig_of
 
 H7_S = 0.030
 
@@ -199,9 +200,8 @@ def main() -> int:
         return 0 if r["verdict"] == "PASS" else 2 if r["verdict"].startswith("STOP") else 3
     from plant.camera import Camera
     from plant.plant import ASSETS
-    import json
 
-    cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
+    cam = Camera(rig_of(ASSETS))
     roi = None
     if a.roi:
         x0, y0, x1, y1 = (int(v) for v in a.roi.split(","))

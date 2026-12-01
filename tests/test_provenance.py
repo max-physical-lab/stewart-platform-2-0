@@ -51,9 +51,10 @@ def test_repo_inputs_are_named_and_read_from_this_checkout():
 
 def test_limits_swept_under_other_terms_are_refused(at, monkeypatch):
     from space import limits
+    from space.terms import limits_terms
 
     provenance.record("joint_limits.json", "space limits", "npm run limits", ["space/limits.py"], [],
-                      {**limits.terms(), "step": limits.STEP / 2})
+                      {**limits_terms(), "step": limits.STEP / 2})
     with pytest.raises(RuntimeError, match=r"joint_limits.json is stale \(term step"):
         limits.Limits({"signature": "", "table": []}, {})
 

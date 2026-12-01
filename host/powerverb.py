@@ -1,5 +1,5 @@
 """The power verb's one handler: enable, release, stop, clear, reboot, and recover (the crank-level rig's
-ladder). The backend is the rig (host/backends.py rig_of): the crank-level rig (host/cranklevel/rigverbs.py power, under the engine's lock) or the
+ladder). The backend is the rig (host/backends.py rig_kind_of): the crank-level rig (host/cranklevel/rigverbs.py power, under the engine's lock) or the
 platform (host/served/realsession.py Session.power: the rules of host/safety/powerrules.py before the machine). Every verb but Enable ends what drove the machine, whether or not the G474 took it (the host
 holds where it is): the platform's hold after the action, never a mode still running toward a target.
 """
@@ -9,12 +9,12 @@ from __future__ import annotations
 from .cranklevel import rigverbs
 from .link import wire
 from .safety import powerrules
-from .backends import rig_of
+from .backends import rig_kind_of
 
 
 def power(live, msg: dict) -> None:
     action = msg.get("action")
-    rig = rig_of(live)
+    rig = rig_kind_of(live)
     if action == "recover":
         if rig != powerrules.CRANK:
             raise ValueError("power recover: this machine is not a crank-level rig")

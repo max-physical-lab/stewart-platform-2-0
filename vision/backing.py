@@ -20,7 +20,6 @@ Seen from the camera at home (docs/process/113) the seats hide 10 of the board's
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +28,7 @@ from core import paths
 from plant.plant import ASSETS
 
 from .target import Target
+from core.rig import rig_of
 
 RIM = 2.5  # mm inside the plate's edge (the board's corner markers reach r 135.5)
 HEAD_D = 5.5  # mm: an M3 socket head (ISO 4762); measure yours with calipers and pass --head
@@ -112,7 +112,7 @@ def main() -> None:
     ap.add_argument("--fit", type=float, default=FIT, help="mm over the head at the locating hole and slot")
     ap.add_argument("--square", type=float, default=Target.square, help="the target's square, mm")
     a = ap.parse_args()
-    rig = json.loads((ASSETS / "rig.json").read_text())
+    rig = rig_of(ASSETS)
     prof = profile(rig, a.head, a.fit)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "backing.pdf").write_bytes(pdf(prof["holes"], prof["slots"], prof["outline"]))

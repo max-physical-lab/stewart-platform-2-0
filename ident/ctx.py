@@ -8,7 +8,6 @@ and, if a file is missing, says exactly what to record (`need`). The analysis ne
 
 from __future__ import annotations
 
-import json
 import multiprocessing as mp
 import os
 from concurrent.futures import ProcessPoolExecutor
@@ -19,6 +18,7 @@ import numpy as np
 
 from host.cal.calfile import CalFile, NeedsData
 from .truth import Truth
+from core.rig import rig_of
 
 
 @dataclass
@@ -51,7 +51,7 @@ class Ctx:
         rig = self._rig
         if rig is None:
             from plant.plant import ASSETS
-            rig = self._rig = json.loads((ASSETS / "rig.json").read_text())
+            rig = self._rig = rig_of(ASSETS)
         return rig
 
     @property

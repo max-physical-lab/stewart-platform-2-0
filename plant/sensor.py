@@ -16,7 +16,6 @@ Units: mm, s, plate frame (plant/plant.py ball_state's `pos`).
 from __future__ import annotations
 
 import functools
-import json
 import math
 from collections import deque
 from dataclasses import dataclass, field, replace
@@ -25,13 +24,14 @@ import numpy as np
 
 from plant.camera import Camera, Sightline
 from plant.plant import ASSETS, Plant
+from core.rig import rig_of
 
 
 @functools.cache
 def camera_fps() -> float:
     """rig.json camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58). Read on first
     use, not at import: this module must import in a checkout without the built assets."""
-    return float(json.loads((ASSETS / "rig.json").read_text())["camera"]["fps"])
+    return float(rig_of(ASSETS)["camera"]["fps"])
 
 
 @dataclass(frozen=True)

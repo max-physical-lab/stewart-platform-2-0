@@ -182,7 +182,7 @@ def kind_of(hello: dict) -> tuple[str, str]:
 
 def banner(hello: dict) -> str:
     kind, dev = kind_of(hello)
-    return f"[{kind.upper()} {dev} rig={rig_of(hello)} sha={str(hello.get('build') or '-')[:12]}]"
+    return f"[{kind.upper()} {dev} rig={rig_kind_of(hello)} sha={str(hello.get('build') or '-')[:12]}]"
 
 
 def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
@@ -216,7 +216,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         print(json.dumps({"driver": c.you}))
     elif kind == "power":
         c.power(msg["action"], timeout, **{k: v for k, v in msg.items() if k not in ("type", "action")})
-    elif kind == "move" and rig_of(c.hello()) == "crank-level":  # (no plan comes back: the engine's note does)
+    elif kind == "move" and rig_kind_of(c.hello()) == "crank-level":  # (no plan comes back: the engine's note does)
         print(json.dumps({"note": c.move_legs(msg)}))
     elif kind == "move":  # (no --speed: the server's own default, MOVE_SPEED)
         print(json.dumps(c.move(msg["target"], msg.get("speed", MOVE_SPEED["platform"]), msg.get("dry") is True, timeout)))
@@ -240,7 +240,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> None:
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
         kind = kind_of(c.hello())[0]
-        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, rig_of(c.hello())), indent=1))
+        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, rig_kind_of(c.hello())), indent=1))
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
@@ -255,7 +255,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> None:
 _NEG_LIST = re.compile(r"^-[\d.]+(,[-+\d.eE]*)+$")
 
 
-def rig_of(hello: dict) -> str:
+def rig_kind_of(hello: dict) -> str:
     """The hub's rig: hello.machineInfo.rig (host/hostframe.py), else a bare hello's own, else the platform."""
     return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or "platform"
 
@@ -288,7 +288,7 @@ def main(argv=None) -> None:
             if msg is None or not isinstance(row, verbs.Verb):
                 return _builtin(c, ns)
             kind = kind_of(c.hello())[0]
-            if why := verbs.allowed(row, kind, rig_of(c.hello())):
+            if why := verbs.allowed(row, kind, rig_kind_of(c.hello())):
                 sys.exit(f"Refused: {why}")
             if row.lease == "lease":
                 if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)

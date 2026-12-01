@@ -88,11 +88,9 @@ def assign(dq_cmd, dq_obs, sigma_rad: float) -> tuple[np.ndarray, float]:
 
 
 if __name__ == "__main__":
-    import json
-
-    from kin.crank import CrankIK
-    from core import paths
+    from core.rig import rig_of
     from host.cal.calibrate import HOME
+    from kin.crank import CrankIK
 
-    for gap, off in search(CrankIK(json.loads(paths.rig_json().read_text())), HOME):
+    for gap, off in search(CrankIK(rig_of()), HOME):
         print(f"{gap:6.2f} σ  {off}")

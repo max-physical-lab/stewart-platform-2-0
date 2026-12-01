@@ -11,7 +11,7 @@ import pytest
 from host.cal import calib, calstore
 from host import machsel
 from host.opening import Opening
-from host.served.realtwin import rig_of
+from core.rig import rig_of
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "meta": {"by": "test"}}

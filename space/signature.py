@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .collide import CLEAR, SLACK, SLACK_RULE
+from .terms import CLEAR, SLACK, SLACK_RULE
 from .error import ERR
 from .scene import ASSETS
 from .space import SEARCH, space_signature

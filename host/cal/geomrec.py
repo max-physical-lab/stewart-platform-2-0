@@ -251,7 +251,7 @@ def main() -> None:
     from host.cal.calreads import store
     from host.client.api import Client
     from host.client.cli import hub_url
-    from host.served.realtwin import rig_of
+    from core.rig import rig_of
     doc, rig = store().read(), rig_of()
     vb, values = GS.board(doc, rig)
     ik = GS.ik(doc, rig)  # (the legs as the store has them, backlash included: the frame the encoders read)

@@ -64,7 +64,8 @@ def js_meshes():
     (space/limits.py slacked). A generator for a module-scoped fixture
     (tests/conftest.py js_meshes)."""
     from space import collide, limits, scene
-    built, terms = limits.slacked(), limits.terms()
+    from space.terms import limits_terms
+    built, terms = limits.slacked(), limits_terms()
     with pytest.MonkeyPatch.context() as m:
         m.setattr(collide, "SLACK", 0.0)
         m.setattr(limits, "slacked", lambda: built)

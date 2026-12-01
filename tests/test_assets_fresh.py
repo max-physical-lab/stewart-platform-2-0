@@ -5,18 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from host import delivery
-from plant import plant
 from source import assetsfresh, provenance
 
 
 @pytest.fixture
 def ok(monkeypatch):
     """Every check passes; each test then breaks one of them."""
-    monkeypatch.setattr(plant, "_constrained", lambda xml: ("sig", None, None))
+    monkeypatch.setattr(assetsfresh, "constrained", lambda xml: ("sig", None, None))
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: None)
     monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
-    monkeypatch.setattr(delivery, "spread", lambda path=delivery.OUT: 0.0)
+    monkeypatch.setattr(assetsfresh, "delivery_check", lambda path=None: 0.0)
 
 
 def test_fresh_passes(ok):
@@ -26,7 +24,7 @@ def test_fresh_passes(ok):
 def test_motion_space_refusal_names_the_check_and_space(ok, monkeypatch):
     def refuse(xml):
         raise RuntimeError("stewart.xml is not constrained by assets/motion_space.json (old vs new): run `npm run space`")
-    monkeypatch.setattr(plant, "_constrained", refuse)
+    monkeypatch.setattr(assetsfresh, "constrained", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: motion space") and "npm run space" in line and "\n" not in line
 
@@ -42,16 +40,16 @@ def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
 
 def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
     """A firmware commit makes delivery.json stale: the gate says so once (before, every plant test errored)."""
-    def refuse(path=delivery.OUT):
+    def refuse(path=None):
         raise RuntimeError("delivery.json is stale (the timing model changed): run `uv run python -m host.delivery`")
-    monkeypatch.setattr(delivery, "spread", refuse)
+    monkeypatch.setattr(assetsfresh, "delivery_check", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: delivery") and "npm run delivery" in line and "\n" not in line
 
 def test_the_runtime_order_is_kept(ok, monkeypatch):
     """The motion space is read first, then the build."""
     seen = []
-    monkeypatch.setattr(plant, "_constrained", lambda xml: (seen.append("space"), ("sig", None, None))[1])
+    monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (seen.append("space"), ("sig", None, None))[1])
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: seen.append("build"))
     assetsfresh.stale()
     assert seen == ["space", "build"]
@@ -67,7 +65,7 @@ def test_no_mtime_anywhere_in_the_check():
 
 
 def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):
-    monkeypatch.setattr(plant, "_constrained", lambda xml: (_ for _ in ()).throw(RuntimeError("stale: run `npm run space`")))
+    monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(RuntimeError("stale: run `npm run space`")))
     assert assetsfresh.main() == 1
     err = capsys.readouterr().err
     assert err.startswith("stale assets") and err.count("\n") == 1 and "npm run space" in err
@@ -83,3 +81,11 @@ def test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes(o
     assert assetsfresh.main() == 1
     err = capsys.readouterr().err
     assert err.count("\n") == 1 and "motion_space.json  stale: rig.json" in err and "npm run space" in err
+
+
+def test_cli_a_crashed_check_exits_2_not_1(ok, monkeypatch, capsys):
+    """A crash of the judge is not a stale product: exit 2 with the traceback, so the deploy and the harvest do not ask for a rebuild."""
+    monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(ValueError("boom: not a RuntimeError")))
+    assert assetsfresh.main() == 2
+    err = capsys.readouterr().err
+    assert "ValueError: boom" in err and "stale" not in err

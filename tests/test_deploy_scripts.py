@@ -163,8 +163,8 @@ def test_script_names_come_from_the_endpoint_table(tmp_path):
     assert has.stdout.split() == ["1", "0"], has
 
 
-def harvest(tmp: Path, stale: str, linked: bool = False):
-    """linked: the lane's build products are links to another checkout's (a felix-run lane dir links the main checkout's)."""
+def harvest(tmp: Path, out: str = "", rc: int = 0, linked: bool = False):
+    """out, rc: what source.assetsfresh answers (its stderr and exit code). linked: the lane's build products are links to another checkout's (a felix-run lane dir links the main checkout's)."""
     lane, dep = tmp / "lane", tmp / "deploy" / "sp2-abcdef123456"
     src = tmp / "main" if linked else lane
     (src / "web/assets").mkdir(parents=True)
@@ -177,23 +177,36 @@ def harvest(tmp: Path, stale: str, linked: bool = False):
         (lane / "cad/out").symlink_to(src / "cad/out")
     (dep / "web").mkdir(parents=True)
     (dep / "cad").mkdir()
-    uv = (f'case "$*" in *assetsfresh*) if [ -n \'{stale}\' ]; then echo \'{stale}\' >&2; exit 1; fi ;; esac\nexit 0')
+    uv = f"case \"$*\" in *assetsfresh*) echo '{out}' >&2; exit {rc};; esac\nexit 0"
     env = {**shims(tmp, uv=uv), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
     return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True,
                           text=True, timeout=30), dep
 
 
 def test_harvest_refuses_stale(tmp_path):
-    r, dep = harvest(tmp_path, "motion_space.json  stale: rig.json")
+    r, dep = harvest(tmp_path, "motion_space.json  stale: rig.json", rc=1)
     assert r.returncode == 4 and "stale" in r.stderr and not (tmp_path / "s/deploy.log").exists()
 
 
-def test_harvest_and_deploy_judge_freshness_by_assetsfresh_alone():
-    """Harvest and deploy asked two questions and disagreed (harvest printed fresh, the deploy then refused). Both ask only
-    source.assetsfresh, which owns the provenance's stale lines and the push gate's checks."""
-    for f in ("harvest-assets.sh", "deploy-felix.sh"):
-        text = (DEPLOY / f).read_text()
-        assert "python -m source.assetsfresh" in text and "host.deployinfo" not in text and "provenance.report()" not in text, f
+def test_harvest_refuses_a_stale_verdict_with_no_words(tmp_path):
+    r, _ = harvest(tmp_path, "", rc=1)
+    assert r.returncode == 4 and "without output" in r.stderr and not (tmp_path / "s/deploy.log").exists()
+
+
+def test_harvest_a_crashed_judge_is_not_a_stale_product(tmp_path):
+    """Exit 4 tells the user to rebuild the assets for an hour; a crash of the judge (exit 2) is not that, so harvest exits 1."""
+    r, _ = harvest(tmp_path, "Traceback (most recent call last): boom", rc=2)
+    assert r.returncode == 1 and "not a stale product" in r.stderr and not (tmp_path / "s/deploy.log").exists()
+
+
+def test_harvest_and_deploy_refuse_the_same_stale_assets(tmp_path):
+    """Behaviour, not text: when source.assetsfresh says stale, harvest and the deploy both refuse with exit 4."""
+    (tmp_path / "h").mkdir()
+    (tmp_path / "d").mkdir()
+    r_harvest, _ = harvest(tmp_path / "h", "motion_space.json  stale: rig.json", rc=1)
+    r_deploy, deploys, _ = felix_deploy(tmp_path / "d", fresh_rc=1, fresh_msg="motion_space.json  stale: rig.json")
+    assert r_harvest.returncode == 4 and r_deploy.returncode == 4, (r_harvest.stderr, r_deploy.stdout)
+    assert not (deploys / "sim").exists()
 
 
 def test_harvest_asks_only_assetsfresh(tmp_path):
@@ -220,7 +233,8 @@ def test_harvest_copies_the_files_behind_a_lanes_links(tmp_path):
 
 
 def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: str | None = None, fresh_rc: int = 0,
-                 answers: bool = False) -> tuple[subprocess.CompletedProcess, Path, str]:
+                 answers: bool = False, fresh_msg: str = "stale assets (check: contacts): fixture",
+                 env_file: str | None = "SP2_MACHINE=emu\n") -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh sim <HEAD> in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and an
     optional `sim` symlink, shims for uv (the X2 check answers fresh_rc), launchctl (`print` says installed), curl (answers the new sha or
     nothing). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
@@ -228,6 +242,9 @@ def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: 
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
     (repo / "web/assets/rig.json").write_text("{}")
+    (repo / "deploy").mkdir()  # the staged checkout has the deploy tools it runs: the environment helper and the endpoint table
+    for f in ("svc-env.sh", "endpoints.json"):
+        shutil.copy(DEPLOY / f, repo / "deploy" / f)
     subprocess.run([*git, "init", "-q", str(repo)], check=True)
     subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
     subprocess.run([*git, "-C", str(repo), "commit", "-qm", "the commit to deploy"], check=True)
@@ -243,9 +260,13 @@ def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: 
         subprocess.run([*git, "-C", str(twin), "commit", "-qm", "the twin's checkout"], check=True)
     if link:
         (deploys / "sim").symlink_to(link)
+    if env_file is not None and not (tmp / "state/env/sim.env").exists():  # the service's environment file (sp2-host.sh needs it)
+        (tmp / "state/env").mkdir(parents=True, exist_ok=True)
+        (tmp / "state/env/sim.env").write_text(env_file)
     uv = ('case "$1" in sync) exit 0;; esac\n'
-          f'case "$*" in *assetsfresh*) echo "stale assets (check: contacts): fixture" >&2; exit {fresh_rc};; esac\n'
-          'case "$*" in *" -c "*) exit 0;; *--check*) echo \'{"ok": true}\'; exit 0;; *core.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
+          f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
+          'case "$*" in *" -c "*) exit 0;; *core.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
+          f'case "$*" in *--check*) echo "rig=$SP2_RIG machine=$SP2_MACHINE camera=$SP2_CAMERA state=$SP2_STATE_DIR" > {tmp}/check-env; echo \'{{"ok": true}}\'; exit 0;; esac\n'
           'exit 0')
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     curl = f"echo '{{\"sha\": \"{sha12}\"}}'" if answers else "exit 7"
@@ -295,12 +316,35 @@ def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path):
     assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
 
 
-def test_the_check_reads_the_machine_the_way_sp2_host_does(tmp_path):
-    """C: sp2-host.sh sources the service's env file, so `export SP2_MACHINE=…` is the machine it serves; the deploy's --check must ask that one."""
+def test_the_check_sees_the_environment_the_service_gets(tmp_path):
+    """The check runs under the service's environment (deploy/svc-env.sh, as sp2-host.sh reads it): the file's rig, machine and camera;
+    a stray echo in the file is not part of a value; the state dir is the one the service would use."""
     (tmp_path / "state/env").mkdir(parents=True)
-    (tmp_path / "state/env/sim.env").write_text('export SP2_MACHINE="real:/dev/x"\n')
-    felix_deploy(tmp_path)
-    assert "--check --machine real:/dev/x" in (tmp_path / "calls").read_text()
+    (tmp_path / "state/env/sim.env").write_text('export SP2_RIG=crank-level\nexport SP2_MACHINE="real:/dev/x"\nexport SP2_CAMERA=usb:1\necho noise\n')
+    felix_deploy(tmp_path, env_file=None)
+    assert "--check --machine real:/dev/x --camera usb:1" in (tmp_path / "calls").read_text()
+    assert (tmp_path / "check-env").read_text().strip() == f"rig=crank-level machine=real:/dev/x camera=usb:1 state={tmp_path / 'state' / 'sim'}"
+
+
+def test_a_service_without_its_environment_file_is_refused_before_the_switch(tmp_path):
+    r, deploys, _ = felix_deploy(tmp_path, env_file=None)
+    assert r.returncode == 5 and "no environment for sim" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+
+
+def test_an_empty_stale_verdict_still_refuses(tmp_path):
+    """M3: a judge that exits 1 with no output is a stale verdict, not a pass."""
+    r, deploys, _ = felix_deploy(tmp_path, fresh_rc=1, fresh_msg="")
+    assert r.returncode == 4 and "without output" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "sim").exists()
+
+
+def test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale(tmp_path):
+    """M4: a crash (exit 2) is the judge failing, not a stale product: exit 1, nothing switched, the log says it crashed."""
+    r, deploys, _ = felix_deploy(tmp_path, fresh_rc=2, fresh_msg="Traceback (most recent call last): boom")
+    assert r.returncode == 1 and "freshness check failed" in r.stdout and "not a stale product" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    assert log_lines(tmp_path)[-1]["gate"]["code"] == "freshness_check_failed"
 
 
 def test_a_deploy_that_answers_goes_live(tmp_path):

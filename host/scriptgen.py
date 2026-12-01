@@ -125,7 +125,7 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     from plant.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
     from .dynamics import model_for
-    from .served.realtwin import rig_of
+    from core.rig import rig_of
 
     dyn = model_for(rig_of())
     ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))

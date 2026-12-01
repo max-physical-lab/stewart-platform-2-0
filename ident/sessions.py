@@ -8,6 +8,7 @@ from dataclasses import replace
 
 from host.applied import TAU_NOMINAL, Applied
 from .sim import World, balance_at
+from core.rig import rig_of
 
 
 def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: float = 3.0, base=None) -> dict:
@@ -25,9 +26,8 @@ def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: flo
 
 
 def _rig_camera():
-    import json
 
     from plant.camera import Camera
     from plant.plant import ASSETS
-    return Camera(json.loads((ASSETS / "rig.json").read_text()))
+    return Camera(rig_of(ASSETS))
 

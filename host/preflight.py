@@ -1,10 +1,11 @@
-"""`python -m host.server --check [--machine M]`: would this checkout serve? The deploy runs it in the staged directory before the
+"""`python -m host.server --check [--machine M] [--camera C]`: would this checkout serve? The deploy runs it in the staged directory before the
 symlink moves (deploy/deploy-felix.sh step 5), so a broken build never replaces a working one.
 
-Checks, in order: the session's code imports (host.served.reallive); rig.json reads; no asset is stale
-(source.provenance.report(): a stale one names its rerun); real only, the calibration passes the start gate (host/machsel.py
-`gate`, at host/paths.calibration_path()); the state dir is writable; the endpoint table parses. It never opens a serial port and
-never builds a session: a real check is safe while another process owns the G474."""
+Checks, in order: the session's code imports (host.served.reallive); the served rig reads (core/rig.py) and SP2_RIG names one
+(host/machsel.py rig_kind); the camera spec is one the machine can have (host/served/realsensor.py check_spec, the run path's own check);
+no asset is stale (source/assetsfresh.py refusals: the one freshness judgement); real only, the calibration passes the start gate with
+the same rig the hub gates with (host/machsel.py `gate`, at host/paths.calibration_path()); the state dir is writable; the endpoint table
+parses. It never opens a serial port and never builds a session: a real check is safe while another process owns the G474."""
 
 from __future__ import annotations
 
@@ -15,9 +16,10 @@ from core import paths
 from core.rig import rig_of
 
 
-def check(spec) -> dict:
+def check(spec, camera: str = "none") -> dict:
     """{"ok", "problems": [str], "facts": {...}}: ok when there is no problem."""
     from . import machsel  # (imports the served machine: only the real check needs it)
+    from .served.realsensor import check_spec as check_camera
     problems: list[str] = []
     facts: dict = {"machine": str(spec), "state_dir": str(paths.state_dir())}
     module = "host.served.reallive"
@@ -29,6 +31,11 @@ def check(spec) -> dict:
         facts["rig"] = machsel.rig_kind()
     except ValueError as e:
         problems.append(str(e))
+    try:
+        check_camera(camera, spec.kind)
+        facts["camera"] = camera
+    except ValueError as e:
+        problems.append(str(e))
     rig = None
     try:
         from . import robotjson
@@ -37,10 +44,10 @@ def check(spec) -> dict:
     except (OSError, ValueError) as e:
         problems.append(f"{paths.rig_json()} does not read ({e}): run `npm run assets`")
     try:
-        from source import provenance
-        stale = provenance.stale_lines(provenance.report())
+        from source import assetsfresh
+        stale = assetsfresh.refusals()
     except Exception as e:
-        stale = [f"the provenance does not read: {type(e).__name__}: {e}"]
+        stale = [f"the freshness check does not run: {type(e).__name__}: {e}"]
     problems += [f"stale asset: {ln.strip()} (deploy with --build-assets)" for ln in stale]
     if spec.kind == "real":
         try:

@@ -24,6 +24,7 @@ from . import latency, servo, suite, tapfit
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 from core import paths
 from host.cal.marker import MARKS
+from core.rig import rig_of
 
 POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",
              "plate_rms_mm": "§2 level / §4 camera", "plate_rms_deg": "§2 level / §4 camera",
@@ -37,7 +38,7 @@ def _env():
     from kin.crank import CrankIK
     from plant.params import drive
     from plant.servo import load
-    rig = json.loads(paths.rig_json().read_text())
+    rig = rig_of()
     j0 = load()[1]["j0"]
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
 

@@ -5,7 +5,7 @@ import threading
 from types import SimpleNamespace
 
 from host import streamverb
-from host.backends import rig_of
+from host.backends import rig_kind_of
 
 
 def platform_live():
@@ -17,8 +17,8 @@ def crank_live():
 
 
 def test_the_rig_is_one_definition_for_every_verb():
-    assert rig_of(platform_live()) == "platform"
-    assert rig_of(crank_live()) == "crank-level"
+    assert rig_kind_of(platform_live()) == "platform"
+    assert rig_kind_of(crank_live()) == "crank-level"
 
 
 def test_a_crank_stream_goes_to_the_engine_under_its_lock(monkeypatch):

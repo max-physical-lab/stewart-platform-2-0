@@ -32,16 +32,16 @@ Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 from __future__ import annotations
 
 import gc
-import json
 import math
 import os
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
-from source import provenance
+from core.paths import ASSETS
+from core.rig import rig_of
+from source import assetsfresh
 
 from plant.ball import BALLS, Ball, Drag, add_ball
 from plant.ballworld import BallWorld, add_world, place_table
@@ -59,38 +59,22 @@ from plant.macro import Macro
 from plant.stepper import BIG, Stepper
 from plant.visual import Visual, split, world_lowest
 from plant.whatif import set_j0
+from plant.terms import MACRO_DEFAULT
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
-MACRO_DEFAULT = 5  # DT steps per MuJoCo step (plant/multirate.py): host/delivery.py measures on it
 def macro_steps() -> int:
     """DT steps per MuJoCo step: SP2_MACRO, else MACRO_DEFAULT (read when a plant is made: no environment read at import, tests/test_jitcache_guard.py)."""
     return int(os.environ.get("SP2_MACRO", MACRO_DEFAULT))  # SP2_MACRO=1: single-rate
 
 
-def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
-    """(The motion space `xml` was constrained for (space/constrain.py), its
-    home pose: the rest pose with the widest tilt cone, the balancer's
-    certified tilt caps there: home.balance); refuses a model without one or
-    one older than motion_space.json beside it."""
-    texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
-    space = xml.parent / "motion_space.json"
-    if not space.exists():
-        raise RuntimeError(f"no {space.parent.name}/{space.name}: run `npm run space`")
-    data = json.loads(space.read_text())
-    want = data["signature"]
-    if texts.get("motion_space") != want:
-        raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
-                           f"({texts.get('motion_space')} vs {want}): run `npm run space`")
-    return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
 
 
 class Plant(BallWorld, Reads):
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True, abs0=None,
                  clocks=None, fast=True, vdc: float | None = MACHINE_VDC, macro: int | None = None, servo: dict | None = None):
-        rig = json.loads((xml.parent / "rig.json").read_text())
-        self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
-        provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused
+        rig = rig_of(xml.parent)
+        self.signature, self.home, envelope = assetsfresh.constrained(xml)  # home: mm, deg, about pose 0
+        assetsfresh.build_check(xml)  # its STEPs or materials changed since: refused
         check_fresh(xml, self.signature)  # the assets it was built for (plant/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
         self.servo_p = {**(p if vdc is None else with_vdc(p, fixed, vdc)), **(servo or {})}  # servo: ident/sim.py's hidden drive

@@ -29,7 +29,7 @@ is 1.3-2x; before FW_LOST_N one late reply restarted the G474's tick fit and
 the F5s slipped for a while: 2.9x). A run whose drives reach their ceiling
 is refused (a clipped α would read low). Every timing term is ASSUMED or
 from one bench drive; real frame arrivals are unmeasured (servo42d-model
-K1/K7). `timing()` holds every term the measurement reads — the model's
+K1/K7). `host/timing.py`'s `timing()` holds every term the measurement reads — the model's
 constants, the servo fit, the firmware's sources (firmware/g474/core) and the
 files the plant is built from (stewart.xml, rig.json, servo.json,
 twin/materials.json: their hashes) — a change to any
@@ -46,53 +46,22 @@ from pathlib import Path
 
 import numpy as np
 
-from plant import can, drive
-from plant.drive import TICK as DRIVE_TICK
-from plant import multirate
-from plant import plant as P
-from plant.plant import ASSETS, Plant
-from plant.servo import MACHINE_VDC, load
-from source import provenance
+from plant.plant import Plant
+from plant.servo import load
+from plant.terms import MACRO_DEFAULT
+from source import assetsfresh, provenance
 from space.cores import workers
-from twin import materials
 
-from .link import usb
 from .emu import board as emu_board
 from .emu.cmachine import CMachine
-from .emu.lib import FW
-from .link.fwcfg import const
 from .host import Follow, Host
-from .machine import DRIFT, XTAL, machine_clocks
-from .rate import RATE as HOST_RATE
+from .link import usb
+from .machine import machine_clocks
 from .runner import Runner
+from .timing import (FILES, FW_TICK, OUT, PHASES, RATE, REST, SECONDS, SEEDS, SKIP, WINDOW,
+                     timing)
 
-OUT = ASSETS / "delivery.json"
-RATE = round(HOST_RATE)  # the host's tick (host/rate.py), integral as delivery.json has always had it
-PHASES = 16
-SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
-SECONDS = 2.5
-SKIP = 0.5  # s: the start (the host's first move from rest)
-REST = 2.0  # s held at rest after the boot before the sweep: each drive's tick fit locks first, as a machine enabled before it moves
-# (from a cold fit the first second's F5s are the unlocked timer's, which is the boot's transient, not the delivery's)
-F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
-FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
-WINDOW = 200  # plant steps (20 ms)
-FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's (generated: bit
-# for bit; materials.json, the last, written by hand: its data, not its note)
 STEADY = (emu_board.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
-FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
-
-
-def timing() -> dict:
-    """The model terms the measurement depends on: a change makes it stale."""
-    p, _ = load()
-    return {"rate": RATE, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
-            "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_board.JITTER),
-            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
-            "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
-            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES[:-1], raw=True) | provenance.digests(FILES[-1:]),
-            "plant": {"macro": P.MACRO_DEFAULT, **{multirate.NAMES[k]: v for k, v in multirate.DEFAULTS.items()}}}
 
 
 @contextmanager
@@ -120,7 +89,7 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
     clocks, tim = machine_clocks(rng)
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
-    p = _Stepwise(None, clocks=clocks, macro=P.MACRO_DEFAULT)  # the live plant, each step recorded
+    p = _Stepwise(None, clocks=clocks, macro=MACRO_DEFAULT)  # the live plant, each step recorded
     m = CMachine(plant=p, seed=seed, tim=tim, usb=True, jitter=STEADY).boot()
     host = Host(p.rig, RATE)
     m.calibrate_host(host)
@@ -167,13 +136,8 @@ def measure(n: int = 1) -> dict:
 
 
 def spread(path: Path = OUT) -> float:
-    """s: the measured band beyond the even step; refuses a missing or stale measurement."""
-    if not path.exists():
-        raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.delivery`")
-    js = json.loads(path.read_text())
-    if js["timing"] != json.loads(json.dumps(timing())):
-        raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.delivery`")
-    return js["spread"]
+    """s: the measured band beyond the even step; refuses a missing or stale measurement (source/assetsfresh.py)."""
+    return assetsfresh.delivery_check(path)
 
 
 def check_rate(rate: float) -> None:

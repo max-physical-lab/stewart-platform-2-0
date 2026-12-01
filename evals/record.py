@@ -22,7 +22,6 @@ and index.json lists every run there: [{name, label}], newest first. Files recor
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -36,6 +35,7 @@ from host.tapes.tape_export import rows, run_doc, setpoint_joints, write_doc
 from plant import joints
 from plant.ball import BALLS
 from plant.plant import ASSETS, Plant
+from core.rig import rig_of
 
 LABELS = {
     "offset": "let go at rest 72 mm out",
@@ -54,7 +54,7 @@ def record(ball: str, name: str) -> dict:
     m, log = run(NAMED[name], ball, seed=1)
     frames = [[round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()]
               for f in log["frames"] if f.xy is not None]
-    rig = json.loads((ASSETS / "rig.json").read_text())
+    rig = rig_of(ASSETS)
     return run_doc(rig, name=f"{ball}-{name}", label=f"{ball} ball, {LABELS[name]}", t=np.round(log["t"], 5).tolist(),
                    pose=rows(log["pose"]), setpoint=rows(log["cmd"]), q=joints.rounded(log["joints"]),
                    setpoint_joints=joints.rounded(setpoint_joints(rig, log["cmd"])), ball_pos=rows(log["ball"]),

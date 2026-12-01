@@ -24,9 +24,10 @@ the bytes still match (the same content, re-expressed), so the note can then cha
 
     build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
                        plant/plant.py Plant refuses it stale (masses built from other materials)
-    joint_limits.json  space/__main__.py limits: terms space/limits.py terms (ZONE, SLACK, CLEAR,
+    joint_limits.json  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
                        STEP, TOL); Limits refuses it swept under others (the geometry: its signatures)
-    delivery.json      host/delivery.py: its timing() (files and constants), checked by spread()
+    delivery.json      host/delivery.py measures; host/timing.py timing() is its terms, checked by
+                       source/assetsfresh.py delivery_check()
 """
 
 from __future__ import annotations
@@ -233,20 +234,24 @@ def upgrade(path: Path | None = None) -> list[str]:
     return done
 
 
-TERMS = {  # product -> "module:function" giving its terms now (the listing's; readers pass their own)
-    "joint_limits.json": "space.limits:terms",
-    "delivery.json": "host.delivery:timing",
+TERMS = {  # product -> "module:function" giving its terms now: the module that owns them, imported where they are asked for
+    "joint_limits.json": "space.terms:limits_terms",
+    "delivery.json": "host.timing:timing",
 }
+
+
+def terms_now(product: str):
+    """The terms `product` depends on now (TERMS), or None when it has none."""
+    if product not in TERMS:
+        return None
+    mod, fn = TERMS[product].split(":")
+    return getattr(__import__(mod, fromlist=[fn]), fn)()
 
 
 def report(path: Path | None = None) -> list[str]:
     out = []
     for product, entry in sorted(read(path).items()):
-        terms = None
-        if product in TERMS:
-            mod, fn = TERMS[product].split(":")
-            terms = getattr(__import__(mod, fromlist=[fn]), fn)()
-        changed = stale(product, None, terms, path)
+        changed = stale(product, None, terms_now(product), path)
         drift = code(entry["roots"]) != entry["code"]
         state = "stale: " + ", ".join(changed) if changed else "fresh"
         out.append(f"{product:18s} {state}{'; code changed since' if drift else ''} {entry['commit']} "

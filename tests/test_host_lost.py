@@ -8,7 +8,7 @@ import numpy as np
 from host.host import Hold, Host
 from host.machine import Status
 from host.rate import RATE
-from host.served.realsession import rig_of
+from core.rig import rig_of
 
 
 def _at(st: Status, k: int, **kw) -> Status:

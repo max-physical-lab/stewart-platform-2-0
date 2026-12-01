@@ -7,7 +7,7 @@ from dataclasses import replace
 from host.cal import calcli, calgeom, calib
 from host.cal.calstore import CalStore
 from host.cal import calwrites
-from host.served.realtwin import rig_of
+from core.rig import rig_of
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}

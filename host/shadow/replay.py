@@ -113,7 +113,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     from host.cal import calib
     from core import paths
-    from host.served.realsession import rig_of
+    from core.rig import rig_of
 
     cal = None
     path = Path(a.calibration) if a.calibration else paths.calibration_path()

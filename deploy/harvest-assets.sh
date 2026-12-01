@@ -23,12 +23,21 @@ rm -rf "$dest/web/assets" && cp -cRH "$lane/web/assets" "$dest/web/" || exit 1
 if [ -d "$lane/cad/out" ]; then
   rm -rf "$dest/cad/out" && cp -cRH "$lane/cad/out" "$dest/cad/" || exit 1
 fi
-# the freshness judgement is source/assetsfresh.py's alone (the deploy asks the same): its refusals, provenance's and the push gate's, are stale
-if ! fresh=$(cd "$dest" && uv run --frozen python -m source.assetsfresh 2>&1); then
-  echo "harvest: stale for $sha12 (deploy with --build-assets):" >&2
-  printf '%s\n' "$fresh" >&2
-  exit 4
-fi
+# the freshness judgement is source/assetsfresh.py's alone (the deploy asks the same). Exit 1 there is a stale product (exit 4 here: rebuild);
+# any other failure is the judge crashing, which is not a reason to rebuild for an hour (exit 1)
+rc=0
+fresh=$(cd "$dest" && uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?
+case $rc in
+  0) ;;
+  1)
+    echo "harvest: stale for $sha12 (deploy with --build-assets):" >&2
+    printf '%s\n' "${fresh:-source.assetsfresh exited 1 without output}" >&2
+    exit 4 ;;
+  *)
+    echo "harvest: the freshness check failed for $sha12 (exit $rc, not a stale product):" >&2
+    printf '%s\n' "$fresh" >&2
+    exit 1 ;;
+esac
 mkdir -p "$state"
 jq -nc --arg utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg sha "$sha12" --arg from "$(cd "$lane" && pwd -P)" \
   '{utc: $utc, sha: $sha, phase: "harvested", assets: "harvested", from: $from}' >> "$state/deploy.log"

@@ -82,7 +82,7 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
 
     from host.served import realrecord
     from host import robotjson
-    from host.served.realsession import rig_of
+    from core.rig import rig_of
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     rig = rig_of()

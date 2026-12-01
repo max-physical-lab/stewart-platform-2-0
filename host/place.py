@@ -27,13 +27,14 @@ solve, ~0.1 ms with the request's JSON (the HTTP round trip is the cost).
 
 from __future__ import annotations
 
-import json
 import threading
 
 import numpy as np
 from aiohttp import web
 
+
 from .inspect import Refused, _number, _pose, handler
+from core.rig import rig_of
 
 PLACER = web.AppKey("placer", object)
 
@@ -46,11 +47,10 @@ class Placer:
     def _get(self):
         from space.platform import Platform
         from space.scene import ASSETS
-        path = ASSETS / "rig.json"
-        st = path.stat()
+        st = (ASSETS / "rig.json").stat()  # the cache key only; the content is read by rig_of
         now = st.st_mtime_ns, st.st_size, st.st_ino  # the only build product it reads
         if self._platform is None or now != self._built:
-            self._platform, self._built = Platform(json.loads(path.read_text())), now
+            self._platform, self._built = Platform(rig_of(ASSETS)), now
         return self._platform
 
     def place(self, body: dict) -> dict:

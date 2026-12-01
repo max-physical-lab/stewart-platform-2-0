@@ -75,7 +75,7 @@ class Walks:
         from .guard import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
         from ..dynamics import model_for
-        from ..served.realtwin import rig_of
+        from core.rig import rig_of
         try:
             model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go
         except Exception as e:  # a warm-up only: plan_home builds it (and says why it cannot) when asked
@@ -97,7 +97,9 @@ class Walks:
         return {"bad": None, **scriptgen.speed(script, home, rate, speed_ceiling(params))}
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
-        from ..served.realsession import home_plan, rig_of  # the certified, planned way home (host/served/realsession.py), a small picklable plan
+        from core.rig import rig_of
+
+        from ..served.realtwin import home_plan  # the certified, planned way home (host/served/realtwin.py), a small picklable plan
         return home_plan(self.safety, rig_of(), rate, start, home, speed, call.cancelled, call.progress)
 
     def save_run(self, call: Call, run: RunLog, trim: object, name: str, label: str, meta: dict[str, object], out: str,

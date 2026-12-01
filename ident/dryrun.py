@@ -25,6 +25,7 @@ import numpy as np
 from . import bringup
 from core import paths
 from host.cal.calfile import CalFile
+from core.rig import rig_of
 
 LEVEL_SCALE = 0.0577  # the level error after bring-up (σ ×0.0577 = 0.09 deg; docs/bringup.md §2)
 BALANCE_MM = 3.0  # mm: the final ball radius Balance must hold under
@@ -46,7 +47,7 @@ def recovered(cal: CalFile, truth) -> dict:
     from host.cal import extrinsics as X
     from host.cal.homing import Homing
     from .step_can import cold
-    rig = json.loads(paths.rig_json().read_text())
+    rig = rig_of()
     from kin.crank import CrankIK
     ik, w, out = CrankIK(rig), truth.world, {}
     out["leg table exact"] = _inverse(cal.get("legmap"), cal.get("sign")) == (list(truth.perm), list(truth.sign))

@@ -28,12 +28,13 @@ from plant.plant import ASSETS
 
 from . import markers, synth
 from .detect import Detector, DetectorSpec
+from core.rig import rig_of
 
 ASSUMED_PX, ASSUMED_D = 0.6, 0.6  # what a filter takes as the detector's noise
 
 
 def camera() -> Camera:
-    return Camera(json.loads((ASSETS / "rig.json").read_text()))
+    return Camera(rig_of(ASSETS))
 
 
 @dataclass

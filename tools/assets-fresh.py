@@ -19,9 +19,9 @@ felix-run (tools/felix-run.sh assets_) ships this checkout's assets to felix onl
 from __future__ import annotations
 
 import importlib
-import json
 import sys
 from pathlib import Path
+from core.rig import rig_of
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -40,7 +40,7 @@ def pair_gap(assets: Path) -> float:
     from kin.crank import pose_rotation
     from host.dynamics import Dynamics
 
-    rig = json.loads((assets / "rig.json").read_text())
+    rig = rig_of(assets)
     dyn = Dynamics(rig, assets / "stewart.xml")
     pose = np.zeros(6)
     q, ok = dyn.ik.reach(pose)

@@ -1,6 +1,6 @@
 """Which rig a verb's handler serves (one handler per verb, the backend chosen here, by the live object alone).
 
-`rig_of(live)` is the crank-level rig when the served machine's Engine is there (live.crank), else the platform. Handlers call this;
+`rig_kind_of(live)` is the crank-level rig when the served machine's Engine is there (live.crank), else the platform. Handlers call this;
 nothing else decides a backend.
 """
 
@@ -9,5 +9,5 @@ from __future__ import annotations
 from . import verbs
 
 
-def rig_of(live) -> str:
+def rig_kind_of(live) -> str:
     return verbs.CRANK if live.crank is not None else verbs.PLATFORM

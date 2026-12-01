@@ -30,7 +30,8 @@ from source import provenance
 
 from .collide import CLEAR, Collider
 from .jsjson import pretty
-from .limits import leg_signature, partner_signature, sweep_limits, sweep_partners, terms
+from .limits import leg_signature, partner_signature, sweep_limits, sweep_partners
+from .terms import limits_terms
 from .platform import Placement, Platform
 from .scene import load_scene
 
@@ -86,7 +87,7 @@ def limits(args: list) -> None:
         "signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners}}),
         encoding="utf-8")
     if out == DEFAULT_LIMITS:  # the asset: who swept it, under which terms (source/provenance.py)
-        provenance.record(out.name, "space limits", "npm run limits", ["space/limits.py"], [], terms())
+        provenance.record(out.name, "space limits", "npm run limits", ["space/limits.py"], [], limits_terms())
 
 
 def reach(args: list) -> None:

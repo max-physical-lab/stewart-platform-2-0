@@ -255,7 +255,7 @@ def main() -> None:
     a = ap.parse_args()
     from core.paths import calibration_path
     from host.cal.calstore import CalStore
-    from host.served.realtwin import rig_of
+    from core.rig import rig_of
 
     progress("load", 0.0)
     heads, rows, ended = load(a.dirs)

@@ -137,8 +137,17 @@ else
     done
   fi
 fi
-stale=
-if ! fresh=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1); then stale=$fresh; fi  # the one freshness judgement (harvest-assets.sh asks the same)
+rc=0
+fresh=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?  # the one freshness judgement (harvest-assets.sh asks the same)
+case $rc in
+  0) stale= ;;
+  1) stale=${fresh:-"source.assetsfresh exited 1 without output"} ;;  # a stale verdict with no words still refuses
+  *)  # the judge crashed: not a stale product, so no rebuild; the deploy stops before the switch
+    log refused gate "$(jq -nc --arg m "$fresh" --arg rc "$rc" '{code: "freshness_check_failed", msg: ("source.assetsfresh exited " + $rc + ": " + $m)}')"
+    say "the freshness check failed (exit $rc, not a stale product): fix it, then deploy again"
+    printf '%s\n' "$fresh"
+    exit 1 ;;
+esac
 if [ -n "$stale" ]; then
   log refused gate "$(jq -nc --arg m "$stale" '{code: "stale_assets", msg: $m}')"
   say "stale assets: rerun with --build-assets"
@@ -147,9 +156,9 @@ if [ -n "$stale" ]; then
 fi
 
 # 5
-# the machine as sp2-host.sh gets it: it sources the env file (`export SP2_MACHINE=…` and quoted values count), in a clean environment
-machine=$(unset SP2_MACHINE; set -a; [ -r "$state/env/$svc.env" ] && . "$state/env/$svc.env"; set +a; printf '%s' "${SP2_MACHINE:-}")
-check=$(cd "$staging" && SP2_STATE_DIR=$state uv run --frozen python -m host.server --check --machine "${machine:-emu}")
+# the environment sp2-host.sh gives this service (deploy/svc-env.sh, the same reading): the check judges the rig, camera and machine it will run with
+. "$staging/deploy/svc-env.sh"
+check=$(cd "$staging" && { sp2_service_env "$svc" "$state" "$staging/deploy/endpoints.json" || { echo "no environment for $svc: $state/env/$svc.env"; exit 78; }; } && uv run --frozen python -m host.server --check --machine "${SP2_MACHINE:-emu}" ${SP2_CAMERA:+--camera "$SP2_CAMERA"})
 rc=$?
 checked=$(printf '%s' "$check" | jq -c . 2>/dev/null || echo null)
 if [ "$rc" -ne 0 ]; then

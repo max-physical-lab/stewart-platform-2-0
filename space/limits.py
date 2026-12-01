@@ -28,6 +28,7 @@ from source import provenance
 from source.jitcache import fresh
 
 from . import collide
+from .terms import SLACK_RULE, STEP, TOL, limits_terms  # (space/terms.py: the sweep's constants, read by the judge without this module)
 from .ik import njit
 from .jsjson import fixed, stringify
 from .kin import compose, farthest, screw
@@ -37,13 +38,6 @@ from .pairs import decider
 from .scene import mesh_key
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
-
-STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
-
-
-def terms() -> dict:  # what a sweep reads beyond the geometry its signatures hash (source/provenance.py)
-    return {"zone": dict(collide.ZONE), "slack": collide.SLACK, "rule": collide.SLACK_RULE, "clear": collide.CLEAR, "step": STEP, "tol": TOL}
-
 
 def fnv(s: str) -> str:
     """FNV-1a over UTF-16 code units, as limits.js fnv (hex, no padding)."""
@@ -67,7 +61,7 @@ def leg_signature(rig: dict) -> str:
 
 def slacked() -> list:
     """[SLACK, collision.npz's key (scene.mesh_key), collide.SLACK_RULE] as signatures hash them; [] at 0 (the signature from before the slack, unchanged)."""
-    return [collide.SLACK, mesh_key(), collide.SLACK_RULE] if collide.SLACK else []
+    return [collide.SLACK, mesh_key(), SLACK_RULE] if collide.SLACK else []
 
 
 def partner_signature(rig: dict, catalog: dict) -> str:
@@ -207,7 +201,7 @@ class Limits:
     pairs stay on the meshes), and only at the margin they were swept with."""
 
     def __init__(self, data: dict, rig: dict, catalog: dict | None = None):
-        provenance.check("joint_limits.json", terms=terms())  # swept under other terms: refused
+        provenance.check("joint_limits.json", terms=limits_terms())  # swept under other terms: refused
         if data["signature"] != leg_signature(rig):
             raise ValueError("joint_limits.json was swept for different leg geometry: run `npm run space` "
                              "(it sweeps the limits first)")

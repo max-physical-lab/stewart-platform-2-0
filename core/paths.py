@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "web" / "assets"  # the built assets: the plant, the hub and the judge read them
 LOOPBACK = "127.0.0.1"
 
 
@@ -62,7 +63,11 @@ def out_dir(*parts: str) -> Path:
 
 def rig_json() -> Path:
     """A build product, never relocated by an environment variable."""
-    return ROOT / "web" / "assets" / "rig.json"
+    return ASSETS / "rig.json"
+
+
+def delivery_json() -> Path:
+    return ASSETS / "delivery.json"
 
 
 @lru_cache(maxsize=1)

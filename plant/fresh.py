@@ -1,5 +1,5 @@
 """What a Plant refuses beyond a model that is not constrained for its motion_space.json
-(plant/plant.py `_constrained`): both files agree with each other but not with the assets.
+(source/assetsfresh.py `constrained`): both files agree with each other but not with the assets.
 
 - the motion space is older than the rig, catalog and joint tables beside it (space/signature.py: their JSON
   alone, ~10 ms): SEARCH, CLEAR or ERR moved on and `npm run space` was not rerun."""

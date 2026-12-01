@@ -187,7 +187,7 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:
     """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, problems}."""
-    from host.served.realsession import rig_of
+    from core.rig import rig_of
 
     p = Path(path)
     rec = tape.read(str(p))

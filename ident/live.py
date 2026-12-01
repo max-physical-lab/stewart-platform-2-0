@@ -17,7 +17,7 @@ def calibration_so_far(ctx: Ctx, spec=None):
     when it validates, else IDENTITY (the emulator's wiring)."""
     from host.cal import calib
     from host import machsel
-    from host.served.realtwin import rig_of  # the gate checks the file's geometry stamp: can opens the real link too, CONFIG included
+    from core.rig import rig_of  # the gate checks the file's geometry stamp: can opens the real link too, CONFIG included
     if spec is not None and spec.kind == "real":
         try:
             if (c := machsel.gate(spec, ctx.cal.path, rig=rig_of())) is None:

@@ -39,13 +39,13 @@ from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL
 from hwc.serve.app import HUB, Config, make_app as hwc_app, run_app
 
-from plant.plant import ASSETS
 
 from .camera import camproxy
 from . import deployinfo, hubs, inspect, leasing, machsel, place, robotjson, routetable, simulate, verbs
 from core import paths
 from .served import reallive
 from .opening import Opening
+from core.rig import rig_of
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -95,8 +95,7 @@ async def index(_request: web.Request) -> web.FileResponse:
 async def robot(_request: web.Request) -> web.Response:
     """The robot's id and hash as the host reads rig.json (host/robotjson.py): what its hello and its runs carry, and what the
     pages compare with (web/shared/boot.js: the replay page warns on a run recorded against another build)."""
-    rig = json.loads((ASSETS / "rig.json").read_text())
-    return web.json_response({"id": robotjson.ID, "robot_hash": robotjson.robot_hash(rig)})
+    return web.json_response({"id": robotjson.ID, "robot_hash": robotjson.robot_hash(rig_of())})
 
 
 @dataclass(frozen=True)
@@ -149,7 +148,7 @@ def main() -> None:
     port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
     if check:
         from . import preflight
-        result = preflight.check(spec)
+        result = preflight.check(spec, camera=opening.camera)  # (the camera spec the hub opens with)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)
     reallive.FATAL_EXIT = fatal_exit

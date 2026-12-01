@@ -31,7 +31,6 @@ import threading
 import coal
 import numpy as np
 
-from twin.tessellation import SLACK_MAX
 
 from . import nbbroad
 from .bvh import BVHs, _bvh, _has_area
@@ -43,15 +42,8 @@ from .platform import Placement
 from .scene import Scene
 from .tritri import segments
 
-CLEAR = 1.5  # mm: least clearance between parts that do not touch by design (deliberate gaps are 2 mm)
-SLACK = 2 * SLACK_MAX  # mm: each collision triangle lies within SLACK_MAX of its true surface (measured against a
-# finer tessellation, the build refuses a part past it: twin/deflection.py), so a clearance on the meshes is decided at
-# margin + SLACK (check, probe): CLEAR holds between the true surfaces. A pair is decided at margin + its two
-# parts' measured slack (Collider.pslack, at most SLACK; SLACK_RULE). Self pairs (same leg, designed contact)
-# ignore the margin: a pad there would read the mated faces as a hit.
-SLACK_RULE = 2  # how a pair's slack is set (2: its parts' measured; 1: SLACK each), signed (space/limits.py slacked)
-
-ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin; yoke bearings 48 mm off center
+from twin.tessellation import SLACK_MAX
+from .terms import CLEAR, SLACK, ZONE  # (space/terms.py: the judge reads these without this module)
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
 _NONE = np.zeros((0, 3))

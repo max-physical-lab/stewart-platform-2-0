@@ -37,8 +37,9 @@ from ..rate import RATE
 from ..link.linkio import LinkError
 from ..ready import await_ready
 from .realrun import RealRunner
-from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/preflight.py)
+from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/preflight.py)
 from .realtwin import home_plan, twin_of  # (host/served/realtwin.py; reallive, certify and realrecord import home_plan from here)
+from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/preflight.py)
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
@@ -84,9 +85,8 @@ class Session:
             twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
             # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
             adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
+            check_camera(camera, spec.kind)  # (before the link opens: a camera the machine cannot have is refused here, as preflight refuses it)
             if camera in ("emu", "emu-marks"):
-                if spec.kind != "emu":
-                    raise ValueError(f"camera {camera} is the emulator's: --machine emu")
                 r, w = os.pipe()
                 emu = {**(emu or {}), "camera_fd": w, "camera_marks": camera == "emu-marks"}
             machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)

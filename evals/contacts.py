@@ -39,6 +39,7 @@ from evals.collapse import release
 from kin.crank import pose_of, pose_rotation
 from plant.plant import ASSETS
 from plant.through import apart, judge, samples
+from core.rig import rig_of
 
 MEET = 0.5  # mm: parts this close meet (evals/collapse.PATH: a contact between two samples);
 # not the motion space's 1.5 mm clearance, which a collapse starting at its edge begins inside
@@ -144,7 +145,7 @@ def _walk_one(job) -> list:
 def walkers(n: int) -> ProcessPoolExecutor:
     """Processes that each hold a Walker (coal holds the GIL), for _walk; stale
     joint tables fail here, with their reason, not as a broken pool."""
-    rig, catalog = (json.loads((ASSETS / f).read_text()) for f in ("rig.json", "catalog.json"))
+    rig, catalog = rig_of(ASSETS), json.loads((ASSETS / "catalog.json").read_text())
     Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, catalog)
     return ProcessPoolExecutor(n, mp_context=get_context("spawn"), initializer=_start)
 
@@ -156,7 +157,7 @@ def _walk(pool, runs: list, handled: list, limited: list) -> list:
 
 def survey(xml: Path, log=print) -> list:
     """Every scenario run and checked (the module's refusals): per run {name, pose, cranks, t, gap, rest, give}."""
-    rig = json.loads((ASSETS / "rig.json").read_text())
+    rig = rig_of(ASSETS)
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     names = [g.get("name") for g in ET.parse(xml).iter("geom") if g.get("name")]
     covered = {c for c in map(covering, ids) if c is not None}

@@ -28,6 +28,7 @@ from plant.plant import ASSETS
 from . import cli
 from .detect import Detection
 from .sensor import VisionSensor
+from core.rig import rig_of
 
 
 def annotate(gray: np.ndarray, det: Detection | None) -> np.ndarray:
@@ -49,7 +50,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--frames", type=int, default=30)
     a = ap.parse_args()
-    cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
+    cam = Camera(rig_of(ASSETS))
     sensor = cli.sensor(a.camera, cam, **cli.options(a))
     if not isinstance(sensor, VisionSensor):  # camd's detections come over its socket: no frames to save
         raise SystemExit("snap reads usb: or video: frames (camd's are on its socket: vision/remote.py)")
