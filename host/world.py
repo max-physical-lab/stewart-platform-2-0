@@ -8,13 +8,17 @@ can handle it: a throw may miss, hit a leg or overload the plate.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import numpy as np
 
 from hw.drop import drop_case
+from space.runtime import Space
 
 from . import pitch
 
-from .verbtable import BALL_ACTIONS  # the one list: host/verbtable.py
+BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand: the emulator's `sim` actions (the verb table reads it)
+DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
@@ -105,3 +109,11 @@ def fell(plant) -> bool:
         plant.park_ball()
         return True
     return False
+
+
+def nominal(space: Space, pose: Iterable[float]) -> bool:
+    """Is a pose inside the machine's motion space as it is (host/disturb.py's responses): without the operational error ball
+    (space/runtime.py Space's engine: where the machine is, not where a command may go). It closes, every joint and partner range holds,
+    and no two parts come closer than the space's margin (the meshes). ~10-25 ms a check (130 ms the first, compiling): a Disturber
+    given a Space of its own asks it. `pose` is inside the motion space, from zero (the branch the machine is on)."""
+    return space.nominal(pose)

@@ -18,7 +18,7 @@ from ..safety import modegate
 from ..modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
 from ..policy import admit_common
-from ..verbtable import BALL_ACTIONS, DISTURB_ACTIONS
+from ..world import BALL_ACTIONS, DISTURB_ACTIONS
 
 
 def admit(live, msg, page) -> bool | str:

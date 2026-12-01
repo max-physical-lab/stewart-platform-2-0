@@ -31,7 +31,7 @@ import numpy as np
 from hw.puck import puck_radius
 
 from .kinds import AXES, DOCK, KINDS, LIMITS, MASS_MAX, STAYS, Refused, check_peak, resolve
-from .safety.nominal import nominal
+from .world import nominal
 from . import dstream
 from .ballcaps import gesture_caps
 from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase

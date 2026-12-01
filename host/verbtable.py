@@ -9,10 +9,9 @@ from dataclasses import replace
 
 from .currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
 from .verbs import BOTH, CRANK, EMU, Verb, args
+from .world import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
 
-BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand (host/world.py)
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
-DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
 MODE_ENUM = "enum(host.modereg:MODES)"
 LENS_SECONDS = (1, 600)  # s: a hand-held lens recording's length (calrun.lens.record; the page and the host read it from hello.verbs)
 LENS_SECONDS_DEFAULT = 120
