@@ -6,7 +6,7 @@
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
-import { ARM_MS, arming, button, el, note, tag } from './ui.js';
+import { ARM_MS, arming, button, el, lockNode, note, retitle, tag } from './ui.js';
 import { sendVerb } from './verbmsg.js';
 import { has } from './status.js';
 
@@ -41,18 +41,17 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
   const status = note();
   const cmd = (action, extra = {}) => { status.set(''); send({ type: 'power', action, ...extra }); };
-  const enable = tag(button('Enable', () => cmd('enable')), 'power.enable', 'power.enable');
+  const enable = tag(button('Enable', () => cmd('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => cmd('clear')), 'power.clear', 'power.clear');
-  const release = tag(button('Release', () => twice('release', () => cmd('release'))), 'power.release', 'power.release');
-  const stop = tag(button('E-stop', () => cmd('stop')), 'power.stop', 'power.stop');
-  stop.title = 'brake and hold: every drive brakes to rest (F7) and holds';
-  stop.classList.add('danger');
+  const release = tag(button('Release', () => twice('release', () => cmd('release')),
+    { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
+  const stop = tag(button('E-stop', () => cmd('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
+    'power.stop', 'power.stop');
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
   const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
-    sendVerb(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (e) => status.set(String(e.message ?? e))); }));
-  landBtn.classList.add('primary');
+    sendVerb(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (e) => status.set(String(e.message ?? e))); }), { variant: 'primary' });
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
@@ -72,21 +71,25 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const clearing = !!can && can.clear === null; // a tripped drive the host would clear: Clear in Enable's place
     enable.hidden = clearing;
     clear.hidden = !clearing;
-    enable.disabled = no('enable') !== null || !!why;
-    enable.title = why ?? sayNo(no('enable')) ?? 'zero each drive where it stands, enable it, hold there';
-    enable.classList.toggle('primary', !enable.disabled);
-    clear.disabled = !!why;
-    clear.title = why ?? `clear a stall trip (0x3D): the drive re-enables in ${show(words.clearWait, 1)} s`;
-    release.disabled = no('release') !== null || !!held;
+    // a lock's reason is the title shown while it holds (the host's words); unlocked, the control's own title comes back
+    const enBlock = no('enable') !== null || !!why;
+    lockNode(enable, enBlock ? (why || sayNo(no('enable')) || true) : null);
+    enable.classList.toggle('primary', !enBlock);
+    retitle(clear, `clear a stall trip (0x3D): the drive re-enables in ${show(words.clearWait, 1)} s`);
+    lockNode(clear, why || null);
+    const relBlock = no('release') !== null || !!held;
+    lockNode(release, relBlock ? (held || sayNo(no('release')) || true) : null);
     release.textContent = live('release') ? 'Confirm release' : 'Release';
-    release.title = held ?? sayNo(no('release')) ?? 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)';
+    lockNode(landBtn, why || null);
     landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
-    landBtn.disabled = !!why;
     const r = can?.reboot;
     reboot.hidden = !legs || !r || typeof r !== 'object';
     if (!reboot.hidden) {
-      reboot.replaceChildren(...r.legs.map((i) => Object.assign(button(`Reboot L${i}`, () => cmd('reboot', { leg: i })),
-        { disabled: !!why, title: why ?? `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` })));
+      reboot.replaceChildren(...r.legs.map((i) => {
+        const b = button(`Reboot L${i}`, () => cmd('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` });
+        lockNode(b, why || null);
+        return b;
+      }));
     }
   }
 

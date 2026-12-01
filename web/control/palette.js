@@ -2,7 +2,7 @@
 // of the page's own). Type to filter; Enter or a click on a verb with a control on this page moves to that control (scrolled to, focused,
 // flashed). A verb with no control here shows its summary and its CLI line. The palette never sends a verb: the controls send theirs.
 import { ESC, onEscape } from './pointer.js';
-import { el } from './ui.js';
+import { button, el } from './ui.js';
 
 export const verbKey = (v) => (v.action ? `${v.type}.${v.action}` : v.type);
 const leaseWord = (v) => (v.lease === 'free' ? 'free' : v.lease === 'lease' ? 'lease' : v.lease ?? '');
@@ -47,7 +47,7 @@ export function palette({ verbs }) {
   });
   onEscape(() => { close(); return false; }, ESC.dismiss);
   root.addEventListener('click', (e) => { if (e.target === root) close(); });
-  const button = el('button', { class: 'opt', type: 'button', title: 'command palette (Ctrl/⌘ K)', onclick: () => open(root.hidden) }, '⌘K');
+  const trigger = button('⌘K', () => open(root.hidden), { shape: 'pill', title: 'command palette (Ctrl/⌘ K)' });
   const shortcut = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open(root.hidden); } };
-  return { root, button, open, shortcut, close, isOpen: () => !root.hidden };
+  return { root, button: trigger, open, shortcut, close, isOpen: () => !root.hidden };
 }

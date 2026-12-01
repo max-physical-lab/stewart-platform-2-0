@@ -2,7 +2,7 @@
 // command and difference; a run (arrive, roundtrip to a theta, pause, resume) and a move of all six. The calibration writes (the trim per
 // leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
 // the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
-import { el } from '../ui.js';
+import { button, el } from '../ui.js';
 import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
 import { show } from 'hwc/ui/format.js';
 import { rowOf } from '../verbmsg.js';
@@ -32,11 +32,11 @@ export function legsPanel(desk, send) {
   }
 
   const controls = el('div', { class: 'legs-controls' },
-    el('button', { type: 'button', onclick: () => attempt(() => startMsg({ mode: 'arrive', to: +to.value, peak: +peak.value })) }, 'arrive'),
-    el('button', { type: 'button', onclick: () => attempt(() => startMsg({ mode: 'roundtrip', to: +to.value, peak: +peak.value })) }, 'roundtrip'),
-    el('button', { type: 'button', onclick: () => attempt(() => moveMsg(rowOf('move'), 'all', +to.value, Math.min(1, +peak.value / (lim?.peakMaxDegS ?? NaN)), lim)) }, 'move all'),
-    el('button', { type: 'button', onclick: () => attempt(() => pauseMsg(false)) }, 'pause'),
-    el('button', { type: 'button', onclick: () => attempt(() => pauseMsg(true)) }, 'resume'));
+    button('arrive', () => attempt(() => startMsg({ mode: 'arrive', to: +to.value, peak: +peak.value }))),
+    button('roundtrip', () => attempt(() => startMsg({ mode: 'roundtrip', to: +to.value, peak: +peak.value }))),
+    button('move all', () => attempt(() => moveMsg(rowOf('move'), 'all', +to.value, Math.min(1, +peak.value / (lim?.peakMaxDegS ?? NaN)), lim))),
+    button('pause', () => attempt(() => pauseMsg(false))),
+    button('resume', () => attempt(() => pauseMsg(true))));
   const root = el('div', { class: 'legs-bench' }, table, el('label', {}, 'to ', to, ' deg, peak ', peak, ' deg/s'), controls, run, say);
   const card = desk.add({ id: 'legs', kind: 'card', title: 'Legs (crank-level)', sizes: ['m'], widths: { m: 300 }, body: [root] });
   let has = false; // the frames carry legs (the crank-level rig): the card wants to show. Through card.show, so its × and Components

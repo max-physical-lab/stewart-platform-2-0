@@ -17,7 +17,7 @@
 
 /* buttons: the kit's pill (.opt: its states, hover, disabled); the console keeps only its size and pointer */
 .console .opt, .viewpop .opt { min-height: 24px; cursor: pointer; }
-.console .opt:disabled, .viewpop .opt:disabled { cursor: default; }
+.console .opt:is(:disabled, [aria-disabled="true"]), .viewpop .opt:is(:disabled, [aria-disabled="true"]) { cursor: default; }
 
 /* head: which machine */
 .console .head { min-height: 46px; padding-top: var(--space-2); padding-bottom: var(--space-2); gap: var(--space-4); }
@@ -42,7 +42,7 @@
 
 /* End loads (a sim's), at the TOOL row's end: dimmed while no load acts (its room kept). E-stop is the Power card's (power.js) */
 .console .opt.danger { background: var(--danger); color: var(--danger-ink); }
-.console .opt.danger:hover:not(:disabled) { background: var(--danger); filter: brightness(1.12); }
+.console .opt.danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--danger); filter: brightness(1.12); }
 .console .endloads { margin-left: auto; padding: 2px var(--space-3); }
 .console .endloads[data-off] { opacity: 0.28; pointer-events: none; }
 
@@ -170,5 +170,5 @@ body.phone .lib-fab { display: none; }
   color: var(--warn-ink); background: color-mix(in srgb, var(--warn-ink) 14%, transparent); }
 /* a window's head (win/desk.js): × takes it off the desk, ⤢/⤡ its two sizes */
 .win > .head .lights button { font-size: 12px; line-height: 22px; }
-.win > .head .lights button.max:hover { background: var(--danger); color: var(--danger-ink); }
+.win > .head .lights button.close:hover { background: var(--danger); color: var(--danger-ink); }
 .win > .head .lights button[hidden] { display: none; }

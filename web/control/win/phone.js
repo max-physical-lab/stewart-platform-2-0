@@ -11,7 +11,7 @@
 import { phoneGroups, PLAN } from '../plan.js';
 import { ESC, onEscape } from '../pointer.js';
 import { store } from 'hwc/ui/dom.js';
-import { el, seg } from '../ui.js';
+import { button, el, seg } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
 // the phone breakpoints: 640 px wide (look/topbar.css, components.css) and 520 px tall, on its side; the same numbers
@@ -33,9 +33,9 @@ export function phoneShell({ desk, bar, onCover }) {
   const keep = () => store.set(KEY, { at, tab });
 
   // ---- the bar: ⋯ opens the rest over the view (no refit); a tap elsewhere or Escape closes it ----
-  const more = el('button', { class: 'opt more', title: 'more', 'aria-label': 'more', 'aria-expanded': 'false' }, '⋯');
+  const more = button('⋯', () => open(!bar.classList.contains('open')), { shape: 'pill', title: 'more',
+    attrs: { class: 'more', 'aria-label': 'more', 'aria-expanded': 'false' } });
   const open = (on) => { bar.classList.toggle('open', on); more.classList.toggle('on', on); more.setAttribute('aria-expanded', String(on)); };
-  more.addEventListener('click', () => open(!bar.classList.contains('open')));
   document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
   onEscape(() => { open(false); return false; }, ESC.dismiss);
   bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tool')) open(false); }); // a tool picked: the menu shuts

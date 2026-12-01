@@ -5,8 +5,11 @@
 // (Collision in Streaming or Move…): the menu marks one that waits, with what it waits for (show(v, why)), in amber. What is on the desk is remembered in this browser.
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
 import { ESC, onEscape } from './pointer.js';
-import { el } from './ui.js';
+import { button, el } from './ui.js';
 import { store } from 'hwc/ui/dom.js';
+
+// a node made of several children (an icon, a label): the kit's button takes one node as its label
+const fragment = (...nodes) => { const f = document.createDocumentFragment(); f.append(...nodes.filter((n) => n != null)); return f; };
 
 export const GROUPS = {
   Control: ['power', 'target', 'pitcher', 'disturb', 'legs'],
@@ -59,16 +62,17 @@ export function library(desk) {
 /** the menu: a button at the top left and its popover (the three groups); `phone`: a second button for the console's foot */
 export function libraryMenu(td) {
   const pop = el('div', { class: 'sys showpop libpop', hidden: '', role: 'menu' });
-  const fab = el('button', { class: 'lib-fab sys', type: 'button', title: 'components: put windows on the desk or take them off' },
-    el('span', { class: 'ico', 'aria-hidden': 'true' }, '▦'), 'Components');
-  const phone = el('button', { class: 'opt libbtn', type: 'button', title: 'components' }, 'Components');
+  const fab = button(fragment(el('span', { class: 'ico', 'aria-hidden': 'true' }, '▦'), 'Components'), () => open(fab, pop.hidden),
+    { shape: 'pill', title: 'components: put windows on the desk or take them off', attrs: { class: 'lib-fab sys' } });
+  const phone = button('Components', () => open(phone, pop.hidden), { shape: 'pill', title: 'components', attrs: { class: 'libbtn' } });
   const row = (id) => {
     const it = td.tabs.item(id);
     if (!it) return null;
-    const b = el('button', { class: `libitem${it.on ? ' on' : ''}`, type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(it.on),
-      title: !it.want ? `waits for ${it.why ?? 'its mode'}: it shows then${it.on ? '' : ', if it is on the desk'}` : it.on ? 'take it off the desk' : 'put it on the desk',
-      onclick: () => { td.tabs.away(id, it.on); paint(); } }, el('i', { class: 'box', 'aria-hidden': 'true' }), it.title,
-      it.want ? null : el('span', { class: 'wait' }, `waits: ${it.why ?? 'its mode'}`));
+    const b = button(fragment(el('i', { class: 'box', 'aria-hidden': 'true' }), it.title,
+      it.want ? null : el('span', { class: 'wait' }, `waits: ${it.why ?? 'its mode'}`)),
+    () => { td.tabs.away(id, it.on); paint(); },
+    { attrs: { class: it.on ? 'libitem on' : 'libitem', role: 'menuitemcheckbox', 'aria-checked': String(it.on) },
+      title: !it.want ? `waits for ${it.why ?? 'its mode'}: it shows then${it.on ? '' : ', if it is on the desk'}` : it.on ? 'take it off the desk' : 'put it on the desk' });
     if (!it.want) b.classList.add('na');
     return b;
   };
@@ -87,7 +91,6 @@ export function libraryMenu(td) {
     pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`; pop.style.top = `${r.bottom + 8}px`;
     paint();
   };
-  for (const b of [fab, phone]) b.addEventListener('click', () => open(b, pop.hidden));
   document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !fab.contains(/** @type {Node} */ (e.target)) && !phone.contains(/** @type {Node} */ (e.target))) open(fab, false); });
   onEscape(() => { open(fab, false); return false; }, ESC.dismiss);
   td.tabs.onChange(paint);

@@ -7,7 +7,7 @@ import { DEG_PER_RAD } from '../../shared/units.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
 import { num } from 'hwc/ui/format.js';
-import { el, put } from '../ui.js';
+import { button, el, put } from '../ui.js';
 
 const LEG_SCALE = 0.5; // deg: a leg's residual bar's full width
 const TONE = { tracking: 'ok', drift: 'alarm', uncal: 'hot', warming: 'hot', paused: 'hot', lost: 'muted', off: 'muted' };
@@ -34,8 +34,8 @@ export function compareWindow(desk, { send, feed }) {
   const rms = el('span', { class: 'val' }, '–'), delay = el('span', { class: 'val' }, '–');
   const legBox = el('div', { class: 'legs' }), legs = legBars(legBox, { label: (i) => `L${i}` });
   const extra = el('div', { class: 'muted' }, '');
-  const btn = el('button', { class: 'btn', type: 'button', style: 'color: var(--panel-ink); white-space: nowrap; width: max-content' }, 'shadow off');
-  btn.addEventListener('click', () => send({ type: 'shadow', action: btn.dataset.next ?? 'off' }));
+  const btn = button('shadow off', () => send({ type: 'shadow', action: btn.dataset.next ?? 'off' }),
+    { attrs: { style: 'color: var(--panel-ink); white-space: nowrap; width: max-content' } });
   const canvas = el('canvas');
   timeChart(canvas, feed, { unit: '°', range: { floor: 0.2 }, ticks: (lo, hi) => [lo, hi], series: [
     { get: (b) => b.shadowRms, color: '--amber', label: (b) => num(b.shadowRms, 3) },

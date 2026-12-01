@@ -103,9 +103,9 @@ test('Vision is offered only where the machine has it (hello.verbs), and its mod
   const p2 = calibratePanel(desk2, { send: (m) => sent.push(m) });
   const vision = pills(body[0]).find((b) => b.attrs['data-mode'] === 'vision');
   p2.hello({ verbs: [] });
-  assert.equal(vision.disabled, true, 'the simulation: no camera');
+  assert.equal(vision.getAttribute('aria-disabled') === 'true', true, 'the simulation: no camera');
   p2.hello(VISION_VERBS);
-  assert.equal(vision.disabled, false);
+  assert.equal(vision.getAttribute('aria-disabled') === 'true', false);
   p2.active(true);
   sent.length = 0;
   vision.dispatch('click');

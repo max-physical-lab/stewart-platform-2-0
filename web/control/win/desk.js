@@ -5,7 +5,7 @@
 // any two that overlap. A window the user moved or sized is theirs: kept by its nearest corner (its anchor), remembered in this
 // browser; the others move aside for it. The fixed cards (band()) are obstacles; each column starts under the ones over its edge.
 // A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
-import { el } from '../ui.js';
+import { button, el, retitle } from '../ui.js';
 import { store } from 'hwc/ui/dom.js';
 import { G, M, anchorOf, defaults, fromAnchor, keep, stepped } from './geometry.js';
 import { clashes, clear, valid } from './layout.js';
@@ -65,9 +65,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     w.root.style.width = s === 'c' ? '' : `${w.widths[s]}px`; // collapsed: as wide as its title (CSS)
     w.sized?.(s);
     const big = s === w.sizes[w.sizes.length - 1]; // two sizes a person picks: the smallest open one and the largest (the desk may fold to 'c')
-    w.min.hidden = w.sizes.length <= 2;
-    w.min.textContent = big ? '⤡' : '⤢';
-    w.min.title = w.min.ariaLabel = big ? 'smaller' : 'larger';
+    w.grow.hidden = w.sizes.length <= 2;
+    w.grow.textContent = big ? '⤡' : '⤢';
+    retitle(w.grow, big ? 'smaller' : 'larger');
+    w.grow.setAttribute('aria-label', big ? 'smaller' : 'larger');
   }
   function place(w, x, y) {
     const b = box(w.root);
@@ -233,18 +234,19 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // end: nodes at the title's right (mark them data-c to keep them collapsed);
   // body: the content; sized(size): its own layout per size (a chart's height).
   function add({ id, kind, title = null, nameWhenOpen = true, sizes, widths, head = [], end = [], body = [], sized = undefined, onClose = null }) {
-    const min = el('button', { class: 'min', title: 'larger', 'aria-label': 'larger' }, '⤢'); // the size: the smallest open one ⇄ the largest
-    const max = Object.assign(el('button', { class: 'max', title: 'take it off the desk (Components puts it back)', 'aria-label': 'close' }, '×'), { hidden: !onClose });
+    // the size: the smallest open one ⇄ the largest (its click steps it, below)
+    const grow = button('⤢', () => { const i = w.sizes.indexOf(w.size), top = w.sizes.length - 1; step(w, i === top ? 1 - i : top - i); },
+      { title: 'larger', attrs: { class: 'grow', 'aria-label': 'larger' } });
+    const close = button('×', () => onClose?.(), { title: 'take it off the desk (Components puts it back)', attrs: { class: 'close', 'aria-label': 'close' } });
+    close.hidden = !onClose;
     const name = title == null ? null : el('span', { class: 'name', ...(nameWhenOpen ? {} : { 'data-c': 'only' }) }, title);
     const grip = el('span', { class: 'grip', title: 'drag to move · hold Shift to snap' });
     const content = el('div', { class: 'body' }, ...body);
-    const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, max, min), name, ...head,
+    const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, close, grow), name, ...head,
       el('span', { class: 'end', 'data-c': 'also' }, ...end));
     const r = el('section', { class: `win ${kind}`, id: `win-${id}` }, hd, content, grip);
-    const w = { id, kind, title: title ?? id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, min, max, size: null, anchor: null };
+    const w = { id, kind, title: title ?? id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, grow, close, size: null, anchor: null };
     wins.set(id, w);
-    min.addEventListener('click', () => { const i = w.sizes.indexOf(w.size), top = w.sizes.length - 1; step(w, i === top ? 1 - i : top - i); });
-    max.addEventListener('click', () => onClose?.());
     grip.addEventListener('pointerdown', (e) => dragger.grab(w, grip, e));
     // the head's blank room drags too; a drag's moves reach the window (pointer capture), so it hears them all
     hd.addEventListener('pointerdown', (e) => { if (!/** @type {Element} */ (e.target).closest(NO_DRAG)) dragger.grab(w, hd, e); });

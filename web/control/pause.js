@@ -10,7 +10,7 @@
 // what the host last said (paused) and what this page asked and the host
 // has not shown yet (asked: true | false | null; sync.js pending). Pure.
 import { pending } from './sync.js';
-import { el } from './ui.js';
+import { button, el, lockNode, retitle, tag, toggle } from './ui.js';
 
 export function state(paused, asked) {
   if (asked === true && !paused) return 'pausing';
@@ -35,18 +35,22 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   const asked = pending();
   let paused = false, shown = null, t = null;
   const ico = el('i', { class: 'ico', 'aria-hidden': 'true' }), lbl = el('span', { class: 'lbl' }, 'Pause');
-  // hidden until hello says there is a simulation (the keys wait for it too)
-  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false', 'data-s': 'running', 'data-verb': 'sim.pause', 'data-widget': 'bar.pause', hidden: '' }, ico, lbl); // a phone: the icon
+  // a toggle (its aria-pressed is the look): its click flips it, the onChange asks the host, then paint() shows what the host says.
+  // hidden until hello says there is a simulation (the keys wait for it too). The icon is a phone's.
+  const face = document.createDocumentFragment(); // the button's own children: the icon, then the label (no wrapper: the look's selectors)
+  face.append(ico, lbl);
+  const pauseT = toggle({ label: face, shape: 'pill', attrs: { class: 'pause', 'data-s': 'running', hidden: '' },
+    onChange: () => { ask(!(shown === 'paused' || shown === 'pausing')); pauseT.set(VIEW[shown].on); } });
+  const pauseBtn = tag(pauseT.root, 'sim.pause', 'bar.pause');
   const clock = el('span', { class: 'when' }, '');
-  const resume = el('button', { class: 'btn primary' }, 'Resume');
+  const resumeLbl = el('span', {}, 'Resume');
+  const resume = button(resumeLbl, () => ask(false), { variant: 'primary' });
   const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },
     el('b', {}, 'Paused'), clock, resume);
   // a request the frames never show (a refusal lost, the host gone) lapses: look again then
   const ask = (on) => { asked.ask(on); send(on); paint(); setTimeout(paint, 2100); };
-  button.addEventListener('click', () => ask(!(shown === 'paused' || shown === 'pausing')));
-  resume.addEventListener('click', () => ask(false));
   // the keys' gate: the button's (a sim, shown) and the link's
-  const live = () => !button.hidden && up();
+  const live = () => !pauseBtn.hidden && up();
   document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field, nor mid-press)
     if (!live()) return;
     if (e.key === ' ' && shown === 'paused' && !busy() && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
@@ -60,17 +64,18 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
     shown = s;
     const v = VIEW[s];
     lbl.textContent = v.label;
-    button.title = button.ariaLabel = v.title;
-    button.dataset.s = s;
-    button.classList.toggle('on', v.on);
-    button.setAttribute('aria-pressed', String(v.on));
+    retitle(pauseBtn, v.title);
+    pauseBtn.setAttribute('aria-label', v.title);
+    pauseBtn.dataset.s = s;
+    pauseT.set(v.on);
+    pauseBtn.classList.toggle('on', v.on); // the topbar's accent look for a pressed pause (topbar.css .opt.pause.on)
     badge.hidden = !v.badge;
-    resume.disabled = s === 'resuming';
+    lockNode(resume, s === 'resuming' || null); // true while Resume is on its way: the reason-free lock
     document.body.classList.toggle('sim-paused', v.badge);
   }
   return {
-    button, badge,
-    hello(sim) { asked.clear(); paused = !!sim?.paused; button.hidden = !sim; paint(); },
+    button: pauseBtn, badge,
+    hello(sim) { asked.clear(); paused = !!sim?.paused; pauseBtn.hidden = !sim; paint(); },
     frame(f) {
       paused = !!f.paused;
       if (f.t !== t) { t = f.t; clock.textContent = `t ${f.t.toFixed(2)} s`; }

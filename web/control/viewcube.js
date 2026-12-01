@@ -15,7 +15,7 @@
 // called.
 import { DEG_PER_RAD } from '../shared/units.js';
 import { svg } from 'hwc/ui/dom.js';
-import { el } from './ui.js';
+import { button, el } from './ui.js';
 
 const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
 const DRAG = 5; // px: pointer travel that makes a press a drag
@@ -111,7 +111,7 @@ export function viewCube(v, orbit, parent = document.body) {
     triad.append(g);
     return [line, text];
   });
-  const home = el('button', { class: 'btn', title: 'home: the starting view, re-centered', onclick: () => orbit.home() }, '⌂');
+  const home = button('⌂', () => orbit.home(), { title: 'home: the starting view, re-centered' });
   const root = el('div', { class: 'viewcube', tabindex: 0, role: 'group',
     'aria-label': 'view cube: the arrow keys turn the view by 45°, Home for the starting view' },
   el('div', { class: 'stage' }, cube), triad, home);

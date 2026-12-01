@@ -103,7 +103,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const badge = el('span', { class: 'badge' }, '');
   const readout = el('div', { class: 'readout four' }, el('span', {}, 'release ', outs.speed), el('span', {}, 'flight ', outs.time),
     el('span', {}, 'impact ', outs.impact), el('span', {}, outs.where));
-  const SEL = 'button:not(.min):not(.max), select, input';
+  const SEL = 'button:not(.grow):not(.close), select, input';
   let gate = null; // why the commands wait (paused, no link), null: they do not
   // without a world (a real machine) nothing here is on; a command (throw, flick, push, place, the die, take away, the
   // kind) also waits while gate says so, and says why in its title and on the status line; the aim and presets stay

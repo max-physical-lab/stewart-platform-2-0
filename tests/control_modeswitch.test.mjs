@@ -34,9 +34,9 @@ test('a locked pill says why; unlocked, its own title back; a retitle while lock
   const pill = (id) => sw.root.querySelectorAll('button').find((b) => b.attrs['data-mode'] === id);
   assert.equal(titleOf(pill('balance')), 'auto: the host keeps a ball on the plate');
   sw.lock((id) => (id === 'balance' ? 'no camera' : null));
-  assert.equal(pill('balance').disabled, true);
+  assert.equal(pill('balance').getAttribute('aria-disabled') === 'true', true);
   assert.equal(pill('balance').title, 'no camera');
-  assert.equal(pill('move').disabled, false);
+  assert.equal(pill('move').getAttribute('aria-disabled') === 'true', false);
   sw.lock('Power is off');
   sw.retitle('stream', 'streaming: sliders streamed live (50 Hz)');
   assert.equal(pill('stream').title, 'Power is off');

@@ -10,7 +10,7 @@
 // certified and planned off the host's tick, ~0.1 s, seconds for a way out or a worker still building), then the move; the status line
 // says only how it ended or why Go waits.
 import { num } from 'hwc/ui/format.js';
-import { button, el, note, progressRow, tag } from './ui.js';
+import { button, el, lockNode, note, progressRow, tag } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
@@ -28,7 +28,8 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   const out = el('output', {}, '60 %');
   range.addEventListener('input', () => { out.textContent = `${range.value} %`; });
   const speed = { get: () => +range.value };
-  const goBtn = tag(button('Go', go, { variant: 'primary' }), 'move', 'move.go'), goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
+  const goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
+  const goBtn = tag(button('Go', go, { variant: 'primary', title: goTitle }), 'move', 'move.go');
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
 
   function go() {
@@ -57,8 +58,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     gate: (why) => {
       if (blocked && !why) status.set('');
       blocked = why;
-      goBtn.disabled = !!why;
-      goBtn.title = why ?? goTitle;
+      lockNode(goBtn, why || null); // locked: its title is the reason; unlocked: goTitle again
       if (why) status.set(why, 'warn');
     },
     // Escape: a Go waiting for its check is dropped (never sent)

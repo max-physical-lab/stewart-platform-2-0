@@ -19,6 +19,9 @@ const READY = { rev: 1, modes: { idle: { ok: true, missing: [] }, move: { ok: tr
 const bar = () => modeSwitch({ modes: modeList(HELLO), onMode() {} });
 const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.attrs['data-mode'] !== undefined);
 
+// a kit control's lock is aria-disabled (it stays focusable); fix10: the reason node moves out of the button
+const locked = (b) => b.getAttribute('aria-disabled') === 'true';
+
 test('modeList: the host\'s modes, in its order, as the bar takes them', () => {
   assert.deepEqual(modeList(HELLO).map((m) => m[0]), ['idle', 'move', 'balance']);
   assert.deepEqual(modeList(HELLO)[2], ['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto']);
@@ -36,13 +39,13 @@ test('a mode not ready is disabled with the host\'s words; the gate\'s reason co
   const b = bar();
   const [idle, move, balance] = pills(b);
   lockModes(b, READY, null);
-  assert.deepEqual([idle.disabled, move.disabled, balance.disabled], [false, false, true]);
+  assert.deepEqual([locked(idle), locked(move), locked(balance)], [false, false, true]);
   assert.equal(balance.title, 'not on the real machine yet; no camera');
   assert.equal(move.title, 'manual: set a target, then Go');
   lockModes(b, READY, 'Paused: Resume first');
-  assert.ok([idle, move, balance].every((p) => p.disabled && p.title === 'Paused: Resume first'));
+  assert.ok([idle, move, balance].every((p) => locked(p) && p.title === 'Paused: Resume first'));
   lockModes(b, { ...READY, modes: { ...READY.modes, balance: { ok: true, missing: [] } } }, null);
-  assert.equal(balance.disabled, false);
+  assert.equal(locked(balance), false);
 });
 
 test('newer: a readiness message replaces the hello\'s unless older', () => {

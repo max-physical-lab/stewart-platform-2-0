@@ -13,7 +13,7 @@
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { el, put, seg } from './ui.js';
+import { button, el, put, seg, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 
 const READY = 'ready';
@@ -22,12 +22,11 @@ const READY = 'ready';
 // (pause.js); machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
 export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onReset, show, pause,
   machine = null, lease = null, tabs = null, palette = null }) {
-  const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
   const row = (cls, label, ...c) => el('div', { class: `row ${cls}` }, label == null ? null : el('b', {}, label), ...c);
 
   // ---- End loads (a sim's) ----
-  const endLoads = el('button', { class: 'opt danger endloads', 'data-off': '', title: 'end every load and take the weight off',
-    onclick: () => onEndLoads() }, 'End loads');
+  const endLoads = button('End loads', () => onEndLoads(), { shape: 'pill', variant: 'danger', title: 'end every load and take the weight off',
+    attrs: { class: 'endloads', 'data-off': '' } });
 
   // ---- TIME (a sim's) ----
   const rate = el('input', { type: 'range', id: 'rate', 'data-verb': 'sim.timescale', 'data-widget': 'bar.rate', min: LO, max: 2, step: 0.01,
@@ -59,11 +58,9 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   };
 
   // ---- foot: the status, (a phone's Components), Ghost, View ▾, ⌘K ----
-  let ghostOn = true;
-  const ghost = opt('Ghost', 'show the target pose (translucent)', () => { ghostOn = !ghostOn; ghost.classList.toggle('on', ghostOn); onGhost(ghostOn); });
-  ghost.classList.add('on');
+  const ghost = toggle({ label: 'Ghost', pressed: true, shape: 'pill', title: 'show the target pose (translucent)', onChange: (on) => onGhost(on) });
   const view = viewMenu({ show, feed, onReset });
-  const foot = row('foot', null, status, tabs, ghost, view.button, palette);
+  const foot = row('foot', null, status, tabs, ghost.root, view.button, palette);
 
   const root = el('nav', { class: 'console sys', 'data-kind': 'sim', 'aria-label': 'machine console' },
     machine?.head, row('driver', null, lease), machine?.link, time, world, foot);
@@ -112,7 +109,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       paintStatus();
     },
     say,
-    ghost: () => ghostOn,
+    ghost: () => ghost.get(),
     // hello.sim: {kMax, disturb} | null (a real machine: no time, no tool); kind: hello.kind (sim | emu | real)
     configure(simInfo, kind = simInfo ? 'sim' : 'real') {
       root.dataset.kind = simInfo ? 'sim' : kind;

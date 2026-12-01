@@ -31,6 +31,9 @@ const buttons = (body) => body.querySelectorAll('button');
 const kindOf = (b) => (b.className.includes('g-tool') ? 'tool' : b.className.includes('g-ic') ? 'gesture' : 'kind-or-mod');
 const labelled = (body, label) => buttons(body).find((b) => b.attrs['aria-label']?.startsWith(label));
 
+// a lock is the kit's aria-disabled (a seg's kinds) or the native disabled (the gesture buttons, still hand-made): either is off
+const off = (b) => b.disabled === true || b.getAttribute('aria-disabled') === 'true';
+
 test('the dock\'s labels are attributes, not JS expandos (aria-label is what readers and selectors see)', () => {
   const { body } = dock();
   const all = buttons(body);
@@ -48,8 +51,8 @@ test('Move: the kind row, the modifiers and the gestures are off, Copy and More 
   const { body, tool } = dock();
   tool('move');
   for (const b of buttons(body)) {
-    if (kindOf(b) === 'tool') assert.ok(!b.disabled, `${b.attrs['aria-label']} stays on in Move`);
-    else assert.equal(b.disabled, true, `${b.attrs['aria-label']} is off in Move`);
+    if (kindOf(b) === 'tool') assert.ok(!off(b), `${b.attrs['aria-label']} stays on in Move`);
+    else assert.equal(off(b), true, `${b.attrs['aria-label']} is off in Move`);
   }
   const note = body.children[0].children[0];
   assert.equal(note.hidden, false);
@@ -61,12 +64,12 @@ test('paused: the hands are off and the note says Resume; Copy stays on; back to
   tool('disturb');
   d.paused(true);
   const gestures = buttons(body).filter((b) => kindOf(b) === 'gesture');
-  assert.ok(gestures.every((b) => b.disabled === true));
-  assert.ok(!labelled(body, 'Copy').disabled);
+  assert.ok(gestures.every((b) => off(b) === true));
+  assert.ok(!off(labelled(body, 'Copy')));
   const note = body.children[0].children[0];
   assert.equal(note.textContent, 'Resume to disturb');
   d.paused(false);
-  assert.ok(gestures.every((b) => b.disabled === false));
+  assert.ok(gestures.every((b) => off(b) === false));
   assert.equal(note.hidden, true);
 });
 

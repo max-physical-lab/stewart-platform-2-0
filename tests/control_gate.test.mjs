@@ -16,7 +16,9 @@ const { movePanel } = await import('../web/control/move.js');
 const up = { up: true, paused: false, off: false, lead: null };
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const POWER = (state, o = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...o });
-const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
+const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent.startsWith(label));
+// a lock is aria-disabled (the kit's button stays focusable); fix10: the reason node moves out of the button, then textContent === label
+const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 
 test('the gate: ok when linked, running, powered and nobody else drives; one reason each, the link first', () => {
   assert.equal(gateFrom(up).ok, true);
@@ -130,14 +132,14 @@ test('Enable waits with its reason while gated; Release stays (the host takes it
   const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
   c.frame(POWER('stopped'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' });
   c.gate(WHY.paused);
-  assert.equal(byLabel(c.root, 'Enable').disabled, true);
+  assert.equal(locked(byLabel(c.root, 'Enable')), true);
   assert.equal(byLabel(c.root, 'Enable').title, WHY.paused);
-  assert.equal(byLabel(c.root, 'Release').disabled, false);
+  assert.equal(locked(byLabel(c.root, 'Release')), false);
   byLabel(c.root, 'Release').dispatch('click');
   byLabel(c.root, 'Confirm release').dispatch('click'); // two presses (power.js ARM_MS)
   assert.deepEqual(sent, [{ type: 'power', action: 'release' }]);
   c.gate(null);
-  assert.equal(byLabel(c.root, 'Enable').disabled, false);
+  assert.equal(locked(byLabel(c.root, 'Enable')), false);
   assert.notEqual(byLabel(c.root, 'Enable').title, WHY.paused);
 });
 
@@ -147,13 +149,13 @@ test('Go waits with its reason while gated; Escape drops a pending Go, which is 
     check: () => checks.push(1) });
   const go = p.tail[1];
   p.gate(WHY.paused);
-  assert.equal(go.disabled, true);
+  assert.equal(locked(go), true);
   assert.equal(go.title, WHY.paused);
   go.dispatch('click');
   assert.equal(sent.length, 0);
   assert.equal(checks.length, 0);
   p.gate(null);
-  assert.equal(go.disabled, false);
+  assert.equal(locked(go), false);
   go.dispatch('click'); // no verdict: the check first
   assert.equal(checks.length, 1);
   p.escape();

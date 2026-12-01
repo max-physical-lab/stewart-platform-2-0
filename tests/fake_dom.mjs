@@ -42,17 +42,28 @@ class Node {
   removeAttribute(k) { delete this.attrs[k]; if (k === 'class') this.className = ''; if (k === 'id') this.id = ''; if (k === 'hidden') this.hidden = false; }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   dispatch(type) { for (const fn of this.listeners[type] ?? []) fn({ type, target: this }); }
-  append(...cs) { this.children.push(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); this._inserted(); }
-  prepend(...cs) { this.children.unshift(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); this._inserted(); }
-  replaceChildren(...cs) { this.children = []; this.append(...cs); }
-  insertBefore(n, ref) { this.children = this.children.filter((c) => c !== n); const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, n); this._inserted(); return n; }
+  // a node moves: appended, it leaves its old parent (parentNode, as in a browser); a fragment's children move in, the fragment empty
+  _take(cs) {
+    return cs.flatMap((c) => {
+      if (typeof c === 'string') return [text(c)];
+      if (c.nodeType === 11) { const moved = c.children.splice(0); moved.forEach((m) => { m.parentNode = null; }); return moved; }
+      return [c];
+    });
+  }
+  _place(ks) { for (const k of ks) { k.parentNode?._drop(k); k.parentNode = this; } }
+  _drop(c) { this.children = this.children.filter((x) => x !== c); if (c.parentNode === this) c.parentNode = null; }
+  remove() { this.parentNode?._drop(this); }
+  append(...cs) { const ks = this._take(cs); this._place(ks); this.children.push(...ks); this._inserted(); }
+  prepend(...cs) { const ks = this._take(cs); this._place(ks); this.children.unshift(...ks); this._inserted(); }
+  replaceChildren(...cs) { for (const c of this.children) c.parentNode = null; this.children = []; this.append(...cs); }
+  insertBefore(n, ref) { const [k] = this._take([n]); this._place([k]); this.children = this.children.filter((c) => c !== k); const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, k); this._inserted(); return n; }
   // a browser runs the selectedness algorithm when options are inserted: a select with options and none selected (after value = an
   // unlisted one, or selectedIndex = -1) selects its first option; a selected option stays selected
   _inserted() {
     if (this.tagName === 'SELECT' && this.children.length && (this._sel == null || !this.children.includes(this._sel))) this._sel = this.children[0];
   }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
-  set textContent(t) { this.children = []; this._text = String(t); }
+  set textContent(t) { for (const c of this.children) c.parentNode = null; this.children = []; this._text = String(t); }
   // classList over className (the one state): add, remove, toggle(name, force) and contains keep className in sync
   get classList() {
     const n = this;
@@ -103,6 +114,7 @@ class DOMParser {
 }
 
 export function install() {
-  globalThis.document = { createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n };
+  globalThis.document = { createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
+    createDocumentFragment: () => Object.assign(new Node('#document-fragment'), { nodeType: 11 }) };
   globalThis.DOMParser = DOMParser;
 }
