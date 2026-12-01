@@ -16,6 +16,7 @@ def run() -> None:
     ap.add_argument("--data", type=Path, default=DATA)
     ap.add_argument("--jobs", type=int, default=3, help="variants' fits at a time")
     ap.add_argument("--max-nfev", type=int, default=300)
+    ap.add_argument("--only", help="variants: these names only (comma-separated)")
     a = ap.parse_args()
     from . import experiments as X
 
@@ -24,7 +25,7 @@ def run() -> None:
         if step == "main":
             D.write("main", X.main(a.data, a.max_nfev), a.data)
         elif step == "variants":
-            X.variants(a.data, a.jobs, a.max_nfev)
+            X.variants(a.data, a.jobs, a.max_nfev, only=None if a.only is None else a.only.split(","))
         elif step == "load":
             D.write("load", X.load(a.data), a.data)
         elif step == "rep":

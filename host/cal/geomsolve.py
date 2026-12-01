@@ -49,7 +49,7 @@ class Problem:
     widen: dict = field(default_factory=dict)  # (owner, block) -> factor on its prior's sd (a study of what the data alone settles)
 
     def sd(self, owner: str, block: str) -> np.ndarray:
-        k = self.widen.get((owner, block), 1.0)
+        k = np.asarray(self.widen.get((owner, block), 1.0), float)  # (a scalar, or one factor per entry)
         if owner != MECH:
             return k * self.sources[owner].sd(block)
         return k * {"legs": np.tile(MK.SD, 6), "zero": np.full(6, MK.SD[MK.NAMES.index("z")]), "lash": np.full(6, LA.SD)}[block]

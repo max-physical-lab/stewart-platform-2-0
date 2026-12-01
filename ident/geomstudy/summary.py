@@ -47,7 +47,7 @@ def models(data: Path) -> str:
     for name, s in docs:
         h, reg = s["held_out"], s["region"]
         rc = reg["cards"].get(str(reg["rho"])) or {}
-        free = ", ".join(b.split(".")[1] for b in s["free"]) + "".join(f"（{k} 先驗 ×{v:g}）" for k, v in s["widen"].items())
+        free = ", ".join(b.split(".")[1] for b in s["free"]) + "".join(f"（{k} 先驗 ×{np.round(v, 3).tolist()}）" for k, v in s["widen"].items())
         out.append(f"| {name} | {free} | {h.get('n')} | {_p(h, 'crank_deg', 1)} | {_p(h, 'tip_mm', 0)}／{_p(h, 'tip_mm', 1)}／{_p(h, 'tip_mm', 2)} | "
                    f"{reg['rho'] if reg['rho'] is not None else '無'}（{_p(rc, 'tip_mm', 1)}） | {_f(s['cad']['max_mm'], 1)} | "
                    f"{_f(s['px_rms'].get('board'), 3)} | {s['cost']:.0f} |")
@@ -127,6 +127,14 @@ def scan(m: dict) -> str:
     return "\n".join(out)
 
 
+def vision(m: dict) -> str:
+    from host.sense.lens import NAMES
+
+    L = dict(zip(NAMES, m["values"]["board"]["lens"], strict=True))
+    return (f"鏡頭修正（相對手持標定）：fx {100 * L['fx']:+.2f} %、fy {100 * L['fy']:+.2f} %、cx {L['cx']:+.1f} px、cy {L['cy']:+.1f} px；"
+            f"k1 {L['k1']:+.3f}、k2 {L['k2']:+.3f}；像素殘差 {m['px_rms']['board']:.3f} px；相機相對 store 移動 {m['gauge']['camera']}（mm、°）")
+
+
 def pilot(p: dict) -> str:
     return (f"前導 {p['train']} train／{p['test']} test：留出像素誤差 {p['held_px_before']['board']:.3f} → {p['held_px_after']['board']:.3f} px"
             f"（只擬合鏡頭與板子角點，姿態自由；train {p['train_px_after']['board']:.3f} px）")
@@ -136,6 +144,6 @@ def render(data: Path = DATA) -> str:
     m = D.read("main", data)
     parts = [("錄製（§3）", records(data)), ("模型比較（§5）", models(data)), ("區域（§7）", region(m)), ("每腿（§7）", legs(m)),
              ("誤差分箱（§4.4）", bins(m)), ("雜訊與重複性（§2、§4.1）", noise(m, D.read("rep", data))),
-             ("負載的側（§4.3）", load(D.read("load", data))), ("共模（§8）", gauge(m, data)), ("掃描（§4.3）", scan(m)),
+             ("負載的側（§4.3）", load(D.read("load", data))), ("視覺模型（§1、§4.5）", vision(m)), ("共模（§8）", gauge(m, data)), ("掃描（§4.3）", scan(m)),
              ("前導（§1）", pilot(D.read("pilot", data)))]
     return "\n\n".join(f"### {t}\n\n{body}" for t, body in parts)

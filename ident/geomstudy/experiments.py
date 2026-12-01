@@ -26,6 +26,11 @@ VARIANTS = {  # name -> (records, free blocks, widened priors): the models compa
     "legs66@all": (RECS, BOARD + [(ID.MECH, "legs")], {}),
     "B-widecam@all": (RECS, GF.FREE, {("board", "camera"): 10.0}),
     "nozero-widecam@all": (RECS, BOARD + [(ID.MECH, "lash")], {("board", "camera"): 10.0}),
+    # the ruler (doc §8: the plate gap at home 157 mm, CAD with the store's zeros 156.1, model B's zeros 164.7): which free vision
+    # block carries the zeros' common mode? held = its prior's sd x HELD (fx, fy are the lens block's first two entries)
+    "B-fixf@all": (RECS, GF.FREE, {("board", "lens"): [1e-3, 1e-3, 1, 1, 1, 1, 1, 1, 1]}),
+    "B-fixmap@all": (RECS, GF.FREE, {("board", "map"): 1e-3}),
+    "B-fixf-fixmap@all": (RECS, GF.FREE, {("board", "lens"): [1e-3, 1e-3, 1, 1, 1, 1, 1, 1, 1], ("board", "map"): 1e-3}),
 }
 N_BOX, SEED = 300, 0  # the load experiment's poses drawn from the recorder's box, and its seed
 
@@ -85,7 +90,7 @@ def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, lo
     f = res["fit"]
     m = f.values[ID.MECH]
     return {"recs": list(recs), "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns", "seed", "rho")} for h in heads],
-            "free": [f"{o}.{b}" for o, b in res["prob"].free], "widen": {f"{o}.{b}": k for (o, b), k in (widen or {}).items()},
+            "free": [f"{o}.{b}" for o, b in res["prob"].free], "widen": {f"{o}.{b}": np.asarray(k, float).tolist() for (o, b), k in (widen or {}).items()},
             "stills": {"train": res["train"], "test": res["test"]}, "held_out": res["held"], "before": res["before"],
             "region": res["region"], "accepted": res["accepted"], "why": res["why"], "cad": res["cad"], "deviation": res["dev"],
             "px_rms": f.px_rms, "cost": float(f.cost), "nfev": f.nfev, "status": f.status,
@@ -106,11 +111,12 @@ def variant(name: str, data: Path = DATA, max_nfev: int = 300) -> tuple[str, dic
     return name, {"name": name, **doc}
 
 
-def variants(data: Path = DATA, jobs: int = 3, max_nfev: int = 300, log=print) -> dict:
-    """Every VARIANTS fit, `jobs` at a time; each also written as variants/<name> as it ends."""
+def variants(data: Path = DATA, jobs: int = 3, max_nfev: int = 300, log=print, only=None) -> dict:
+    """Every VARIANTS fit (`only`: those named), `jobs` at a time; each also written as variants/<name> as it ends."""
+    names = [n for n in VARIANTS if only is None or n in only]
     out = {}
     with ProcessPoolExecutor(max_workers=jobs) as ex:
-        for name, doc in ex.map(variant, VARIANTS, [data] * len(VARIANTS), [max_nfev] * len(VARIANTS)):
+        for name, doc in ex.map(variant, names, [data] * len(names), [max_nfev] * len(names)):
             D.write(f"variants/{name}", doc, data)
             log(f"variant {name}: held-out tip p95 {doc['held_out'].get('tip_mm', [None] * 2)[1]} mm, region rho {doc['region']['rho']}")
             out[name] = doc
