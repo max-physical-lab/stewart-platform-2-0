@@ -67,7 +67,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第�
 
 ## 重運算只在 felix（使用者 2026-10-29）
 
-oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起一律送 felix（felix 滿了可用 `SP2_HEAVY_HERE=1` 或 `SP2_PLACE=local` 在 oscar 跑，使用者 2026-11-30；否則在 felix 排隊）；`tools/plat.sh` `plat_laneslots` 讓 oscar 的 lane 最多 `SP2_OSCAR_SLOTS`（4）槽，`SP2_OSCAR_UNCAPPED=1` 解除；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類也送 felix：felix 比較安靜；要量精確 RTF 用 `SP2_LOCAL=1 sh tools/rtf.sh`。即時 sim hub 常駐 felix，優先權高於批次（Interactive vs nice 10）。
+oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起一律送 felix（felix 滿了可用 `SP2_HEAVY_HERE=1` 或 `SP2_PLACE=local` 在 oscar 跑，使用者 2026-11-30；否則在 felix 排隊）；`tools/plat.sh` `plat_laneslots` 讓 oscar 的 lane 最多 `SP2_OSCAR_SLOTS`（4）槽，`SP2_OSCAR_UNCAPPED=1` 解除；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類與可能跑 `timing` 測試的 pytest 留在本機（`tools/lane-pin.sh`，見上〈不搬〉）；要量精確 RTF 用 `sh tools/rtf.sh`。即時 sim hub 常駐 felix，優先權高於批次（Interactive vs nice 10）。
 
 ## 分片：`evals.montecarlo --shard i/k`（`space/shard.py`）
 
