@@ -91,7 +91,7 @@ class Work:
             return w.pose, None if w.stop is None else str(w.stop["text"])
         try:
             corners = slide(segment, np.asarray(target, float), ERR["rho"])
-        except Exception as e:  # its platform may have moved part way: the stream ends (safety.poll)
+        except Exception as e:  # noqa: BLE001 its platform may have moved part way: the stream ends (safety.poll)
             self.gen = None
             return [("error", "stream", f"{type(e).__name__}: {e}", gen, seq)]
         return [("streamed", gen, pose.tolist(), limit, seq) for pose, limit in corners]
@@ -111,7 +111,7 @@ class Work:
 def _serve(conn: PipeConnection[Reply, Reply], signature: str | None = None) -> None:
     try:
         work = Work(signature)
-    except Exception as e:  # said, then the child ends (the session respawns it at the next start)
+    except Exception as e:  # noqa: BLE001 said, then the child ends (the session respawns it at the next start)
         conn.send(("error", "gate", f"the wall's engine failed: {type(e).__name__}: {e}"))
         return
     stream: tuple[object, ...] | None = None
@@ -141,7 +141,7 @@ def _serve(conn: PipeConnection[Reply, Reply], signature: str | None = None) -> 
             except StopIteration as e:
                 conn.send(e.value)
                 del jobs[key]
-            except Exception as e:  # answered, the child goes on
+            except Exception as e:  # noqa: BLE001 answered, the child goes on
                 conn.send(("error", f"ranges {key}", f"{type(e).__name__}: {e}"))
                 del jobs[key]
 
@@ -155,7 +155,7 @@ def _out(send: Callable[[Reply], object], out: Reply | list[Reply] | None) -> No
 def _safely[T](fn: Callable[[], T], what: object) -> T | tuple[str, object, str]:
     try:
         return fn()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 the error is returned as this call's result
         return "error", what, f"{type(e).__name__}: {e}"
 
 

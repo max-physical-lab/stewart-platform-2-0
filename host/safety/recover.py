@@ -90,10 +90,10 @@ def step(eng: RecoverEngine, st: Status) -> None:
         if not qok >> i & 1:
             try:
                 eng.m.power("reboot", i)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 logged per leg; the other legs are still rebooted
                 eng.log(f"recover: reboot leg {i}:", e)
     if qok == wire.QOK_ALL and st.state != "off":  # (every angle known, drives still in fault: the release that ends it)
         try:
             eng.m.power("release")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 logged; the release is the last step
             eng.log("recover: release:", e)

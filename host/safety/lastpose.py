@@ -226,7 +226,7 @@ class Keeper:
                 st = m.status()
                 legs = _legs(st.q)
                 c.seed_last_pose(self.path, legs, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
-            except Exception as e:  # (any failure: the commit stands, the hold is what is left to do)
+            except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:
                     self._hold(f"cal_pending: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
                 return
@@ -254,7 +254,7 @@ class Keeper:
         while not self._stop.wait(HOUSEKEEP):
             try:
                 self.housekeep()
-            except Exception as e:  # (a bad pass is logged; the session it keeps going)
+            except Exception as e:  # noqa: BLE001 (a bad pass is logged; the session it keeps going)
                 self._note("housekeep_failed", why=repr(e))
 
     def _note(self, kind: str, **kw: object) -> None:
