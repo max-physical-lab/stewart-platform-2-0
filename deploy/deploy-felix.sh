@@ -72,7 +72,7 @@ log() {  # log <phase> [key json]…: one deploy.log line
 say() { echo "deploy[$svc]: $*"; }
 gate() {  # gate <dir>: host.tools.deploygate in that checkout; 0 ok, else logs `refused` and exits 2
   out=$(cd "$1" && uv run --frozen python -m host.tools.deploygate "$svc" ${force:+--force-human "$force"}) && return 0
-  log refused gate "$(printf '%s' "$out" | jq -c . 2>/dev/null || echo null)"
+  why=$(printf '%s' "$out" | jq -c . 2>/dev/null); log refused gate "${why:-null}"  # no or bad output: null, never an empty --argjson
   say "refused by the gate: $out"
   exit 2
 }
@@ -160,7 +160,7 @@ fi
 . "$staging/deploy/svc-env.sh"
 check=$(cd "$staging" && { sp2_service_env "$svc" "$state" "$staging/deploy/endpoints.json" || { echo "no environment for $svc: $state/env/$svc.env"; exit 78; }; } && uv run --frozen python -m host.server --check --machine "${SP2_MACHINE:-emu}" ${SP2_CAMERA:+--camera "$SP2_CAMERA"})
 rc=$?
-checked=$(printf '%s' "$check" | jq -c . 2>/dev/null || echo null)
+checked=$(printf '%s' "$check" | jq -c . 2>/dev/null); checked=${checked:-null}  # jq exits 0 on empty input
 if [ "$rc" -ne 0 ]; then
   log refused check "$checked"
   say "host.server --check failed:"
