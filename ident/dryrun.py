@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from . import bringup
+from core import paths
 from host.cal.calfile import CalFile
 
 LEVEL_SCALE = 0.0577  # the level error after bring-up (σ ×0.0577 = 0.09 deg; docs/bringup.md §2)
@@ -45,7 +46,7 @@ def recovered(cal: CalFile, truth) -> dict:
     from host.cal import extrinsics as X
     from host.cal.homing import Homing
     from .step_can import cold
-    rig = json.loads(Path("web/assets/rig.json").read_text())
+    rig = json.loads(paths.rig_json().read_text())
     from kin.crank import CrankIK
     ik, w, out = CrankIK(rig), truth.world, {}
     out["leg table exact"] = _inverse(cal.get("legmap"), cal.get("sign")) == (list(truth.perm), list(truth.sign))
@@ -109,7 +110,7 @@ def verdict(s: dict, a) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--dir", type=Path, default=Path("design/out/bringup/dry"))
+    ap.add_argument("--dir", type=Path, default=paths.out_dir("bringup", "dry"))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--case", default="mix")
     ap.add_argument("--reuse", action="store_true", help="the steps are done already in --dir: only compare and run the sessions")

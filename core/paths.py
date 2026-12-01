@@ -54,6 +54,12 @@ def run_dir() -> Path:
     return state_dir() / "run"
 
 
+def out_dir(*parts: str) -> Path:
+    """Report and simulation outputs (eval -o defaults, bring-up sim tree, validate and dry-run reports): state_dir()/<parts>,
+    so felix's SP2_STATE_DIR moves them with everything else."""
+    return state_dir().joinpath(*parts)
+
+
 def rig_json() -> Path:
     """A build product, never relocated by an environment variable."""
     return ROOT / "web" / "assets" / "rig.json"

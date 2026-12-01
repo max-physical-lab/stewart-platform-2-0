@@ -22,7 +22,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 三個頁面，操作分開，各自一份場景：
 
 - **`/control.html`：Playground（使用者操作頁）**。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/endpoints.json`）。Python 主機（`npm run serve`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形成 800 Hz 曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
-- **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`design/out/runs/`），UI 只加在這頁與操作頁。
+- **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`<state>/runs/`，預設 `design/out/runs/`），UI 只加在這頁與操作頁。
 - **`/`：agent 頁**，純觀看，沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
 
 ## 現況

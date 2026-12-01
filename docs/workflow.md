@@ -29,12 +29,14 @@
 
 ## 球平衡與錄製
 
-- `uv run python -m evals.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → design/out/balance/（數據與圖）。
-- `uv run python -m evals.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → `design/out/balance/`（sensing.json、png）。
-- `uv run python -m evals.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/evals/scenarios.json、balance-scenarios.png。
-- `uv run python -m evals.montecarlo -n 200` — 背景跑（`sh tools/run.sh`）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png。
-- `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `design/out/balance/`（impact.json）。
-- `uv run python -m evals.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）。
+報告與錄製的預設輸出在 `<state>` 下：`<state>` = `core/paths.py` 的 `state_dir()`，預設 `design/out/`，felix 設 `SP2_STATE_DIR=~/sp2-state`（`-o` 可覆寫）。
+
+- `uv run python -m evals.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → `<state>/balance/`（數據與圖）。
+- `uv run python -m evals.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → `<state>/balance/`（sensing.json、png）。
+- `uv run python -m evals.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → `<state>/balance/`（scenarios.json、balance-scenarios.png）。
+- `uv run python -m evals.montecarlo -n 200` — 背景跑（`sh tools/run.sh`）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → `<state>/balance/`（montecarlo.json、balance-montecarlo.png）。
+- `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `<state>/balance/`（impact.json）。
+- `uv run python -m evals.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → `<state>/runs/`（/replay.html 播放）。
 
 ## 伺服器、預覽、CAD 更新
 

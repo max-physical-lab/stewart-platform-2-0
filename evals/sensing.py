@@ -9,7 +9,7 @@ with the truth:
 - estimate: the filter's position and velocity for *now* against now;
 - latest: the newest frame taken as now (no latency compensation).
 
-    uv run python -m evals.sensing [-o design/out/balance]
+    uv run python -m evals.sensing [-o DIR]  (default: core/paths.out_dir("balance"))
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from host.simtrial import Trial
 from plant.plant import Plant
 from plant.sensor import CameraSpec
 
-ROOT = Path(__file__).resolve().parent.parent
 SETTLE = 0.4  # s before errors count (the filter's first frames)
 
 
@@ -66,7 +66,7 @@ def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, see
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
+    ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     res = {f"{b}/{belief}": check(b, belief) for b in ("golf", "pingpong") for belief in ("lagged", "command")}

@@ -28,6 +28,28 @@ def test_defaults_are_todays_paths():
     assert paths.calibration_path() == calib.PATH == calib.default_path()
     assert paths.state_dir() == paths.ROOT / "design/out"
     assert paths.rig_json() == paths.ROOT / "web/assets/rig.json"
+    assert paths.out_dir("balance") == paths.ROOT / "design/out/balance"
+
+
+def test_report_outputs_follow_state_dir(monkeypatch, tmp_path):
+    """Eval and ident entry points write their default outputs under SP2_STATE_DIR (felix), not under the repo's design/out."""
+    import importlib
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    assert paths.out_dir("balance") == tmp_path / "balance"
+    # evals.sensing: the sim check is stubbed (its seconds are not what this checks); main() must write under the default -o
+    sensing = importlib.import_module("evals.sensing")
+    plots = importlib.import_module("evals.plots")
+    zero = [0.0, 0.0]
+    stub = {"seen": 1.0, "frame_rms": zero, "est_rms": zero, "vel_rms": zero, "latest_rms": zero, "speed_max": 0.0}
+    monkeypatch.setattr(sensing, "check", lambda *a, **k: stub)
+    monkeypatch.setattr(plots, "sensing_figure", lambda *a, **k: None)
+    monkeypatch.setattr("sys.argv", ["evals.sensing"])
+    sensing.main()
+    assert (tmp_path / "balance" / "sensing.json").is_file()
+    # ident.bringup: SIM_DIR is read at import, so a fresh interpreter (no cached module from another test)
+    code = "from ident import bringup; print(bringup.SIM_DIR)"
+    out = subprocess.run([sys.executable, "-c", code], cwd=paths.ROOT, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == str(tmp_path / "bringup" / "sim")
 
 
 def test_state_dir_env_moves_everything(monkeypatch, tmp_path):

@@ -11,7 +11,7 @@ Each trial draws (uniform unless noted; evals/scenarios.py runs it):
 - the hidden level error: roll and pitch each within ±LEVEL deg.
 A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
-    uv run python -m evals.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--belief lagged|command] [--perturb k=v,…] [--level deg] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o design/out/balance]
+    uv run python -m evals.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--belief lagged|command] [--perturb k=v,…] [--level deg] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o DIR]  (default: core/paths.out_dir("balance"))
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from host.host import BELIEFS
 from space import shard
 from space.cores import count, workers
@@ -31,7 +32,7 @@ from space.cores import count, workers
 from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from evals.perturb import Perturb, parse
-from evals.scenarios import ROOT, drop_case, run
+from evals.scenarios import drop_case, run
 from plant.sensor import CameraSpec
 
 LEVEL = 1.5  # deg
@@ -113,7 +114,7 @@ def main() -> None:
     ap.add_argument("--level", type=float, default=LEVEL, help="the hidden level error range, ±deg")
     ap.add_argument("--latency", type=span, default=LATENCY_MS, help="camera latency range lo:hi, ms")
     ap.add_argument("--noise", type=span, default=NOISE_PX, help="camera noise range lo:hi, px")
-    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
+    ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
     shard.add(ap)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

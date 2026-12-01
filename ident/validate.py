@@ -22,6 +22,7 @@ import numpy as np
 
 from . import latency, servo, suite, tapfit
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
+from core import paths
 from host.cal.marker import MARKS
 
 POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",
@@ -36,7 +37,7 @@ def _env():
     from kin.crank import CrankIK
     from plant.params import drive
     from plant.servo import load
-    rig = json.loads(Path("web/assets/rig.json").read_text())
+    rig = json.loads(paths.rig_json().read_text())
     j0 = load()[1]["j0"]
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
 
@@ -147,7 +148,7 @@ def main() -> None:
     ap.add_argument("--case", choices=list(CASES), default="mix", help="--selftest: which hidden drive")
     ap.add_argument("--perturb", nargs="*", default=[], metavar="kp=1.4", help="scale the refit drive (td=+0.001: seconds)")
     ap.add_argument("--reuse", action="store_true", help="--selftest: keep the machine's dossier already in --out")
-    ap.add_argument("--out", type=Path, default=Path("design/out/validate"))
+    ap.add_argument("--out", type=Path, default=paths.out_dir("validate"))
     ap.add_argument("--store", type=Path, default=None, help="the calibration store: the verdict goes into its validate section (calrun.step.run)")
     a = ap.parse_args()
     ik = _env()[1]

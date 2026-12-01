@@ -19,6 +19,7 @@ import json
 import sys
 from pathlib import Path
 
+from core import paths
 from host.cal.calgeom import geom_of
 from host.cal.calstore import Conflict
 
@@ -30,13 +31,13 @@ from .step_drive import DRY
 from host.cal.bringup_steps import BY_ID, DEPENDS, STEP_IDS, next_info, step_list
 from .steps import hooks, runbook_md
 
-SIM_DIR = Path("design/out/bringup/sim")
+SIM_DIR = paths.out_dir("bringup", "sim")  # read at import: the env is set before ident is imported
 
 
 def _paths(mode: str, d: Path | None) -> tuple[Path, Path]:
     """(the calibration file, the directory whose runs/ holds the recordings). `--dir D`: both in D. Without it: --sim keeps
-    to design/out/bringup/sim; --real writes the file the HOST reads (host.cal.calib.default_path(): SP2_CALIBRATION, else
-    design/out/calibration.json), its recordings in design/out/bringup/runs."""
+    to <state>/bringup/sim; --real writes the file the HOST reads (host.cal.calib.default_path(): SP2_CALIBRATION, else
+    <state>/calibration.json), its recordings in <state>/bringup/runs (<state> = core/paths.state_dir())."""
     if d is not None:
         return d / "calibration.json", d
     if mode == "sim":
@@ -223,7 +224,7 @@ def main(argv=None) -> int:
     g.add_argument("--sim", action="store_true", help="record the simulated machine (a hidden truth), then analyse")
     g.add_argument("--real", action="store_true", help="analyse the recordings in <dir>/runs")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim design/out/bringup/sim; --real the host's own file, host/cal/calib.py)")
+    ap.add_argument("--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim <state>/bringup/sim; --real the host's own file, host/cal/calib.py)")
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
     ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")

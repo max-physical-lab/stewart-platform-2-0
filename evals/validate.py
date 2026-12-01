@@ -8,7 +8,7 @@
    a drop rebounds to e² of its height (bounce); a ball left at rest on the
    level plate stays (rest).
 
-    uv run python -m evals.validate [-o design/out/balance]
+    uv run python -m evals.validate [-o DIR]  (default: core/paths.out_dir("balance"))
 
 writes validation.json and the figures (evals/plots.py). The tests
 (tests/test_balance_plant.py) assert the same quantities.
@@ -24,6 +24,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from core import paths
 from host.host import Hold, Host
 from host.emu.cmachine import CMachine
 from host.rate import RATE
@@ -41,7 +42,6 @@ from plant.servo import load
 from core.profile import min_jerk
 from core.units import G_M as G
 
-ROOT = Path(__file__).resolve().parent.parent
 SETTLE = 0.3  # s the plant rests (at zero, where it boots) before a ball test
 RIGID_SPEED = 3000  # RPM: mech/rigid.py RigidSim's F5 speed (rigid_trace runs it at its default)
 SCENARIOS = ("heave", "tilt", "sway", "fast")
@@ -190,7 +190,7 @@ def rest(ball: str, duration: float = 1.0) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
+    ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     res = {"cross": {s: cross_check(s) for s in SCENARIOS},

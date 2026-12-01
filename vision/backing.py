@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from plant.plant import ASSETS
 
 from .target import Target
@@ -106,7 +107,7 @@ def sheet_pdf(target: Target, cuts: list, path: Path, dpi: int = 300) -> None:
 def main() -> None:
     from .cutpdf import pdf
     ap = argparse.ArgumentParser(description="Write the board's backing cut drawing and the cut-marked sheet (vision/backing.py).")
-    ap.add_argument("-o", "--out", type=Path, default=Path("design/out/board"))
+    ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
     ap.add_argument("--head", type=float, default=HEAD_D, help="the M3 heads' Ø, mm (measured)")
     ap.add_argument("--fit", type=float, default=FIT, help="mm over the head at the locating hole and slot")
     ap.add_argument("--square", type=float, default=Target.square, help="the target's square, mm")

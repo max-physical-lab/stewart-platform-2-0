@@ -22,7 +22,7 @@ last 0.5 s, `peak_tilt` deg commanded, `hop` mm the largest gap under the
 ball once it has landed, `lost` (off the plate at the end: a ball that falls
 stays fallen).
 
-    uv run python -m evals.scenarios [-o design/out/balance]
+    uv run python -m evals.scenarios [-o DIR]  (default: core/paths.out_dir("balance"))
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
-
+from core import paths
 from plant.ball import BALLS
 from plant.camera import Camera
 from control.balancer import Balancer, ControlSpec
@@ -47,7 +47,6 @@ from plant.sensor import CameraSpec
 from plant.drop import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (re-exported: the drop's one definition)
 from plant.whatif import set_j0
 
-ROOT = Path(__file__).resolve().parent.parent
 WARMUP = 0.3  # s at home before the ball
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count
@@ -129,7 +128,7 @@ def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
+    ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     res = {}
