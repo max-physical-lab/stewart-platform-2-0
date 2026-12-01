@@ -111,7 +111,7 @@ def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
     p.run(p.s + 10)
     assert ct() == 0
     assert p.ball is not None
-    top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius * 1e3
+    top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius_mm
     p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim
     p.run(p.s + 10)
     assert p.hits[3] == 1 and ct() == 2
@@ -144,7 +144,7 @@ def test_the_approach_is_along_the_normal_of_what_it_comes_at():
 def test_a_restored_contact_state_rewrites_the_parts():
     p = Plant("golf")
     assert p.ball is not None
-    top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius * 1e3
+    top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius_mm
     p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim: the parts in
     p.run(p.s + 10)
     snap = p.snapshot()

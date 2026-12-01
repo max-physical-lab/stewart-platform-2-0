@@ -126,7 +126,7 @@ def tables(cam: Camera, quick: bool) -> dict[str, list[tuple[str, Result]]]:
                                                             spec, seeds=seeds))
         for b in (0, 2, 4, 8, 16)]
     out["ball size (radius mm: ping-pong 20, golf 21.3, tennis 33.5), 3×3 at 150 mm"] = [
-        (name, evaluate(cam, grid([150], k=k), base, spec, radius=b.radius * 1e3, seeds=seeds)) for name, b in BALLS.items()]
+        (name, evaluate(cam, grid([150], k=k), base, spec, radius=b.radius_mm, seeds=seeds)) for name, b in BALLS.items()]
     tilt = [Case((float(a), float(b)), h, (0, 0, 7, 6.0, -5.0, 10.0)) for h in (30, 300) for a in (-60, 0, 60) for b in (-60, 60)]
     out["plate tilted (6°, −5°, yaw 10°, z +7)"] = [("tilted", evaluate(cam, tilt, base, spec, seeds=seeds))]
     on = [Case((float(a), float(b)), 20.0) for a in (-80, -40, 0, 40, 80) for b in (-40, 0, 40)]

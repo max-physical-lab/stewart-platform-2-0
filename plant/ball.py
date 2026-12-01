@@ -69,6 +69,10 @@ class Ball:
     def inertia(self) -> float:
         return self.k * self.mass * self.radius ** 2
 
+    @property
+    def radius_mm(self) -> float:
+        return self.radius * 1e3  # the unit of the wire and the recordings (their key "radius" is in mm)
+
 
 def shell_k(radius: float, wall: float) -> float:
     """k of a hollow sphere with a wall of the given thickness."""
@@ -165,4 +169,4 @@ class Drag:
 def pivot(plant) -> np.ndarray:
     """The point (plate frame, mm) a tilt turns about: (1+k)·r above the plate top."""
     b = plant.ball
-    return np.array([0.0, 0.0, plant.plate_top + (1 + b.k) * b.radius * 1e3])
+    return np.array([0.0, 0.0, plant.plate_top + (1 + b.k) * b.radius_mm])

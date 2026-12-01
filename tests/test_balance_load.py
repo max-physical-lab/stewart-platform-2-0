@@ -119,7 +119,7 @@ def test_a_load_no_frame_has_told_for_a_moment_is_none():
 
 
 def test_balance_gives_the_policy_a_load_only_while_frames_come(rig_json):
-    cam, r = Camera(rig_json), BALLS["golf"].radius * 1e3
+    cam, r = Camera(rig_json), BALLS["golf"].radius_mm
     R, x = np.eye(3), cam.center + np.array([0.0, 0, 30])
     seen = []
     bal = Balance(lambda t, est: seen.append(est) or np.zeros(6), BALLS["golf"].k, r, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))

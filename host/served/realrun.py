@@ -23,7 +23,7 @@ import numpy as np
 from ..safety.accel import AccelGuard
 from ..host import Hold, Host
 from ..link.linkio import PAUSED_POLL, Clock, LinkError
-from ..rate import RATE
+from ..rate import HOST_HZ
 
 SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
 KEEP = 8192  # tick latenesses kept
@@ -32,7 +32,7 @@ ENABLE_GAP = np.radians(3.0)  # rad: the first angles sent with the drives on ma
 
 
 class RealRunner:
-    def __init__(self, host: Host, machine, clock: Clock, rate: float = RATE, log=None, sensor=None):
+    def __init__(self, host: Host, machine, clock: Clock, rate: float = HOST_HZ, log=None, sensor=None):
         """sensor: the camera on the tick (host/served/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
         self.host, self.machine, self.clock, self.rate, self.log = host, machine, clock, rate, log
         self.sensor = sensor

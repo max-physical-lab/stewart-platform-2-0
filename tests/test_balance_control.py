@@ -37,7 +37,7 @@ def test_balancer_turns_the_plate_about_its_pivot():
     p = Plant("golf")
     assert p.ball is not None
     c = pivot(p)
-    assert c[2] == pytest.approx(p.plate_top + (1 + p.ball.k) * p.ball.radius * 1e3)
+    assert c[2] == pytest.approx(p.plate_top + (1 + p.ball.k) * p.ball.radius_mm)
     bal = Balancer(p.ball.k, c)
     bal.a = np.array([600.0, -400.0])
     pose = bal(0.0, {"ok": False})

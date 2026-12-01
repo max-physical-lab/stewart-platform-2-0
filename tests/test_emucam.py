@@ -56,7 +56,7 @@ def test_frames_at_the_cameras_rate(rows):
 
 def test_pixels_back_project_to_the_true_ball(rows):
     rig = json.loads((ASSETS / "rig.json").read_text())
-    cam, r_mm = Camera(rig), BALLS["golf"].radius * 1e3
+    cam, r_mm = Camera(rig), BALLS["golf"].radius_mm
     # the plate level at home: its origin at the camera model's center (world, as host.belief gives it; tests/test_balance_sensing.py)
     err = [np.hypot(*(cam.backproject(np.array(x[2:4]), np.eye(3), cam.center, r_mm)[:2] - x[5:7])) for x in rows]
     assert np.median(err) <= 1.0, (np.median(err), max(err))

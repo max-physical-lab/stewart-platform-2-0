@@ -26,7 +26,7 @@ import numpy as np
 from plant import joints
 from host.host import Host
 from host.hostframe import drawn
-from host.rate import RATE
+from host.rate import HOST_HZ
 from host.runner import Runner
 
 from . import machine as shm
@@ -45,7 +45,7 @@ LDOWN_S, COVER_S, CATCH_UP = 10.0, 30.0, 1.5  # s: L_down's minimum, the coverag
 class TapeHost:
     """The real host, replayed: a Host for host/runner.py (rate, tick) that sends the real TARGETs (or an anchor's pull)."""
 
-    def __init__(self, rate: float = RATE):
+    def __init__(self, rate: float = HOST_HZ):
         self.rate, self.targets = rate, deque()
         self.q: np.ndarray | None = None
         self.shift = self.delay = 0.0  # plant s − link s; L_down

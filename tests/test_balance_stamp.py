@@ -13,7 +13,7 @@ from host.modes import Balance
 
 def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it(rig_json):
     rig = rig_json
-    cam, r = Camera(rig), BALLS["golf"].radius * 1e3
+    cam, r = Camera(rig), BALLS["golf"].radius_mm
     R, x = np.eye(3), cam.center + np.array([0.0, 0, 30])
     p = x + np.array([40.0, 10.0, cam.plate_top + r])
     seen = []

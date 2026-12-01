@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from core import durable
+from host.rate import FIRMWARE_HZ
 from kin.crank import ZERO
 
 DATA = Path(__file__).with_name("accept_motions.json")
@@ -33,7 +34,7 @@ ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and
     ("pitch+38", [0, 0, 0, 0, 38, 0]), ("pitch-38", [0, 0, 0, 0, -38, 0]), ("yaw+57", [0, 0, 0, 0, 0, 57]), ("yaw-57", [0, 0, 0, 0, 0, -57]),
 )
 STEP_DEG = 0.5  # the reported first-step time: the crank has moved this far from where it stood
-STATUS_HZ = 800  # the real machine's STATUS rate (host/link/wire.py: fixed in every state): its quantization is one step per side
+STATUS_HZ = FIRMWARE_HZ  # the real machine's STATUS rate (host/link/wire.py: fixed in every state): its quantization is one step per side
 LAG_SAMPLES = 2  # the lag tolerance: the baseline plus two host sample periods, one quantization step per side (16 §5)
 MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 deg/s is ~3 s)
 

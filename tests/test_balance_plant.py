@@ -75,7 +75,7 @@ def test_ball_state_follows_a_moving_plate():
     assert np.abs(fd - vel[1:-1]).max() < 0.01 * np.abs(vel).max()  # contact compliance jitters µm
     # rolling without slip: v = ω × (0, 0, r) relative to the plate
     assert p.ball is not None
-    r = p.ball.radius * 1e3
+    r = p.ball.radius_mm
     w = np.array([s["spin"] for s in rows])
     roll_v = np.column_stack([w[:, 1] * r, -w[:, 0] * r])
     assert np.abs(roll_v - vel[:, :2]).max() < 0.02 * np.abs(vel).max() + 1

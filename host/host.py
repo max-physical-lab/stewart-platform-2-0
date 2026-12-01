@@ -44,7 +44,7 @@ from .link.clocksync import ClockSync
 from .hostfk import FkMixin
 from .level import ramp
 from .machine import Status
-from .rate import RATE
+from .rate import HOST_HZ
 
 BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
@@ -101,7 +101,7 @@ class Follow:
 
 
 class Host(FkMixin):
-    def __init__(self, rig: dict, rate: float = RATE, belief: str = "lagged"):
+    def __init__(self, rig: dict, rate: float = HOST_HZ, belief: str = "lagged"):
         if not rate > 0:
             raise ValueError(f"host rate {rate} Hz: need > 0")
         if belief not in BELIEFS:

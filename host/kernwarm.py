@@ -52,6 +52,7 @@ def warm() -> None:
     from source.jitdir import kernels
 
     s = _stamp()
+    from host.rate import HOST_HZ
     from host.modectx import KF
     from control.load import Load
     from plant.plant import Plant  # numba and the plant only when warming
@@ -62,9 +63,9 @@ def warm() -> None:
     p.bank.step(p.t, np.zeros(p.n), np.zeros(p.n))  # the drives alone (a callback's resume)
     ld = Load(KF)  # the live Balance path's: the load test's tick, c2_at and fit (to the hinge scan, a load taken)
     for i in range(1200):
-        ld.tick(i / 800, np.zeros(2))
+        ld.tick(i / HOST_HZ, np.zeros(2))
         if i % 7 == 0:
-            ld.frame(i / 800, np.array([0.0, 450.0 * (i / 800) ** 2]), np.zeros(2), 0.25)
+            ld.frame(i / HOST_HZ, np.array([0.0, 450.0 * (i / HOST_HZ) ** 2]), np.zeros(2), 0.25)
     assert ld.on
     closure = imports(ROOTS)
     keys = {f: k for f, k in jitcache._KEYS.items() if relative(f) in closure}
@@ -108,8 +109,8 @@ def balance_for(ball: str, rig: dict, cam):
     home = np.asarray(space["home"]["pose"], float)
     cap = float(space["home"]["balance"]["balls"][ball]["cap"])
     control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap))
-    pivot = np.array([0.0, 0.0, cam.plate_top + (1 + nominal.k) * nominal.radius * 1e3])  # control/balancer.py pivot
-    bal = Balance(Balancer(nominal.k, pivot, control), nominal.k, nominal.radius * 1e3, cam, KF, lag(ball), base=home)
+    pivot = np.array([0.0, 0.0, cam.plate_top + (1 + nominal.k) * nominal.radius_mm])  # control/balancer.py pivot
+    bal = Balance(Balancer(nominal.k, pivot, control), nominal.k, nominal.radius_mm, cam, KF, lag(ball), base=home)
     host = Host(rig)
     host.mode, host.setpoint = bal, home.copy()
     return bal, host
@@ -128,7 +129,7 @@ def warm_balance_kernels(rig: dict, ball: str = "golf") -> None:
     bal, host = balance_for(ball, rig, cam)
     bal.log = False
     R, _ = host.belief(host.t)
-    r = BALLS[ball].radius * 1e3
+    r = BALLS[ball].radius_mm
     top = np.asarray(cam.center, float) + [0.0, 0.0, cam.plate_top + r]
     bal.take(0.0, host, {"pos": top, "vel": np.zeros(3), "seen": 0.0})
     for k in range(4):

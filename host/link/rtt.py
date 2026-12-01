@@ -21,7 +21,9 @@ import math
 import threading
 from collections import deque
 
-RES_S = 1 / 800  # the STATUS period: the resolution of one sample (the G474 reports at its fixed 800 Hz tick)
+from host.rate import FIRMWARE_HZ
+
+RES_S = 1 / FIRMWARE_HZ  # the STATUS period: the resolution of one sample (the G474 reports at its fixed 800 Hz tick)
 KEEP = 512  # samples kept for the rolling percentiles
 PENDING_MAX = 64  # commands waiting for their ack; a backlog past this drops the oldest (counted)
 

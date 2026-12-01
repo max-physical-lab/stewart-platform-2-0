@@ -20,7 +20,7 @@ from source import provenance
 
 from host.safety import accel
 from core.profile import min_jerk
-from host.rate import RATE
+from host.rate import HOST_HZ
 from host.cranklevel.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
 from host.setpoint import StreamFilter
 from host.streamparts import CrankBudget
@@ -36,7 +36,7 @@ from host.refused import Refused
 from host.scriptrun import ScriptRun
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
-HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link
+HZ = HOST_HZ  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link
 
 
 
@@ -187,7 +187,7 @@ class Engine:
         qth = to_crank("crank", th6)
         for i in legs:
             dq[i] = qth[i] - self.zero_deg[i] - self.c_deg[i]
-        plan = plan_move(CrankRig(), RATE, np.radians(self.c_deg), np.radians(self.c_deg + dq), speed)
+        plan = plan_move(CrankRig(), HOST_HZ, np.radians(self.c_deg), np.radians(self.c_deg + dq), speed)
         return self.c_deg.copy(), dq, max(0.5, plan.T)
 
     def start_move(self, legs: list[int], th, speed: float) -> None:

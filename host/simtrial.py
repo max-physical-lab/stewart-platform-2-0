@@ -36,7 +36,7 @@ from host.emu.cmachine import CMachine
 from host.emu.inproc import assemble
 from host.modes import Balance, Policy
 from host.plan import plan_move
-from host.rate import RATE
+from host.rate import HOST_HZ
 from host.runner import Runner
 
 from plant import joints
@@ -58,7 +58,7 @@ class Trial:
     lag: float = 0.0  # s, setpoint -> pose the estimator assumes
     seed: int = 0
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
-    rate: float = RATE  # Hz, host ticks
+    rate: float = HOST_HZ  # Hz, host ticks
     belief: str = "lagged"  # the host's plate pose for reading frames (host/host.py)
     level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
@@ -82,7 +82,7 @@ class Trial:
             approach = plan, p.t
         self.t_base = p.t + (approach[0].T if approach else 0.0)
         hb: Ball = self.host_ball or p.ball  # pyright: ignore[reportAssignmentType] — a Trial has a ball
-        self.mode = Balance(self.policy, hb.k, hb.radius * 1e3, self.host_cam or self.sensor.cam, self.kf, self.lag,
+        self.mode = Balance(self.policy, hb.k, hb.radius_mm, self.host_cam or self.sensor.cam, self.kf, self.lag,
                             base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = Runner(self.host, self.machine, self.sensor, self.events)
@@ -119,7 +119,7 @@ LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
 
 
 def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4,
-            seed: int = LAG_SEED, rate: float = RATE, servo: dict | None = None, j0: float | None = None) -> dict:
+            seed: int = LAG_SEED, rate: float = HOST_HZ, servo: dict | None = None, j0: float | None = None) -> dict:
     """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
     machine with `ball` (drawn from `seed` in host/emu/inproc.py's order: magnets,
     clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf). `servo`, `j0`: a refit

@@ -90,17 +90,17 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
     """X76's regression: on the built assets the real machine's filter has a budget where Stream starts (home) and shapes a 10 mm step."""
-    from host.rate import RATE
+    from host.rate import HOST_HZ
     from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())
     home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
-    mode = Stream(streambudget.stream_filter(rig, RATE, home), t0=0.0)
+    mode = Stream(streambudget.stream_filter(rig, HOST_HZ, home), t0=0.0)
     assert mode.filter.budget.at(home) is not None
     mode.set(home + [10.0, 0, 0, 0, 0, 0])
     t, x = 0.0, home
-    for _ in range(int(RATE)):  # 1 s
-        t += 1 / RATE
+    for _ in range(int(HOST_HZ)):  # 1 s
+        t += 1 / HOST_HZ
         x = mode.pose(t, None)
     assert abs(x[0] - home[0] - 10.0) < 0.1 and np.allclose(x[1:], home[1:], atol=1e-6)
 
@@ -116,17 +116,17 @@ def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(star
     by the runtime guard itself (host/safety/accel.py AccelGuard) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
     from kin.crank import CrankIK
     from host.safety.accel import AccelGuard
-    from host.rate import RATE
+    from host.rate import HOST_HZ
     from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())
     home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
-    mode = Stream(streambudget.stream_filter(rig, RATE, home + start), t0=0.0)
+    mode = Stream(streambudget.stream_filter(rig, HOST_HZ, home + start), t0=0.0)
     mode.set(home + target)
     ik, guard, prev = CrankIK(rig), AccelGuard(), None
-    for k in range(2 * int(RATE)):
-        t = (k + 1) / RATE
-        if flip is not None and k == int(0.3 * RATE):
+    for k in range(2 * int(HOST_HZ)):
+        t = (k + 1) / HOST_HZ
+        if flip is not None and k == int(0.3 * HOST_HZ):
             mode.set(home + flip)
         q, ok = ik.reach(mode.pose(t, None), prev=prev)
         assert ok.all()

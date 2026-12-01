@@ -27,7 +27,7 @@ import numpy as np
 from core import paths
 from host.host import Hold, Host
 from host.emu.cmachine import CMachine
-from host.rate import RATE
+from host.rate import HOST_HZ
 from host.runner import Runner
 from host.scripts import SCRIPTS
 from twin.massmodel import mech_model
@@ -50,7 +50,7 @@ SCENARIOS = ("heave", "tilt", "sway", "fast")
 APPROACH, HOLD = 0.5, 0.5  # s: the rigid run's min-jerk line from zero to home, then the hold there
 
 
-def rigid_trace(scenario: str, home, rate: float = RATE, log_every: float = 5e-3) -> dict:
+def rigid_trace(scenario: str, home, rate: float = HOST_HZ, log_every: float = 5e-3) -> dict:
     """The rigid model's run of a host script about home:
     at rest at zero, where the plant boots, it settles 0.3 s, moves to home along a
     min-jerk line in APPROACH s, holds HOLD s, then runs the script as offsets from
@@ -82,7 +82,7 @@ def rigid_trace(scenario: str, home, rate: float = RATE, log_every: float = 5e-3
             "home": home.tolist(), "settle": settle, "start": start}
 
 
-def _streamed(ball=None, rate: float = RATE) -> tuple[Plant, Host, Runner]:
+def _streamed(ball=None, rate: float = HOST_HZ) -> tuple[Plant, Host, Runner]:
     """A plant (the bench's fitted ceiling, as the recorded rigid model's) on the G474's own firmware, booted (host/emu/cmachine.py: as
     the bench boots it, 0.1 s of plant time), and the host that streams its setpoints to it."""
     m = CMachine(ball, vdc=None).boot()
@@ -123,7 +123,7 @@ def replay(trace: dict, p: Plant) -> tuple[np.ndarray, int]:
     return np.array(poses), limited
 
 
-def cross_check(scenario: str, rate: float = RATE) -> dict:
+def cross_check(scenario: str, rate: float = HOST_HZ) -> dict:
     """The plant and the rigid model on the same commands: from rest at zero to
     home, then the scenario about it. Its window (t from the scenario's
     start; poses as offsets from home) with the largest |MuJoCo − rigid| and

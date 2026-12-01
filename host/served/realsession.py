@@ -33,7 +33,7 @@ from ..cal.calstore import CalStore
 from ..host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
-from ..rate import RATE
+from ..rate import HOST_HZ
 from ..link.linkio import LinkError
 from ..ready import await_ready
 from .realrun import RealRunner
@@ -49,7 +49,7 @@ READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its 
 
 
 class Session:
-    def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator: EmuProcess | None = None, rate: float = RATE, ball: str = "golf"):
+    def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator: EmuProcess | None = None, rate: float = HOST_HZ, ball: str = "golf"):
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
         self.host = Host(rig_of(), rate)
         # no state seen yet (a Host starts "on": the sim's, powered at pose 0): the first tick takes the reads, so a G474 found on is never sent
@@ -64,7 +64,7 @@ class Session:
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
-             rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
+             rate: float = HOST_HZ, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
              ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None, camera: str = "none") -> Session:
         """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/ready.py: every leg's read valid and the
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say

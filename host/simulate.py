@@ -42,7 +42,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from .dynamics import model_for
     from .emu.inproc import assemble
     from .hostframe import block, drawn
-    from .rate import RATE
+    from .rate import HOST_HZ
     from .safety.guard import Safety
     from .scriptrun import ScriptRun
     from .served.realtwin import home_plan
@@ -58,7 +58,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
             old.wall.close()
         spaces.clear()
         safety = spaces[p.signature] = Safety(p.signature)
-    home = home_plan(safety, p.rig, RATE, host.setpoint, p.home)
+    home = home_plan(safety, p.rig, HOST_HZ, host.setpoint, p.home)
     mode = host.mode = ScriptRun(name, home, runner.next)
     if mode.script.push:
         world.script_push(runner, mode, lambda: host.mode is mode)

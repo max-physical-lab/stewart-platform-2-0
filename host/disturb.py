@@ -36,7 +36,7 @@ from . import dstream
 from .ballcaps import gesture_caps
 from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
 from .profiles import OPEN, series
-from .rate import RATE
+from .rate import HOST_HZ
 from .readout import Readout
 from .response import Response, baseline
 
@@ -113,7 +113,7 @@ class Disturber:
         p, at = self.plant, ev["at"]
         if p.placed and ev["mass"] > 0:  # not set down on the ball
             b = p.ball_state()["pos"]
-            clear = 1e3 * (p.ball.radius + puck_radius(ev["mass"])) + 2.0
+            clear = p.ball.radius_mm + 1e3 * puck_radius(ev["mass"]) + 2.0
             if math.hypot(b[0] - at[0], b[1] - at[1]) < clear:
                 raise Refused(f"weight: the ball is within {clear:.0f} mm of there: set it down elsewhere")
         p.flush()  # the model changes now: MuJoCo at the clock first (plant/macro.py)
@@ -233,7 +233,7 @@ def applied(m: dict, dt: float | None) -> dict:
             "nowTorque": f(m["torque"]), "base": f(m["base"]), "fPeak": round(m["fPeak"], 5), "mPeak": round(m["mPeak"], 5)}
 
 
-def hello(rate: float = RATE, ball=None, tilt: float = 12.0) -> dict:
+def hello(rate: float = HOST_HZ, ball=None, tilt: float = 12.0) -> dict:
     """`rate`: the host's tick (Hz): the samples are no closer than its ticks; `ball`: the machine's (the gestures' ball
     caps are its own; the frames repeat them, another ball can come)."""
     return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate),

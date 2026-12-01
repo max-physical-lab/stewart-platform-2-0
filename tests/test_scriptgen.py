@@ -70,18 +70,18 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
     (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
     from host.safety import accel
     from host.dynamics import Dynamics
-    from host.rate import RATE
+    from host.rate import HOST_HZ
     from core.rig import rig_of
 
     fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
-    got = scriptgen.speed(fast, HOME, RATE, None)
+    got = scriptgen.speed(fast, HOME, HOST_HZ, None)
     assert got["accel"] > accel.A_PLAN and got["k"] == pytest.approx(np.sqrt(got["accel"] / accel.A_PLAN))  # acceleration binds
     slow, crank_q = scriptgen.stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
     for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
         g, t = accel.AccelGuard(), 0.0
         for _ in range(3):  # at rest at home before
             g.push(t, _closed(crank_q(np.asarray(HOME, float))))
-            t += 1 / RATE
-        for i in range(int(slow.duration * RATE) + 2):
-            g.push(t, _closed(crank_q(HOME + slow.trajectory(min((i + phase) / RATE, slow.duration)))))
-            t += 1 / RATE
+            t += 1 / HOST_HZ
+        for i in range(int(slow.duration * HOST_HZ) + 2):
+            g.push(t, _closed(crank_q(HOME + slow.trajectory(min((i + phase) / HOST_HZ, slow.duration)))))
+            t += 1 / HOST_HZ

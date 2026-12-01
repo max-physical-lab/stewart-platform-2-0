@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.rate import RATE
+from host.rate import HOST_HZ
 from host.runner import Runner
 from host.shadow import engine
 from host.shadow import machine as shm
@@ -22,7 +22,7 @@ class Script:
     """The real host: crank angles (encoder frame) of plant time."""
 
     def __init__(self, f):
-        self.f, self.rate = f, RATE
+        self.f, self.rate = f, HOST_HZ
 
     def tick(self, t, status):
         return self.f(t)
@@ -95,7 +95,7 @@ def test_identical_machine_residual_near_zero():
     recs, theta, _ = real_run(3.0, f)
     blocks = replay(shadow(mode="free"), recs, theta)
     res = [b["res"] for b in blocks if b["res"]["rms"] is not None]
-    timing = amp * 2 * np.pi * hz / np.sqrt(2) * 0.5 / RATE
+    timing = amp * 2 * np.pi * hz / np.sqrt(2) * 0.5 / HOST_HZ
     assert res and max(r["rms"] for r in res[1:] or res) < timing, (res[-1], timing)
     assert max(abs(r["bias"]) for r in res) < 0.1 * timing, res[-1]
 

@@ -12,7 +12,7 @@ from core import paths
 from ..cal.calstore import CalStore, Conflict
 from . import realwarm
 from ..opening import Opening
-from ..rate import RATE
+from ..rate import HOST_HZ
 from .realsession import Session
 from ..shadow.attach import attach as shadow_attach
 from ..worker import Worker
@@ -110,7 +110,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         return absent(spec, opening, emit, lease, str(e))
     progress.plan()  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
     rig = rig_of()
-    realwarm.models(rig, RATE)  # before the link opens: its tick starts with it
+    realwarm.models(rig, HOST_HZ)  # before the link opens: its tick starts with it
     progress.step(progress.OPEN)
     # The port is claimed BEFORE Session.opened reads the calibration, under the calibration store's lock (CalStore.claim_serial): every write
     # is checked under that same lock (CalStore._refuse_if_held), so one either landed before the claim (this open reads it) or is refused.

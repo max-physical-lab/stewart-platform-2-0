@@ -111,7 +111,7 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
 def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     from host.emu.cmachine import CMachine
     from host.host import Host
-    from host.rate import RATE
+    from host.rate import HOST_HZ
     from host.runner import Runner
 
     from host.tapes.runlog import Recorder
@@ -119,7 +119,7 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
 
     p = plant_of(w)
     machine = CMachine(plant=p)  # the G474's own firmware, booted at pose 0 (its magnets' error none: the host's cal is `cal`'s)
-    host = Host(p.rig, RATE)
+    host = Host(p.rig, HOST_HZ)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     _machine(machine, host, w, cal, sensor)
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode

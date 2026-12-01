@@ -60,7 +60,7 @@ def record(ball: str, name: str) -> dict:
                    setpoint_joints=joints.rounded(setpoint_joints(rig, log["cmd"])), ball_pos=rows(log["ball"]),
                    ball_quat=rows(log["quat"], 6), truth=rows(log["pos"]), est=rows(log["est_pos"]),
                    meta={"kind": "sim-ball", "case": NAMED[name], "metrics": m, "target": list(ControlSpec().target),
-                         "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(), "frames": frames})
+                         "ball": {"kind": ball, "radius": BALLS[ball].radius_mm}, "plate_top": plate_top(), "frames": frames})
 
 
 def record_all(todo: list[list[str]], out: Path) -> list[str]:

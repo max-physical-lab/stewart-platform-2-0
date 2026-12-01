@@ -16,6 +16,7 @@ import math
 
 import numpy as np
 
+from .primitive import STREAM  # the gestures' held and streamed cap, one definition (host/primitive.py)
 from .profiles import OPEN, SHAPES
 from host.refused import Refused  # the one refusal (host/refused.py)
 from host.refused import is_number
@@ -28,7 +29,7 @@ for _s in ("sine", "chirp", "wind"):
     LIMITS[_s] = LIMITS["push"]
 # the gestures' own (host/primitive.py STREAM, HIT): under the battery's verified margins; the ball's are per ball
 # (host/ballcaps.py: a wind is a fraction of the ball's weight, a kick its speed × its mass), none here
-LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 1.5}
+LIMITS["hold"] = LIMITS["stream"] = dict(STREAM)
 MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {
