@@ -53,11 +53,6 @@ def calibration(spec) -> dict | None:
     return {"path": str(p), "sha256": hashlib.sha256(raw).hexdigest(), "rev": rev}
 
 
-def stale_assets(lines: list[str]) -> list[str]:
-    """source.provenance.report()'s lines that say a product is stale (the others say `fresh`)."""
-    return [ln for ln in lines if " stale: " in ln]
-
-
 def assets() -> dict:
     from source import provenance  # reads the terms' modules
 
@@ -66,7 +61,7 @@ def assets() -> dict:
         robot_hash = robotjson.robot_hash(json.loads(paths.rig_json().read_text()))
     except (OSError, ValueError):
         robot_hash = None
-    return {"robot_hash": robot_hash, "stale": stale_assets(provenance.report())}
+    return {"robot_hash": robot_hash, "stale": provenance.stale_lines(provenance.report())}
 
 
 def facts(spec, rig: str | None = None, started: float | None = None) -> dict:

@@ -9,37 +9,42 @@ never builds a session: a real check is safe while another process owns the G474
 from __future__ import annotations
 
 import importlib
-import json
 import os
 
 from core import paths
-from .deployinfo import stale_assets
+from core.rig import rig_of
 
 
-def check(spec, rig: str | None = None) -> dict:
+def check(spec) -> dict:
     """{"ok", "problems": [str], "facts": {...}}: ok when there is no problem."""
+    from . import machsel  # (imports the served machine: only the real check needs it)
     problems: list[str] = []
-    facts: dict = {"machine": str(spec), "rig": rig or "platform", "state_dir": str(paths.state_dir())}
+    facts: dict = {"machine": str(spec), "state_dir": str(paths.state_dir())}
     module = "host.served.reallive"
     try:
         importlib.import_module(module)
     except Exception as e:  # any import failure is the answer
         problems.append(f"{module} does not import: {type(e).__name__}: {e}")
     try:
+        facts["rig"] = machsel.rig_kind()
+    except ValueError as e:
+        problems.append(str(e))
+    rig = None
+    try:
         from . import robotjson
-        facts["robot_hash"] = robotjson.robot_hash(json.loads(paths.rig_json().read_text()))
+        rig = rig_of()  # the same read the hub gates with (host/served/realsession.py open)
+        facts["robot_hash"] = robotjson.robot_hash(rig)
     except (OSError, ValueError) as e:
         problems.append(f"{paths.rig_json()} does not read ({e}): run `npm run assets`")
     try:
         from source import provenance
-        stale = stale_assets(provenance.report())
+        stale = provenance.stale_lines(provenance.report())
     except Exception as e:
         stale = [f"the provenance does not read: {type(e).__name__}: {e}"]
     problems += [f"stale asset: {ln.strip()} (deploy with --build-assets)" for ln in stale]
     if spec.kind == "real":
-        from . import machsel
         try:
-            machsel.gate(spec, paths.calibration_path())
+            machsel.gate(spec, paths.calibration_path(), rig=rig)  # the geometry gate, with the rig the hub runs on (rig None: the rig problem above)
         except machsel.MachineRefused as e:
             problems.append(str(e))
         facts["calibration"] = str(paths.calibration_path())

@@ -37,7 +37,8 @@ from ..rate import RATE
 from ..link.linkio import LinkError
 from ..ready import await_ready
 from .realrun import RealRunner
-from .realtwin import home_plan, rig_of, twin_of  # (host/served/realtwin.py; reallive, certify and realrecord import rig_of / home_plan from here)
+from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/preflight.py)
+from .realtwin import home_plan, twin_of  # (host/served/realtwin.py; reallive, certify and realrecord import home_plan from here)
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
