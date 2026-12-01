@@ -14,7 +14,7 @@ import pytest
 from host import verbs
 from host.cal.calwrites import ZERO_SOURCES, current, zero_apply
 from host.cranklevel import rigverbs as crank
-from host.refused import Refused
+from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
 from host.served.realrun import LoopStats, RealRunner
 

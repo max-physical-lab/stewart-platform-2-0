@@ -18,8 +18,8 @@ import numpy as np
 
 from .primitive import STREAM  # the gestures' held and streamed cap, one definition (host/primitive.py)
 from .profiles import OPEN, SHAPES
-from host.refused import Refused  # the one refusal (host/refused.py)
-from host.refused import is_number
+from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from host.base.refused import is_number
 
 ON = {"force": "N", "torque": "N·m", "base": "m/s²", "ball": "N"}  # ball: a force on the ball's center (the world's hand)
 # past where the machine fails (the stall trip: Stream at home, 2026-10-19 on felix — a side tap 5 N·s, an

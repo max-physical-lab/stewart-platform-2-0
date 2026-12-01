@@ -67,7 +67,7 @@ class WorldWire:
             if (sp := self.setpoint()) is not None:  # the baseline has now in it (host/disturb.py command)
                 d.note(p.t, Readout(p).read()[0] - sp)
             return {"id": d.start(msg, self.rng, None if band is None else (tuple(band[0]), float(band[1])))["id"]}
-        except ValueError as e:  # (host/refused.py Refused is one: said, the emulator goes on)
+        except ValueError as e:  # (host/base/refused.py Refused is one: said, the emulator goes on)
             return {"refused": f"{act}: {e}"}
 
     def next_event(self) -> float:

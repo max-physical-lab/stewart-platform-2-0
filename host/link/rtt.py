@@ -23,7 +23,7 @@ import math
 import threading
 from collections import deque
 
-from host.rate import FIRMWARE_HZ
+from host.base.rate import FIRMWARE_HZ
 
 RES_S = 1 / FIRMWARE_HZ  # the STATUS period: the resolution of one sample (the G474 reports at its fixed 800 Hz tick)
 KEEP = 512  # samples kept for the rolling percentiles

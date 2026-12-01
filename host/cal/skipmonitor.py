@@ -27,8 +27,8 @@ from core import paths
 from host.cal import calib
 from host.link.readhist import machine_feed
 from host.cranklevel.rigmap import to_target
-from host.stopthread import join as join_thread
-from host.worker import Worker
+from host.base.stopthread import join as join_thread
+from host.base.worker import Worker
 from host.camera.visionwork import applied_geom
 from host.cal.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
 from host.cal.stills import stills

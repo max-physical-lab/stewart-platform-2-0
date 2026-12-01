@@ -32,10 +32,10 @@ from host.cal import calib
 from host.cal.skipmonitor import FRAMES, acquire
 from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
-from host.stopthread import join as join_thread
+from host.base.stopthread import join as join_thread
 from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom
-from host.worker import Worker
+from host.base.worker import Worker
 from host.cal.skiprule import LIMIT, TRUST_PX
 
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log

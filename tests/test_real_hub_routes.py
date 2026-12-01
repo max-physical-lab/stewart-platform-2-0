@@ -32,4 +32,4 @@ def test_the_simulated_hub_makes_its_runs_in_a_child():
     app = make_app(machine=machsel.parse("emu"))
     assert _simulate_routes(app)
     sim = app[simulate.SIMULATOR]
-    assert sim._make == sim._in_child  # a run is the worker's (host/worker.py), not this process's
+    assert sim._make == sim._in_child  # a run is the worker's (host/base/worker.py), not this process's

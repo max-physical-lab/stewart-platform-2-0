@@ -1,4 +1,4 @@
-"""The move verb's speed is one share (0,1] of the rig's budget on every rig (host/cranklevel/rigdata.py MOVE_SPEED). The crank's default is the old 7 deg/s
+"""The move verb's speed is one share (0,1] of the rig's budget on every rig (host/base/rigdata.py MOVE_SPEED). The crank's default is the old 7 deg/s
 as a share of W = MOVE_PEAK_MAX, and `peak` (deg/s) is no part of the move verb (a script keeps it). The crank move is the one planner's
 (host/planning.py plan_move on CrankRig): the verb passes the share to the engine's start_move, and a dry move asks its move_plan."""
 
@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 
 from host.cranklevel import rigverbs
-from host.refused import Refused
-from host.cranklevel.rigdata import MOVE_PEAK_MAX, MOVE_SPEED
+from host.base.refused import Refused
+from host.base.rigdata import MOVE_PEAK_MAX, MOVE_SPEED
 from host.verbtable import VERBS
 
 

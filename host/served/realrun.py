@@ -24,7 +24,7 @@ from ..safety.accel import AccelGuard
 from ..host import Hold, Host
 from ..link.fwcfg import const
 from ..link.linkio import HELD_POLL, PAUSED_POLL, Clock, LinkError
-from ..rate import HOST_HZ
+from host.base.rate import HOST_HZ
 
 SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
 KEEP = 8192  # tick latenesses kept

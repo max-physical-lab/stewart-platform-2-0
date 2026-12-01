@@ -3,7 +3,7 @@ thread uses open); a thread that never ran, or has ended, is a no-op."""
 
 import threading
 
-from host import stopthread
+from host.base import stopthread
 
 
 def test_a_thread_that_is_not_running_is_joined_at_once():

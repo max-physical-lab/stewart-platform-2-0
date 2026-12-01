@@ -36,7 +36,7 @@ from . import dstream
 from .ballcaps import gesture_caps
 from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
 from .profiles import OPEN, series
-from .rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from .readout import Readout
 from .response import Response, baseline
 

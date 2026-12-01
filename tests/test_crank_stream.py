@@ -7,8 +7,8 @@ import pytest
 
 from host.safety import accel
 from host.cranklevel import rigverbs as crank
-from host.refused import Refused
-from host.cranklevel.rigdata import MOVE_PEAK_MAX
+from host.base.refused import Refused
+from host.base.rigdata import MOVE_PEAK_MAX
 from host.cranklevel.rigmap import to_crank
 from tests.test_crankrig_engine import Machine, engine, tick
 

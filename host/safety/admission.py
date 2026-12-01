@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, TypedDict
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ..refused import Refused
+from host.base.refused import Refused
 from .accel import Plan, check_poses, ticks
 
 if TYPE_CHECKING:

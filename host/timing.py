@@ -12,7 +12,7 @@ from host.emu.lib import FW
 from host.link import usb
 from host.link.fwcfg import const
 from host.machine import DRIFT, XTAL
-from host.rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK
 from hw.servo import MACHINE_VDC, load
@@ -21,7 +21,7 @@ from source import assetsfresh, provenance
 from twin import materials
 
 OUT = paths.delivery_json()
-RATE_INT = round(HOST_HZ)  # the host's tick (host/rate.py), integral as delivery.json has always had it
+RATE_INT = round(HOST_HZ)  # the host's tick (host/base/rate.py), integral as delivery.json has always had it
 PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5

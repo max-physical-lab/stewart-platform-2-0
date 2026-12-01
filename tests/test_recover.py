@@ -8,7 +8,7 @@ import pytest
 
 from host.link import wire
 from host.safety import recover
-from host.refused import Refused
+from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
 
 

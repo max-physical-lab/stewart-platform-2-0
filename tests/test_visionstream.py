@@ -11,7 +11,7 @@ import pytest
 
 from host.link.readhist import ReadFeed
 from host.camera.visionstream import ROW_SIGMA_DEG, VisionStream
-from host.worker import Worker
+from host.base.worker import Worker
 
 LEGS = 6
 

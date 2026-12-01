@@ -4,7 +4,7 @@ no motion space (the crank-level rig: its wall is None) refuses it."""
 
 from __future__ import annotations
 
-from .poseio import as_pose
+from host.base.poseio import as_pose
 
 
 def ranges(wall, page, msg: dict) -> None:

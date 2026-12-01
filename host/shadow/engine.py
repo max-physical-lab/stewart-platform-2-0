@@ -1,5 +1,5 @@
 """The shadow's engine: a simulator fed the bytes that crossed a real machine's link, beside it.
-A Worker factory (host/worker.py): `Shadow(rig, cal, opts)` builds once in the child; `feed(call, records, info)` replays the
+A Worker factory (host/base/worker.py): `Shadow(rig, cal, opts)` builds once in the child; `feed(call, records, info)` replays the
 wire tap's records (host/shadow/wiretap.py; offline: a raw log's) and returns the frame's `shadow` block.
 
 Time: the shadow's plant time is link time plus `shift` (the tape host's). The tape host sends what the real host sent, the
@@ -26,7 +26,7 @@ import numpy as np
 from plant import joints
 from host.host import Host
 from host.hostframe import drawn
-from host.rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from host.runner import Runner
 
 from . import machine as shm

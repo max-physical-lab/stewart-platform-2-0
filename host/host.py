@@ -45,7 +45,7 @@ from kin.lash import crank_ik
 from .link.clocksync import ClockSync
 from .level import ramp
 from .link.wiremsg import Status
-from .rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from .sense.campose import CameraPose
 
 BELIEFS = ("command", "lagged")

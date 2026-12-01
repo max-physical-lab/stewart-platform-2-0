@@ -22,7 +22,7 @@ import numpy as np
 
 from hw.camera import Frame
 from host.emu.camwire import ROW, TRUTH
-from host.stopthread import join as join_thread
+from host.base.stopthread import join as join_thread
 
 NO_TRUTH = np.full(2, np.nan)
 QUEUE = 64  # frames: half a second at 120 fps

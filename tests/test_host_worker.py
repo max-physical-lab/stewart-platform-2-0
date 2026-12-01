@@ -1,4 +1,4 @@
-"""The worker process (host/worker.py): calls in order, progress heard, a refusal is a ValueError
+"""The worker process (host/base/worker.py): calls in order, progress heard, a refusal is a ValueError
 and anything else a RuntimeError, a call cancelled by its id only, a call held at its gate between
 samples, a dead child replaced."""
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from host.worker import Worker
+from host.base.worker import Worker
 from tests.waiting import holds_within
 
 
@@ -151,7 +151,7 @@ def test_a_child_held_at_its_gate_ends_when_its_parent_is_gone():
     parent = subprocess.run([sys.executable, "-c", f"""
 import os, sys, time
 sys.path.insert(0, {str(Path(__file__).parent)!r})
-from host.worker import Worker
+from host.base.worker import Worker
 w = Worker("test_host_worker:Echo", 10)
 w.call("where").result(60)  # built
 w.gate.clear()

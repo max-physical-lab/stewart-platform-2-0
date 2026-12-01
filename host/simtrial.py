@@ -36,7 +36,7 @@ from host.host import Follow
 from host.served.siminproc import assemble
 from host.modes import Balance, Policy
 from host.plan import plan_move
-from host.rate import HOST_HZ
+from host.base.rate import HOST_HZ
 
 from plant import joints
 from space.scene import stamp

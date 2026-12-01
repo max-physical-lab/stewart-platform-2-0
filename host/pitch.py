@@ -36,7 +36,7 @@ from hw.flight import crossing, fly, terminal
 from hw.drop import DROP, DROP_V
 
 from . import launch
-from host.refused import is_number
+from host.base.refused import is_number
 
 SPEED_MAX = 80e3  # mm/s: a golf drive's ball speed is ~70 m/s
 SPEED_UI = 60  # m/s: the speed slider's top (a UI range under SPEED_MAX: the page offers no faster shot)

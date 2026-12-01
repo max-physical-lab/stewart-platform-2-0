@@ -22,7 +22,7 @@ import numpy as np
 
 from host.tapes import tape
 from host.cranklevel.admit import ACTIVE, LIVE, Start
-from host.cranklevel.rigdata import EASE
+from host.base.rigdata import EASE
 from .scriptmath import Script
 from host.scripts import SCRIPTS, Progress
 from host.tapes.tapeout import LEGS_CHANNELS

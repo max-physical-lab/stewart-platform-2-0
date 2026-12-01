@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host import stopthread
+from host.base import stopthread
 from host.cal import skipmonitor as sm
 from host.cranklevel.rigmap import to_target
 from host.cal.skipmonitor import SkipMonitor, due

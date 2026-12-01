@@ -34,7 +34,7 @@ from ..cal.calstore import CalStore
 from ..host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
-from ..rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from ..link.linkio import LinkError
 from ..ready import await_ready
 from .realrun import RealRunner

@@ -8,7 +8,7 @@ frames: from the script's start (after the host's certified move home: host/serv
 {t s, pose (the plate's true pose), joints (the machine's joint vector there, 6×6 rad: what the page draws, no IK), setpoint (the
 host's), q, qTarget, qd (rad, rad/s at the cranks: the encoders, the host's command), load (each drive's share of its torque
 ceiling)}. Each run is a new machine, booted and on at pose 0, its draws (magnets, clocks, USB jitter) seeded by the script's name: a
-script's run does not depend on which ran before it. The runs are made in a child process (host/worker.py: MuJoCo and the motion
+script's run does not depend on which ran before it. The runs are made in a child process (host/base/worker.py: MuJoCo and the motion
 space hold the GIL, a hub's 800 Hz tick must not wait on them), so any simulated hub serves them; a run is kept (replaying is free)
 until the build products change (space/scene.py stamp).
 """
@@ -22,7 +22,7 @@ import zlib
 import numpy as np
 from aiohttp import web
 
-from .refused import Refused
+from host.base.refused import Refused
 from .scripts import SCRIPTS
 
 FPS = 60
@@ -42,7 +42,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from .dynamics import model_for
     from .served.siminproc import assemble
     from .hostframe import block, drawn
-    from .rate import HOST_HZ
+    from host.base.rate import HOST_HZ
     from .safety import admission
     from .safety.guard import Safety
     from .scriptrun import ScriptRun
@@ -88,7 +88,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
 
 
 class Runs:
-    """The worker child's state (host/worker.py): the motion space kept, a run per call."""
+    """The worker child's state (host/base/worker.py): the motion space kept, a run per call."""
 
     def __init__(self):
         self.spaces: dict = {}
@@ -124,7 +124,7 @@ class Simulator:
             return self._runs[name]
 
     def _in_child(self, name: str) -> dict:
-        from .worker import DEFAULT, Worker
+        from host.base.worker import DEFAULT, Worker
         if self._worker is None:
             self._worker = Worker("host.simulate:Runs", qos=DEFAULT)
         return self._worker.call("run", name).result()

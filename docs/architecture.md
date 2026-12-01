@@ -36,7 +36,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）、`host/safety/admission.py`（一個運動請求的判定：腳本的運動空間與 k、move 的加速度；served 與行程內模擬共用，見〈行程內的同一台機器〉）。
   - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/served/realbuild.py` 掛上。
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
-  - 時鐘：`host/served/realrun.py`（牆鐘 800 Hz，`host/rate.py`）；emu 的暫停與倍速作用在連線時鐘（`host/emutime.py`，模擬器行程同讀）。
+  - 時鐘：`host/served/realrun.py`（牆鐘 800 Hz，`host/base/rate.py`）；emu 的暫停與倍速作用在連線時鐘（`host/emutime.py`，模擬器行程同讀）。
 - **機器**（`host/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）
   - `emu`（預設）：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/served/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant（`plant/plant.py`，MuJoCo `stewart.xml`，伺服換成擬合模型）與六顆驅動器模型（`host/emu/`）；世界與擾動走 `host/emu/worldwire.py`，手與相機走 `host/emu/camwire.py`。研究與 agent 頁的模擬（`host/simulate.py`、`host/simtrial.py`、測試的 `tests/simworld.py`）在行程內組同一台機器（`host/served/siminproc.py` `assemble`）。
   - `real`：`host/served/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/served/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
@@ -106,7 +106,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 ## 頁面的幾何問題（`host/inspect.py`，Python 回答）
 
-頁面不跑碰撞器。碰撞報告、單獨轉一個關節、熱圖都問主機（`web/shared/inspect.js` 的 `ask`），由 `space/` 的精確網格碰撞器與關節表回答，頁面只畫。全部在一個 worker 行程（`host/worker.py`，第一個問題才啟動）依序回答，因為 coal 查詢持有 GIL，不能放在即時 session 的執行緒上。
+頁面不跑碰撞器。碰撞報告、單獨轉一個關節、熱圖都問主機（`web/shared/inspect.js` 的 `ask`），由 `space/` 的精確網格碰撞器與關節表回答，頁面只畫。全部在一個 worker 行程（`host/base/worker.py`，第一個問題才啟動）依序回答，因為 coal 查詢持有 GIL，不能放在即時 session 的執行緒上。
 
 | 路由 | 回答 | 實作 |
 |---|---|---|
@@ -218,7 +218,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
   運動請求的判定與 served 共用同一套規則（`host/safety/admission.py`）：腳本的拒絕條件與 k 減速相同（行程內的 vmax 取主機上限），`simulate` 依 k 把同一條路徑放慢。但結果不等於 served：`host/scripts.py` 的 `_FIXED`（heave、tilt、sway、fast、hold、push…）只在行程內跑，served hub 從不執行它們；served 的腳本由 `host/served/realscripts.py` 生成。`simtrial` 的底座移動過加速度界。
 - **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。行程內 `CMachine` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。
-- **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `HOST_HZ`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
+- **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/base/rate.py` `HOST_HZ`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
   - **時間上限（emu）**：模擬器把自己世界的連線時間發布到共用時鐘檔（`Clock.publish`）；主機的連線時間不超過 `世界 + AHEAD`，模擬器靜默超過 `EMU_HANG`（8 s 牆鐘）後上限解除，連線判定失聯（`linksup._watch`）。模擬器本身依未上限的線段走（`Clock.linear`），所以被扣住的世界仍朝線段追，不追自己的進度。
   - **推導**：`AHEAD` = 0.1 link s：量測的模擬器落後，無額外負載時最大 15.4 ms（99 966 個 pass）、加 8 個 CPU 空轉時 150 ms；0.1 s 約為無負載量測的 6.5 倍，所以不過載時上限不咬。`EMU_HANG` = 8 s：最大 pass 間隔 2.49 s（過載的 felix 上的一次）、8 個空轉時 110 ms、無負載 15.6 ms；8 s 約為最差間隔的 3.2 倍，向上取整。**量測當時的負載平均值沒有記錄**：兩個數字要在註明負載下重新推導（`host/emu/timing.py` 的 `PassTiming.report()` 可量），不得只憑一次量測定值。
   - **與實機的差異**：模擬器停住（餓死、SIGSTOP）時，整個模擬系統的時間停在世界 + `AHEAD`，主機的時鐘不跑；實機的 G474 不會凍結，它的 250 ms 安全計時照自己的時鐘走，所以模擬器的停頓不能代表實機的時間行為。
@@ -270,7 +270,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | `real-relink`（`host/served/relink.py:27`，`_run` :37） | `tries`；`live.adopt` 換 `live.session`、`live.spec`（`reallive.py:121`），rig 的 `attach`（:125） | 無 | `_halt` Event（:26,39） | **無鎖多寫**：與 `real-unplug` 的 `demote`（`reallive.py:109-114`）改同一組欄位（N1）；`adopt` 內的 `hold()` 於鎖外寫 `RealSession.mode`（`reallive.py:127`，N12） |
 | `real-unplug`（`relink.py:66`，`_run` :88 → `check` :76） | 經 `demote` 換 `live.session`、`live.companions`（`reallive.py:109-114`）；`old.close(stop=True)`（:110）→ `RealMachine.close` join real-link 2 s（`realmachine.py:80`） | 無 | `_halt` Event（:63,89） | **無鎖多寫**：`demote` 也由命令執行緒呼叫（`host/emureset.py:32`）（N1） |
 | `real-close`（臨時；`reallive.py:178`，`_shutdown` :180） | `_closed`、companions、session 關閉、`owner.release()`（:183-190） | `_closing`（:183） | `FATAL_EXIT` → `os._exit(75)`（`host/server.py:77-81`） | |
-| `worker reader`（`host/worker.py:121`，`_read` :145） | 父端 `ready`、`running`、`ended`、`calls`、`sent`（`worker.py:152-182`） | `Worker.lock`（:96） | 管道 `Pipe`（:113）；`call()` 持鎖送（:124-139）；`progress` 與 `Future` 結果在此執行緒設定（:167-173） | `waiting()`（:102-110）無鎖讀 `ready`／`running`（唯讀） |
+| `worker reader`（`host/base/worker.py:121`，`_read` :145） | 父端 `ready`、`running`、`ended`、`calls`、`sent`（`worker.py:152-182`） | `Worker.lock`（:96） | 管道 `Pipe`（:113）；`call()` 持鎖送（:124-139）；`progress` 與 `Future` 結果在此執行緒設定（:167-173） | `waiting()`（:102-110）無鎖讀 `ready`／`running`（唯讀） |
 | `shadow-feed`（`host/shadow/feed.py:115`，`_run` :141，`tick` :154-190） | `pending`、`gap`、`dropped_seen`、`lateness`、`machine.tap`（:166,170） | 無 | `worker.call`（:190）；`_answer` 由 worker reader 回呼（:193-198） | **無鎖多寫**：`last`、`block_at`、`error`、`pending`、`machine.tap` 同時被本執行緒、`worker reader`（`_answer` :195-198）、命令執行緒（`set` :128-138，由 `host/served/realcmd.py:66-73` 呼叫）寫入（N3） |
 | `emu-stdout`（`host/emu/process.py:33`，`_read` :36） | `world`（:41，單寫者）、`replies`（SimpleQueue，:43） | `EmuProcess.lock`（:28）只包 `ask`（:48） | `ask` 以 `replies.get` 等答案（:51）；`world` 讀取無鎖（單寫者、整體替換） | 單寫者，無害；啟動握手另有暫時讀取執行緒（`host/emu/process.py:115`，讀兩行即結束，無共享狀態） |
 | 其他具名執行緒（各一條，建立處）：`vision-stream`（`host/camera/visionstream.py:57`，`_lock` :55）；`real-vision`（`host/camera/visioncal.py:61`）；`real-skip`（`host/cal/skipmonitor.py:128`）；`board-record`（`host/cal/boardrec.py:108`，無鎖）；`caltrim`（`host/cal/caltrim.py:54`；`host.cal` 由命令執行緒於 `runner.lock` 寫，:40-43）；`caljob`（`host/cal/caljobs.py:53`，子行程 `Popen` :51，無鎖）；`emucam`（`host/emucam.py:41`，`lock` :36）；`host-continuity`（`host/safety/lastpose.py:182`，`_lk` :67）；`read-feed`（`host/link/readhist.py:104`，`lock` :101）；`raw-log`（`host/link/linklog.py:59`）；`run-writer`（`host/tapes/tape.py:44`）；`rig-stat`（`host/cranklevel/rigengine.py:122`）；`remote-sensor`（`vision/remote.py:59`，`lock` :43）；`real-wall`（`host/served/realwall.py:27`，`lock` :24） | 各自的快取、樣本、佇列、寫檔 | 見左欄；`raw-log` 獨佔寫檔 | 佇列或 `lock` | **無鎖多寫**：`raw-log` 的 `dropped` 由各生產者 `+=`（`linklog.py:74,82,91`）（N7）；`board-record`、`caljob`、`real-vision`、`real-skip`、`rig-stat` 本次未逐行審鎖 |
@@ -279,9 +279,9 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 | 行程（建立處） | 擁有的狀態 | 鎖 | 與父行程的溝通 | 註 |
 |---|---|---|---|---|
-| `Worker` 子行程（`host/worker.py:117` spawn，`_serve` :232） | 子行程內的 state（如 Safety、collider，呼叫的 `getattr(state, name)`） | 子行程內依序執行，無鎖 | `Pipe`（:113）；`cancelled` 共享 Value（:114，`get_lock` :142）；`gate` Flag（:67-88，`RawValue`，設計上無鎖） | 父端 `Worker` 的 `calls`／`sent`／`ready` 由 `Worker.lock` 守（:96） |
+| `Worker` 子行程（`host/base/worker.py:117` spawn，`_serve` :232） | 子行程內的 state（如 Safety、collider，呼叫的 `getattr(state, name)`） | 子行程內依序執行，無鎖 | `Pipe`（:113）；`cancelled` 共享 Value（:114，`get_lock` :142）；`gate` Flag（:67-88，`RawValue`，設計上無鎖） | 父端 `Worker` 的 `calls`／`sent`／`ready` 由 `Worker.lock` 守（:96） |
 | shadow 引擎（`Worker("host.shadow.engine:Shadow")`，`host/shadow/feed.py:113`） | 子行程內 `Shadow` | 同上 | 同上；父端寫入見 `shadow-feed` 列（N3） | |
-| judge 子行程（`host/served/realbuild.py` `attach`，`Worker("host.camera.visionwork:VisionWork")`，每台一個） | 子行程內 `VisionWork`（依 store 內容快取的模型） | 同上 | `Pipe`；三條父端執行緒（`vision-stream`、`real-vision`、`real-skip`）經 `Worker.lock` 送呼叫，子行程依序答（FIFO） | 由 `_Judge` 於 `live.companions` 末端關閉（`reallive._shutdown` 先停使用者）；關閉後的呼叫失敗、不重開子行程（`host/worker.py` `closed`） |
+| judge 子行程（`host/served/realbuild.py` `attach`，`Worker("host.camera.visionwork:VisionWork")`，每台一個） | 子行程內 `VisionWork`（依 store 內容快取的模型） | 同上 | `Pipe`；三條父端執行緒（`vision-stream`、`real-vision`、`real-skip`）經 `Worker.lock` 送呼叫，子行程依序答（FIFO） | 由 `_Judge` 於 `live.companions` 末端關閉（`reallive._shutdown` 先停使用者）；關閉後的呼叫失敗、不重開子行程（`host/base/worker.py` `closed`） |
 | emulator（`host/emu/process.py:107` `Popen`，`host/emulator.py` 的 main） | 主迴圈 `serve`（:144）的 plant 與 pty；`mute`、`deaf`（`emulator.py:69`）、`gov`（`emulator.py:72`） | `_drain` 由兩條執行緒共用，以鎖串行（`emulator.py:246-248`） | stdin 執行緒（`emulator.py:345`）→ `command`（:96）；`emu-usb-rx`（:243）→ SimpleQueue；信號處理器（:341-344）在主執行緒改 `mute`／`deaf`；父端 stdin 只經 `ask`（持 `lock`，`emu/process.py:48-49`） | 子行程的 stdout 是協定（見「事件去處」表的「子行程 stdout 協定」列） |
 | wall（`host/safety/wallgate.py:162`，`mp` spawn `Process`） | 子行程內的 `Safety` 閘 | 父端 `RealWall.lock`（`host/served/realwall.py:24`；註：`Safety` 閘不是執行緒安全，命令執行緒送、`real-wall` 取） | 管道（`_serve`） | |
 | camd（獨立 launchd 行程 `deploy/launchd/com.stewart2.camd.plist.in`；**不是** `host.server` 的子行程） | camd 內部狀態：`camd.py:83` 的 `lock` 守「被多條執行緒寫入的」；執行緒 `work`（:99）、`grab`（:114）、`watch`（:320）；UDS 執行緒（`vision/camd_uds.py:51,131`，`lock` :37） | `camd.py:83`、`camd_uds.py:37` | 父端經 `vision/remote.py:59`（`remote-sensor`）與 UDS 通訊 | |

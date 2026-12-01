@@ -20,8 +20,8 @@ from host.link import calmodel
 from host.cal.calreads import store
 from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from core.profile import min_jerk
-from host.refused import Refused
-from host.cranklevel.rigdata import TRIM_PEAK
+from host.base.refused import Refused
+from host.base.rigdata import TRIM_PEAK
 from host.cranklevel.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 

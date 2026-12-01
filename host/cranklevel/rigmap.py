@@ -1,5 +1,5 @@
 """The one rig map: what a target means in the machine's crank angles, and its inverse. Callers use `to_crank` and `to_target`
-only; the crank-level rig's map is data (host/cranklevel/rigdata.py MAP_SIGN, MAP_OFFSET), the platform's is the IK (kin/crank.py CrankIK).
+only; the crank-level rig's map is data (host/base/rigdata.py MAP_SIGN, MAP_OFFSET), the platform's is the IK (kin/crank.py CrankIK).
 
     to_crank("crank", theta_deg)     the crank angles q (deg, six) of the bench's theta (deg, six): q = MAP_SIGN·θ + MAP_OFFSET
     to_target("crank", q_deg)        its inverse: θ = MAP_SIGN·(q − MAP_OFFSET)
@@ -13,7 +13,7 @@ import numpy as np
 
 from host.safety.accel import A_PLAN
 from host.planning import Budget
-from host.cranklevel.rigdata import MAP_OFFSET, MAP_SIGN, MOVE_PEAK_MAX
+from host.base.rigdata import MAP_OFFSET, MAP_SIGN, MOVE_PEAK_MAX
 
 _SIGN = np.asarray(MAP_SIGN, float)
 _OFFSET = np.asarray(MAP_OFFSET, float)

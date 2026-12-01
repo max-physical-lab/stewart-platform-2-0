@@ -17,7 +17,7 @@ import numpy as np
 from host.cal import calib as _calib
 from host.cal import calwrites
 from host.cal.calstore import CalStore, origin_of
-from host.refused import Refused
+from host.base.refused import Refused
 from host.cranklevel.rigmap import to_target
 from host.cranklevel.rigverbs import legs_of
 from host.cal.camnoise import STILL

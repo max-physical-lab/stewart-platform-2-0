@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from host.safety import accel
-from host.refused import Refused
+from host.base.refused import Refused
 from host.cranklevel.admit import parse_start, size_run
 
 

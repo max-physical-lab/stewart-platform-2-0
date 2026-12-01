@@ -1,5 +1,5 @@
 """What a page's first use would otherwise build, built while the hub builds its session: the page's loading screen says each step
-(hwc.serve.warming; host/progress.py REAL). User 11-30: the first Go, the first stream felt stuck; measured on a cold emu hub (felix,
+(hwc.serve.warming; host/base/progress.py REAL). User 11-30: the first Go, the first stream felt stuck; measured on a cold emu hub (felix,
 21a0827d): the first target check 5.80 s (later ones 0.015 s), the first Go 4.98 s (0.10 s), the first stream 2.87 s (0.28 s). Each was
 a process or a model built on first use; each is built here instead:
 
@@ -19,7 +19,7 @@ import traceback
 
 import numpy as np
 
-from .. import progress
+from host.base import progress
 from ..safety import certify
 
 PLAN_S = 120.0  # s the build waits for the planner's first plan (felix loaded: a cold one 11.7 s; past it the first Go waits the rest)

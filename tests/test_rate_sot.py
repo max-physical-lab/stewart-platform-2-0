@@ -1,10 +1,10 @@
-"""The two tick rates (host/rate.py) against the places that must agree with them."""
+"""The two tick rates (host/base/rate.py) against the places that must agree with them."""
 
 import pytest
 
 from host.emu import board as emu_board
 from host.link.fwcfg import const
-from host.rate import FIRMWARE_HZ, HOST_HZ
+from host.base.rate import FIRMWARE_HZ, HOST_HZ
 
 
 def test_the_firmware_tick_is_the_firmware_rate() -> None:

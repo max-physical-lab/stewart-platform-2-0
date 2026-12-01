@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from ..link.fwcfg import const
 from ..link.wiremsg import ACTIONS, N, QOK_ALL
-from host.refused import Refused  # the one refusal (host/refused.py)
+from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 

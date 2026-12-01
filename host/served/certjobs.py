@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 class Walks:
-    """The worker's state (host/worker.py): its own Safety for the space `signature`."""
+    """The worker's state (host/base/worker.py): its own Safety for the space `signature`."""
 
     def __init__(self, signature: str):
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled

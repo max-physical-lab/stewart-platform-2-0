@@ -20,7 +20,7 @@ import numpy as np
 from host.link import wire
 from host.link.wiremsg import Status
 
-from host.refused import Refused
+from host.base.refused import Refused
 
 RETRY, TIMEOUT = 2.0, 25.0  # s
 

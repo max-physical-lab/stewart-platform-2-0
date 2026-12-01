@@ -90,7 +90,7 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
     """Regression: on the built assets the real machine's filter has a budget where Stream starts (home) and shapes a 10 mm step."""
-    from host.rate import HOST_HZ
+    from host.base.rate import HOST_HZ
     from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())
@@ -116,7 +116,7 @@ def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(star
     by the runtime guard itself (host/safety/accel.py AccelGuard) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
     from kin.crank import CrankIK
     from host.safety.accel import AccelGuard
-    from host.rate import HOST_HZ
+    from host.base.rate import HOST_HZ
     from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())

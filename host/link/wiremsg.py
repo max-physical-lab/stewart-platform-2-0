@@ -34,7 +34,7 @@ T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (_WT[k] for
 NO_TURN = -(2 ** 15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))  # the code is the index + 1 (FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
-from ..currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/currents.py: the one source)
+from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/base/currents.py: the one source)
 RESETS = tuple(n for n, _ in enum("fw_app.h", "FW_RESET_POWER", "FW_RESET_"))  # why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 MAX_TURNS = int(const("MAX_TURNS"))  # |whole turns| a CONFIG or ORIGIN may name (fw_cfg.h FW_MAX_TURNS; host/cal/calib.py re-exports it)

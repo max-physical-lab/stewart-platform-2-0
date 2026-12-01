@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from host.excite import home as stream_home
-from host.rate import HOST_HZ
-from host.refused import Refused
+from host.base.rate import HOST_HZ
+from host.base.refused import Refused
 from host.safety import accel, admission
 from host.safety.admission import in_process
 from host.safety.guard import Safety
@@ -28,7 +28,7 @@ def home():
 
 
 class _Call:
-    """What a worker call hears (host/worker.py): never cancelled, progress unread."""
+    """What a worker call hears (host/base/worker.py): never cancelled, progress unread."""
 
     def cancelled(self) -> bool:
         return False

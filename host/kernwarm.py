@@ -52,7 +52,7 @@ def warm() -> None:
     from source.jitdir import kernels
 
     s = _stamp()
-    from host.rate import HOST_HZ
+    from host.base.rate import HOST_HZ
     from host.modectx import KF
     from control.load import Load
     from plant.plant import Plant  # numba and the plant only when warming

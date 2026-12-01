@@ -29,8 +29,8 @@ import numpy as np
 from host.camera import camdfeed
 from host.camera import visiondelay as VD
 from host.link.readhist import ReadFeed, ReadHistory
-from host.stopthread import join as join_thread
-from host.worker import Worker
+from host.base.stopthread import join as join_thread
+from host.base.worker import Worker
 from host.cal.skiprule import TRUST_PX
 from host.cal.stills import MIN_IDS
 

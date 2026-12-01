@@ -3,7 +3,7 @@ geometric identification the session applies (host/applied.py geom, passed with 
 the board model the baseline fit wrote in the store (host/cal/skipwatch.py Model). The judge never takes an identification the host does not
 drive (one accepted after the session opened is the next session's): its errors are in the host's frame. `model_kind` says what a store holds.
 
-Only this child imports the models (mujoco, cv2, scipy, and the identified legs' kernels); the server takes numbers back through host/worker.py, never the model. The
+Only this child imports the models (mujoco, cv2, scipy, and the identified legs' kernels); the server takes numbers back through host/base/worker.py, never the model. The
 model is built once per store content (the hash of the sections it is made from), so a still costs one crank-error solve, not a rebuild.
 
     w = Worker("host.camera.visionwork:VisionWork", rig)

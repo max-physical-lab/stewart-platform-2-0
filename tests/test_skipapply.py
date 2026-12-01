@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host.cal import skipapply
-from host.refused import Refused
+from host.base.refused import Refused
 from host.cal.skipmonitor import Pending
 
 Q2 = [0.0, 0.0, 0.02, 0.0, 0.0, 0.0]

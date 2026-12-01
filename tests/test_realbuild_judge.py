@@ -8,7 +8,8 @@ from typing import Any, cast
 
 import pytest
 
-from host import stopthread, verbs
+from host.base import stopthread
+from host import verbs
 from host.cal import calib
 from host.camera import visionzero
 from host.served import realbuild, reallive

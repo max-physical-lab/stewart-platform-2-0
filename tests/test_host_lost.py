@@ -7,7 +7,7 @@ import numpy as np
 
 from host.host import Hold, Host
 from host.link.wiremsg import Status
-from host.rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from core.rig import rig_of
 
 

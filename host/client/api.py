@@ -24,7 +24,7 @@ import aiohttp
 
 from core import paths
 from ..policy import CERTIFY_S
-from host.refused import Refused  # the one refusal (host/refused.py)
+from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 START = 2 * CERTIFY_S + 15.0  # s a script may take to start: its two certifications (the server refuses past that) and the first frame

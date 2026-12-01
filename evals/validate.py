@@ -27,7 +27,7 @@ import numpy as np
 from core import paths
 from host.host import Hold, Host
 from host.emu.cmachine import CMachine
-from host.rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from host.runner import Runner
 from host.scripts import SCRIPTS
 from twin.massmodel import mech_model

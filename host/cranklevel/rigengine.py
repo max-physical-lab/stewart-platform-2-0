@@ -20,8 +20,8 @@ from source import provenance
 
 from host.safety import accel
 from core.profile import min_jerk
-from host.rate import HOST_HZ
-from host.cranklevel.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
+from host.base.rate import HOST_HZ
+from host.base.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
 from host.setpoint import StreamFilter
 from host.streamparts import CrankBudget
 
@@ -31,12 +31,12 @@ from host.planning import plan_move
 from host.safety import recover
 from host.cranklevel.admit import err_limit, parse_start, size_run
 from host.tapes import tape
-from host.refused import Refused
+from host.base.refused import Refused
 
 from host.scriptrun import ScriptRun
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
-HZ = HOST_HZ  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link
+HZ = HOST_HZ  # the one tick (host/base/rate.py): the crank rig runs on the platform's 800 Hz link
 
 
 

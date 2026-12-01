@@ -89,7 +89,7 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
     (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
     from host.safety import accel
     from host.dynamics import Dynamics
-    from host.rate import HOST_HZ
+    from host.base.rate import HOST_HZ
     from core.rig import rig_of
 
     fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))

@@ -94,15 +94,15 @@ OWNERS: dict[str, str | None] = {
     "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "host/cal/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
-    "PEAK": "host/cal/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/cranklevel/rigdata.py MOVE_SPEED)
-    "HOLD_ERR": "host/cranklevel/rigdata.py", "RAMP_ERR": "host/cranklevel/rigdata.py", "TH_MIN": "host/cranklevel/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
-    "TH_MAX": "host/cranklevel/rigdata.py", "MOVE_PEAK_MAX": "host/cranklevel/rigdata.py", "RUN_PEAK": "host/cranklevel/rigdata.py",
-    "TRIM_PEAK": "host/cranklevel/rigdata.py", "TRAJ_TH_MAX": "host/cranklevel/rigdata.py",
-    "EASE": "host/cranklevel/rigdata.py", "READ_HZ": None,
+    "PEAK": "host/cal/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
+    "HOLD_ERR": "host/base/rigdata.py", "RAMP_ERR": "host/base/rigdata.py", "TH_MIN": "host/base/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
+    "TH_MAX": "host/base/rigdata.py", "MOVE_PEAK_MAX": "host/base/rigdata.py", "RUN_PEAK": "host/base/rigdata.py",
+    "TRIM_PEAK": "host/base/rigdata.py", "TRAJ_TH_MAX": "host/base/rigdata.py",
+    "EASE": "host/base/rigdata.py", "READ_HZ": None,
     "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": None,  # a way out was the sim session's (retired with the sim kind)
     "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapes/tapestat.py", "FINE_STEP": "host/tapes/tapestat.py",
-    "ENABLE_TIMEOUT": "host/cranklevel/rigdata.py", "TRAJ_START_TOL": "host/cranklevel/rigdata.py", "TRAJ_DT": "host/cranklevel/rigdata.py", "TRAJ_MIN_N": "host/cranklevel/rigdata.py",
+    "ENABLE_TIMEOUT": "host/base/rigdata.py", "TRAJ_START_TOL": "host/base/rigdata.py", "TRAJ_DT": "host/base/rigdata.py", "TRAJ_MIN_N": "host/base/rigdata.py",
     "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
@@ -134,9 +134,9 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
      "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "kin/crankkernel.py"},
      "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
-    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py",
+    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/base/refused.py", "host/profiles.py",
      "vision/camd_http.py"}, "is-number"),  # (the _num of profiles and camd_http read a field with its range or default)
-    ("refusal: one class", _defs("Refused"), {"host/refused.py"}, "refused"),
+    ("refusal: one class", _defs("Refused"), {"host/base/refused.py"}, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, "move-planner"),
     ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, "script-runner"),

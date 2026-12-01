@@ -12,7 +12,7 @@ from host.link import calmodel
 from host import machsel
 from host.cal.calstore import CalStore, Conflict
 from ident import bringup
-from host.refused import Refused
+from host.base.refused import Refused
 from host.cal.calfile import STEPS, CalFile, Outcome
 from ident.ctx import Ctx
 

@@ -17,8 +17,8 @@ import numpy as np
 from host.safety import accel
 from host.tapes import tape
 
-from host.refused import Refused
-from host.cranklevel.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/cranklevel/rigdata.py)
+from host.base.refused import Refused
+from host.base.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/base/rigdata.py)
 LEG_MOVES = ("arrive", "traj", "roundtrip")
 LIVE = ("arming", "running", "pausing", "paused")  # a run's phases while it holds the legs
 ACTIVE = LIVE[1:]  # ...and while it is being commanded
@@ -28,7 +28,7 @@ NUMBERS = "theta (one, or six) and peak speed (deg/s, > 0) are numbers"
 def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None) -> float | None:
     """deg that `leg` may read from its command before Stop. None: not gated (a run without a `gate` is only recorded). The gate is the
     caller's number: the bench runner passes 8 deg and also self-gates at 4 deg after each leg's own lag. The derived bounds for a held and
-    a ramped leg are in host/cranklevel/rigdata.py (HOLD_ERR / RAMP_ERR)."""
+    a ramped leg are in host/base/rigdata.py (HOLD_ERR / RAMP_ERR)."""
     if phase in ACTIVE:
         return gate if gate else None
     return RAMP_ERR if leg in ramp_legs else HOLD_ERR

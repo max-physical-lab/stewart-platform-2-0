@@ -9,13 +9,13 @@ import subprocess
 
 import pytest
 
-from host import currents
+from host.base import currents
 from host.link import linkio
 from host.link.fwcfg import CFG, CORE, const
 
 
 def test_the_working_current_bounds_are_the_firmwares():
-    """host/currents.py is the owner of the bounds (its docstring forbids imports); the header's FW_CURRENT_MA_* must equal them."""
+    """host/base/currents.py is the owner of the bounds (its docstring forbids imports); the header's FW_CURRENT_MA_* must equal them."""
     assert const("CURRENT_MA_MIN") == currents.CURRENT_MIN
     assert const("CURRENT_MA_MAX") == currents.CURRENT_MAX
     assert const("CURRENT_MA_DEFAULT") == currents.CURRENT_DEFAULT

@@ -13,7 +13,7 @@ import pytest
 
 from host.cranklevel import rigverbs
 from host.served.realsession import Session
-from host.refused import Refused
+from host.base.refused import Refused
 from host.link.wiremsg import QOK_ALL
 
 

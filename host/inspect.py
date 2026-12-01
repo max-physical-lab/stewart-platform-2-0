@@ -9,7 +9,7 @@ pages render), so the browser runs no collider.
   POST /api/heat    {pose}   space/heat.py: the parts' signed distances near what they meet
 
 One Inspector (its collider's meshes, ~1 s to build) serves every page, its
-questions one at a time in a worker process (host/worker.py, started at the
+questions one at a time in a worker process (host/base/worker.py, started at the
 first question): coal holds the GIL through every query (30–115 ms a report,
 ~1 s the first), and on a thread of the server it slowed the live session's
 thread on every slider release (the Collision card checks each by default);
@@ -29,14 +29,14 @@ import traceback
 from typing import TYPE_CHECKING
 
 from aiohttp import web
-from host.poseio import body_pose, number
-from host.refused import Refused  # the one refusal (host/refused.py)
+from host.base.poseio import body_pose, number
+from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
     from space.heat import Heat
     from space.report import Inspector
 
-    from .worker import Worker
+    from host.base.worker import Worker
 
 
 
@@ -107,7 +107,7 @@ class Remote:
         self._lock = threading.Lock()
 
     def ask(self, what: str, body: dict):
-        from .worker import Worker
+        from host.base.worker import Worker
         with self._lock:
             if self.worker is None:
                 self.worker = Worker("host.inspect:Served")

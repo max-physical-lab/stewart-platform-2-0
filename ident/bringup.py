@@ -23,7 +23,7 @@ from core import paths
 from host.cal.calgeom import geom_of
 from host.cal.calstore import Conflict
 
-from host.refused import Refused  # the one refusal (host/refused.py)
+from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 from host.cal.calfile import CalFile, NeedsData, Outcome
 from .ctx import Ctx

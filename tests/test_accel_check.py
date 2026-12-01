@@ -12,7 +12,7 @@ from host import scripts
 from host.served import realscripts
 from host.safety import accel
 from host.safety.accel import A_LIM
-from host.rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from host.cal.calibrate import HOME
 
 

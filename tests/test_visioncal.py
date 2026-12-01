@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import stopthread
+from host.base import stopthread
 from host.camera import visioncal, visiondelay, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal

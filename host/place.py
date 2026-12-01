@@ -33,8 +33,8 @@ import numpy as np
 from aiohttp import web
 
 
-from .poseio import body_pose, number
-from .refused import Refused
+from host.base.poseio import body_pose, number
+from host.base.refused import Refused
 from core import paths
 from core.rig import rig_of
 

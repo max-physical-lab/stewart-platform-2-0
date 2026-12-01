@@ -10,7 +10,7 @@ import numpy as np
 
 from host.link import wire
 from host.link.wiremsg import N
-from host.rate import FIRMWARE_HZ
+from host.base.rate import FIRMWARE_HZ
 
 from . import lib
 

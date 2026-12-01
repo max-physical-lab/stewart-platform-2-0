@@ -7,15 +7,16 @@ from typing import Any
 
 from hwc.serve.gate import Gate
 
-from .. import machsel, progress, verbs
+from host import machsel, verbs
+from host.base import progress
 from core import paths
 from ..cal.calstore import CalStore, Conflict
 from . import realwarm
 from ..opening import Opening
-from ..rate import HOST_HZ
+from host.base.rate import HOST_HZ
 from .realsession import Session
 from ..shadow.attach import attach as shadow_attach
-from ..worker import Worker
+from host.base.worker import Worker
 from core.rig import rig_of
 
 

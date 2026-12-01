@@ -26,7 +26,7 @@ import math
 
 import numpy as np
 from core.profile import smoothstep
-from host.refused import is_number
+from host.base.refused import is_number
 
 SHAPES = ("tap", "push", "sine", "chirp", "wind", "hold", "stream")
 OPEN = ("hold", "stream")  # no end of their own: held until stopped

@@ -1,5 +1,5 @@
 """The shadow's live feed: the wire tap's records and the host's facts go to the shadow's child process
-(host/shadow/engine.py Shadow, a host/worker.py Worker) at FEED_HZ, and its answer is the frame's `shadow` block. A companion of the served
+(host/shadow/engine.py Shadow, a host/base/worker.py Worker) at FEED_HZ, and its answer is the frame's `shadow` block. A companion of the served
 session (the served session's `companions`: started and stopped with its threads), on or off by the `shadow` verb. The parent moves bytes and
 numbers only; the child runs the simulator. No simulator is imported here."""
 
@@ -13,7 +13,7 @@ import time
 import numpy as np
 
 from host.verbs import PLATFORM
-from host.worker import Worker
+from host.base.worker import Worker
 
 from .wiretap import WireTap
 

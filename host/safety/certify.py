@@ -1,10 +1,10 @@
-"""The motion space's slow questions, answered in a process of its own (host/worker.py): a way out of a rest outside the space walked
+"""The motion space's slow questions, answered in a process of its own (host/base/worker.py): a way out of a rest outside the space walked
 on the meshes (4–16 s on felix, longer on a loaded laptop), a script's check, the way home planned, a recorded run's file. The host's
 tick must not wait on them (coal holds the GIL through each query: on a thread of the server the plant ran at 0.68 of its idle speed
 while a way out was walked). One worker per motion space (`Walks`: its own Safety and collider), shared by every session of the
 process, at the default QoS class: someone always waits on a way out while the machine only holds still (at utility, an overloaded
 felix crawled for minutes). A command waiting on a call (a Go, a script's start: host/served/realmove.py, realscripts.py) is said in
-the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelled has its child restarted (host/worker.py).
+the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelled has its child restarted (host/base/worker.py).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 
-from ..worker import DEFAULT, CallFuture, Worker
+from host.base.worker import DEFAULT, CallFuture, Worker
 
 if TYPE_CHECKING:
     pass
@@ -23,7 +23,7 @@ GRACE = 5.0  # s a cancelled walk gets to stop at its next sample before its wor
 
 
 class Call(Protocol):
-    """The call a worker runs (host/worker.py _Call): its cancel flag and its progress hearer."""
+    """The call a worker runs (host/base/worker.py _Call): its cancel flag and its progress hearer."""
 
     def cancelled(self) -> bool: ...
 

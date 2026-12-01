@@ -38,7 +38,7 @@ def cold(zero=None, ball=None):
     from plant.plant import Plant
     from host.emu.cmachine import CMachine
     from host.host import Host
-    from host.rate import HOST_HZ
+    from host.base.rate import HOST_HZ
     from host.runner import Runner
     p = Plant(ball, powered=False)
     p.advance(1.5)

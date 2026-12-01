@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
+from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
 from .verbs import BOTH, CRANK, EMU, Verb, args
 from .world import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
 
