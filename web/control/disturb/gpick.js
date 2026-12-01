@@ -3,23 +3,15 @@
 // of the machine's frame, when nothing nearer is hit). Plus the planes a drag is read in and the plate's radius on the
 // screen (px: a drag's length is measured against it). Geometry only: the picks carry the press point P (world mm), the
 // plate point xy (mm) and a surface normal n.
-import { BATCHED } from 'hwc/shared/batch.js';
+import { pointRay, visible } from '../ray.js';
 
 export const RIM_FRAC = 0.82; // of the plate's radius: beyond it a press is a twist
 
 // v: the viewer; loads: draw.js (onTop, plateNormal); radius: the plate's (mm); parts: the model's (app.parts);
 // ball(): {pos [x, y, z] mm, radius} | null
 export function makePicker(v, loads, radius, parts, ball) {
-  const { THREE } = v, canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  ray.layers.enable(BATCHED);
-  const visible = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-
-  const rayAt = (e) => {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, v.camera);
-    return ray.ray;
-  };
+  const { THREE } = v, canvas = v.renderer.domElement, picker = pointRay(v), ray = picker.ray;
+  const rayAt = (e) => picker.aim(e.clientX, e.clientY).ray;
   function plateXY(e) { // the pointer on the plate's plane: {P, xy} (anywhere on the plane)
     const n = loads.plateNormal(), c = loads.onTop([0, 0]);
     const p = rayAt(e).intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, c), new THREE.Vector3());

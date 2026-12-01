@@ -7,7 +7,8 @@
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
 import { token } from './common.js';
-import { BATCHED } from 'hwc/shared/batch.js';
+import { ESC, onEscape } from './pointer.js';
+import { pointRay, visible } from './ray.js';
 import { button, el } from './ui.js';
 
 const PICKABLE = 0.5; // opacity below which a part is clicked through, unless it is its own
@@ -15,9 +16,8 @@ const GLOW = 0.35; // emissive intensity of the picked part
 
 // show(pattern, label): what Show displays (inspect.js); shown(): its pattern.
 export function attachPick(app, router, { show, shown }) {
-  const { v, parts } = app, { THREE } = v;
-  const canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  ray.layers.enable(BATCHED); // parts their batch draws are still parts (batch.js)
+  const { v, parts } = app;
+  const picker = pointRay(v); // batched parts are hit too (batch.js)
   let picked = null; // {mesh, emissive, intensity}
 
   const name = el('div', { class: 'name' }), meta = el('div', { class: 'muted' });
@@ -39,12 +39,8 @@ export function attachPick(app, router, { show, shown }) {
   }
 
   const pickable = (m) => m.material.opacity >= Math.min(PICKABLE, m.userData.opacity ?? 1);
-  const visible = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   function hitAt(x, y) {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, v.camera);
-    return ray.intersectObject(parts.root, true)
+    return picker.aim(x, y).intersectObject(parts.root, true)
       .find((h) => h.object.isMesh && visible(h.object) && pickable(h.object))?.object;
   }
 
@@ -77,6 +73,6 @@ export function attachPick(app, router, { show, shown }) {
     if (mesh) open(mesh, e.clientX, e.clientY);
     else close();
   });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  onEscape(() => { close(); return false; }, ESC.dismiss);
   return { close, sync };
 }

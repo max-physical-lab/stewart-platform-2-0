@@ -10,6 +10,7 @@ import { BEAT_MS, DIRS, SEND_MS, axisWord, capPct, charge, endMsg, escapeStep, i
   streamMsg } from './gmodel.js';
 import { analyse, WINDOW_MS } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
+import { ESC, onEscape } from '../pointer.js';
 
 const TAU = 2 * Math.PI;
 const LABEL = { hit: 'PUSH', hold: 'HOLD', sine: 'SINE', wind: 'WIND' }; // the words of a drag by kind
@@ -217,17 +218,16 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     return 'hands';
   }
 
-  // Escape, first: a press in progress is pointer.js's (it cancels it); else Lift off, the kind back to Hit, the tool
-  // back to Move — each claimed with preventDefault, which pointer.js honours
-  window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
+  // Escape: a press in progress is pointer.js's (escapeStep is null then, and the press cancels); else Lift off, the kind
+  // back to Hit, the tool back to Move — the ladder claims the key (onEscape), so the press and the onCancel hooks wait
+  const offEscape = onEscape(() => {
     const s = S(), step = escapeStep({ pressing: !!press, lift: s.lift, kind: s.kind, tool: router.tool() });
-    if (!step) return;
-    e.preventDefault();
+    if (!step) return false;
     if (step === 'tool') router.use('move');
     else ctx.set(step === 'lift' ? { lift: false } : { kind: 'hit' });
-  }, { capture: true, signal: ac.signal });
+    return true;
+  }, ESC.ladder);
 
   router.add({ name: 'hands', tool: 'disturb', prio: 1, claim, hover, leave: unhover });
-  return { cancel: () => endPress(false), unhover, dispose() { ac.abort(); endPress(false); } };
+  return { cancel: () => endPress(false), unhover, dispose() { offEscape(); ac.abort(); endPress(false); } };
 }

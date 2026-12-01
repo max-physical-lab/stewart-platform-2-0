@@ -7,18 +7,33 @@
 // Keys: M / D pick the tool (hold one to borrow it until released); the default follows the mode and the power
 // (Move where the plate can be dragged, else Disturb). A pick the user made stays through a mode or power change;
 // it falls back only while its tool cannot be used (Move, when the plate cannot be dragged). Escape cancels the
-// press and the onCancel hooks (move.js's pending Go), unless a listener already handled it (defaultPrevented).
+// press and the onCancel hooks (move.js's pending Go) — unless a claim on the Escape stack took it (onEscape).
+// The Escape stack is the only window listener for Escape: the popovers' dismissals run first (ESC.dismiss, never
+// claim), then the Disturb ladder (ESC.ladder, claims), then the press (ESC.press), then the onCancel hooks (ESC.cancel).
 //
 // owner: {name, tool: 'move' | 'disturb', prio, claim(e) -> session | null, hover?(e) -> cursor | null, leave?()}
 // session: {move(e), up(e) -> 'tap' when the press was only a click, cancel(), second?(e) -> true when it is over}; up and cancel end it
 // why() -> the reason Move cannot be used (null: no reason given); say(text) shows a reason the user asked for (a key).
-const TAP = 5; // px a press may travel and still be a tap
+// A press travelling more than TAP px is a drag (drag.js); at most TAP px is a tap. Both sides use this one test.
+export const TAP = 5;
 const HOLD_MS = 350; // a key held this long is borrowed, not chosen
 const HOVER_MS = 50;
 
+// The Escape stack, highest prio first (equal prio: registration order). fn() returns true when it claimed the key
+// (the walk stops there); false lets the next one run. Subscribe with onEscape; the returned function unsubscribes.
+export const ESC = { dismiss: 300, ladder: 200, press: 100, cancel: 50 };
+const escapes = [];
+export function onEscape(fn, prio = 0) {
+  const entry = { fn, prio };
+  escapes.push(entry);
+  escapes.sort((a, b) => b.prio - a.prio); // stable: registration order within a prio
+  return () => { const i = escapes.indexOf(entry); if (i >= 0) escapes.splice(i, 1); };
+}
+function escape() { for (const e of [...escapes]) if (e.fn()) return; }
+
 export function makeRouter(canvas, { controls = null, canMove = /** @type {() => boolean} */ (() => true),
   why = /** @type {() => string | null} */ (() => null), say = /** @type {(text: string) => void} */ (() => {}) } = {}) {
-  const owners = [], taps = new Set(), subs = new Set(), cancels = new Set();
+  const owners = [], taps = new Set(), subs = new Set();
   let user = null, auto = canMove() ? 'move' : 'disturb', shown = null, active = null, down = null;
   let borrowed = null, lastHover = 0, over = null; // borrowed: {key, back, t0}; over: the owner whose hover is on
   const reason = () => (canMove() ? null : (why() ?? 'Move is not available here'));
@@ -132,13 +147,9 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
 
   const typing = (e) => /^(input|textarea|select)$/i.test(e.target?.tagName ?? '') || e.target?.isContentEditable;
   const KEY = { m: 'move', d: 'disturb' };
+  onEscape(() => { cancel(); return false; }, ESC.press);
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { // after the others: one that took the Escape (a gesture's) has marked it
-      if (e.defaultPrevented) return;
-      cancel();
-      for (const f of cancels) f();
-      return;
-    }
+    if (e.key === 'Escape') { escape(); return; }
     const t = KEY[e.key?.toLowerCase()];
     if (!t || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || typing(e)) return;
     const back = borrowed?.back ?? tool(); // M held then D: the tool it was before the first
@@ -158,7 +169,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
     add(o) { owners.push(o); owners.sort((a, b) => b.prio - a.prio); },
     tap: (f) => { taps.add(f); },
     tool, use, sync, cancel, busy: () => !!active, reason,
-    onCancel: (f) => { cancels.add(f); }, // f() on Escape, after the press is cancelled (move.js: the pending Go)
+    onCancel: (f) => onEscape(() => { f(); return false; }, ESC.cancel), // f() on Escape, after the press is cancelled (move.js: the pending Go)
     onTool(f) { subs.add(f); f(tool(), canMove()); }, // f(tool, canMove) now and on every change
   };
 }

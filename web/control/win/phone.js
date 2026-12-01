@@ -9,6 +9,7 @@
 // showed are remembered in this browser (a convenience: it works without).
 // Not a phone: nothing here applies, the desk is as it was.
 import { phoneGroups, PLAN } from '../plan.js';
+import { ESC, onEscape } from '../pointer.js';
 import { el } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
@@ -35,7 +36,7 @@ export function phoneShell({ desk, bar, onCover }) {
   const open = (on) => { bar.classList.toggle('open', on); more.classList.toggle('on', on); more.setAttribute('aria-expanded', String(on)); };
   more.addEventListener('click', () => open(!bar.classList.contains('open')));
   document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+  onEscape(() => { open(false); return false; }, ESC.dismiss);
   bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tool')) open(false); }); // a tool picked: the menu shuts
 
   // ---- Control | Monitor: which windows the sheet holds ----

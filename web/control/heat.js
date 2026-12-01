@@ -11,6 +11,7 @@
 // too (sync).
 import { token } from './common.js';
 import { ask } from '../shared/inspect.js';
+import { visible } from './ray.js';
 
 const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside)
 /** @type {[number, string][]} */
@@ -78,7 +79,6 @@ export function makeHeat(app) {
 
   // Heat follows the model's visibility: a part hidden there (and every
   // parent shown) hides its heat; a contact curve shows while either part does.
-  const visible = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   const shown = (id) => visible(parts.byId.get(id));
   function sync() {
     for (const o of group.children) o.visible = o.userData.parts.some(shown);

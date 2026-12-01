@@ -11,31 +11,22 @@
 // the drag began; in Stream it stops where it last streamed (no second target is
 // sent). The arithmetic is dragmath.js; no geometry here but the platform's ids
 // and center (rig.json).
-import { BATCHED } from 'hwc/shared/batch.js';
 import { dragKind, dragPlane, dragPose, planeHit } from './dragmath.js';
-
-const TRAVEL = 5; // px before a press on the plate is a drag (less: a click, pick.js)
+import { TAP } from './pointer.js';
+import { pointRay, visible } from './ray.js';
 
 // router: pointer.js; active() -> a drag may start (a slider mode, powered, connected); pose() -> the target now;
 // onDrag(pose) while it drags, onDrop(pose) when it ends; streaming() -> Stream (an Escape then keeps the last streamed pose).
 export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop, streaming = () => false }) {
-  const { v, parts, rig } = app, { THREE } = v;
-  const canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  ray.layers.enable(BATCHED);
+  const { v, parts, rig } = app;
+  const canvas = v.renderer.domElement, picker = pointRay(v);
   const plate = new Set(rig.platform.ids);
   let press = null, frame = 0, next = null; // press: the grab; next: the pose waiting for the frame
 
-  function rayAt(x, y) {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, v.camera);
-    return ray.ray;
-  }
-  const visible = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  const rayAt = (x, y) => picker.aim(x, y).ray;
   // the first hit on the platform, if nothing opaque is in front of it (clear bodies are looked through)
   function grabAt(x, y) {
-    rayAt(x, y);
-    for (const h of ray.intersectObject(parts.root, true)) {
+    for (const h of picker.aim(x, y).intersectObject(parts.root, true)) {
       if (!h.object.isMesh || !visible(h.object)) continue;
       if (plate.has(h.object.userData.id)) return h.point.toArray();
       if ((h.object.userData.opacity ?? 1) >= 1 && h.object.material.opacity >= 1) return null;
@@ -64,7 +55,7 @@ export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop, 
 
   function move(e) {
     if (!press || e.pointerId !== press.id) return;
-    if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) < TRAVEL) return;
+    if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= TAP) return; // a tap (pointer.js: the same test)
     press.moved = true;
     const r = rayAt(e.clientX, e.clientY);
     const at = planeHit(r.origin.toArray(), r.direction.toArray(), press.plane.point, press.plane.normal);

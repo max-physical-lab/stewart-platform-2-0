@@ -5,6 +5,7 @@
 import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { THEME_KEY } from '../shared/theme-key.js';
+import { ESC, onEscape } from './pointer.js';
 import { el, put } from './ui.js';
 // the help: groups of items (a heading and a list each)
 export const HELP = [
@@ -49,6 +50,6 @@ export function viewMenu({ show, feed, onReset }) {
     pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`; pop.style.top = `${r.bottom + 8}px`;
   };
   document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !button.contains(e.target)) open(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+  onEscape(() => { open(false); return false; }, ESC.dismiss);
   return { button, pop };
 }
