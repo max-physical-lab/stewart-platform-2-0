@@ -1,4 +1,4 @@
-"""host/safety/continuity.py: the whole-turn check and the last-pose file (pure; the wiring and the emu scenarios are P0.8's, not here)."""
+"""host/safety/continuity.py: the whole-turn check and the last-pose file (pure; the wiring and the emu scenarios are tested elsewhere)."""
 
 from itertools import pairwise
 import json
@@ -168,6 +168,10 @@ def test_write_refuses_a_non_finite_value_before_any_file(tmp_path):
     {"v": 1, "t": 0, "seq": 0, "frame": FRAME, "q_rad": [0.0] * 5},  # fewer q than sign / turns
     {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "sign": [1] * 5}, "q_rad": [0.0] * 6},
     {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "turns": [0] * 7}, "q_rad": [0.0] * 6},
+    {"v": 1, "t": 0, "seq": 0, "frame": None, "q_rad": [0.0] * 6},  # not a mapping: fail closed, never an AttributeError
+    {"v": 1, "t": 0, "seq": 0, "frame": 5, "q_rad": [0.0] * 6},
+    {"v": 1, "t": 0, "seq": 0, "frame": "abc", "q_rad": [0.0] * 6},
+    {"v": 1, "t": 0, "seq": 0, "frame": [["sign", [1] * 6], ["turns", [0] * 6]], "q_rad": [0.0] * 6},  # a list of pairs is never written
 ])
 def test_a_malformed_file_is_unknown(tmp_path, body):
     p = tmp_path / "last_pose.json"
@@ -280,7 +284,7 @@ def test_a_stop_write_is_owed_until_the_reads_are_good_again(tmp_path):
 
 
 def test_a_fast_crank_keeps_its_reference_and_a_relabel_stops_it(tmp_path):
-    """A Stream at 2 Hz moved a crank past half a turn between two housekeeping passes (the bench, 11-30): judged sample to sample the
+    """A Stream at 2 Hz moved a crank past half a turn between two housekeeping passes (the bench, 2026-11-30): judged sample to sample the
     reference stopped there for the session and the next Enable was held. The link judges every STATUS (`jumps`); the reference follows
     any speed while no relabel came, and stops at the first one."""
     clock = _Clock()

@@ -36,7 +36,7 @@ from host.refused import Refused
 from host.scriptrun import ScriptRun
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
-HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link (P1.14b2)
+HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link
 
 
 

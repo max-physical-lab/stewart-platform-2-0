@@ -125,7 +125,7 @@ def machine_hello(ratio, home, safety, balance: dict, rig: str, scripts=None) ->
 
 
 def calibration_info(kind: str, path=None) -> dict | None:
-    """hello.machineInfo.calibration before P0's stamps (04 §3): the file, its sha256 and its rev."""
+    """hello.machineInfo.calibration: the file, its sha256 and its rev."""
     p = Path(path) if path is not None else calib.default_path()
     out = {"path": str(p), "sha256": None, "rev": None}
     if kind == "real" and p.is_file():
@@ -139,7 +139,7 @@ def calibration_info(kind: str, path=None) -> dict | None:
 
 
 def identity(kind: str, rig: str, spec: str, build: str | None, device: str | None = None, calib_path=None) -> dict:
-    """hello's keys that say which machine this is and what it takes (04 §7.6), the same on every kind."""
+    """hello's keys that say which machine this is and what it takes, the same on every kind."""
     return {"kind": kind, "machine": spec,
             "machineInfo": {"spec": spec, "kind": kind, "rig": rig, "device": device, "build": build,
                             "calibration": calibration_info(kind, calib_path)},
@@ -152,7 +152,7 @@ def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
 
 
 def power_can(can: dict) -> dict:
-    """frame.power_can (04 §7.6, D2): null = may; a code = may not (hello.powerWords[code]); reboot, when it may: {legs}."""
+    """frame.power_can: null = may; a code = may not (hello.powerWords[code]); reboot, when it may: {legs}."""
     return {a: (({"legs": v["legs"]} if a == "reboot" else None) if v["ok"] else v["code"]) for a, v in can.items()}
 
 

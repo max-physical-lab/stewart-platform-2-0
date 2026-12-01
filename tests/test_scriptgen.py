@@ -56,7 +56,7 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
 
 
 def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_it_at_the_tick():
-    """11-30 (X77): a script is certified at the acceleration cap too, on its continuous peak (scriptgen.FINE), so the runtime guard
+    """A script is certified at the acceleration cap too, on its continuous peak (scriptgen.FINE), so the runtime guard
     (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
     from host.safety import accel
     from host.dynamics import Dynamics

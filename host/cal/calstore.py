@@ -36,7 +36,7 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "cal:trim-discard": frozenset({"trim_pending"}),
     "cal:restore": None,
     "adopt": None,
-    # P3.4 (06 §6.2): the vision fit's writers, each for its own sections only
+    # the vision fit's writers, each for its own sections only
     "boardcal:lens": frozenset({"lens", "steps"}),
     "boardcal:selfcal": frozenset({"board", "steps"}),
     "skipwatch:baseline": frozenset({"board", "steps"}),
@@ -243,7 +243,7 @@ class CalStore:
         return cur
 
     def commit(self, op_id: str, actor: str, apply: Callable[[dict], None], reason: str) -> dict:
-        """Apply the operation and drop `pending`. The legs it names (`pending.legs`) are folded: their trimmed zero (trim_pending, P0.5) is
+        """Apply the operation and drop `pending`. The legs it names (`pending.legs`) are folded: their trimmed zero (trim_pending) is
         superseded by the zero just set, so they leave trim_pending (the whole of it when none is left)."""
         def fn(doc: dict) -> None:
             p = self._pending(doc, op_id)

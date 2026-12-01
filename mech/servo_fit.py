@@ -83,7 +83,7 @@ def simulate(p: dict, cmds: list, t_end: float, theta0: float, j_ratio: float = 
     """cmds: [(t, speed, slew, target rad)] sorted; returns t, θ, ω on the MODEL_DT grid.
     j_ratio = J/J0 (load inertia), no load torque. Target None = F6 (validation
     only, a tool since removed): the reference integrates the signed speed,
-    slewed at `slew` as given, and ω_ref has no speed clip (prot §1: catch-up
+    slewed at `slew` as given, and ω_ref has no speed clip (the catch-up
     runs past the command)."""
     c = np.array([(t, v, sl, np.nan if g is None else g) for t, v, sl, g in cmds], float).reshape(-1, 4)
     par = np.array([p["td"], p["kp"], p["kv"], p["ff"], p.get("acc", 1.0), p["amax"], p["pacc"], p["pbrk"]])

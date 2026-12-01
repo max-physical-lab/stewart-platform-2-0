@@ -7,7 +7,7 @@ roll, pitch, yaw deg); one number is every axis.
   chirp(amp, f0, f1, secs, ramp)         a sine sweeping f0 -> f1 Hz on every axis given
 
 Discrete motion is the host's `move` (host/served/realmove.py), not a script. How fast a script may turn a crank is the one speed rule of a
-start (host/served/realscripts.py): `crank_motion` measures it (the fastest crank and its largest acceleration, X68), `speed` finds the slow-down
+start (host/served/realscripts.py): `crank_motion` measures it (the fastest crank and its largest acceleration), `speed` finds the slow-down
 that holds both caps, `stretched` slows a script down to it (the same path, in more time: speed / k, acceleration / k²)."""
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ def crank_motion(script: Script, home, rate: float, crank_q) -> tuple[float, flo
 
 
 FINE = 8  # samples per host tick for a script's continuous peaks: the central second difference reads a peak low by about (2πf·h)²/12;
-#   Excite ×0.25 (11-30): 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
+#   Excite ×0.25: 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
 
 
 def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> dict[str, float]:
@@ -128,7 +128,7 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))
     cap = min(ceiling, vmax or ceiling)
     peak, acc = crank_motion(script, home, rate, dyn.crank_q)
-    # 11-30: the speed rule alone certified scripts (X77): the acceleration cap (X68) is the script's too. Slowing by k divides the
+    # The speed rule alone certified scripts: the acceleration cap is the script's too. Slowing by k divides the
     # continuous peaks by k and k² exactly (the same path in k times the time)
     return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_PLAN))), "accel": acc}
 

@@ -33,6 +33,16 @@ class Call(Protocol):
     def progress(self, stage: str, fraction: float) -> None: ...
 
 
+def speed_ceiling(params: dict[str, object]) -> float | None:
+    """The script's speed ceiling (deg/s) from the page's params: a number, or absent (None). Anything else is a ValueError (an assert would vanish under -O)."""
+    v = params.get("vmax")
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int | float):
+        raise ValueError(f"vmax must be a number (deg/s) or absent, got {v!r}")
+    return float(v)
+
+
 def at(stage: str, fraction: float) -> dict[str, object]:
     """A walk's progress as the frames say it: {stage, percent}."""
     return {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
@@ -83,9 +93,7 @@ class Walks:
         for t, pose in zip(times, poses, strict=True):
             if call.cancelled() or m.check(pose, FAST) is not None:
                 return {"bad": (t, pose.tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0}
-        vmax = params.get("vmax")  # the script's ceiling (deg/s), or none
-        assert vmax is None or isinstance(vmax, int | float)
-        return {"bad": None, **scriptgen.speed(script, home, rate, None if vmax is None else float(vmax))}
+        return {"bad": None, **scriptgen.speed(script, home, rate, speed_ceiling(params))}
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
         from ..served.realsession import home_plan, rig_of  # the certified, planned way home (host/served/realsession.py), a small picklable plan

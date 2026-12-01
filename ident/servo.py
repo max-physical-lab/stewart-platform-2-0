@@ -118,7 +118,8 @@ def _solve(pr: Problem, x: np.ndarray, free: np.ndarray):
 
     sol = least_squares(f, x[free], bounds=(pr.lo[free], pr.hi[free]), x_scale=pr.scale[free], diff_step=1e-4, max_nfev=80)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
     r = sol.fun
-    cov = np.linalg.pinv(sol.jac.T @ sol.jac) * float(r @ r) / max(len(r) - len(free), 1)  # pyright: ignore[reportCallIssue, reportOperatorIssue, reportArgumentType]  # the stub types jac as sparse|LinearOperator|dense; this solve takes the default dense jac
+    J = np.asarray(sol.jac, float)  # the default dense jac (the stub types it sparse|LinearOperator|dense)
+    cov = np.linalg.pinv(J.T @ J) * float(r @ r) / max(len(r) - len(free), 1)
     out = x.copy()
     out[free] = sol.x
     return out, np.sqrt(np.diag(cov)), r

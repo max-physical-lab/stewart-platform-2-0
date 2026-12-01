@@ -16,7 +16,7 @@ import os
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TypedDict
+from typing import Any, TypeIs, TypedDict
 
 AMBIGUOUS = 0.25  # of a turn: beyond it the two nearest whole turns are almost equally far and a wrong pick is a whole-turn error
 MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
@@ -71,19 +71,24 @@ class LastPose:
 N_LEGS = 6  # the length a file read without a frame must have (with one: len(sign) == len(turns) == len(q))
 
 
+def _is_mapping(x: object) -> TypeIs[dict[str, Any]]:
+    """A JSON object (a file's frame): fail closed on anything else, a null, a number, a string or a list of pairs."""
+    return isinstance(x, dict)
+
+
 def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
     """None (= unknown: fail closed) for a missing, unparseable or malformed file, and, given `frame`, for another sign/turns than it was written under."""
     try:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
         q, fr = tuple(float(x) for x in d["q_rad"]), d["frame"]
-        if d["v"] != 1 or not q or not all(map(math.isfinite, q)) or not {"sign", "turns"} <= fr.keys():
+        if d["v"] != 1 or not q or not all(map(math.isfinite, q)) or not _is_mapping(fr) or not {"sign", "turns"} <= fr.keys():
             return None
         if not len(q) == len(fr["sign"]) == len(fr["turns"]) or (frame is None and len(q) != N_LEGS):
             return None
         if frame is not None and (fr["sign"], fr["turns"]) != (list(frame["sign"]), list(frame["turns"])):
             return None
-        return LastPose(q, fr, int(d["seq"]), float(d["t"]))
+        return LastPose(q, Frame(sign=fr["sign"], turns=fr["turns"], cal_rev=fr.get("cal_rev")), int(d["seq"]), float(d["t"]))
     except (OSError, ValueError, KeyError, TypeError, OverflowError):  # (OverflowError: int(inf), a "seq" of 1e400)
         return None
 

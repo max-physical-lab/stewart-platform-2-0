@@ -79,7 +79,7 @@ def engine(machine_text="real:dev", state="off") -> tuple[Any, Machine]:
     m = Machine(state=state)
     return SimpleNamespace(
         machine=machine_text, m=m, runner=SimpleNamespace(failed=None), calls=calls,
-        _last_t=None, clock=SimpleNamespace(now=lambda: 0.0),
+        last_t=None, clock=SimpleNamespace(now=lambda: 0.0),
         begin_enable=lambda: calls.append("begin_enable"), do_release=lambda: calls.append("release"),
         do_stop=lambda why: calls.append(("stop", why)),
     ), m

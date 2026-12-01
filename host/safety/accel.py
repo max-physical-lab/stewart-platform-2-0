@@ -19,7 +19,7 @@ A_MOTOR_BOUND = 86650.0  # deg/s²: the motor's bound (0.8·amax/N, the drive mo
 A_CLEAN_OBS = 5000.0  # deg/s²: the largest camera-checked clean level
 A_SLIP_OBS = 6000.0  # deg/s²: the lowest observed slip (stochastic)
 A_LIM = min(A_MOTOR_BOUND, A_CLEAN_OBS)  # deg/s²: the user's cap, at the clean level, under the lowest slip
-A_LIM_NOTE = "transmission slips from 6,000 deg/s² (camera, 2026-11-29); clean at 5,000; user cap 5,000 (X68, L5)"
+A_LIM_NOTE = "transmission slips from 6,000 deg/s² (camera, 2026-11-29); clean at 5,000; user cap 5,000"
 A_TRIM = math.degrees(1.0)  # deg/s² (1 rad/s²): the cap's share the host's trim ramp holds (host/level.py RAMP_ACC); the guard reads plan + trim
 A_PLAN = A_LIM - A_TRIM  # deg/s²: the room every plan, admission and certification is held to; a plan at it under a ramping trim stays
 # within A_LIM (the trim adds to the plan's own acceleration at the guard, so the plan keeps this much room)
@@ -113,7 +113,7 @@ def refuse_if_over(theta_deg: ArrayLike, dt: float, what: str) -> None:
     acc, k, leg = peak_accel(theta_deg, dt)
     if not plannable(acc):
         raise ValueError(f"{what}: crank acceleration {acc:,.0f} deg/s² at t = {k * dt:.4f} s (leg {leg}) > {A_PLAN:,.0f} deg/s² "
-                         f"(the cap {A_LIM:,.0f} less the trim's {A_TRIM:.0f}; {A_LIM_NOTE}): refused, not smoothed (X68)")
+                         f"(the cap {A_LIM:,.0f} less the trim's {A_TRIM:.0f}; {A_LIM_NOTE}): refused, not smoothed")
 
 
 def guard_reading(dq: NDArray[np.float64], dt: float, v_prev: NDArray[np.float64], dt_prev: float) -> NDArray[np.float64]:
@@ -146,7 +146,7 @@ class AccelGuard:
                 leg = int(np.argmax(a))
                 if not within(float(a[leg])):
                     raise RuntimeError(f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > "
-                                       f"{A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped (X68)")
+                                       f"{A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped")
             self.prev_v, self.prev_dt = (q - self.prev_q) / dt, dt
         self.n += 1
         self.prev_t, self.prev_q = t, q

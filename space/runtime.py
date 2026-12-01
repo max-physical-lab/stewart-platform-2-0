@@ -203,7 +203,8 @@ class Space:
         pose, P = _pose(pose), self._platform()
         sp = self.srv.space
         coll, limits = sp.collider, sp.limits
-        assert coll is not None and limits is not None  # SpaceState builds the full space
+        if coll is None or limits is None:  # SpaceState builds the full space
+            raise RuntimeError("the space is not built: no collider or limits")
         with self.srv.lock:
             r = P.solve(pose)  # transactional: on failure P stays
             if not r.ok:
@@ -261,7 +262,8 @@ class Space:
         parts come closer than the margin (the meshes). No operational error ball: that is `check`'s, for where a command may go."""
         from space.kinematic import kinematic  # the engine's process only
         sp = self.srv.space
-        assert sp.collider is not None  # SpaceState builds the full space
+        if sp.collider is None:  # SpaceState builds the full space
+            raise RuntimeError("the space is not built: no collider")
         with self.srv.lock:
             P = self._platform()
             P.reset()

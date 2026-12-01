@@ -1,6 +1,7 @@
 """host/safety/ladder.py: the scale ladder (the values realscripts had), the stage of a mode, the signature, and the evidence store (flock,
 atomic rewrite, one machine's runs only). Pure: tmp files, no simulator."""
 
+import dataclasses
 import json
 import multiprocessing as mp
 from datetime import datetime, timezone
@@ -103,3 +104,10 @@ def test_two_processes_adding_at_once_keep_every_entry(tmp_path):
 def test_stages_are_the_two_of_the_table():
     assert list(STAGES) == ["S1", "S2"]
     assert {n for n, s in STAGES.items() if s.graded} == {"S2"}
+
+
+def test_evidence_dict_carries_every_field():
+    """to_dict is hand-listed: a new Evidence field must reach the evidence file, or it is dropped without a sound."""
+    ev = Evidence(stage="S1", mode="real", machine="real:dev", scale=0.25, secs=1.0, ended="2026-12-01T00:00:00Z", ok=True,
+                  checks=[], sig="s", at="2026-12-01T00:00:00Z")
+    assert set(ev.to_dict()) == {f.name for f in dataclasses.fields(Evidence)}

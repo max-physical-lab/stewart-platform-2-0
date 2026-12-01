@@ -103,7 +103,8 @@ def _is_ranges(reply: object) -> TypeIs[dict[str, object]]:
 
 
 def _ranges_reply(reply: object) -> dict[str, object]:
-    assert _is_ranges(reply)  # the wall's ranges reply (wallgate.Work.ranges)
+    if not _is_ranges(reply):  # the wall's ranges reply (wallgate.Work.ranges)
+        raise TypeError(f"a ranges reply is a dict, not {type(reply).__name__}")
     return reply
 
 

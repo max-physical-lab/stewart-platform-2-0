@@ -1,4 +1,4 @@
-"""The crank's acceleration against the cap (X68), at the host tick: a certification refuses a path past it (realscripts, realtwin) and the
+"""The crank's acceleration against the cap, at the host tick: a certification refuses a path past it (realscripts, realtwin) and the
 runtime guard (realrun's AccelGuard) stops a commanded crank past it. The rig is the assets' (plant/plant.py ASSETS)."""
 
 import json
@@ -36,7 +36,7 @@ def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_
     assert A_LIM == 5000.0
     with pytest.raises(ValueError, match=rf"{acc:,.0f} deg/s² at t = {k / RATE:.4f} s \(leg {leg}\) > {accel.A_PLAN:,.0f}") as e:
         accel.check_poses(_rig(), poses, RATE, "excite")
-    assert "refused, not smoothed (X68)" in str(e.value)
+    assert "refused, not smoothed" in str(e.value)
 
 
 def test_excite_at_the_default_scale_is_inside_the_cap():

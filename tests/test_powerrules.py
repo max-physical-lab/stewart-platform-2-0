@@ -1,4 +1,4 @@
-"""host/safety/powerrules.py: one rule set for power on sim, emu and real, both rigs (04 §7.2). Pure and fast."""
+"""host/safety/powerrules.py: one rule set for power on sim, emu and real, both rigs. Pure and fast."""
 
 import itertools
 
