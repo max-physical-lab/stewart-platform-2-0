@@ -150,7 +150,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */
 #define FW_ABS_AXIS 16384
 #define FW_NO_TURN INT16_MIN /* ORIGIN: this leg's turns are not changed */
-/* |whole turns| a CONFIG or ORIGIN may name (host/cal/calib.py MAX_TURNS: the full space spans -6.2..+3.8 turns); the refusals quote it */
+/* |whole turns| a CONFIG or ORIGIN may name (the full space spans -6.2..+3.8 turns); the host reads it (host/link/wiremsg.py MAX_TURNS) and the refusals quote it */
 #define FW_MAX_TURNS 40
 /* stringize a macro's value, so a refusal's text is built from the constant it names */
 #define FW_STR_(x) #x

@@ -33,11 +33,9 @@ import numpy as np
 
 from core import paths
 from ..link.wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
-from ..link.wiremsg import N
+from ..link.wiremsg import MAX_TURNS, N, RATIO  # MAX_TURNS: fw_cfg.h via fwcfg.const; RATIO: the gearbox (wiremsg owns both)
 VERSION = 1
-RATIO = 16  # the gearbox (rig.json gearbox.ratio; tests/test_calib.py checks it)
 TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
-MAX_TURNS = 40  # |turns| beyond this is not a crank (the full space spans -6.2..+3.8 turns of 22.5°)
 MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
 FIELDS = {  # field -> (the bring-up step that makes it)
     "legmap": "docs/bringup.md §1 (CAN address <-> leg: ident/legmap.py, signed off by the user against the wiring)",
