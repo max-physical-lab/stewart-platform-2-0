@@ -372,16 +372,16 @@
 | 416 | ![](416-replay-compare-tape-legs.jpg) | 比較（`?run=run-20261127-231252&vs=run-20261128-002032`）：B 的設定點以橘色幽靈在 B 自己的時間上畫出；facts 列 `vs run-20261128-002032`，兩份指令根不同，警告 `not the same command`。 |
 | 417 | ![](417-shadow-A.jpg) | 影子 UI 草圖 A（推薦）：真機白色、影子為半透明琥珀疊加機、Compare 視窗放數字（rms、延遲、最大、偏差）、晶片 TRACKING。**草圖，數字是示意，未實測**；U11 方案 A。 |
 | 418 | ![](418-shadow-B.jpg) | 影子 UI 草圖 B：不加第二個幽靈，真機各腿依 `res.now` 著色，旁邊逐腿條形。**草圖，未實測**；方案 B 只在使用者要求時切換。 |
-| 419 | ![](419-shadow-C.jpg) | 影子 UI 草圖 C：分割視窗（Real \| Shadow）同步；兩份渲染成本加倍，純 sim 無意義。**草圖，未實測**；至多作為 U7 工作區模式。 |
+| 419 | ![](419-shadow-C.jpg) | 影子 UI 草圖 C：分割視窗（Real \| Shadow）同步；兩份渲染成本加倍，純 sim 無意義。**草圖，未實測**；至多作為工作區模式。 |
 | 420 | ![](420-shadow-compare-m.jpg) | Compare 視窗（`m`，桌面一欄）：狀態晶片 TRACKING、rms／delay、逐腿殘差條、最大／偏差／讀數／覆蓋率／錨定年齡、`shadow off` 按鈕、10 s 圖。**工作台示意**：以合成的影子幀在真實 desk 與 PLAN 上渲染（無硬體、無 3D 幽靈）；寬度不溢出（scrollWidth＝clientWidth）、高度不截斷。 |
 | 421 | ![](421-shadow-compare-s.jpg) | 同一視窗的 `s` 尺寸：rms 與 delay 兩行完整（標籤縮成 `rms`／`delay`），詳細區隱藏（`data-min=m`），無溢出。**工作台示意**，同上。 |
-| 422 | ![](422-u7-tabs-control.jpg) | U7 B1 頂部分頁（草圖）：Control 分頁，只留 Power／Target／Script 三卡；舞台為真實 3D（agent 頁 iframe，`model.glb`），窗格為真實 `makeDesk`＋真實 CSS。**內容靜態、數字未實測**；截圖 800×520（窗格上限）。 |
+| 422 | ![](422-u7-tabs-control.jpg) | 頂部分頁（草圖）：Control 分頁，只留 Power／Target／Script 三卡；舞台為真實 3D（agent 頁 iframe，`model.glb`），窗格為真實 `makeDesk`＋真實 CSS。**內容靜態、數字未實測**；截圖 800×520（窗格上限）。 |
 | 423 | ![](423-u7-tabs-monitor.jpg) | 同一草圖的 Monitor 分頁：Now／Drives／Tracking／Time。**草圖，未實測**。 |
-| 424 | ![](424-u7-rail-control.jpg) | U7 B2 左側圖示欄（草圖）：60 px 欄（Control／Monitor／Cal.）切換群組，Control 群組展開。**草圖，未實測**。 |
+| 424 | ![](424-u7-rail-control.jpg) | 左側圖示欄（草圖）：60 px 欄（Control／Monitor／Cal.）切換群組，Control 群組展開。**草圖，未實測**。 |
 | 425 | ![](425-u7-rail-calibrate.jpg) | 側欄 Cal.：Calibrate 卡（六腿列、Current／Zero 按鈕）與 History 卡。**草圖，未實測**。 |
-| 426 | ![](426-u7-palette-open-cal.jpg) | U7 B3 指令面板（草圖）：⌘K 開啟，輸入 `cal` 篩選，列出動詞與 free／lease 標記；舞台全幅，無常駐窗格。**草圖，未實測**。 |
+| 426 | ![](426-u7-palette-open-cal.jpg) | 指令面板（草圖）：⌘K 開啟，輸入 `cal` 篩選，列出動詞與 free／lease 標記；舞台全幅，無常駐窗格。**草圖，未實測**。 |
 | 427 | ![](427-u7-palette-picked.jpg) | 同一面板選 `calrun.trim` 後關閉，開出 Calibrate·trim 小卡與 Now 卡。**草圖，未實測**。 |
-| 428 | ![](428-rb-a-rail-card.jpg) | U-P3-1 runbook A（草圖）：左欄直立 6 步卡，每步標 ✓ 完成／進行中／下一步／gate 阻擋原因（verb 取自 12 §3.5）。**狀態為示意，未實測**。 |
+| 428 | ![](428-rb-a-rail-card.jpg) | runbook A（草圖）：左欄直立 6 步卡，每步標 ✓ 完成／進行中／下一步／gate 阻擋原因。**狀態為示意，未實測**。 |
 | 429 | ![](429-rb-b-strip.jpg) | runbook B（草圖）：底列橫向 6 步磚取代 Now／Time 底列，阻擋原因直接寫在磚上。**示意，未實測**。 |
 | 430 | ![](430-rb-c-next-card.jpg) | runbook C（草圖）：右側「Next」卡，大按鈕＋gate 說明＋前 4 步。**示意，未實測**。 |
 | 431 | ![](431-console-sim-desktop.jpg) | 頂列改成右上固定 console 卡（sim）：機器徽章＋時鐘、DRIVER、E-stop＋End loads、MODE 分段、TIME、WORLD（Move／Hand、Pitcher／Disturb 視窗開關）、狀態行、tabs／Ghost／View ▾／⌘K；右欄排在卡片下。 |
@@ -393,8 +393,8 @@
 | 437 | ![](437-calibrate-manual-vision.jpg) | Calibrate 兩模式 Manual｜Vision；SIM 沒有相機，Vision 灰掉（hello.verbs 無 cal.vision）。current mA 輸入框加了標籤。 |
 | 438 | ![](438-components-waits.jpg) | Components：Collision 移到 Calibration；等待中的視窗改成琥珀色虛線框＋「waits: …」徽章（取代斜體），等待中的項目佔整列：Collision 等 Streaming 或 Move、Ball 等 Balance。 |
 | 439 | ![](439-console-compact-desktop.jpg) | console 由 7 列收成 5 列：End loads 併進 TOOL 列尾、狀態併進 foot（user 11-30：「空間利用率差、層次感死亡」）；Pose control 的錯誤訊息（bad tone）不再截斷，整段顯示。1600×1000。 |
-| 440 | ![](440-both-view-real.jpg) | Both 視圖（REAL hub `?view=both`，b1a94a77）：左＝shadow 雙生（琥珀，同一份實機指令位元組驅動的模擬機），右＝實機；兩台斷電垂下的姿態一致。之前雙生只有底座：頁面把判語 `off`（實機關機）當成不畫（f4046df8），且 P2.6 因 felix lane 負載的 overrun 讓 shadow 永遠暫停（X78，關機時不設閘）。 |
-| 441 | ![](441-real-acceptance-gui.jpg) | REAL 5 姿態驗收（11-30，main 4ee11ba9）——GUI：Playground Move 5 段（x −10；y +10、z −3；roll −2°／pitch +2°；yaw −10°、z +3；Rest），實測對 setpoint 誤差 ≤ 0.052 mm、≤ 0.033°，無 fault。CLI：`move --target … --speed 0.3` 6 段（home、x+10、y−10/z36、roll2/pitch−2、yaw10/z30、home）≤ 0.05 mm、≤ 0.026°（首輪第 3 段觸發 X79 → 修；第二輪 leg 1 靜默掛起 X80 → Release/Enable 後重跑全過）。 |
+| 440 | ![](440-both-view-real.jpg) | Both 視圖（REAL hub `?view=both`，b1a94a77）：左＝shadow 雙生（琥珀，同一份實機指令位元組驅動的模擬機），右＝實機；兩台斷電垂下的姿態一致。之前雙生只有底座：頁面把判語 `off`（實機關機）當成不畫（f4046df8），且 felix lane 負載造成的 overrun 讓 shadow 永遠暫停（關機時不設閘）。 |
+| 441 | ![](441-real-acceptance-gui.jpg) | REAL 5 姿態驗收（11-30，main 4ee11ba9）——GUI：Playground Move 5 段（x −10；y +10、z −3；roll −2°／pitch +2°；yaw −10°、z +3；Rest），實測對 setpoint 誤差 ≤ 0.052 mm、≤ 0.033°，無 fault。CLI：`move --target … --speed 0.3` 6 段（home、x+10、y−10/z36、roll2/pitch−2、yaw10/z30、home）≤ 0.05 mm、≤ 0.026°（首輪第 3 段出問題，已修；第二輪 leg 1 靜默掛起，Release/Enable 後重跑全過）。 |
 | 442 | ![](442-vision-live-dark.jpg) | Vision Live（REAL，cc05f3d3，11-30 17:45 天黑）：每列說明為何不可判（「0 corners seen: ≥ 12 are needed」）、τ 狀態列、Measure τ；首列 0.10 s 出現（判官子行程隨 hub 預熱；先前每次 Live 冷啟動數秒無列）。 |
 | 443 | ![](443-board-camera-day-75-corners.jpg) | camd `/snap`（16:50，白天）：75/88 角點。**`/snap` 會畫綠圈在角點上**：在它上面量偵測抖動會被圈汙染（11-30 誤判一次），量測要用 `/record` 的原始幀。 |
 | 444 | ![](444-board-camera-dusk-default-9-corners.jpg) | 同一場景 17:10 黃昏（平均灰階 27）：OpenCV 預設偵測器 9 角點；改單一閾值窗 33 px、常數 2（`vision/target.py`）後 60 角點，白天 74.6 不變、每幀 56 → 19 ms。17:30 後平均灰階 17，任何參數都 ≤ 9 角點：板子要補光。 |

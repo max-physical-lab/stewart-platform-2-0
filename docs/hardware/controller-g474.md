@@ -138,7 +138,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 事件 | 偵測 | 處置 |
 |---|---|---|
 | 0x9D 跳脫 | 0x3E = 1 或 0x3A = 0 | 其餘五顆 F5 保持現位 → 排除原因 → `0x3D`（不回覆；之後 300 ms 內不送請求）→ 等 1.4 s 自動重新致能 → 座標重同步（model §5）→ 緩慢回 home |
-| 驅動器不跟隨 F5（靜默掛起） | hardened：F5 目標走了 > `FW_FOLLOW_SPAN`（2 × `FW_FOLLOW_MOVE` ＝ 0.5° 曲柄；原 2.0°，X80：慢速小幅移動下的掛起抓不到）之後 `FW_FOLLOW_WIN`（0.3 s），而該腿的讀數沒動過 `FW_FOLLOW_MOVE`（0.25°）（`core/fw_reads.c` `follow_check`；目標不動的凍結不算） | fault `leg N: drive does not follow F5 (...)`，各腿保持目標；再讀 `0x35`／`0x39`／`0x32` 附一行診斷到 fault 文字；恢復＝見下「靜默掛起」 |
+| 驅動器不跟隨 F5（靜默掛起） | hardened：F5 目標走了 > `FW_FOLLOW_SPAN`（2 × `FW_FOLLOW_MOVE` ＝ 0.5° 曲柄；原 2.0°：慢速小幅移動下的掛起抓不到）之後 `FW_FOLLOW_WIN`（0.3 s），而該腿的讀數沒動過 `FW_FOLLOW_MOVE`（0.25°）（`core/fw_reads.c` `follow_check`；目標不動的凍結不算） | fault `leg N: drive does not follow F5 (...)`，各腿保持目標；再讀 `0x35`／`0x39`／`0x32` 附一行診斷到 fault 文字；恢復＝見下「靜默掛起」 |
 | 單顆無回應 | 未回請求 150 ms 逾時 ×3 | 視為 fault：其他腿保持；那顆有 0x98，300 ms 後自己停 |
 | 匯流排 bus-off | `PSR.BO` | §4 的恢復程序；如果是馬達端 bus-off → 該顆斷電重上 → 只對該顆重跑開機步驟 2–4（不必重開主控，A4 的根因是座標在主控、已由步驟 3 解決） |
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |

@@ -37,8 +37,8 @@
 | `com.stewart2.lanewatch` | `deploy/launchd/com.stewart2.lanewatch.plist.in` | `tools/lanewatch.sh --continue-stopped`，KeepAlive；腿不安全時把 lane 工作降到背景 QoS，從不停工作 | `~/deploy/real/tools/lanewatch.sh` |
 
 - **部署**：`sh deploy/deploy-felix.sh sim|real|camd <sha|main>`：每個 sha 一個 worktree `~/deploy/sp2-<sha12>`，`~/deploy/<svc>` 符號連結指向它，`launchctl kickstart -k`；超時自動切回前一個目錄。real 不得領先 sim（U16）。
-- **camd**：相機的 TCC 授權只給 Terminal，launchd 拿不到（`camd.plist.in` 註解；app-bundle 變體為 P3.10）。現行 `deploy/camd.command`（登入項目）在 Terminal 中 `cd ~/deploy/real && sh deploy/sp2-host.sh camd`，迴圈重啟。
-- **felix 現況**（2026-11-30 14:xx）：與意圖布局一致：8730＝`com.stewart2.sim`（`~/deploy/sim`）、8731＝`com.stewart2.real`、`com.stewart2.backup`（每日 04:20）、`com.stewart2.lanewatch` 皆已載入；`com.stewart2.twin` 已退役（plist 在 `~/sp2-state/legacy/`，`~/deploy/sp2-live` 依 00-R28 留作回滾 7 天）。唯一例外是 camd：經 `camd.command` 在 Terminal 跑（相機 TCC），啟動時 `cd ~/deploy/real`，所以重啟才會換成新部署的程式碼。以 `launchctl print` 與 `ls -l ~/deploy` 為準。
+- **camd**：相機的 TCC 授權只給 Terminal，launchd 拿不到（`camd.plist.in` 註解；app-bundle 變體尚未實作）。現行 `deploy/camd.command`（登入項目）在 Terminal 中 `cd ~/deploy/real && sh deploy/sp2-host.sh camd`，迴圈重啟。
+- **felix 現況**（2026-11-30 14:xx）：與意圖布局一致：8730＝`com.stewart2.sim`（`~/deploy/sim`）、8731＝`com.stewart2.real`、`com.stewart2.backup`（每日 04:20）、`com.stewart2.lanewatch` 皆已載入；`com.stewart2.twin` 已退役（plist 在 `~/sp2-state/legacy/`，`~/deploy/sp2-live` 留作回滾 7 天）。唯一例外是 camd：經 `camd.command` 在 Terminal 跑（相機 TCC），啟動時 `cd ~/deploy/real`，所以重啟才會換成新部署的程式碼。以 `launchctl print` 與 `ls -l ~/deploy` 為準。
 
 ## 互斥（同一顆 G474）
 
