@@ -5,12 +5,13 @@
 // or drawn shorter; a twist's arc is rebuilt only when its sweep moves half a degree. Nothing animates by itself but the
 // ripples. The plate's pose comes from draw.js; the colours are the tokens (TARGETS), never literals.
 import { token } from 'hwc/shared/tokens.js';
+import { RAD_PER_DEG } from '../../shared/units.js';
 import { RIM_FRAC } from './gpick.js';
 import { TARGETS } from './gtarget.js';
 
 const ARC_SHARE = 0.94; // the twist's arc radius, of the plate's radius (rig.json)
 const RING = { inner: 12, outer: 19, seg: 48 }; // the charge ring, mm and segments
-const TURN_STEP = 0.5 * Math.PI / 180; // a twist's arc is rebuilt only when its sweep moves this much (rad)
+const TURN_STEP = 0.5 * RAD_PER_DEG; // a twist's arc is rebuilt only when its sweep moves this much (rad)
 const TONES = ['live', 'ok', 'bad'];
 // the words a result reads in plain English: view.js and model.js say 'settled X s' and 'not settled'; the line says at rest
 export const plainWords = (t) => t.replace(/not settled/g, 'not at rest').replace(/settled (\d+(?:\.\d+)?) s/g, 'at rest after $1 s')

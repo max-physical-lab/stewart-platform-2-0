@@ -10,8 +10,9 @@
 // 'terminal' for by speed), arc 'low' | 'high', spin rev/s (backspin > 0,
 // topspin < 0: about the horizontal axis across its way)}.
 
+import { RAD_PER_DEG } from '../../shared/units.js';
+
 export const BY = ['rest', 'speed', 'elevation', 'time', 'apex'];
-const RAD_PER_DEG = Math.PI / 180; // (shared/units.js's DEG_PER_RAD is the inverse)
 
 // The sim action's fields for a shot (host/pitch.py's aimed form).
 export function command(s) {

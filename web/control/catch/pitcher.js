@@ -15,6 +15,7 @@
 // sliders; large: spin and the numbers.
 import { show } from '../hostwords.js';
 import { svg } from '../../shared/dom.js';
+import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
 import { button, el, note, put, select, tag } from '../ui.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
@@ -125,7 +126,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     return b === 'time' ? 0.8 : 0;
   }
   function draw() {
-    const [x, y] = shot.aim, a = (shot.azimuth * Math.PI) / 180, side = shot.by !== 'rest' && shot.distance > 0;
+    const [x, y] = shot.aim, a = shot.azimuth * RAD_PER_DEG, side = shot.by !== 'rest' && shot.distance > 0;
     ball.setAttribute('cx', x); ball.setAttribute('cy', -y);
     const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
     hand.setAttribute('cx', hx); hand.setAttribute('cy', hy);
@@ -158,7 +159,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     if (!grab) return;
     const p = at(e);
     if (grab === 'ball') set({ ...shot, aim: clampDisc(p, plate * 1.2, 0).map(Math.round) });
-    else set({ ...shot, azimuth: Math.round((Math.atan2(p[1], p[0]) * 180) / Math.PI + 360) % 360 });
+    else set({ ...shot, azimuth: Math.round(Math.atan2(p[1], p[0]) * DEG_PER_RAD + 360) % 360 });
   });
   const release = () => { grab = null; };
   pad.addEventListener('pointerup', release);
