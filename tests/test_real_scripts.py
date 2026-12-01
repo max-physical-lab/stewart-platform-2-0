@@ -71,7 +71,7 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
             await a.send_str(json.dumps({"type": "script", "name": "excite"}))
             assert "running" in (await next_msg(a, "refused", re="script"))["message"]
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held
-            f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)  # D9: the label stays (a finished script is still Script)
+            f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)  # the label stays (a finished script is still Script)
             assert live.completed == 0.25  # (run to its end: the next rung is 0.4)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.send_str(json.dumps({"type": "stopScript"}))
@@ -92,7 +92,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 10)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
             await frame_where(a, lambda m: m["host"]["script"] is not None, 60)  # running (the label is still the first run's)
-            await a.close()  # the leader leaves: the certified run goes on to its end and is held there (X79: held mid-way, the setpoint's
+            await a.close()  # the leader leaves: the certified run goes on to its end and is held there (held mid-way, the setpoint's
             #   speed fell to 0 in one tick): its length and the way home, not the old 10 s
             await until(lambda: live.session.mode == "idle" and live.started_by is None, 60)
     run(go(), 300)

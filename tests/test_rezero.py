@@ -185,7 +185,7 @@ def test_a_failed_commit_rolls_the_origin_back(tmp_path, monkeypatch):
 
 
 def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(tmp_path, monkeypatch):
-    """Acceptance (P0.3): a first-round success on an existing file makes exactly two store writes (begin, commit); each further round, one
+    """Acceptance: a first-round success on an existing file makes exactly two store writes (begin, commit); each further round, one
     more (the same operation's begin again). The first round's ORIGIN reads wrong here, so a second round is what succeeds."""
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))

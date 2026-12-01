@@ -1,4 +1,4 @@
-"""The host -> page /ws contract (audit A59, D48): the simulated machine's hello and frame (the emulator served as the hub serves it:
+"""The host -> page /ws contract: the simulated machine's hello and frame (the emulator served as the hub serves it:
 host/served/reallive.py) pass hwc's contract (hwc.wire.check: hwc/1's required keys, against the robot.json the rig reads as:
 host/robotjson.py); the consumer keys beside them (hello's extensions, frame's host and sim blocks) match host/schema/page.schema.json,
 which is the one list of what the page reads; and every read path in web/ exists in that schema or in hwc/1's core. The page swallows

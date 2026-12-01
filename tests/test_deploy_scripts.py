@@ -237,7 +237,7 @@ def felix_deploy(tmp: Path, *, svc: str = "sim", installed: bool = True, live: b
                  env_file: str | None = "SP2_MACHINE=emu\n", dirty: bool = False, args: tuple[str, ...] = ()
                  ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
-    an optional `<svc>` symlink, shims for uv (the X2 check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
+    an optional `<svc>` symlink, shims for uv (the stale-assets check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
     (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing: the sim hub's /api/deploy and the
     poll both). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
     git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")

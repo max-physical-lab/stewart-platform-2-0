@@ -1,4 +1,4 @@
-"""13 §A6 (04 P1.12): a fatal session ends `host.server --machine emu` with exit code 75 (EX_TEMPFAIL, launchd's restart) after the
+"""A fatal session ends `host.server --machine emu` with exit code 75 (EX_TEMPFAIL, launchd's restart) after the
 drives were told stop (the event log's `closed`), and a watching page hears `{"type": "fatal", "why"}` before the process goes.
 The fatal is a real one of the session's own (frames that fail FRAME_FAILS in a row: `realframe.frame` made to raise in the child);
 the server is a real subprocess on a free port, nothing but the emulator's pty is opened."""
@@ -58,7 +58,7 @@ def test_a_fatal_session_tells_the_pages_and_exits_75(tmp_path):
     kinds = [m["type"] for m in got]
     fatal = next(m for m in got if m["type"] == "fatal")
     assert kinds[0] == "hello" and "frame broken on purpose" in fatal["why"], kinds
-    assert any(m.get("fatal") for m in got if m["type"] == "error"), kinds  # (the old fatal error is still said: pages before P1.12)
+    assert any(m.get("fatal") for m in got if m["type"] == "error"), kinds  # (the old fatal error is still sent to older pages)
     assert code == FATAL_CODE, code
     events = [json.loads(line)["kind"] for line in log.read_text().splitlines()]
     assert events.count("closed") == 1, events[-5:]  # the drives were told stop before the exit

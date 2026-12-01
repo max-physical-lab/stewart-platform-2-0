@@ -100,7 +100,7 @@ def test_one_page_drives_any_page_stops():
         assert admit(2, free) is None and lease.holder == 1  # every page's, and they take nothing
     assert admit(2, {"type": "sim", "action": "pause", "on": False}) is not None  # a Resume moves it
     assert admit(2, {"type": "power", "action": "enable"}) is not None
-    assert admit(2, {"type": "power", "action": "release"}) is not None  # guarded on every kind: the holder's (verbs, 04 §7.4)
+    assert admit(2, {"type": "power", "action": "release"}) is not None  # guarded on every kind: the holder's
     now[0] = LEASE + 0.1  # the holder silent past LEASE: the next page's
     assert admit(2, go) is None and lease.holder == 2
     lease.leave(2)  # its page closed

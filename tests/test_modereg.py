@@ -8,7 +8,7 @@ from host.modereg import MODES, ModeSpec, hello_modes
 
 
 def test_the_registry_names_every_mode_the_host_runs():
-    assert list(MODES) == ["idle", "stream", "move", "script", "balance"]  # (prune B: Catch, Return, Rally out)
+    assert list(MODES) == ["idle", "stream", "move", "script", "balance"]  # (Catch, Return and Rally are gone)
 
 
 def test_only_balance_homes_first():

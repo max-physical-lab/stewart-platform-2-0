@@ -1,4 +1,4 @@
-"""host/applied.py (P3.9): the host applies only what a step fitted, and the board's model as skipwatch.Model has it."""
+"""host/applied.py: the host applies only what a step fitted, and the board's model as skipwatch.Model has it."""
 
 import json
 import subprocess

@@ -179,7 +179,7 @@ def test_a_g474_found_booting_with_drives_on_is_told_stop_at_connect_and_a_refus
 
 
 def test_config_not_sent_to_booting_g474_with_drive_on():
-    """Q2 (04 P1.1): a G474 booting with drives it found on holds a config that is not ours: a CONFIG under power would make a leg jump a
+    """A G474 booting with drives it found on holds a config that is not ours: a CONFIG under power would make a leg jump a
     turn, so none is sent at connect (the connect is refused, naming why) nor by the runtime resend."""
     g = FakeG474(state="booting", cfg=0, adopted=True)
     m = machine(g)

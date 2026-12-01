@@ -1,6 +1,6 @@
 """host/served/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
-drives nothing, then a move that runs to a Hold at its target, also when its page leaves mid-way (X79); (the Z-move page is retired with the
-legs daemon: P1.8)."""
+drives nothing, then a move that runs to a Hold at its target, also when its page leaves mid-way (the Z-move page is retired with the
+legs daemon)."""
 
 import json
 
@@ -43,7 +43,7 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             await a.send_str(json.dumps(_move(z0 + 8)))
             assert "still moving" in (await next_msg(a, "refused", re="move"))["message"]
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held, by the watchdog
-            assert live.session.mode == "move"  # D9: still Move, the move over
+            assert live.session.mode == "move"  # still Move, the move over
             await frame_where(a, lambda m: m.get("mode") == "move" and m["host"]["move"] is None)
             assert abs(live.session.host.setpoint[2] - (z0 + 4)) < 0.05
             await a.close()
@@ -53,8 +53,8 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
 
 
 def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
-    """X79 (11-30, the real machine): the CLI sends a move and leaves with its reply. Held mid-way, the setpoint's speed dropped to 0 in one
-    tick (30,394 deg/s² commanded: the X68 guard stopped the machine and the host died). A certified move ends at rest: it runs to its end."""
+    """On the real machine (11-30): the CLI sends a move and leaves with its reply. Held mid-way, the setpoint's speed dropped to 0 in one
+    tick (30,394 deg/s² commanded: the acceleration guard stopped the machine and the host died). A certified move ends at rest: it runs to its end."""
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)

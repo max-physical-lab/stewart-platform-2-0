@@ -1,5 +1,5 @@
 """The bring-up writes host/cal/calib.py's file, not a parallel one: the host's four fields are derived from the steps' sections and
-validated there at every save; `--real` lands where the host looks; `can` is not recorded from a link here (13 §A3: the hub's, P3.5c)."""
+validated there at every save; `--real` lands where the host looks; `can` is not recorded from a link here (the hub's)."""
 
 import json
 from dataclasses import replace
@@ -76,7 +76,7 @@ def test_the_flow_does_not_get_around_the_hosts_gate_for_the_real_machine(tmp_pa
         calibration_so_far(ctx, real)
     f.write_text(json.dumps({**json.loads(f.read_text() if f.exists() else "{}"), **PLACEHOLDER, "kind": "real", "steps": {}, "seq": 0}))
     ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None)
-    with pytest.raises(SystemExit):  # no link of its own any more (13 §A3): `can` is the hub's to record, or the human's
+    with pytest.raises(SystemExit):  # no link of its own any more: `can` is the hub's to record, or the human's
         bringup.main(["can", "--real", "--dir", str(tmp_path), "--machine", "real:/dev/cu.nonexistent"])
     c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None), real)  # a valid file passes the gate (no sign-off)
     assert c.is_identity

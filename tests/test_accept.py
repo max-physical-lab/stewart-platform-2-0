@@ -58,9 +58,9 @@ def test_each_motion_carries_its_baseline_and_the_sequence_is_the_pinned_one():
 
 def test_the_baseline_pins_both_delay_columns_and_the_worst_runs():
     b = accept.load()["baseline"]
-    assert b["roundtrip"]["max_err_deg"] == 3.601 and b["roundtrip"]["worst_run"] == "run-20261129-112837"  # X63 ③: 1.5 x q99 (was the worst run 2.497)
+    assert b["roundtrip"]["max_err_deg"] == 3.601 and b["roundtrip"]["worst_run"] == "run-20261129-112837"  # 1.5 x q99 (was the worst run 2.497)
     assert b["roundtrip"]["n_runs"] == 52 and b["roundtrip"]["delay_runs"] == 52
-    assert b["sequence"]["max_err_deg"] == 0.972 and b["sequence"]["worst_run"] == "run-20261129-115953"  # X63 ③ (was 0.651)
+    assert b["sequence"]["max_err_deg"] == 0.972 and b["sequence"]["worst_run"] == "run-20261129-115953"  # was 0.651
     assert b["sequence"]["n_runs"] == 14 and b["sequence"]["delay_runs"] == 14
     assert b["roundtrip"]["x47"]["old"] == {"max_err_deg": 2.707, "delay_ms": 13.0, "worst_run": "run-20261129-112717"}
     assert b["roundtrip"]["x61"]["previous"]["max_err_deg"] == 2.497 and b["sequence"]["x61"]["previous"]["max_err_deg"] == 0.651
@@ -160,7 +160,7 @@ def test_the_verdict_is_against_the_error_and_the_lag_tolerance():
     base = accept.load()["baseline"]["roundtrip"]
     tol = accept.tolerance_ms(base["delay_ms"], 1.25)  # the real machine's 800 Hz STATUS
     assert accept.verdict(2.0, tol - 0.1, base, tol) == "pass"
-    assert accept.verdict(3.7, tol - 0.1, base, tol) == "fail"  # the max error gate: 1.5 x q99 = 3.601 (X63 ③)
+    assert accept.verdict(3.7, tol - 0.1, base, tol) == "fail"  # the max error gate: 1.5 x q99 = 3.601
     assert accept.verdict(2.0, tol + 0.1, base, tol) == "fail"
     assert accept.verdict(0.0, None, base, tol) == "fail: no identifiable lag"
 

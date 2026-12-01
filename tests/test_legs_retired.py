@@ -1,4 +1,4 @@
-"""P1.14b: host/legs is retired and host.server is the one owner: one verb table, one set of safety rules, one calibration file. The legsd
+"""host/legs is retired and host.server is the one owner: one verb table, one set of safety rules, one calibration file. The legsd
 control (arrive, roundtrip, traj, EASE, RUN_PEAK, TH, gate) is in no module, and the retired :8740 is nowhere in code. The retired port is read
 from deploy/endpoints.json (its retirement note), never written here."""
 
@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LEGSD_CONTROL = {"arrive", "roundtrip", "EASE", "RUN_PEAK", "TH"}  # the daemon's own names (host/legs/engine.py, ops.py, daemon.py before P1.8)
+LEGSD_CONTROL = {"arrive", "roundtrip", "EASE", "RUN_PEAK", "TH"}  # the daemon's own names (host/legs/engine.py, ops.py, daemon.py)
 CODE_DIRS = ("host", "ident", "vision", "bench", "tools", "web", "tests")
 
 
@@ -62,7 +62,7 @@ def test_the_retired_port_appears_only_in_the_retirement_note():
 
 
 def test_rezero_has_one_caller_the_calrun_zero_apply_verb():
-    """P1.14c: the calibration file is written only through calrun.zero.apply (host/cal/calwrites.zero_apply -> host/cal/rezero.py). Any other call
+    """The calibration file is written only through calrun.zero.apply (host/cal/calwrites.zero_apply -> host/cal/rezero.py). Any other call
     to rezero() in production code is a second writer (tests may call it directly)."""
     callers = []
     for d in ("host", "ident", "vision", "bench", "tools"):

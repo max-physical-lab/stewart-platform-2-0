@@ -1,4 +1,4 @@
-"""The skip rule (host/cal/skiprule.py, 06 P3.7a): a single still never applies; a non-whole-tooth error is flagged, never applied; a leg that moved
+"""The skip rule (host/cal/skiprule.py): a single still never applies; a non-whole-tooth error is flagged, never applied; a leg that moved
 between two agreeing stills is refused; an untrusted still is not judged. Pure."""
 
 import numpy as np
@@ -69,4 +69,4 @@ def test_five_legs_off_is_not_global():
 def test_the_chance_of_a_tooth_and_the_sigma_source_are_recorded():
     assert R.chance_of_tooth() == pytest.approx(0.8)  # 2·0.45/1.125
     assert "0.11–0.16" in R.SIGMA_SOURCE and "38-still" in R.SIGMA_SOURCE
-    assert "P3.10" in R.SIGMA_REDERIVE
+    assert "re-measure" in R.SIGMA_REDERIVE

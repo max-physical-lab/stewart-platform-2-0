@@ -1,4 +1,4 @@
-"""calrun.step.run (P2.10, 13 A8): a bring-up step's analysis as a job; validate is the sim-vs-real gate and its verdict goes into the
+"""calrun.step.run: a bring-up step's analysis as a job; validate is the sim-vs-real gate and its verdict goes into the
 calibration store's validate section (actor calrun:validate, no host key)."""
 
 import pytest

@@ -1,4 +1,4 @@
-"""The hub's script path takes pose-hold beside excite (X32): the run's numbers are read from the command, the script is built from
+"""The hub's script path takes pose-hold beside excite: the run's numbers are read from the command, the script is built from
 them the same way in the hub and in the certify worker, and a pose-hold's bad numbers are refused with the reason."""
 
 import pytest

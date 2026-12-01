@@ -1,4 +1,4 @@
-"""`real:sn:<serial>` (13 §A7): the spec names the G474 by its USB serial number; the port is found when the machine is opened, and a G474
+"""`real:sn:<serial>`: the spec names the G474 by its USB serial number; the port is found when the machine is opened, and a G474
 that is not plugged in is `NoDevice` (a refusal the hub can retry, not a crash). Port lists are fakes: no hardware."""
 
 from types import SimpleNamespace

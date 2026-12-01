@@ -1,4 +1,4 @@
-"""host/planning.py plan_move holds the X68 crank acceleration cap itself (11-30), less the trim's share (A_PLAN, 12-01): a move planned at full speed is timed to the cap, so the
+"""host/planning.py plan_move holds the crank acceleration cap itself (11-30), less the trim's share (A_PLAN, 12-01): a move planned at full speed is timed to the cap, so the
 certification at the tick (host/safety/accel.py, the same check the way home and the runtime guard use) passes it, and the cap binds."""
 
 import numpy as np

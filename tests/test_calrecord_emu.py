@@ -44,7 +44,7 @@ def test_can_on_the_emulator_is_what_analyse_can_passes(sess, cal):
 
 
 def _home(s) -> None:
-    """H5 starts at home (z 32.5 since X75), and each repeat ends landed on the blocks (released): on again from rest, then the recipe's
+    """H5 starts at home (z 32.5), and each repeat ends landed on the blocks (released): on again from rest, then the recipe's
     "move to home" as ident's own H5 driver runs it (ident/step_can.py: a smoothstep in pose over 1.5 s). Not the certified way out: a
     landing is on the blocks by design (L2's R1 7.1° past its range on the emulator), outside the space, and none leaves it ("a way home
     is not on the hub yet": h5 itself never drives there)."""
@@ -73,8 +73,7 @@ def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
         _home(sess)
         calrecord.start(SimpleNamespace(session=sess), None, {"step": "h5"})
     o = analyse_h5(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]
-    # the landing spread is the bench's to decide (docs/bringup.md H5: the sim's back-drive is 0, a free fall): released from home (z 32.5
-    # since X75; before it home was the rest pose and a release barely fell) the emulated plate lands in more than one resting configuration
+    # the landing spread is the bench's to decide (docs/bringup.md H5: the sim's back-drive is 0, a free fall): released from home (z 32.5; before that, home was the rest pose and a release barely fell) the emulated plate lands in more than one resting configuration
     # (seed 3: [62.2, 48.2, 74.5, 41.3, 61.3, 55.8] deg three times in four, another the fourth). It is computed, not judged here.
     spread = [c for c in o.checks if c.name == "landing spread, worst leg (deg)"]
     assert len(spread) == 1 and isinstance(v := spread[0].value, float) and math.isfinite(v)

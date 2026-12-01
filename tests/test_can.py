@@ -87,8 +87,8 @@ def test_a_0x9d_write_replies_about_5_4_ms_after_it_is_sent_and_holds_the_frames
     d.request(0.0, served.append)
     _run(d, 0.0, 8e-3)
     assert replied == pytest.approx([0.5e-3 + WRITE]) and d.stall_config() == (0.4, 0.2)
-    assert abs(replied[0] - 5.4e-3) < TICK  # from its send (0, here on the wire at once): ~5.4 ms (prot §5)
-    assert served and served[0] >= 0.5e-3 + WRITE - 1e-9  # deaf while it writes, the request queued (prot §5)
+    assert abs(replied[0] - 5.4e-3) < TICK  # from its send (0, here on the wire at once): ~5.4 ms
+    assert served and served[0] >= 0.5e-3 + WRITE - 1e-9  # deaf while it writes, the request queued
     d.set_silence(8e-3, 0.3, replied.append)  # 0x98: no flash, replied when served
     _run(d, 8e-3, 10e-3)
     assert d.silence == 0.3 and replied[1] - 8e-3 <= TICK

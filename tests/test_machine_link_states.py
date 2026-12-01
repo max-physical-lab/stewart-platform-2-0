@@ -1,4 +1,4 @@
-"""A hub whose G474 is not plugged in is still served (13 §A7, U15 B): its session is absent (host/absent.py), its frames say
+"""A hub whose G474 is not plugged in is still served: its session is absent (host/absent.py), its frames say
 `machine.link = "no_device"`, every motion and calibration verb refuses with the code `no_device`, and host/link/relink.py takes the device
 over when it is plugged in (RealLive.adopt) and the frames go back to `connected`. Pure: the device, the port list and the open are fakes
 (the emulator's pty is the device's test, after the stamp: tests/test_realdiag_emu.py's fixtures)."""

@@ -1,4 +1,4 @@
-"""host/cal/boardstore.py (P3.4): the vision fit's sections, the basis, the twin gate, and the store's actor rules for the four vision writers.
+"""host/cal/boardstore.py: the vision fit's sections, the basis, the twin gate, and the store's actor rules for the four vision writers.
 Pure: no camera, no rig; the store is a tmp file (CalStore, fullsync off)."""
 
 import numpy as np

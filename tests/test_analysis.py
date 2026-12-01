@@ -60,7 +60,7 @@ def test_runstat_of_the_recorded_real_run_is_its_own_stat_line():
     rec = tape.read(REAL)
     assert rec.stat is not None and len(rec.ticks) == 2031
     now = tapestat.stat_of(rec)
-    assert set(now) - set(rec.stat) == {"delay_legs"} and set(rec.stat) <= set(now)  # the recording's stat line predates X47's delay_legs
+    assert set(now) - set(rec.stat) == {"delay_legs"} and set(rec.stat) <= set(now)  # the recording's stat line predates delay_legs
     assert abs(now["delay_ms"] - rec.stat["delay_ms"]) < 0.05 and 12.0 < now["delay_ms"] < 13.5  # (the fixture's ticks are rounded)
     assert abs(now["rms"] - rec.stat["rms"]) < 1e-4 and abs(now["max"] - rec.stat["max"]) < 1e-3
 

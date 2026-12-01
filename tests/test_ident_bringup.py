@@ -157,7 +157,7 @@ def test_applied_gives_the_host_and_the_sim_only_what_was_fitted(tmp_path, rig_j
     assert w.zero.sum() == 0 and w.cam is not None  # (the refit sim has no zero error: the host trims it away)
     ph = ap.placeholders()
     assert "drive kp, kv, td, J0, ceilings" not in ph and "camera latency" not in ph
-    assert "rim cameras: mounts (jig fit)" in ph  # never built: flagged (the ball fits left with the ball modes, prune B)
+    assert "rim cameras: mounts (jig fit)" in ph  # never built: flagged (the ball fits left with the ball modes)
     (tmp_path / "x").mkdir()
     empty = make_applied(tmp_path / "x", upto=None)
     assert empty.zero is None and empty.camera(cam0) is cam0 and empty.servo is None and "encoder zero error" in empty.placeholders()

@@ -1,7 +1,7 @@
 """host/served/realstream.py and the platform branch of host/streamverb.py: the real platform's stream follows its target through the simulation's
 own stream filter (host/streambudget.py stream_filter: StreamBudget at the setpoint's pose), and refuses, before anything changes, a machine not
 on or a pose where the machine rests that the budget does not hold. The unit tests stub the filter's budget (CrankBudget, or a stub that holds
-nothing); the last test builds the real one on the built assets (X76: the 6-D table it replaces held no cell at all)."""
+nothing); the last test builds the real one on the built assets (the 6-D table it replaces held no cell at all)."""
 
 import json
 import threading
@@ -89,7 +89,7 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
 
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
-    """X76's regression: on the built assets the real machine's filter has a budget where Stream starts (home) and shapes a 10 mm step."""
+    """Regression: on the built assets the real machine's filter has a budget where Stream starts (home) and shapes a 10 mm step."""
     from host.rate import HOST_HZ
     from space.scene import ASSETS
 
@@ -106,12 +106,12 @@ def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
 
 
 @pytest.mark.parametrize(("start", "target", "flip"), [
-    ([-1.21, 0.85, 1.76, 2.06, -9.82, 1.15], [0, 0, 5, 0, 0, 0], None),  # X76 on the emu: where the machine rested, to home z + 5
+    ([-1.21, 0.85, 1.76, 2.06, -9.82, 1.15], [0, 0, 5, 0, 0, 0], None),  # where the emu machine rested, to home z + 5
     ([0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 10], None),
     ([0, 0, 0, 0, 0, 0], [-20, 15, -10, 8, -8, 15], [20, -15, 10, -8, 8, -15]),  # flipped mid-way: the brake (M6)
 ])
 def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(start, target, flip):
-    """X76: from where the emu rested (pitch −9.8°) to home z + 5 the filter commanded 12,744 deg/s² (leg 3) and the X68 guard stopped the
+    """From where the emu rested (pitch −9.8°) to home z + 5 the filter commanded 12,744 deg/s² (leg 3) and the acceleration guard stopped the
     host: the drives' room was the filter's only bound. Its crank acceleration is held to the transmission's cap (Budget.a_crank), as checked
     by the runtime guard itself (host/safety/accel.py AccelGuard) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
     from kin.crank import CrankIK

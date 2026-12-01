@@ -1,6 +1,6 @@
 """The playground's exact messages (tests/fixtures/playground_msgs.json; the page's builders make them: tests/control_power.test.mjs)
 on the emulated hub, from a GUI connection (`?role=gui` with the server's own Origin, as a browser sends it): each takes effect or is
-refused as the host says, the hello says EMU, a release does what frame.power_can said it would, and claim.take is a person's (U2)."""
+refused as the host says, the hello says EMU, a release does what frame.power_can said it would, and claim.take is a person's."""
 
 import json
 import time
@@ -77,7 +77,7 @@ def test_a_person_takes_the_lease_an_agent_cannot():
             gui, hello = await _gui(c)
             f = await next_msg(gui, "frame")
             assert f["lease"]["holder"] == ya and f["lease"]["who"] == "bench"
-            assert f["machine"] == {"kind": "emu", "link": "connected", "why": None, "device": None, "sn": None}  # the pill's (P1.13; sn: real:sn:'s)
+            assert f["machine"] == {"kind": "emu", "link": "connected", "why": None, "device": None, "sn": None}  # the pill's
             await gui.send_str(json.dumps({"type": "power", "action": "enable"}))
             assert f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]  # hwc's words (hwc.serve.lease)
             await agent.send_str(json.dumps({"type": "claim", "action": "take"}))

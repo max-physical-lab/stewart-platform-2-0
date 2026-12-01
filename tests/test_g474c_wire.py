@@ -25,7 +25,7 @@ def status(rng: random.Random, **kw) -> Status:
     f = lambda: rng.choice([NAN, rng.uniform(-3, 3), 0.0, 1e-7, 12345.678901])
     base = dict(t=np.array([rng.choice([NAN, rng.uniform(0, 900)]) for _ in range(6)]), q=np.array([f() for _ in range(6)]),
                 state=rng.choice(wire.STATES), drives=tuple(rng.choice(wire.DRIVES) for _ in range(6)),
-                fault=rng.choice([None, "x", "legs [1, 2]: no reply 3× 150 ms (§6)", "a; b"]),
+                fault=rng.choice([None, "x", "legs [1, 2]: no reply 3× 150 ms", "a; b"]),
                 clearable=rng.random() < 0.5, now=rng.choice([NAN, rng.uniform(0, 900)]), off=rng.choice([NAN, rng.uniform(-9, 9)]))
     return Status(**{**base, **kw})
 

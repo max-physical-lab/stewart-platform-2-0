@@ -3,7 +3,7 @@ its own loops and would pass tests the real machine would not). SP2_CURRENT_ASSE
 
 Two checks, both failing (not skipping) when they do not hold:
   ① pair consistency: the rig and the stewart.xml close together: the loop residual at home and at pose 0 is under LOOP_TOL_MM (a mixed
-     pair, e.g. felix's rig with an older stewart.xml, leaves 1–15 mm per leg: doc 16 §7.2, X64).
+     pair, e.g. felix's rig with an older stewart.xml, leaves 1–15 mm per leg).
   ② freshness: not checked here; source/assetsfresh.py --with-pair is that check (tools/felix-run.sh refuses stale assets).
 """
 
@@ -39,7 +39,7 @@ def current_platform():
         try:
             dyn.place(pose)
         except ReachBoundary as e:
-            pytest.fail(f"SP2_CURRENT_ASSETS={root}: the pair does not close at {list(pose)} ({e}): a mixed or stale pair (doc 16 §7.2)")
+            pytest.fail(f"SP2_CURRENT_ASSETS={root}: the pair does not close at {list(pose)} ({e}): a mixed or stale pair")
         r, _ = dyn._loops()
         resid = float(np.abs(r.reshape(6, 6)[:, :3]).max() * 1e3)
         if resid > LOOP_TOL_MM:

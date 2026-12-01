@@ -1,4 +1,4 @@
-"""host/cal/calwrites.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
+"""host/cal/calwrites.py on the calibration store: every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
 `trim_pending` (never in memory alone); a refused write moves nothing; a failed fold does not loop. Engines are built on fakes (no link)."""
 
 import math
@@ -137,7 +137,7 @@ def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
 
 
 def test_trim_stamps_the_geometry_of_the_session(tmp_path, cal_file):
-    """apply_trim writes through the store with the session's rig geometry (P0.6): the saved zero is stamped with it."""
+    """apply_trim writes through the store with the session's rig geometry: the saved zero is stamped with it."""
     geom = {"ratio": 16.0, "crank_len_mm": [108.6] * 6, "pivot": [[0.0] * 3] * 6, "lower": [[0.0] * 3] * 6, "rig_sha": "t"}
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     e.s.geom = geom
@@ -155,7 +155,7 @@ def test_trim_back_within_limit_removes_the_pending_leg(tmp_path, cal_file):
 
 
 def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
-    """A fake re-zero commit (P0.3 adds the real one): it folds the zero to in range and drops `trim_pending`, as the spec's commit does."""
+    """A fake re-zero commit: it folds the zero to in range and drops `trim_pending`, as the spec's commit does."""
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     trim_deg(e, 0, 20.0)
     assert "trim_pending" in file_of(cal_file)

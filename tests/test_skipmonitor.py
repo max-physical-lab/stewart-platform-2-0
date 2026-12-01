@@ -1,4 +1,4 @@
-"""The skip monitor (host/cal/skipmonitor.py), with no camera, no judge child and no machine (06 P3.7): when it checks (the landing trigger, θ-based,
+"""The skip monitor (host/cal/skipmonitor.py), with no camera, no judge child and no machine: when it checks (the landing trigger, θ-based,
 once per arrival), what it logs, that a judge that fails is not judged and the watcher lives, and that a decision waits as pending: the monitor
 never writes it itself."""
 

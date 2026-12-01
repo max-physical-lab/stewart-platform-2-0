@@ -29,7 +29,7 @@ def _world(cam0, target, seed):
 
 
 def _reference(cam, local, seed, px_sd=0.1, ids=None):
-    """The reference session: the board at CAM_POSES, the host's pose the FK of calibrated encoders (§2: 0.05 mm / 0.008°)."""
+    """The reference session: the board at CAM_POSES, the host's pose the FK of calibrated encoders (docs/bringup.md §2: 0.05 mm / 0.008°)."""
     rng = np.random.default_rng(100 + seed)
     ids = np.arange(len(local)) if ids is None else ids
     out = []

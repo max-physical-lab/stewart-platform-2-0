@@ -1,4 +1,4 @@
-"""The real machine's hub runs no simulator (13 §A2, 00-R9): /api/simulate is the simulated hub's alone, and the routes the real hub
+"""The real machine's hub runs no simulator: /api/simulate is the simulated hub's alone, and the routes the real hub
 serves leave no Simulator behind (it would take the GIL from the 800 Hz tick and the G474's 250 ms silence would fault). The simulated
 hub's runs are made in a child process (host/simulate.py), never on its own tick's process either."""
 

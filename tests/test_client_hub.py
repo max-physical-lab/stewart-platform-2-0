@@ -1,4 +1,4 @@
-"""host.client's command line (host/client/cli.py, 12 §5): where it connects, what it claims, and that it never commands the real machine
+"""host.client's command line (host/client/cli.py): where it connects, what it claims, and that it never commands the real machine
 unless the command line says so. A fake Client: no server."""
 
 import pytest
@@ -76,7 +76,7 @@ def test_hubs_and_usage_errors(fake):
         cli.hub_url("felix")
     with pytest.raises(SystemExit):  # a k=v pair without `=`: argparse's usage error, not a crash
         cli.main(["run", "excite", "scale"])
-    with pytest.raises(SystemExit):  # gui_only: no --force flag (U3)
+    with pytest.raises(SystemExit):  # gui_only: no --force flag
         cli.main(["power", "release", "--force"])
     assert not fake.made
 

@@ -1,4 +1,4 @@
-"""host/verbs.py + host/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs (12-verb-catalog.md §6)."""
+"""host/verbs.py + host/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs."""
 
 import subprocess
 import sys
@@ -16,17 +16,17 @@ OLD_SIM = dict(urgent={STOP, REL}, coalesced={"stream", "ranges"}, drives={"mode
 OLD_REAL = dict(OLD_SIM, drives=OLD_SIM["drives"] | {"record"}, free={STOP}, pausing=set(), refusal_action=set())
 OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STOP, REL, SS}
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
-# 04 §7.4: every difference is on purpose. (field, kind) -> (added, removed)
-TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
-SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # P2.4c: the shadow beside a real machine (12 §3.1), free, refused without SP2_SHADOW
-READY = ("readiness", "get")  # P1.4: every page's, paused too
+# every difference is on purpose. (field, kind) -> (added, removed)
+TAKE = ("claim", "take")  # a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
+SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # the shadow beside a real machine, free, refused without SP2_SHADOW
+READY = ("readiness", "get")  # every page's, paused too
 VISION, VISION_LIVE, VISION_MEASURE = ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure")  # 11-30: the machines', free (host/camera/visioncal.py)
 VISION_TAU = ("cal", "vision.tau")  # 12-01: the camera's offset from the motion Live streamed (free: it reads the camera and the encoders)
 VISION_STILL = ("cal", "vision.still")  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
 DELIBERATE = {
-    ("free", "real"): ({SS, TAKE, READY, ("ranges", None), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status"), VISION, VISION_LIVE, VISION_MEASURE, VISION_TAU, VISION_STILL}, set()),  # the cal reads (P3.5a): free; ladder.status (P5.5); ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
-    ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's (P1.14b2); {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
-    ("with_action", "real"): ({"claim", "readiness", "script", "calrun", "fw", "cal", "shadow", "ladder"}, {"sim"}),  # legs.* is gone (P1.14b2): script.pause/resume, calrun: the crank-level rows (P1.7); fw: the console (P1.9b); shadow: P2.4c; ladder: P5.5
+    ("free", "real"): ({SS, TAKE, READY, ("ranges", None), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status"), VISION, VISION_LIVE, VISION_MEASURE, VISION_TAU, VISION_STILL}, set()),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
+    ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive
+    ("with_action", "real"): ({"claim", "readiness", "script", "calrun", "fw", "cal", "shadow", "ladder"}, {"sim"}),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; shadow; ladder
 }
 
 
@@ -42,8 +42,8 @@ def test_derived_policy_equals_previous_except_listed():
     assert emu.pausing == {("sim", "pause")} and not real.pausing and emu.with_action - real.with_action == {"sim"}
     assert emu.free - real.free == {("sim", "undisturb"), ("sim", "preview")} and real.free <= emu.free  # (every page may end a disturbance, as on the SIM)
     assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)
-    assert verbs.taken("emu") - OLD_TAKEN == {("claim", None), READY, ("ladder", "status")} and OLD_TAKEN <= verbs.taken("emu")  # claim: D18 (no simulated time); the ladder read (P5.5)
-    assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {"readiness", "calrun", "fw", "cal", "shadow", "ladder"}  # (no legs type: P1.14b2; prune B: no rally, return)
+    assert verbs.taken("emu") - OLD_TAKEN == {("claim", None), READY, ("ladder", "status")} and OLD_TAKEN <= verbs.taken("emu")  # claim: no simulated time; the ladder read
+    assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {"readiness", "calrun", "fw", "cal", "shadow", "ladder"}  # (no legs type; no rally or return type)
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():
@@ -74,7 +74,7 @@ def test_allowed_names_where_a_verb_is():
     assert pause is not None and verbs.allowed(pause, "real", "platform").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]
     assert verbs.allowed(pause, "emu", "platform") is None
     stream = verbs.find({"type": "stream", "target": [0] * 6})
-    assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu", "crank-level") is None  # every kind, both rigs (P1.14b2)
+    assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu", "crank-level") is None  # every kind, both rigs
     assert verbs.find({"type": "power", "action": "jump"}) is None and verbs.allowed(None, "real") is None
     assert verbs.find({"type": "move", "action": "x"}) is verbs.find({"type": "move"})  # (no action in a type without one)
 
@@ -82,10 +82,10 @@ def test_allowed_names_where_a_verb_is():
 def test_hello_verbs_filtered_by_kind_and_rig():
     emu = {(v["type"], v["action"]) for v in verbs.hello_verbs("emu")}
     real = {(v["type"], v["action"]) for v in verbs.hello_verbs("real")}
-    assert ("stream", None) in emu and ("stream", None) in real  # stream is every kind's (P1.14b2 step 4)
+    assert ("stream", None) in emu and ("stream", None) in real  # stream is every kind's
     assert ("sim", "pause") in emu and ("sim", "pause") not in real  # the simulated world: the emulator's alone
     crank = verbs.hello_verbs("real", "crank-level")
-    assert [v for v in crank if v["type"] == "move"] and not [v for v in crank if v["type"] == "mode"]  # move is on both rigs (12 §3.3)
+    assert [v for v in crank if v["type"] == "move"] and not [v for v in crank if v["type"] == "mode"]  # move is on both rigs
     rel = next(v for v in verbs.hello_verbs("real") if v["action"] == "release")
     assert not rel.get("args") and "guiOnly" not in rel  # (no forced release: a release has no pose guard to force, 12-01)
 

@@ -111,7 +111,7 @@ def test_the_snapshot_keeps_the_last_seconds_at_full_rate_and_the_minutes_before
     clk, log, rows, w = watch()
     for k in range(3200):  # 320 s at 10 Hz
         feed(clk, w, rows, k / 10, health(k + 1, giveups=(k // 100,) * 6))
-    w.snapshot("fault", was="on", fault="legs [3]: no reply 3× 150 ms (§6)", qok=0x3F)
+    w.snapshot("fault", was="on", fault="legs [3]: no reply 3× 150 ms", qok=0x3F)
     ev = log.events("fault_snapshot")[0]
     assert ev["cause"] == "fault" and ev["fault"].startswith("legs [3]") and ev["link"] == {"sent": 7}
     assert len(ev["health_tail"]) in (int(TAIL_S * 10), int(TAIL_S * 10) + 1)

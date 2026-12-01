@@ -1,4 +1,4 @@
-"""The plant the shadow and the sim hub simulate (P2.10, 13 A8): nominal or calibrated; a calibrated plant is named by its version, the
+"""The plant the shadow and the sim hub simulate: nominal or calibrated; a calibrated plant is named by its version, the
 hello carries it, and a floor measured on another plant is stale."""
 
 from host.shadow import plantver

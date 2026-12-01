@@ -1,5 +1,5 @@
 """calrun.zero.apply{source: skip} (host/cal/skipapply.py): the refusals that come before any store or re-zero are pure: no pending skip, a stale one,
-legs that are not the pending skip's, legs that moved since the second still. The write itself (the store, the re-zero) is the emu gate's (X2)."""
+legs that are not the pending skip's, legs that moved since the second still. The write itself (the store, the re-zero) is the emu gate's."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""A pulled cable (13 §A7, 1.0 lessons): a connected real:sn: session whose link is down AND whose port is gone is taken down to absent,
+"""A pulled cable: a connected real:sn: session whose link is down AND whose port is gone is taken down to absent,
 and the device is looked for again. When it is back under another /dev/cu.*, the session is adopted and held: the frames go no_device,
 then connected, and nothing resumes by itself. A link down while the port is still there stays link_down (the machine's own reconnect).
 Pure: the ports and the open are fakes."""

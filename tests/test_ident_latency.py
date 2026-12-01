@@ -1,4 +1,4 @@
-"""ident/latency.py: the track takes the encoders' zero error out before the FK (P3.9: the host's own track, `trim`)."""
+"""ident/latency.py: the track takes the encoders' zero error out before the FK (the host's own track, `trim`)."""
 
 import numpy as np
 

@@ -18,7 +18,7 @@ def track(obj):
 @pytest.fixture(autouse=True)
 def reaped(tmp_path):
     """Every lane job, holder, waiter, guard and watchdog a test starts under its tmp_path is gone when the test ends, pass or fail
-    (a job left behind kept its lane slot and its guard for ~46 min, and failed the next test's lane: 00 §13 X10)."""
+    (a job left behind kept its lane slot and its guard for ~46 min, and failed the next test's lane)."""
     yield tmp_path
     while _OPEN:
         _OPEN.pop().close()

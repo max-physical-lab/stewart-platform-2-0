@@ -1,4 +1,4 @@
-"""host/safety/trialmeter.py: a trial's samples summarised and judged by its stage's checks (08 §5). Pure: synthetic samples, no clock."""
+"""host/safety/trialmeter.py: a trial's samples summarised and judged by its stage's checks. Pure: synthetic samples, no clock."""
 
 import math
 

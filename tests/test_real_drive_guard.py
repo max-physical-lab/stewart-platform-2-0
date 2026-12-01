@@ -44,7 +44,7 @@ def test_a_stop_while_the_script_is_certified_starts_nothing(monkeypatch):
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state != "on", 30)
             go.set()
-            assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]  # the Stop epoch (DV6), before the power check
+            assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]  # the Stop epoch, before the power check
             assert isinstance(live.session.host.mode, Hold) and live.session.mode == "idle"
             await a.close()
     try:
@@ -121,7 +121,7 @@ def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restar
 
 
 def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeypatch):
-    """DV6 (04 P1.1): Stop, then Enable again, while a script is certified: the run that was certified before the Stop is not installed."""
+    """Stop, then Enable again, while a script is certified: the run that was certified before the Stop is not installed."""
     entered, go = _slow(monkeypatch)
 
     async def body():

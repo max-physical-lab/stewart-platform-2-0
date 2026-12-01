@@ -1,4 +1,4 @@
-"""core/owner.py: the serial port's owner note (04 P1.9). The loser of the port names the winner; a dead owner's note is no owner; a
+"""core/owner.py: the serial port's owner note. The loser of the port names the winner; a dead owner's note is no owner; a
 bench tool refuses a held port; only the owner removes its note. Pure (a pty for the port, a sleeping child for another live pid)."""
 
 import json

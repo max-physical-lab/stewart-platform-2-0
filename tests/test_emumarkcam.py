@@ -1,4 +1,4 @@
-"""X32: the emulator's marker rows (host/emu/markwire.py) read by host/emumarkcam.py on a pipe of hand-written rows (no emulator):
+"""The emulator's marker rows (host/emu/markwire.py) read by host/emumarkcam.py on a pipe of hand-written rows (no emulator):
 the fixed id set in, the seen corners out (ids, marks, the first px), plant times on the host's clock, an empty frame, a closed pipe."""
 
 import math

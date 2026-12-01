@@ -1,4 +1,4 @@
-"""P1.14b2: every rig's move, script and stream is certified against host/safety/accel.py (the one rule, `within`). The crank-level admission
+"""Every rig's move, script and stream is certified against host/safety/accel.py (the one rule, `within`). The crank-level admission
 refuses what is over the cap and says where (the sample, the leg), and admits what is under it."""
 
 import numpy as np

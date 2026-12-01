@@ -1,4 +1,4 @@
-"""host/served/reallive.py's companions (C9: the hook P2.4c and P3.7 use): a session's companions are stopped before the drives are told stop, so
+"""host/served/reallive.py's companions (the hook the shadow and the skip monitor use): a session's companions are stopped before the drives are told stop, so
 nothing of theirs is still writing when the link closes. Pure: a stub session (no link, no threads)."""
 
 from types import SimpleNamespace

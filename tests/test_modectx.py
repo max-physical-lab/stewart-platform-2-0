@@ -1,4 +1,4 @@
-"""host/modectx.py: Balance's context (prune B left it the one control model), read off the served session: the tilt cap has one
+"""host/modectx.py: Balance's context (Balance is the only control model left), read off the served session: the tilt cap has one
 answer when the cone cannot be read, and the certified cap is scaled."""
 
 from types import SimpleNamespace

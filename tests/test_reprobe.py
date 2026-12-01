@@ -15,7 +15,7 @@ from host.machine import Status
 from host.served.realsession import Session
 
 NAN = float("nan")
-FAULT = "legs [0]: no reply 3× 150 ms (§6); legs [1]: …"
+FAULT = "legs [0]: no reply 3× 150 ms; legs [1]: …"
 
 
 class FakeG474:

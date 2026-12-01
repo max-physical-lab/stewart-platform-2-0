@@ -88,7 +88,7 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(session):
 def test_stopscript_free_on_real(session):
     live, out, lease = session
     lease.take(7, {"type": "claim"})
-    assert live.command({"type": "stopScript"}, 8) is True  # a script's Stop: every page's (12 §3.3)
+    assert live.command({"type": "stopScript"}, 8) is True  # a script's Stop: every page's
     assert live.command({"type": "script", "name": "excite"}, 8) is False
     lease.leave(7)
 

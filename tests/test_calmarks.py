@@ -1,4 +1,4 @@
-"""X32 collect (host/cal/calmarks.py): the pose-hold frames cut into each pose's dwell (script time from the tape's script time 0), the corner
+"""The collect step (host/cal/calmarks.py): the pose-hold frames cut into each pose's dwell (script time from the tape's script time 0), the corner
 pixels averaged over the frames that saw each corner, the frame counts, and the frames outside every dwell left out."""
 
 import numpy as np

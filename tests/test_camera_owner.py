@@ -1,4 +1,4 @@
-"""vision/camowner.py and the usb gate in vision/cli.open_source (13 §A9): a live owner refuses usb:<i> and is named; a dead pid is no
+"""vision/camowner.py and the usb gate in vision/cli.open_source: a live owner refuses usb:<i> and is named; a dead pid is no
 owner; the note is the owner's to remove (a process removes only its own)."""
 
 import json

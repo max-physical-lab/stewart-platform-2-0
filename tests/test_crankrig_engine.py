@@ -208,7 +208,7 @@ def test_calibration_verbs_refuse_before_they_touch_the_store():
 
 def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name():
     v = verbs.find({"type": "move"})
-    assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig (12 §3.3)
+    assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig
     assert verbs.allowed(v, "real", verbs.CRANK) is None and verbs.allowed(v, "real", verbs.PLATFORM) is None
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/cal/caltrim.py)

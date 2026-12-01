@@ -1,4 +1,4 @@
-"""The real machine's trial through the hub (08 §P5.5, the emu half): `{type: mode, mode: balance, secs, scale}` on the emulator served as
+"""The real machine's trial through the hub (the emu half): `{type: mode, mode: balance, secs, scale}` on the emulator served as
 the hub serves it. Refused without secs and above the ladder's allowance; a 10 s S1 trial ends done and its evidence is in the emulator's
 ladder (ladder.emu.json, never the real one). The emulator loads the simulator (lane n = 2) and needs the fresh assets: waits for the stamp."""
 

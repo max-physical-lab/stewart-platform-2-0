@@ -121,7 +121,7 @@ def test_0x3d_reenables_in_place_after_1_32_s_and_shifts_the_coordinates():
     s.run(0.3)
     assert abs(s.th) < 0.02  # in place: no catch-up to the 10 rad it was told
     assert s.d.delta == pytest.approx(-10.0, abs=1e-9)  # shifted by the frozen 0x39
-    s.d.f5(s.t, 10.0, 1500, 0)  # the old number now means here (the firmware must resync, §5)
+    s.d.f5(s.t, 10.0, 1500, 0)  # the old number now means here (the firmware must resync)
     s.run(0.1)
     assert abs(s.th) < 0.02
 
@@ -164,7 +164,7 @@ def test_f3_off_on_at_rest_drops_the_lag_without_catching_up():
     assert away < -0.5
     s.d.f3(s.t, True)
     s.run(0.3)
-    assert s.th == pytest.approx(away, abs=0.05)  # holds where it was enabled (prot §4)
+    assert s.th == pytest.approx(away, abs=0.05)  # holds where it was enabled
     assert s.d.delta == pytest.approx(away, abs=0.05)  # the target 0 now means `away`
 
 

@@ -1,4 +1,4 @@
-"""X45: the G474 is named by its USB serial (`SP2_MACHINE=real:sn:<SN>`), never by a port path, so a renamed port with the same serial still opens
+"""The G474 is named by its USB serial (`SP2_MACHINE=real:sn:<SN>`), never by a port path, so a renamed port with the same serial still opens
 (host/machsel.py resolve: the port is found among the USB serial ports at open). The live case: the G474 moved to its own root port and went from
 /dev/cu.usbmodem11301 to /dev/cu.usbmodem101. Pure: the port list is a fake (machsel.resolve's `ports`)."""
 

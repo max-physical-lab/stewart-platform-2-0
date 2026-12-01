@@ -72,7 +72,7 @@ def test_selfcal_takes_the_cameras_turn_not_a_3_fold_twin(rig_json):
 
 
 def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
-    """camd reads no legs' status (04 P1.8: the legs daemon is retired); its rows carry the grab's wall time, and ident/boardcal.retime
+    """camd reads no legs' status (the legs daemon is retired); its rows carry the grab's wall time, and ident/boardcal.retime
     gives each the legs' angles from the host's run ticks."""
     import threading
 

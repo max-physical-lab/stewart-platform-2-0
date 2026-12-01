@@ -1,4 +1,4 @@
-"""P1.14b2 script runner: one script clock (host/scripts.py Progress) under both rigs' runs. A pause eases the progress to rest and holds it; a
+"""Script runner: one script clock (host/scripts.py Progress) under both rigs' runs. A pause eases the progress to rest and holds it; a
 resume eases it back and carries on from where it stopped. Pure: no simulator, no link."""
 
 import numpy as np

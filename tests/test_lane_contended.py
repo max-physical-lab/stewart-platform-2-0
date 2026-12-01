@@ -1,4 +1,4 @@
-"""X25: a lane whose admit lock is contended says so (lane.sh admit_contended): after SP2_LANE_CONTENDED_S of silent retries it names the holders
+"""A lane whose admit lock is contended says so (lane.sh admit_contended): after SP2_LANE_CONTENDED_S of silent retries it names the holders
 of admit.lock, and it repeats every SP2_LANE_CONTENDED_EVERY_S. Here a process holds the lock for the whole test; the lane's job never starts."""
 
 from __future__ import annotations

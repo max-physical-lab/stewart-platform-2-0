@@ -1,4 +1,4 @@
-"""The crank-level rig's stream (P1.14b2): the legs follow a streamed target theta through the one stream filter (host/setpoint.py) on the rig's
+"""The crank-level rig's stream: the legs follow a streamed target theta through the one stream filter (host/setpoint.py) on the rig's
 budget (host/streamparts.py CrankBudget: the speed ceiling is MOVE_PEAK_MAX, the room is accel.A_LIM): no leg's commanded speed is above
 the ceiling, no acceleration above the cap, and a re-target replaces the last one. A move or a run takes the legs: a stream is refused then."""
 

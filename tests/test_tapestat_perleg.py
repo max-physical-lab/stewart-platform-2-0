@@ -1,4 +1,4 @@
-"""The per-leg rule of host/tapes/tapestat.py stat (X47): a leg whose command moves less than MIN_PEAK_LEG (one encoder count per 0.1 ms
+"""The per-leg rule of host/tapes/tapestat.py stat: a leg whose command moves less than MIN_PEAK_LEG (one encoder count per 0.1 ms
 search step) is left out of delay_ms, and the delay is the mean over the legs that qualify (delay_legs). Pinned on the roll+ 60 deg/s
 edge roundtrip (tests/fixtures/legs_rollplus_60dps.json.gz: its ticks and the engine's own stat line, felix run-20261129-113445):
 the all-legs mean there is the 30.8 ms the run recorded; the qualifying legs 0-1 give 12 ms."""

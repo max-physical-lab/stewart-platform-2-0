@@ -1,4 +1,4 @@
-"""The keyed venv (tools/felix-venv.sh, X25): the key is the uv.lock hash; a stamped venv is used as it is (no uv call); a missing,
+"""The keyed venv (tools/felix-venv.sh): the key is the uv.lock hash; a stamped venv is used as it is (no uv call); a missing,
 partial or other-key stamp rebuilds; a failed build leaves no stamp; a second ensure finds the stamp. A fake `uv` on PATH counts the builds."""
 
 from __future__ import annotations

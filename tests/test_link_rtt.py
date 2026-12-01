@@ -1,4 +1,4 @@
-"""X47b (X58 ruling): the round trip of the real link from frames that carry an ack (host/link/rtt.py). Pure: a stub pipe and the link's own
+"""The round trip of the real link from frames that carry an ack (host/link/rtt.py). Pure: a stub pipe and the link's own
 handlers. The count-based TARGET source is gone; there is no probe (no ack the safety rules allow under power)."""
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def test_a_target_is_not_a_round_trip_sample_and_is_not_counted():
     core = _core()
     core._write(wire.Target(1.0, np.zeros(6)))
     assert core.rtt.ack._pending == {} and core.rtt.ack.summary()["n"] == 0
-    assert not hasattr(core.rtt, "tgt")  # the count-based source is gone (X58)
+    assert not hasattr(core.rtt, "tgt")  # the count-based source is gone
 
 
 def test_fields_carry_the_ack_round_trip_and_the_corroboration():
