@@ -85,7 +85,7 @@
 | `skipwatch` | 跳齒監看基線（`baseline`，離線擬合） | 否 | 是（`board.model`，`expect_rev`） | `calrun.fit`（job：baseline）；即時監看 `calrun.skip.watch` |
 | `legmap_pose` | 平台腿映射的探測姿態與指派（純函式；`__main__` 只搜尋） | 否 | 否 | 無（`ident` 的 legmap 步驟與 `calrun.record` 的 legmap 段呼叫它） |
 
-寫入的防護：`CalStore.update` 以 flock 加鎖，`expect_rev` 不符即 `Conflict`。會替換內容的寫入（`restore`、`lens`、`selfcal`、`skipwatch baseline`）必帶讀到的 rev；只改自己鍵的（`restamp`、`trim-discard`）在鎖內讀當下內容；`adopt` 收進整個檔，以審核時的 sha256 為條件（`read_with_digest` → `adopt(expect_digest=…)`），變了即拒絕。`boardcal lens/selfcal` 與 `skipwatch baseline` 不被拒絕：hub 的擬合 job（`host/cal/caljobs.py`）在 hub 持有序列埠時執行它們，寫入帶 rev，hub 之後帶舊 rev 的 `calrun.*` 寫入會被拒絕。
+寫入的防護：`CalStore.update` 以 flock 加鎖，`expect_rev` 不符即 `Conflict`。會替換內容的寫入（`restore`、`lens`、`selfcal`、`skipwatch baseline`）必帶讀到的 rev；只改自己鍵的（`restamp`、`trim-discard`）在鎖內讀當下內容；`adopt` 收進整個檔，以審核時的 sha256 為條件（`read_with_digest` → `adopt(expect_digest=…)`），變了即拒絕。`boardcal lens/selfcal` 與 `skipwatch baseline` 不被拒絕：hub 的擬合 job（`host/cal/caljobs.py`）在 hub 持有序列埠時執行它們，寫入帶 rev，hub 之後帶舊 rev 的 `calrun.*` 寫入會被拒絕。尚未封閉的一段：calcli 的持有者檢查（`_held`）通過後、其加鎖寫入落地前，若 hub 才 claim 埠並讀入校準，該次寫入的新 rev 不會進入 hub 的記憶體（毫秒級窗口，未修）。
 
 ## 鐵律全文（CLAUDE.md 只留摘要）
 

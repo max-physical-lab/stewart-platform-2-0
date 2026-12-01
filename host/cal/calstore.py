@@ -146,7 +146,7 @@ class CalStore:
         (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error)."""
         return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create)
 
-    def adopt(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_digest: str | None = None) -> dict:
+    def adopt(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_digest: str | None) -> dict:
         """Only `calcli adopt` uses this: the file was rewritten by a program that does not know the store (ForeignWrite otherwise), and is
         taken in as the next rev. fn sees the foreign content and must not leave anything the operator did not sign (see calcli).
         `expect_digest` (from read_with_digest, the bytes reviewed): Conflict if the file changed since, so an unseen write is never taken in."""
@@ -274,7 +274,7 @@ class CalStore:
             doc["last_abort"] = {"id": op_id, "at": calhist.now(), "why": why, "rolled_back": rolled_back}
         return self.update(actor, f"abort: {why}", fn)
 
-    def restore(self, rev: int, actor: str, reason: str, *, expect_rev: int | None = None) -> dict:
+    def restore(self, rev: int, actor: str, reason: str, *, expect_rev: int | None) -> dict:
         """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending.
         `expect_rev` (the rev the caller read): Conflict if the file moved since, so a newer rev is never replaced unseen."""
         old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending")}  # (its geom too)

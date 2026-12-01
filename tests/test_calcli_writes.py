@@ -4,15 +4,24 @@ read before its fit."""
 
 import json
 import os
+import subprocess
+import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 
-from core import owner
+from core import owner, paths
+from host import machsel
 from host.cal import boardcal as BC
 from host.cal import boardstore as BS
 from host.cal import calcli, calib
 from host.cal.calstore import CalStore, Conflict
+from host.link import relink as relink_mod
+from host.opening import Opening
+from host.served import realbuild
+from host.served.reallive import RealLive
+from host.served.realsession import Session
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -111,3 +120,73 @@ def test_lens_write_refuses_a_rev_that_moved_during_the_fit(tmp_path):
     assert e.value.kind == "rev" and store.read()["rev"] == 2
     BC.write_lens(store, {"quality": "good"}, "b", "t2", 2)  # the rev the fit began at: goes through
     assert store.read()["rev"] == 3 and store.read()["lens"] == {"quality": "good"}
+
+
+REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
+
+
+def _calcli_in_another_process(path, *argv) -> subprocess.CompletedProcess:
+    """calcli as an operator's shell runs it: its own process (in this one the note's pid would be its own, which calcli allows)."""
+    return subprocess.run([sys.executable, "-m", "host.cal.calcli", "--path", str(path), *argv], cwd=paths.ROOT, capture_output=True,
+                          text=True, timeout=120)
+
+
+def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released(tmp_path, monkeypatch):
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    seen: dict = {}
+
+    def open_refuses(cls, spec, *a, **kw):  # Session.open: the gate has read the calibration, the port is not open yet
+        seen["calcli"] = _calcli_in_another_process(path, "trim-discard", "--by", "agent")
+        seen["note"] = owner.read()
+        raise machsel.MachineRefused("no calibration for this rig")
+
+    claims, real_claim = [], owner.claim
+
+    def counted(device, label):
+        claims.append(device)
+        real_claim(device, label)
+
+    monkeypatch.setattr(Session, "open", classmethod(open_refuses))
+    monkeypatch.setattr(owner, "claim", counted)
+    monkeypatch.setattr(machsel, "resolve", lambda spec, ports=None: REAL)
+    monkeypatch.setattr(realbuild, "rig_of", lambda: {})
+    monkeypatch.setattr(realbuild.realwarm, "models", lambda rig, rate: None)
+    with pytest.raises(machsel.MachineRefused):
+        realbuild.build(machsel.MachineSpec("real", None, "D6B0C1"), Opening(), lambda m: None, None)
+    assert seen["calcli"].returncode == 2 and "held by host.server" in seen["calcli"].stderr  # refused while the hub's claim stood
+    assert seen["note"] is not None and seen["note"]["pid"] == os.getpid()  # the hub's own claim, taken before the open
+    assert claims == ["/dev/cu.usbmodem9"]  # claimed once, before the open
+    assert owner.read() is None  # the failed open let the port go
+    assert _calcli_in_another_process(path, "trim-discard", "--by", "agent").returncode == 0  # the write is allowed again
+
+
+def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path, monkeypatch):
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    fresh = SimpleNamespace(machine=SimpleNamespace(), close=lambda stop=True: None)
+    refused: list = []
+
+    def open_then_ready(cls, spec, *a, **kw):  # the first try is refused, the second opens
+        refused.append(_calcli_in_another_process(path, "trim-discard", "--by", "agent").returncode)
+        if len(refused) == 1:
+            raise machsel.MachineRefused("the G474 is not ready")
+        return fresh
+
+    claims, releases = [], []
+    real_claim, real_release = owner.claim, owner.release
+    monkeypatch.setattr(owner, "claim", lambda device, label: (claims.append(device), real_claim(device, label)))
+    monkeypatch.setattr(owner, "release", lambda: (releases.append(1), real_release()))
+    monkeypatch.setattr(Session, "open", classmethod(open_then_ready))
+    monkeypatch.setattr(machsel, "resolve", lambda spec, ports=None: REAL)
+    monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
+    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)
+    live = RealLive(Session.absent("no USB device with serial 'D6B0C1' is plugged in"), machsel.parse("real:sn:D6B0C1"), {}, lambda m: None, None, 1.0)
+    try:
+        relink_mod.Relink(live, live.spec)._run()
+        assert refused == [2, 2]  # refused during both opens: the claim stood then
+        assert claims == ["/dev/cu.usbmodem9", "/dev/cu.usbmodem9"]  # one claim per try, none leaked
+        assert releases == [1]  # the refused try let go; the adopted session keeps the note
+        assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
+    finally:
+        owner.release()

@@ -40,13 +40,19 @@ class Relink:
             self.tries += 1
             try:
                 spec = machsel.resolve(self.spec)
-                session = Session.opened(spec, self.live.opening)
-            except (machsel.MachineRefused, LinkError) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
+                # the same order as realbuild.build: claimed before the gate reads the calibration, so a calcli write during this open is refused.
+                # An absent hub holds no note between tries: a try that fails releases the claim again (the device is not its to hold yet).
+                if spec.device is not None:
+                    owner.claim(spec.device, f"host.server {spec}")
+                try:
+                    session = Session.opened(spec, self.live.opening)
+                except BaseException:
+                    owner.release()
+                    raise
+            except (machsel.MachineRefused, LinkError, owner.Owned) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
                 self.live.session.machine.update(str(e))
                 wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
                 continue
-            if spec.device is not None:
-                owner.claim(spec.device, f"host.server {spec}")
             self.live.adopt(session, spec)
             return
 

@@ -45,7 +45,7 @@ def test_restore_brings_back_the_geometry_of_its_rev(tmp_path):
     saved(path)
     calib.write_host(replace(calib.load(path), turns=(0, 1, -2, 0, 0, 4)), ("turns",), "host:rezero", "A", path, geom=GEOM_A)  # rev 2
     CalStore(path, GEOM_B).update("cal:restamp", "B", lambda d: None)  # rev 3: restamped to the other rig
-    CalStore(path).restore(2, "cal:restore", "back")  # rev 4: the numbers of rev 2 with the geometry they were made for
+    CalStore(path).restore(2, "cal:restore", "back", expect_rev=3)  # rev 4: the numbers of rev 2 with the geometry they were made for
     doc = CalStore(path).read()
     assert doc["turns"] == [0, 1, -2, 0, 0, 4] and doc["geom"] == GEOM_A
 

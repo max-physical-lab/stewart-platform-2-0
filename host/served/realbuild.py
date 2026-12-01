@@ -99,11 +99,17 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     rig = rig_of()
     realwarm.models(rig, RATE)  # before the link opens: its tick starts with it
     progress.step(progress.OPEN)
-    s = Session.opened(spec, opening)
+    # the G474's port is claimed BEFORE Session.opened reads the calibration (core/owner.py; the lock is the port's): a calcli write from here
+    # on is refused (host/cal/calcli.py _held), so the hub never holds a calibration a CLI write has already made stale. Released on any failure.
+    if spec.device is not None:
+        owner.claim(spec.device, f"host.server {spec}")
+    try:
+        s = Session.opened(spec, opening)
+    except BaseException:
+        owner.release()
+        raise
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does
-        if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (core/owner.py; the lock is the port's)
-            owner.claim(spec.device, f"host.server {spec}")
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/link/relink.py)

@@ -97,11 +97,11 @@ def test_restore_writes_a_new_rev(tmp_path):
     s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
     s.update("host:current", "c", lambda d: d.__setitem__("current_ma", [800] * 6))
     assert s.rev() == 3
-    doc = s.restore(1, "cal:restore", "back")
+    doc = s.restore(1, "cal:restore", "back", expect_rev=3)  # rev 3 was read
     assert doc["rev"] == 4 and {k: v for k, v in doc.items() if k not in STORE_KEYS} == {k: v for k, v in s.snapshot(1).items() if k not in STORE_KEYS}
     s.begin("rezero", "host:rezero", {"legs": [0]}, expect_rev=4)
     with pytest.raises(Conflict) as e:
-        s.restore(1, "cal:restore", "again")
+        s.restore(1, "cal:restore", "again", expect_rev=5)  # rev 5 (the begin's) was read: the journal refuses
     assert e.value.kind == "journal"
 
 
