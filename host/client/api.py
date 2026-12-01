@@ -155,7 +155,7 @@ class Client:
             self._renewing = asyncio.run_coroutine_threadsafe(self._renew(), self._loop)
 
     def take(self, timeout: float = 5.0) -> None:
-        """`claim.take`: a person's takeover (U2): refused to this client (`take_gui_only`); here for the tests and the record."""
+        """`claim.take`: a person's takeover: refused to this client (`take_gui_only`); here for the tests and the record."""
         self.command({"type": "claim", "action": "take"}, until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
                      timeout=timeout)
 
@@ -224,18 +224,18 @@ class Client:
         return str(self.frame(fresh=True).get("legs", {}).get("note", ""))
 
     def readiness(self, timeout: float = 5.0) -> dict:
-        """Which modes may run now, and why not (readiness.get: the server's document, 08 §4.3)."""
+        """Which modes may run now, and why not (readiness.get: the server's document)."""
         self.ready_doc = None
         self.command({"type": "readiness", "action": "get"}, lambda: self.ready_doc is not None, timeout)
         assert self.ready_doc is not None
         return self.ready_doc
 
     def script_action(self, action: str) -> None:
-        """script.pause / script.resume (12 §3.3): the crank-level run holds, or goes on."""
+        """script.pause / script.resume: the crank-level run holds, or goes on."""
         self.command({"type": "script", "action": action})
 
     def calrun(self, action: str, **kw) -> None:
-        """A calibration run's command (`calrun.<action>`, 12 §3.5)."""
+        """A calibration run's command (`calrun.<action>`)."""
         self.command({"type": "calrun", "action": action, **kw})
 
     def send(self, msg: dict) -> None:

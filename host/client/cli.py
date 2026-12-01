@@ -1,9 +1,9 @@
-"""host.client's command line: generated from the verb table (host/verbtable.py) and the route table (host/routetable.py), 12 §5.
+"""host.client's command line: generated from the verb table (host/verbtable.py) and the route table (host/routetable.py).
 
     uv run python -m host.client [--hub dev|sim|real|emu:<port>|URL] [--timeout S] [--who S] <command> …
     uv run python -m host.client verbs        # what this hub takes (hello.verbs: type, action, lease, args, summary)
 
-Every subcommand is a row's `cli` string: its leading words are the command, its arguments the row's schema (12 §2). This is the
+Every subcommand is a row's `cli` string: its leading words are the command, its arguments the row's schema. This is the
 only module that builds an argparse (tests/test_verbs_parity.py). Built in, sending nothing: hello, frame, watch, wait, verbs.
 The hub defaults to `dev` (127.0.0.1, deploy/endpoints.json), never to real: a hub that says it is real takes a lease command only when the command
 line says `--hub real` literally. Each command first prints `[KIND device rig=R sha=S]` to stderr. A `lease` verb claims first
@@ -57,11 +57,11 @@ def _ma6(text: str) -> list:
     v = [int(x) for x in text.split(",")]
     if len(v) not in (1, 6):
         raise argparse.ArgumentTypeError(f"{text!r}: 6 comma-separated integers, or one (every leg's)")
-    return v * 6 if len(v) == 1 else v  # one value: the six legs' (12 §2: a type rule, not a CLI special case)
+    return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
 
 
 def _target(text: str) -> float | list[float]:
-    """A rig-typed target ("pose|deg6|num", 12 §2): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
+    """A rig-typed target ("pose|deg6|num"): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
     platform, six thetas on the crank-level rig: the rig says which)."""
     parts = text.split(",")
     if len(parts) == 1:
@@ -153,7 +153,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def message(ns: argparse.Namespace) -> dict:
-    """A verb's command line -> its message (12 §3: the type, the action, the arguments given; k=v pairs at the top level)."""
+    """A verb's command line -> its message (the type, the action, the arguments given; k=v pairs at the top level)."""
     v: verbs.Verb = ns.row
     msg: dict = {"type": v.type, **({"action": v.action} if v.action else {})}
     for a in v.args:

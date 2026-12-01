@@ -24,7 +24,7 @@ EMU, REAL = "emu", "real"
 ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
-ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj")  # 12 §2
+ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj")
 CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
 
@@ -80,7 +80,7 @@ class Verb:
     widget: str | None = None  # the playground control's id; its data-verb is "type.action"
     cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)
     cli_why: str = ""
-    gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row): 12 §1 gui_only
+    gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row)
     summary: str = ""
 
     @property

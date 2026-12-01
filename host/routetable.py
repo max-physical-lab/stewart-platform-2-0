@@ -24,7 +24,6 @@ class Route:
     cli_why: str = ""
     args: tuple[Arg, ...] = ()
     body: Callable[[dict], dict | None] = lambda a: None  # the arguments -> the POST's body (None: a GET)
-    owner: str = "existing"
     mount: str = ""  # the factory that serves it (host/server.py MOUNTS)
 
     def url(self, a: dict) -> str:
@@ -40,7 +39,7 @@ def _json(text: str) -> dict:
 
 def _geom(what: str) -> Route:
     return Route(f"/api/{what}", ("POST",), cli=f"geom {what} --body JSON", args=args("body:str"), body=lambda a: _json(a["body"]),
-                 owner="P1.3 (CLI)", mount="inspect")
+                 mount="inspect")
 
 
 def mounts(kind: str) -> tuple[str, ...]:
@@ -50,16 +49,16 @@ def mounts(kind: str) -> tuple[str, ...]:
 
 ROUTES: tuple[Route, ...] = (
     Route("/api/robot", ("GET",), cli="robot", mount="robot"),
-    Route("/api/deploy", ("GET",), cli="deploy", owner="P4.2a", mount="deploy"),  # host/deployinfo.py (what this server is)
+    Route("/api/deploy", ("GET",), cli="deploy", mount="deploy"),  # host/deployinfo.py (what this server is)
     Route("/api/hubs", ("GET",), cli="hubs", mount="hubs"),  # host/hubs.py (the machines' hubs, for the page's switcher)
-    Route("/api/inspect", ("GET",), cli="geom inspect", owner="P1.3 (CLI)", mount="inspect"),
+    Route("/api/inspect", ("GET",), cli="geom inspect", mount="inspect"),
     *(_geom(w) for w in ("report", "joint", "heat")),
     Route("/api/place", ("POST",), cli="place --pose x,y,z,r,p,w", args=args("pose:pose"), body=lambda a: {"pose": a["pose"]},
-          owner="P1.3 (CLI)", mount="place"),
+          mount="place"),
     Route("/api/simulate", ("GET", "POST"), kinds=frozenset({EMU}), cli="simulate [SCENARIO]", args=args("scenario?:str@"),
-          body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]}, owner="P1.5b (the simulated hubs)", mount="simulate"),
-    Route("/runs/index.json", ("GET",), cli="runs ls", owner="P1.3 (CLI)", mount="runs"),
-    Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), owner="P1.3 (CLI)", mount="runs"),
-    *(Route(p, ("GET",), cli_why="camd, proxied by the hub (06 §6.5): a page's and the calibration's read, not a command",
-            owner="P3.2b", mount="camera") for p in ("/api/camera/status", "/api/camera/snap", "/api/camera/stream")),
+          body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]}, mount="simulate"),
+    Route("/runs/index.json", ("GET",), cli="runs ls", mount="runs"),
+    Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), mount="runs"),
+    *(Route(p, ("GET",), cli_why="camd, proxied by the hub: a page's and the calibration's read, not a command",
+            mount="camera") for p in ("/api/camera/status", "/api/camera/snap", "/api/camera/stream")),
 )
