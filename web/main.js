@@ -5,7 +5,7 @@
 // twin.simulate(script) has the host run it on the simulated machine (simview.js, host/simulate.py) and plays it
 // back. The user's interactive page is control.html (control/), a separate tab with its own scene. twin.eye()
 // (or &eye) looks through the camera under the cover; twin.view() leaves it.
-import { startAgent } from 'hwc/agent.js';
+import { numsFromParam, startAgent } from 'hwc/agent.js';
 import { boot } from './shared/boot.js';
 
 const status = document.getElementById('status');
@@ -52,8 +52,9 @@ startAgent({
       simulate, stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t) });
 
     const p = new URLSearchParams(location.search);
-    const pose = p.get('pose') ? p.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0];
-    await (p.get('collide') ? inspect(pose) : setPose(pose)).catch((e) => { status.textContent += `\nERROR: ${e.message}`; });
+    let pose = null; // a typo in ?pose= is an error and moves nothing: never read as 0 (numsFromParam)
+    try { pose = p.get('pose') ? numsFromParam(p.get('pose'), 'pose') : [0, 0, 0, 0, 0, 0]; } catch (e) { status.textContent += `\nERROR: ${e.message}`; }
+    if (pose) await (p.get('collide') ? inspect(pose) : setPose(pose)).catch((e) => { status.textContent += `\nERROR: ${e.message}`; });
     if (p.get('sim')) simulate(p.get('sim'), { playback: +(p.get('playback') ?? 0.25), loop: true }).catch(() => {}); // simview.js shows why
   },
 }).catch((e) => {
