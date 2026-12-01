@@ -1,0 +1,27 @@
+{
+ "ended": "stopped: power {\"state\": \"fault\", \"drives\": [\"on\", \"on\", \"on\", \"on\", \"on\", \"on\"], \"fault\": \"link lost: no status for 466 ms (the G474 last said on)\", \"clearable\": false} after the still of row 53 ({\"why\": null, \"frames\": 23, \"mono\": 539575.898083}); the stop not confirmed: TimeoutError: {'type': 'power', 'action': 'stop'} did not take effect within 10 s",
+ "rev": 88,
+ "zero": [
+  0.1734347793722506,
+  -0.05901037849072377,
+  0.15098454856276317,
+  -0.08743596255388875,
+  -0.03295450868730371,
+  -0.020428767054655905
+ ],
+ "turns": [
+  -2,
+  1,
+  -2,
+  1,
+  -2,
+  1
+ ],
+ "seed": 1,
+ "train": 40,
+ "test": 16,
+ "approach_deg": 2.0,
+ "frames": 24,
+ "hub": "real",
+ "at": "2026-12-01T14:09:04"
+}

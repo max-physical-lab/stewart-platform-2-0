@@ -1,0 +1,27 @@
+{
+ "ended": "stopped: RuntimeError: the server's host is gone: the host died: RuntimeError: the host's angles jumped 2.3\u00b0 (or is not finite) from the last tick's angles in one tick: told to nothing (deg: sent [-46.08, -7.1, -33.39, -4.38, -47.65, -7.55], the last tick's [-45.86, -6.31, -33.57, -2.11, -48.8, -6.81]). Restart the server; the stop not confirmed: ClientConnectionResetError: Cannot write to closing transport",
+ "rev": 88,
+ "zero": [
+  0.1734347793722506,
+  -0.05901037849072377,
+  0.15098454856276317,
+  -0.08743596255388875,
+  -0.03295450868730371,
+  -0.020428767054655905
+ ],
+ "turns": [
+  -2,
+  1,
+  -2,
+  1,
+  -2,
+  1
+ ],
+ "seed": 2,
+ "train": 40,
+ "test": 16,
+ "approach_deg": 2.0,
+ "frames": 24,
+ "hub": "real",
+ "at": "2026-12-01T14:25:02"
+}
