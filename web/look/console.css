@@ -46,10 +46,11 @@
 .console .endloads { margin-left: auto; padding: 2px var(--space-3); }
 .console .endloads[data-off] { opacity: 0.28; pointer-events: none; }
 
-/* the mode switch (modeswitch.js, at the top of Pose control): the kit's groups (.segs, each caption over its .seg); the
-   groups share the row in proportion to their options (seg's inline flex-grow), each option takes its group's width */
+/* the mode switch (modeswitch.js, at the top of Pose control): the kit's groups (.segs, each caption over its .seg); a group
+   starts at its content's width and wraps to the next line when the card is narrow (no flex-basis 0: at the card's 260 and
+   300 px that squeezed Position's two options onto two lines and ran the captions together, measured 12-02), then the spare
+   width goes in proportion to the options (seg's inline flex-grow); each option takes its group's width */
 .modesw { margin-bottom: var(--space-3); }
-.modesw .grp { flex-basis: 0; }
 .modesw .seg button { flex: 1; }
 
 /* TIME: Pause, the time scale (#rate's hatch: topbar.css), its readout */

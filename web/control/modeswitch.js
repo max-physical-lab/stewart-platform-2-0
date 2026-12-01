@@ -14,12 +14,12 @@ export function modeSwitch({ modes, onMode }) {
   }
   const ids = new Set(modes.map((m) => m[0]));
   // no modes (a host that lists none): seg takes no empty group list, so an empty row with the same API and nothing to press
-  if (groups.length === 0) return { root: el('div', { class: 'segs modesw' }), show: () => {}, lock: () => {}, retitle: () => {} };
-  const s = seg({ groups, onChange: (id) => onMode(id), label: 'Mode' });
-  tag(s.root, 'mode', 'bar.modes');
-  s.root.classList.add('modesw');
+  const s = groups.length ? seg({ groups, onChange: (id) => onMode(id), label: 'Mode' }) : null;
+  const root = tag(s ? s.root : el('div', { class: 'segs' }), 'mode', 'bar.modes');
+  root.classList.add('modesw');
+  if (!s) return { root, show: () => {}, lock: () => {}, retitle: () => {} };
   return {
-    root: s.root,
+    root,
     // a mode chosen elsewhere (another page, the host): painted, never fired; a mode this switch does not list shows none
     show: (id) => s.set(ids.has(id) ? id : null),
     // lock(why) | lock(fn of the mode's id): the reason a mode waits, or null (see seg.js)
