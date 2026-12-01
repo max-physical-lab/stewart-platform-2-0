@@ -15,7 +15,7 @@ import json
 import os
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from aiohttp import web
 
@@ -98,12 +98,12 @@ def power_info(live) -> dict | None:
     return {"state": st.state, "drives": [str(d) for d in st.drives]}
 
 
-def add_routes(app: web.Application, spec, live: Callable[[], object], rig: str | None = None) -> None:
-    """GET /api/deploy on `app` (inside its access guard, as every route): `live()` is the hub's session, or None."""
+def handler(spec, live: Callable[[], object], rig: str | None = None) -> Callable[[web.Request], Awaitable[web.Response]]:
+    """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None."""
     started = time.time()
     cached: list[dict] = []
 
-    async def handler(_request: web.Request) -> web.Response:
+    async def serve(_request: web.Request) -> web.Response:
         if not cached:  # git and the provenance read block: off the loop that sends the frames
             cached.append(await asyncio.get_running_loop().run_in_executor(None, facts, spec, rig, started))
         out = {**cached[0], "uptime_s": round(time.time() - started, 1)}
@@ -112,4 +112,4 @@ def add_routes(app: web.Application, spec, live: Callable[[], object], rig: str 
             out["energized"] = energized(p["state"], p["drives"])  # absent when the power is not known (no session yet)
         return web.json_response(out)
 
-    app.router.add_get("/api/deploy", handler)
+    return serve

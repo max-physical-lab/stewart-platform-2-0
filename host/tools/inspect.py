@@ -26,6 +26,7 @@ import asyncio
 import json
 import threading
 import traceback
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from aiohttp import web
@@ -165,11 +166,11 @@ async def _warm(app: web.Application) -> None:
     asyncio.get_running_loop().run_in_executor(None, first)
 
 
-def add_routes(app: web.Application) -> None:
+def handlers(app: web.Application) -> dict[tuple[str, str], Callable]:
+    """The geometry questions' (path, method) -> handler (host/server.py registers them); the worker and its hooks are this app's."""
     app[INSPECTOR] = Remote()
     app.on_startup.append(_warm)
     app.on_cleanup.append(_close)
     ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)
-    app.router.add_get("/api/inspect", handler("inspect", ask("inspect")))
-    for what in ("report", "joint", "heat"):
-        app.router.add_post(f"/api/{what}", handler(what, ask(what)))
+    return {("/api/inspect", "GET"): handler("inspect", ask("inspect")),
+            **{(f"/api/{what}", "POST"): handler(what, ask(what)) for what in ("report", "joint", "heat")}}

@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 
 from aiohttp import web
 
@@ -95,7 +96,6 @@ async def stream(request: web.Request) -> web.StreamResponse:
     return resp
 
 
-def add_routes(app: web.Application) -> None:
-    app.router.add_get("/api/camera/status", status)
-    app.router.add_get("/api/camera/snap", snap)
-    app.router.add_get("/api/camera/stream", stream)
+def handlers() -> dict[tuple[str, str], Callable]:
+    """/api/camera/*'s (path, method) -> handler (host/server.py registers them)."""
+    return {("/api/camera/status", "GET"): status, ("/api/camera/snap", "GET"): snap, ("/api/camera/stream", "GET"): stream}

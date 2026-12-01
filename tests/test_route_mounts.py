@@ -4,6 +4,11 @@ every mount factory is named by the table (no orphan) and every name the table g
 
 from __future__ import annotations
 
+import dataclasses
+
+import pytest
+
+from host.session import machsel
 from host.tools import routetable
 from host import server
 
@@ -37,7 +42,26 @@ def test_simulate_is_mounted_only_for_the_simulated_kind():
 
 def test_every_mount_name_has_a_factory_and_every_factory_is_named():
     named = {r.mount for r in routetable.ROUTES if r.mount}
-    assert named == set(server.MOUNTS), f"table names {sorted(named)}, factories {sorted(server.MOUNTS)}"
+    factories = set(server.MOUNTS) | set(server.STATIC_MOUNTS)
+    assert named == factories, f"table names {sorted(named)}, factories {sorted(factories)}"
+
+
+@pytest.mark.parametrize("kind", ["emu", "real"])
+def test_the_api_serves_each_table_method_and_no_other(kind):
+    """The server registers each row's methods (host/server.py _register), so the methods served on /api/ are the table's."""
+    app = server.make_app() if kind == "emu" else server.make_app(machine=machsel.parse("real:/dev/null"))
+    served = {(r.method, r.resource.canonical) for r in app.router.routes()
+              if r.resource is not None and r.method != "HEAD" and r.resource.canonical.startswith("/api/")}
+    want = {(m, r.path) for r in routetable.ROUTES if kind in r.kinds and r.path.startswith("/api/") for m in r.methods}
+    assert served == want, f"{kind}: served {sorted(served ^ want)} differ from the table"
+
+
+def test_a_method_the_table_drops_is_not_served(monkeypatch):
+    """The table is the one list of methods: dropping POST from /api/place in it must fail the mount, not leave the POST served."""
+    dropped = tuple(dataclasses.replace(r, methods=("GET",)) if r.path == "/api/place" else r for r in routetable.ROUTES)
+    monkeypatch.setattr(routetable, "ROUTES", dropped)
+    with pytest.raises(RuntimeError, match="place"):
+        server.make_app()
 
 
 def test_mounts_are_each_named_once_in_table_order():

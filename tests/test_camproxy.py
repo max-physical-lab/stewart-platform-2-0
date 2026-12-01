@@ -34,7 +34,8 @@ class FakeCamd(BaseHTTPRequestHandler):
 
 async def _with_client(check) -> None:
     app = web.Application()
-    camproxy.add_routes(app)
+    for (path, method), h in camproxy.handlers().items():
+        app.router.add_route(method, path, h)
     async with TestClient(TestServer(app)) as client:
         await check(client)
 

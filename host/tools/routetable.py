@@ -47,6 +47,11 @@ def mounts(kind: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(r.mount for r in ROUTES if kind in r.kinds and r.mount))
 
 
+def rows(kind: str, mount: str) -> tuple[Route, ...]:
+    """The rows a server of this kind serves through one mount, in the table's order; their `methods` are what the server registers."""
+    return tuple(r for r in ROUTES if kind in r.kinds and r.mount == mount)
+
+
 ROUTES: tuple[Route, ...] = (
     Route("/api/robot", ("GET",), cli="robot", mount="robot"),
     Route("/api/deploy", ("GET",), cli="deploy", mount="deploy"),  # host/tools/deployinfo.py (what this server is)

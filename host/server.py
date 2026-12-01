@@ -29,7 +29,7 @@ import os
 import signal
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -111,30 +111,50 @@ class MountCtx:
     runs: Path
 
 
-def _simulate(c: MountCtx) -> None:
-    simulate.add_routes(c.app)
-    c.app.router.add_get("/api/simulate", inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scripts()))
-    c.app.router.add_post("/api/simulate", inspect.handler("simulate", lambda a, body: a[simulate.SIMULATOR].run(body.get("scenario"))))
+Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
+Handlers = dict[tuple[str, str], Handler]  # (path, method) -> the handler a mount gives for that route
 
 
-def _place(c: MountCtx) -> None:
-    place.add_routes(c.app)
-    c.app.router.add_post("/api/place", inspect.handler("place", lambda a, body: a[place.PLACER].place(body)))
+def _simulate(c: MountCtx) -> Handlers:
+    simulate.add_routes(c.app)  # the simulator's state (its child process, host/session/simulate.py)
+    return {
+        ("/api/simulate", "GET"): inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scripts()),
+        ("/api/simulate", "POST"): inspect.handler("simulate", lambda a, body: a[simulate.SIMULATOR].run(body.get("scenario"))),
+    }
 
 
-# routetable.ROUTES names each route's mount (Route.mount); make_app mounts by iterating the table, so a route in the table is served
-# and one served is in the table (tests/test_route_mounts.py)
-MOUNTS: dict[str, Callable[[MountCtx], object]] = {
-    "robot": lambda c: c.app.router.add_get("/api/robot", robot),  # {id, robot_hash}
-    "deploy": lambda c: deployinfo.add_routes(c.app, c.machine, lambda: c.app[HUB].live, c.rig_kind),  # /api/deploy: what this server is
-    "hubs": lambda c: hubs.add_routes(c.app),  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
-    "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/tools/inspect.py)
+def _place(c: MountCtx) -> Handlers:
+    place.add_routes(c.app)  # the placer's state
+    return {("/api/place", "POST"): inspect.handler("place", lambda a, body: a[place.PLACER].place(body))}
+
+
+# routetable.ROUTES names each route's mount (Route.mount); make_app registers each mount's rows by their table methods, so a route in
+# the table is served and one served is in the table (tests/test_route_mounts.py)
+MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
+    "robot": lambda c: {("/api/robot", "GET"): robot},  # {id, robot_hash}
+    "deploy": lambda c: {("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind)},  # what this server is
+    "hubs": lambda c: {("/api/hubs", "GET"): hubs.handler()},  # the machines' hubs as they answer now (the page's switcher)
+    "inspect": lambda c: inspect.handlers(c.app),  # the pages' geometry questions (host/tools/inspect.py)
     "place": _place,  # /api/place: the joints at a pose (host/rules/place.py: the pages run no IK)
     # /api/simulate: the agent page's runs (host/session/simulate.py: in a child process); the simulated hubs serve it, never the real one
     "simulate": _simulate,
-    "runs": lambda c: c.app.router.add_static("/runs/", c.runs),
-    "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (host/camera/camproxy.py)
+    "camera": lambda c: camproxy.handlers(),  # /api/camera/*: camd's status, snap and stream (host/camera/camproxy.py)
 }
+# a mount that serves a folder (its files are not table rows: the rows name the prefix's routes, host/tools/routetable.py)
+STATIC_MOUNTS: dict[str, Callable[[MountCtx], object]] = {
+    "runs": lambda c: c.app.router.add_static("/runs/", c.runs),  # /runs/: the recorded runs' folder
+}
+
+
+def _register(app: web.Application, rows: tuple[routetable.Route, ...], handlers: Handlers) -> None:
+    """Serves each row's methods with the mount's handler for that path and method. The table's methods and the handlers are one set:
+    a method the table declares needs its handler, and a handler the table does not name is an error."""
+    adders = {"GET": app.router.add_get, "POST": app.router.add_post}
+    want = [(r.path, m) for r in rows for m in r.methods]
+    if set(want) != set(handlers):
+        raise RuntimeError(f"mount {rows[0].mount!r}: the table declares {want}, the mount gives {sorted(handlers)}")
+    for path, method in want:
+        adders[method](path, handlers[(path, method)])
 
 
 def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None = None, machine: machsel.MachineSpec | None = None,
@@ -150,7 +170,10 @@ def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None =
     runs.mkdir(parents=True, exist_ok=True)
     ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs)
     for name in routetable.mounts(machine.kind):  # the table's order; never beside the real host's tick
-        MOUNTS[name](ctx)
+        if name in STATIC_MOUNTS:
+            STATIC_MOUNTS[name](ctx)
+        else:
+            _register(app, routetable.rows(machine.kind, name), MOUNTS[name](ctx))
     app.router.add_get("/", index)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
     app.router.add_static("/", WEB)

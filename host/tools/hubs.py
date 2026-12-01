@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import aiohttp
@@ -62,8 +63,9 @@ async def hubs(here: str, path: Path = ENDPOINTS) -> dict:
                                        for r, p in zip(rows, probes, strict=True)]}
 
 
-def add_routes(app: web.Application) -> None:
-    async def handler(request: web.Request) -> web.Response:
+def handler() -> Callable:
+    """The GET /api/hubs handler (host/server.py registers it): the machines' hubs as they answer now."""
+    async def serve(request: web.Request) -> web.Response:
         return web.json_response(await hubs(request.host))
 
-    app.router.add_get("/api/hubs", handler)
+    return serve
