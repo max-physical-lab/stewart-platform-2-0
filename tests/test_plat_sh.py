@@ -1,6 +1,8 @@
 """tools/plat.sh: the machine facts, the same function names on Darwin and Linux."""
 
+import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -41,6 +43,15 @@ def test_mtime_is_the_files_not_a_filesystem_report(tmp_path):
     f.write_text("x")
     os.utime(f, (1_700_000_000, 1_700_000_000))
     assert plat(f'plat_mtime "{f}"') == "1700000000" and plat(f'plat_mtime "{tmp_path}/none"') == "0"
+
+
+def test_the_mac_ips_in_plat_sh_are_the_endpoints_table():
+    """plat.sh keeps its own copy of the two Tailscale IPs (it is shipped over ssh stdin, where deploy/endpoints.json is absent); this pins the copy to the table."""
+    hosts = json.loads((ROOT / "deploy" / "endpoints.json").read_text())["hosts"]
+    src = (ROOT / "tools" / "plat.sh").read_text()
+    for name in ("oscar", "felix"):  # plat_machine's awk pattern spells the dots as regex escapes
+        ip = hosts[name]["ip"]
+        assert ip in src or re.escape(ip) in src, f"tools/plat.sh lacks {name}'s IP from deploy/endpoints.json"
 
 
 def test_available_memory_is_the_platforms_own_and_overridable(tmp_path):

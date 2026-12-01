@@ -12,12 +12,11 @@
 # X25 (the wedge surface): every run used to `uv sync` its own worktree (silent, unbounded). Now a gate whose key is stamped uses the venv as it
 # is; a build happens once per key, one at a time (lockf: a waiter says so), so two runs of the same lock never race a venv.
 set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/plat.sh"  # plat_sha256, plat_mtime: one spelling on Darwin and Linux (every checkout that runs this has plat.sh beside it)
 
-sha() {  # sha <file>: the file's sha256, hex
-  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
-}
 key_of() {  # key_of <lock>: the lock's hash
-  sha "$1"
+  plat_sha256 "$1" | cut -d' ' -f1
 }
 stamp_ok() {  # stamp_ok <venv> <key>: the stamp names this key and the venv's python is there (a partial build has no stamp)
   [ -f "$1/.sp2-stamp" ] && [ "$(cat "$1/.sp2-stamp")" = "$2" ] && [ -e "$1/bin/python" ]
@@ -64,7 +63,7 @@ gc() {  # gc <cache dir> [<days>]: REPORT ONLY. A venv older than <days>, with n
   for v in "$cache"/*/; do
     [ -d "$v" ] || continue
     v=${v%/}
-    mt=$(stat -f %m "$v" 2>/dev/null || stat -c %Y "$v")
+    mt=$(plat_mtime "$v")
     age=$(( (now - mt) / 86400 ))
     if pgrep -f "$v" >/dev/null 2>&1; then use=in-use; else use=idle; fi
     [ "$age" -lt "$days" ] || echo "venv gc: $v is $age days old, $use (report only: remove by hand if you mean to)"
