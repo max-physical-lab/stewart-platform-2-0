@@ -1,5 +1,9 @@
-"""The pair check of the built assets: rig.json and stewart.xml must close together. source/assetsfresh.py asks it only when asked
-(`--with-pair`, or refusals(pair=True)): it loads MuJoCo and the dynamics, which the leaf judge must not. Built from different builds
+"""The pair check of the built assets: rig.json and stewart.xml must close together. It loads MuJoCo and the host's dynamics, so it lives
+above both and runs as its own command after the leaf judge (source/assetsfresh.py, which must not load them):
+
+    uv run python -m host.assetspair   # 0 fresh and paired | 1 stale or mixed: a line on stderr per refusal | 2 a crash
+
+felix-run asks it before shipping a checkout's assets; the deploy and the harvest ask only the leaf judge. Built from different builds
 (a mixed pair: felix's rig with this checkout's stewart.xml) each closes alone, but not together. At the zero pose, with the cranks from
 the IK and every passive joint at its layout (host/dynamics.py: every loop closes at pose 0), a matched pair's mounts meet their sockets
 to ~0; the check allows TOL_MM. Nothing is closed by a solver: a solver would absorb a few mm and hide the mismatch.
@@ -7,9 +11,13 @@ to ~0; the check allows TOL_MM. Nothing is closed by a solver: a solver would ab
 
 from __future__ import annotations
 
+import sys
+import traceback
 from pathlib import Path
 
+from core import paths
 from core.rig import rig_of
+from source import assetsfresh
 
 TOL_MM = 0.01  # a mount misses its socket at the zero pose by more than this: the pair is mixed (a matched pair: ~0; a mixed one 1.2–9.5 mm)
 
@@ -50,3 +58,30 @@ def pair_fault(assets: Path) -> str | None:
         return (f"rig.json and stewart.xml are a mixed pair: at the zero pose a mount misses its socket by {gap:.3f} mm "
                 f"(tolerance {TOL_MM} mm); run `npm run build`")
     return None
+
+
+def refusals() -> list[str]:
+    """The leaf judge's refusals, then the pair's fault (only when the assets hold a pair to judge)."""
+    out = assetsfresh.refusals()
+    if paths.rig_json().is_file() and (paths.ASSETS / "stewart.xml").is_file() and (fault := pair_fault(paths.ASSETS)) is not None:
+        out.append(f"stale assets (check: pair, host/assetspair.py): {fault}")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    del argv
+    try:
+        lines = refusals()
+    except Exception:  # noqa: BLE001 a crash is not a stale product: the callers must not tell a user to rebuild the assets for a bug
+        traceback.print_exc()
+        return 2
+    for line in lines:
+        print(line, file=sys.stderr)
+    if lines:
+        return 1
+    print("fresh (pair checked)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4,7 +4,7 @@ its own loops and would pass tests the real machine would not). SP2_CURRENT_ASSE
 Two checks, both failing (not skipping) when they do not hold:
   ① pair consistency: the rig and the stewart.xml close together: the loop residual at home and at pose 0 is under LOOP_TOL_MM (a mixed
      pair, e.g. felix's rig with an older stewart.xml, leaves 1–15 mm per leg).
-  ② freshness: not checked here; source/assetsfresh.py --with-pair is that check (tools/felix-run.sh refuses stale assets).
+  ② freshness: not checked here; host/assetspair.py is that check (tools/felix-run.sh refuses stale assets).
 """
 
 from __future__ import annotations

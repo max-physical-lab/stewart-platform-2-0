@@ -135,14 +135,11 @@ source_modules = ["space"]
 forbidden_modules = ["plant", "control", "vision", "host", "ident", "evals", "mech"]
 allow_indirect_imports = false
 
-# source.assetsfresh reaches source.assetspair (the pair check, MuJoCo behind it) only when asked (--with-pair, felix-run);
-# plant and the others use the leaf judge alone (tests/test_assets_pair.py: the judge loads no simulator).
 [[tool.importlinter.contracts]]
 name = "plant (the simulated world) is below control and the host"
 type = "forbidden"
 source_modules = ["plant"]
 forbidden_modules = ["control", "vision", "host", "ident", "evals", "mech"]
-ignore_imports = ["source.assetsfresh -> source.assetspair"]  # the lazy pair mode, see the note above
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
@@ -150,7 +147,6 @@ name = "control is below the host"
 type = "forbidden"
 source_modules = ["control"]
 forbidden_modules = ["vision", "host", "ident", "evals", "mech"]
-ignore_imports = ["source.assetsfresh -> source.assetspair"]  # the lazy pair mode, see the note above
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
@@ -158,7 +154,6 @@ name = "vision is below host, ident and evals"
 type = "forbidden"
 source_modules = ["vision"]
 forbidden_modules = ["host", "ident", "evals"]
-ignore_imports = ["source.assetsfresh -> source.assetspair"]  # the lazy pair mode, see the note above
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
@@ -216,13 +211,12 @@ forbidden_modules = ["ident", "evals"]
 allow_indirect_imports = false
 
 # host's internal layers, low to high: base < link < machine < pure < session < service. A higher layer may import a lower one;
-# the ignore_imports below are the upward imports not yet moved (each names an import line to fix; the list shrinks to empty).
 [[tool.importlinter.contracts]]
 name = "host is layered: base < link < machine < pure < session < service"
 type = "layers"
 containers = ["host"]
 layers = [
-    "analysis : busload : cal.calcli : client : deploygate : deployinfo : hubs : inspect : preflight : routetable : server",
+    "analysis : assetspair : busload : cal.calcli : client : deploygate : deployinfo : hubs : inspect : preflight : routetable : server",
     "automodes : backends : cal.boardcal : cal.boardrec : cal.boardrun : cal.calhandlers : cal.calhoming : cal.caljobs : cal.calmarks : cal.calreads : cal.calrecord : cal.caltrim : cal.calwrites : cal.canpoll : cal.rezero : cal.skipapply : cal.skipmonitor : cal.skipwatch : cal.zerocheck : camera : cranklevel.rigengine : cranklevel.rigfold : cranklevel.rigverbs : delivery : host : hostframe : kernwarm : leasing : machsel : modectx : modes : policy : posehold : powerverb : rangeverb : ready : runner : safety.modegate : scriptgen : scriptrun : scripts : scriptverb : served.realbuild : served.realcmd : served.realframe : served.reallive : served.realmodes : served.realmove : served.realrecord : served.realrun : served.realscripts : served.realsensor : served.realsession : served.realstream : served.realtwin : served.realwall : served.realwarm : served.relink : served.emuadmit : served.siminproc : served.certjobs : shadow.anchor : shadow.attach : shadow.engine : shadow.events : shadow.feed : shadow.machine : shadow.metrics : shadow.plantver : shadow.replay : simtrial : simulate : streamverb : tapes.holdtap : tapes.tape_export",
     "applied : cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : cranklevel.admit : cranklevel.rigmap : dynamics : excite : level : modereg : opening : place : plan : planning : robotjson : safety.accel : safety.admission : safety.certify : safety.continuity : safety.crankway : safety.escape : safety.guard : safety.ladder : safety.lastpose : safety.powerrules : safety.powerview : safety.recover : safety.trialmeter : safety.wallgate : safety.wayout : scriptmath : setpoint : setpoint_kernel : streambudget : streamparts : tapes.runlog : tapes.tape : tapes.tapeout : tapes.tapestat : verbs : verbtable",
     "absent : ballcaps : cal.geomsim : cal.geomread : disturb : dstream : emu : emucam : emulator : emumarkcam : emureset : emutime : emuworld : kinds : launch : machine : pitch : primitive : profiles : readout : response : sense : served.realdiag : served.realmachine : timing : world",
@@ -231,9 +225,3 @@ layers = [
 ]
 exhaustive = true
 exhaustive_ignores = ["cal", "cranklevel", "safety", "served", "shadow", "tapes"]
-unmatched_ignore_imports_alerting = "error"
-ignore_imports = [
-    # outside host: the lazy pair check (source.assetspair, MuJoCo behind it) reads host.dynamics. The plant chain reaches it, so
-    # host.emu (machine) would reach pure code through plant. The plant, control and vision contracts ignore the same lazy edge.
-    "source.assetspair -> host.dynamics",
-]

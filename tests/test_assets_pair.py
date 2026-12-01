@@ -1,5 +1,5 @@
-"""source/assetspair.py (the pair check) and source/assetsfresh.py --with-pair: rig.json and stewart.xml must close together at the zero
-pose, and the judge that felix-run asks names a mixed pair with its command. The record checks are source/provenance.py's (test_assets_fresh.py).
+"""host/assetspair.py (the pair check, run after the leaf judge source/assetsfresh.py): rig.json and stewart.xml must close together at the
+zero pose, and the command felix-run asks names a mixed pair with its fix. The record checks are source/provenance.py's (test_assets_fresh.py).
 Temporary pairs are copies of the real build's files, so the real assets are not touched."""
 
 import re
@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from core import paths
-from source import assetsfresh, assetspair, provenance
+from host import assetspair
+from source import assetsfresh, provenance
 from tests.built import _built
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,37 +52,39 @@ def test_a_pair_that_does_not_load_is_a_fault_not_a_crash(tmp_path):
 
 def test_the_pair_is_judged_only_when_both_members_are_here(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "ASSETS", tmp_path)
-    assert assetsfresh.pair_line() is None  # nothing here: no pair to judge
+    monkeypatch.setattr(assetsfresh, "refusals", lambda: [])
+    monkeypatch.setattr(assetspair, "pair_fault", lambda d: "judged")
+    assert assetspair.refusals() == []  # nothing here: no pair to judge
     (tmp_path / "rig.json").write_bytes(_built("rig.json").read_bytes())
-    assert assetsfresh.pair_line() is None  # one member only
+    assert assetspair.refusals() == []  # one member only
 
 
-def test_with_pair_refuses_a_mixed_pair_and_names_it(tmp_path, monkeypatch, capsys):
+def test_the_pair_command_refuses_a_mixed_pair_and_names_it(tmp_path, monkeypatch, capsys):
     assets = pair_into(tmp_path)
     monkeypatch.setattr(paths, "ASSETS", assets)
     monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)  # the provenance and motion-space checks are not this test's
     monkeypatch.setattr(provenance, "report", lambda: {})
     monkeypatch.setattr(provenance, "stale_lines", lambda report: [])
     monkeypatch.setattr(assetspair, "pair_fault", lambda d: "rig.json and stewart.xml are a mixed pair: fixture")
-    assert assetsfresh.main(["--with-pair"]) == 1
+    assert assetspair.main([]) == 1
     err = capsys.readouterr().err
     assert "check: pair" in err and "mixed pair: fixture" in err
 
 
-def test_without_the_flag_the_pair_is_not_loaded(monkeypatch):
-    """refusals() without pair: the judge never imports source/assetspair.py (MuJoCo is behind it)."""
+def test_the_leaf_judge_does_not_load_the_pair(monkeypatch):
+    """The leaf judge's refusals() never import host/assetspair.py (MuJoCo is behind it)."""
     monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)
     monkeypatch.setattr(provenance, "stale_lines", lambda report: [])
     monkeypatch.setattr(provenance, "report", lambda: {})
-    sys.modules.pop("source.assetspair", None)
+    sys.modules.pop("host.assetspair", None)
     assert assetsfresh.refusals() == []
-    assert "source.assetspair" not in sys.modules
+    assert "host.assetspair" not in sys.modules
 
 
 def test_the_judge_stays_a_leaf_in_a_fresh_process():
-    """source/assetsfresh.py imports no simulator and not the pair module (it is loaded only with --with-pair)."""
+    """source/assetsfresh.py imports no simulator and not the pair module (host/assetspair.py is its own command)."""
     code = ("import sys\nfrom source import assetsfresh\n"
-            "print(int('mujoco' in sys.modules), int('source.assetspair' in sys.modules), int('coal' in sys.modules))")
+            "print(int('mujoco' in sys.modules), int('host.assetspair' in sys.modules), int('coal' in sys.modules))")
     out = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"],
                          capture_output=True, text=True, check=True, cwd=ROOT).stdout.split()
     assert out == ["0", "0", "0"]
@@ -89,7 +92,7 @@ def test_the_judge_stays_a_leaf_in_a_fresh_process():
 
 @pytest.mark.parametrize(("refusals", "code"), [([], 0), (["stale assets (check: x): y"], 1)])
 def test_exit_contract_fresh_or_stale(monkeypatch, refusals, code, capsys):
-    monkeypatch.setattr(assetsfresh, "refusals", lambda pair=False: refusals)
+    monkeypatch.setattr(assetsfresh, "refusals", lambda: refusals)
     assert assetsfresh.main([]) == code
 
 
