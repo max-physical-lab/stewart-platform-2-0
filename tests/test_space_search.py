@@ -16,7 +16,7 @@ SELECTED_BY = ("space/*.py", "source/*.py", "core/*.py", "kin/*.py", "twin/tesse
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (13, "6f3e1fdc1ddaa7b9")  # (SEARCH, the closure's hash) when SEARCH was last decided (12-01: type annotations in space/project.py and space/space.py, no expression changed: re-pinned, SEARCH unchanged; tasks_path() moved space_tasks.json to <state>, motion_space.json unchanged: re-pinned, SEARCH unchanged; 12-01: the dedup moves (twin/space.py, twin/constrain.py -> space/runtime.py, space/constrain.py), closure.named, provenance c1:, docstrings: the same computation, SEARCH unchanged)
+PIN = (13, "b76ae77768fe93a3")  # (SEARCH, the closure's hash) when SEARCH was last decided (12-01: the space terms moved to space/terms.py with the same values, every pool through core/procpool (spawn), output files through core/durable, rig_of typed: the same computation, SEARCH unchanged; 12-01: type annotations in space/project.py and space/space.py, no expression changed: re-pinned, SEARCH unchanged; tasks_path() moved space_tasks.json to <state>, motion_space.json unchanged: re-pinned, SEARCH unchanged; 12-01: the dedup moves (twin/space.py, twin/constrain.py -> space/runtime.py, space/constrain.py), closure.named, provenance c1:, docstrings: the same computation, SEARCH unchanged)
 
 
 def test_search_is_decided_with_the_code_it_versions():
