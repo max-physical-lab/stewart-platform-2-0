@@ -119,6 +119,7 @@ def step_argv(step: str, dossier: str) -> list[str]:
     """The command of a step's analysis: lane.sh (one slot, STEP_GB), ident.validate on the dossier, writing the store's validate section."""
     if step not in STEP_RUNS:
         raise ValueError(f"calrun.step.run: step {step!r}: one of {', '.join(STEP_RUNS)}")
+    # The one deliberate host -> ident runtime edge: the analysis runs as its own process (a job), so lint sees no import for it.
     return ["sh", "tools/lane.sh", "1", "-m", f"{STEP_GB:g}", sys.executable, "-m", "ident.validate", "--real", dossier,
             "--out", str(paths.logs_dir() / "validate"), "--store", str(paths.calibration_path())]
 

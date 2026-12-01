@@ -24,11 +24,10 @@ from host.cal.calstore import Conflict
 
 from host.refused import Refused  # the one refusal (host/refused.py)
 
-from host.cal.calfile import DEPENDS, CalFile, NeedsData, Outcome
-from host.cal.calfile import STEPS as ORDER
+from host.cal.calfile import CalFile, NeedsData, Outcome
 from .ctx import Ctx
 from .step_drive import DRY
-from host.cal.bringup_steps import BY_ID, STEPS, next_info
+from host.cal.bringup_steps import BY_ID, DEPENDS, STEP_IDS, next_info, step_list
 from .steps import hooks, runbook_md
 
 SIM_DIR = Path("design/out/bringup/sim")
@@ -60,10 +59,10 @@ def _mode(a) -> str:
 
 def status(f: CalFile, as_json: bool) -> int:
     rows = []
-    for i, s in enumerate(STEPS, 1):
-        st = f.status(s.id)
-        rec = f.data["steps"].get(s.id)
-        rows.append({"n": i, "step": s.id, "status": st, "at": rec and rec["at"], "mode": rec and rec["mode"],
+    for i, r in enumerate(step_list(f), 1):  # the one reader of the step list (host/cal/bringup_steps.py)
+        st = r["status"]
+        rec = f.data["steps"].get(r["step"])
+        rows.append({"n": i, "step": r["step"], "status": st, "at": rec and rec["at"], "mode": rec and rec["mode"],
                      "failed": [c["name"] for c in rec["gate"]["checks"] if not c["ok"]] if rec and st == "failed" else []})
     nxt = f.next_step()
     if as_json:
@@ -190,7 +189,7 @@ def next_step(f: CalFile, as_json: bool) -> int:
         print("all steps are done and current." if not as_json else json.dumps({"next": None}))
         return 0
     n = info["step"]
-    s, last = BY_ID[n], f.data["steps"].get(ORDER[ORDER.index(n) - 1] if ORDER.index(n) else "", {})
+    s, last = BY_ID[n], f.data["steps"].get(STEP_IDS[STEP_IDS.index(n) - 1] if STEP_IDS.index(n) else "", {})
     if as_json:
         print(json.dumps({"next": n, "title": info["title"], "gate": info["gate"], "human": info["human"], "open": s.open}, indent=1))
         return 0
@@ -219,7 +218,7 @@ def apply_cmd(f: CalFile, as_json: bool) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m ident.bringup", description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("step", choices=[*ORDER, "status", "next", "runbook", "apply", "all"])
+    ap.add_argument("step", choices=[*STEP_IDS, "status", "next", "runbook", "apply", "all"])
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--sim", action="store_true", help="record the simulated machine (a hidden truth), then analyse")
     g.add_argument("--real", action="store_true", help="analyse the recordings in <dir>/runs")
@@ -229,7 +228,7 @@ def main(argv=None) -> int:
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
     ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")
     ap.add_argument("--plan", action="store_true", help="level, level-final, camera: list the poses and stop")
-    ap.add_argument("--upto", choices=ORDER, default=ORDER[-1], help="all: stop after this step")
+    ap.add_argument("--upto", choices=STEP_IDS, default=STEP_IDS[-1], help="all: stop after this step")
     ap.add_argument("--redo", action="store_true", help="all: run the steps that are done already again")
     ap.add_argument("--force", action="store_true", help="run a step whose predecessors are not done")
     a = ap.parse_args(argv)
@@ -260,7 +259,7 @@ def main(argv=None) -> int:
             if mode != "sim":
                 print("all: only --sim runs every step; on the real machine you record and run them one at a time", file=sys.stderr)
                 return 2
-            for s in ORDER[:ORDER.index(a.upto) + 1]:
+            for s in STEP_IDS[:STEP_IDS.index(a.upto) + 1]:
                 if f.status(s) == "done" and not a.redo:
                     print(f"== {s}: done already ({f.data['steps'][s]['at']}); --redo runs it again")
                     continue

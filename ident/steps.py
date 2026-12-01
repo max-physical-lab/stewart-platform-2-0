@@ -9,12 +9,16 @@ from __future__ import annotations
 import importlib
 from functools import partial
 
-from host.cal.bringup_steps import BY_ID, STEPS
+from host.cal.bringup_steps import STEPS
+
+# the analyser module (ident/<module>.py) that records and analyses each step: ident's concern, kept out of the host's step list
+MODULE = {"can": "step_can", "h5": "step_can", "legmap": "step_homing", "homing": "step_homing", "level": "step_level",
+          "level-final": "step_level", "servo": "step_drive", "latency": "step_drive", "camera": "step_camera", "validate": "step_validate"}
 
 
 def hooks(step: str):
     """(record, analyse): `record(ctx)` makes the --sim recording, `analyse(ctx) -> Outcome` reads runs/ either way."""
-    mod = importlib.import_module(f"ident.{BY_ID[step].module}")
+    mod = importlib.import_module(f"ident.{MODULE[step]}")
     if step in ("level", "level-final"):
         return partial(mod.record_level, step=step), partial(mod.analyse_level, step=step)
     return getattr(mod, f"record_{step}"), getattr(mod, f"analyse_{step}")

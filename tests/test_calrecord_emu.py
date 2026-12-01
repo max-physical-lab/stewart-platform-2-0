@@ -1,6 +1,6 @@
-"""calrun.record on the emulator (13 §A10 (a)): the can poll and the h5 repeats the hub records are what ident's analysers read, and
+"""calrun.record on the emulator (stage a): the can poll and the h5 repeats the hub records are what ident's analysers read, and
 they pass the analysis on the emulated machine (its G474 and plant, lane n = 2). Waits for the stamp (fresh assets): the pure half is
-tests/test_calrecord.py. The servo and latency recordings (b) need P5.5b's trial path and are not here."""
+tests/test_calrecord.py. The servo and latency recordings (stage b) need the trial path and are not here."""
 
 import math
 import os

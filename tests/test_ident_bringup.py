@@ -49,7 +49,6 @@ def test_a_step_is_stale_when_what_it_was_fitted_on_is_redone(tmp_path):
 
 
 def test_the_registry_is_the_order_of_the_file_and_every_step_has_its_functions():
-    assert tuple(s.id for s in bringup_steps.STEPS) == STEPS
     for s in bringup_steps.STEPS:
         rec, ana = steps.hooks(s.id)
         assert callable(rec) and callable(ana), s.id

@@ -29,14 +29,10 @@ from typing import Any
 import numpy as np
 
 from host.cal.calstore import HOST_KEYS, CalStore, Conflict
+# the step list is host/cal/bringup_steps.py (the one definition); STEPS is its id tuple under the name the callers know
+from host.cal.bringup_steps import DEPENDS, PRODUCES, STEP_IDS as STEPS
 
 VERSION = 1  # host/cal/calib.py's
-STEPS = ("can", "h5", "legmap", "homing", "level", "servo", "latency", "camera", "level-final", "validate")
-DEPENDS = {"can": (), "h5": ("can",), "legmap": ("can",), "homing": ("can", "h5"), "level": ("homing",),
-           "servo": ("level",), "latency": ("level",), "camera": ("level", "latency"),
-           "level-final": ("servo", "latency", "camera"),
-           "validate": ("level-final", "servo", "latency")}
-PRODUCES = {"legmap": ("legmap", "sign"), "homing": ("turns",), "level": ("zero",), "level-final": ("zero",)}  # step -> the host keys it derives
 
 
 @dataclass

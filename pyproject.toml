@@ -97,7 +97,10 @@ hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "29292e0b6
 
 [tool.importlinter]
 # The package layers (npm run lint: `lint-imports`). Low to high: core, kin -> twin -> space -> plant -> control -> vision -> host ->
-# ident -> evals. A lower package never imports a higher one, not even through a chain (allow_indirect_imports = false).
+# ident -> evals. The six contracts below forbid, each with allow_indirect_imports = false (a chain counts too): twin importing space,
+# plant, control, vision, host, ident, evals or mech; space importing plant..mech; plant importing control..mech; control importing vision,
+# host, ident, evals or mech; vision importing host, ident or evals; host importing ident or evals. Nothing else is checked: core, kin,
+# mech, source and bench appear in no contract as a source, and ident may import evals.
 root_packages = ["core", "kin", "twin", "space", "plant", "control", "vision", "host", "ident", "evals", "mech", "source", "bench"]
 
 [[tool.importlinter.contracts]]

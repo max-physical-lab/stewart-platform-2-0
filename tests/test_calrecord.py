@@ -1,4 +1,4 @@
-"""host/cal/calrecord.py (calrun.record, 13 §A10): the RECORDABLE table against ident's steps, the refusals, and the recorders on a
+"""host/cal/calrecord.py (calrun.record): the RECORDABLE table against ident's steps, the refusals, and the recorders on a
 fake session (the can poll and the h5 repeat write what ident's analysers read; servo's collect refuses a missing tape). Pure."""
 
 from types import SimpleNamespace
