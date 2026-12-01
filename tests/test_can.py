@@ -1,11 +1,11 @@
-"""The CAN buses (plant/can.py) and the clocked drive (plant/drive.py):
+"""The CAN buses (hw/can.py) and the clocked drive (hw/drive.py):
 wire time, one bus at a time, one frame per drive tick, the F5 delay."""
 
 import numpy as np
 import pytest
 
-from plant.can import F5_TX, Bus, frame_time
-from plant.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, TICK, WRITE, Drive
+from hw.can import F5_TX, Bus, frame_time
+from hw.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, TICK, WRITE, Drive
 from tests.built import servo
 
 

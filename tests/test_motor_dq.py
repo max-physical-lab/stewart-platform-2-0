@@ -1,13 +1,13 @@
-"""The dq motor model (plant/motor_dq.py) against the bench's fitted
+"""The dq motor model (hw/motor_dq.py) against the bench's fitted
 constant-power ceiling (the bench's supply: 12–14 V by this inference), and
 the machine's 24 V in the plant and the host's budget (MACHINE_VDC)."""
 
 import numpy as np
 import pytest
 
-from plant.motor_dq import KT_DATASHEET, implied_vdc, kt_bench, torque
+from hw.motor_dq import KT_DATASHEET, implied_vdc, kt_bench, torque
 from plant.plant import Plant
-from plant.servo import MACHINE_VDC, RPM, ceiling, load, with_vdc
+from hw.servo import MACHINE_VDC, RPM, ceiling, load, with_vdc
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +62,7 @@ def test_a_fit_made_on_other_motor_constants_is_refused(tmp_path):
     ceilings and the bench supply (so the rpm cap), and load() compared only the bench Kt."""
     import json
 
-    from plant.servo import SERVO_JSON
+    from hw.servo import SERVO_JSON
 
     js = json.loads(SERVO_JSON.read_text())
     path = tmp_path / "servo.json"

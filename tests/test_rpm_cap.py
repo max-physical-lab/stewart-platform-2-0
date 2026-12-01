@@ -1,4 +1,4 @@
-"""The host's motor-speed cap (plant/servo.py rpm_cap, Dynamics.rpm_max):
+"""The host's motor-speed cap (hw/servo.py rpm_cap, Dynamics.rpm_max):
 K8's smooth ceiling at the bench's supply scaled to the machine's, within the
 F5 speed field the G474 sends (fw_cfg.h FW_F5_RPM), and its stall trip derived from it."""
 
@@ -7,11 +7,11 @@ import math
 import numpy as np
 import pytest
 
-from plant.motor_dq import kt_bench, torque
-from plant.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, STALL_MARGIN, load, rpm_cap, smooth_rpm, stall_err, with_vdc
+from hw.motor_dq import kt_bench, torque
+from hw.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, STALL_MARGIN, load, rpm_cap, smooth_rpm, stall_err, with_vdc
 from host.dynamics import Dynamics
 from host.link.fwcfg import const
-from host.machine import RPM_MAX
+from hw.servo import RPM_MAX
 from host.plan import budget
 
 

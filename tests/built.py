@@ -46,8 +46,8 @@ def home() -> np.ndarray:
 
 @cache
 def servo() -> tuple[dict, dict]:
-    """plant/servo.py's load(): (fitted params, fixed bench values) from servo.json (`npm run servo`)."""
-    from plant.servo import load
+    """hw/servo.py's load(): (fitted params, fixed bench values) from servo.json (`npm run servo`)."""
+    from hw.servo import load
 
     _built("servo.json")
     return load()

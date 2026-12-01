@@ -20,7 +20,7 @@ from evals.collapse import put
 from evals.contacts import CARRIED
 from plant.gate import Gate, _joints, _moved, _moved_rel, _rel, reach
 from kin.crank import CrankIK
-from plant.params import DETENT, DETENTS, FRICTION, OMEGA_C
+from hw.params import DETENT, DETENTS, FRICTION, OMEGA_C
 from plant.plant import ASSETS, Plant
 from plant.stepper import Stepper
 from space.trajectory import place

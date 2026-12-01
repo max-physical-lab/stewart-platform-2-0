@@ -103,17 +103,26 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "9322524a8f85ec5b3b52fb1d34da1fe6ae830a6f" }
 
 [tool.importlinter]
-# The package layers (npm run lint: `lint-imports`). Low to high: core, kin -> twin -> space -> plant -> control -> vision -> host ->
-# ident -> evals. The six contracts below forbid, each with allow_indirect_imports = false (a chain counts too): twin importing space,
-# plant, control, vision, host, ident, evals or mech; space importing plant..mech; plant importing control..mech; control importing vision,
-# host, ident, evals or mech; vision importing host, ident or evals; host importing ident or evals. Nothing else is checked: core, kin,
+# The package layers (npm run lint: `lint-imports`). Low to high: core, kin -> twin -> hw -> space -> plant -> control -> vision ->
+# host -> ident -> evals. hw owns the physical machine's facts (the SERVO42D model, its CAN link and drive, the camera's pinhole, the
+# ball's specs, the flight law), so the simulation and the real path both import it and neither imports the other. The contracts below
+# forbid, each with allow_indirect_imports = false (a chain counts too): twin importing space..mech; hw importing space..mech; space
+# importing plant..mech; plant importing control..mech; control importing vision, host, ident, evals or mech; vision importing host,
+# ident or evals; host importing ident or evals; and the real path importing plant, mujoco or coal. Nothing else is checked: core, kin,
 # mech, source and bench appear in no contract as a source, and ident may import evals.
-root_packages = ["core", "kin", "twin", "space", "plant", "control", "vision", "host", "ident", "evals", "mech", "source", "bench"]
+root_packages = ["core", "kin", "twin", "hw", "space", "plant", "control", "vision", "host", "ident", "evals", "mech", "source", "bench"]
 
 [[tool.importlinter.contracts]]
 name = "twin is below space and the simulation"
 type = "forbidden"
 source_modules = ["twin"]
+forbidden_modules = ["space", "plant", "control", "vision", "host", "ident", "evals", "mech"]
+allow_indirect_imports = false
+
+[[tool.importlinter.contracts]]
+name = "hw (the physical machine's facts) is below the simulation and the control"
+type = "forbidden"
+source_modules = ["hw"]
 forbidden_modules = ["space", "plant", "control", "vision", "host", "ident", "evals", "mech"]
 allow_indirect_imports = false
 

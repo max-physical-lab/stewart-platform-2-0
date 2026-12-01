@@ -82,8 +82,8 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
     """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/link/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
-    from plant.params import drive
-    from plant.servo import load
+    from hw.params import drive
+    from hw.servo import load
 
     from .reallive import RealLive
     from ..link.relink import Relink
@@ -98,9 +98,9 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
-    from plant.params import drive
+    from hw.params import drive
     from .. import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process
-    from plant.servo import load
+    from hw.servo import load
 
     from .reallive import RealLive  # reallive imports this module: the class is looked up when built
 

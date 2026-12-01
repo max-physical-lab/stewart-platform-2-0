@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from plant.drive import Drive
-from plant.servo import MACHINE_VDC, load, with_vdc
+from hw.drive import Drive
+from hw.servo import MACHINE_VDC, load, with_vdc
 from host.link.wiremsg import N
 
 from .drivelink import DriveLink

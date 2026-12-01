@@ -44,9 +44,9 @@ import numpy as np
 from core.angle import wrap
 from kin.crank import CrankIK, euler_rates, pose_rotation
 from .planning import ReachBoundary  # (the one definition: host/planning.py, the planner's and the platform model's)
-from plant.params import drive
+from hw.params import drive
 from plant.plant import ASSETS
-from plant.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
+from hw.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
 
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
 ITERS = 20  # Gauss–Newton steps from one start
@@ -90,7 +90,7 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
 
 class Dynamics:
     def __init__(self, rig: dict, xml: Path = ASSETS / "stewart.xml", rpm_max: float | None = None):
-        """rpm_max: the host's motor-speed cap (RPM; default plant/servo.py rpm_cap
+        """rpm_max: the host's motor-speed cap (RPM; default hw/servo.py rpm_cap
         at the machine's supply), what its plans keep every motor under (host/plan.py)."""
         spec = mujoco.MjSpec.from_file(str(xml))
         servo, fixed = load()  # the fitted drive at the machine's supply (its budget: host/plan.py)

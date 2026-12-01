@@ -26,7 +26,7 @@ inference is a 12–14 V class supply, not a number); the braking points it
 did not see come out ~36 % low (regeneration is not this model's), so the
 braking ceiling keeps the fitted pbrk and borrows only the model's voltage
 sensitivity. The plant and the host run this ceiling at the machine's
-24 V (plant/servo.py with_vdc, MACHINE_VDC); `Plant(vdc=None)` keeps the
+24 V (hw/servo.py with_vdc, MACHINE_VDC); `Plant(vdc=None)` keeps the
 fitted P/|ω| (the rigid model's recorded JS parity). The bench's real supply is unrecorded: it
 would settle the inference (servo42d-model.md).
 """
@@ -47,7 +47,7 @@ ID_GRID = 801  # field-weakening search over i_d ∈ [−I, 0]
 
 def datasheet() -> dict:
     """The motor constants the dq model runs on, as mech/servo_fit.py records them in servo.json
-    (dq.datasheet) and plant/servo.py load() checks them against: a fit made on other ones is stale."""
+    (dq.datasheet) and hw/servo.py load() checks them against: a fit made on other ones is stale."""
     return {"R": R, "L": L, "kt": KT_DATASHEET, "poles": POLES, "i_max": I_MAX, "j_rotor": J_ROTOR}
 
 

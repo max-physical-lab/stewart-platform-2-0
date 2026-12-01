@@ -1,4 +1,4 @@
-"""The C firmware (core + USB codec, host/emu/lib.py, applib.py) over six SERVO42D models on the CAN buses (plant/can.py): the
+"""The C firmware (core + USB codec, host/emu/lib.py, applib.py) over six SERVO42D models on the CAN buses (hw/can.py): the
 one simulated G474. What it sits on is an adapter (host/emu/plants.py: a crude unit-inertia shaft under each drive, or the MuJoCo
 machine); what a drive does wrong is another (host/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`).
 
@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from plant.can import buses
+from hw.can import buses
 
 from . import lib as c
 from .drivelink import Q

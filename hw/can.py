@@ -1,7 +1,7 @@
 """The CAN buses between the G474 and the drives (docs/hardware/controller-g474.md
 §0, §3, §4): two FDCAN instances, each through a VP230 to three SERVO42D at
 500 kbps, classic frames, standard IDs (the bench wiring, 2026-11-24). What a frame costs and when it gets
-there; the drives' side (one frame served per tick, C1) is plant/drive.py.
+there; the drives' side (one frame served per tick, C1) is hw/drive.py.
 
 A frame of n data bytes takes (47 + 8n) bits plus ~10 % stuffing (§3): an
 8-byte F5 0.244 ms, a 2-byte read request 0.139 ms. Each bus sends its

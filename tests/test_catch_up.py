@@ -1,4 +1,4 @@
-"""host/streambudget.py catch_up: the drives' catch-up H(t) against six fitted servos (plant/servo.py), and the
+"""host/streambudget.py catch_up: the drives' catch-up H(t) against six fitted servos (hw/servo.py), and the
 overshoot of the normalized step response over the workspace (the peak the stream budget must room for)."""
 
 import numpy as np
@@ -6,7 +6,7 @@ import numpy as np
 from host.dynamics import Dynamics
 from host.machine import ACC
 from host.streambudget import catch_up
-from plant.servo import Servo, load
+from hw.servo import Servo, load
 
 
 def _jr(dyn: Dynamics, pose) -> np.ndarray:

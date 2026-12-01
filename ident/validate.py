@@ -36,8 +36,8 @@ POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§
 def _env():
     from plant.camera import Camera
     from kin.crank import CrankIK
-    from plant.params import drive
-    from plant.servo import load
+    from hw.params import drive
+    from hw.servo import load
     rig = rig_of()
     j0 = load()[1]["j0"]
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
@@ -49,7 +49,7 @@ def analyse_servo(d: Dossier) -> dict:
     the simulated machine's G474 and buses add themselves)."""
     rig, _, _, ratio, j0n = _env()
     run = d.run("servo")
-    from plant.servo import load
+    from hw.servo import load
 
     from .sim import World, chain_delay, tap_trace
     p, fixed = load()
@@ -119,7 +119,7 @@ CASES = {"mix": (0.85, 1.0, 0.7e-3, 1.3), "kp1.25": (1.25, 1.0, 0.0, 1.0), "kv0.
 def hidden(case: str = "mix", seed: int = 0):
     """The stand-in for the real machine: a zero error, a drive off the fitted one, a late camera."""
     from plant.sensor import CameraSpec
-    from plant.servo import load
+    from hw.servo import load
 
     from .sim import World
     p, fixed = load()

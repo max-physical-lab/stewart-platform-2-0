@@ -6,13 +6,13 @@ import mujoco
 
 from plant import stepper as stp
 from plant.kernel import TD, pack
-from plant.params import drive
-from plant.servo import at_j0, load
+from hw.params import drive
+from hw.servo import at_j0, load
 
 
 def set_j0(plant, j0: float) -> None:
     """The rotor inertia (kg·m²) of every drive: the servo's cascade is in α units (its ceilings rescale, its
-    gains do not: plant/servo.py at_j0), the torque J0·α the drive applies, and the armature at the crank
+    gains do not: hw/servo.py at_j0), the torque J0·α the drive applies, and the armature at the crank
     follow, in the Python step and in the kernel (Stepper.G, read once at construction) alike."""
     plant.flush()  # MuJoCo at the clock before the model changes (plant/macro.py)
     plant.j0 = j0

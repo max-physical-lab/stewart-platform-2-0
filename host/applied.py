@@ -25,7 +25,7 @@ TAU_NOMINAL = 0.020  # s: the camera latency a host assumes before step 7 (plant
 # placeholder -> (the step that replaces it, what it stands for). `None`: nothing built replaces it yet (an open item).
 PLACEHOLDERS = {
     "encoder zero error": ("level-final", "0 (an uncalibrated plate stands 0.5-1 deg off level)"),
-    "drive kp, kv, td, J0, ceilings": ("servo", "the bench-fitted SERVO42D (plant/servo.py)"),
+    "drive kp, kv, td, J0, ceilings": ("servo", "the bench-fitted SERVO42D (hw/servo.py)"),
     "camera latency": ("latency", "20 ms (plant/sensor.py CameraSpec)"),
     "camera pose, focal scale, principal point": ("camera", "the rig's pinhole (rig.json camera)"),
     "camera noise": ("camera", "0.3 px"),

@@ -233,7 +233,7 @@ class LinkCore:
 
     def _track_turns(self, m: wire.StatusMsg) -> None:
         """A leg that steps half a turn or more from one STATUS to the next was relabelled (a CONFIG, an ORIGIN, a drive's power cycle):
-        STATUS are 1.25 ms apart, and half a turn even in 10 ms is 1125 deg/s of crank (the F5 field's 3000 RPM, plant/servo.py
+        STATUS are 1.25 ms apart, and half a turn even in 10 ms is 1125 deg/s of crank (the F5 field's 3000 RPM, hw/servo.py
         F5_RPM_MAX, over the ratio 16). Two STATUS further apart (a lost stretch) are judged the same, as the housekeeping
         pass judged its own samples 0.1 s apart until 11-30 (a fast Stream moved past half a turn in that, and the reference stopped for
         the session: the next Enable was held). A STATUS with a leg unknown is not judged and the next one is judged against the last known."""

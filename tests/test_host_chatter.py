@@ -9,7 +9,7 @@ import json
 import numpy as np
 import pytest
 
-from plant.drive import TICK as DRIVE_TICK
+from hw.drive import TICK as DRIVE_TICK
 from host.delivery import OUT, PHASES, RATE, SEEDS, _run
 from host.dynamics import Dynamics
 from host.link.fwcfg import const

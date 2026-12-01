@@ -1,6 +1,6 @@
 """One SERVO42D as the bench found it (docs/hardware/servo42d-model.md; the
 protection study bench/results/2026-10-17-servo42d-protection, "prot"):
-the fitted vFOC cascade (plant/servo.py) inside the drive's own logic.
+the fitted vFOC cascade (hw/servo.py) inside the drive's own logic.
 What the firmware (the G474's C, over the buses: host/emu/world.py) and the physics (plant/plant.py) see.
 Units: motor shaft rad, rad/s, s. Coordinates: physical shaft θ (the
 plant's, 0 at pose 0); 0x31 reads θ − zero; a command x means the physical
@@ -10,7 +10,7 @@ Two timings. Lumped (no `clock`; what the JS sim and the fits use): each
 command at `f5(t, ...)` acts after its delay, F5 `td` (the fit's: the bench's
 one tick phase, below), the others SERVICE (reply 0.55–1.4 ms, id3 §3).
 Clocked (`clock` = (period, phase): the live machine, frames off
-plant/can.py): t is when the frame's last bit arrives; the drive serves one
+hw/can.py): t is when the frame's last bit arrives; the drive serves one
 frame per tick of its own clock (0.995 ms, §1 C1, FIFO, reads included:
 `request`, whose reply leaves REPLY_PROC after the tick), a command acting at its tick, an F5 starting `dead` = td −
 BENCH_SERVE after it: the bench sent every F5 0.25 ms after a 0x31 reply
@@ -68,8 +68,8 @@ import heapq
 import math
 from collections import deque
 
-from plant.can import frame_time
-from plant.servo import Servo
+from hw.can import frame_time
+from hw.servo import Servo
 
 
 REENABLE = 1.32  # s after 0x3D (prot §3: 1.28–1.38)

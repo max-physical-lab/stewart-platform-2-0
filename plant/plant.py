@@ -1,10 +1,10 @@
 """The machine's physics: MuJoCo platform + fitted drives + a ball.
 
 web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
-- the crank servos replaced by the fitted SERVO42D (plant/servo.py) on the
+- the crank servos replaced by the fitted SERVO42D (hw/servo.py) on the
   motor shaft, as mech/rigid.py: ctrl = motor torque J0·α_cmd, applied
   through the gear η·N; the rotor, pulleys and belts reflected onto the
-  crank joint as armature (plant/params.py). Joint damping is zeroed: the
+  crank joint as armature (hw/params.py). Joint damping is zeroed: the
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the drives at the servo's DT (1e-4 s), as fitted; MuJoCo at `macro` DTs where nothing fast is near (multirate.py);
@@ -15,14 +15,14 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   model's world body (plant/visual.py); MuJoCo's asset cache off.
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
-No host here: the drives (plant/drive.py: a SERVO42D each, with its enable state and protections) take
+No host here: the drives (hw/drive.py: a SERVO42D each, with its enable state and protections) take
 frames (`f5` to all, or `drives[i]`) and hold their last target; the firmware that turns the host's crank
 angles into frames, and the host itself, are host/machine.py and host/host.py. `powered`: the drives
 start enabled, zeroed at pose 0 (a booted machine: a plant nobody commands holds pose 0); else disabled,
 the shaft free. A disabled drive gives no torque: the cranks are back-driven by the load against the
-motor's detent and friction (plant/params.py `DETENT`, `FRICTION`: placeholders, docs/simulation.md).
+motor's detent and friction (hw/params.py `DETENT`, `FRICTION`: placeholders, docs/simulation.md).
 `clocks` (period, phase per drive): the drives take frames off the CAN buses, one per tick
-(plant/drive.py clocked; the live machine); else each command after its lumped delay (the fitted `td`).
+(hw/drive.py clocked; the live machine); else each command after its lumped delay (the fitted `td`).
 The model must be constrained for the current motion space (space/constrain.py: its R1 ranges and
 signature; else refused). The crank ctrlrange it carries is an angle: the motors drop it. What a
 command may ask is the host's to check (space/runtime.py), not the physics'.
@@ -54,12 +54,12 @@ from kin import mech as MK
 from kin.crank import CrankIK, pose_of
 from kin.lash import LashIK
 from plant.identified import overlay
-from plant.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
+from hw.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from plant.bank import DriveBank
-from plant.drive import Drive
+from hw.drive import Drive
 from plant.external import External, add_load, to_xfrc, total
 from plant.fresh import check_fresh
-from plant.servo import MACHINE_VDC, ceiling, load, with_vdc
+from hw.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
 from plant.stepper import BIG, Q0, Stepper
 from plant.visual import Visual, split, world_lowest

@@ -4,7 +4,7 @@ variant runs on until it has a machine (an MJCF) of its own.
   host loop (rate Hz):  setpoint pose -> crank targets (IK) -> F5(N·q*, speed, acc);
                         sent at the first servo step at or after each 1/rate
                         tick (exact mean rate, jitter < DT)
-  servo (DT):           α_cmd from the fitted cascade (plant/servo.py), torque J0·α_cmd
+  servo (DT):           α_cmd from the fitted cascade (hw/servo.py), torque J0·α_cmd
   drive:                rigid belts, crank torque η·N·J0·α_cmd, rotor + pulleys
                         reflected (twin/massmodel.py drive_inertia)
   mechanism (model period, 1 ms by default): M(q), g(q), h(q, q̇) at the
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from plant.servo import Servo, ceiling
+from hw.servo import Servo, ceiling
 from space.platform import Platform
 
 from .dynamics import SI, Dynamics

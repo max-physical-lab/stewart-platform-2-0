@@ -1,4 +1,4 @@
-"""The drives' step in numba: plant/drive.py Drive.step and plant/servo.py
+"""The drives' step in numba: hw/drive.py Drive.step and hw/servo.py
 Servo.step for all of a plant's drives at once, over plant/bank.py's arrays.
 
 Pure performance: every operation is the Python model's, in its order (the
@@ -28,7 +28,7 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from plant.drive import AT_REST, AT_TARGET, RX_DEPTH
+from hw.drive import AT_REST, AT_TARGET, RX_DEPTH
 
 fresh(__file__)  # drive's constants are compiled in: keyed to them too (source/jitcache.py)
 
@@ -40,7 +40,7 @@ NF = 29
 # I columns
 CLOCKED, ENABLED, TRIPPED, STOPPED, BRAKING, N, DROPPED, REFUSED, PENDING, RX_HEAD, RX_LEN, Q_LEN = range(12)
 NI = 12
-# servo params (P): the fitted ones, then the dq ceiling's tables (plant/servo.py with_vdc;
+# servo params (P): the fitted ones, then the dq ceiling's tables (hw/servo.py with_vdc;
 # DW 0: none): accelerating P[NP:NP+NDQ], braking P[NP+NDQ:NP+2·NDQ]
 KP, FF, KV, AMAX, PACC, PBRK, DT, DW, NDQ = range(9)
 NP = 9
@@ -67,7 +67,7 @@ def _clip(x, lim):
 
 
 def pack(p: dict) -> np.ndarray:
-    """P of a servo's params (plant/servo.py): its fitted values, its dq tables if any."""
+    """P of a servo's params (hw/servo.py): its fitted values, its dq tables if any."""
     head = [p[k] for k in SERVO_KEYS]
     if "dq" not in p:
         return np.array(head + [0.0, 0.0], float)
@@ -79,7 +79,7 @@ def pack(p: dict) -> np.ndarray:
 
 @numba.njit(inline="always")
 def ceiling(P, a, omega):
-    """plant/servo.py ceiling, the same operations."""
+    """hw/servo.py ceiling, the same operations."""
     w = abs(omega)
     if P[DW] > 0:
         n = int(P[NDQ])

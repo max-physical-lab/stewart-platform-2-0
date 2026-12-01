@@ -31,7 +31,7 @@ def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,
     mode (a period shrinks a swing ≥ 5× at λ ≤ 3.2). The host's F5 acc = 0
     (host/machine.py ACC) holds the drive's ṙ at 0: FF idles, ff = 0. The
     staircase is the chatter (budgeted apart); a delay common to all legs
-    acts before the loop, but the legs' own (−0.09 … +0.90 ms, plant/can.py)
+    acts before the loop, but the legs' own (−0.09 … +0.90 ms, hw/can.py)
     shift the modes' inputs apart: up to 3.6 % over the room (3 poses × 200
     directions), inside TORQUE_SHARE's skew headroom."""
     lam, V = np.linalg.eigh(np.atleast_2d(np.asarray(Jr, float)))

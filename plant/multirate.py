@@ -1,6 +1,6 @@
 """The plant multi-rate: the drives at their fitted DT (1e-4 s), MuJoCo at a macro step of K·DT.
 
-Why: the plant's timestep is DT only because the SERVO42D model (plant/servo.py) was fitted
+Why: the plant's timestep is DT only because the SERVO42D model (hw/servo.py) was fitted
 there; MuJoCo's rigid bodies, the weld (solref 1 ms = 2 steps of 5e-4: twin/mjcf.py, built for
 stewart.xml's own 5e-4) and the machine's contacts (2 ms) are resolved at 5e-4 as well.
 mj_step is ~90 % of the kernel's step (docs/simulation.md), so the macro step divides it.

@@ -122,7 +122,7 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     The ceiling is the planner's (host/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
     if vmax is not None and not 0 <= vmax < math.inf:  # 0: the ceiling; a negative or non-finite cap would certify with no limit
         raise ValueError(f"speed: vmax must be a finite number >= 0 deg/s (0: the host's ceiling), got {vmax!r}")
-    from plant.servo import RPM  # the worker's: the session never builds a Dynamics for this
+    from hw.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
     from .dynamics import model_for
     from core.rig import rig_of

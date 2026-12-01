@@ -11,7 +11,7 @@ reference to the target, acc > 0 runs a time-optimal trapezoid at p.acc ×
 The drive's torque falls with speed (voltage limit): |α_cmd| ≤ min(A_MAX,
 P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking;
 with_vdc puts the dq motor's ceiling at a supply voltage instead
-(plant/motor_dq.py): the machine's, at MACHINE_VDC (the plant and the
+(hw/motor_dq.py): the machine's, at MACHINE_VDC (the plant and the
 host's dynamics, the retired scripted machine, mech/rigid.py's runs); the fitted P
 is the bench's supply (12–14 V by inference: `Plant(vdc=None)`, the rigid
 model's recorded JS parity).
@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from plant.motor_dq import datasheet, kt_bench, torque
+from hw.motor_dq import datasheet, kt_bench, torque
 
 RPM = 2 * math.pi / 60
 DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
@@ -50,7 +50,7 @@ def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:
     if dq.get("kt") != kt_bench(fixed):
         raise RuntimeError(f"{path.name}: its dq fit is not on the bench's Kt (stale): run `npm run servo`")
     if dq.get("datasheet") != datasheet():  # R, L, poles, i_max set the ceilings (and bench_vdc, the rpm cap)
-        raise RuntimeError(f"{path.name}: its dq fit is on other motor constants than plant/motor_dq.py "
+        raise RuntimeError(f"{path.name}: its dq fit is on other motor constants than hw/motor_dq.py "
                            f"({dq.get('datasheet')} vs {datasheet()}): run `npm run servo`")
     return js["params"], {**fixed, "bench_vdc": dq["vdc"]}
 

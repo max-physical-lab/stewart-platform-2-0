@@ -11,9 +11,9 @@ from host.link import usb
 from host.link.fwcfg import const
 from host.machine import DRIFT, XTAL
 from host.rate import HOST_HZ
-from plant import can, drive
-from plant.drive import TICK as DRIVE_TICK
-from plant.servo import MACHINE_VDC, load
+from hw import can, drive
+from hw.drive import TICK as DRIVE_TICK
+from hw.servo import MACHINE_VDC, load
 from plant.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from source import provenance
 from twin import materials

@@ -1,4 +1,4 @@
-"""A SERVO42D (plant/drive.py Drive, or a view of a bank's arrays: the MuJoCo plant's) as the firmware's CAN bus meets it: every
+"""A SERVO42D (hw/drive.py Drive, or a view of a bank's arrays: the MuJoCo plant's) as the firmware's CAN bus meets it: every
 command it is sent is noted, its reads are whole encoder counts (the real 0x31/0x35 quantize; the C core can only see counts),
 and it can be given the faults the real drives have shown. A fault is an attribute (the pty emulator sets them by name, host/emulator.py):
 
@@ -87,7 +87,7 @@ class DriveLink:
 
     # ---- faults ----
     def trip(self) -> None:
-        """The stall guard fired now (plant/drive.py: the lag frozen for 0x39, latched until 0x3D)."""
+        """The stall guard fired now (hw/drive.py: the lag frozen for 0x39, latched until 0x3D)."""
         d = self._d
         d.frozen = d.read_err()
         d.enabled, d.tripped = False, True

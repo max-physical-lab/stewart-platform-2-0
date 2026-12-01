@@ -92,7 +92,7 @@ def inertial(body: dict, catalog: dict) -> dict:
     """Mass props of a body from its solids, as twin/massmodel.py weighs
     them: the gearbox output wheel and its inserts ride the crank and count.
     The rest of the drive (rotor, pulleys, belts) is not a body here: the
-    plant reflects it onto the crank joint (plant/params.py)."""
+    plant reflects it onto the crank joint (hw/params.py)."""
     items = [(*solid_props(p.solid.wrapped), density(catalog["parts"][p.id]["finish"]), rel)
              for p, _, rel in body["solids"]]
     return combine(items)

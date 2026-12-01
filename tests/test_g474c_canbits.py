@@ -1,5 +1,5 @@
 """core/fw_canbits.c (a classic CAN frame's exact length on the wire, stuff bits included) against a second, string-based
-implementation, and against the bounds the model's flat 10 % stuffing allowance rests on (plant/can.py)."""
+implementation, and against the bounds the model's flat 10 % stuffing allowance rests on (hw/can.py)."""
 
 from __future__ import annotations
 

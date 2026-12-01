@@ -1,4 +1,4 @@
-"""plant/bank.py (the drives in numba) against plant/drive.py (the Python
+"""plant/bank.py (the drives in numba) against hw/drive.py (the Python
 reference): the same frames at the same times, step by step, bit for bit —
 α_cmd, every piece of state, every reply. Random frames of every kind on
 clocked and lumped drives, with trips, clears (deaf windows), brakes,
@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from plant.bank import DriveBank
-from plant.drive import Drive
+from hw.drive import Drive
 from tests import test_drive
 from tests.built import servo
 

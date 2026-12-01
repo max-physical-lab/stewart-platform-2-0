@@ -6,8 +6,8 @@ import json
 import numpy as np
 import pytest
 
-from plant.params import drive
-from plant.servo import load
+from hw.params import drive
+from hw.servo import load
 from ident import sim, suite
 from host.cal.marker import MARKS
 

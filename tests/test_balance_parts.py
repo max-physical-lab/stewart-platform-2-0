@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 
 from kin.crank import CrankIK, pose_of, pose_rotation
-from plant.params import drive
-from plant.servo import Servo, load
+from hw.params import drive
+from hw.servo import Servo, load
 from twin.massmodel import mech_model
 from space.scene import load_scene
 from tests import jsfixture

@@ -6,9 +6,9 @@ the buses add (sim.chain_delay). Heavy (a plant a run, ~20 s of simulated stream
 import pytest
 
 from core import procpool
-from plant.params import drive
+from hw.params import drive
 from plant.plant import ASSETS
-from plant.servo import load
+from hw.servo import load
 from host import excite as stream
 from ident import servo, sim
 from space.cores import workers

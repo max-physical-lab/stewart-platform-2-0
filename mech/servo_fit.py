@@ -28,7 +28,7 @@ side (≈ 1.3·J0), and both loads' F5 sine streams (250 Hz, 1–30 Hz: the way
 the machine drives it); FF and ACC on the acc = 240 steps. Held out: the
 acc-limited stream, the n = 2/4 coin loads, F6 runs (scored by a tool since removed).
 Writes web/assets/servo.json (params + a parity trace that
-plant/servo.py must reproduce: tests/test_mech_physics.py).
+hw/servo.py must reproduce: tests/test_mech_physics.py).
 
     uv run python -m mech.servo_fit [results_dir]
 """
@@ -43,7 +43,7 @@ import numpy as np
 from numba import njit
 from scipy.optimize import least_squares
 
-from plant import motor_dq as DQ
+from hw import motor_dq as DQ
 from bench import metrics as M
 from mech import servo_bench as SB
 from source.jitcache import fresh
@@ -92,7 +92,7 @@ def simulate(p: dict, cmds: list, t_end: float, theta0: float, j_ratio: float = 
 
 
 @njit(cache=True)
-def _run(par, c, t_end, theta0, j_ratio):  # the model step by step (plant/servo.py)
+def _run(par, c, t_end, theta0, j_ratio):  # the model step by step (hw/servo.py)
     td, kp, kv, ff, acc, amax, pacc, pbrk = par[0], par[1], par[2], par[3], par[4], par[5], par[6], par[7]
     n = int(t_end / MODEL_DT) + 1
     th, om, r, rd = theta0, 0.0, theta0, 0.0
@@ -225,7 +225,7 @@ def main(argv: list[str]) -> None:
                 "acc_steps_rms_rel": {"nominal (ff=1, acc=1)": val[(1.0, 1.0)],
                                       "fitted": val[(ff, acc)]}},
         "dq": {**DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"], kt), "kt": kt,
-               "source": "plant/motor_dq.py",
+               "source": "hw/motor_dq.py",
                "datasheet": DQ.datasheet()},
         "track": track(p), "track_acc_limited": track(p, "track_acc_limited"),
         "parity": {"cmd": list(map(float, s["cmd"])), "t_end": 0.05,

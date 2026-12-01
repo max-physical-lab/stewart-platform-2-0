@@ -1,4 +1,4 @@
-"""The views of plant/bank.py's arrays: drive i of a DriveBank with plant/drive.py's Drive interface (Plant.drives hands them out).
+"""The views of plant/bank.py's arrays: drive i of a DriveBank with hw/drive.py's Drive interface (Plant.drives hands them out).
 Drive's command and state logic is Drive's; a view overrides only where the transport differs: its frames and F5s are data
 the kernel acts on (DriveBank.send), its flags and counters are the bank's columns."""
 
@@ -9,11 +9,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from plant.drive import Drive
+from hw.drive import Drive
 from plant.kernel import (ABS0, BRAKING, BUSY, DEAF0, DEAF1, DELTA, DROPPED, ENABLED, FROZEN, HEARD, N, OMEGA, OVER_SINCE,
                      PENDING, REENABLE_AT, REFUSED, S_R, S_RD, S_SLEW, S_TARGET, S_V, SERVED, SILENCE, STALL_ERR,
                      STALL_TIME, STOPPED, TD, THETA, TRIPPED, ZERO_AT)
-from plant.servo import RPM, f5_slew
+from hw.servo import RPM, f5_slew
 
 if TYPE_CHECKING:
     from plant.bank import DriveBank
@@ -48,7 +48,7 @@ class _ServoView:
 
 
 class DriveView(Drive):
-    """Drive i of a bank: Drive's logic (plant/drive.py) on the bank's row i."""
+    """Drive i of a bank: Drive's logic (hw/drive.py) on the bank's row i."""
 
     def __init__(self, b: "DriveBank", i: int, clock):
         self.b, self.i, self.clock, self.servo = b, i, clock, _ServoView(b, i)

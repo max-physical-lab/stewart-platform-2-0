@@ -38,7 +38,7 @@ from space.scene import load_scene
 
 from plant.ball import BALLS
 from plant.plant import Plant
-from plant.servo import load
+from hw.servo import load
 from core.profile import min_jerk
 from core.units import G_M as G
 

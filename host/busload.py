@@ -2,7 +2,7 @@
 
 Same machine, sweep and clock draws as host/delivery.py's ripple (1 Hz yaw sweep after the rest, quiet USB,
 the G474's timer at each phase), so the number is the one the delivery budget was measured on. Load per bus =
-wire time its frames take (plant/can.py Bus.bits, frame_time per frame) / the window's length; the firmware is
+wire time its frames take (hw/can.py Bus.bits, frame_time per frame) / the window's length; the firmware is
 the one compiled from firmware/g474/core (FW_FLAG_EVERY from fw_cfg.h). Prints one line per run and the summary."""
 
 import numpy as np

@@ -30,7 +30,8 @@ from .cal import calib
 from . import verbs
 from .safety import powerrules, powerview
 from .leasing import LEASE_RENEW_S
-from .plan import RPM_MAX, TORQUE_SHARE
+from hw.servo import RPM_MAX
+from .plan import TORQUE_SHARE
 from .cranklevel.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
 from .scripts import SCRIPTS
 

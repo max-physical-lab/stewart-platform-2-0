@@ -1,4 +1,4 @@
-"""The virtual SERVO42D (plant/drive.py) against the bench
+"""The virtual SERVO42D (hw/drive.py) against the bench
 (docs/hardware/servo42d-model.md, the protection study), on a bare shaft and
 on the machine (plant/plant.py)."""
 
@@ -7,9 +7,9 @@ import math
 import numpy as np
 import pytest
 
-from plant.drive import AT_TARGET, BRAKE, DEAF, REENABLE, STALL_SENT, Drive
+from hw.drive import AT_TARGET, BRAKE, DEAF, REENABLE, STALL_SENT, Drive
 from plant.plant import Plant
-from plant.servo import RPM
+from hw.servo import RPM
 from tests.built import servo
 
 STALL = (math.radians(23), 0.202)  # the suggested 0x9D start values (servo42d-model §6)
