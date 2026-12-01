@@ -7,8 +7,9 @@ smp_wmb/smp_rmb for that reason; Python has no such barriers, and the lock's acq
 file description: each `Records` opens its own descriptor, so two of them in one process exclude each other too.
 
 A process that stops (SIGSTOP) while it holds the lock keeps it, so no waiter waits unbounded:
-- a read waits `RECORD_LOCK_WAIT` for the lock, then returns the last value this object read (a stale record is a stall, which the
-  watchdog already judges);
+- a read of a record read before tries the lock once and, if it is held, returns the last value this object read: the host's tick reads
+  the clock every period, and a writer the scheduler preempted inside its few-microsecond section must not stall the tick (a stale record
+  is the previous consistent one; a record that stays stale is a stall, which the watchdog already judges);
 - a record never read before waits `RECORD_FIRST_WAIT` and then raises: a zero is never a value.
 - a write waits `RECORD_LOCK_WAIT` and returns False if the lock is still held; the caller decides (a publish is skipped for one pass).
 """
@@ -21,7 +22,7 @@ import threading
 import time
 
 RECORD = 4  # float64s per record: the version and three values
-RECORD_LOCK_WAIT = 0.01  # wall s a read or write waits for a record's lock. A critical section is a few microseconds; 10 ms absorbs a holder
+RECORD_LOCK_WAIT = 0.01  # wall s a write waits for a record's lock. A critical section is a few microseconds; 10 ms absorbs a holder
 # the scheduler descheduled for a while (about 8 tick periods of 1.25 ms) and stays well under the link's silence bound (LINK_TIMEOUT 50 ms),
 # so a waiter never holds up the watch for a link timeout. A longer hold is a stopped holder: the last value stands.
 RECORD_FIRST_WAIT = 1.0  # wall s a record never read before is waited for, then it raises (a stopped writer that never wrote it)
@@ -59,11 +60,11 @@ class Records:
                 time.sleep(LOCK_POLL)
 
     def read(self, at: int) -> tuple:
-        """(version, a, b, c) of the record at `at`, read under the lock. Past the bound: the last value this object read; none yet: raises."""
+        """(version, a, b, c) of the record at `at`, read under the lock. Lock held: the last value this object read; none yet: raises."""
         with self._mu:
             if self._fd is None:
                 return tuple(float(x) for x in self.arr[at:at + RECORD])
-            wait = RECORD_LOCK_WAIT if at in self._last else RECORD_FIRST_WAIT
+            wait = 0.0 if at in self._last else RECORD_FIRST_WAIT  # (one try once a value is known: the module docstring)
             if self._lock(wait):
                 try:
                     vals = tuple(float(x) for x in self.arr[at:at + RECORD])

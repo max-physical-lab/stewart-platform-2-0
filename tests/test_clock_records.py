@@ -61,7 +61,7 @@ def test_a_read_past_the_bound_returns_the_last_value_read_not_zeros(tmp_path):
     try:
         t0 = time.monotonic()
         assert reader.read(4) == (1.0, 7.0, 8.0, 9.0)
-        assert time.monotonic() - t0 < 0.5  # (waited RECORD_LOCK_WAIT, not unbounded)
+        assert time.monotonic() - t0 < 0.5  # (one try: a known record never waits on a held lock)
         assert writer.write(4, (0.0, 0.0, 0.0), wait=0.0) is False  # a write the lock keeps out says so
     finally:
         fcntl.flock(holder, fcntl.LOCK_UN)
