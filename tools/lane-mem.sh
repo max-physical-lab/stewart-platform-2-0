@@ -46,14 +46,16 @@ foot_snap() {  # plat_footprint, kept SP2_LANE_FOOT_TTL_S s (5) in $dir/foot.sna
   cat "$_f" 2>/dev/null || :
 }
 jobs_snap() {  # "lane-pid slots admitted tree-rss-kb" of the live jobs, oldest first; ONE ps whatever the job count; a dead or recycled pid's entry is dropped
+  # (a scan that lists no process at all, a failed ps, drops nothing: every registered job stays, at 0 kB measured)
   _j=$(for _f in "$jobs"/*; do [ -e "$_f" ] || continue; _s= _t= _st=; read -r _s _t _st <"$_f"; echo "J ${_f##*/} ${_s:-0} ${_t:-0} ${_st:--}"; done)
   [ -n "$_j" ] || return 0
   { echo "$_j"; [ -z "${SP2_PLAT_RSS_FILE:-}" ] || [ ! -r "$SP2_PLAT_RSS_FILE" ] || sed 's/^/O /' "$SP2_PLAT_RSS_FILE"; foot_snap | sed 's/^/F /'; plat_procsnap | sed 's/^/P /'; } | awk '
     $1 == "J" { jp[++nj] = $2; js[$2] = $3; jt[$2] = $4; jst[$2] = $5; next }
     $1 == "O" { ov[$2] = $3; next }  # tests: the RSS of a pid as given (SP2_PLAT_RSS_FILE)
     $1 == "F" { fp[$2] = $3; next }  # phys_footprint (macOS): resident + compressed pages
-    $1 == "P" { start[$2] = $5; kid[$3] = kid[$3] " " $2; rss[$2] = $4 }
-    END { for (p in fp) if ((p in rss) && fp[p] > rss[p]) rss[p] = fp[p]  # a process is charged the larger of its two sizes
+    $1 == "P" { np++; start[$2] = $5; kid[$3] = kid[$3] " " $2; rss[$2] = $4 }
+    END { if (!np) { for (j = 1; j <= nj; j++) print "live", jp[j], js[jp[j]], jt[jp[j]], 0; exit }  # no process list (ps failed): no job is judged dead, each is charged its declared slots
+      for (p in fp) if ((p in rss) && fp[p] > rss[p]) rss[p] = fp[p]  # a process is charged the larger of its two sizes
       for (j = 1; j <= nj; j++) { p = jp[j]
         if (!(p in start) || start[p] != jst[p]) { print "dead", p; continue }
         if (p in ov) k = ov[p]
