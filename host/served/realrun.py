@@ -22,6 +22,7 @@ import numpy as np
 
 from ..safety.accel import AccelGuard
 from ..host import Hold, Host
+from ..link.fwcfg import const
 from ..link.linkio import HELD_POLL, PAUSED_POLL, Clock, LinkError
 from ..rate import HOST_HZ
 
@@ -30,7 +31,9 @@ KEEP = 8192  # tick latenesses kept
 JUMP = np.radians(2.0)  # rad a tick: how much any crank's angle sent may change per tick elapsed since the last sent (1600°/s at 800 Hz:
 # no planned move comes near it). Per tick ELAPSED, not per tick run: a starved tick thread (2026-12-01, felix at load 27: 22 ms and 47 ms
 # between ticks inside a move) sends the next point of the same trajectory, its label that much later, which the G474 plays in order;
-# measured per tick run, those 3.5° and 9.3° steps of a planned move killed the host, which stopped the machine mid-move.
+# measured per tick run, those 3.5° and 9.3° steps of a planned move killed the host, which stopped the machine mid-move. Capped at the
+# G474's playout horizon (FW_HOLD 25 ms, 20 ticks: 40°): past it the G474 holds its last frame, so a later point is a real step.
+FW_HOLD = const("HOLD")  # s: fw_cfg.h FW_HOLD, how long the G474 plays past its last TARGET
 ENABLE_GAP = np.radians(3.0)  # rad: the first angles sent with the drives on may differ from what they read by this much
 
 
@@ -119,7 +122,7 @@ class RealRunner:
         if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
             ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
             gap = np.abs(np.asarray(q, float) - ref).max()
-            ticks = max(1.0, (t - self._sent_t) * self.rate) if self._sent is not None else 1.0
+            ticks = min(max(1.0, (t - self._sent_t) * self.rate), FW_HOLD * self.rate) if self._sent is not None else 1.0
             if not gap <= (JUMP * ticks if self._sent is not None else ENABLE_GAP):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
                 raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
                                    f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})")

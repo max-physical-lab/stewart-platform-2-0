@@ -115,3 +115,16 @@ def test_a_starved_tick_judges_the_step_by_the_time_since_the_last_sent_not_by_o
     except RuntimeError as e:
         assert "jumped" in str(e)
     assert len(m.sent) == 1
+
+
+def test_the_elapsed_allowance_stops_at_the_firmware_playout_horizon():
+    """Past FW_HOLD (25 ms) the G474 holds its last frame: a long stall allows no more than 20 ticks (40°), so a target
+    far from the last sent after a 1 s freeze is still a jump (the uncapped rule allowed 1600°)."""
+    m = Machine()
+    r = runner(m, np.zeros(6), np.full(6, np.radians(45.0)))
+    r._tick(0.0)
+    try:
+        r._tick(1.0)
+        raise AssertionError("not refused")
+    except RuntimeError as e:
+        assert "jumped" in str(e)

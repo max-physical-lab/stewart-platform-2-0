@@ -244,8 +244,8 @@ class Session:
 
     def plan_start(self) -> np.ndarray:
         """The pose a plan starts from (the caller holds the runner's lock): the setpoint, except a lost host with a fresh camera pose, which
-        plans from the plate's pose the camera saw (the machine is there; its setpoint is not known to be). The one place this choice is made:
-        the move verb (host/served/realmove.py) and way_home both start from it."""
+        plans from the plate's pose the camera saw (the machine is there; its setpoint is not known to be). A dry plan only: a lost host
+        drives nothing (require_on), and way_home, which installs a driven way, refuses a lost host instead of starting from the camera."""
         seen = self.host.camera.fresh(self.host.t) if self.host.lost else None
         return self.host.setpoint.copy() if seen is None else seen
 
@@ -255,7 +255,9 @@ class Session:
         the certify worker's process, so the host's tick is not made late by seconds of work on this one); default: here."""
         p, safety = self.ready()
         with self.runner.lock:
-            start = self.plan_start()
+            if self.host.lost:  # a driven way: never from the camera's pose (a dry plan only, plan_start): the stored camera fit sits ~8 mm off
+                raise ValueError(f"the host has no pose to drive home from: {self.host.lost}")
+            start = self.host.setpoint.copy()
         if plan is not None:
             return plan(start, p.home, self.runner.rate)
         return home_plan(safety, p.rig, self.runner.rate, start, p.home)
