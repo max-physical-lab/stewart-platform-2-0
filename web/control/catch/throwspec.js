@@ -52,13 +52,14 @@ export function fromLog(p, lo, hi, zero = false) {
   return lo * (hi / lo) ** Math.min(1, Math.max(0, p));
 }
 
-// Random throws over the host's envelope (hello.sim.launch.envelopes: kind → { height: [lo, hi] mm, and for a throw distance and
-// apex: the offset above the height, log-uniform }); rng() in [0, 1); plate: the plate's radius mm. A kind with no distance is a drop.
+// Random throws over the host's launch table (hello.sim.launch: envelopes: kind → { height: [lo, hi] mm, and for a throw distance and
+// apex: the offset above the height, log-uniform }; aimFraction: the share of the plate's radius the aim lands within); rng() in
+// [0, 1); plate: the plate's radius mm. A kind with no distance is a drop.
 const logU = (rng, lo, hi) => lo * (hi / lo) ** rng();
-export function randomShot(kind, plate, env, rng = Math.random) {
-  const a = 2 * Math.PI * rng(), r = 0.6 * plate * Math.sqrt(rng());
+export function randomShot(kind, plate, launch, rng = Math.random) {
+  const a = 2 * Math.PI * rng(), r = launch.aimFraction * plate * Math.sqrt(rng());
   const aim = [Math.round(r * Math.cos(a)), Math.round(r * Math.sin(a))];
-  const az = Math.round(360 * rng()), e = env[kind];
+  const az = Math.round(360 * rng()), e = launch.envelopes[kind];
   if (!e.distance) return shot({ aim, azimuth: az, height: Math.round(logU(rng, ...e.height)) });
   const height = Math.round(logU(rng, ...e.height)), distance = Math.round(logU(rng, ...e.distance));
   return shot({ aim, azimuth: az, height, distance, by: 'apex', value: Math.round(height + logU(rng, ...e.apex)) });

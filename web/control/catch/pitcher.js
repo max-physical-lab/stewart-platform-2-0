@@ -35,17 +35,24 @@ const svg = (tag, attrs = {}) => {
 const fmt = (mm) => (mm >= 1000 ? `${(mm / 1000).toFixed(mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
 const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 
-// A slider over a physical value, log or linear: {root, set(x), get()}; onInput(x) as it moves.
-function row(label, { lo, hi, log = true, zero = false, fix = 0, unit = '' }, onInput) {
-  const range = el('input', { type: 'range', min: 0, max: 1000, step: 1 });
+// A slider over a physical value, log or linear: {root, range(r), set(x), get()}; onInput(x) as it moves. Its range is the
+// host's (hello.sim.launch: {lo, hi, log, zero, fix, unit}, from range(r) in configure); none (null) hides it.
+function row(label, onInput) {
+  const slide = el('input', { type: 'range', min: 0, max: 1000, step: 1 });
   const out = el('output', {}, '');
-  let cur = lo;
-  const pos = (x) => (log ? toLog(x, lo, hi, zero) : (x - lo) / (hi - lo)) * 1000;
-  const val = (p) => (log ? fromLog(p / 1000, lo, hi, zero) : lo + (hi - lo) * (p / 1000));
-  const show = () => put(out, unit === 'mm' ? fmt(cur) : `${cur.toFixed(fix)} ${unit}`);
-  range.addEventListener('input', () => { cur = +val(+range.value).toFixed(fix); show(); onInput(cur); });
-  return { root: el('label', { class: 'prow' }, el('span', {}, label), range, out),
-    set(x) { cur = x; range.value = pos(x); show(); }, get: () => cur };
+  let r = null, cur = 0;
+  const pos = (x) => (r.log ? toLog(x, r.lo, r.hi, r.zero) : (x - r.lo) / (r.hi - r.lo)) * 1000;
+  const val = (p) => (r.log ? fromLog(p / 1000, r.lo, r.hi, r.zero) : r.lo + (r.hi - r.lo) * (p / 1000));
+  const show = () => put(out, r.unit === 'mm' ? fmt(cur) : `${cur.toFixed(r.fix)} ${r.unit}`);
+  slide.addEventListener('input', () => { if (!r) return; cur = +val(+slide.value).toFixed(r.fix); show(); onInput(cur); });
+  const root = el('label', { class: 'prow' }, el('span', {}, label), slide, out);
+  const api = {
+    root,
+    range(x) { r = x ?? null; root.hidden = !r; if (r) { slide.value = pos(cur); show(); } return api; },
+    set(x) { cur = x; if (r) { slide.value = pos(x); show(); } },
+    get: () => cur,
+  };
+  return api;
 }
 
 // sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
@@ -80,17 +87,17 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   });
   const pool = select('', [], 'drops20', (..._a) => {}); // its options: the host's envelopes (configure)
   const die = tag(Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' }), 'sim.drop', 'pitcher.drop');
-  const height = row('height', { lo: 10, hi: 20000, unit: 'mm' }, (x) => set({ ...shot, height: x }));
-  const distance = row('distance', { lo: 100, hi: 20000, zero: true, unit: 'mm' }, (x) =>
+  const height = row('height', (x) => set({ ...shot, height: x })); // ranges from hello (configure)
+  const distance = row('distance', (x) =>
     set({ ...shot, distance: x, by: x && shot.by === 'rest' ? 'apex' : shot.by, value: x && shot.by === 'rest' ? shot.height + 1000 : shot.value }));
   const by = select('', BY.map((b) => [b, b === 'rest' ? 'from rest' : b]), 'rest', (b) => set({ ...shot, by: b, value: start(b) }));
   let rows = {}; // the launch sliders by mode, from the host's table: built by buildLaunch (configure)
   function buildLaunch(range) {
-    rows = Object.fromEntries(Object.entries(range).map(([b, r]) => [b, row('', r, (x) => set({ ...shot, value: x }))]));
+    rows = Object.fromEntries(Object.entries(range).map(([b, r]) => [b, row('', (x) => set({ ...shot, value: x })).range(r)]));
     launch.replaceChildren(by.root, ...Object.values(rows).map((r) => r.root), arc.root);
   }
   const arc = select('', [['low', 'flat arc'], ['high', 'lob arc']], 'low', (a) => set({ ...shot, arc: a }));
-  const spin = row('spin', { lo: -100, hi: 100, log: false, unit: 'rev/s' }, (x) => set({ ...shot, spin: x }));
+  const spin = row('spin', (x) => set({ ...shot, spin: x }));
   const launch = el('div', { class: 'launch' }, by.root, arc.root);
   const outs = Object.fromEntries(['speed', 'time', 'impact', 'where'].map((k) => [k, el('b', {}, '–')]));
   const badge = el('span', { class: 'badge' }, '');
@@ -143,7 +150,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     status.set('');
     if (pool.get() === 'verified' && envelope) { // the host rolls it, as Balance's Monte Carlo draws them (host/world.py)
       sim('drop', { roll: 'verified' }); onThrow(); // and drops it: its sideways speed is no field of the card's throw
-    } else if (world?.launch) set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate, world.launch.envelopes));
+    } else if (world?.launch) set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate, world.launch));
   }
   function go() { status.set(''); sim('throw', command(shot)); onThrow(); }
 
@@ -167,10 +174,10 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a hub with no simulated world
     configure(sim_) {
       world = sim_ ?? null;
-      if (world?.launch) { // the host's launch table and envelopes (host/pitch.py)
-        buildLaunch(world.launch.range);
-        pool.options(Object.entries(world.launch.envelopes).map(([k, e]) => [k, e.label]), 'drops20');
-      }
+      const L = world?.launch ?? null; // the host's launch table: the sliders' ranges and the envelopes (host/pitch.py launch_table)
+      buildLaunch(L?.range ?? {});
+      height.range(L?.height ?? null); distance.range(L?.distance ?? null); spin.range(L?.spin ?? null);
+      if (L) pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), 'drops20');
       flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${world?.hand?.flick ?? words.flick} mm/s)`;
       pushBtn.dataset.base = pushBtn.title = `a steady push on the ball for ${world?.hand?.pushS ?? words.pushS} s`;
       envelope = world?.drop ?? null;
