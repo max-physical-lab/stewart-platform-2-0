@@ -27,7 +27,7 @@ JUDGED = frozenset({"stewart.xml", "motion_space.json"})
 
 
 @cache
-def _judged() -> str | None:
+def judged() -> str | None:
     """The judge's refusal line for the built assets (None when they are fresh), asked once per process."""
     return assetsfresh.stale()
 
@@ -36,9 +36,14 @@ def _built(name: str, by: str | None = None) -> Path:
     path = ASSETS / name
     if not path.is_file():
         pytest.fail(f"{path} missing: run `{by or MADE_BY.get(name, 'npm run assets')}` first")
-    if name in JUDGED and (line := _judged()) is not None:
+    if name in JUDGED and (line := judged()) is not None:
         pytest.fail(line)
     return path
+
+
+def model_path() -> Path:
+    """The built stewart.xml a test loads: fails the test with the judge's line when the built assets are stale."""
+    return _built("stewart.xml")
 
 
 def _json(name: str) -> dict:

@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.built import _built
+from tests.built import _built, model_path
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -169,7 +169,7 @@ def catalog_json() -> dict:
 
 @pytest.fixture(scope="session")
 def mjcf_path() -> Path:
-    return _built("stewart.xml")
+    return model_path()
 
 
 @pytest.fixture(scope="session")

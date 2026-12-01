@@ -97,14 +97,14 @@ def test_the_built_model_loader_refuses_with_the_judges_line(monkeypatch, tmp_pa
     monkeypatch.setattr(built, "ASSETS", tmp_path)
     try:
         monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: "stale assets (check: motion space): run `npm run space`")
-        built._judged.cache_clear()
+        built.judged.cache_clear()
         with pytest.raises(pytest.fail.Exception, match="npm run space"):
-            built._built("stewart.xml")
+            built.model_path()
         monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: None)
-        built._judged.cache_clear()
-        assert built._built("stewart.xml") == tmp_path / "stewart.xml"
+        built.judged.cache_clear()
+        assert built.model_path() == tmp_path / "stewart.xml"
     finally:
-        built._judged.cache_clear()
+        built.judged.cache_clear()
 
 
 def test_cli_fresh_is_zero(ok, capsys):
