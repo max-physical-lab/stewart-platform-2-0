@@ -24,12 +24,15 @@ def test_the_real_machines_modules_import_without_mujoco_or_coal():
 def test_the_real_hubs_freshness_judge_loads_no_simulator():
     """deployinfo.assets() (the hub's state page) judges the built assets in a fresh process: the three checks and the provenance's
     terms run without MuJoCo or coal (source/assetsfresh.py is the one judge; its terms come from host/timing.py and space/terms.py)."""
-    code = ("import sys\nfrom host import deployinfo\ndeployinfo.assets()\n"
-            "print(sorted(m for m in ('mujoco', 'coal') if m in sys.modules))")
+    # terms_now is called here too: the judge's terms are asked for even when web/assets lacks the files (the check would pass
+    # vacuously then), so the timing module's import is what proves the terms ran.
+    code = ("import sys\nfrom source import provenance\nfrom host import deployinfo\n"
+            "terms = provenance.terms_now('delivery.json') is not None\ndeployinfo.assets()\n"
+            "print(terms, 'host.timing' in sys.modules, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))")
     r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)],
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
-    assert r.stdout.strip() == "[]", f"the real hub's judge loaded a simulator: {r.stdout.strip()}"
+    assert r.stdout.strip() == "True True []", f"the real hub's judge: terms, host.timing, simulators = {r.stdout.strip()}"
 
 
 def test_the_ball_still_builds_its_mujoco_body_when_asked():
