@@ -170,6 +170,8 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, "pose-rotation"),
     ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"},
      "rpy-convention"),
+    ("drive: the acceleration ceiling has one reference (hw/servo.py) and one numba mirror (plant/kernel.py)", _defs("ceiling"),
+     {"hw/servo.py", "plant/kernel.py"}, "drive-ceiling"),
     ("page: the throw range table is host-owned", _range_tables(), set(), "page-ranges"),
 ]
 

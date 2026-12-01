@@ -1,6 +1,10 @@
 """The drives' step in numba: hw/drive.py Drive.step and hw/servo.py
 Servo.step for all of a plant's drives at once, over plant/bank.py's arrays.
 
+Reference: the Python model (hw/drive.py Drive, hw/servo.py Servo and ceiling). This module is its compiled mirror, and the two stay
+separate on purpose: the reference is object- and dict-shaped, this one is array-shaped, and a shared function would run the reference
+through the very code it checks. A change to either is a change to both; tests/test_bank.py must stay green.
+
 Pure performance: every operation is the Python model's, in its order (the
 same IEEE double operations give the same bits; Python's min/max are spelled
 out, their tie and signed-zero picks included). tests/test_bank.py checks it

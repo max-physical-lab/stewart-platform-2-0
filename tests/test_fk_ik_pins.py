@@ -3,7 +3,10 @@
 Allowed exception: space/ik.py's numba kernels stay a second IK, because merging them moves space's SEARCH signature and needs a space
 rerun. They are pinned to CrankIK to 1e-12 rad only, not bit for bit.
 twin/home.py is not a pure copy: it places each leg at its own home lift, which one platform pose cannot express (the platform
-home pose's cranks are ±0.031 rad, not 0), so it has no CrankIK pose to pin to."""
+home pose's cranks are ±0.031 rad, not 0), so it has no CrankIK pose to pin to.
+
+CrankIK.reach runs kin/crankkernel.py's distance-equation core (_core), so this pin covers that core too. Its candidates, newton and
+forward are pinned separately by tests/test_crankkernel.py."""
 
 from __future__ import annotations
 
