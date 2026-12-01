@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 from core.rig import rig_of
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
+from core.paths import ASSETS
 _TYPES = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
 _SIZE = {"SCALAR": 1, "VEC3": 3}
 

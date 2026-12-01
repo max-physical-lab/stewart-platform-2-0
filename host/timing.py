@@ -28,7 +28,7 @@ REST = 2.0  # s held at rest after the boot before the sweep: each drive's tick 
 F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
 FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
-FILES = (paths.ASSETS / "stewart.xml", paths.ASSETS / "rig.json", paths.ASSETS / "servo.json", materials.PATH)  # the plant's
+FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH)  # the plant's
 # (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)
 FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
 

@@ -15,7 +15,6 @@ Units: mm, s, plate frame (plant/plant.py ball_state's `pos`).
 
 from __future__ import annotations
 
-import functools
 import math
 from collections import deque
 from dataclasses import dataclass, field, replace
@@ -23,20 +22,24 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from plant.camera import Camera, Sightline
-from plant.plant import ASSETS, Plant
 from core.rig import rig_of
+from plant.plant import Plant
 
 
-@functools.cache
-def camera_fps() -> float:
-    """rig.json camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58). Read on first
-    use, not at import: this module must import in a checkout without the built assets."""
-    return float(rig_of(ASSETS)["camera"]["fps"])
+def camera_fps(rig: dict) -> float:
+    """rig camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58). The sensor takes it from the rig its plant was
+    built on, so a non-default xml runs its camera at that rig's rate."""
+    return float(rig["camera"]["fps"])
+
+
+def _spec(plant: Plant, spec: CameraSpec | None) -> CameraSpec:
+    """The sensor's spec: the default takes the frame rate of the plant's own rig, an explicit spec is the caller's."""
+    return CameraSpec(fps=camera_fps(plant.rig)) if spec is None else spec
 
 
 @dataclass(frozen=True)
 class CameraSpec:
-    fps: float = field(default_factory=camera_fps)  # DECXIN-2633V2 at 1280×960
+    fps: float = field(default_factory=lambda: camera_fps(rig_of()))  # DECXIN-2633V2 at 1280×960: the served rig's rate (a Sensor on a plant takes the plant's)
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: 3417ee79^:catching/observe.py)
@@ -56,7 +59,7 @@ class Frame:
 class Sensor:
     def __init__(self, plant: Plant, spec: CameraSpec | None = None, seed: int = 0, phase: float = 0.0):
         """`phase`: s after now of the first exposure. `spec` None: the default CameraSpec."""
-        self.plant, self.spec = plant, CameraSpec() if spec is None else spec
+        self.plant, self.spec = plant, _spec(plant, spec)
         self.cam = Camera(plant.rig)
         self.sight = Sightline(plant.m, self.cam, plant.visual)
         self.rng = np.random.default_rng(seed)
@@ -68,7 +71,7 @@ class Sensor:
     def drawn(cls, plant: Plant, rng, spec: CameraSpec | None = None) -> Sensor:
         """The camera free-running on its own clock, as on the machine: its noise seed and
         its first exposure (within a frame of now) drawn from `rng` (the session's)."""
-        spec = CameraSpec() if spec is None else spec
+        spec = _spec(plant, spec)
         return cls(plant, spec, int(rng.integers(2**63)), float(rng.uniform(0, 1 / spec.fps)))
 
     def _expose(self, t: float) -> Frame:

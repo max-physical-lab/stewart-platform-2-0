@@ -26,7 +26,6 @@ next is not the machine's.
 
 from __future__ import annotations
 
-import json
 
 import numpy as np
 
@@ -34,13 +33,13 @@ from .collide import Collider
 from .kin import compose, pose_T
 from .limits import Limits
 from .platform import Placement, Platform
-from .scene import ASSETS, load_scene
+from .scene import load_scene
 from core.rig import rig_of
 
 
 def place(poses, rig: dict | None = None) -> list[dict]:
     """Each pose's placement, walked from zero: {ok, q 6×6 rad, Tp {R, t}} or {ok: False, legs}."""
-    P = Platform(rig or rig_of(ASSETS))
+    P = Platform(rig or rig_of())
     out = []
     for pose in poses:
         P.reset()
@@ -60,7 +59,7 @@ class Walker:
     def __init__(self, scene=None):
         scene = scene or load_scene()
         self.P, self.placement, self.C = Platform(scene.rig), Placement(scene.rig), Collider(scene)
-        self.limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+        self.limits = Limits.from_assets(scene.rig, scene.catalog)
 
     def state(self, pose, low, prev):
         """The placement state of a model sample: plate at pose, legs at their lower joints low (6×3)."""

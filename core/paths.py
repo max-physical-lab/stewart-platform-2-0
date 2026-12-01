@@ -62,8 +62,18 @@ def out_dir(*parts: str) -> Path:
 
 
 def rig_json() -> Path:
-    """A build product, never relocated by an environment variable."""
+    """The served rig (a build product, never relocated by an environment variable): core/rig.py reads it."""
     return ASSETS / "rig.json"
+
+
+def joint_limits_json() -> Path:
+    """The swept joint ranges (space/limits.py Limits.from_assets reads them)."""
+    return ASSETS / "joint_limits.json"
+
+
+def hardware_json() -> Path:
+    """The built-hardware overrides (cad/hardware.json: crank length and rest angle, twin/build.py and host/hostframe.py read it)."""
+    return ROOT / "cad" / "hardware.json"
 
 
 def delivery_json() -> Path:

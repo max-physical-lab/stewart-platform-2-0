@@ -25,6 +25,8 @@ A stop is the violation that ends a walk (space/kinematic.py), with
 from __future__ import annotations
 
 import json
+
+from core.paths import joint_limits_json
 import threading
 from dataclasses import dataclass
 from collections.abc import Iterable
@@ -108,7 +110,7 @@ class SpaceState:
         self.stamp = _stamp()
         clear_scenes()
         scene = load_scene()
-        file = json.loads((ASSETS / "joint_limits.json").read_text())
+        file = json.loads(joint_limits_json().read_text())
         try:
             limits = Limits(file, scene.rig, scene.catalog)
             require(scene, CLEAR)

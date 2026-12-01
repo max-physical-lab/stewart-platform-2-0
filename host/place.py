@@ -34,6 +34,7 @@ from aiohttp import web
 
 
 from .inspect import Refused, _number, _pose, handler
+from core import paths
 from core.rig import rig_of
 
 PLACER = web.AppKey("placer", object)
@@ -46,11 +47,10 @@ class Placer:
 
     def _get(self):
         from space.platform import Platform
-        from space.scene import ASSETS
-        st = (ASSETS / "rig.json").stat()  # the cache key only; the content is read by rig_of
+        st = paths.rig_json().stat()  # the cache key only; the content is read by rig_of
         now = st.st_mtime_ns, st.st_size, st.st_ino  # the only build product it reads
         if self._platform is None or now != self._built:
-            self._platform, self._built = Platform(rig_of(ASSETS)), now
+            self._platform, self._built = Platform(rig_of()), now
         return self._platform
 
     def place(self, body: dict) -> dict:

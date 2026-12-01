@@ -26,7 +26,6 @@ a thin wall can be closest inside the ball).
 
 from __future__ import annotations
 
-import json
 import math
 
 import numpy as np
@@ -36,7 +35,7 @@ from .error import ERR, Err, extremes
 from .kin import pose_T
 from core.angle import wrap
 from .limits import Limits
-from .scene import ASSETS, load_scene
+from .scene import load_scene
 from .space import Space
 from core.rot import rot
 
@@ -107,7 +106,7 @@ def certified(doc: dict, tasks: dict) -> list:
 class Oracle:
     def __init__(self, err: Err = ERR):
         scene = load_scene()
-        self.limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+        self.limits = Limits.from_assets(scene.rig, scene.catalog)
         self.C = Collider(scene)
         self.space = Space(scene.rig, self.C, self.limits, err=err)
         self.err: Err = err

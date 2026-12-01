@@ -19,6 +19,7 @@ stringify: its byte format is frozen, so the stored files' signatures hold.
 
 from __future__ import annotations
 
+import json
 import math
 import struct
 
@@ -33,6 +34,7 @@ from .ik import njit
 from .jsjson import fixed, stringify
 from .kin import compose, farthest, screw
 from kin.crank import ZERO
+from core import paths
 from core.angle import DEG
 from .pairs import decider
 from .scene import mesh_key
@@ -214,6 +216,11 @@ class Limits:
         self.partners = self.extra is not None
         self.margin = data["partners"]["margin"] if self.partners else None
         self._rows = _pack(self.table, self.extra)
+
+    @classmethod
+    def from_assets(cls, rig: dict, catalog: dict | None = None) -> "Limits":
+        """The Limits of the built assets (core.paths.joint_limits_json): every production reader takes its ranges here."""
+        return cls(json.loads(paths.joint_limits_json().read_text()), rig, catalog)
 
     @staticmethod
     def _past(row, x, s):

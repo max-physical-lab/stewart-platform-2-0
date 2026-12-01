@@ -25,7 +25,6 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from plant.plant import ASSETS
 
 from .target import Target
 from core.rig import rig_of
@@ -112,7 +111,7 @@ def main() -> None:
     ap.add_argument("--fit", type=float, default=FIT, help="mm over the head at the locating hole and slot")
     ap.add_argument("--square", type=float, default=Target.square, help="the target's square, mm")
     a = ap.parse_args()
-    rig = rig_of(ASSETS)
+    rig = rig_of()
     prof = profile(rig, a.head, a.fit)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "backing.pdf").write_bytes(pdf(prof["holes"], prof["slots"], prof["outline"]))

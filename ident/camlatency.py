@@ -199,9 +199,8 @@ def main() -> int:
         print(f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}")
         return 0 if r["verdict"] == "PASS" else 2 if r["verdict"].startswith("STOP") else 3
     from plant.camera import Camera
-    from plant.plant import ASSETS
 
-    cam = Camera(rig_of(ASSETS))
+    cam = Camera(rig_of())
     roi = None
     if a.roi:
         x0, y0, x1, y1 = (int(v) for v in a.roi.split(","))

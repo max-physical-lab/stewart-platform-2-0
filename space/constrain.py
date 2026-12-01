@@ -24,13 +24,12 @@ from __future__ import annotations
 import json
 import math
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 from twin.mjcf import CHAIN, check
 from core.angle import DEG
 from core import durable
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
+from core.paths import ASSETS
 # A range is the clamps meeting, rigid at this scale: MuJoCo's default limit
 # (solref 0.02) let a crank servo push R1 1.8° past it; time constant ≥ 2 timesteps.
 LIMIT_SOLREF = "0.002 1"

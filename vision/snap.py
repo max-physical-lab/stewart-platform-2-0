@@ -23,7 +23,6 @@ import cv2
 import numpy as np
 
 from plant.camera import Camera
-from plant.plant import ASSETS
 
 from . import cli
 from .detect import Detection
@@ -50,7 +49,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--frames", type=int, default=30)
     a = ap.parse_args()
-    cam = Camera(rig_of(ASSETS))
+    cam = Camera(rig_of())
     sensor = cli.sensor(a.camera, cam, **cli.options(a))
     if not isinstance(sensor, VisionSensor):  # camd's detections come over its socket: no frames to save
         raise SystemExit("snap reads usb: or video: frames (camd's are on its socket: vision/remote.py)")

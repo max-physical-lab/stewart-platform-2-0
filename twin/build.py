@@ -48,13 +48,13 @@ from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
 from .step_parts import Part
 from core import durable
+from core.paths import ASSETS, hardware_json
 
-ASSETS = ROOT / "web" / "assets"
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
 PLATE_PDF = PLATE_STEP.with_suffix(".pdf")
 GEARBOX_STEP = ROOT / "cad" / "full_gearbox.step"
 ARM_STEP = ROOT / "cad" / "arm.step"
-HARDWARE = ROOT / "cad" / "hardware.json"
+HARDWARE = hardware_json()
 
 
 def _plain(x):

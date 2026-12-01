@@ -65,7 +65,7 @@ Task = tuple[str, int, int]  # (axis | crank, index, sign)
 def _init():
     global _space
     scene = load_scene()
-    limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    limits = Limits.from_assets(scene.rig, scene.catalog)
     _space = Space(scene.rig, Collider(scene), limits, err=ERR)
 
 
@@ -174,7 +174,7 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
                          f"{out}, {tasks_out}")
     t0 = time.perf_counter()
     scene = load_scene()
-    limits = json.loads((ASSETS / "joint_limits.json").read_text())
+    limits = json.loads(paths.joint_limits_json().read_text())
     Limits(limits, scene.rig, scene.catalog)  # stale tables: fail here, not as a broken pool
     require(scene, CLEAR)  # the clearance tables too: the search's verdicts are the host's
     tasks: list[Task] = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n)

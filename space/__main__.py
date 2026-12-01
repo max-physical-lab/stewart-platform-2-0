@@ -20,7 +20,8 @@
 
 from __future__ import annotations
 
-import json
+
+from core.paths import joint_limits_json
 import math
 import sys
 import time
@@ -35,7 +36,7 @@ from .terms import limits_terms
 from .platform import Placement, Platform
 from .scene import load_scene
 
-DEFAULT_LIMITS = Path(__file__).resolve().parent.parent / "web" / "assets" / "joint_limits.json"
+DEFAULT_LIMITS = joint_limits_json()
 
 
 def collide(args: list) -> None:
@@ -94,7 +95,6 @@ def reach(args: list) -> None:
     from .error import ERR
     from .jsjson import fixed
     from .kinematic import stop_text
-    from .scene import ASSETS
     from .space import Space
 
     flags = {"--kinematic", "--no-err"}
@@ -108,7 +108,7 @@ def reach(args: list) -> None:
     kin_only, err = "--kinematic" in args, None if "--no-err" in args else ERR
     scene = load_scene()
     from .limits import Limits
-    limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    limits = Limits.from_assets(scene.rig, scene.catalog)
     sp = Space(scene.rig, None if kin_only else Collider(scene), limits, err=err)
     P, f = sp.platform(), lambda x: fixed(x, 3)
     t = time.perf_counter()

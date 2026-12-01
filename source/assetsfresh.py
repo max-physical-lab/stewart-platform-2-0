@@ -89,7 +89,7 @@ def stale(xml: Path | None = None) -> str | None:
 
 def pair_line() -> str | None:
     """The pair check's refusal for the built assets, or None (fresh, or no pair here to judge). Imports source/assetspair.py only now."""
-    if not ((paths.ASSETS / "rig.json").is_file() and (paths.ASSETS / "stewart.xml").is_file()):
+    if not (paths.rig_json().is_file() and (paths.ASSETS / "stewart.xml").is_file()):
         return None
     from source import assetspair  # (loads MuJoCo and the dynamics: only when the pair is asked for)
     fault = assetspair.pair_fault(paths.ASSETS)

@@ -21,7 +21,6 @@ no infinity: minClearance is null when nothing is within the margin.
 
 from __future__ import annotations
 
-import json
 
 import numpy as np
 
@@ -30,7 +29,7 @@ from .collide import CLEAR, ZONE, Collider
 from .kin import bearing
 from .limits import Limits, swept_state
 from .platform import Platform
-from .scene import ASSETS, Scene, load_scene
+from .scene import Scene, load_scene
 
 NEAR = 12  # near misses reported (the closest)
 
@@ -49,7 +48,7 @@ class Inspector:
         self.P = Platform(self.rig)
         self.id_of = {e["name"]: e["id"] for e in self.scene.catalog["parts"]}
         try:  # a stale table (other geometry): the meshes decide every pair, and the pages say so
-            self.limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), self.rig, self.scene.catalog)
+            self.limits = Limits.from_assets(self.rig, self.scene.catalog)
             self.stale = None
         except (OSError, ValueError) as e:
             self.limits, self.stale = None, str(e)

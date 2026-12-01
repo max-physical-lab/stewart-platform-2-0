@@ -22,6 +22,7 @@ from hwc import wire
 
 from plant import joints
 from plant.drop import judge_table
+from core.paths import hardware_json
 from space.platform import Platform
 
 from .link.fwcfg import const
@@ -37,7 +38,7 @@ CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_c
 
 
 # the crank angle of pose 0 above the CAD's horizontal (cad/hardware.json): the pages' θ = restDeg − own-sense q (0° horizontal out, 90° up)
-REST_DEG = float(json.loads((Path(__file__).resolve().parent.parent / "cad" / "hardware.json").read_text())["crank_rest_deg"])
+REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
 
 
 class Aim:

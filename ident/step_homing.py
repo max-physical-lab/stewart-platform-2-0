@@ -9,6 +9,7 @@ import json
 import numpy as np
 
 from core import durable
+from core.rig import rig_of
 from host.cal.calfile import Outcome
 from host.cal.calibrate import HOME
 from .ctx import Ctx
@@ -41,9 +42,7 @@ def leg_job(a):
 
 def _ik(w):
     from kin.crank import CrankIK
-    from core.rig import rig_of
-    from plant.plant import ASSETS
-    return CrankIK(rig_of(ASSETS))
+    return CrankIK(rig_of())
 
 
 def record_legmap(ctx: Ctx) -> None:

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 
+from core.paths import joint_limits_json
+
 import numpy as np
 
 from .collide import CLEAR, Collider
@@ -12,7 +14,7 @@ from .error import ERR
 from .home import tilt
 from .kinematic import stop_text
 from .limits import Limits, sweep_limits, sweep_partners
-from .scene import ASSETS, load_scene
+from .scene import load_scene
 from .space import Space, run, space_signature
 
 MESH = ("collision", "clearance")
@@ -27,7 +29,7 @@ class Py:
     def __init__(self):
         self.scene = load_scene()
         self.C = Collider(self.scene)
-        self.file = json.loads((ASSETS / "joint_limits.json").read_text())
+        self.file = json.loads(joint_limits_json().read_text())
         L = Limits(self.file, self.scene.rig, self.scene.catalog)
         self.spaces = {"design": Space(self.scene.rig, self.C, L), "machine": Space(self.scene.rig, self.C, L, err=ERR)}
         self.P = self.spaces["design"].platform()

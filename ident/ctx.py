@@ -50,8 +50,7 @@ class Ctx:
     def rig(self) -> dict:
         rig = self._rig
         if rig is None:
-            from plant.plant import ASSETS
-            rig = self._rig = rig_of(ASSETS)
+            rig = self._rig = rig_of()
         return rig
 
     @property

@@ -20,6 +20,8 @@ that meet with no proxy covering one; two bodies not collided without proof they
 from __future__ import annotations
 
 import json
+
+from core.paths import joint_limits_json
 import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
@@ -37,7 +39,7 @@ from space.runtime import Space
 
 from evals.collapse import release
 from kin.crank import pose_of, pose_rotation
-from plant.plant import ASSETS
+from core.paths import ASSETS
 from plant.through import apart, judge, samples
 from core.rig import rig_of
 
@@ -145,8 +147,8 @@ def _walk_one(job) -> list:
 def walkers(n: int) -> ProcessPoolExecutor:
     """Processes that each hold a Walker (coal holds the GIL), for _walk; stale
     joint tables fail here, with their reason, not as a broken pool."""
-    rig, catalog = rig_of(ASSETS), json.loads((ASSETS / "catalog.json").read_text())
-    Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, catalog)
+    rig, catalog = rig_of(), json.loads((ASSETS / "catalog.json").read_text())
+    Limits.from_assets(rig, catalog)
     return procpool.pool(n, initializer=_start)
 
 
@@ -157,7 +159,7 @@ def _walk(pool, runs: list, handled: list, limited: list) -> list:
 
 def survey(xml: Path, log=print) -> list:
     """Every scenario run and checked (the module's refusals): per run {name, pose, cranks, t, gap, rest, give}."""
-    rig = rig_of(ASSETS)
+    rig = rig_of()
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     names = [g.get("name") for g in ET.parse(xml).iter("geom") if g.get("name")]
     covered = {c for c in map(covering, ids) if c is not None}
@@ -165,7 +167,7 @@ def survey(xml: Path, log=print) -> list:
     if gone:  # twin/proxies.py has rules this build does not
         raise RuntimeError(f"stewart.xml has no proxy {', '.join(gone)}: run `npm run assets` (build, then space)")
     m = mujoco.MjModel.from_xml_path(str(xml))
-    table = json.loads((ASSETS / "joint_limits.json").read_text())["table"]
+    table = json.loads(joint_limits_json().read_text())["table"]
     for (a, b), why in apart(m, rig, table).items():  # no pair left out unproven
         log(f"not collided: {a} × {b}: {why}")
     body, space = _body(rig, ids), json.loads((ASSETS / "motion_space.json").read_text())
