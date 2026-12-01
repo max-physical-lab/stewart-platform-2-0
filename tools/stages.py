@@ -27,12 +27,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes)
+sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes; core.proc: the group kill both runners share)
 from core import durable
 OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
 DUP_RC = 17
 
+from core.proc import kill_group
 from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
 
 SPACE = [  # the motion space and what is derived from it (was `npm run space`, one && chain)
@@ -184,14 +185,7 @@ def _pump(src, fh, counted: list) -> None:
 
 
 def _kill(proc: subprocess.Popen) -> None:
-    try:
-        os.killpg(proc.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        return
-    try:
-        proc.wait(5)
-    except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
+    kill_group(proc.pid, proc)
 
 
 def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.0, stall_min: float = 30.0, ident: str | None = None,
