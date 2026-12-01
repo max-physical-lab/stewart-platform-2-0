@@ -108,6 +108,12 @@ class MountCtx:
     runs: Path
 
 
+def _simulate(c: MountCtx) -> None:
+    simulate.add_routes(c.app)
+    c.app.router.add_get("/api/simulate", inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scripts()))
+    c.app.router.add_post("/api/simulate", inspect.handler("simulate", lambda a, body: a[simulate.SIMULATOR].run(body.get("scenario"))))
+
+
 def _place(c: MountCtx) -> None:
     place.add_routes(c.app)
     c.app.router.add_post("/api/place", inspect.handler("place", lambda a, body: a[place.PLACER].place(body)))
@@ -122,7 +128,7 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
     "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/inspect.py)
     "place": _place,  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     # /api/simulate: the agent page's runs (host/simulate.py: in a child process); the simulated hubs serve it, never the real one
-    "simulate": lambda c: simulate.add_routes(c.app),
+    "simulate": _simulate,
     "runs": lambda c: c.app.router.add_static("/runs/", c.runs),
     "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (host/camera/camproxy.py)
 }

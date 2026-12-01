@@ -22,7 +22,7 @@ import zlib
 import numpy as np
 from aiohttp import web
 
-from .inspect import Refused, handler
+from .refused import Refused
 from .scripts import SCRIPTS
 
 FPS = 60
@@ -141,5 +141,3 @@ async def _close(app: web.Application) -> None:
 def add_routes(app: web.Application) -> None:
     app[SIMULATOR] = Simulator()
     app.on_cleanup.append(_close)
-    app.router.add_get("/api/simulate", handler("simulate", lambda a, _body: a[SIMULATOR].scripts()))
-    app.router.add_post("/api/simulate", handler("simulate", lambda a, body: a[SIMULATOR].run(body.get("scenario"))))
