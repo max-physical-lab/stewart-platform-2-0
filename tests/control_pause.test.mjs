@@ -45,3 +45,15 @@ test('the Pause toggle: pressed is aria-pressed; a failed ask returns it to the 
   assert.equal(p.button.getAttribute('aria-pressed'), 'true');
   assert.equal(p.button.classList.contains('on'), false);
 });
+
+// the host drives the pressed look too: a frame that says paused (or running) moves aria-pressed with no click of this page
+test('the Pause toggle follows the host\'s frames: aria-pressed with no click', async () => {
+  const { pauseControl } = await import('../web/control/pause.js');
+  document.addEventListener ??= () => {};
+  const p = pauseControl(() => {});
+  p.hello({ paused: false });
+  p.frame({ paused: true, t: 2 });
+  assert.equal(p.button.getAttribute('aria-pressed'), 'true', 'host paused: pressed');
+  p.frame({ paused: false, t: 2.5 });
+  assert.equal(p.button.getAttribute('aria-pressed'), 'false', 'host running again: not pressed');
+});

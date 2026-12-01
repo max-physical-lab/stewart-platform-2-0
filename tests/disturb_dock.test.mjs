@@ -31,8 +31,10 @@ const buttons = (body) => body.querySelectorAll('button');
 const kindOf = (b) => (b.className.includes('g-tool') ? 'tool' : b.className.includes('g-ic') ? 'gesture' : 'kind-or-mod');
 const labelled = (body, label) => buttons(body).find((b) => b.attrs['aria-label']?.startsWith(label));
 
-// the kit's controls (the kinds, a seg) are locked by aria-disabled; the dock's hand-made gestures and modifiers (g-*) take native disabled
-const off = (b) => (b.className.startsWith('g-') ? b.disabled === true : b.getAttribute('aria-disabled') === 'true');
+// How each control is locked, as its builder makes it: the Kind seg is the kit's (lock.js: a button is aria-disabled while locked);
+// the dock's hand-made gestures and modifiers take native disabled (guia.js gate). Which one is read from the node's place, not its class.
+const mechanism = (body) => { const kit = new Set(body.children[0].children[1].querySelectorAll('button'));
+  return (b) => (kit.has(b) ? b.getAttribute('aria-disabled') === 'true' : b.disabled === true); };
 
 test('the dock\'s labels are attributes, not JS expandos (aria-label is what readers and selectors see)', () => {
   const { body } = dock();
@@ -49,6 +51,7 @@ test('the dock\'s labels are attributes, not JS expandos (aria-label is what rea
 
 test('Move: the kind row, the modifiers and the gestures are off, Copy and More stay on, and the dock says why', () => {
   const { body, tool } = dock();
+  const off = mechanism(body);
   tool('move');
   for (const b of buttons(body)) {
     if (kindOf(b) === 'tool') assert.ok(!off(b), `${b.attrs['aria-label']} stays on in Move`);
@@ -61,6 +64,7 @@ test('Move: the kind row, the modifiers and the gestures are off, Copy and More 
 
 test('paused: the hands are off and the note says Resume; Copy stays on; back to Disturb, all on again', () => {
   const { d, body, tool } = dock();
+  const off = mechanism(body);
   tool('disturb');
   d.paused(true);
   const gestures = buttons(body).filter((b) => kindOf(b) === 'gesture');

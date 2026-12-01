@@ -82,10 +82,11 @@ export function libraryMenu(td) {
   };
   const makeRow = (id) => {
     const wait = el('span', { class: 'wait' }, '');
-    const label = fragment(el('i', { class: 'box', 'aria-hidden': 'true' }), td.tabs.item(id).title, wait);
+    const name = el('span', {}, td.tabs.item(id).title);
+    const label = fragment(el('i', { class: 'box', 'aria-hidden': 'true' }), name, wait);
     const t = toggle({ label, state: 'pressed', attrs: { class: 'libitem' }, title: null,
       onChange: () => { td.tabs.away(id, !t.get()); update(id); } }); // the press: the window goes on or off the desk
-    const r = { t, wait };
+    const r = { t, name, wait };
     rows.set(id, r);
     return r;
   };
@@ -96,6 +97,7 @@ export function libraryMenu(td) {
     if (!r) return;
     r.t.root.hidden = !it;
     if (!it) return;
+    r.name.textContent = it.title; // a title is fixed at add() today; refreshed here so a re-added window's new one shows
     r.t.set(it.on);
     r.t.root.classList.toggle('on', it.on);
     r.t.root.classList.toggle('na', !it.want);
@@ -106,6 +108,8 @@ export function libraryMenu(td) {
   };
   const paint = () => {
     if (pop.hidden) return;
+    // Rows are made the first time their window is offered, appended at the end of their group's box: GROUPS is static, so a row
+    // never changes group, and a window offered later lands after the rows already there (not in GROUPS order).
     for (const [g, ids] of Object.entries(GROUPS)) {
       const grp = groups.get(g) ?? makeGroup(g);
       let shown = 0;

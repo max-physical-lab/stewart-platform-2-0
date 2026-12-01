@@ -72,3 +72,67 @@ test('options appended to a select with no selection select its first option, as
   assert.equal(s.selectedIndex, 0);
   assert.equal(s.value, 'a');
 });
+
+// The fake's focus and tree rules as a browser keeps them: insertBefore with a reference that is not a child throws (NotFoundError)
+// and moves nothing; a node leaving the page (remove, removeChild, a move, replaceChildren, textContent) takes the focus with it when it
+// holds it or a node below it, and the focus is then the body's; focus() does nothing on a hidden node (or below a hidden one) or a
+// natively disabled one, while an aria-disabled button stays focusable (the kit's lock).
+test('insertBefore with a reference that is not a child throws and moves nothing; a null reference appends', () => {
+  const p = make('div'), a = make('span'), b = make('span'), stray = make('span'), n = make('i');
+  p.append(a, b);
+  assert.throws(() => p.insertBefore(n, stray), /NotFoundError/);
+  assert.deepEqual(p.children, [a, b], 'nothing moved');
+  assert.equal(n.parentNode, undefined, 'the node was not taken');
+  p.insertBefore(n, null);
+  assert.deepEqual(p.children, [a, b, n], 'null: appended');
+  const em = make('em');
+  p.insertBefore(em, b);
+  assert.equal(p.children[1], em, 'a child reference: before it');
+});
+
+test('a node that leaves the page takes the focus with it: the body has it then', () => {
+  document.activeElement = null;
+  const outer = make('div'), p = make('div'), b = make('button');
+  outer.append(p);
+  p.append(b);
+  b.focus();
+  assert.equal(document.activeElement, b);
+  p.removeChild(b);
+  assert.equal(document.activeElement, document.body, 'removed: the focus left it');
+
+  const c = make('button');
+  p.append(c);
+  c.focus();
+  outer.removeChild(p); // a node holding the focus below it leaves with it
+  assert.equal(document.activeElement, document.body);
+
+  const d = make('button');
+  p.append(d);
+  d.focus();
+  d.remove();
+  assert.equal(document.activeElement, document.body);
+  const e = make('button');
+  p.append(e);
+  e.focus();
+  p.textContent = 'gone';
+  assert.equal(document.activeElement, document.body, 'textContent drops the children');
+});
+
+test('focus() does nothing on a hidden node (or one below a hidden node) or a natively disabled one; aria-disabled stays focusable', () => {
+  document.activeElement = null;
+  const hidden = make('button', { hidden: '' });
+  hidden.focus();
+  assert.equal(document.activeElement, null, 'hidden: not focused');
+  const parent = make('div', { hidden: '' }), inner = make('button');
+  parent.append(inner);
+  inner.focus();
+  assert.equal(document.activeElement, null, 'below a hidden node: not focused');
+  const off = make('button');
+  off.disabled = true;
+  off.focus();
+  assert.equal(document.activeElement, null, 'natively disabled: not focused');
+  const locked = make('button');
+  locked.setAttribute('aria-disabled', 'true');
+  locked.focus();
+  assert.equal(document.activeElement, locked, 'aria-disabled: still focusable (the kit\'s lock)');
+});
