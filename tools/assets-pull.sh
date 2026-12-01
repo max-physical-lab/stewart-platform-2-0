@@ -8,7 +8,9 @@
 # (a build or another run may have made it fresh meanwhile: kept), and no swap happens while a job of the lane on this Mac runs in this
 # checkout (it may read the products across the two renames). A move that fails puts back what this run moved and exits 1; a rollback move
 # that fails keeps the staging dir, which then holds the copies (named in the message).
-# The whole pull runs under one lock per checkout (design/out/.assets-pull.lock): a second pull waits, then judges what the first one left.
+# A local copy that is fresh is left alone with no lock taken. A stale one is pulled under the lock (design/out/.assets-pull.lock, one per
+# checkout): a second pull waits up to 10 min, then judges what the first one left (the judging runs again under the lock).
+# When felix has no cad/out, the local cad/out is taken out with the swap (it was never judged for this checkout), so the tree equals felix's.
 # --dry runs the same judgments and prints the verdict a real run would give; it swaps nothing. tools/run.sh runs this before it places a
 # job, because a job on either Mac ships or reads these products.
 # Output: one verdict line on stdout when there is something to say (none when the local assets are fresh already); the judges' refusals
@@ -16,25 +18,20 @@
 # Exit:
 #   0   fresh here now; or absent here with no fresh copy there (nothing to protect)
 #   1   stale here and the other Mac's copy is not fresh for this checkout (or it has no built assets, or its copy did not transfer or unpack),
-#       or a move failed
+#       or a move failed, or the lock was still held after 10 min
 #   2   usage
 #   69  stale here and the other Mac not answering ssh in 4 s (kept as it is)
 #   75  busy: the other Mac's copy is fresh for this checkout, but a lane job of this checkout runs here, so nothing is taken (tools/run.sh
-#       places the job on the other Mac)
+#       refuses the job, or places it on the other Mac)
 # SP2_ASSETS_JUDGE overrides both judges' command (tests).
 #   sh tools/assets-pull.sh felix          # the usual call (tools/run.sh)
 #   sh tools/assets-pull.sh --dry oscar
-here=$(cd "$(dirname "$0")" && pwd)
-# the lock: the whole pull (judging, fetching, the busy check, the swap) runs under lockf(1) on design/out/.assets-pull.lock, once per checkout
-if [ -z "${SP2_ASSETS_PULL_LOCKED:-}" ] && _t=$(git rev-parse --show-toplevel 2>/dev/null); then
-  mkdir -p "$_t/design/out" || { echo "assets-pull: cannot create $_t/design/out" >&2; exit 1; }
-  export SP2_ASSETS_PULL_LOCKED=1
-  exec lockf -k "$_t/design/out/.assets-pull.lock" sh "$0" "$@"
-fi
 set -u
+here=$(cd "$(dirname "$0")" && pwd)
 dry=
 [ "${1:-}" != --dry ] || { dry=1; shift; }
 case ${1:-} in felix | oscar) peer=$1 ;; *) echo "usage: sh tools/assets-pull.sh [--dry] <felix|oscar>" >&2; exit 2 ;; esac
+set -- ${dry:+--dry} "$peer"  # the arguments as the lock's child is run with them
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "assets-pull: not a git checkout" >&2; exit 2; }
 top=$(cd "$top" && pwd -P)  # the real path: lsof reports cwds that way
 tool=assets-pull
@@ -52,11 +49,14 @@ judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), 2 t
   (cd "$top" && $j "$1" >/dev/null)
 }
 
-busy_here() {  # 0 when a job the lane runs on this Mac has a process (its lane.sh and every descendant) working in this checkout. While a job
-  # runs, a scan that cannot see it (a failed ps, awk or lsof, or no cwd read back) counts as busy: the swap waits rather than running under it
+busy_here() {  # 0 when a job the lane runs on this Mac has a process (its lane.sh and every descendant) working in this checkout. Fails closed:
+  # a process table that cannot be read (ps fails: its empty output, since the pipe's status is awk's), or a scan whose lsof or cwd read comes
+  # back empty, counts as busy: the swap waits rather than running under a job
+  _snap=$(plat_procsnap)
+  [ -n "$_snap" ] || return 0
   _roots=$(live_jobs | awk '{ printf "%s ", $1 }')
   [ -n "$_roots" ] || return 1
-  _pids=$(plat_procsnap | awk -v roots="$_roots" '
+  _pids=$(printf '%s\n' "$_snap" | awk -v roots="$_roots" '
     { kid[$2] = kid[$2] " " $1 }
     END { n = split(roots, q, " "); for (i = 1; i <= n; i++) { print q[i]; m = split(kid[q[i]], c, " "); for (j = 1; j <= m; j++) q[++n] = c[j] } }' | paste -sd, -)
   [ -n "$_pids" ] || return 0
@@ -67,12 +67,39 @@ busy_here() {  # 0 when a job the lane runs on this Mac has a process (its lane.
   return 0
 }
 
-# local state: absent (no web/assets), fresh (done), or stale (a judge that crashed cannot say the assets are fresh)
+# local state: absent (no web/assets), fresh (done, no lock), or stale (a judge that crashed cannot say the assets are fresh). The lock's child
+# (SP2_ASSETS_PULL_LOCKED) is started only for a copy judged stale: a fresh one now was made fresh meanwhile, and that is said.
 if [ -d "$top/web/assets" ]; then
-  judge "$top/web/assets" leaf && exit 0
+  if judge "$top/web/assets" leaf; then
+    [ -z "${SP2_ASSETS_PULL_LOCKED:-}" ] || echo "assets: fresh here (another run pulled or built them first)"
+    exit 0
+  fi
   state=stale; word="stale here"
 else
   state=absent; word="none here"
+fi
+
+# the lock: taken only now, for a pull that has to fetch and swap. lockf -t 0 first; when another pull holds it, say so and wait up to 10 min.
+# The child that runs under the lock is this script again (SP2_ASSETS_PULL_LOCKED set): it judges the local copy once more, under the lock.
+# lockf's own status 75 (lock busy) and the pull's 75 (busy) are the same number, so the marker, which the child touches once it holds the
+# lock, says which one it was.
+if [ -z "${SP2_ASSETS_PULL_LOCKED:-}" ]; then
+  mkdir -p "$top/design/out" || { echo "assets-pull: cannot create $top/design/out" >&2; exit 1; }
+  lk="$top/design/out/.assets-pull.lock"
+  mark=$(mktemp -u "${TMPDIR:-/tmp}/sp2-assets-pull.XXXXXX")
+  rm -f "$mark"
+  SP2_ASSETS_PULL_LOCKED=1 lockf -k -s -t 0 "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
+  if [ ! -e "$mark" ]; then
+    echo "assets: another pull of this checkout is running: waiting (up to 10 min)" >&2
+    rm -f "$mark"
+    SP2_ASSETS_PULL_LOCKED=1 lockf -k -s -t 600 "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
+    if [ ! -e "$mark" ]; then
+      echo "assets: no lock on $lk after 10 min: another pull still holds it" >&2
+      exit 1
+    fi
+  fi
+  rm -f "$mark"
+  exit $rc
 fi
 
 # fail <exit status> <text>: the verdict line and the exit. Absent here is neutral: nothing is protected by refusing, so exit 0.
@@ -89,9 +116,9 @@ trap '[ -n "$keep" ] || rm -rf "$stage"' EXIT
 ssh_ "$target" true </dev/null >/dev/null 2>&1 || fail 69 "$peer not answering ssh (kept as it is)"
 
 # peer_tar <paths>: the peer's tar of <paths> (in its checkout) into the staging dir's pull.tar. Status 0; 3 when the peer has no built assets
-# (checked on its side, so a transfer that dies midway is not mistaken for that); otherwise the ssh or tar status
+# or none of <paths> is there (checked on its side, so a transfer that dies midway is not mistaken for that); otherwise the ssh or tar status
 peer_tar() {
-  ssh_ "$target" "cd ~/$repo && { [ -d web/assets ] || exit 3; tar -cf - $1; }" </dev/null >"$stage/pull.tar" 2>/dev/null
+  ssh_ "$target" "cd ~/$repo && { [ -d web/assets ] || exit 3; set -- $1; [ \$# -gt 0 ] || exit 3; tar -cf - \"\$@\"; }" </dev/null >"$stage/pull.tar" 2>/dev/null
 }
 # fetch <paths>: the peer's copy unpacked into the staging dir; fail (exit) when it cannot be had
 fetch() {
@@ -130,10 +157,10 @@ restore() {
     keep=1; return 1
   }
 }
-# unswap <dirs>: puts back what this run moved into place, in reverse order: each copy this run placed goes to the staging dir, then the
-# replaced copy returns (restore)
-unswap() {
-  for _u in $1; do
+# undo: this run's moves, in reverse. Each copy it placed goes to the staging dir (new-*), then the replaced copy returns (restore); each local
+# copy it took out returns (restore)
+undo() {
+  for _u in $_placed; do
     _name=$(echo "$_u" | tr / -)
     if ! mv "$top/$_u" "$stage/new-$_name"; then
       echo "assets: could not take $top/$_u back out: the copy this run placed is still there, its replaced copy is in $stage/old-$_name" >&2
@@ -141,26 +168,39 @@ unswap() {
     fi
     restore "$_u"
   done
+  for _u in $_taken; do restore "$_u"; done
 }
-# swap: each directory's replaced copy moves into the staging dir (deleted with it on exit); a move that fails undoes this run's moves
+# swap_failed <dir> <what>: the failed move's own replaced copy goes back, then undo; the verdict says what failed and whether the copies are kept
+swap_failed() {
+  restore "$1"
+  undo
+  if [ -n "$keep" ]; then
+    echo "assets: $word; $2; a rollback move failed, so copies are kept in $stage (see the lines above)"
+  else
+    echo "assets: $word; $2: the local copies are as they were"
+  fi
+  exit 1
+}
+# swap: each directory's replaced copy moves into the staging dir (deleted with it on exit). A directory felix has none of is taken out
+# (cad/out only: web/assets is always fetched). A move that fails undoes this run's moves.
 swap() {
-  _moved=
+  _placed= _taken=
   for d in web/assets cad/out; do
-    [ -e "$stage/$d" ] || continue
     _old="$stage/old-$(echo "$d" | tr / -)"
-    if ! { mkdir -p "$top/${d%/*}" && { [ ! -e "$top/$d" ] || mv "$top/$d" "$_old"; } && mv "$stage/$d" "$top/$d"; }; then
-      _failed=$d
-      restore "$d"  # the replaced copy moved out and the new one did not come in: it goes back
-      unswap "$_moved"
-      if [ -n "$keep" ]; then
-        echo "assets: $word; could not move $_failed into place ($top/$_failed); a rollback move failed, so copies are kept in $stage (see the lines above)"
-      else
-        echo "assets: $word; could not move $_failed into place ($top/$_failed): the local copies are as they were"
+    if [ -e "$stage/$d" ]; then
+      if ! { mkdir -p "$top/${d%/*}" && { [ ! -e "$top/$d" ] || mv "$top/$d" "$_old"; } && mv "$stage/$d" "$top/$d"; }; then
+        swap_failed "$d" "could not move $d into place ($top/$d)"
       fi
-      exit 1
+      _placed="$_placed $d"
+    elif [ -e "$top/$d" ]; then
+      mv "$top/$d" "$_old" || swap_failed "$d" "could not take $top/$d out ($peer has no $d)"
+      _taken="$_taken $d"
     fi
-    _moved="$_moved $d"
   done
 }
 swap
-echo "assets: pulled $peer's web/assets and cad/out (fresh for this checkout)"
+case " $_placed " in
+  *" cad/out "*) _what="web/assets and cad/out" ;;
+  *) _what=web/assets ;;
+esac
+echo "assets: pulled $peer's $_what (fresh for this checkout)${_taken:+; cad/out taken out here ($peer has none)}"

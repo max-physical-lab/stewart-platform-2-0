@@ -14,14 +14,17 @@
 # checkout's are judged (tools/assets-pull.sh): stale ones are replaced by the other Mac's copy when it is fresh for this checkout's code;
 # when no fresh copy exists the job runs here (a remote run would refuse the stale assets), with the reason on the line. When the fresh copy
 # cannot be taken because a lane job of this checkout runs here (assets-pull exit 75), the job goes to the other Mac, never here on the
-# stale products. Absent assets (never built here) are neutral. A run where the other Mac is not answering ssh keeps its local assets as they are.
+# stale products; when the other Mac cannot take it either (not shippable, not answering ssh, can never run it, or its start fails before the
+# job began), the job is refused with the reason (exit 75, on stderr in a real run and a dry one alike). Absent assets (never built here) are
+# neutral. A run where the other Mac is not answering ssh keeps its local assets as they are.
 # Pinned here, never moved (tools/lane-pin.sh): SP2_LOCAL=1 (an RTF measurement), a job inside a lane job (SP2_LANE_HELD), a Mac that is neither
 # oscar nor felix, and on felix a timing or serving command or pytest that may run timing tests. On oscar those last go to felix (forced: queued
 # there when it is full, never run on oscar). SP2_PLACE=local|felix|oscar forces a Mac (the other one refused: exit 69 where it would have fallen back).
 # Not shippable (a dirty tree from felix: the other Mac has the commit, not the files; HEAD on no remote, except oscar -> felix, which fetches it
 # from oscar by sha; a missing -i file): the job stays here and says why. A dirty tree on oscar goes as a snapshot commit (refs/sp2/snap/<pid>).
-# The other Mac not answering ssh in 4 s: asked once, and the job runs here (it queues when it does not fit). A run that fails before the job
-# started there runs here, with a line saying why; a forced one is refused (exit 69).
+# The other Mac not answering ssh in 4 s: asked once, and the job runs here (it queues when it does not fit), except when a lane job of this
+# checkout runs here (then refused, exit 75). A run that fails before the job started there runs here, with a line saying why, and is refused
+# (exit 75) in that same busy case; a forced one is refused (exit 69).
 # Remote runs differ from local ones: the job runs on the HEAD commit in /tmp/sp2-run-* there (not the files here), from the same relative
 # directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); -i <path> ships a gitignored input of this checkout (design/out/rl/law.json;
 # web/assets and cad/out go anyway), -o <path> (from the repo root, as for felix-run) comes back under design/out/<machine>/<short ref>/ (never
@@ -103,7 +106,11 @@ remote_room() {  # lane.sh --room on the other Mac, from THIS checkout's lane fi
   COPYFILE_DISABLE=1 tar --no-xattrs -C "$here/.." -cf - tools/lane.sh tools/lane-mem.sh tools/plat.sh 2>/dev/null |
     ssh -o BatchMode=yes -o ConnectTimeout=4 "$rhost" "sh -c $(q "$script")" 2>/dev/null
 }
-go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was started there, the job runs here
+refuse() {  # refuse <why>: the job runs on neither Mac; the reason on stderr (dry or not), exit 75 (busy: this checkout's products are stale here)
+  echo "run: refused (exit 75): $1" >&2
+  exit 75
+}
+go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was started there, the job runs here (refused when busy_peer is set)
   local rel cmd a started rp rc args=()
   [ -z "$dry" ] || { echo "place: $peer — $1${note:+; $note}"; exit 0; }
   [ -z "$note" ] || echo "run: $note" >&2
@@ -122,6 +129,7 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
   trap - INT TERM
   if [ ! -e "$started" ] && [ $rc -ne 0 ] && { [ $rc -lt 128 ] || [ $rc -eq 255 ]; }; then
     [ "$forced" = 0 ] || { echo "run: $peer could not start it (SP2_PLACE=$peer: not running it here)" >&2; exit 69; }
+    [ -z "$busy_peer" ] || refuse "$peer could not start it (exit $rc, before the job began), and a lane job of this checkout runs here, so the job is not run on the stale products"
     echo "run: $peer could not start it (exit $rc, before the job began); running here" >&2
     go_local "fell back"
   fi
@@ -159,12 +167,13 @@ case $ap in
   75) busy_peer=1 ;;
   *) go_local "assets stale here, no fresh copy on $peer to take" ;;
 esac
-if [ -n "$busy_peer" ]; then  # the job goes to the other Mac: here it would run on the stale products while the swap waits for the job here
-  shippable || go_local "assets stale here, $peer's copy is fresh but a lane job of this checkout runs here, and $peer cannot take it: $why_not" "$peer not asked: $why_not"
+if [ -n "$busy_peer" ]; then  # the job goes to the other Mac or is refused: here it would run on the stale products while the swap waits for the job here
+  why_busy="assets stale here, $peer's copy is fresh but a lane job of this checkout runs here"
+  shippable || refuse "$why_busy, and $peer cannot take it: $why_not"
   room r "$(remote_room)"
   case $r_fit in
     0 | 1) ;;
-    *) go_local "assets stale here, $peer's copy is fresh but a lane job of this checkout runs here, and $peer $([ -n "$r_fit" ] && echo "can never run it" || echo "is not answering")" ;;
+    *) refuse "$why_busy, and $peer $([ -n "$r_fit" ] && echo "can never run it" || echo "is not answering")" ;;
   esac
   if [ "$r_fit" = 1 ]; then go_remote "$peer fits now (its copy is fresh; a lane job of this checkout runs here)"; fi
   go_remote "$peer $(shortof "$r_fit" "$r_score"); queued there (its copy is fresh; a lane job of this checkout runs here)"

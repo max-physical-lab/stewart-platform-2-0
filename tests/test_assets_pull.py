@@ -228,6 +228,7 @@ def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
         release.touch()
         holder.wait(10)
     assert p.returncode == 0 and "pulled felix's" in out and not is_stale(b), (out, err)
+    assert "waiting (up to 10 min)" in err, err
 
 
 def test_a_rollback_move_that_fails_does_not_nest_the_old_copy(tmp_path):
@@ -263,3 +264,133 @@ def test_a_transfer_cut_midway_is_not_reported_as_no_built_assets(tmp_path):
     r = pull(b)
     assert r.returncode == 1 and "did not transfer" in r.stdout and "no built assets" not in r.stdout, (r.stdout, r.stderr)
     assert is_stale(b) and staged(b) == []
+
+
+def peer_checkout(b: Box) -> Path:
+    """Felix's checkout, with the fake ssh running the transfer's command (`tar -cf` of the step's paths) as the shell there would: HOME is a
+    peer home holding the checkout, so the peer's side of the step runs for real. Returns the checkout to fill."""
+    home = b.t / "peer-home"
+    Box.write(b.t / "bin" / "ssh", f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\n'
+              'for last; do :; done\n'
+              f'case "$*" in *"tar -cf"*) env HOME={home} sh -c "$last" ;; *) exit 0 ;; esac\n')
+    peer = home / "project" / "max-physical-lab" / "stewart-platform-2-0"
+    peer.mkdir(parents=True)
+    return peer
+
+
+def test_a_peer_without_cad_out_takes_the_local_one_out(tmp_path):
+    b = Box(tmp_path)
+    mark_stale(b)
+    peer = peer_checkout(b)
+    (peer / "web" / "assets").mkdir(parents=True)
+    (peer / "web" / "assets" / "rig.json").write_text("peer\n")
+    (peer / "web" / "assets" / "motion_space.json").write_text("peer-space\n")
+    (b.repo / "cad" / "out").mkdir(parents=True)
+    (b.repo / "cad" / "out" / "old.step").write_text("old\n")  # never judged for this checkout: it goes with the swap
+    r = pull(b)
+    assert r.returncode == 0 and "pulled felix's web/assets (fresh for this checkout); cad/out taken out here" in r.stdout, (r.stdout, r.stderr)
+    assert (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n" and not (b.repo / "cad" / "out").exists()
+    assert staged(b) == []
+
+
+def test_a_peer_with_none_of_the_leaf_files_says_it_has_no_built_assets(tmp_path):
+    b = Box(tmp_path)
+    mark_stale(b)
+    peer = peer_checkout(b)
+    (peer / "web" / "assets").mkdir(parents=True)
+    (peer / "web" / "assets" / "other.bin").write_text("x\n")  # web/assets is there, none of the four leaf files
+    r = pull(b)
+    assert r.returncode == 1 and "felix has no built assets to copy" in r.stdout and "did not transfer" not in r.stdout, (r.stdout, r.stderr)
+    assert is_stale(b) and staged(b) == []
+
+
+def test_a_placement_that_reports_failure_is_restored_in_place_without_nesting(tmp_path):
+    """The move that places cad/out succeeds and then reports failure, so restore() runs while the placed copy is still in place. It must leave
+    the replaced copy in the staging dir (kept) instead of moving it into the placed copy."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    cad = b.repo / "cad" / "out"
+    cad.mkdir(parents=True)
+    (cad / "local.step").write_text("local\n")
+    Box.write(b.t / "bin" / "mv", r'''case "$*" in *.assets-pull.*/cad/out\ *) /bin/mv "$@" || exit 1; echo "mv: placed, then reported failure (test)" >&2; exit 1 ;; esac
+exec /bin/mv "$@"
+''')
+    r = pull(b)
+    assert r.returncode == 1 and "is in place" in r.stderr and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
+    assert not (cad / "old-cad-out").exists(), sorted(p.name for p in cad.iterdir())
+    assert (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n"
+    kept = staged(b)
+    assert len(kept) == 1 and (kept[0] / "old-cad-out" / "local.step").read_text() == "local\n", (r.stdout, r.stderr)
+
+
+def test_a_process_table_that_cannot_be_read_counts_a_live_job_as_busy(tmp_path):
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    b.hold_lane(b.repo)  # registered while ps still works
+    Box.write(b.t / "bin" / "ps", "exit 1\n")
+    r = pull(b)
+    assert r.returncode == 75 and "nothing taken" in r.stdout and is_stale(b), (r.stdout, r.stderr)
+    assert not (b.repo / "cad" / "out").exists() and staged(b) == [], (r.stdout, r.stderr)
+
+
+@pytest.mark.parametrize("cause", ["shippable", "unanswered", "fit2"])
+@pytest.mark.parametrize("dry", [False, True])
+def test_a_busy_checkout_refuses_the_job_when_felix_cannot_take_it(tmp_path, cause, dry):
+    """A lane job of this checkout runs here and felix's copy is fresh: felix cannot take the job (not shippable, not answering, can never run
+    it). The job is refused with the reason on stderr (dry or not) and exit 75, and never runs here on the stale products."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    b.hold_lane(b.repo)
+    args = []
+    if cause == "shippable":
+        args = ["-i", "missing.bin"]
+    elif cause == "unanswered":
+        (b.t / "remote-room").write_text("")  # felix's room reading is empty: not answering
+    else:
+        b.set_remote(2, 5.0)
+    r = b.run(*(["--dry"] if dry else []), *args, "-m", "0.5", "2", "sh", "-c", "touch ran-marker")  # (no "pytest" in the line: that pins it)
+    assert r.returncode == 75 and "refused (exit 75)" in r.stderr and "a lane job of this checkout runs here" in r.stderr, (r.stdout, r.stderr)
+    assert not (b.repo / "ran-marker").exists() and b.stub_args() == [] and "place: here" not in r.stdout, (r.stdout, r.stderr)
+
+
+def test_a_busy_checkout_refuses_the_job_when_felix_fails_to_start_it(tmp_path):
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    b.hold_lane(b.repo)
+    (b.t / "stub-nostart").touch()  # felix-run fails before the job starts
+    (b.t / "stub-rc").write_text("1\n")
+    r = b.run("-m", "0.5", "2", "sh", "-c", "touch ran-marker")  # (no "pytest" in the line: that pins it)
+    assert r.returncode == 75 and "could not start it" in r.stderr and "refused (exit 75)" in r.stderr, (r.stdout, r.stderr)
+    assert not (b.repo / "ran-marker").exists(), (r.stdout, r.stderr)
+
+
+def hold_pull_lock(b: Box) -> subprocess.Popen[bytes]:
+    """Another pull of this checkout holds its lock until release_pull_lock touches the lock-release file; returns once it holds it."""
+    lock = b.repo / "design" / "out" / ".assets-pull.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    held = b.t / "lock-held"
+    holder = subprocess.Popen(["lockf", "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {b.t / 'lock-release'} ]; do sleep 0.05; done"])
+    path_appears(held, 20)
+    return holder
+
+
+def release_pull_lock(b: Box, holder: subprocess.Popen[bytes]) -> None:
+    (b.t / "lock-release").touch()
+    holder.wait(10)
+
+
+def test_a_fresh_local_copy_is_judged_without_taking_the_lock(tmp_path):
+    """The no-op path: a fresh local copy returns at once, with no lock taken (a pull holding the lock would block it)."""
+    b = Box(tmp_path)
+    remote_copy(b)
+    holder = hold_pull_lock(b)
+    try:
+        r = pull(b)
+    finally:
+        release_pull_lock(b, holder)
+    assert r.returncode == 0 and r.stdout == "" and "waiting" not in r.stderr and b.ssh_calls() == [], (r.stdout, r.stderr)
+
