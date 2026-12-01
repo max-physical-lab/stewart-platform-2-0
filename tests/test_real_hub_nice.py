@@ -19,7 +19,7 @@ def _plist() -> dict:
 
 def test_the_watchdog_demotes_only_lane_job_trees():
     text = WATCH.read_text()
-    assert re.search(r"pgrep -f /tmp/sp2-run-", text), "the watchdog's tree is no longer the /tmp/sp2-run- processes"
+    assert re.search(r"match=\$\{SP2_LANEWATCH_MATCH:-/tmp/sp2-run-\}", text), "the watchdog's tree is no longer the /tmp/sp2-run- processes"
 
 
 def test_the_real_hub_command_line_is_not_a_lane_job():

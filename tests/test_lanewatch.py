@@ -66,7 +66,8 @@ def _job(tmp: Path):
 
 def _env(tmp: Path, url: str, ticks: int) -> dict:
     return {**os.environ, "SP2_LEGS_STATUS_URL": url, "SP2_LANEWATCH_PERIOD": "0.1", "SP2_LANEWATCH_TICKS": str(ticks),
-            "SP2_LANEWATCH_TASKPOLICY": str(tmp / "taskpolicy"), "SP2_LANEWATCH_DIR": str(tmp / "watch"), "FAKE_TP_LOG": str(tmp / "tp.log")}
+            "SP2_LANEWATCH_TASKPOLICY": str(tmp / "taskpolicy"), "SP2_LANEWATCH_DIR": str(tmp / "watch"), "FAKE_TP_LOG": str(tmp / "tp.log"),
+            "SP2_LANEWATCH_MATCH": f"/tmp/sp2-run-test-{os.getpid()}-"}  # this test's jobs (_job), not the machine's real lanes
 
 
 def _calls(tmp: Path) -> str:

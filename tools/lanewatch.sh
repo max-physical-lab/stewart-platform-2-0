@@ -12,7 +12,7 @@
 #   --continue-stopped   once, at start: SIGCONT to the lane jobs (the retired SIGSTOP watcher may have left some stopped). Felix only: on oscar
 #                        it would continue real jobs of this Mac, so it is never the default.
 # Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_ENDPOINTS (the table; default deploy/endpoints.json),
-# SP2_LANEWATCH_PERIOD (1 s),
+# SP2_LANEWATCH_PERIOD (1 s), SP2_LANEWATCH_MATCH (the lane jobs' command-line mark, default /tmp/sp2-run-),
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
 # The status is read with the shell alone (grep/sed on the JSON's two fields): no python, no jq, in the watchdog's own path.
@@ -47,8 +47,18 @@ mkdir -p "$dir"
 echo $$ >"$dir/lanewatch.pid"
 log() { echo "$(date '+%F %T') $*" | cut -c1-400 >>"$dir/lanewatch.log"; }
 
-kids() { for c in $(pgrep -P "$1" 2>/dev/null); do echo "$c"; kids "$c"; done; }
-tree() { for p in $(pgrep -f /tmp/sp2-run- 2>/dev/null); do echo "$p"; kids "$p"; done | sort -u; }
+# tree: the lane jobs (command line holding $match) and their descendants, from one process table a tick (a pgrep per process walked the
+# tree with one full scan each: on a loaded felix beside CI's whole suite, hundreds of processes deep, a tick took past 30 s, 12-01). The
+# match goes to awk through the environment, so awk's own command line does not hold it.
+match=${SP2_LANEWATCH_MATCH:-/tmp/sp2-run-}
+tree() {
+  ps -Ao pid=,ppid=,command= 2>/dev/null | M="$match" awk '
+    { pid[NR] = $1; ppid[NR] = $2; if (index($0, ENVIRON["M"])) job[$1] = 1 }
+    END {
+      do { grew = 0; for (i = 1; i <= NR; i++) if (!(pid[i] in job) && (ppid[i] in job)) { job[pid[i]] = 1; grew = 1 } } while (grew)
+      for (p in job) print p
+    }' | sort -u
+}
 
 # field <json> <key>: the first "<key>": "<value>" in the text (the status is flat strings; `state` precedes the run object)
 field() { printf '%s' "$1" | tr ',{}' '\n\n\n' | sed -n "s/.*\"$2\": *\"\\([a-z_]*\\)\".*/\\1/p" | head -1; }
