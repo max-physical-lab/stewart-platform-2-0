@@ -7,7 +7,7 @@
 ## 重現
 
 ```bash
-sh tools/run.sh 4 uv run python -m ident.geomstudy main anchor jumps variants load rep pilot
+sh tools/run.sh -m 0.8 -o bench/results/2026-12-01-geomid/study 4 uv run python -m ident.geomstudy main anchor jumps variants load rep pilot --max-nfev 1000
 uv run python -m ident.geomstudy plots doc
 ```
 

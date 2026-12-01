@@ -399,6 +399,11 @@
   0.0124,
   0.0
  ],
+ "frames": {
+  "88": 0
+ },
+ "gaps": [],
+ "shift_deg": null,
  "gauge": {
   "camera": [
    -1.488,

@@ -42,7 +42,7 @@ def lash(st: dict, path: Path) -> None:
 
     apply_common_style()
     fig, ax, _ = create_figure()
-    scan = [r for r in st["rows"] if "skip" not in r and r["tag"] == "scan"]
+    scan = [r for r in st["rows"] if "skip" not in r and r["tag"] == "scan" and r["scan"]]
     x = np.linspace(-30, 30, 241)
     for leg in sorted({r["leg"] for r in scan}):
         sel = [r for r in scan if r["leg"] == leg]

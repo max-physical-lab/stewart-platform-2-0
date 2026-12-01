@@ -143,7 +143,7 @@ JUMP_LOAD = 6.0  # a scan step counts to a side when its leg's |load| is at leas
 
 
 def scan(m: dict) -> str:
-    rows = [r for r in m["rows"] if r["tag"] == "scan" and "pose" in r]
+    rows = [r for r in m["rows"] if r["tag"] == "scan" and r["scan"] and "pose" in r]
     out = ["| 掃描 | 腿 | s | 負載 | 誤差（無背隙項）° |", "|---|---|---|---|---|"]
     for r in rows:
         out.append(f"| {r['scan']} | {r['leg']} | {r['s']:.3f} | {r['load'][r['leg']]:+.1f} | {r['e_geo_deg'][r['leg']]:+.2f} |")
