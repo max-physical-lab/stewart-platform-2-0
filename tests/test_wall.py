@@ -78,13 +78,17 @@ CONTACT_WITNESS = np.array([0, 0, 0, -45, -20, 0], float)  # an offset from home
 def test_the_kinematic_gate_admits_a_contact_the_fast_one_stops_short_of(space):
     to = home() + CONTACT_WITNESS
     k, f = _walk(space, to, False), _walk(space, to, FAST)
+    # derived margin: 0.5 mm, a little over half the 0.9 mm penetration the kinematic walk ends with (comment above)
     assert min(p["d"] for p in space.report(k.pose)["pairs"]) < -0.5  # the kinematic gate ends in contact
     assert k.stop is not None and f.stop is not None
-    assert f.u <= k.u + 0.02 / np.abs(CONTACT_WITNESS).max(), (k.u, f.u)  # 0.02° of roll in u; (each walk bisects to TOL 0.01)
+    # 0.02° of roll tolerance (each walk bisects to TOL 0.01): the fast walk stops no further along the roll than the kinematic one
+    assert f.pose[3] >= k.pose[3] - 0.02, (k.pose[3], f.pose[3])
     assert not [p for p in space.report(f.pose)["pairs"] if p["d"] < 0]
 
 
-@pytest.mark.parametrize("k, end", [(3, -40), (1, -80)])  # single-joint moves from home into the mesh wall; the wall is the mesh walk's stop, derived per run
+# single-joint moves from home into the mesh wall; the wall is the mesh walk's stop, derived per run. Targets only have to lie past it:
+# measured regression value: −40 is 0.8° past joint 3's wall at −39.2 (108.6 mm build); −80 is a pinned far target, past joint 1's wall
+@pytest.mark.parametrize("k, end", [(3, -40), (1, -80)])
 def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end):
     to = home().copy()
     to[k] = end

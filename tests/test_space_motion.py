@@ -61,9 +61,10 @@ def test_a_check_moves_only_to_feasible_poses(setup):
     assert sp.check(P, [0, 0, 10, 0, 0, 0])["stop"] is None
     Q = sp.platform()
     sp.segment(Q, [0, 0, 10, 0, 0, 0])
-    edge = sp.segment(Q, [0, 0, 10, 170, 0, 0], meshes=False)  # the roll walk's joint-limit boundary at this height (derived, not pinned)
+    # target 170 is a pinned far target past the roll limit; the boundary it stops at is derived by the walk
+    edge = sp.segment(Q, [0, 0, 10, 170, 0, 0], meshes=False)
     assert edge["stop"] is not None and edge["stop"]["type"] == "joint"
-    beyond = edge["pose"][3] + 1.0  # a degree past it: the same joint limit refuses it
+    beyond = edge["pose"][3] + 1.0  # derived margin: 1.0°, 200× the roll TOL (0.005°) of the walk's boundary, so it lies past it
     stop = sp.check(P, [0, 0, 10, beyond, 0, 0])["stop"]
     assert stop["type"] == "joint" and "limit" in stop_text(stop)
     assert np.allclose(P.last(), [0, 0, 10, 0, 0, 0])

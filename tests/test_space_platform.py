@@ -71,7 +71,9 @@ def test_a_failure_keeps_every_leg_on_the_previous_state(rig_json):
     before = P.solve([0, 0, 5, 0, 0, 0]).crank_deg
     x, r = _first_unreachable_x(rig_json)
     failed = np.flatnonzero(~r.legs_ok)
-    assert not r.ok and len(failed) == 1  # one leg out of reach, the rest solve
+    # one leg out of reach, the rest solve. Only the count is asserted: no test checks which leg it is (the naming test below asserts
+    # only that some leg fails), so the identity is unverified here
+    assert not r.ok and len(failed) == 1
     r2 = P.solve([x, 0, 0, 0, 0, 0])
     assert not r2.ok
     assert np.array_equal(r2.crank_deg, before) and np.array_equal(P.solve([0, 0, 5, 0, 0, 0]).crank_deg, before)
