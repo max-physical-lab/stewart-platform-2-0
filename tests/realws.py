@@ -198,6 +198,8 @@ def enable_at_rest(s, timeout: float = 30.0) -> None:
 
 
 def on_again(s) -> None:
-    """A booted emulator's session on again (braked at connect): enable_at_rest, then on."""
+    """A booted emulator's session on again (braked at connect): the brake seen in the STATUS, enable_at_rest, then on. (12-01, a loaded
+    oscar: the connect's stop was answered but the next STATUS still said on, and the enable was refused "not while on".)"""
+    assert s.wait(("stopped", "off"), 10.0), s.machine.status()
     enable_at_rest(s)
     assert s.wait("on", 10.0), s.machine.status()

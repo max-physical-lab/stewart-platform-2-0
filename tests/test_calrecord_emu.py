@@ -54,7 +54,11 @@ def _home(s) -> None:
     with s.runner.lock:
         start = s.host.setpoint.copy()
         s.host.mode = Follow(lambda t: start + (home - start) * smoothstep(t / H5_MOVE), H5_MOVE)
-    s.clock.sleep(H5_MOVE + 0.5)
+    s.clock.sleep(H5_MOVE)
+    # at home and at rest (h5 releases only a still plate) as the plant gets there, not a fixed 0.5 s after the move: on a loaded box the
+    # emulator runs behind the hub's clock (12-01: two runs beside other jobs found the plate short of home, four alone were home)
+    calrecord._rest(s, 30.0)
+    assert calrecord._at_home(s), "the plate came to rest away from home"
 
 
 def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
