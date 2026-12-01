@@ -41,14 +41,7 @@
  {
   "verb": "power.release",
   "widget": "power.release",
-  "args": {
-   "force": {
-    "type": "bool"
-   },
-   "hand_on_plate": {
-    "type": "bool"
-   }
-  }
+  "args": {}
  },
  {
   "verb": "power.stop",
