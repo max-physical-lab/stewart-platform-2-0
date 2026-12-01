@@ -5,15 +5,21 @@ import { el, tag } from '../ui.js';
 import { heading } from './legs.js';
 
 const STEPS = ['lens', 'selfcal', 'baseline'];
+// the Fit button's tag follows the step: each widget is a literal tag() call, so tests/control_tags.mjs checks it against the row's enum
+const FIT_TAG = {
+  lens: (b) => tag(b, 'calrun.fit', 'cal-fit-lens'),
+  selfcal: (b) => tag(b, 'calrun.fit', 'cal-fit-selfcal'),
+  baseline: (b) => tag(b, 'calrun.fit', 'cal-fit-baseline'),
+};
 
 /** @param {{ send: (m: object) => void }} o */
 export function jobCard({ send }) {
   const line = el('p', { class: 'cal-note' }, 'no calibration job');
   const step = el('select', { 'aria-label': 'fit step', class: 'cal-field' }, ...STEPS.map((s) => el('option', { value: s }, s)));
   const recs = el('input', { 'aria-label': 'recordings', placeholder: 'recordings, comma-separated', class: 'cal-field grow' });
-  const fit = tag(el('button', { class: 'btn sm', type: 'button', onclick: () => send({ type: 'calrun', action: 'fit', step: step.value, recs: recs.value }) },
-    'Fit'), 'calrun.fit', 'cal-fit-lens');
-  step.addEventListener('change', () => fit.setAttribute('data-widget', `cal-fit-${step.value}`));
+  const fit = FIT_TAG.lens(el('button', { class: 'btn sm', type: 'button',
+    onclick: () => send({ type: 'calrun', action: 'fit', step: step.value, recs: recs.value }) }, 'Fit'));
+  step.addEventListener('change', () => FIT_TAG[step.value](fit));
   const name = el('input', { 'aria-label': 'lens name', placeholder: 'lens name', class: 'cal-field grow' });
   const rec = tag(el('button', { class: 'btn sm', type: 'button', onclick: () => send({ type: 'calrun', action: 'lens.record', name: name.value, seconds: 120 }) },
     'Record lens'), 'calrun.lens.record', 'cal-lens-record');

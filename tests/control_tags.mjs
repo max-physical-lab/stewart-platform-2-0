@@ -37,6 +37,28 @@ function placeholder(name, row) {
 export const pattern = (w, row) => new RegExp('^' + w.split(PH_SPLIT).map((p) => (p === '±' ? '[+-]' : /^<\w+>$/.test(p)
   ? placeholder(p.slice(1, -1), row) : esc(p))).join('') + '$');
 
+// 1 where text is a comment (// or /* */), 0 elsewhere: a comment's words (a `tag(` in prose) are no call, no tag
+function commentMask(text) {
+  const mask = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '/') {
+      const e = text.indexOf('\n', i), end = e < 0 ? text.length : e;
+      mask.fill(1, i, end);
+      i = end;
+    } else if (c === '/' && text[i + 1] === '*') {
+      const e = text.indexOf('*/', i + 2), end = e < 0 ? text.length : e + 2;
+      mask.fill(1, i, end);
+      i = end - 1;
+    } else if (c === "'" || c === '"' || c === '`') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c && !(text[j] === '\n' && c !== '`')) j += text[j] === '\\' ? 2 : 1;
+      i = j;
+    }
+  }
+  return mask;
+}
+
 // the index just past the string literal that opens at text[i]; null when a ' or " string meets a newline first (a regex literal
 // such as /'/g, or a broken string), or the text ends first
 function skipString(text, i) {
@@ -78,7 +100,9 @@ function callArgs(text, i) {
 export function tagsOf(text, file) {
   const out = [];
   const at = (i) => text.slice(0, i).split('\n').length;
+  const mask = commentMask(text);
   for (const c of text.matchAll(CALL)) {
+    if (mask[c.index]) continue;
     const [verb, widget] = (callArgs(text, c.index + c[0].length) ?? []).slice(-2);
     const v = LIT.exec(verb ?? ''), w = LIT.exec(widget ?? '');
     const line = at(c.index);
@@ -86,20 +110,42 @@ export function tagsOf(text, file) {
   }
   const literal = new Set();
   for (const m of text.matchAll(PAIR)) {
+    if (mask[m.index]) continue;
     literal.add(m.index);
     out.push({ verb: m[1], widget: m[2], file, line: at(m.index) });
   }
+  // a data-verb that is no literal pair: its value is the non-literal (exempt in DYNAMIC), or a hand-typed literal (never exempt)
   for (const m of text.matchAll(VERB_KEY)) {
-    if (!literal.has(m.index) && !(file in DYNAMIC)) out.push({ verb: '?', widget: '', file, line: at(m.index) });
+    if (mask[m.index]) continue;
+    const quoted = /^\s*['"`]/.test(text.slice(m.index + m[0].length));
+    if (!literal.has(m.index) && (quoted || !(file in DYNAMIC))) out.push({ verb: '?', widget: '', file, line: at(m.index) });
   }
   return out;
 }
 
-// [{verb, widget, file, line}] of every .js under dir (file: relative to dir)
-export function tagsIn(dir) {
+// the .js files under dir: [{path, file}] (file: relative to dir)
+function jsFiles(dir) {
   const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n))
     : n.endsWith('.js') ? [join(d, n)] : []));
-  return walk(dir).flatMap((f) => tagsOf(readFileSync(f, 'utf8'), f.slice(dir.length)));
+  return walk(dir).map((path) => ({ path, file: path.slice(dir.length) }));
+}
+
+// [{verb, widget, file, line}] of every .js under dir
+export function tagsIn(dir) {
+  return jsFiles(dir).flatMap(({ path, file }) => tagsOf(readFileSync(path, 'utf8'), file));
+}
+
+// the writes of data-verb / data-widget (setAttribute, dataset) in one source text: [{file, line, what}]
+const RAW = /setAttribute\(\s*['"`]data-(?:verb|widget)['"`]|\.dataset\.(?:verb|widget)\s*=/g;
+export function rawWritesOf(text, file) {
+  const mask = commentMask(text);
+  return [...text.matchAll(RAW)].filter((m) => !mask[m.index]).map((m) => ({ file, line: text.slice(0, m.index).split('\n').length, what: m[0] }));
+}
+
+// every write of a data-verb / data-widget outside the tag helper (web/control/ui.js's tag): a write no tag() call makes checkable
+export function rawWritesIn(dir) {
+  return jsFiles(dir).filter(({ file }) => file !== 'ui.js')
+    .flatMap(({ path, file }) => rawWritesOf(readFileSync(path, 'utf8'), file));
 }
 
 // the widget errors: each tag's widget matches the widget its row declares (a row without a widget: nothing to match here)

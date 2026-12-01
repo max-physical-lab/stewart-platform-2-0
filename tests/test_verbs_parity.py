@@ -134,7 +134,7 @@ def fixture() -> list[dict]:
 
 
 def test_the_page_fixture_is_the_verb_table():
-    """tests/fixtures/verbs.json is the table's widget rows (regenerate: uv run python -m tests.test_verbs_parity)."""
+    """tests/fixtures/verbs.json is every row of the table (regenerate: uv run python -m tests.test_verbs_parity)."""
     import json
     from pathlib import Path
 
