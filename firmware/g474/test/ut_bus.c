@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fw_canbits.h"
 #include "ut.h"
 #include "ut_drive.h"
 
@@ -148,6 +149,27 @@ static void the_unhardened_core_is_the_pythons_it_does_not_wait(void) {
     CHECK(w.n == 1 && w.f.nctl == 0 && w.f.f5_deferred == 0);
 }
 
+/* a frame's wire time is its exact stuffed length (fw_can_bits), ours and the drives' alike: a flat 10 % is off by up to ~20 us
+ * with the payload, the tick lock's whole tolerance (the delivery sweep, 2026-12-02: drives locked 72-85 % of the time, ripple 3x) */
+static void a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_to_have_waited(void) {
+    start(false, 0, NAN);
+    fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
+    fw_frame f5 = {.id = 1, .dlc = 8}; /* zeros: a stuff bit every fifth, 128 bits against the flat 122.1 */
+    double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE; /* where it left the wire */
+    CHECK(fw_tx(&w.f, 0, &f5) && b->free == end);
+    uint8_t p[7] = {0x31, 0, 0, 0, 0, 0x12, 0x34};
+    fw_frame r;
+    can42d_make(&r, 1, p, 7);
+    double rb = (double)fw_can_bits(1, r.dlc, r.d) / FW_CAN_RATE;
+    uint32_t v0 = w.f.leg[0].tick.v; /* (a sample changes it; a waited reply only confirms a lock, and there is none) */
+    fw_can_rx(&w.f, w.now, 0, r.d, r.dlc, end + rb); /* it began where ours ended: it waited, its tick not a sample */
+    CHECK(w.f.leg[0].tick.v == v0);
+    double t1 = end + 1e-3;
+    fw_can_rx(&w.f, w.now, 0, r.d, r.dlc, t1 + rb); /* on an idle wire: a sample, its first bit where it began */
+    int last = (b->span_h + b->span_len - 1) % FW_WIRES;
+    CHECK(w.f.leg[0].tick.v == v0 + 1 && fabs(b->span_s[last] - t1) < 1e-12);
+}
+
 void ut_bus(void) {
     an_f5_waits_for_the_reply_then_goes();
     a_reply_that_never_comes_holds_it_back_no_longer_than_it_can_be_on_its_way();
@@ -158,4 +180,5 @@ void ut_bus(void) {
     a_zero_commands_late_reply_is_waited_for_by_its_drives_f5_and_reads();
     a_stop_does_not_wait();
     the_unhardened_core_is_the_pythons_it_does_not_wait();
+    a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_to_have_waited();
 }

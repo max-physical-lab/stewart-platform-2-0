@@ -174,7 +174,7 @@ void fw_f5(fw_t *f, int leg, double x);
 void fw_f5_all(fw_t *f);
 void fw_set_target_all(fw_t *f);                  /* target = N (q - c), the setter: the playout restarts */
 void fw_stream(fw_t *f, int leg, double mid);
-void fw_reply_tick(fw_t *f, int leg, double tr, int nbytes, bool current);
+void fw_reply_tick(fw_t *f, int leg, double start, double tr, bool current); /* start: the reply's first bit (fw_reads.c rx_start) */
 void fw_sends(fw_t *f, double t);
 double fw_send_wake(const fw_t *f);
 void fw_expect_reply(fw_t *f, int leg, double tau);

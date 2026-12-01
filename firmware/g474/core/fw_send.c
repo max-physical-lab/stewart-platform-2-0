@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fw_canbits.h"
 #include "fw_core.h"
 
 int fw_bus_of(const fw_t *f, int leg) { return f->bus_of[leg]; }
@@ -22,12 +23,13 @@ static void span(fw_bus *b, double a, double e) { /* the last WIRES frames' (sta
     b->span_len = m + 1;
 }
 
-/* a frame to drive `leg` over its bus (hw/can.py Bus.send's timing): the wire time is
- * predicted here; the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
+/* a frame to drive `leg` over its bus (hw/can.py Bus.send's timing): its wire time is its exact length (fw_can_bits, the
+ * bits the port times it by too), so a reply that waited for it is seen to (fw_reply_tick); its start is predicted (a
+ * drive's frame may take the wire first), and the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
 bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
     fw_bus *b = &f->bus[fw_bus_of(f, leg)];
     double start = fw_gt(f->now, b->free) ? f->now : b->free;
-    double dt = FW_FTV(fr->dlc);
+    double dt = (double)fw_can_bits(fr->id, fr->dlc, fr->d) / FW_CAN_RATE;
     b->free = start + dt;
     span(b, b->free - dt, b->free);
     if (fw_lt(f->now, b->quiet_until)) return false; /* bus recovering from bus-off: nothing goes out (fw_buserr.c) */
@@ -124,13 +126,13 @@ void fw_stream(fw_t *f, int leg, double mid) {
     fw_f5(f, leg, motor(f, leg, q));
 }
 
-/* a read's reply from drive i in at tr, n bytes: its first bit gives the drive's tick, unless it waited
+/* a read's reply from drive i on the wire from `start` (its first bit) to tr: its first bit gives the drive's tick, unless it waited
  * for the bus (it began where another frame ended: an interval). Not `current`: the tick only
  */
-void fw_reply_tick(fw_t *f, int i, double tr, int nbytes, bool current) {
+void fw_reply_tick(fw_t *f, int i, double start, double tr, bool current) {
     fw_bus *b = &f->bus[fw_bus_of(f, i)];
     fw_leg *l = &f->leg[i];
-    double start = tr - FW_FTV(nbytes), lo = start;
+    double lo = start;
     bool found = true;
     while (found) { /* the bus busy back to there without a break */
         found = false;

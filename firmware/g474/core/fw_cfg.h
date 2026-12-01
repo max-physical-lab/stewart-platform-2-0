@@ -37,8 +37,9 @@ static inline int64_t fw_ord(double x) {
 #define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (hw/can.py BUSES) */
 #define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 
-/* a classic frame of n data bytes at 500 kbit/s with 10 % stuffing: the board's own TX prediction (hw/can.py frame_time counts the exact bits; the TX-complete report corrects this) */
-#define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / 500e3)
+#define FW_CAN_RATE 500e3 /* bit/s (hw/can.py CAN_BIT_RATE) */
+/* a classic frame of n data bytes with 10 % stuffing: the board's own TX prediction, before the frame is on the wire (a frame seen on it is timed exactly: fw_can_bits; the TX-complete report corrects `free`) */
+#define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / FW_CAN_RATE)
 /* FW_FT for the lengths 0..8 as compile-time constants: the same doubles, without the divide at run time */
 static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(4), FW_FT(5), FW_FT(6), FW_FT(7), FW_FT(8)};
 #define FW_FTV(n) (fw_ft_t[(unsigned)(n) > 8U ? 8U : (unsigned)(n)])
@@ -49,7 +50,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_TICK (1.0 / 800)           /* the F5 timer */
 #define FW_LAG 2.5e-3                 /* from a target's host time to the middle of the hold it acts in */
 #define FW_DRIVE_TICK 0.995e-3        /* hw/drive.py DRIVE_TICK: the drive's nominal command tick */
-#define FW_FT0(n) ((double)(47 + 8 * (n)) / 500e3) /* hw/can.py min_frame_time: the frame unstuffed, the least it takes */
+#define FW_FT0(n) ((double)(47 + 8 * (n)) / FW_CAN_RATE) /* hw/can.py min_frame_time: the frame unstuffed, the least it takes */
 #define FW_REPLY_C (0.55e-3 - FW_FT0(2) - FW_FT0(8)) /* hw/drive.py REPLY_PROC (the least round trip less both wires at their least); boot calibration: g474-delivery §4.6 */
 #define FW_QUEUE 2 /* drive ticks a request can wait: a request right behind an F5 is served the tick after it (one frame per tick, servo42d-model §1) */
 #define FW_ACQUIRE (FW_ASK_TX + FW_QUEUE * FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)

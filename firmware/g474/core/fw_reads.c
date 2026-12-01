@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fw_canbits.h"
 #include "fw_core.h"
 
 #ifdef FW_ROT_POS_ONLY /* bench hang hunt arm: only position reads between F5s */
@@ -214,6 +215,12 @@ static bool is_read_reply(const fw_reply *r) {
            (r->code == 0x3E && r->dlc == 3) || (r->code == 0x9D && r->dlc == 7) || (r->code == 0x39 && r->dlc == 6) || (r->code == 0x32 && r->dlc == 4);
 }
 
+/* the first bit of a frame from drive `leg` that ended at t_end: less its exact length (fw_can_bits, which the port's t_end is
+ * the SOF timestamp plus); not a flat stuffing, which is off by up to ~20 us with the payload, the tick lock's whole tolerance */
+static double rx_start(const fw_t *f, int leg, const uint8_t *d, uint8_t dlc, double t_end) {
+    return t_end - (double)fw_can_bits(f->addr[leg], dlc, d) / FW_CAN_RATE;
+}
+
 /* a frame from drive `leg` in at t_end (its last bit): the answer to the request out, a late one's
  * (its tick only), or a reply to F3, 0x92, F7, 0x3D that nothing waits for (servo42d-model §1) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end) {
@@ -227,7 +234,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
     }
     bool mine = !isnan(l->asked) && r.code == l->req_code && (l->req_dlc == 0 || r.dlc == l->req_dlc);
     if (!mine) {
-        if (is_read_reply(&r)) fw_reply_tick(f, leg, t_end, r.dlc, false); /* given up on: its tick, not that request's slot */
+        if (is_read_reply(&r)) fw_reply_tick(f, leg, rx_start(f, leg, d, dlc, t_end), t_end, false); /* given up on: its tick, not that request's slot */
         else {
             f->stray++;
             if (r.code == l->reply_code) l->reply_due = -INFINITY; /* the control frame's reply came */
@@ -235,7 +242,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
         return;
     }
     int kind = l->req_kind;
-    if (is_read(kind)) fw_reply_tick(f, leg, t_end, r.dlc, true);
+    if (is_read(kind)) fw_reply_tick(f, leg, rx_start(f, leg, d, dlc, t_end), t_end, true);
     l->ask_t = l->asked;
     l->asked = NAN;
     l->misses = 0;
