@@ -108,7 +108,7 @@ def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
 @pytest.mark.parametrize(("start", "target", "flip"), [
     ([-1.21, 0.85, 1.76, 2.06, -9.82, 1.15], [0, 0, 5, 0, 0, 0], None),  # where the emu machine rested, to home z + 5
     ([0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 10], None),
-    ([0, 0, 0, 0, 0, 0], [-20, 15, -10, 8, -8, 15], [20, -15, 10, -8, 8, -15]),  # flipped mid-way: the brake (M6)
+    ([0, 0, 0, 0, 0, 0], [-20, 15, -10, 8, -8, 15], [20, -15, 10, -8, 8, -15]),  # flipped mid-way: the brake
 ])
 def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(start, target, flip):
     """From where the emu rested (pitch −9.8°) to home z + 5 the filter commanded 12,744 deg/s² (leg 3) and the acceleration guard stopped the

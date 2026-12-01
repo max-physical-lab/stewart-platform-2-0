@@ -50,7 +50,7 @@ class MachineRefused(RuntimeError):
 
 
 class NoDevice(MachineRefused):
-    """`real:sn:<serial>` names a G474 that is not plugged in now (the hub stays up and retries: the pill says `no device`, 13 §A7)."""
+    """`real:sn:<serial>` names a G474 that is not plugged in now (the hub stays up and retries: the pill says `no device`)."""
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,8 @@
-"""The stream filter's reversal brake (M6: StreamFilter.set flags a target that flips behind the moving stream; the kernel brakes v to a
+"""The stream filter's reversal brake (StreamFilter.set flags a target that flips behind the moving stream; the kernel brakes v to a
 stop at the room, never through zero), on the real StreamFilter with a synthetic budget (crank = pose, A = I, room R per leg, the servo's
 catch-up from streambudget.catch_up): no plant, no assets.
 
-The case: a fast move on leg 0 whose target flips behind the filter and jumps sideways on leg 1. Before M6 (the spring, the flag
+The case: a fast move on leg 0 whose target flips behind the filter and jumps sideways on leg 1. Without the brake (the spring, the flag
 forced off) the spring's command is capped on its largest leg, so leg 0's reversal brake is weak and the filter runs on past the flip.
 After: braked at the room on the moving leg, stopped, then the spring takes over from rest. Pinned: leg 0's run-out is smaller, the
 realised servo command never exceeds the room on any leg, the velocity does not turn back before it stops, and the filter settles.
@@ -42,7 +42,7 @@ def _peak(a, y):
 
 def _move_then_flip(braking: bool, n_up=800, n_down=6400):
     """Accelerate on leg 0 toward +100 (the room binds), then flip: leg 0 to 5 mm behind where it is, leg 1 to +150. `braking`: False is
-    the filter before M6 (the flag forced off after the flip). Returns (leg 0 at the flip, the filter's leg-0 track, its velocities, the
+    the filter without the brake (the flag forced off after the flip). Returns (leg 0 at the flip, the filter's leg-0 track, its velocities, the
     realised command per tick, the new target)."""
     f = StreamFilter(Budget(), start=np.zeros(6))
     target = np.zeros(6)

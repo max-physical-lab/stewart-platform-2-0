@@ -1,5 +1,4 @@
-"""The host's map from the G474's clock to its own (audit A30a;
-docs/hardware/controller-g474.md §5: the G474 stamps its encoder reads with
+"""The host's map from the G474's clock to its own (docs/hardware/controller-g474.md §5: the G474 stamps its encoder reads with
 its own TIM time, not the PC's). Each status carries the G474's time when
 it went out (`now`) and the G474's own least offset of the host's frames
 (`off`: the G474's playout's, fw_play.c: G474 time − host tag, the downlink's least

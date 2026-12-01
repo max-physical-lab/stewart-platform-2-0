@@ -70,7 +70,7 @@ def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
                                   "legs/leg_1/crank_yoke/clamp_a", "legs/leg_1/rod/end_plate_a",
                                   "legs/leg_1/drive/motor_block"])  # an odd leg's: its drive mirrored
 def test_a_parts_tessellation_faces_out(name):
-    """The CAD's own parts (A54: reversed faces were inward, and twin/cuts.py's step
+    """The CAD's own parts (reversed faces were inward, and twin/cuts.py's step
     side flipped): the signed volume of the triangles is the solid's."""
     from twin.proxies import tessellation
     part = _part(name)

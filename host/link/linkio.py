@@ -267,7 +267,7 @@ class Transport(Protocol):
 
 
 def open_serial(device: str, baud: int = 115200, *, timeout: float = 0, write_timeout: float | None = None):
-    """The one pyserial opener (19 §13-D): every port the host or a bench tool opens goes through here, exclusive: a second
+    """The one pyserial opener: every port the host or a bench tool opens goes through here, exclusive: a second
     process (or a terminal program) on the same port would stream against ours. Raises pyserial's errors as they are."""
     import serial  # pyserial: only the real link needs it
 

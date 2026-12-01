@@ -103,7 +103,7 @@ def test_a_slider_never_blocks_on_a_child_that_does_not_read():
         g.stream([k, 0, 32, 0, 0, 0])
         g.ranges("a", [k, 0, 32, 0, 0, 0])
         times.append(time.perf_counter() - t0)
-    # p99, not the max: one preempted call on a loaded machine is the scheduler's (audit A69: max failed 3–14 %)
+    # p99, not the max: one preempted call on a loaded machine is the scheduler's (the max failed 3–14 % of runs)
     assert sorted(times)[989] < 5e-2 and [m[0] for m in pipe.written] == ["start"]
     assert [m[0] for m in g.outbox] == ["stream", "ranges"] and g.outbox[0][2] == [999, 0, 32, 0, 0, 0]
     pipe.replies.append(("read",))  # the child read the start: the latest target goes next, then the ranges

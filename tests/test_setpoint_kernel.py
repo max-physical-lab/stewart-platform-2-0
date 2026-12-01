@@ -57,7 +57,7 @@ class Numpy(StreamFilter):
         J, room = self.local.J, self.local.room
         w_cap = np.full(6, self.budget.W)
         over = 1 / _fit(J, self.v, w_cap, np.inf)
-        if over > 1 or self.braking:  # (M6: braking = a target flipped behind the moving stream, StreamFilter.set)
+        if over > 1 or self.braking:  # (braking = a target flipped behind the moving stream, StreamFilter.set)
             self.braked += 1
             excess = (over - 1) * self.budget.C if over > 1 else 0.0
             left = np.maximum(BRAKE_MIN * room, room - excess)

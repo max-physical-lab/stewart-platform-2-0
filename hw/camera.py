@@ -135,7 +135,7 @@ class Camera:
 
 
 def camera_fps(rig: dict) -> float:
-    """rig camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58). The sensor takes it from the rig its plant was
+    """rig camera.fps (twin/camera.py SPEC): the one owner of the frame rate. The sensor takes it from the rig its plant was
     built on, so a non-default xml runs its camera at that rig's rate."""
     return float(rig["camera"]["fps"])
 
