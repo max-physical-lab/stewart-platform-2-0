@@ -31,7 +31,7 @@ export const clearText = (v) => `${v < 0 && num(v, 2) === '0.00' ? '-0.00' : num
 export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (..._a) => {}, onShow = (..._a) => {} } = {}) {
   const { collision, parts, rig } = app;
   const heat = makeHeat(app);
-  const item = (text, at) => el('li', { title: `${text} · look at it`, onclick: () => focus(at) }, text);
+  const item = (text, at) => el('li', {}, button(text, () => focus(at), { variant: 'quiet', title: `${text} · look at it` }));
   let pattern = '**', ghost = false, gen = 0; // gen: a deferred check from before clear() is dropped
 
   const result = note(2), list = el('ul', { class: 'list hits' }); // both keep their height

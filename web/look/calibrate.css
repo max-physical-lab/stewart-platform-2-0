@@ -34,7 +34,7 @@
 .cal-hist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center;
   padding: var(--space-1) 0; border-bottom: 1px solid var(--card-line); }
 .cal-hist li:last-child { border-bottom: 0; }
-.cal-hist li.on { background: var(--hover); }
+.cal-hist li[aria-current="true"] { background: var(--hover); }
 .cal-hist .cal-rev { --btn-pad: 0 var(--space-2); width: 5.2em; justify-content: flex-start; font-family: var(--font-mono); }
 .cal-what { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .cal-what .why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-ui-s); }

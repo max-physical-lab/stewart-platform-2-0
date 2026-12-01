@@ -25,6 +25,7 @@
 .pword.alarm { color: var(--bad-ink); } .pword.cool { color: var(--soft-ink); }
 .legdots { display: flex; gap: var(--space-1); margin-left: auto; }
 .legdots i { width: 6px; height: 6px; border-radius: 50%; background: var(--field-line); }
+.list.hits li .btn { justify-content: flex-start; width: 100%; min-width: 0; color: inherit; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .legdots i.on { background: var(--ok-ink); } .legdots i.tripped { background: var(--bad-ink); }
 .legdots i.clearing { background: var(--warn-ink); }
 .legcell { height: 28px; border-radius: var(--radius-field); background: var(--field); display: grid; place-items: center; position: relative;

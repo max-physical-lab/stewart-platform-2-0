@@ -35,7 +35,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
   - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的腳本錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1 再匯出）。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
-  - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；禁手寫按鈕、輸入、選項、`.disabled`／`.title`（含 setAttribute、el() 的 disabled／title 鍵）與 toFixed，守則與機械檢查見 `tests/test_control_kit_rules.py` 的 `test_control_builds_with_the_kit`。`.title` 的例外是六個非控件檔（文字節點與一個連結），列在該檔的 `CONTROL_ALLOW`，各附理由；其餘 (file, kind) 例外同樣在那裡。
+  - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；禁手寫按鈕、輸入、選項、`.disabled`／`.title`（含 setAttribute、el() 的 disabled／title 鍵）與 toFixed，守則與機械檢查見 `tests/control_kit_ast.test.mjs`（acorn AST 掃描，掃描器 `tests/control_kit_scan.mjs`，同 `web_reach` 的解析）。例外在 `tests/control_kit_allow.mjs`，逐 (檔, 種類, 該節點的原文) 記一筆並附理由：改了的行是新命中而失敗，無對應命中的舊項目是失效而失敗。可例外的種類只有三種：`title write`（文字節點、連結的 title）、`attr key`（el() 的 disabled／title 鍵，用於非控件的 span、i、div 與拖曳把手）、`on-class`（hwc desk.css 的 toast 狀態）；按鈕、輸入、disabled 寫入等不可例外。已知限制（掃描器只讀字面名稱）：動態標籤 `el(kind, …)`、展開的屬性 `{...attrs}`、解構寫入、變數名的鍵。
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
   - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.lease`）決定誰能下指令。指令分類見 `host/session/policy.py`。

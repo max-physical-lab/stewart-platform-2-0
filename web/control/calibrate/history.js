@@ -29,9 +29,9 @@ export function historyCard({ send, rev }) {
         const n = (r.keys ?? []).length;
         const li = el('li', {});
         const diff = tag(button(`rev ${r.rev}`, () => {
-          picked?.classList.remove('on'); // (the row's highlight: a list row, not a control)
+          picked?.removeAttribute('aria-current'); // the picked row's state (calibrate.css paints li[aria-current])
           picked = li;
-          li.classList.add('on');
+          li.setAttribute('aria-current', 'true');
           sendVerb(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev });
         }, { variant: 'quiet', size: 'sm', title: `what rev ${r.rev} changed`, attrs: { class: 'cal-rev' } }), 'cal.diff', 'cal-history');
         const restore = tag(button('Restore', () => {

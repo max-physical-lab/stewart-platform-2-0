@@ -56,6 +56,11 @@ test('the history card reads the revs newest first, diffs a rev against the one 
   assert.equal(diffs.length, 2);
   diffs[0].dispatch('click'); // rev 7: the newest first
   assert.deepEqual(sent[0], { type: 'cal', action: 'diff', a: 6, b: 7 });
+  // the picked row is marked by aria-current (the kit's state for a row), never a class .on; a second pick moves the mark
+  const rows = [card.root, ...card.root.all()].filter((n) => n.tagName === 'LI');
+  assert.equal(rows[0].getAttribute('aria-current'), 'true', 'rev 7 is marked');
+  assert.equal(rows[1].getAttribute('aria-current'), null, 'rev 6 is not');
+  assert.equal(rows[0].classList.contains('on'), false, 'no class .on for the picked row');
   card.diff({ zero: [null, [0.1, 0.2]] });
   assert.match(card.root.textContent, /zero: null → \[0\.1,0\.2\]/);
   const restore = byVerb(card.root, 'calrun.restore')[0];
@@ -63,6 +68,17 @@ test('the history card reads the revs newest first, diffs a rev against the one 
   assert.equal(sent.length, 1, 'the first press only arms it');
   restore.dispatch('click');
   assert.deepEqual(sent[1], { type: 'calrun', action: 'restore', rev: 7, expect_rev: 7 });
+});
+
+test('a second pick moves the row mark: the old row loses aria-current, the new one has it', () => {
+  const card = historyCard({ send: () => {}, rev: () => 7 });
+  card.set([{ rev: 6, reason: 'zero', keys: ['zero'] }, { rev: 7, reason: 'trim', keys: ['trim_pending'] }]);
+  const rows = [...card.root.all()].filter((n) => n.tagName === 'LI');
+  const diffs = byVerb(card.root, 'cal.diff');
+  diffs[0].dispatch('click');
+  diffs[1].dispatch('click');
+  assert.equal(rows[0].getAttribute('aria-current'), null, 'the mark leaves the row it was on');
+  assert.equal(rows[1].getAttribute('aria-current'), 'true', 'and moves to the new pick');
 });
 
 test('the job card shows the host job or none, and sends the fit and the lens record', () => {
