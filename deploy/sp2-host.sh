@@ -33,7 +33,7 @@ hub=$state
 mkdir -p "$hub"
 SP2_STATE_DIR=$hub SP2_SERVICE=$svc
 ep="$root/deploy/endpoints.json"
-SP2_ALLOW=$(jq -r '.allow | join(",")' "$ep") || { echo "sp2-host: needs jq and $ep" >&2; exit 78; }
+SP2_ALLOW=$(jq -r '.allow | [.[]] | join(",")' "$ep") || { echo "sp2-host: needs jq and $ep" >&2; exit 78; }
 export SP2_STATE_DIR SP2_SERVICE SP2_ALLOW
 port=$(jq -r ".services.$svc.port" "$ep") bind=$(jq -r ".services.$svc.bind" "$ep") host=$(jq -r ".services.$svc.host" "$ep")
 if [ "$bind" = tailnet ]; then ip=$(jq -r ".hosts.$host.ip" "$ep"); else ip=127.0.0.1; fi

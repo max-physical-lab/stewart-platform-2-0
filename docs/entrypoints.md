@@ -21,7 +21,6 @@
 | 8731 | real hub：launchd `com.stewart2.real`，服務 `~/deploy/real`（`deploy-felix.sh real`）；machine 與序列埠由 `~/sp2-state/env/real.env` 的 `SP2_MACHINE` 指定；校正 `~/sp2-state/calibration.json`；頁面正上方 SIM｜REAL 切換 | felix，tailnet |
 | 8751 | `vision.camd`（登錄為 `camd`，loopback）；現行由 Terminal 跑 `deploy/camd.command`，見下 | felix，loopback |
 | 8711／8739 | `scratch1`／`scratch2`：登錄於 `deploy/endpoints.json`，無預設服務 | felix，tailnet |
-| 8750 | camsrv：`deploy/endpoints.json` 標 `retire: P3.10`，不在本 repo | felix |
 
 埠與位址的單一來源是 `deploy/endpoints.json`（`core/paths.py` 讀它）。
 

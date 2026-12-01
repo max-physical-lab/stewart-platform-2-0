@@ -102,7 +102,7 @@ def ssh(host: str) -> str:
 
 
 def table() -> str:
-    rows = [f"{n:<10} {s['host']:<6} {s['bind']:<8} {url(n):<30} {s.get('page', '')}{'  retire ' + s['retire'] if 'retire' in s else ''}"
+    rows = [f"{n:<10} {s['host']:<6} {s['bind']:<8} {url(n):<30} {s.get('page', '')}"
             for n, s in endpoints()["services"].items()]
     return "\n".join(rows)
 
