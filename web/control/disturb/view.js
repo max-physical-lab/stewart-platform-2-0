@@ -30,7 +30,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
   const picker = makePicker(app.v, loads, radius, app.parts, here);
   const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
   const ctx = {
-    send, caps: () => caps, windS: () => hostDock?.windS, enabled: () => handsOn(router.tool(), isPaused) && !!caps,
+    send, caps: () => caps, windS: () => hostDock?.windS, enabled: () => handsOn(router.tool(), isPaused) && !!caps && hostDock?.windS != null,
     state: () => state, set,
     ui: (s) => { lastUi = s; dock?.sync(s, state); },
   };

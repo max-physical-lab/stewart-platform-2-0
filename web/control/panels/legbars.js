@@ -8,7 +8,6 @@ import { DEG_PER_RAD } from '../common.js';
 import { num } from '../readout.js';
 import { el, put } from '../ui.js';
 
-
 /** @param {{ qTarget?: number[] | null, q?: number[] | null } | null | undefined} host
  *  @returns {{ deg: number[], rms: number } | null} per leg, deg; their rms */
 export function legLag(host) {
