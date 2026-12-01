@@ -3,7 +3,7 @@
 # the sim stack, so they run outside the lane (basedpyright peaks ~1.6 GB; the memory gate stops it if
 # the machine is short).
 #
-#   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B; no `ruff format`)
+#   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B, BLE; no `ruff format`)
 #   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
 #   lint-imports            the package layers kept (pyproject.toml [tool.importlinter]: a lower package never imports a higher one), ~2 s
 #   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and

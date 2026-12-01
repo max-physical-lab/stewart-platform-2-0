@@ -60,7 +60,11 @@ target-version = "py313"
 extend-exclude = [".claude", "firmware", "web", "node_modules", "typings"]
 
 [tool.ruff.lint]
-select = ["E9", "F", "B", "RUF100"]
+select = ["E9", "F", "B", "BLE", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+# BLE001 classifies non-test code only; tests assert on exceptions and may catch broadly
+"tests/**/*.py" = ["BLE001"]
 
 [tool.ruff.lint.flake8-bugbear]
 # frozen dataclass 規格當預設引數是不可變值，B008 誤報
