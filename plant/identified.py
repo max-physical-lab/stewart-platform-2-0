@@ -14,9 +14,9 @@ import mujoco
 import numpy as np
 
 from twin.home import compose, forward, home_q, inverse
+from core.units import MM  # the MJCF is in metres; the rig in mm (twin/mjcf.py)
 
 I3 = (np.eye(3), np.zeros(3))
-MM = 1e-3  # the MJCF is in metres; the rig in mm (twin/mjcf.py)
 
 
 def _quat(r) -> np.ndarray:

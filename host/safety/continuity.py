@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Any, TypeIs, TypedDict
 
 from core import durable
+from host.link.fwcfg import QOK_ALL  # the firmware's qok mask (fwcfg is stdlib only, as this module is)
 
 AMBIGUOUS = 0.25  # of a turn: beyond it the two nearest whole turns are almost equally far and a wrong pick is a whole-turn error
 MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
-QOK_ALL = 0x3F  # == host.link.wiremsg.QOK_ALL (this module imports nothing of host)
 
 
 class Frame(TypedDict):

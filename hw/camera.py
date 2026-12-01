@@ -36,8 +36,6 @@ from core.rig import rig_of
 
 from hw import camkernel
 
-MM = 1e-3
-
 
 def unit(v: np.ndarray) -> np.ndarray:
     return v / np.linalg.norm(v)

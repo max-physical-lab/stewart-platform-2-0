@@ -7,6 +7,7 @@ from here, so one definition per number. Theta is a leg's crank angle as the ben
   MOVE_PEAK_MAX         deg/s: the crank rig's move budget W (CrankBudget); TRIM_PEAK: deg/s, how fast a trim turns a leg (a speed, not a bound)
   MOVE_SPEED            a `move`'s speed per rig: a share (0,1] of the rig's own budget (the platform's plan_move speed; the crank's W)
   TRAJ_START_TOL, TRAJ_DT, TRAJ_MIN_N: a traj's start tolerance (deg), its sample step (s), its least samples
+  HOME_TOL              deg of theta a leg may sit from pose 0 and still be at home (the release check, the skip monitor's rest check)
   EASE                  s: the ramp a pause or a resume takes to reach full rate
 """
 
@@ -27,6 +28,7 @@ RUN_PEAK = 600.0  # deg/s: chosen, no derivation (the physical candidate is the 
 TRIM_PEAK = 60.0
 TRAJ_TH_MAX = 100.0
 TRAJ_START_TOL = 0.5
+HOME_TOL = 0.5  # deg: at pose 0 to within this (the board release check, host/calrun/boardrec.py; the skip monitor's rest check); awaits its real-machine check
 TRAJ_DT = (0.002, 0.1)
 TRAJ_MIN_N = 3
 EASE = 0.8  # s: chosen, not derived (the ramp time v_peak / a_max, with a_max from the servo fit, is not applied)

@@ -16,8 +16,7 @@ from plant import hit, impact
 from hw.ball import CONTACT_W, Ball, damping_ratio
 from plant.ballbody import Drag, park, unpark
 from plant.hit import PARTS
-
-MM = 1e-3
+from core.units import MM
 
 
 def lowest(m: mujoco.MjModel) -> float:

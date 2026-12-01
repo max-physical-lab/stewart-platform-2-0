@@ -5,6 +5,7 @@ No SP2_STATE_DIR -> ROOT/design/out, so every *_dir() is today's path; felix set
 
 import json
 import os
+import re
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"  # the built assets: the plant, the hub and the judge read them
 LOOPBACK = "127.0.0.1"
+RECORD_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")  # a record's name: the stem of its file under a folder
 
 
 def state_dir() -> Path:

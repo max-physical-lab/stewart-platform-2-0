@@ -63,10 +63,10 @@ from .fat import fat_report, fatness, flag_fat  # noqa: F401 (fatness: the tests
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD
+from core.units import MM
 
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
 TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)
-MM = 1e-3
 FAT = 2.0  # a whole hull holding more than this many times its part's volume is refused (`build`) unless Rule.fat_ok
 
 

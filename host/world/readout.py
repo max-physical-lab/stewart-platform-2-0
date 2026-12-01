@@ -9,8 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from kin.crank import pose_of
-
-MM = 1e-3
+from core.units import MM
 
 
 class Readout:

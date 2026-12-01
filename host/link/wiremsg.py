@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from .fwcfg import const, enum
+from .fwcfg import QOK_ALL, const, enum
 
 
 @dataclass(frozen=True)
@@ -36,7 +36,6 @@ ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/base/currents.py: the one source)
 RESETS = tuple(n for n, _ in enum("fw_app.h", "FW_RESET_POWER", "FW_RESET_"))  # why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
-QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 MAX_TURNS = int(const("MAX_TURNS"))  # |whole turns| a CONFIG or ORIGIN may name (fw_cfg.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
 RATIO = 16  # the gearbox's ratio (rig.json gearbox.ratio, built by twin/gearbox.py; tests/test_calib.py pins it to the rig). The host reads no build product at import
 QREF_MAX = (MAX_TURNS + 1) * 2 * math.pi / RATIO  # CONFIG q_ref: within MAX_TURNS + 1 turns of the crank, what fw_config_ref accepts

@@ -11,7 +11,7 @@ import numpy as np
 from .wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
 from .wiremsg import MAX_TURNS, N, RATIO  # MAX_TURNS: fw_cfg.h via fwcfg.const; RATIO: the gearbox (wiremsg owns both)
 
-VERSION = 1
+CALIB_VERSION = 1
 TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
 MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
 FIELDS = {  # field -> (the bring-up step that makes it)
@@ -55,7 +55,7 @@ class Calib:
         return (self.legmap, self.sign, self.turns) == (IDENTITY_MAP, (1,) * N, (0,) * N) and not any(self.zero)
 
     def to_json(self) -> dict:
-        return {"version": VERSION, "legmap": list(self.legmap), "sign": list(self.sign), "turns": list(self.turns),
+        return {"version": CALIB_VERSION, "legmap": list(self.legmap), "sign": list(self.sign), "turns": list(self.turns),
                 "zero": list(self.zero), "current_ma": list(self.current_ma), "meta": self.meta}
 
 
@@ -67,8 +67,8 @@ def validate(raw) -> Calib:
     """The calibration in `raw` (a parsed JSON value), or CalibrationError naming what is wrong and the step that fixes it."""
     if not isinstance(raw, dict):
         raise CalibrationError(f"a calibration is a JSON object, not {type(raw).__name__}")
-    if raw.get("version") != VERSION:
-        raise CalibrationError(f"version {raw.get('version')!r}: this host reads version {VERSION}")
+    if raw.get("version") != CALIB_VERSION:
+        raise CalibrationError(f"version {raw.get('version')!r}: this host reads version {CALIB_VERSION}")
     for name, step in FIELDS.items():
         v = raw.get(name)
         if not isinstance(v, list) or len(v) != N:

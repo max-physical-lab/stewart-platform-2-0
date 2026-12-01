@@ -36,11 +36,11 @@ from core import paths
 from hw.ball import BALLS, CONTACT_W, damping_ratio
 from plant.hit import omega
 from plant.plant import Plant
+from core.units import MM
 
 SPEEDS = {"golf": [0.5, 1, 2, 3, 5, 9, 18, 25, 33], "pingpong": [0.5, 1, 2, 3, 5, 9]}  # m/s (ping-pong's terminal: 8.6)
 PARTS = {"golf": [5.0, 15.0], "pingpong": [5.0, 9.0]}
 TARGETS = ("px_rod0", "px_rod_yoke_a0", "px_motor_block0", "px_top_plate")
-MM = 1e-3
 
 
 def spring(v: float, w: float, zeta: float) -> dict:

@@ -65,8 +65,8 @@ from plant.stepper import BIG, Q0, Stepper
 from plant.visual import Visual, split, world_lowest
 from plant.whatif import set_j0
 from source.terms import MACRO_DEFAULT
+from core.units import MM
 
-MM = 1e-3
 def macro_steps() -> int:
     """DT steps per MuJoCo step: SP2_MACRO, else MACRO_DEFAULT (read when a plant is made: no environment read at import, tests/test_jitcache_guard.py)."""
     return int(os.environ.get("SP2_MACRO", MACRO_DEFAULT))  # SP2_MACRO=1: single-rate

@@ -15,9 +15,9 @@ from __future__ import annotations
 import numpy as np
 from OCP.BRepGProp import BRepGProp
 from OCP.GProp import GProp_GProps
+from core.units import MM
 
 G_CM3_TO_KG_MM3 = 1e-6
-MM = 1e-3
 
 
 def solid_props(shape) -> tuple[float, np.ndarray, np.ndarray]:

@@ -10,7 +10,6 @@ from that tape by host/served/tape_export.py, the one builder of hwc.run/1 docum
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -24,7 +23,6 @@ from host.tapes.runlog import Recorder, RunLog
 # The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
 
-NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 RESERVED = {"index"}  # the run list's own file (index.json)
 TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
 
@@ -45,7 +43,7 @@ class ServedRecording:
     """The tap on the served machine's host while a script runs (attach and detach under the tick's lock: host/served/realrun.py)."""
 
     def __init__(self, name: str, label: str, meta: dict):
-        if not NAME.match(name) or name in RESERVED:
+        if not paths.RECORD_NAME.match(name) or name in RESERVED:
             raise ValueError(f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}")
         if tape_path(name).exists() or doc_path(name).exists():
             raise ValueError(f"record name {name!r}: a recording of that name is there: choose another")

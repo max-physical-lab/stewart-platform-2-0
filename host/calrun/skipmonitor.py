@@ -32,8 +32,8 @@ from host.base.worker import Worker
 from host.camera.visionwork import applied_geom
 from host.cal.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
 from host.cal.stills import stills
+from host.base.rigdata import HOME_TOL
 
-HOME_TOL = 0.5  # deg of θ: at pose 0 (θ 16), and the sag below it (the same as host/calrun/boardrec.py's HOME_TOL)
 LEAVE = 2.0  # deg of θ: a crank this far from its last check's θ re-arms the check
 HELD = ("on", "stopped")
 POLL = 0.2  # s: the thread's period while it waits for the rig to land

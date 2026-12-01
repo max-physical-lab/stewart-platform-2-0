@@ -23,13 +23,11 @@ from host.contract.verbtable import LENS_SECONDS, LENS_SECONDS_DEFAULT
 
 PROGRESS = re.compile(r"^PROGRESS (\S+) ([0-9.]+)\s*$")
 
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
-
 
 def lens_record(msg: dict) -> dict:
     """calrun.lens.record: camd records a lens run (mode lens) for the operator's hand-held board; no machine moves."""
     name = str(msg.get("name", ""))
-    if not NAME_RE.match(name):
+    if not paths.RECORD_NAME.match(name):
         raise ValueError(f"calrun.lens.record: name {name!r}: letters, digits, _ - . (at most 64)")
     seconds = int(msg.get("seconds", LENS_SECONDS_DEFAULT))
     if not LENS_SECONDS[0] <= seconds <= LENS_SECONDS[1]:
@@ -133,7 +131,7 @@ def fit_argv(step: str, dirs: list[str]) -> list[str]:
 def fit(step: str, recs: str) -> dict:
     """calrun.fit: start the fit on the named recordings (slugs under the board directory). One job at a time (Jobs.start refuses)."""
     names = [r.strip() for r in recs.split(",") if r.strip()]
-    if not names or not all(NAME_RE.match(r) for r in names):
+    if not names or not all(paths.RECORD_NAME.match(r) for r in names):
         raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
     base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/analysis/geomrec.py's records)
     dirs = [str(base / r) for r in names]
@@ -157,7 +155,7 @@ def step_argv(step: str, dossier: str) -> list[str]:
 
 def step_run(step: str, name: str) -> dict:
     """calrun.step.run: the analysis of the named dossier (a slug under the board directory). One job at a time (Jobs.start refuses)."""
-    if not NAME_RE.match(name):
+    if not paths.RECORD_NAME.match(name):
         raise ValueError("calrun.step.run: name: a dossier's name")
     job = _JOBS.start(step_argv(step, str(paths.board_dir() / name)), paths.logs_dir(), cwd=ROOT)
     return job.view()

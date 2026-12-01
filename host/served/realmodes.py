@@ -16,8 +16,8 @@ from core import paths
 from host.session import modegate
 from ..safety.ladder import FIRST_SCALE, Evidence, max_scale, scale_ok
 from host.contract.modereg import MODES, TRIAL_MODES
-from .realrecord import NAME
 from ..safety.trialmeter import TRIAL_MAX_S
+from core.units import MM
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ def parse(msg: dict, *, done: float = 0.0) -> Request:
         raise ValueError(f"mode {mode}: secs {secs!r}: want a number in (0, {TRIAL_MAX_S:g}] (a trial is bounded)")
     scale = scale_ok(msg.get("scale", FIRST_SCALE), max_scale(done), f"mode {mode}", f" now (done {done:g})")
     record = msg.get("record")
-    if record is not None and not (isinstance(record, str) and NAME.fullmatch(record)):
+    if record is not None and not (isinstance(record, str) and paths.RECORD_NAME.fullmatch(record)):
         raise ValueError(f"mode {mode}: record {record!r}: a name of letters, digits, '_', '.', '-' (1 to 64)")
     base = msg.get("base", "home")
     if base != "home" and mode != "balance":
@@ -67,9 +67,6 @@ def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
     done = snap.ladder.done(stage, snap.sig) if stage is not None and snap.ladder is not None else 0.0
     req = parse(msg, done=done)
     return Plan(req, stage, tier, req.scale if stage is not None else None)
-
-
-MM = 1e-3
 
 
 def plate_radius_mm(plant) -> float:

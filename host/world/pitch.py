@@ -37,6 +37,7 @@ from hw.drop import DROP, DROP_V
 
 from host.world import launch
 from host.base.refused import is_number
+from core.units import MM
 
 SPEED_MAX = 80e3  # mm/s: a golf drive's ball speed is ~70 m/s
 SPEED_UI = 60  # m/s: the speed slider's top (a UI range under SPEED_MAX: the page offers no faster shot)
@@ -53,7 +54,6 @@ AIM_ROLL = 0.6  # the die's aims land within this share of the plate's radius (a
 AIM_OFF = 500.0  # mm: an aim beyond the plate's edge by at most this much
 SLACK = 1000.0  # mm: a release's own bounds past the aimed form's (an aim off the axis, on a tilted plate)
 ARC_DT, ARC_EVERY, ARC_T = 2e-3, 5, 12.0  # s: the arc's RK4 step, every 5th row drawn (10 ms), its longest flight
-MM = 1e-3
 # the launch sliders the Pitcher page offers, per mode (lo, hi, unit; log: a log slider; fix: decimals shown)
 LAUNCH_RANGE = {
     "speed": {"lo": 0.5, "hi": SPEED_UI, "unit": "m/s", "log": True, "fix": 1},

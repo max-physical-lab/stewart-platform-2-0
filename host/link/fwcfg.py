@@ -79,3 +79,6 @@ def _eval(name: str, defs: dict[str, str], seen: tuple[str, ...]) -> int | float
         raise KeyError(f"FW_{name} = {src}: not a constant arithmetic expression")
 
     return ev(tree)
+
+
+QOK_ALL = (1 << int(const("N"))) - 1  # STATUS.qok when every leg's q is valid (fw_config.c: (1u << FW_N) - 1)

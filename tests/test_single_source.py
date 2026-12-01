@@ -31,6 +31,8 @@ class Rule:
 PY = ("*.py",)
 RULES: dict[str, Rule] = {
     "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; the test copy counts too
+    "MM": Rule(r"^MM\s*=\s*1e-3", PY, only=("core/units.py",), skip=("tests/",)),  # m per mm: core/units.py
+    "record name pattern": Rule(r"\[A-Za-z0-9_\.-\]\{0,63\}", PY, only=("core/paths.py",), skip=("tests/",)),
     "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/contract/modereg.py",)),
     "mode sets": Rule(r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0),  # derived from MODES' flags (host/contract/modereg.py), never re-listed
     "ACTIONS": Rule(r'^ACTIONS = ', PY, only=("host/link/wiremsg.py",)),

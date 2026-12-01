@@ -59,7 +59,8 @@ from host.session.host import Follow, Host
 from host.link import usb
 from host.machine.machine import machine_clocks
 from host.session.runner import Runner
-from host.machine.timing import FILES, FW_TICK, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
+from host.machine.machine import FW_TICK
+from host.machine.timing import FILES, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
 
 STEADY = (emu_board.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
 

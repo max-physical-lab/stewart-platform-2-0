@@ -17,12 +17,11 @@ import mujoco
 import numpy as np
 
 from kin.crank import pose_of
+from core.units import MM
 
 if TYPE_CHECKING:
     from hw.ball import Ball
     from plant.macro import Macro
-
-MM = 1e-3
 
 
 class Reads:

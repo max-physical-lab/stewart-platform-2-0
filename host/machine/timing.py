@@ -11,7 +11,7 @@ from host.emu import board as emu_board
 from host.emu.lib import FW
 from host.link import usb
 from host.link.fwcfg import const
-from host.machine.machine import DRIFT, XTAL
+from host.machine.machine import DRIFT, FW_TICK, XTAL
 from host.base.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK
@@ -28,7 +28,6 @@ SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
 REST = 2.0  # s held at rest after the boot before the sweep: each drive's tick fit locks first, as a machine enabled before it moves
 F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
-FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
 FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH)  # the plant's
 # (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)

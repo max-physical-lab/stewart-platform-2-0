@@ -31,8 +31,7 @@ import numpy as np
 from host.cal.calstore import HOST_KEYS, CalStore, Conflict
 # the step list is host/cal/bringup_steps.py (the one definition); STEPS is its id tuple under the name the callers know
 from host.cal.bringup_steps import DEPENDS, PRODUCES, STEP_IDS as STEPS
-
-VERSION = 1  # host/link/calmodel.py's
+from host.link.calmodel import CALIB_VERSION
 
 
 @dataclass
@@ -145,14 +144,14 @@ class CalFile:
     def __init__(self, path, kind: str, geom: dict | None = None) -> None:
         self.path = Path(path)
         self.store = CalStore(self.path, geom)
-        self.data: dict = self.store.read() or {"version": VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind},
+        self.data: dict = self.store.read() or {"version": CALIB_VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind},
                                                 "steps": {}, "seq": 0}
         self.rev: int = self.data.get("rev", 0)
         # per host key: the host_writes rev this object has seen. A write of its own refreshes only the keys it changed, so another
         # writer's change to a key is never hidden by an unrelated record that moved the whole file's rev.
         self.seen: dict[str, int] = {k: int(v.get("rev", 0)) for k, v in self.data.get("host_writes", {}).items() if k in HOST_KEYS}
-        if self.data.get("version") != VERSION or "steps" not in self.data:
-            raise ValueError(f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {VERSION})")
+        if self.data.get("version") != CALIB_VERSION or "steps" not in self.data:
+            raise ValueError(f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {CALIB_VERSION})")
         if self.data["kind"] != kind:
             raise ValueError(f"{self.path} is a {self.data['kind']} calibration, this is a --{kind} run: one file never mixes them")
 

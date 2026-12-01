@@ -33,11 +33,11 @@ from . import machine as shm
 from .anchor import HOLD_S, PULL_S, STILL, Anchors, Pull
 from .events import Events, Power, Reply, Status, Target
 from .metrics import StateMachine, Windows
+from host.link.linkcore import REPLY_TIMEOUT
 
 BUDGET = 0.035  # wall s a feed call may simulate
 LEAD = 0.02  # link s the plant stays behind the newest record (a STATUS in flight may still come)
 CHUNK = 0.01  # link s simulated between looks at the events
-REPLY_TIMEOUT = 0.5  # s (host/link/linkcore.py REPLY_TIMEOUT): a power command's reply waited for
 TRUTH = 8192  # crank-truth samples kept (~10 s at 800 Hz)
 LDOWN_S, COVER_S, CATCH_UP = 10.0, 30.0, 1.5  # s: L_down's minimum, the coverage window, the lag that skips ahead
 

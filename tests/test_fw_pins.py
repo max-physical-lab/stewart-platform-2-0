@@ -10,8 +10,10 @@ import subprocess
 import pytest
 
 from host.base import currents
+from host.base.rate import FIRMWARE_HZ
 from host.link import linkio
 from host.link.fwcfg import CFG, CORE, const
+from hw import can, drive
 
 
 def test_the_working_current_bounds_are_the_firmwares():
@@ -39,3 +41,31 @@ def test_the_firmware_refusals_quote_the_header_numbers():
     assert f"origin: a turn count is within +-{turns}" in messages
     assert f"q_ref is finite and within +-{turns} turns" in messages
     assert f"a working current is within {lo}-{hi} mA" in messages
+
+
+def test_the_drive_and_bus_timings_are_the_firmwares():
+    """hw/drive.py and hw/can.py own the drive's and the buses' numbers (the Python model); the header's copies must equal them, and the
+    firmware's tick must be the host's FIRMWARE_HZ (host/base/rate.py)."""
+    assert const("DRIVE_TICK") == drive.DRIVE_TICK
+    assert const("REENABLE") == drive.REENABLE
+    assert const("NB") == len(can.BUSES)
+    assert all(len(bus) == const("PER_BUS") for bus in can.BUSES)
+    assert const("TICK") == 1 / FIRMWARE_HZ
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "drift on main: hw/drive.py REPLY_PROC takes the unstuffed least frame (hw/can.py min_frame_time, 0.202 ms) while "
+    "fw_cfg.h FW_REPLY_C still stuffs at 1.1 (0.167 ms); the header is stale until its owner re-derives the number"))
+def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
+    """FW_REPLY_C is a macro with arithmetic (const() reads numbers only): the header is compiled and its value compared exactly with
+    hw/drive.py's REPLY_PROC, without fp contraction (the header's own rule)."""
+    cc = shutil.which("cc")
+    if cc is None:
+        pytest.skip("no C compiler: the header's macros cannot be evaluated")
+    src = tmp_path / "probe.c"
+    src.write_text('#include <stdio.h>\n#include "fw_cfg.h"\n'
+                   'int main(void) { printf("%.17g\\n", FW_REPLY_C); return 0; }\n')
+    exe = tmp_path / "probe"
+    subprocess.run([cc, "-ffp-contract=off", "-I", str(CORE), str(src), "-o", str(exe)], check=True, capture_output=True)
+    got = float(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
+    assert got == drive.REPLY_PROC

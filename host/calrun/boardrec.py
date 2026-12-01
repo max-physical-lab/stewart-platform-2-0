@@ -10,7 +10,6 @@ and link.json records the runs and how the record ended. The run is a thread; th
 from __future__ import annotations
 
 import json
-import re
 import threading
 import time
 import urllib.request
@@ -27,11 +26,11 @@ from kin.crank import CrankIK
 from source import provenance
 from host.calrun.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
 from core.rig import rig_of
+from host.base.rigdata import HOME_TOL
 
 GATE = 4.0  # deg: a run's tracking limit (host/calrun/boardrun.py GATE)
 RETRIES = 2  # a run that aborts is sent again this many times (write stalls under felix's load)
 REST_TOL = 3.0  # deg: each leg this close to pose 0 to start
-HOME_TOL = 0.5  # deg: the release check at the end (pose 0 to within this; this value still awaits its real-machine check)
 LIVE_STATES = ("off", "on", "stopped")
 RECORD_S = 900.0  # s: camd's cap on the recording (the record stops itself at its end)
 PROFILE = "board"
@@ -176,15 +175,12 @@ def board_dir_of(name: str) -> Path:
     return paths.board_dir() / name
 
 
-NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
-
-
 def start(live, msg: dict) -> dict:
     """Start a board record: refused with what is missing (missing), one at a time; the record runs on its own thread."""
     if live.crank is None:
         raise ValueError("calrun.board.record: the crank-level rig only (its poses are traj runs of the crank engine)")
     name = str(msg.get("name", ""))
-    if not NAME.match(name):
+    if not paths.RECORD_NAME.match(name):
         raise ValueError(f"calrun.board.record: name {name!r}: letters, digits, _ - . (at most 64)")
     if live.board is not None and live.board._thread is not None and live.board._thread.is_alive():
         raise ValueError("calrun.board.record: a board record is under way")
