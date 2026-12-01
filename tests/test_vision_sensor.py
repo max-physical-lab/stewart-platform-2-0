@@ -146,7 +146,7 @@ def pushed(s: VisionSensor, src: Stepper, k: int) -> list[Frame]:
 
 
 def test_a_host_clock_that_starts_over_is_followed_not_kept_on_the_old_anchor(cam):
-    """A rebuilt plant restarts its time (host/emu/inproc.py assemble): the first anchor would put every frame in the old
+    """A rebuilt plant restarts its time (host/served/siminproc.py assemble): the first anchor would put every frame in the old
     time, clamp it to the arrival and report a latency of 0."""
     src, host = Stepper(), {"shift": 50.0}
     s = VisionSensor(src, cam, clock=lambda: src.s + host["shift"], autostart=False)

@@ -40,7 +40,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from plant import joints
 
     from .dynamics import model_for
-    from .emu.inproc import assemble
+    from .served.siminproc import assemble
     from .hostframe import block, drawn
     from .rate import HOST_HZ
     from .safety import admission

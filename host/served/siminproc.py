@@ -15,7 +15,7 @@ from ..host import Host
 from ..machine import machine_clocks
 from ..rate import HOST_HZ
 from ..runner import Runner
-from .cmachine import CMachine, machine_around, wired
+from ..emu.cmachine import CMachine, machine_around, wired
 
 if TYPE_CHECKING:
     from plant.plant import Plant

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from host import emutime, machsel, verbs
+from host.served import emuadmit
 from host.link.linkio import MAX_K, Clock
 from host.policy import ACTED
 from host.served.realsession import Session
@@ -21,16 +22,16 @@ def _live(k=1.0):
 def test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a_paused_sim_does():
     live = _live()
     c = live.session.clock
-    assert emutime.admit(live, {"type": "sim", "action": "pause", "on": True}) == ACTED and c.scale == 0
+    assert emuadmit.admit(live, {"type": "sim", "action": "pause", "on": True}) == ACTED and c.scale == 0
     with pytest.raises(ValueError, match="paused: Resume first"):
-        emutime.admit(live, {"type": "move", "target": [0, 0, 0, 0, 0, 0]})
-    assert emutime.admit(live, {"type": "sim", "action": "timescale", "k": 2.0}) is True  # (paused_ok: queued)
+        emuadmit.admit(live, {"type": "move", "target": [0, 0, 0, 0, 0, 0]})
+    assert emuadmit.admit(live, {"type": "sim", "action": "timescale", "k": 2.0}) is True  # (paused_ok: queued)
     emutime.timescale(live, None, {"k": 2.0})
     assert c.scale == 0 and c.k == 2.0  # still paused; the resume runs at 2
-    assert emutime.admit(live, {"type": "power", "action": "stop"}) is True and c.scale == 2.0  # a Stop is never held back
+    assert emuadmit.admit(live, {"type": "power", "action": "stop"}) is True and c.scale == 2.0  # a Stop is never held back
     assert emutime.state(c) == {"paused": False, "k": 2.0}
     with pytest.raises(ValueError, match="true or false"):
-        emutime.admit(live, {"type": "sim", "action": "pause", "on": 1})
+        emuadmit.admit(live, {"type": "sim", "action": "pause", "on": 1})
 
 
 def test_the_timescale_is_bounded_like_the_sims():

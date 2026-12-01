@@ -38,7 +38,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
   - 時鐘：`host/served/realrun.py`（牆鐘 800 Hz，`host/rate.py`）；emu 的暫停與倍速作用在連線時鐘（`host/emutime.py`，模擬器行程同讀）。
 - **機器**（`host/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）
-  - `emu`（預設）：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/served/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant（`plant/plant.py`，MuJoCo `stewart.xml`，伺服換成擬合模型）與六顆驅動器模型（`host/emu/`）；世界與擾動走 `host/emu/worldwire.py`，手與相機走 `host/emu/camwire.py`。研究與 agent 頁的模擬（`host/simulate.py`、`host/simtrial.py`、測試的 `tests/simworld.py`）在行程內組同一台機器（`host/emu/inproc.py` `assemble`）。
+  - `emu`（預設）：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/served/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant（`plant/plant.py`，MuJoCo `stewart.xml`，伺服換成擬合模型）與六顆驅動器模型（`host/emu/`）；世界與擾動走 `host/emu/worldwire.py`，手與相機走 `host/emu/camwire.py`。研究與 agent 頁的模擬（`host/simulate.py`、`host/simtrial.py`、測試的 `tests/simworld.py`）在行程內組同一台機器（`host/served/siminproc.py` `assemble`）。
   - `real`：`host/served/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/served/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
   - 只有一個 session 類別（`RealLive`）：emu 與 real 共用動詞表（`host/served/realcmd.py`）、frame（`host/served/realframe.py`）與安全。
 - **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera none|emu|emu-marks|usb:<n>|video:<file>|camd` 選（`host/served/realsensor.py`、`vision/cli.py`）；emu 的相機是模擬器行程的 sensor，沒有 camd。
@@ -214,7 +214,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | `emu`（預設） | `RealMachine` 接 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | playground（felix SIM hub）、沒有硬體時把實機路徑從頭測到尾 |
 | `real:<device>` | `RealMachine`（`host/served/realmachine.py`）寫到真的串列／CDC（pyserial，`exclusive=True`），讀 G474 的 STATUS | 實機 |
 
-- **行程內的同一台機器**：研究與批次（`host/simulate.py`、`host/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/emu/inproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。不經判定的：`ident/sim.py` 與 `host/delivery.py` 的原始階躍／掃掠（量測本身即實驗，理由寫在各檔），`host/shadow/` 只重放真機已准入的位元組。Balance 的準入（`modegate`）需要真機的狀態與階梯證據，行程內沒有，不在此判定。
+- **行程內的同一台機器**：研究與批次（`host/simulate.py`、`host/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/served/siminproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。不經判定的：`ident/sim.py` 與 `host/delivery.py` 的原始階躍／掃掠（量測本身即實驗，理由寫在各檔），`host/shadow/` 只重放真機已准入的位元組。Balance 的準入（`modegate`）需要真機的狀態與階梯證據，行程內沒有，不在此判定。
 
   運動請求的判定與 served 共用同一套規則（`host/safety/admission.py`）：腳本的拒絕條件與 k 減速相同（行程內的 vmax 取主機上限），`simulate` 依 k 把同一條路徑放慢。但結果不等於 served：`host/scripts.py` 的 `_FIXED`（heave、tilt、sway、fast、hold、push…）只在行程內跑，served hub 從不執行它們；served 的腳本由 `host/served/realscripts.py` 生成。`simtrial` 的底座移動過加速度界。
 - **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。行程內 `CMachine` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。

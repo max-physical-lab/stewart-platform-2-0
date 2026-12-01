@@ -96,7 +96,7 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
 
 def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     from host.sense.marker import MarkerSensor
-    from host.emu.inproc import assemble
+    from host.served.siminproc import assemble
     from host.tapes.runlog import Recorder
 
     p = plant_of(w)

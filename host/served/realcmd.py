@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from ..cal import calhandlers
 from .. import emureset, emutime, emuworld, leasing, powerverb, rangeverb, scriptverb, streamverb, verbs
+from . import emuadmit
 from . import realmachine, realmodes, realmove, realrecord, realscripts
 from ..safety import modegate
 from ..modereg import TRIAL_MODES, RUNS
@@ -27,7 +28,7 @@ def admit(live, msg, page) -> bool | str:
     if verdict is not None or live.spec.kind != verbs.EMU:
         return True if verdict is None else verdict
     try:
-        return emutime.admit(live, msg)  # the emulated machine's time: its pause, and what a paused one takes (host/emutime.py)
+        return emuadmit.admit(live, msg)  # the emulated machine's time: its pause, and what a paused one takes (host/served/emuadmit.py)
     except ValueError as e:
         live._out(refused(msg, str(e), page))
         return False
