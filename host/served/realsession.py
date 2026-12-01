@@ -34,6 +34,7 @@ from ..host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
 from ..rate import RATE
+from ..link.linkio import LinkError
 from ..ready import await_ready
 from .realrun import RealRunner
 from .realtwin import home_plan, rig_of, twin_of  # (host/served/realtwin.py; reallive, certify and realrecord import rig_of / home_plan from here)
@@ -164,21 +165,36 @@ class Session:
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
 
-    def reprobe(self, settle: float = 1.0) -> list[int]:
-        """At open: the legs the G474 gave up on (fault, every drive off, no valid read: \"no reply 3x 150 ms\" after the drives' supply
-        was cut or came up late) rebooted once each, so it asks them again: the G474 never retries a leg by itself, and the hub's
-        session, which carries the power verbs, opens only once every leg reads. Releasing 2.0 is safe at any pose (its gearbox holds),
-        and the drives are already off. The turns are the keeper's to check after (a power cycle relabels them). -> the legs rebooted."""
+    def reprobe(self, settle: float = 1.0, off_wait: float = 5.0) -> list[int]:
+        """At open, control taken back with no person: the legs with no valid read while the G474 is in fault (it gave up on them, "no
+        reply 3x 150 ms", or the drives' supply was cycled and they came up enabled at an unknown angle) are released, then rebooted once
+        each, so the G474 asks them again and reads them. The G474 never retries a leg by itself, and the hub's session, which carries the
+        power verbs, opens only once every leg reads: without this the recorded recovery (release, reboot each leg) is unreachable.
+        Releasing 2.0 is safe at any pose (its gearbox holds: user 12-01), so neither step waits for a person. The turns are the keeper's
+        to check after (a power cycle relabels them). -> the legs rebooted."""
         end = self.clock.now() + settle
         while self.host.enc is None and self.clock.now() < end:  # (the first status: the state and the reads it carries)
             self.clock.sleep(0.01)
         st = self.machine.status()
         silent = [i for i in range(len(st.q)) if not np.isfinite(st.q[i])]
-        if st.state != "fault" or not silent or any(d != "off" for d in st.drives) or "no reply" not in (st.fault or ""):
+        if st.state != "fault" or not silent:
             return []
+        if any(d != "off" for d in st.drives):  # (drives that came up enabled: off first, a reboot is refused while one holds torque)
+            for n in range(2):  # the G474 confirms a release over unknown legs: the first is refused, the second within 10 s takes
+                try:
+                    self.machine.power("release")
+                    break
+                except ValueError:
+                    if n == 1:
+                        raise
+            end = self.clock.now() + off_wait
+            while any(d != "off" for d in self.machine.status().drives):
+                if self.clock.now() >= end:
+                    raise LinkError(f"reprobe: the drives did not go off within {off_wait:g} s ({list(self.machine.status().drives)})")
+                self.clock.sleep(0.05)
         for i in silent:
             self.machine.power("reboot", i)
-        self.log.add("reprobe", legs=silent, fault=st.fault)
+        self.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
         return silent
 
     def release_retry(self, tries: int = 6, wait: float = 0.2) -> bool:
