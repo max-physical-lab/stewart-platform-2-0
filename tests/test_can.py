@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from hw.can import F5_TX, Bus, frame_time
-from hw.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, TICK, WRITE, Drive
+from hw.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, DRIVE_TICK, WRITE, Drive
 from tests.built import servo
 
 
@@ -20,7 +20,7 @@ def test_frames_take_their_bits_and_wait_for_their_own_bus():
 
 def _drive(phase=0.0):
     P, _ = servo()
-    d = Drive(P, abs0=0.0, clock=(TICK, phase))
+    d = Drive(P, abs0=0.0, clock=(DRIVE_TICK, phase))
     d.enabled = True
     return d
 
@@ -32,7 +32,7 @@ def _run(d, t0, t1, dt=1e-5):
 
 def test_an_f5_acts_one_tick_of_phase_after_the_fits_delay_less_the_benchs_phase():
     delays = []
-    for phase in np.linspace(0, TICK, 40, endpoint=False):
+    for phase in np.linspace(0, DRIVE_TICK, 40, endpoint=False):
         d = _drive(phase)
         d.f5(0.0, 1.0, 1000, 0)  # arrives at 0
         t = 0.0
@@ -42,7 +42,7 @@ def test_an_f5_acts_one_tick_of_phase_after_the_fits_delay_less_the_benchs_phase
         delays.append(t)
     delays = np.array(delays) + F5_TX  # from the send: on the wire first
     assert delays.min() == pytest.approx(d.td - BENCH_SERVE + F5_TX, abs=2e-5)  # the arrival on a tick
-    assert delays.max() - delays.min() == pytest.approx(TICK, abs=5e-5)  # the tick's phase: one tick of spread
+    assert delays.max() - delays.min() == pytest.approx(DRIVE_TICK, abs=5e-5)  # the tick's phase: one tick of spread
 
 
 def test_one_frame_per_tick_reads_included():
@@ -52,7 +52,7 @@ def test_one_frame_per_tick_reads_included():
     d.request(0.0, served.append)
     d.request(0.0, served.append)
     _run(d, 0.0, 4e-3)
-    assert served == pytest.approx([0.5e-3 + k * TICK + REPLY_PROC for k in range(3)])  # each served on a tick, its reply out after
+    assert served == pytest.approx([0.5e-3 + k * DRIVE_TICK + REPLY_PROC for k in range(3)])  # each served on a tick, its reply out after
     assert d.heard == 0.0  # 0x98 fed when they arrived
 
 
@@ -87,8 +87,8 @@ def test_a_0x9d_write_replies_about_5_4_ms_after_it_is_sent_and_holds_the_frames
     d.request(0.0, served.append)
     _run(d, 0.0, 8e-3)
     assert replied == pytest.approx([0.5e-3 + WRITE]) and d.stall_config() == (0.4, 0.2)
-    assert abs(replied[0] - 5.4e-3) < TICK  # from its send (0, here on the wire at once): ~5.4 ms
+    assert abs(replied[0] - 5.4e-3) < DRIVE_TICK  # from its send (0, here on the wire at once): ~5.4 ms
     assert served and served[0] >= 0.5e-3 + WRITE - 1e-9  # deaf while it writes, the request queued
     d.set_silence(8e-3, 0.3, replied.append)  # 0x98: no flash, replied when served
     _run(d, 8e-3, 10e-3)
-    assert d.silence == 0.3 and replied[1] - 8e-3 <= TICK
+    assert d.silence == 0.3 and replied[1] - 8e-3 <= DRIVE_TICK

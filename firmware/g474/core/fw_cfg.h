@@ -48,7 +48,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* delivery (g474-delivery) */
 #define FW_TICK (1.0 / 800)           /* the F5 timer */
 #define FW_LAG 2.5e-3                 /* from a target's host time to the middle of the hold it acts in */
-#define FW_DRIVE_TICK 0.995e-3        /* plant/drive.py TICK: the drive's nominal command tick */
+#define FW_DRIVE_TICK 0.995e-3        /* hw/drive.py DRIVE_TICK: the drive's nominal command tick */
 #define FW_REPLY_C (0.55e-3 - FW_FT(2) - FW_FT(8)) /* plant/drive.py REPLY_PROC; boot calibration: g474-delivery §4.6 */
 #define FW_QUEUE 2 /* drive ticks a request can wait: a request right behind an F5 is served the tick after it (one frame per tick, servo42d-model §1) */
 #define FW_ACQUIRE (FW_ASK_TX + FW_QUEUE * FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)

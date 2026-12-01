@@ -30,7 +30,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from hw.drive import TICK as DRIVE_TICK
+from hw.drive import DRIVE_TICK
 
 from .link.fwcfg import const
 

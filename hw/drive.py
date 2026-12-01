@@ -74,7 +74,7 @@ from hw.servo import Servo
 
 REENABLE = 1.32  # s after 0x3D (prot §3: 1.28–1.38)
 DEAF = (0.215, 0.315)  # s after 0x3D: requests served then wait for the end of it
-TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
+DRIVE_TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
 ABS_AXIS = 16384  # F5's absAxis counts per motor turn (docs/hardware/g474-delivery.md §4.3; B9): the G474 sends whole ones
 RX_DEPTH = 6  # frames waiting to be served (ASSUMED cap: K1 saw 6 served in order, deeper untested; manual: none)
 BENCH_SERVE = 0.334e-3  # s, bench F5 send → its tick: a 0x31 reply is in 0.41 ms after a tick (REPLY_PROC + its wire), the F5 sent 0.25 later

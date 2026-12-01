@@ -106,10 +106,7 @@ OWNERS: dict[str, str | None] = {
     "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
-LATER: dict[str, str] = {
-    "TICK": "hw/drive.py defines TICK; the owner's name is DRIVE_TICK (the firmware tick is fw_cfg.h FW_TICK, read by host/machine.py)",
-    "DRIVE_TICK": "hw/drive.py defines TICK; the owner's name is DRIVE_TICK",
-}
+LATER: dict[str, str] = {}
 
 
 def _constant_cases():
