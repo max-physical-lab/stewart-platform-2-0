@@ -352,3 +352,37 @@ def test_a_scan_crosses_its_legs_backlash_on_a_line_in_view(rig_json):
         assert len(line) == GR.SCAN_STEPS and min(L[0], L[-1]) <= -GR.SCAN_LOAD and max(L[0], L[-1]) >= GR.SCAN_LOAD, L
         assert ((line >= BOX_LO) & (line <= BOX_HI)).all() and all(ik0.reach(p)[1].all() for p in line)
         assert np.allclose(np.diff(line, axis=0), (line[1] - line[0]))  # (a straight line, evenly spaced)
+
+
+@pytest.mark.slow
+def test_a_record_in_another_encoder_frame_has_its_offset_fitted(rig_json):
+    """A record taken after a rezero (another rev: its drives' count relabelled) reads every crank off by an offset the files do not
+    hold; geomfit gives that rev its own six (geomsolve shift) and the rest of the fit is the one-frame fit's."""
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    rng = np.random.default_rng(11)
+    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
+    truth["legs"][5::MK.NL] = np.radians(rng.uniform(-2, 2, 6))
+    shift = np.radians(rng.uniform(-3, 3, 6))  # (rev 2 reads each crank this much less than rev 1)
+    doc = json.loads(json.dumps({"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}))
+    a = [{**r, "rev": 1} for r in _record(vb, ik0, truth, 30, 8, seed=7, reversed_min=6)]
+    b = [{**r, "rev": 2, "q": (np.asarray(r["q"]) - shift).tolist()} for r in _record(vb, ik0, truth, 24, 0, seed=9, reversed_min=4)]
+    assert GF.frames(doc, a + b) == {1: 0, None: 0, 2: 1}
+    res = GF.fit(doc, rig_json, a + b, max_nfev=40, log=lambda s: None)
+    got = res["fit"].values[ID.MECH]["shift"]
+    assert np.allclose(np.degrees(got), np.degrees(shift), atol=0.05), (np.degrees(got), np.degrees(shift))
+    assert res["held"]["tip_mm"][1] < 0.1, res["held"]
+
+
+def test_the_rulers_gap_is_the_plates_underside_over_the_top_plate(rig_json):
+    """host/sense/ruler.py: CAD's faces (catalog bboxes) carried to the pose: 1:1 with z, and the doc's 156.1 mm at home (§8)."""
+    from core.paths import ASSETS
+    from host.sense.ruler import GapObs, PlateGap
+    from space.scene import home_pose
+
+    g = PlateGap.of_assets(ASSETS, CrankIK(rig_json).center)
+    h = home_pose()
+    assert abs(g.predict(h) - 156.06) < 0.01, g.predict(h)
+    assert abs(g.predict(h + np.array([0, 0, 1.0, 0, 0, 0])) - g.predict(h) - 1.0) < 1e-9
+    assert g.residual(h, {}, GapObs(157.0, 1.0))[0] == pytest.approx(g.predict(h) - 157.0)
+    with pytest.raises(ValueError, match="no home stills"):
+        GF.ruler_still(rig_json, CrankIK(rig_json).center, {"gap_mm": 157.0, "rev": 5}, [{"tag": "home", "q": [0] * 6, "rev": 1}], {1: 0, None: 0})

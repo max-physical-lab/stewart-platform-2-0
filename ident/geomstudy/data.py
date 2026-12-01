@@ -20,6 +20,11 @@ def records(recs, data: Path = DATA) -> list[Path]:
     return [data / "records" / r for r in recs]
 
 
+def ruler(data: Path = DATA) -> dict:
+    """The user's plate gap at home (records/ruler-1201.json): host/cal/geomfit.py's ruler reference."""
+    return json.loads((data / "records" / "ruler-1201.json").read_text())
+
+
 def store(data: Path = DATA) -> dict:
     """The store the four records were taken in (rev 88)."""
     return json.loads((data / "start-calibration.json").read_text())
@@ -30,8 +35,9 @@ def rows_of(dirs: list[Path], scans: bool = True) -> list[dict]:
     _, rows, _ = GF.load(dirs)
     if scans:
         for d in dirs:
+            rev = json.loads((d / "stills.jsonl").read_text().splitlines()[0])["header"].get("rev")  # (its stills' encoder frame)
             for f in sorted(d.glob(SCAN)):
-                rows += [{**json.loads(x), "tag": "scan", "rec": d.name, "scan": f.stem} for x in f.read_text().splitlines() if x.strip()]
+                rows += [{**json.loads(x), "tag": "scan", "rec": d.name, "scan": f.stem, "rev": rev} for x in f.read_text().splitlines() if x.strip()]
     return [r for r in rows if len(r.get("ids", [])) >= GF.MIN_CORNERS]
 
 

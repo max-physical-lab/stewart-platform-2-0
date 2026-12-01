@@ -2,7 +2,9 @@
 mechanism takes part) to what the encoders read, by robust nonlinear least squares (scipy least_squares, trf, sparse Jacobian).
 
     unknowns  each free block (a source's: host/sense/; the mechanism's: `legs` 66 kin/mech.py, `zero` 6 (each crank's, on top of
-              legs'), `lash` 6 kin/lash.py) and each still's pose (6)
+              legs'), `lash` 6 kin/lash.py, `shift` 6 per encoder frame other than the start's) and each still's pose (6)
+    frames    a still's encoders read in the frame of the calibration it was taken in (Still.frame: 0 the start's). A rezero relabels
+              the drives' count (ORIGIN), so another frame's offset is not in the files: it is fitted, `shift` (q + shift is frame 0's)
     factors   a source's residuals at the still's pose (its own sigma); the crank factor IK(pose) - q_encoder (sd_q) per leg (the identified
               IK reads encoder angles: kin/mech.py ik_of, kin/lash.py LashIK);
               a prior per free entry (its block's sd) that also settles the frames the data cannot see
@@ -32,6 +34,7 @@ BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose
 BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
 
 MECH = "mech"
+SHIFT_SD = 0.2  # rad: an encoder frame's offset prior (a rezero moves each crank's reading by less than half a turn of the motor; wide: the data settles it)
 LOWER = {(MECH, "lash"): 0.0}  # a block's lower bound: a backlash is a dead band's width (12-01: held zeros let it go negative to
 # stand in for each crank's offset, nozero-anchored@all in ident/geomstudy)
 
@@ -41,6 +44,16 @@ class Still:
     obs: dict  # source name -> its observation
     q: np.ndarray | None = None  # encoder angles (rad, 6); None: a view the mechanism does not take part in
     pose: np.ndarray | None = None  # a start (mm, deg); None: the first source's estimate
+    frame: int = 0  # the encoder frame q is in (0: the start's; k: values[MECH]["shift"][6(k-1):6k] is added)
+
+
+def q_of(values: dict, s: Still) -> np.ndarray:
+    """The still's encoder angles in frame 0 (its own frame's fitted shift added)."""
+    if s.q is None:
+        raise ValueError("ident: a still without encoder angles has no frame to shift")
+    if not s.frame:
+        return s.q
+    return s.q + values[MECH]["shift"][6 * (s.frame - 1):6 * s.frame]
 
 
 @dataclass
@@ -57,6 +70,8 @@ class Problem:
         k = np.asarray(self.widen.get((owner, block), 1.0), float)  # (a scalar, or one factor per entry)
         if owner != MECH:
             return k * self.sources[owner].sd(block)
+        if block == "shift":
+            return k * np.full(len(self.values[MECH]["shift"]), SHIFT_SD)
         return k * {"legs": np.tile(MK.SD, 6), "zero": np.full(6, MK.SD[MK.NAMES.index("z")]), "lash": np.full(6, LA.SD)}[block]
 
     def ik(self, values: dict):
@@ -92,7 +107,7 @@ def start_pose(prob: Problem, st: Still) -> np.ndarray:
     if st.q is None or prob.ik0 is None:
         raise ValueError("ident: a still whose sources cannot place it and that has no encoder reading (drop it)")
     ik = prob.ik(prob.values)
-    return ik.forward(st.q, guess=home_pose(), chord=False)
+    return ik.forward(q_of(prob.values, st), guess=home_pose(), chord=False)
 
 
 def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float = 1e-6, log: Callable[[str], None] | None = None) -> Fit:
@@ -125,7 +140,7 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
                 out.append(prob.sources[name].residual(p, vals[name], s.obs[name]))
             if ik is not None and s.q is not None:
                 q, ok = ik.reach(p)
-                out.append(np.where(ok, (q - s.q) / prob.sd_q, 1e3))
+                out.append(np.where(ok, (q - q_of(vals, s)) / prob.sd_q, 1e3))
         out.append((x[:nfree] - prior_mu) / prior_sd)
         return np.concatenate(out)
 
@@ -150,6 +165,10 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
             blocks.append((rows, pc))
             for (ow, blk), a in zip(free, offs[:-1], strict=True):
                 if ow == MECH:
+                    if blk == "shift":  # (its frame's six: each leg's own crank; frame 0 has none)
+                        if s.frame:
+                            blocks += [(rows[[j]], np.array([a + 6 * (s.frame - 1) + j])) for j in range(6)]
+                        continue
                     t = MK.touch() if blk == "legs" else np.eye(6, dtype=bool)  # (zero, lash: each leg's own crank)
                     for j in range(t.shape[1]):
                         blocks.append((rows[t[:, j]], np.array([a + j])))
@@ -181,7 +200,7 @@ def _summarise(prob: Problem, stills: list[Still], fit: Fit) -> None:
             r = prob.sources[name].residual(p, fit.values[name], o) * o.sd  # (the observation's own unit)
             acc.setdefault(name, []).append(r)
         if ik is not None and s.q is not None:
-            crank[k] = np.degrees(ik.reach(p)[0] - s.q)
+            crank[k] = np.degrees(ik.reach(p)[0] - q_of(fit.values, s))
     fit.px_rms = {n: round(float(np.sqrt(np.mean(np.concatenate(v) ** 2))), 4) for n, v in acc.items()}
     fit.crank_deg = crank if ik is not None else None
 

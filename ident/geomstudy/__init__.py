@@ -2,8 +2,9 @@
 frozen records in DATA (bench/results/2026-12-01-geomid/records) by named experiments, each into DATA/study/<name>.json; the figures
 into DATA/plots/; the doc's tables printed from those files only (`summary`), so a number in the doc has one source.
 
-    main      model B (CAD's legs, each crank's zero, each drive's backlash: host/cal/geomfit.py) on the four records of one encoder
-              frame (RECS): every still and scan step as the camera sees it (pose, distance from home, loads, crank error with and
+    main      model B (CAD's legs, each crank's zero, each drive's backlash: host/cal/geomfit.py) as geomfit fits it: the camera anchored,
+              the four records (RECS, rev 88) and the symmetric scans (SCAN_RECS, rev 92, its frame's offsets fitted), the user's ruler
+              (records/ruler-1201.json): every still and scan step as the camera sees it (pose, distance from home, loads, crank error with and
               without the backlash term, the camera's own noise on it), the region cards, the fitted values, the common mode (`gauge`)
     anchor    the camera's anchor (anchor.py): the camera's pose less the encoders' FK per still on the store's model, the old rod
               lengths' share of it, the camera re-fitted to CAD's legs and the store's zeros (the machine the ruler measured)
@@ -24,6 +25,7 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "bench" / "results" / "2026-12-01-geomid"
 RECS = ("geom-1201d", "geom-1201f", "geom-1201h", "geom-1201i")  # one encoder frame (rev 88, the same zero and turns)
+SCAN_RECS = ("geom-1201t", "geom-1201u")  # the symmetric scans of legs 0-2 and 3-5 (rev 92: another encoder frame, its offsets fitted)
 HEAVY = ("main", "anchor", "jumps", "variants", "load", "rep", "pilot")
 LIGHT = ("plots", "summary", "doc")
 DOC = Path(__file__).resolve().parents[2] / "docs" / "geometric-identification.md"  # its marked blocks: `doc` rewrites them

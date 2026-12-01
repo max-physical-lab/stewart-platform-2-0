@@ -15,7 +15,7 @@ from kin import lash as LA
 from kin.lash import crank_ik
 from kin.crank import CrankIK
 
-from . import DATA, RECS
+from . import DATA, RECS, SCAN_RECS
 from . import data as D
 
 BOARD = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place")]
@@ -49,17 +49,18 @@ def rig():
     return rig_of()
 
 
-def judge(prob: ID.Problem, values: dict, rows: list[dict]) -> list[dict]:
+def judge(prob: ID.Problem, values: dict, rows: list[dict], frames: dict | None = None) -> list[dict]:
     """Each row as the camera sees it on the model at `values`: its pose, distance from home, each leg's load (the model's legs),
     the crank error (deg) with and without the backlash term, the camera's own noise on it (deg: J C J^T of the pose's covariance),
-    the crank tip's displacement (mm). A row the camera does not place, or a leg does not reach, is kept with its reason."""
+    the crank tip's displacement (mm). A row the camera does not place, or a leg does not reach, is kept with its reason. frames: rev ->
+    encoder frame (host/cal/geomfit.py frames): a row of another rev is read with its frame's fitted shift."""
     ik = prob.ik(values)
     geo = crank_ik(ik)
     vb = prob.sources["board"]
     out = []
     for r in rows:
         base = {"rec": r["rec"], "tag": r["tag"], "k": r.get("k"), "leg": r.get("leg"), "s": r.get("s"), "scan": r.get("scan")}
-        st = GF.still(r)
+        st = GF.still(r, frame=(frames or {}).get(r.get("rev"), 0))
         try:
             pose, C = vb.estimate(st.obs["board"], values["board"])
             q = ik.reach(pose)[0]
@@ -71,9 +72,10 @@ def judge(prob: ID.Problem, values: dict, rows: list[dict]) -> list[dict]:
         except (ValueError, NotPlaceable, np.linalg.LinAlgError) as e:
             out.append({**base, "skip": f"{type(e).__name__}: {e}"})
             continue
-        e = q - st.q
+        q_enc = ID.q_of(values, st)
+        e = q - q_enc
         out.append({**base, "pose": pose.round(4).tolist(), "spread": round(float(GF.spread(pose)), 4), "load": load.round(3).tolist(),
-                    "e_deg": np.degrees(e).round(4).tolist(), "e_geo_deg": np.degrees(q_geo - st.q).round(4).tolist(),
+                    "e_deg": np.degrees(e).round(4).tolist(), "e_geo_deg": np.degrees(q_geo - q_enc).round(4).tolist(),
                     "sd_vis_deg": np.degrees(np.sqrt(np.clip(np.diag(J @ C @ J.T), 0, None))).round(4).tolist(),
                     "tip_mm": (np.abs(e) * geo.c).round(4).tolist()})
     return out
@@ -92,9 +94,10 @@ def gauge(prob: ID.Problem, values: dict) -> dict:
             "home_moves": moved.round(3).tolist()}
 
 
-def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, log=print, start: str | None = None) -> tuple[dict, list[dict]]:
+def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, log=print, start: str | None = None,
+         refs: list[dict] | None = None) -> tuple[dict, list[dict]]:
     heads, rows, _ = GF.load(D.records(recs, data))
-    res = GF.fit(D.store(data), rig(), rows, max_nfev, log, free=free, widen=widen, anchor=start == "anchored")
+    res = GF.fit(D.store(data), rig(), rows, max_nfev, log, free=free, widen=widen, anchor=start == "anchored", refs=refs)
     f = res["fit"]
     m = f.values[ID.MECH]
     return {"recs": list(recs), "start": start or "store", "anchor": res["anchor"], "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns", "seed", "rho")} for h in heads],
@@ -103,14 +106,19 @@ def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, lo
             "region": res["region"], "accepted": res["accepted"], "why": res["why"], "cad": res["cad"], "deviation": res["dev"],
             "px_rms": f.px_rms, "cost": float(f.cost), "nfev": f.nfev, "status": f.status,
             "zero_deg": np.degrees(m["zero"]).round(4).tolist(), "lash_deg": np.degrees(m["lash"]).round(4).tolist(),
+            "frames": res["frames"], "gaps": res["gaps"], "shift_deg": None if "shift" not in m else np.degrees(m["shift"]).round(4).tolist(),
             "gauge": gauge(res["prob"], f.values)}, [res]  # (res: the caller's, not written)
 
 
 def main(data: Path = DATA, max_nfev: int = 300, log=print) -> dict:
-    doc, (res,) = _fit(RECS, max_nfev=max_nfev, data=data, log=log)
+    """Model B as geomfit fits it now: the camera anchored, the four records (rev 88) and the symmetric scans (SCAN_RECS, rev 92: their
+    frame's offsets fitted), the user's ruler at home."""
+    recs = RECS + SCAN_RECS
+    doc, (res,) = _fit(recs, max_nfev=max_nfev, data=data, log=log, start="anchored", refs=[D.ruler(data)])
     f = res["fit"]
+    rows = D.rows_of(D.records(recs, data))
     return {**doc, "band": LA.BAND, "half": GF.HALF.tolist(), "values": D.values_json(f.values),
-            "rows": judge(res["prob"], f.values, D.rows_of(D.records(RECS, data)))}
+            "rows": judge(res["prob"], f.values, rows, GF.frames(D.store(data), rows))}
 
 
 def variant(name: str, data: Path = DATA, max_nfev: int = 300) -> tuple[str, dict]:
@@ -142,7 +150,7 @@ def load(data: Path = DATA) -> dict:
     """The statics' load (kin/lash.py, CAD's legs) against the full gravity model (mech/dynamics.py: the plate and the legs, CAD's
     masses): per leg and pose whether the two give the same side, over the main record's camera poses and N_BOX drawn from the
     recorder's box; where they differ, the gravity torque's size there. And the gravity torque's size over the stills."""
-    from host.cal.geomrec import BOX_HI, BOX_LO
+    from host.analysis.geomrec import BOX_HI, BOX_LO
     from mech.dynamics import Dynamics
     from space.platform import Platform
     from space.scene import load_scene

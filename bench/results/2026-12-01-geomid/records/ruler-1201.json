@@ -1,0 +1,10 @@
+{
+ "gap_mm": 157.0,
+ "sd_mm": 1.0,
+ "rev": 88,
+ "pose": "home",
+ "what": "the fixed top plate's (Ø259) upper face to the moving plate's (Ø280) underside, vertical, with a steel rule",
+ "when": "2026-12-01 afternoon, REAL held at home after the recording's approach (store rev 88, before the 18:24 rezero)",
+ "by": "the user",
+ "sd_note": "the reading was given as about 157 mm: 1 mm taken as its sigma"
+}

@@ -12,12 +12,17 @@ joints 12-19 mm off CAD to absorb the backlash, a machine no part could make, ou
     accept  a region whose held-out crank tip p95 is within the operational error ball (space/error.py ERR e: the motion space is
             certified for parts that far off), and each backlash within LASH_MAX and seen from both sides. The model is the host's
             everywhere; outside the region its error is the full card's, which Vision Follow corrects (12-01: accepted by region)
+    frames  each record's encoders read in the frame of the store's rev it was taken at (its header): the start store's rev is frame 0,
+            every other rev gets its six offsets fitted (geomsolve `shift`: a rezero's relabelling is not in the files); the camera's
+            anchor uses frame 0's stills only
+    ruler   a plate gap measured at home (`refs`, host/sense/ruler.py): one more still, placed by the encoders (the mean of its frame's
+            home stills), whose gap the fit must give within GAP_TOL; it pins the zeros' common mode in z, which the camera cannot see
 
 The store is written (actor ident:geom, host/cal/geomstore.py sections) only when the fit is accepted and every record has ended (its
 link.json): a fit of a record still going on (the data is live: analyse it as it comes) reports and leaves fit.json in the last record's
 directory, nothing else.
 
-    uv run python -m host.cal.geomfit geom <record dir> [<record dir> ...] [--no-write]
+    uv run python -m host.cal.geomfit geom <record dir> [<record dir> ...] [--gap MM[@REV]] [--no-write]
     (calrun.fit geom NAME[,NAME]: the same, as a job of the hub: host/calrun/caljobs.py)"""
 
 from __future__ import annotations
@@ -46,6 +51,7 @@ REGION_RHO = (0.25, 0.5, 0.75, 1.0)  # the regions judged: home ± rho of HALF
 REGION_LOAD = 6.0  # a leg's |load| (kin/lash.py) the region keeps clear of: the scan's side changes within ~5 (geomrec's CLEAR_LOAD 4 is on
 #                    the host's pose; the camera's is a few mm off it)
 REGION_MIN_N = 6  # held-out stills a region's card needs
+GAP_TOL = 1.5  # mm: the fitted home's plate gap within this of the ruler's (space/error.py ERR e: the error the space is certified for)
 FREE = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place"), (ID.MECH, "zero"), (ID.MECH, "lash")]
 
 
@@ -59,16 +65,43 @@ def load(dirs: list[Path]) -> tuple[list[dict], list[dict], bool]:
     for d in dirs:
         text = (d / "stills.jsonl").read_text()
         lines = text.splitlines() if text.endswith("\n") else text.splitlines()[:-1]  # (a line being written is not read yet)
+        rev = None
         for line in lines:
             r = json.loads(line)
-            (heads if "header" in r else rows).append(r["header"] if "header" in r else {**r, "rec": d.name})
+            if "header" in r:
+                heads.append(r["header"])
+                rev = r["header"].get("rev")  # (the encoders' frame of the rows that follow)
+            else:
+                rows.append({**r, "rec": d.name, "rev": rev})
     return heads, rows, all((d / "link.json").exists() for d in dirs)
 
 
-def still(r: dict, sd_px: float = SD_PX):
+def still(r: dict, sd_px: float = SD_PX, frame: int = 0):
     from host.sense.board import BoardObs
 
-    return ID.Still({"board": BoardObs(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2), sd_px)}, np.asarray(r["q"], float))
+    return ID.Still({"board": BoardObs(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2), sd_px)}, np.asarray(r["q"], float),
+                    frame=frame)
+
+
+def frames(doc: dict, rows: list[dict]) -> dict:
+    """rev -> encoder frame: the store's rev (and rows without one) 0, every other rev in the rows 1, 2, ... in order."""
+    base = doc.get("rev")
+    others = sorted({int(rv) for r in rows if (rv := r.get("rev")) is not None and rv != base})
+    return {base: 0, None: 0, **{rv: k + 1 for k, rv in enumerate(others)}}
+
+
+def ruler_still(rig: dict, center, ref: dict, rows: list[dict], fr: dict):
+    """The ruler's still (host/sense/ruler.py): its gap, placed by the encoders' mean over its frame's home stills (the pose it was
+    measured at: the record's home, approached the same way)."""
+    from core.paths import ASSETS
+    from host.sense.ruler import GapObs, PlateGap
+
+    f = fr.get(ref.get("rev"))
+    home = [r["q"] for r in rows if r["tag"] == "home" and fr.get(r.get("rev")) == f]
+    if f is None or not home:
+        raise ValueError(f"geomfit: the ruler's rev {ref.get('rev')} has no home stills in the records (frames {fr})")
+    src = PlateGap.of_assets(ASSETS, center)
+    return src, ID.Still({"ruler": GapObs(float(ref["gap_mm"]), float(ref.get("sd_mm", 1.0)))}, np.mean(np.asarray(home, float), 0), frame=f)
 
 
 def views(prob: ID.Problem, values: dict, stills: list) -> dict:
@@ -79,7 +112,7 @@ def views(prob: ID.Problem, values: dict, stills: list) -> dict:
     out: dict[str, list] = {"pose": [], "crank_deg": [], "tip_mm": [], "plate_mm": [], "plate_deg": []}
     for s in stills:
         q, pose = ID.camera_view(prob, values, "board", s.obs["board"])
-        e = q - s.q
+        e = q - ID.q_of(values, s)
         dx = np.linalg.solve(ik.jacobian(pose), e)
         for k, v in (("pose", pose), ("crank_deg", np.degrees(e)), ("tip_mm", np.abs(e) * crank_ik(ik).c),
                      ("plate_mm", np.linalg.norm(dx[:3])), ("plate_deg", np.linalg.norm(dx[3:]))):
@@ -183,7 +216,7 @@ def lash_seen(ik0, poses) -> tuple[list[int], int]:
     return n.tolist(), untold
 
 
-def verdict(card: dict, lash_deg, reg: dict) -> tuple[bool, list[str]]:
+def verdict(card: dict, lash_deg, reg: dict, gaps: list | None = None) -> tuple[bool, list[str]]:
     """(accepted, why not): a region (`region`) where the held-out crank tip's p95 is within the error ball (space/error.py ERR e), each
     backlash within [0, LASH_MAX] (a dead band's width) and seen from both sides (card lash_seen, LASH_SEEN_MIN). A bound holds only for a finite value at or under
     it (NaN: a leg that does not reach, is not accepted)."""
@@ -198,46 +231,65 @@ def verdict(card: dict, lash_deg, reg: dict) -> tuple[bool, list[str]]:
     why += [f"leg {i} backlash {b:.2f} deg not within [0, {LASH_MAX}]" for i, b in enumerate(lash_deg) if not (within(b, LASH_MAX) and b >= 0)]
     why += [f"leg {i} backlash seen in {n} train stills with its load reversed (< {LASH_SEEN_MIN}): not measured"
             for i, n in enumerate(card["lash_seen"]) if n < LASH_SEEN_MIN]
+    why += [f"the fitted plate gap {g['fit']} mm is {g['fit'] - g['ruler']:+.2f} from the ruler's {g['ruler']} (> {GAP_TOL})"
+            for g in gaps or [] if not abs(g["fit"] - g["ruler"]) <= GAP_TOL]
     return not why, why
 
 
 def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, free: list | None = None, widen: dict | None = None,
-        anchor: bool = True) -> dict:
+        anchor: bool = True, refs: list[dict] | None = None) -> dict:
     """The fit of `rows` on the store `doc`'s start: {prob, fit, train, test, held, region, before, anchor, dev, accepted, why}. free: the
     blocks fitted (FREE, model B; a study's other models: ident/geomstudy); widen: (owner, block) -> factor on that prior's sd; anchor:
     the camera re-fitted to the store's mechanism first (host/cal/geomanchor.py: its start and prior; False: the store's camera, as a
-    study of the fits before it does)."""
+    study of the fits before it does); refs: the rulers' plate gaps ({gap_mm, sd_mm, rev}: `ruler_still`)."""
     from kin.crank import CrankIK
 
     vb, p0 = GS.board(doc, rig)
     rows = [r for r in rows if len(r["ids"]) >= MIN_CORNERS]
-    tr = [still(r) for r in rows if r["tag"] in ("train", "home", "scan")]  # (scan: a backlash crossed, host/analysis/geomrec.py scan_line)
-    te = [still(r) for r in rows if r["tag"] == "test"]
+    fr = frames(doc, rows)
+    tr = [still(r, frame=fr[r.get("rev")]) for r in rows if r["tag"] in ("train", "home", "scan")]  # (scan: a backlash crossed, geomrec scan_line)
+    te = [still(r, frame=fr[r.get("rev")]) for r in rows if r["tag"] == "test"]
     if len(tr) < 12:
         raise ValueError(f"geomfit: {len(tr)} train stills (want at least 12)")
     lash = geomread.lash(doc)
     mech = {"legs": geomread.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6) if lash is None else lash}
-    prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: mech}, FREE if free is None else free, CrankIK(rig), widen=widen or {})
+    blocks = list(FREE if free is None else free)
+    if (nf := max(fr.values())) > 0:  # (records of other revs: their frames' offsets, fitted)
+        mech["shift"] = np.zeros(6 * nf)
+        blocks.append((ID.MECH, "shift"))
+        log(f"geomfit: encoder frames {({k: v for k, v in fr.items() if k is not None})} (rev -> frame; frame 0 the store's)")
+    ik0 = CrankIK(rig)
+    prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: mech}, blocks, ik0, widen=widen or {})
+    rulers = []
+    for ref in refs or []:
+        src, st = ruler_still(rig, ik0.center, ref, rows, fr)
+        prob.sources["ruler"], prob.values["ruler"] = src, {}
+        rulers.append(st)
     before = budget(views(prob, prob.values, te))
     moved = None
     if anchor:
         from host.cal.geomanchor import refit
 
-        cam, rms = refit(vb, prob.values["board"], prob.ik(prob.values), tr)
+        own = [s for s in tr if not s.frame]  # (frame 0's: the others' offsets are not known yet)
+        if len(own) < 12:
+            raise ValueError(f"geomfit: {len(own)} train stills in the store's frame (rev {doc.get('rev')}); the anchor wants at least 12")
+        cam, rms = refit(vb, prob.values["board"], prob.ik(prob.values), own)
         moved = {"camera": (cam - prob.values["board"]["camera"]).round(3).tolist(), "rms": rms}
         prob.values["board"]["camera"] = cam
         log(f"geomfit: the camera anchored to the store's mechanism: moved {moved['camera']} (eye mm, turn deg), rms {rms}")
     log(f"geomfit: {len(tr)} train, {len(te)} test stills; held-out before: {before}")
-    f = ID.solve(prob, tr, max_nfev=max_nfev, ftol=1e-5, log=log)
+    f = ID.solve(prob, tr + rulers, max_nfev=max_nfev, ftol=1e-5, log=log)
+    gaps = [{"ruler": st.obs["ruler"].gap_mm, "fit": round(prob.sources["ruler"].predict(p), 2), "frame": st.frame}
+            for st, p in zip(rulers, f.poses[len(tr):], strict=True)]
     v, legs = views(prob, f.values, te), folded_legs(f.values)
     card, reg = budget(v), region(prob.ik0, v)
     dev, lash_deg = deviations(legs), np.degrees(f.values[ID.MECH]["lash"])
     card["lash_deg"], card["zero_deg"] = lash_deg.round(3).tolist(), dev["zero_deg"]
-    card["lash_seen"], card["load_untold"] = lash_seen(prob.ik0, f.poses)
-    ok, why = verdict(card, lash_deg, reg)
-    cad = cad_dev(prob.ik0, prob.ik(f.values), f.poses)
+    card["lash_seen"], card["load_untold"] = lash_seen(prob.ik0, f.poses[:len(tr)])  # (the train stills', not the rulers')
+    ok, why = verdict(card, lash_deg, reg, gaps)
+    cad = cad_dev(prob.ik0, prob.ik(f.values), f.poses[:len(tr)])
     return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": card, "region": reg, "before": before,
-            "anchor": moved, "dev": dev, "cad": cad, "legs": legs, "lash": f.values[ID.MECH]["lash"], "accepted": ok, "why": why}
+            "anchor": moved, "gaps": gaps, "frames": {str(k): v for k, v in fr.items() if k is not None}, "dev": dev, "cad": cad, "legs": legs, "lash": f.values[ID.MECH]["lash"], "accepted": ok, "why": why}
 
 
 def folded_legs(values: dict) -> np.ndarray:
@@ -253,7 +305,9 @@ def report(res: dict, heads: list[dict], dirs: list[Path]) -> dict:
 
     f = res["fit"]
     return {"recs": [d.name for d in dirs], "stills": {"train": res["train"], "test": res["test"]}, "held_out": res["held"],
-            "region": res["region"], "held_out_before": res["before"], "anchor": res["anchor"], "deviation": res["dev"], "cad": res["cad"],
+            "region": res["region"], "held_out_before": res["before"], "anchor": res["anchor"], "gaps": res["gaps"], "frames": res["frames"],
+            "shift_deg": None if "shift" not in f.values[ID.MECH] else np.degrees(f.values[ID.MECH]["shift"]).round(3).tolist(),
+            "deviation": res["dev"], "cad": res["cad"],
             "px_rms": f.px_rms,
             "train_crank_rms_deg": None if f.crank_deg is None else round(float(np.sqrt(np.nanmean(f.crank_deg ** 2))), 4),
             "nfev": f.nfev, "status": f.status, "accepted": res["accepted"], "why": res["why"],
@@ -267,6 +321,7 @@ def main() -> None:
     ap.add_argument("dirs", nargs="+", type=Path)
     ap.add_argument("--no-write", action="store_true", help="report only, even when every record has ended")
     ap.add_argument("--max-nfev", type=int, default=300)
+    ap.add_argument("--gap", help="a ruler's plate gap at home, MM[@REV] (REV: the store's rev it was measured at; default the store's now)")
     a = ap.parse_args()
     from core.paths import calibration_path
     from host.cal.calstore import CalStore
@@ -277,7 +332,11 @@ def main() -> None:
     store = CalStore(Path(calibration_path()))
     doc = store.read()
     progress("fit", 0.1)
-    res = fit(doc, rig_of(), rows, a.max_nfev, log=lambda s: print(s, flush=True))
+    refs = None
+    if a.gap:
+        mm, _, rv = a.gap.partition("@")
+        refs = [{"gap_mm": float(mm), "rev": int(rv) if rv else doc.get("rev")}]
+    res = fit(doc, rig_of(), rows, a.max_nfev, log=lambda s: print(s, flush=True), refs=refs)
     progress("judge", 0.9)
     rep = report(res, heads, a.dirs)
     f = res["fit"]
@@ -288,7 +347,7 @@ def main() -> None:
         wrote = GS.write(store, secs, f"geometric identification {','.join(d.name for d in a.dirs)}: "
                                       f"region rho {rep['region']['rho']}, held-out crank tip p95 {(rep['held_out'].get('tip_mm') or [None] * 2)[1]} mm").get("rev")
     print(json.dumps({"held_out": rep["held_out"], "region": rep["region"], "before": rep["held_out_before"], "deviation": rep["deviation"], "cad": rep["cad"],
-                      "px_rms": rep["px_rms"], "accepted": rep["accepted"], "why": rep["why"], "ended": ended, "rev": wrote}), flush=True)
+                      "px_rms": rep["px_rms"], "gaps": rep["gaps"], "accepted": rep["accepted"], "why": rep["why"], "ended": ended, "rev": wrote}), flush=True)
     progress("done", 1.0)
 
 
