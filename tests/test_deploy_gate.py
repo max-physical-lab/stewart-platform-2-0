@@ -9,7 +9,7 @@ import pytest
 
 from core import paths
 from host import deploygate
-from host.deploygate import verdict
+from host.deploygate import NOT_LOADED, PID, QUERY_FAILED, verdict
 
 DEPLOY = Path(__file__).resolve().parent.parent / "deploy"
 
@@ -20,32 +20,47 @@ def info(state, drives):
     return {"power": {"state": state, "drives": drives}}
 
 
-@pytest.mark.parametrize(("svc", "inf", "pid", "ok", "code"), [
+NONE = (NOT_LOADED, None)
+
+
+@pytest.mark.parametrize(("svc", "inf", "label", "ok", "code"), [
     ("sim", None, None, True, "ok"),
-    ("sim", info("on", ON6), 12, True, "ok"),
-    ("real", None, None, True, "no_owner"),
-    ("real", None, 4242, False, "owner_unreachable"),
-    ("real", info("off", OFF6), 4242, True, "ok"),
-    ("real", info("fault", OFF6), None, True, "ok"),
-    ("real", info("fault", ["off"] * 5 + ["on"]), None, False, "drives_on"),
-    ("real", info("on", ON6), None, False, "drives_on"),
-    ("real", info("stopped", ON6), None, False, "drives_on"),
-    ("real", info("enabling", OFF6), None, False, "drives_on"),
-    ("real", {}, None, False, "drives_on"),
+    ("sim", info("on", ON6), (PID, 12), True, "ok"),
+    ("real", None, NONE, True, "no_owner"),
+    ("real", None, (PID, 4242), False, "owner_unreachable"),
+    ("real", None, (QUERY_FAILED, None), False, "query_failed"),
+    ("real", info("off", OFF6), (PID, 4242), True, "ok"),
+    ("real", info("fault", OFF6), NONE, True, "ok"),
+    ("real", info("fault", ["off"] * 5 + ["on"]), NONE, False, "drives_on"),
+    ("real", info("on", ON6), NONE, False, "drives_on"),
+    ("real", info("stopped", ON6), NONE, False, "drives_on"),
+    ("real", info("enabling", OFF6), NONE, False, "drives_on"),
+    ("real", {}, NONE, False, "drives_on"),
     ("camd", None, None, True, "ok"),
     ("camd", {"camera_in_use": True}, None, False, "camera_in_use"),
     ("nope", None, None, False, "unknown_service"),
 ])
-def test_verdict_table(svc, inf, pid, ok, code):
-    assert verdict(inf, svc, None, pid)[:2] == (ok, code)
+def test_verdict_table(svc, inf, label, ok, code):
+    assert verdict(inf, svc, None, label)[:2] == (ok, code)
+
+
+def test_a_failed_launchd_query_refuses_with_its_own_reason():
+    ok, code, msg = verdict(None, "real", None, (QUERY_FAILED, None))
+    assert (ok, code) == (False, "query_failed")
+    assert "did not say" in msg and "--force-human" in msg
+    assert verdict(None, "real", None, (PID, 9))[1] == "owner_unreachable"  # a pid is a different refusal
+    assert verdict(None, "real", None, NONE)[:2] == (True, "no_owner")  # only the explicit "not loaded" is a free pass
 
 
 def test_unreachable_owner_refuses(monkeypatch, capsys):
     monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
-    monkeypatch.setattr(deploygate, "label_pid", lambda label: 777)
+    monkeypatch.setattr(deploygate, "label_state", lambda label: (PID, 777))
     assert deploygate.main(["real"]) == deploygate.UNREACHABLE
     assert '"owner_unreachable"' in capsys.readouterr().out
-    monkeypatch.setattr(deploygate, "label_pid", lambda label: None)
+    monkeypatch.setattr(deploygate, "label_state", lambda label: (QUERY_FAILED, None))
+    assert deploygate.main(["real"]) == deploygate.REFUSED
+    assert '"query_failed"' in capsys.readouterr().out
+    monkeypatch.setattr(deploygate, "label_state", lambda label: NONE)
     assert deploygate.main(["real"]) == deploygate.OK
     monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: info("on", ON6))
     assert deploygate.main(["real"]) == deploygate.REFUSED
@@ -61,13 +76,33 @@ def test_force_human_logged_reason_required(monkeypatch, capsys):
     assert "forced:drives_on" in capsys.readouterr().out
 
 
-def test_label_pid_parses_launchctl(monkeypatch):
-    class R:
-        stdout = "com.stewart2.real = {\n\tactive count = 1\n\tpid = 5150\n\tstate = running\n}"
-    monkeypatch.setattr(deploygate.subprocess, "run", lambda *a, **k: R())
-    assert deploygate.label_pid("com.stewart2.real") == 5150
-    R.stdout = "com.stewart2.real = {\n\tstate = not running\n}"
-    assert deploygate.label_pid("com.stewart2.real") is None
+def _launchctl(monkeypatch, rc=0, out="", err="", raises=None):
+    def run(*a, **k):
+        if raises:
+            raise raises
+        return subprocess.CompletedProcess(a, rc, out, err)
+    monkeypatch.setattr(deploygate.subprocess, "run", run)
+    return deploygate.label_state("com.stewart2.real")
+
+
+def test_label_state_running_pid(monkeypatch):
+    assert _launchctl(monkeypatch, 0, "com.stewart2.real = {\n\tactive count = 1\n\tpid = 5150\n\tstate = running\n}") == (PID, 5150)
+
+
+def test_label_state_not_loaded_only_on_launchctls_own_rc_and_text(monkeypatch):
+    assert _launchctl(monkeypatch, 113, "", 'Could not find service "com.stewart2.real" in domain for uid: 501') == NONE
+
+
+@pytest.mark.parametrize("kw", [
+    dict(rc=0, out="com.stewart2.real = {\n\tstate = not running\n}"),  # loaded, no pid line: not a known state
+    dict(rc=113, err="something else"),  # the rc alone is not enough
+    dict(rc=1, err="Could not find service"),  # the text alone is not enough
+    dict(rc=3, err=""),
+    dict(raises=subprocess.TimeoutExpired("launchctl", 10)),
+    dict(raises=OSError("no launchctl")),
+])
+def test_label_state_anything_else_is_a_failed_query(monkeypatch, kw):
+    assert _launchctl(monkeypatch, **kw) == (QUERY_FAILED, None)
 
 
 def test_the_gate_names_are_the_names_endpoints_sh_accepts():
@@ -99,7 +134,7 @@ def test_a_labelled_service_without_a_rule_is_refused_not_a_keyerror(monkeypatch
     paths.endpoints.cache_clear()
     try:
         monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
-        monkeypatch.setattr(deploygate, "label_pid", lambda label: None)
+        monkeypatch.setattr(deploygate, "label_state", lambda label: NONE)
         assert "spare" in paths.deployable()
         assert deploygate.main(["spare"]) == deploygate.REFUSED
         assert '"no_rule"' in capsys.readouterr().out

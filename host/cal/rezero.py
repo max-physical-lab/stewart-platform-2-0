@@ -83,14 +83,17 @@ def journal_crcs(store: CalStore, calib: Calib) -> frozenset[int]:
     return frozenset() if new is None else frozenset({new.config().crc})
 
 
-def _landed(store: CalStore, op_id: str) -> dict | None:
-    """After a commit that raised: the file when the commit did land (its pending is gone, and no abort of it was written), else None.
+def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
+    """After a commit that raised: ("landed", the file) when the commit did land (its pending is gone, and no abort of it was written),
+    ("not_landed", None) when the file shows it did not, ("unknown", None) when the file cannot be read (the new value may be in it).
     The file is written before its history index: an index failure after the write has moved the operation to the file."""
-    with contextlib.suppress(Exception):
+    try:
         doc = store.read()
-        if "pending" not in doc and doc.get("last_abort", {}).get("id") != op_id:
-            return doc
-    return None
+    except Exception:  # (the file is the only witness: without it the outcome is not known)
+        return "unknown", None
+    if "pending" not in doc and doc.get("last_abort", {}).get("id") != op_id:
+        return "landed", doc
+    return "not_landed", None
 
 
 def _set_legs(legs, new: Calib):
@@ -156,6 +159,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     q0 = _still(session)
     floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
     op_id, moved = None, False  # (moved: an ORIGIN the G474 may have applied, in this operation)
+    unknown = None  # (set when the commit's outcome is not known: the operation is held, not undone)
     try:
         for r in range(3):
             q = q0 if r == 0 else _still(session)
@@ -181,10 +185,13 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
             if np.all(miss < TOLERANCE):
                 try:
                     doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}")
-                except BaseException:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
-                    doc = _landed(store, op_id)
-                    if doc is None:
+                except BaseException as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
+                    state, landed = _landed(store, op_id)
+                    if state == "unknown":  # the file may hold the new frame: hold, never ORIGIN back or abort (the outer handler)
+                        unknown = f"commit outcome unknown ({type(commit_err).__name__}: {commit_err})"
+                    if state != "landed" or landed is None:
                         raise
+                    doc = landed
                 session.calib = m.calib = replace(new, rev=doc["rev"])
                 if getattr(session, "keeper", None) is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
                     session.keeper.seed(session.calib, doc["rev"])
@@ -194,6 +201,9 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
                         "rev": doc["rev"]}
         raise ValueError(f"rezero: legs read {np.degrees(miss).round(2).tolist()}° off after three tries: not saved")
     except BaseException as e:
+        if unknown is not None and op_id is not None:  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
+            _hold(m, store, op_id, unknown, ACTOR)
+            raise
         try:
             _undo(session, store, op_id, base, floor0, moved, f"{type(e).__name__}: {e}")
         except BaseException as undo_err:  # (the rollback or its journal entry failed: the outcome is unknown until reconcile)

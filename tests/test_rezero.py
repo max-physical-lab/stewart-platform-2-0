@@ -236,3 +236,41 @@ def test_a_commit_that_landed_before_its_history_index_failed_is_not_undone(tmp_
         assert out["rev"] == on_disk["rev"] and "last_abort" not in on_disk
     finally:
         s.close()
+
+
+def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_nothing(tmp_path, monkeypatch):
+    """The commit raised and the file cannot be read, so whether it took the new calibration is not known: the G474 is held (Enable is
+    refused), not put back with ORIGIN, and the journal stays open with no abort written; reconcile settles it at the next open."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        q0 = s.machine.status().q.copy()
+        truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
+        real_read = CalStore.read
+        failed = []
+
+        def commit_fails(self, op_id, actor, apply, reason):
+            failed.append(op_id)
+            raise OSError("disk: input/output error")
+
+        def read(self):
+            if failed:
+                raise OSError("unreadable")
+            return real_read(self)
+
+        def no_abort(self, *a, **k):
+            raise AssertionError("an abort was written: the outcome is unknown, so nothing may be closed")
+        monkeypatch.setattr(CalStore, "commit", commit_fails)
+        monkeypatch.setattr(CalStore, "read", read)
+        monkeypatch.setattr(CalStore, "abort", no_abort)
+        with pytest.raises(OSError, match="input/output"):
+            rezero.rezero(s, truth, [0], lock_timeout=0.05)
+        s.clock.sleep(0.3)
+        assert np.abs(s.machine.status().q - (q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN)).max() < 1e-3  # the ORIGIN is not undone
+        assert "outcome unknown" in (s.machine.hold_enable or "")
+        monkeypatch.setattr(CalStore, "read", real_read)
+        assert "pending" in CalStore(path).read()  # the journal is still open for reconcile
+    finally:
+        s.close()
