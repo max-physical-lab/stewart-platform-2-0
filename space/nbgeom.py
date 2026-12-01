@@ -70,32 +70,44 @@ def carry(R, t, c, r, sw, f, g, h, rr):
 
 
 @njit()
-def rel(R, t, i, k):
-    """k's placement in i's frame per state (R, t: states×parts×…)."""
-    n = R.shape[0]
-    Rr, tr = np.empty((n, 3, 3)), np.empty((n, 3))
-    d = np.empty(3)
-    for s in range(n):
+def rel_into(R, t, i, k, Rr, tr, d, lo, hi):
+    """k's placement in i's frame at states lo..hi−1 into Rr, tr; d scratch 3.
+    Allocation-free: the probe's hot path (rel is the allocating wrapper)."""
+    for s in range(lo, hi):
         A, B = R[s, i], R[s, k]
         for a in range(3):
             for b in range(3):
                 Rr[s, a, b] = A[0, a] * B[0, b] + A[1, a] * B[1, b] + A[2, a] * B[2, b]
             d[a] = t[s, k, a] - t[s, i, a]
         _mtv(A, d, tr[s])
+
+
+@njit()
+def rel(R, t, i, k):
+    """k's placement in i's frame per state (R, t: states×parts×…)."""
+    n = R.shape[0]
+    Rr, tr = np.empty((n, 3, 3)), np.empty((n, 3))
+    rel_into(R, t, i, k, Rr, tr, np.empty(3), 0, n)
     return Rr, tr
 
 
 @njit()
-def inverse(R, t):
-    n = R.shape[0]
-    Ri, ti = np.empty((n, 3, 3)), np.empty((n, 3))
-    for s in range(n):
+def inverse_into(R, t, Ri, ti):
+    """Each state's inverse placement (Rᵀ, −Rᵀ·t) into Ri, ti (inverse is the allocating wrapper)."""
+    for s in range(R.shape[0]):
         for a in range(3):
             for b in range(3):
                 Ri[s, a, b] = R[s, b, a]
         _mtv(R[s], t[s], ti[s])
         for a in range(3):
             ti[s, a] = -ti[s, a]
+
+
+@njit()
+def inverse(R, t):
+    n = R.shape[0]
+    Ri, ti = np.empty((n, 3, 3)), np.empty((n, 3))
+    inverse_into(R, t, Ri, ti)
     return Ri, ti
 
 

@@ -21,7 +21,7 @@ from source.jitcache import fresh
 
 from .ik import njit
 from .nbfall import NS, _dot
-from .nbgeom import _mtv, separate, slab_w, support, within_w, work
+from .nbgeom import _mtv, inverse_into, rel_into, separate, slab_w, support, within_w, work
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
@@ -30,18 +30,6 @@ fresh(__file__)  # cached kernels keyed to every source they inline (source/jitc
 def scratch():
     """Per-probe scratch: k in i's frame, i in k's (NS states), the axis, the slabs' and bounds' work."""
     return np.empty((NS, 3, 3)), np.empty((NS, 3)), np.empty((NS, 3, 3)), np.empty((NS, 3)), np.empty(3), work()
-
-
-@njit()
-def rel_into(R, t, i, k, Rr, tr, d, lo, hi):
-    """nbgeom.rel at states lo..hi−1 into Rr, tr (the same sums): k's placement in i's frame."""
-    for s in range(lo, hi):
-        A, B = R[s, i], R[s, k]
-        for a in range(3):
-            for b in range(3):
-                Rr[s, a, b] = A[0, a] * B[0, b] + A[1, a] * B[1, b] + A[2, a] * B[2, b]
-            d[a] = t[s, k, a] - t[s, i, a]
-        _mtv(A, d, tr[s])
 
 
 @njit()
@@ -55,18 +43,6 @@ def gap(H, off, i, k, axis, R, t, m):
     for j in range(off[k], off[k + 1]):
         here = min(here, H[j, 0] * m[0] + H[j, 1] * m[1] + H[j, 2] * m[2] + tau)
     return here - support(H, off[i], off[i + 1], axis[0], axis[1], axis[2])
-
-
-@njit()
-def inverse_into(R, t, Ri, ti):
-    """nbgeom.inverse into Ri, ti (the same sums)."""
-    for s in range(R.shape[0]):
-        for a in range(3):
-            for b in range(3):
-                Ri[s, a, b] = R[s, b, a]
-        _mtv(R[s], t[s], ti[s])
-        for a in range(3):
-            ti[s, a] = -ti[s, a]
 
 
 @njit()

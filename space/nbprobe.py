@@ -26,25 +26,12 @@ from .ik import njit
 from .nbclear import clear
 from .nbclimb import climb
 from .nbfall import NS
-from .nbgeom import _farthest, _mv, _mtv, carry, inverse, lowest, spin, support, within
+from .nbgeom import _farthest, _mv, _mtv, carry, inverse, lowest, rel_into, spin, support, within
 from .nbtree import least
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 REFINE = 400  # Gilbert steps more for a pair its first ones leave short
-
-
-@njit()
-def _rel(R, t, i, k, Rr, tr, d):
-    """k's placement in i's frame per state, into Rr, tr (nbgeom.rel without allocating)."""
-    for s in range(R.shape[0]):
-        A, B = R[s, i], R[s, k]
-        for a in range(3):
-            for b in range(3):
-                Rr[s, a, b] = A[0, a] * B[0, b] + A[1, a] * B[1, b] + A[2, a] * B[2, b]
-            d[a] = t[s, k, a] - t[s, i, a]
-        for a in range(3):
-            tr[s, a] = A[0, a] * d[0] + A[1, a] * d[1] + A[2, a] * d[2]
 
 
 @njit()
@@ -141,7 +128,7 @@ def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
             if clear(troot[tn], tchild, q[la, ja], q[lb, jb], dq[la, ja], dq[lb, jb], sn, sa, sb, ss):
                 continue
         rr = max(rrp[i], rrp[k])
-        _rel(R, t, i, k, Rr, tr, d)
+        rel_into(R, t, i, k, Rr, tr, d, 0, R.shape[0])
         sw = spin(Rr, f, g, h, rr)
         _mv(Rr[0], cw[k], x)
         e0, e1, e2 = x[0] + tr[0, 0] - cw[i, 0], x[1] + tr[0, 1] - cw[i, 1], x[2] + tr[0, 2] - cw[i, 2]
