@@ -120,13 +120,19 @@ def cad_dev(ik0, ik, poses) -> dict:
             "unreached": unreached, "recertify": bool(mx > ERR["e"] or unreached > 0)}  # (unreached: no claim either way, so no pass)
 
 
-def lash_seen(ik0, poses) -> list[int]:
-    """Per leg, how many of `poses` have its load on the other side than at home (kin/lash.py load, CAD's legs)."""
+def lash_seen(ik0, poses) -> tuple[list[int], int]:
+    """(per leg, how many of `poses` have its load on the other side than at home (kin/lash.py load, CAD's legs); how many poses have no
+    load told: a fitted pose is the camera's, a few mm off the host's, and one at the box's edge may leave CAD's reach: not counted)."""
     from kin.lash import load
     from space.scene import home_pose
 
-    s0 = np.sign(load(ik0, home_pose()))
-    return np.sum([np.sign(load(ik0, p)) != s0 for p in np.asarray(poses, float)], axis=0).astype(int).tolist()
+    s0, n, untold = np.sign(load(ik0, home_pose())), np.zeros(6, int), 0
+    for p in np.asarray(poses, float):
+        try:
+            n += np.sign(load(ik0, p)) != s0
+        except (ValueError, np.linalg.LinAlgError):
+            untold += 1
+    return n.tolist(), untold
 
 
 def verdict(card: dict, lash_deg) -> tuple[bool, list[str]]:
@@ -164,7 +170,8 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print) 
     f = ID.solve(prob, tr, max_nfev=max_nfev, ftol=1e-5, log=log)
     card, legs = budget(prob, f.values, te), folded_legs(f.values)
     dev, lash_deg = deviations(legs), np.degrees(f.values[ID.MECH]["lash"])
-    card["lash_deg"], card["zero_deg"], card["lash_seen"] = lash_deg.round(3).tolist(), dev["zero_deg"], lash_seen(prob.ik0, f.poses)
+    card["lash_deg"], card["zero_deg"] = lash_deg.round(3).tolist(), dev["zero_deg"]
+    card["lash_seen"], card["load_untold"] = lash_seen(prob.ik0, f.poses)
     ok, why = verdict(card, lash_deg)
     cad = cad_dev(prob.ik0, prob.ik(f.values), f.poses)
     return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": card, "before": before, "dev": dev,
