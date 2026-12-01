@@ -32,7 +32,12 @@ export function clampDisc(xy, R, moved) {
   return out;
 }
 
-const fmt = (mm) => (mm >= 1000 ? `${num(mm / 1000, mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
+// a distance in mm as words: the dash when it is not finite (checked first: the metres branch would print "– m"); whole mm below 1000
+// (Math.round: an exact tie goes toward +infinity, so −2.5 is −2 mm, kept as it is), metres above with 2 decimals (1 from 10 m)
+export const fmt = (mm) => {
+  if (!Number.isFinite(mm)) return num(mm);
+  return mm >= 1000 ? `${num(mm / 1000, mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`;
+};
 const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 
 // A slider over a physical value, log or linear: {root, range(r), set(x), get(), lock(why)}; onInput(x) as it moves. Its range is

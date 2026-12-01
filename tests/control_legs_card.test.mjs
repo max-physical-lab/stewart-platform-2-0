@@ -163,3 +163,26 @@ test('the legs table: a negative-zero error shows 0.00, an unknown error the das
   assert.match(spec.body[0].textContent, /leg 5/);
   assert.doesNotMatch(spec.body[0].textContent, /NaN|-0\.00/);
 });
+
+// one fixture where theta, command and error differ per leg: each cell of each row is its own leg's value, numbers right-aligned
+test('the legs table: each cell of each row shows its own leg (theta, command, error), numbers right-aligned', () => {
+  let spec;
+  const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
+  panel.frame({ state: 'on', theta: [10.2, 20.4, 30.6, 40.8, 51, null], cmd: [1.1, 2.2, 3.3, 4.4, 5.5, 6.6], run: null });
+  const tds = spec.body[0].querySelectorAll('td');
+  const want = [['10.2', '1.1', '9.10'], ['20.4', '2.2', '18.20'], ['30.6', '3.3', '27.30'], ['40.8', '4.4', '36.40'],
+    ['51.0', '5.5', '45.50'], ['–', '6.6', '–']];
+  want.forEach((row, leg) => row.forEach((text, c) => assert.equal(tds[3 * leg + c].textContent, text, `leg ${leg} cell ${c}`)));
+  for (const td of tds) assert.match(td.className, /\bn\b/, `${td.textContent} is right-aligned`);
+});
+
+// the fake DOM's textContent is one text child node, as in a browser (the kit's table reads childNodes: a set cell holds a text node)
+test('the fake DOM: textContent is one text child node; \'\' leaves none', () => {
+  const td = document.createElement('td');
+  td.textContent = '1.0';
+  assert.equal(td.childNodes.length, 1);
+  assert.equal(td.firstChild.nodeType, 3);
+  assert.equal(td.textContent, '1.0');
+  td.textContent = '';
+  assert.equal(td.childNodes.length, 0);
+});

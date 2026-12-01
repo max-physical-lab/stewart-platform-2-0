@@ -52,3 +52,10 @@ test('bars: the width is written as the kit writes a percent; a non-finite value
   assert.match(box.children[0].textContent, /–$/);
   assert.doesNotMatch(box.children[0].textContent, /NaN/);
 });
+
+// the bars are one class (legbars) on their container: the look's muted label rule and the legs meters key on it
+test('bars: the container carries the legbars class', () => {
+  const box = document.createElement('div');
+  legBars(box);
+  assert.ok(box.classList.contains('legbars'));
+});

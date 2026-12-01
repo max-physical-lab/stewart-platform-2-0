@@ -64,3 +64,10 @@ test('the result line: a series reads its T, a ball push its hold, a ball tap it
   const series = resultLine({ shape: 'push', on: 'force', T: 2.2, hold: 1.5, label: 'Hand push', metrics: m });
   assert.equal(series.text, '✓ 2.2 s · peak 1.23 mm · settled 0.5 s');
 });
+
+// a verdict with a value the host did not send: the dash in its place, never NaN or a throw
+test('the verdict with a missing peak shows the dash in its place', () => {
+  const v = verdict({ done: true, survived: true, peakDeg: NaN, load: 0.5, settle: null, ball: 'none', fault: null, inSpace: true });
+  assert.ok(v.startsWith('peak – mm –°'), v);
+  assert.doesNotMatch(v, /NaN|undefined/);
+});

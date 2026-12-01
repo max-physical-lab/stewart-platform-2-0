@@ -23,6 +23,8 @@ const hitText = (c) => (c.kind === 'joint'
   ? `L${c.leg} ${c.joint} ${num(c.qDeg, 1)}° past ${num(c.limitDeg, 1)}° · ${pairText(c.a, c.b)}`
   : pairText(c.a, c.b));
 const nearText = (n) => `${num(n.d, 2)} mm · ${pairText(n.a, n.b)}`;
+// the minimum clearance in mm. A penetration too small to show (−0.004) keeps its sign: "0.00 mm" would read as contact, not a collision
+export const clearText = (v) => `${v < 0 && num(v, 2) === '0.00' ? '-0.00' : num(v, 2)} mm`;
 
 // getPose() -> the target; onResult(verdict) with 'clear' | 'collides' | 'unreachable' | null (stale);
 // focus(point) turns the camera to a finding; onShow() follows a change of what is shown.
@@ -62,7 +64,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
       return;
     }
     const n = rep.collisions.length;
-    const clear = rep.minClearance === Infinity ? '> margin everywhere' : `${num(rep.minClearance, 2)} mm`;
+    const clear = rep.minClearance === Infinity ? '> margin everywhere' : clearText(rep.minClearance);
     const m = rep.near.length, nearly = m ? ` · ${m} near miss${m > 1 ? 'es' : ''}` : ''; // the list shows 3 rows
     const text = `${n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`}${nearly}`;
     result.set(text, n ? 'bad' : rep.near.length ? 'warn' : 'ok');

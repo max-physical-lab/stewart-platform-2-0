@@ -88,7 +88,8 @@ class Node {
   get childNodes() { return this.children; }
   get firstChild() { return this.children[0] ?? null; }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
-  set textContent(t) { for (const c of this.children) { this._blur(c); c.parentNode = null; } this.children = []; this._text = String(t); }
+  // as a browser: the text becomes one text child node (none for ''), so childNodes and firstChild see it
+  set textContent(t) { for (const c of this.children) { this._blur(c); c.parentNode = null; } this.children = []; if (t !== '') this.append(text(String(t))); }
   // classList over className (the one state): add, remove, toggle(name, force) and contains keep className in sync
   get classList() {
     const n = this;

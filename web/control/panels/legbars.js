@@ -19,6 +19,7 @@ export function legLag(host) {
 
 // one kit meter per leg: its label, a bar of |deg| against scaleDeg (clipped), the signed value; an unknown value is an empty bar and the dash
 export function legBars(container, { label = (i) => `L${i}` } = {}) {
+  container.classList.add('legbars'); // the look's muted leg labels key on it (web/look/panes.css)
   const rows = LEGS.map((i) => {
     const m = meter({ label: label(i) });
     m.set(0, UNKNOWN);

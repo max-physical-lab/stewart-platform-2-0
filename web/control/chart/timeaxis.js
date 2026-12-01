@@ -1,4 +1,6 @@
 // The time charts' arithmetic (chart/timechart.js draws): pure, no DOM.
+import { num } from 'hwc/ui/format.js';
+
 // Every time chart shows the same history (one sample per host frame, by
 // the machine's time t) over the same window: the last `span` s, set by
 // the WINDOW slider on a log scale from SPAN_MIN to SPAN_MAX, continuously.
@@ -9,7 +11,6 @@ export const HOLD = 1; // s of data time an auto scale stays bigger than needed 
 // The WINDOW slider, 0..1 <-> span s, log.
 export const spanOf = (u) => SPAN_MIN * (SPAN_MAX / SPAN_MIN) ** Math.min(1, Math.max(0, u));
 export const sliderOf = (s) => Math.log(s / SPAN_MIN) / Math.log(SPAN_MAX / SPAN_MIN);
-import { num } from 'hwc/ui/format.js';
 
 export const spanText = (s) => `${num(s, s < 10 ? 1 : 0)} s`;
 

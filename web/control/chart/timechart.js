@@ -16,13 +16,16 @@
 // measurements, not frames), dots: true (each sample marked)}. The right
 // gutter fits the end labels (at least LBL px).
 import { first, history, scaler, spread, stride } from './timeaxis.js';
-import { sigValue } from '../units.js';
+import { sigText } from '../units.js';
 import { token } from 'hwc/shared/tokens.js';
 
 const LBL = 46; // px: the right gutter's least width, the values now
 const GUT = 30; // px: the left gutter, the tick labels (right-aligned)
 const PAD = 7; // px above the top tick and below the bottom one
 const LINE = 11; // px between two end labels
+
+// an axis tick's label: three significant digits; a tick that is not finite is the dash
+export const tickLabel = (v) => sigText(v, 3);
 
 // keep: s of history held (timeaxis SPAN_MAX unless a chart shows longer: the vision calibration's session)
 export function makeFeed(span = 6, keep = undefined) {
@@ -93,7 +96,7 @@ export function timeChart(canvas, feed, spec) {
     for (const v of ticks) {
       const yy = Math.round(y(v)) + 0.5;
       g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, yy); g.stroke();
-      g.fillText(`${sigValue(v, 3)}`, x0 - 6, yy);
+      g.fillText(tickLabel(v), x0 - 6, yy);
     }
     if (spec.unit) { g.textAlign = 'left'; g.fillText(spec.unit, x0 + 4, PAD + 1); }
     if (!buf.length) return;

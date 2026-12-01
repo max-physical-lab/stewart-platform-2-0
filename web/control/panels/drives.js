@@ -13,13 +13,13 @@
 import { LEGS } from '../common.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars } from './legbars.js';
-import { el, num, put, round } from '../ui.js';
+import { UNKNOWN, el, num, put, round } from '../ui.js';
 
 const LAG_SCALE = 5; // deg: a crank lag bar's full width (clipped past it; the number says)
 const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
 const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart', 'data-min': 'm', style: `height:${height}px` }, c) }; };
 
-function meter(label, limit) {
+export function meter(label, limit) {
   const fill = el('div', { class: 'fill' }), val = el('span', { class: 'val' }, '–');
   let width = '', cls = '';
   const tick = el('div', { class: 'tick', style: `left:${100 * limit}%` });
@@ -28,11 +28,12 @@ function meter(label, limit) {
     root,
     limit: (f) => { tick.style.left = `${100 * f}%`; },
     set(f, text, alarm) {
-      const w = `${round(Math.min(100, Math.max(0, 100 * f)), 1)}%`;
+      const known = Number.isFinite(f); // an unknown fraction: an empty fill and the dash, never NaN%
+      const w = `${known ? round(Math.min(100, Math.max(0, 100 * f)), 1) : 0}%`;
       if (w !== width) fill.style.width = width = w;
       const c = alarm ? 'fill alarm' : 'fill';
       if (c !== cls) fill.className = cls = c;
-      put(val, text);
+      put(val, known ? text : UNKNOWN);
     },
   };
 }

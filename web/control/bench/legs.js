@@ -67,7 +67,7 @@ export const pauseMsg = (resume) => ({ type: 'script', action: resume ? 'resume'
  *  then). null: not now. The bounds are the row's. */
 export function currentMsg(row, ma, state) {
   if (state !== 'off') return null;
-  if (Array.isArray(ma) && ma.length !== 6) throw new RangeError('current: six values (one per leg), or one for all six');
+  if (Array.isArray(ma) && ma.length !== LEGS.length) throw new RangeError('current: six values (one per leg), or one for all six');
   return verbMsg(row, { ma: Array.isArray(ma) ? ma.map(Number) : Number(ma) });
 }
 

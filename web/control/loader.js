@@ -6,7 +6,7 @@
 // timing; no total: the module graph is not known ahead). Drawn once per
 // animation frame, and every POLL_MS (a stall's clock runs while nothing
 // arrives); finish() logs each stage's time and takes the bar away.
-import { el } from 'hwc/ui/dom.js'; // the kit's dom plumbing alone: this file draws before the page's own code (ui.js) loads
+import { el } from 'hwc/ui/dom.js'; // the kit's plumbing only (dom.js, format.js; never ui.js): this file draws before the page's own code loads
 import { num } from 'hwc/ui/format.js';
 import { makeStartup, mb } from './startup.js';
 

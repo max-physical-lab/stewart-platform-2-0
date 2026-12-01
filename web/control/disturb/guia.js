@@ -7,14 +7,15 @@
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 import { DIRS, KINDS, axisWord } from './gmodel.js';
 import { button, el, lockNode, num, put, seg, svgFrom, tag, toggle } from '../ui.js';
-import { sigValue } from '../units.js';
+import { sigText } from '../units.js';
 
 const NAME = { hit: 'Click', push: 'Drag', twist: 'Rim', wind: 'Ball', shake: 'Table', weight: 'Weight', loop: 'Loop' }; // the short labels
 const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap', push: 'Drag on the plate: a push along the drag',
   twist: 'Press on the rim: a twist (± sets its sign)', wind: 'Press on the ball: a kick or a drag, along the drag',
   shake: 'Press on the table: a jolt or a slide', weight: 'Drag onto the plate to set a weight down (± its mass)',
   loop: 'A wiggle of the hand: looped at its own frequency (Sine)' };
-const fmt = (s) => (s.f1 ? `${num(s.f, 1)}→${num(s.f1, 1)}Hz` : s.f ? `${num(s.f, 1)}Hz` : s.phase === 'charge' ? `${s.J} ${s.unit}` : s.level === undefined ? '' : `${sigValue(s.level, 2)}`);
+// a gesture's badge: its frequency (a loop, a sine's sweep), its charge, or its level (the dash when the level is not finite)
+export const fmt = (s) => (s.f1 ? `${num(s.f, 1)}→${num(s.f1, 1)}Hz` : s.f ? `${num(s.f, 1)}Hz` : s.phase === 'charge' ? `${s.J} ${s.unit}` : s.level === undefined ? '' : sigText(s.level, 2));
 
 // a face: the pictogram and its caption (a node: the kit's button label takes one)
 const face = (svgMarkup, name, ...more) => el('span', { class: 'g-face' }, svgMarkup, el('span', { class: 'g-name' }, name), ...more);

@@ -12,10 +12,14 @@ import { analyse, WINDOW_MS } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
 import { ESC, onEscape } from '../pointer.js';
 import { num } from 'hwc/ui/format.js';
-import { sigValue } from '../units.js';
+import { sigText } from '../units.js';
 
 const TAU = 2 * Math.PI;
 const LABEL = { hit: 'PUSH', hold: 'HOLD', sine: 'SINE', wind: 'WIND' }; // the words of a drag by kind
+// the HUD's live line while a press loads: the head (TWIST or the kind's word), the level and the cap in the unit, the share of the cap,
+// the direction. Non-finite numbers are the dash (sigText), never NaN in words
+export const liveSay = (head, unit, level, frac, dirText, cap) =>
+  `${head} ${sigText(level, 2)} ${unit} · ${Math.round(100 * frac)} % · ${dirText} · cap ${sigText(cap, 2)} ${unit}`;
 const BALL_ARROW = 30; // mm: the length of the ghost arrow over the ball or the table
 
 // v: viewer; loads: draw.js (plateNormal); hud: ghud.js; picker: gpick.js; router: pointer.js;
@@ -153,8 +157,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (s.kind !== 'wind' && L) stream(vec);
     if (L) {
       const dirText = p.T.kind === 'torque' ? (L.dir[2] < 0 ? '−yaw' : '+yaw') : axisWord(L.dir);
-      hud.say(`${p.T.kind === 'torque' ? 'TWIST' : LABEL[s.kind]} ${sigValue(L.level, 2)} ${p.T.unit} · ${Math.round(100 * frac)} % · ${dirText} · cap ${sigValue(cap, 2)} ${p.T.unit}`,
-        'live', frac);
+      hud.say(liveSay(p.T.kind === 'torque' ? 'TWIST' : LABEL[s.kind], p.T.unit, L.level, frac, dirText, cap), 'live', frac);
     }
     ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f });
   }

@@ -225,3 +225,10 @@ test('every :disabled selector left in web/look is on the allow-list with its re
   assert.deepEqual(sorted(found), sorted(expected));
   for (const [f, o] of Object.entries(ALLOW)) for (const [sel, why] of Object.entries(o)) assert.ok(why.length > 10, `${f}: ${sel} needs a reason`);
 });
+
+// the legs meters' labels (L0..L5) keep the muted colour the panel's .muted label had (panels/legbars.js: the container's class)
+test('a legbars label is painted in the panel muted ink, the meter value and track are not', () => {
+  mount('<div class="legbars"><div class="meter"><span>L0</span><div class="track"></div><span class="val">–</span></div></div>');
+  assert.equal(winner('color', q('.legbars .meter > span:first-child')), 'var(--panel-muted)');
+  assert.notEqual(winner('color', q('.legbars .meter > .val')), 'var(--panel-muted)');
+});

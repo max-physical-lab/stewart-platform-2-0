@@ -96,3 +96,9 @@ test('the run line and the Z gauge print a negative value that rounds to zero as
   assert.equal(lo.textContent, '0');
   assert.equal(box.title, "the motion space's z: 0.0 … 30.0 mm");
 });
+
+// legOk is the six legs (0..5): a leg outside them, or one that is not an integer, is refused before the message is built
+test('move: a leg that is not 0..5 (6, -1, 1.5) is refused; every one of 0..5 is kept', () => {
+  for (const bad of [[6], [-1], [1.5], [0, 6]]) assert.throws(() => moveMsg(MOVE, bad, 40, 0.5, LIM), RangeError, JSON.stringify(bad));
+  for (let i = 0; i <= 5; i++) assert.deepEqual(moveMsg(MOVE, [i], 40, 0.5, LIM).legs, [i]);
+});

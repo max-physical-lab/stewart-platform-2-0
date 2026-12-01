@@ -22,9 +22,12 @@ const limitsProblem = (lim) => {
 /** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function legsPanel(desk, send) {
   const say = el('p', { class: 'line' }, '');
-  // one row per leg, no head (the row head is the leg); each cell is set from the frame. Unstyled before the kit's table: now the ui table look
+  // one row per leg, no head (the row head is the leg); each cell is set from the frame. Unstyled before the kit's table: now the ui table look.
+  // The column labels are the kit's contract (a column needs one) and are not drawn here: head false leaves no thead, and the kit sets no
+  // headers on the cells, so they are not the cells' accessible names. The cells read by their position: theta, command, error.
+  // num: right-aligned like the Calibrate legs table (.n)
   const grid = table({ label: 'Legs', head: false, className: 'legs-table', rows: LEGS, rowHead: (leg) => `leg ${leg}`,
-    columns: [{ key: 'th', label: 'theta' }, { key: 'cmd', label: 'command' }, { key: 'err', label: 'error' }] });
+    columns: [{ key: 'th', label: 'theta', num: true }, { key: 'cmd', label: 'command', num: true }, { key: 'err', label: 'error', num: true }] });
   // typed values are kept as typed (snap false, overflow: the host checks them, not the box); the bounds come with hello (below)
   const to = numberField({ label: { text: 'to', hidden: true }, unit: 'deg', value: 40, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-to' } });
   const peak = numberField({ label: { text: 'peak', hidden: true }, unit: 'deg/s', value: 7, min: PEAK_MIN, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-peak' } });

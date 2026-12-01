@@ -107,3 +107,10 @@ test('a move or a way in being planned, and a leg folded past its toggle, are sa
   assert.equal(s.text, 'leg folded');
   assert.match(s.say, /leg 4 is folded/);
 });
+
+// the balance sentence's ball figures are the kit's num: an unknown position or velocity is the dash, never NaN
+test('balance: a non-finite ball position or velocity shows the dash in its sentence', () => {
+  const say = (est) => status(frame({ est }), { mode: 'balance', target: [0, 0], settle: HELLO.judge.settle }).say;
+  assert.equal(say({ pos: [NaN, 0], vel: [0, 0] }), 'ball – mm from the target, 0 mm/s');
+  assert.equal(say({ pos: [3, 4], vel: [NaN, 0] }), 'ball 5.0 mm from the target, – mm/s');
+});

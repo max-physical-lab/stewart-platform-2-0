@@ -102,6 +102,7 @@
 /* Camera */
 .cam canvas { width: 100%; display: block; border-radius: var(--radius-chip); }
 .cam .muted { color: var(--panel-muted); }
+.legbars .meter > span:first-child { color: var(--panel-muted); } /* the leg labels L0..L5 (panels/legbars.js) */
 
 /* Collision (inspect.js's card on the desk) */
 .win .heat-legend { margin-top: var(--space-3); }
