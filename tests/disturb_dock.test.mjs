@@ -17,6 +17,8 @@ const { disturbCard } = await import('../web/control/disturb/card.js');
 const { copyText } = await import('../web/control/disturb/gmodel.js');
 const { DOCK_OPEN, dockPx } = await import('../web/control/disturb/guia.js');
 const { plainWords } = await import('../web/control/disturb/ghud.js');
+const { GESTURES } = await import('../web/control/disturb/gicons.js');
+const { DIRS } = await import('../web/control/disturb/gmodel.js');
 
 // a dock on a fake window: the router's tool callback is kept so a test can move the tool and the pause
 function dock(ctx = {}) {
@@ -76,16 +78,16 @@ test('paused: the hands are off and the note says Resume; Copy stays on; back to
   assert.equal(note.hidden, true);
 });
 
-test('the CSS keeps the tools clickable in Move: no pointer-events:none rule covers the whole dock or the tools row', () => {
+// Move: the kit locks the kinds, the modifiers and the gestures (aria-disabled, a click swallowed, the reason as the title), so the dock
+// itself takes the pointer and a mouse user sees the reason; only the ± row, which the kit does not lock, is blocked by the CSS
+test('the CSS blocks no dock or tools row in Move: the kit locks the controls, the title shows the reason; only the ± row is blocked', () => {
   const css = readFileSync(new URL('../web/look/gestui.css', import.meta.url), 'utf8');
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
-  const blocked = rules.filter((r) => /pointer-events\s*:\s*none/.test(r.body));
-  for (const r of blocked) {
-    const sels = r.sel.split(',').map((s) => s.trim());
-    assert.ok(!sels.includes('.gui-a-dock.inert'), 'the whole dock must not be blocked');
-    assert.ok(!sels.some((s) => s.includes('.g-tools')), 'the tools row must stay clickable');
-  }
-  assert.ok(blocked.some((r) => r.sel.includes('.g-tiles')), 'the gestures are blocked (the kinds are the kit seg: locked, not blocked)');
+  const blocked = rules.filter((r) => /pointer-events\s*:\s*none/.test(r.body)).flatMap((r) => r.sel.split(',').map((x) => x.trim()));
+  assert.ok(!blocked.some((s) => /\.gui-a-dock(\.inert)?$/.test(s)), 'the dock itself is not blocked');
+  assert.ok(!blocked.some((s) => /\.g-tiles$|\.g-mods/.test(s)), 'the tiles wrapper and the modifiers are not blocked (the kit locks them)');
+  assert.ok(!blocked.some((s) => s.includes('.g-tools')), 'the tools row stays clickable');
+  assert.ok(blocked.some((s) => s.includes('.g-step')), 'the ± row, not kit-locked, is blocked in Move');
 });
 
 test('Copy answers on the line under the view: nothing yet, no clipboard, copied, refused', async () => {
@@ -192,4 +194,49 @@ test('the ± row goes into the host the dock gives, not into the tiles\' group t
   assert.ok(host.children.some((c) => c.className.includes('g-step')), 'the ± row is in the host');
   assert.ok(!group.children.some((c) => c.className.includes('g-step')), 'and not in the group');
   w.dispose();
+});
+
+// Dir and Twist name their value for every direction and both twist signs (the name starts with the visible text, WCAG 2.5.3)
+test('Dir and Twist: every direction and both twist signs keep the name starting with the visible text', () => {
+  const { d, body } = dock();
+  for (let dir = 0; dir < DIRS.length; dir += 1) {
+    for (const twist of [1, -1]) {
+      d.sync(null, { kind: 'hit', lift: false, dir, twist });
+      const shown = buttons(body).filter((x) => /^(Dir|↻|↺)/.test(x.textContent));
+      assert.equal(shown.length, 2, `dir ${dir}, twist ${twist}: Dir and Twist are shown`);
+      for (const b of shown) assert.ok(b.attrs['aria-label'].startsWith(b.textContent), `${b.attrs['aria-label']} starts with ${b.textContent}`);
+    }
+  }
+});
+
+// the ± row sits over the tiles' spare cell: seven gestures on the two-column grid leave the bottom-right cell empty (GESTURES has seven),
+// so the overlay is placed there, outside the tiles' group (the group would take it as a tile)
+test('the ± overlay sits over the spare cell: seven gestures, and the overlay declares its place', () => {
+  assert.equal(GESTURES.length, 7, 'seven tiles leave one spare cell of the two-column grid');
+  const css = readFileSync(new URL('../web/look/gestui.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const decl = {};
+  for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!sel.split(',').map((x) => x.trim()).includes('.g-tiles > .g-step')) continue;
+    for (const [, k, v] of body.matchAll(/([\w-]+)\s*:\s*([^;]+);/g)) decl[k] = v.trim();
+  }
+  assert.equal(decl.position, 'absolute');
+  assert.equal(decl.right, '0');
+  assert.equal(decl.bottom, '0');
+  assert.equal(decl.left, 'calc(50% + 3px)', 'from the middle of the cell (the gap of 6 px half-way), to the right edge');
+  assert.equal(decl.height, '44px', 'the tile\'s own height');
+  assert.match(css, /\.g-tiles\s*\{[^}]*position:\s*relative/, 'the wrapper is the containing block');
+});
+
+// a refused press leaves the kind row where the model holds it: the press asks the model (ctx.set), a refusal changes nothing, and the
+// seg is set back to what the model holds (the last accepted kind)
+test('a refused kind press reverts the row to the last accepted kind', () => {
+  let held = 'hit';
+  const { body } = dock({ state: () => ({ kind: held }), set: () => {} }); // set: the model refuses (nothing changes)
+  const kinds = () => buttons(body).filter((b) => b.attrs['aria-label']?.startsWith('Kind '));
+  const pressed = () => kinds().filter((b) => b.attrs['aria-pressed'] === 'true').map((b) => b.attrs['aria-label']);
+  const before = pressed();
+  assert.equal(before.length, 1, 'one kind lit');
+  const other = kinds().find((b) => b.attrs['aria-pressed'] !== 'true');
+  other.dispatch('click');
+  assert.deepEqual(pressed(), before, 'the refused press: the last accepted kind is lit again');
 });

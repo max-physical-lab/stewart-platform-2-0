@@ -15,9 +15,10 @@
   letter-spacing: 0.12em; color: var(--ink-muted); }
 .console .muted { color: var(--ink-muted); font-size: var(--text-label); }
 
-/* buttons: the kit's pill (.opt: its states, hover, disabled); the console keeps only its size and pointer */
+/* buttons: the kit's pill (.opt: its states, hover, disabled); the console keeps only its size and pointer. The kit locks a button with
+   aria-disabled, never :disabled (lock.js), so the locked state is named by the attribute alone */
 .console .opt, .viewpop .opt { min-height: 24px; cursor: pointer; }
-.console .opt:is(:disabled, [aria-disabled="true"]), .viewpop .opt:is(:disabled, [aria-disabled="true"]) { cursor: default; }
+.console .opt[aria-disabled="true"], .viewpop .opt[aria-disabled="true"] { cursor: default; }
 
 /* head: which machine */
 .console .head { min-height: 46px; padding-top: var(--space-2); padding-bottom: var(--space-2); gap: var(--space-4); }
@@ -42,7 +43,7 @@
 
 /* End loads (a sim's), at the TOOL row's end: a kit lock while no load acts (its reason is its title). E-stop is the Power card's (power.js) */
 .console .opt.danger { background: var(--danger); color: var(--danger-ink); }
-.console .opt.danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--danger); filter: brightness(1.12); }
+.console .opt.danger:hover:not([aria-disabled="true"]) { background: var(--danger); filter: brightness(1.12); }
 .console .endloads { margin-left: auto; padding: 2px var(--space-3); }
 
 /* the mode switch (modeswitch.js, at the top of Pose control): the kit's groups (.segs, each caption over its .seg); a group

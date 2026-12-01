@@ -7,14 +7,15 @@ import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js'
 import { show } from 'hwc/ui/format.js';
 import { rowOf } from '../verbmsg.js';
 
-// the peak box's floor (its min): a peak limit below it has no bounds the box can show
+// the peak box's floor: its min, and the validator's. The box needs min below max, so a peak limit must be above the floor (a limit at it would throw)
 const PEAK_MIN = 0.1;
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
-// what is wrong with hello.moveLimits (null: nothing): a theta range low..high, and a peak limit at or above the box's floor
+// what is wrong with hello.moveLimits (null: nothing): a theta range low..high, and a peak limit above the box's floor
 const limitsProblem = (lim) => {
   if (!Array.isArray(lim.thetaDeg) || !finite(lim.thetaDeg[0]) || !finite(lim.thetaDeg[1]) || lim.thetaDeg[0] >= lim.thetaDeg[1])
     return `thetaDeg ${JSON.stringify(lim.thetaDeg)} is not a low..high range`;
-  if (!finite(lim.peakMaxDegS) || lim.peakMaxDegS < PEAK_MIN) return `peakMaxDegS ${lim.peakMaxDegS} is below ${PEAK_MIN}`;
+  if (lim.peakMaxDegS == null) return 'peakMaxDegS missing';
+  if (!finite(lim.peakMaxDegS) || lim.peakMaxDegS <= PEAK_MIN) return `peakMaxDegS ${lim.peakMaxDegS} is not above ${PEAK_MIN}`;
   return null;
 };
 
@@ -30,7 +31,7 @@ export function legsPanel(desk, send) {
   }
   // typed values are kept as typed (snap false, overflow: the host checks them, not the box); the bounds come with hello (below)
   const to = numberField({ label: { text: 'to', hidden: true }, unit: 'deg', value: 40, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-to' } });
-  const peak = numberField({ label: { text: 'peak', hidden: true }, unit: 'deg/s', value: 7, min: 0.1, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-peak' } });
+  const peak = numberField({ label: { text: 'peak', hidden: true }, unit: 'deg/s', value: 7, min: PEAK_MIN, step: 0.5, snap: false, overflow: true, attrs: { class: 'legs-peak' } });
   let lim = null; // hello.moveLimits: the bounds the inputs and the move are checked against (none until the first hello)
   const run = el('p', { class: 'legs-run' }, 'no run');
 
@@ -59,6 +60,7 @@ export function legsPanel(desk, send) {
     /** hello.moveLimits (host/session/hostframe.py): the inputs' bounds, and what the move is checked against */
     hello(m) {
       const next = m.moveLimits ?? null;
+      // no limits in this hello: lim goes null (move answers 'not in hello yet') while the boxes keep the bounds they had
       if (!next) { lim = null; return; }
       // checked before the boxes take them: a bad limit is not used (the bounds and lim stay), and the status line says why
       const why = limitsProblem(next);

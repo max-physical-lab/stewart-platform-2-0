@@ -245,7 +245,20 @@ test('the bare calibrate fields: root is the input or select with its class and 
   for (const n of [ma, step, recs, name]) assert.ok(!n.parentNode.tagName || n.parentNode.tagName !== 'LABEL', 'no label.field wrapper');
 });
 
-test('an emptied run-current box sends nothing: blur or Set says the bounds (100..3000) and sends no calrun.current', () => {
+test('an emptied run-current box: the Set of a blank entry sends nothing and says the bounds (100..3000)', () => {
+  const sent = [];
+  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  card.update(STATUS);
+  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const set = byWidget(card.root, 'cal-current');
+  ma.value = '';
+  ma.dispatch('input'); // emptied, no change yet: the blank is known from the typing
+  set.dispatch('click');
+  assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'Set: not sent');
+  assert.match(card.root.textContent, /ma 100\.\.3000/, 'Set: the bounds message');
+});
+
+test('an emptied run-current box refills on change (the kit paints the value in effect): the bounds message once, nothing sent, and the Set after it sends the refilled value', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   card.update(STATUS);
@@ -254,12 +267,30 @@ test('an emptied run-current box sends nothing: blur or Set says the bounds (100
   ma.value = '';
   ma.dispatch('input');
   ma.dispatch('change');
+  assert.equal(ma.value, '1000', 'change: the kit refills the box to the value in effect');
+  assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'change: not sent');
+  assert.match(card.root.textContent, /ma 100\.\.3000/, 'change: the bounds message');
   ma.dispatch('blur');
   assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'blur: not sent');
-  assert.match(card.root.textContent, /ma 100\.\.3000/, 'blur: the bounds message');
   set.dispatch('click');
-  assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'Set: not sent');
-  assert.match(card.root.textContent, /ma 100\.\.3000/, 'Set: the bounds message');
+  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 1000 }, 'Set after the refill sends the refilled value');
+  assert.equal(sent.filter((m) => m.action === 'current').length, 1, 'one current message in all');
+});
+
+test('a blank box, then a retyped 500: Set sends 500', () => {
+  const sent = [];
+  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  card.update(STATUS);
+  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const set = byWidget(card.root, 'cal-current');
+  ma.value = '';
+  ma.dispatch('input');
+  ma.dispatch('change');
+  ma.value = '500';
+  ma.dispatch('input');
+  ma.dispatch('change');
+  set.dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 500 });
 });
 
 // the kit's toggle flips aria-pressed on the press; the card puts the host's state back at once: until the host's reply says otherwise the

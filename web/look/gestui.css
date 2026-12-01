@@ -50,8 +50,9 @@
 .g-tools > .g-tool[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--accent); background: var(--soft); color: inherit; }
 .g-tool.na { opacity: var(--disabled-opacity, .35); }
 .g-note { font: var(--text-ui-s)/1.3 var(--font-ui); color: var(--ink-muted); }
-/* Move: the kinds (a kit seg: locked), the modifiers and the gestures are off; End loads and More (the tools row) stay on (spec 8) */
-.gui-a-dock.inert > .g-mods, .gui-a-dock.inert > .g-tiles { pointer-events: none; opacity: var(--disabled-opacity, .35); }
+/* Move: the kinds, the modifiers and the gestures are kit-locked (aria-disabled: the kit dims each one once, and the lock reason is its title, so
+   a mouse user sees it). The ± row is not kit-locked: it is blocked and dimmed here. End loads and More (the tools row) stay on (spec 8) */
+.gui-a-dock.inert > .g-tiles > .g-step { pointer-events: none; opacity: var(--disabled-opacity, .35); }
 .gui-a-dock.inert .g-note { opacity: 1; color: var(--ink); }
 /* a locked tile (aria-disabled, the kit's lock) is dimmed by the kit's own rule (components.css); the paused rule lights only the open ones */
 .gui-a-dock.paused .g-ic:not([aria-disabled="true"]) { opacity: 1; }

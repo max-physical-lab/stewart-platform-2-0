@@ -75,16 +75,24 @@ function winner(prop, el, state = null) {
       const hasState = state && part.includes(state);
       if (state === null ? /:hover|:focus-visible/.test(part) : !hasState && /:hover|:focus-visible/.test(part)) continue;
       // happy-dom does not match :where(list)[attr]: the list is spread into its members (the same set, zero specificity in the sheet)
+      // a pseudo-element (::-webkit-…) is a part of the element, not the element: no match here (named, not a silent failure)
+      if (part.includes('::')) continue;
       const probe = (state ? part.split(state).join('') : part).replace(/:where\(([^()]*)\)([^,]*)/g, (_m, list, rest) => list.split(',').map((x) => `${x.trim()}${rest}`).join(', '));
-      let hit = false;
-      try { hit = el.matches(probe); } catch { hit = false; }
-      if (!hit) continue;
+      // a selector happy-dom cannot parse throws here and fails the test (a rule the test cannot read is not a rule that passes)
+      if (!el.matches(probe)) continue;
       const sp = spec(part);
       if (best === null || cmp(sp, best.sp) >= 0) best = { sp, value: decls[decls.length - 1][2].trim() };
     }
   }
   return best?.value ?? null;
 }
+
+// the value a property paints on el: a var() is followed through the sheets' own custom properties (a token the sheets do not set stays a var())
+const painted = (prop, el, state = null, depth = 0) => {
+  const v = winner(prop, el, state);
+  const m = v?.match(/^var\((--[\w-]+)\)$/);
+  return m && depth < 8 && winner(m[1], el, state) !== null ? painted(m[1], el, state, depth + 1) : v;
+};
 
 const mount = (html, cls = '') => { document.body.className = cls; document.body.innerHTML = html; return document.body; };
 const q = (s) => /** @type {Element} */ (document.querySelector(s));
@@ -112,6 +120,8 @@ test('a locked pitcher ✕ gets no hover colour; an open one takes the bad ink',
 test('a pin chip keeps its ink on hover (the kit tint is the hover); its colour swap is on :focus-visible only', () => {
   mount('<div class="win"><div class="gest-pins"><button class="gest-pin opt" id="pin">✕ hit</button></div></div>');
   assert.equal(winner('color', q('#pin'), ':hover'), winner('color', q('#pin')), 'hover paints no colour');
+  assert.equal(painted('background', q('#pin'), ':hover'), 'var(--panel)', 'the hover fill is the pill own panel, not the kit tint');
+  assert.equal(painted('background', q('#pin')), 'var(--panel)', 'and unhovered the same');
   assert.equal(winner('color', q('#pin')), 'var(--panel-ink)');
   assert.equal(winner('color', q('#pin'), ':focus-visible'), 'var(--panel)', 'focus-visible keeps the swap');
 });
@@ -126,6 +136,12 @@ test('Dir, Twist and Lift keep the old look: height auto, the soft fill unpresse
   assert.equal(winner('outline', q('#dir'), ':focus-visible'), '2px solid var(--accent)');
 });
 
+test('the ✕ keeps its 18 px on the phone: the kit phone rule (40 px for every window button) gives way to the page min-height 0', () => {
+  mount('<div class="win"><button class="x" id="x">×</button></div>', 'phone');
+  assert.equal(winner('min-height', q('#x')), '0');
+  assert.equal(winner('height', q('#x')), '18px');
+});
+
 test('the phone rule leaves the ± buttons and the pin chips their old height (0), and the tiles their 44 px', () => {
   mount('<div class="win"><div class="g-tiles"><div class="seg tiles" role="group"><button class="g-ic" id="tile"></button></div>'
     + '<div class="g-step"><button class="g-pm btn" id="pm">−</button></div></div><div class="gest-pins"><button class="gest-pin opt" id="pin">✕</button></div></div>', 'phone');
@@ -134,10 +150,44 @@ test('the phone rule leaves the ± buttons and the pin chips their old height (0
   assert.equal(winner('min-height', q('#tile')), '44px');
 });
 
-test('the pitcher rows keep the old label column (7ch) and value column (8ch), and the old label font', () => {
-  mount('<div class="win"><div class="pitch-rows"><div class="row" id="row"><label>height</label><input type="range"><output class="line">1</output></div></div></div>');
-  assert.equal(winner('grid-template-columns', q('#row')), '7ch minmax(0, 1fr) 8ch');
+test('the pitcher rows: a 9ch label column (the longest caption, distance, is 8 characters), an 8ch value column, and the label font', () => {
+  mount('<div class="win"><div class="pitch-rows"><div class="row" id="row"><label>distance</label><input type="range"><output class="line">1</output></div></div></div>');
+  assert.equal(winner('grid-template-columns', q('#row')), '9ch minmax(0, 1fr) 8ch');
   assert.equal(winner('font', q('#row label')), 'var(--text-label) var(--font-mono)');
+});
+
+// a launch row names its mode in a hidden label (the kit's empty aria-hidden cell): no caption column, the track is 1fr and the 8ch value
+test('a launch row with its hidden label has no caption column: minmax(0, 1fr) 8ch', () => {
+  mount('<div class="win"><div class="pitch-rows"><div class="launch"><div class="row" id="row"><span aria-hidden="true"></span><input type="range"><output class="line">1</output></div></div></div></div>');
+  assert.equal(winner('grid-template-columns', q('#row')), 'minmax(0, 1fr) 8ch');
+});
+
+// Move: the kinds, the modifiers and the gestures are kit-locked, so the kit dims each one once and the dock keeps no opacity of its own:
+// a locked tile sits under no dimmed ancestor (one .45), and the ± row (not kit-locked) is dimmed by its own rule alone
+test('Move: no ancestor of a locked control dims it again (one dim, the kit one), and the ± row is dimmed once by its own rule', () => {
+  mount('<div class="win"><div class="gui-a-dock inert" id="dock"><div class="g-mods" id="mods"><button class="btn" id="lift" aria-disabled="true"></button></div>'
+    + '<div class="g-tiles" id="tiles"><div class="seg tiles" role="group"><button class="g-ic" id="tile" aria-disabled="true"></button></div>'
+    + '<div class="g-step" id="step"><button class="g-pm btn" id="pm">−</button></div></div></div></div>');
+  assert.equal(winner('opacity', q('#mods')), null, 'the modifiers wrapper: no opacity of its own');
+  assert.equal(winner('opacity', q('#tiles')), null, 'the tiles wrapper: no opacity of its own');
+  assert.equal(winner('opacity', q('#tile')), 'var(--disabled-opacity)', 'the locked tile: the kit dims it once');
+  assert.equal(winner('opacity', q('#lift')), 'var(--disabled-opacity)', 'the locked modifier: the kit dims it once');
+  assert.equal(winner('opacity', q('#step')), 'var(--disabled-opacity, .35)', 'the ± row: its own single dim');
+  for (const id of ['#tile', '#lift']) {
+    for (let a = q(id).parentElement; a && a !== document.body; a = a.parentElement) {
+      const o = winner('opacity', a);
+      assert.ok(o === null || o === '1', `${id} under ${a.className}: opacity ${o}`);
+    }
+  }
+});
+
+// winner() reads the screen cascade only: the reduced-motion block is read as text, and the tile's hover scale and transition are off in it
+test('reduced motion: the tile transform and transition are none, the hover included, in the prefers-reduced-motion block', () => {
+  const block = read(LOOK, 'gestui.css').replace(/\/\*[\s\S]*?\*\//g, '').match(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\n\})/)?.[1] ?? '';
+  const rule = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].includes('.tiles > .g-ic:hover'));
+  assert.ok(rule, 'the tile rule is in the reduced-motion block');
+  assert.match(rule[2], /transition:\s*none/);
+  assert.match(rule[2], /transform:\s*none/);
 });
 
 // the :disabled selectors left in web/look (stewart's sheets), each with the reason it stays. A new one fails this test until it is
@@ -145,9 +195,6 @@ test('the pitcher rows keep the old label column (7ch) and value column (8ch), a
 const ALLOW = {
   'console.css': {
     '.console input[type=range]:disabled': 'a native range (the kit slider): disabled natively, so :disabled is its state',
-    '.console .opt:is(:disabled, [aria-disabled="true"])': 'the pill: natively disabled never, aria-disabled for the locks; both listed',
-    '.viewpop .opt:is(:disabled, [aria-disabled="true"])': 'the same pill in the view menu: the same two states',
-    '.console .opt.danger:hover:not(:disabled, [aria-disabled="true"])': 'the E-stop hover: both states named, a locked E-stop never hovers',
   },
 };
 test('every :disabled selector left in web/look is on the allow-list with its reason (a new one is reviewed here)', () => {

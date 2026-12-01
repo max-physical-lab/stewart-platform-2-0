@@ -1,7 +1,7 @@
 // The startup bar (web/control/loader.js) on tests/fake_dom.mjs: its stage rows are built once, when the module is set up (not at the
 // first frame), so one li per stage whatever number of frames draw it.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { install } from './fake_dom.mjs';
 
 install();
@@ -17,17 +17,20 @@ document.getElementById = () => bar;
 
 const { startup, codeLoaded, finish } = await import('../web/control/loader.js');
 const stages = startup.view().stages.length;
+// the poll interval (started at setup) keeps the process alive: finish() clears it whatever a test did, so a failing test ends the run at once
+after(() => finish());
 
-test('the stage rows are built at module setup: one li per stage before any frame draws', () => {
+test('the stage rows are built at module setup: one li per stage before any frame draws (none appended: the assertion says so)', () => {
   assert.ok(stages > 0);
-  assert.equal(list.children.length, stages);
+  assert.equal(list.children.length, stages, `${stages} stage rows must be appended to the list at setup (loader.js), found ${list.children.length}`);
 });
 
 test('drawing twice (two frames) keeps one li per stage', () => {
+  // the rows must be there before a frame draws them: a missing row fails here with its count, not as a TypeError inside a frame
+  assert.equal(list.children.length, stages, 'no rows to draw: loader.js did not append them at setup');
   codeLoaded();
   frames.splice(0).forEach((fn) => fn());
   codeLoaded();
   frames.splice(0).forEach((fn) => fn());
   assert.equal(list.children.length, stages);
-  finish(); // clears the poll interval the module started
 });

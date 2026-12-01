@@ -62,9 +62,9 @@
 .pad .handle { fill: var(--card); stroke: var(--accent); stroke-width: 1.1; cursor: grab; }
 .launch { display: grid; grid-template-columns: 1fr; gap: 0; }
 .launch .field { margin: 3px 0; }
-/* the pitcher's rows (the aim sliders and the launch rows): the old .prow geometry, a 7ch caption and an 8ch value, its caption font.
-   A launch row names its mode for readers only (a hidden label: the kit's empty aria-hidden cell), so it keeps no caption column */
-.pitch-rows .row, .launch .row { grid-template-columns: 7ch minmax(0, 1fr) 8ch; gap: var(--space-2); }
+/* the pitcher's rows (the aim sliders and the launch rows): a caption column of 9ch (the longest caption, 'distance', is 8 characters) and an
+   8ch value, its caption font. A launch row names its mode for readers only (a hidden label: the kit's empty aria-hidden cell), so it keeps no caption column */
+.pitch-rows .row, .launch .row { grid-template-columns: 9ch minmax(0, 1fr) 8ch; gap: var(--space-2); }
 .pitch-rows .row label, .launch .row label { font: var(--text-label) var(--font-mono); }
 .launch .row:has(> span[aria-hidden="true"]:empty) { grid-template-columns: minmax(0, 1fr) 8ch; }
 .badge { font: var(--text-label) var(--font-mono); }
@@ -128,10 +128,13 @@ canvas[data-cur=hands] { cursor: grab; }
 .gest-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .gest-pins > .gest-pin { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; padding: var(--space-1) var(--space-4);
   border-radius: var(--radius-pill); border: 1px solid var(--red); background: var(--panel); color: var(--panel-ink);
-  font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); white-space: nowrap; }
+  font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); white-space: nowrap;
+  --hover: var(--panel); } /* the kit's hover fill is --hover: a pin keeps its own fill on hover (the light ink stays readable) */
 /* the kit's hover tint is the hover of a pin (its ink stays readable); the red swap is the keyboard's focus only */
 .gest-pins > .gest-pin:focus-visible { background: var(--red); color: var(--panel); }
 body.phone .win .gest-pins > button.gest-pin { min-height: 0; }
+/* the ✕ keeps its 18 px on the phone: the kit's phone rule gives every window button 40 px (its specificity is [0,4,1]: this outranks it) */
+body.phone .win button.x:not(.lights *) { min-height: 0; }
 .gest-said { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; margin: var(--space-2) 0;
   font: var(--text-data) var(--font-mono); }
 .gest-said .btn { padding: var(--space-1) var(--space-3); }
