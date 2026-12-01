@@ -30,7 +30,7 @@ export function onEscape(fn, prio = 0) {
   return () => { const i = escapes.indexOf(entry); if (i >= 0) escapes.splice(i, 1); };
 }
 // A handler that throws counts as declining: one broken dismissal must not skip the press cancel or a pending Go.
-function escape() {
+export function pressEscape() {
   for (const e of [...escapes]) {
     try { if (e.fn()) return; } catch (err) { console.error('Escape handler failed; the walk goes on', err); }
   }
@@ -154,7 +154,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
   const KEY = { m: 'move', d: 'disturb' };
   onEscape(() => { cancel(); return false; }, ESC.press);
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { escape(); return; }
+    if (e.key === 'Escape') { pressEscape(); return; }
     const t = KEY[e.key?.toLowerCase()];
     if (!t || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || typing(e)) return;
     const back = borrowed?.back ?? tool(); // M held then D: the tool it was before the first

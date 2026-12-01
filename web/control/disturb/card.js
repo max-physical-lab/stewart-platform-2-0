@@ -5,7 +5,7 @@
 // End loads is in the head (the title row), so it shows with the dock closed; the window's width is the dock's (guia.js).
 import { timeChart } from '../chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
-import { button, el, note, put, slider, tag } from '../ui.js';
+import { button, el, lockNode, note, put, slider, tag } from '../ui.js';
 import { copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 import { dockPx } from './guia.js';
@@ -24,12 +24,12 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
   const apply = tag(button('Apply', () => fire(), { variant: 'primary' }), 'sim.disturb', 'disturb.add');
   const endAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
-  const stop = el('button', { class: 'btn', type: 'button', title: 'end every load and take the weight off (always on)',
-    'aria-label': 'End loads', 'data-c': 'also', 'data-verb': 'sim.undisturb', 'data-widget': 'disturb.off', onclick: endAll }, 'End loads');
+  const stop = tag(button('End loads', () => endAll(), { title: 'end every load and take the weight off (always on)',
+    attrs: { 'aria-label': 'End loads', 'data-c': 'also' } }), 'sim.undisturb', 'disturb.off');
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
   const saidText = el('span', { class: 'said-text note' }, 'nothing applied yet');
-  const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
-  copy.addEventListener('click', () => copyLast());
+  const copy = button('copy as command', () => copyLast(), { title: 'copy the last load as a command (for scripts and agents)' });
+  lockNode(copy, 'nothing applied yet'); // unlocked by the first load the host reports (frame)
   const said = el('div', { class: 'gest-said' }, saidText, copy);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
@@ -122,7 +122,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
       if (newest?.cmd && newest.say) {
         last = newest.cmd;
         put(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`);
-        copy.disabled = false;
+        lockNode(copy, null);
       }
       const live = d.events.filter((e) => e.live).length;
       put(mini, live ? `${live} acting` : d.weight ? `${d.weight.mass} kg on` : '');

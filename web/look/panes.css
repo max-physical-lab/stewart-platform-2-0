@@ -8,6 +8,8 @@
 .cells.three { grid-template-columns: repeat(3, 1fr); }
 .cells.four { grid-template-columns: repeat(4, 1fr); }
 .cells.legs6 { grid-template-columns: repeat(6, 1fr); margin-bottom: var(--space-3); }
+/* the legs bench's command row (legs.js): its buttons wrap rather than squeeze the card */
+.legs-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .win .cells { margin-top: var(--space-3); }
 .win .cells:first-child { margin-top: 0; }
 .win select { font: var(--text-ui-s) var(--font-mono); padding: 2px var(--space-1); }

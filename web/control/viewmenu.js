@@ -6,7 +6,7 @@ import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js'
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { THEME_KEY } from '../shared/theme-key.js';
 import { ESC, onEscape } from './pointer.js';
-import { el, put, seg } from './ui.js';
+import { button, el, put, seg, toggle } from './ui.js';
 // the help: groups of items (a heading and a list each)
 export const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },
@@ -18,9 +18,10 @@ export const HELP = [
 ];
 const helpNodes = () => HELP.flatMap(({ title, items }) => [el('h3', {}, title), el('ul', {}, ...items.map((t) => el('li', {}, t)))]);
 
-/** show: Show's nodes; feed: the charts' (span, setSpan, onSpan); onReset: the layout's -> {button, pop} */
+/** show: Show's nodes; feed: the charts' (span, setSpan, onSpan); onReset: the layout's -> {button, pop}. The View ▾ button is a
+ *  disclosure (aria-expanded, aria-controls the popover); its items are the kit's buttons and controls. */
 export function viewMenu({ show, feed, onReset }) {
-  const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
+  const POP = 'view-pop';
   // the look is hwc's (shared/theme.js): the pin, the stored choice, the system's change and another tab's storage event;
   // Light | Dark is one seg (the kit's), as every choice on the page is
   const look = seg({ options: [{ id: 'light', label: 'Light', title: 'the light look' }, { id: 'dark', label: 'Dark', title: 'the dark look' }],
@@ -35,20 +36,23 @@ export function viewMenu({ show, feed, onReset }) {
   feed.onSpan((s) => put(spanOut, spanText(s)));
 
   const line = (label, ...c) => el('div', { class: 'vline' }, el('b', {}, label), ...c);
-  const pop = el('div', { class: 'sys showpop viewpop', hidden: '' },
+  const reset = button('Reset layout', () => onReset(), { shape: 'pill', title: 'put every panel back where it started' });
+  const pop = el('div', { class: 'sys showpop viewpop', id: POP, hidden: '' },
     line('Parts', ...show),
-    line('Look', look.root, opt('Reset layout', 'put every panel back where it started', onReset)),
+    line('Look', look.root, reset),
     line('Charts', span, spanOut),
     el('details', { class: 'help' }, el('summary', {}, 'Help: mouse, keys, Disturb'), ...helpNodes()));
-  const button = opt('View ▾', 'what the view draws, the look, the charts, help', () => open(pop.hidden));
+  const disclose = toggle({ label: 'View ▾', state: 'expanded', controls: POP, shape: 'pill', title: 'what the view draws, the look, the charts, help',
+    onChange: (on) => open(on) });
   const open = (on) => {
     pop.hidden = !on;
-    button.classList.toggle('on', on);
+    disclose.set(on);
+    disclose.root.classList.toggle('on', on);
     if (!on) return;
-    const r = button.getBoundingClientRect();
+    const r = disclose.root.getBoundingClientRect();
     pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`; pop.style.top = `${r.bottom + 8}px`;
   };
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !button.contains(/** @type {Node} */ (e.target))) open(false); });
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !disclose.root.contains(/** @type {Node} */ (e.target))) open(false); });
   onEscape(() => { open(false); return false; }, ESC.dismiss);
-  return { button, pop };
+  return { button: disclose.root, pop };
 }

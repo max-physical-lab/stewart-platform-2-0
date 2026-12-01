@@ -40,7 +40,11 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   const face = document.createDocumentFragment(); // the button's own children: the icon, then the label (no wrapper: the look's selectors)
   face.append(ico, lbl);
   const pauseT = toggle({ label: face, shape: 'pill', attrs: { class: 'pause', 'data-s': 'running', hidden: '' },
-    onChange: () => { ask(!(shown === 'paused' || shown === 'pausing')); pauseT.set(VIEW[shown].on); } });
+    onChange: () => {
+      try { ask(!(shown === 'paused' || shown === 'pausing')); }
+      catch (e) { asked.clear(); throw e; } // nothing was asked: the state is the host's
+      finally { pauseT.set(VIEW[state(paused, asked.see(paused))].on); }
+    } });
   const pauseBtn = tag(pauseT.root, 'sim.pause', 'bar.pause');
   const clock = el('span', { class: 'when' }, '');
   const resumeLbl = el('span', {}, 'Resume');
@@ -68,7 +72,6 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
     pauseBtn.setAttribute('aria-label', v.title);
     pauseBtn.dataset.s = s;
     pauseT.set(v.on);
-    pauseBtn.classList.toggle('on', v.on); // the topbar's accent look for a pressed pause (topbar.css .opt.pause.on)
     badge.hidden = !v.badge;
     lockNode(resume, s === 'resuming' || null); // true while Resume is on its way: the reason-free lock
     document.body.classList.toggle('sim-paused', v.badge);

@@ -5,7 +5,7 @@
 // (Collision in Streaming or Move…): the menu marks one that waits, with what it waits for (show(v, why)), in amber. What is on the desk is remembered in this browser.
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
 import { ESC, onEscape } from './pointer.js';
-import { button, el } from './ui.js';
+import { el, toggle } from './ui.js';
 import { store } from 'hwc/ui/dom.js';
 
 // a node made of several children (an icon, a label): the kit's button takes one node as its label
@@ -59,41 +59,77 @@ export function library(desk) {
   return td;
 }
 
-/** the menu: a button at the top left and its popover (the three groups); `phone`: a second button for the console's foot */
+/** the menu: a disclosure button at the top left and its popover (the three groups); `phone`: a second disclosure for the console's
+ *  foot. Rows are the kit's toggles, kept as nodes: a change updates them in place (the focus stays on the row that was pressed). */
 export function libraryMenu(td) {
-  const pop = el('div', { class: 'sys showpop libpop', hidden: '', role: 'menu' });
-  const fab = button(fragment(el('span', { class: 'ico', 'aria-hidden': 'true' }, '▦'), 'Components'), () => open(fab, pop.hidden),
-    { shape: 'pill', title: 'components: put windows on the desk or take them off', attrs: { class: 'lib-fab sys' } });
-  const phone = button('Components', () => open(phone, pop.hidden), { shape: 'pill', title: 'components', attrs: { class: 'libbtn' } });
-  const row = (id) => {
+  const POP = 'lib-pop';
+  const pop = el('div', { class: 'sys showpop libpop', id: POP, hidden: '' });
+  let from = null; // the trigger that opened the popover: Escape and an outside press return to it
+  const fab = toggle({ label: fragment(el('span', { class: 'ico', 'aria-hidden': 'true' }, '▦'), 'Components'), state: 'expanded', controls: POP,
+    shape: 'pill', title: 'components: put windows on the desk or take them off', attrs: { class: 'lib-fab sys' }, onChange: (v) => open(fab, v) });
+  const phone = toggle({ label: 'Components', state: 'expanded', controls: POP, shape: 'pill', title: 'components',
+    attrs: { class: 'libbtn' }, onChange: (v) => open(phone, v) });
+  const groups = new Map(); // group -> {h, box}
+  const rows = new Map(); // id -> {t: the toggle, wait: the span that says what a window waits for}
+
+  const makeGroup = (g) => {
+    const h = el('h3', { id: `lib-h-${g.toLowerCase()}` }, g);
+    const box = el('div', { class: 'libgrid', role: 'group', 'aria-labelledby': h.id });
+    pop.append(h, box);
+    const grp = { h, box };
+    groups.set(g, grp);
+    return grp;
+  };
+  const makeRow = (id) => {
+    const wait = el('span', { class: 'wait' }, '');
+    const label = fragment(el('i', { class: 'box', 'aria-hidden': 'true' }), td.tabs.item(id).title, wait);
+    const t = toggle({ label, state: 'pressed', attrs: { class: 'libitem' }, title: null,
+      onChange: () => { td.tabs.away(id, !t.get()); update(id); } }); // the press: the window goes on or off the desk
+    const r = { t, wait };
+    rows.set(id, r);
+    return r;
+  };
+  // the row as its window is now: its state, its wait and its title, set in place (no node is made or replaced)
+  const update = (id) => {
+    const r = rows.get(id);
     const it = td.tabs.item(id);
-    if (!it) return null;
-    const b = button(fragment(el('i', { class: 'box', 'aria-hidden': 'true' }), it.title,
-      it.want ? null : el('span', { class: 'wait' }, `waits: ${it.why ?? 'its mode'}`)),
-    () => { td.tabs.away(id, it.on); paint(); },
-    { attrs: { class: it.on ? 'libitem on' : 'libitem', role: 'menuitemcheckbox', 'aria-checked': String(it.on) },
-      title: !it.want ? `waits for ${it.why ?? 'its mode'}: it shows then${it.on ? '' : ', if it is on the desk'}` : it.on ? 'take it off the desk' : 'put it on the desk' });
-    if (!it.want) b.classList.add('na');
-    return b;
+    if (!r) return;
+    r.t.root.hidden = !it;
+    if (!it) return;
+    r.t.set(it.on);
+    r.t.root.classList.toggle('on', it.on);
+    r.t.root.classList.toggle('na', !it.want);
+    r.wait.hidden = it.want; // the wait's pill is there only while the window waits
+    r.wait.textContent = it.want ? '' : `waits: ${it.why ?? 'its mode'}`;
+    r.t.retitle(!it.want ? `waits for ${it.why ?? 'its mode'}: it shows then${it.on ? '' : ', if it is on the desk'}`
+      : it.on ? 'take it off the desk' : 'put it on the desk');
   };
   const paint = () => {
     if (pop.hidden) return;
-    pop.replaceChildren(...Object.entries(GROUPS).flatMap(([g, ids]) => {
-      const items = ids.map(row).filter(Boolean);
-      return items.length ? [el('h3', {}, g), el('div', { class: 'libgrid' }, ...items)] : [];
-    }));
+    for (const [g, ids] of Object.entries(GROUPS)) {
+      const grp = groups.get(g) ?? makeGroup(g);
+      let shown = 0;
+      for (const id of ids) {
+        if (!rows.has(id) && td.tabs.item(id)) grp.box.append(makeRow(id).t.root);
+        if (rows.has(id)) update(id);
+        if (td.tabs.item(id)) shown += 1;
+      }
+      grp.h.hidden = grp.box.hidden = shown === 0;
+    }
   };
-  const open = (b, v) => {
+  // one disclosure open at a time: the trigger that opened it says so (aria-expanded), the other says no
+  const open = (t, v) => {
     pop.hidden = !v;
-    for (const x of [fab, phone]) x.classList.toggle('on', v && x === b);
+    if (v) from = t;
+    for (const x of [fab, phone]) { x.set(v && x === t); x.root.classList.toggle('on', v && x === t); }
     if (!v) return;
-    const r = b.getBoundingClientRect();
+    const r = t.root.getBoundingClientRect();
     pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`; pop.style.top = `${r.bottom + 8}px`;
     paint();
   };
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !fab.contains(/** @type {Node} */ (e.target)) && !phone.contains(/** @type {Node} */ (e.target))) open(fab, false); });
-  onEscape(() => { open(fab, false); return false; }, ESC.dismiss);
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !fab.root.contains(/** @type {Node} */ (e.target)) && !phone.root.contains(/** @type {Node} */ (e.target))) open(from, false); });
+  onEscape(() => { if (!pop.hidden) { open(from, false); from.root.focus(); } return false; }, ESC.dismiss);
   td.tabs.onChange(paint);
-  document.body.append(fab, pop);
-  return { fab, phone, pop };
+  document.body.append(fab.root, pop);
+  return { fab: fab.root, phone: phone.root, pop };
 }

@@ -11,6 +11,8 @@ import { sendVerb } from './verbmsg.js';
 import { has } from './status.js';
 
 export { ARM_MS };
+// the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
+const NO_REASON = 'not available now';
 
 // power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
 export function powerView(p) {
@@ -73,12 +75,12 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     clear.hidden = !clearing;
     // a lock's reason is the title shown while it holds (the host's words); unlocked, the control's own title comes back
     const enBlock = no('enable') !== null || !!why;
-    lockNode(enable, enBlock ? (why || sayNo(no('enable')) || true) : null);
+    lockNode(enable, enBlock ? (why || sayNo(no('enable')) || NO_REASON) : null);
     enable.classList.toggle('primary', !enBlock);
     retitle(clear, `clear a stall trip (0x3D): the drive re-enables in ${show(words.clearWait, 1)} s`);
     lockNode(clear, why || null);
     const relBlock = no('release') !== null || !!held;
-    lockNode(release, relBlock ? (held || sayNo(no('release')) || true) : null);
+    lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
     release.textContent = live('release') ? 'Confirm release' : 'Release';
     lockNode(landBtn, why || null);
     landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';

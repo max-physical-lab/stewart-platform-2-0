@@ -19,7 +19,7 @@ const READY = { rev: 1, modes: { idle: { ok: true, missing: [] }, move: { ok: tr
 const bar = () => modeSwitch({ modes: modeList(HELLO), onMode() {} });
 const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.attrs['data-mode'] !== undefined);
 
-// a kit control's lock is aria-disabled (it stays focusable); fix10: the reason node moves out of the button
+// a kit control's lock is aria-disabled (it stays focusable); the reason sits outside the button
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 
 test('modeList: the host\'s modes, in its order, as the bar takes them', () => {

@@ -15,7 +15,7 @@ const noop = () => {};
 const mq = () => ({ matches: false, addEventListener: noop });
 Object.assign(globalThis, { window: { matchMedia: mq, addEventListener: noop, innerWidth: 1280 },
   localStorage: { getItem: () => null, setItem: noop, removeItem: noop } });
-document.body = { append: (...n) => appended.push(...n) };
+document.body = { append: (...n) => appended.push(...n.filter((x) => x.attrs?.['data-kit'] !== 'reasons')) }; // the kit's reason box is not the console's
 document.documentElement = { dataset: {}, style: { setProperty: noop } };
 document.addEventListener = noop;
 const { makeConsole: makeBar } = await import('../web/control/console.js');
@@ -48,11 +48,11 @@ test('End loads sends its stop, and its room stays while no load acts', () => {
   const end = button('End loads');
   assert.ok(end, 'End loads is a button of the console');
   assert.ok(cls(end, 'danger') && cls(end, 'opt'), 'the safety tier');
-  // data-off while no load acts (console.css: dimmed, its room kept)
+  // a kit lock while no load acts (console.js: its reason is the title; its room kept)
   b.loads(false);
-  assert.equal(end.getAttribute('data-off'), '', 'no load acts: off');
+  assert.equal(end.getAttribute('aria-disabled'), 'true', 'no load acts: locked');
   b.loads(true);
-  assert.equal(end.attrs['data-off'], undefined, 'a load acts: shown');
+  assert.equal(end.getAttribute('aria-disabled'), null, 'a load acts: unlocked');
   end.dispatch('click');
   assert.equal(ends, 1);
 });
@@ -98,4 +98,35 @@ test('the tool icons are SVG in the SVG namespace: icon() declares it, so the pa
   const svgs = every(b.root).filter((n) => n.tagName === 'SVG');
   assert.equal(svgs.length, 2, 'Move and Hand each carry one pictogram');
   for (const s of svgs) assert.equal(s.namespaceURI, SVG_NS);
+});
+
+// End loads is a kit lock while no load acts: aria-disabled with its reason as the title; the press is swallowed; a load acting unlocks it
+test('End loads: locked with the reason until a load acts; a locked press does nothing', () => {
+  let ended = 0;
+  const c = makeBar({ onGhost: noop, onRate: noop, onEndLoads: () => { ended += 1; }, feed, onReset: noop, show: [], pause: document.createElement('button') });
+  c.configure({ kMax: 4, disturb: true });
+  const end = find(c.root, (n) => n.tagName === 'BUTTON' && n.textContent === 'End loads');
+  assert.equal(end.getAttribute('aria-disabled'), 'true');
+  assert.match(end.title, /no load is acting/);
+  assert.equal(end.getAttribute('data-off'), null, 'no data-off hack');
+  end.dispatch('click');
+  assert.equal(ended, 0);
+  c.loads(true);
+  assert.equal(end.getAttribute('aria-disabled'), null);
+  assert.equal(end.title, 'end every load and take the weight off');
+  end.dispatch('click');
+  assert.equal(ended, 1);
+  c.loads(false);
+  assert.equal(end.getAttribute('aria-disabled'), 'true');
+});
+
+// View ▾ is a disclosure (aria-expanded, aria-controls its popover); Reset layout is a kit button in it
+test('View ▾ is a disclosure; its Reset layout is a kit button', () => {
+  appended.length = 0;
+  bar();
+  const view = find(appended[0], (n) => n.tagName === 'BUTTON' && n.textContent === 'View ▾');
+  assert.equal(view.getAttribute('aria-expanded'), 'false');
+  assert.equal(view.getAttribute('aria-controls'), 'view-pop');
+  const reset = find(appended.find((n) => cls(n, 'viewpop')), (n) => n.tagName === 'BUTTON' && n.textContent === 'Reset layout');
+  assert.ok(reset && cls(reset, 'opt'), 'the kit pill');
 });

@@ -40,11 +40,10 @@
 .console .lwhere { color: var(--ink-muted); }
 .console .lcounts { font-size: var(--text-label); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
-/* End loads (a sim's), at the TOOL row's end: dimmed while no load acts (its room kept). E-stop is the Power card's (power.js) */
+/* End loads (a sim's), at the TOOL row's end: a kit lock while no load acts (its reason is its title). E-stop is the Power card's (power.js) */
 .console .opt.danger { background: var(--danger); color: var(--danger-ink); }
 .console .opt.danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--danger); filter: brightness(1.12); }
 .console .endloads { margin-left: auto; padding: 2px var(--space-3); }
-.console .endloads[data-off] { opacity: 0.28; pointer-events: none; }
 
 /* the mode switch (modeswitch.js, at the top of Pose control): the kit's groups (.segs, each caption over its .seg); a group
    starts at its content's width and wraps to the next line when the card is narrow (no flex-basis 0: at the card's 260 and
@@ -61,7 +60,7 @@
 .console #rate-out { width: 5.5ch; } .console output.capped { color: var(--accent); }
 .console .time .muted { width: 7.5ch; text-align: right; }
 .console .pause { display: inline-flex; align-items: center; gap: var(--space-2); width: 9.5ch; justify-content: center; }
-.console .pause.on { background: var(--accent); color: var(--accent-ink); }
+.console .pause[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .console .pause .ico { width: 8px; height: 9px; box-sizing: border-box; border: solid currentColor; border-width: 0 3px; }
 .console .pause:is([data-s="paused"], [data-s="resuming"]) .ico { border-width: 4.5px 0 4.5px 8px;
   border-color: transparent transparent transparent currentColor; }
@@ -104,7 +103,7 @@ body.phone .console > * { grid-column: 1 / -1; }
 body.phone .console > .head { grid-row: 1; grid-column: 1; min-height: 44px; padding-right: var(--space-2); border: 0; }
 body.phone .console > .more { grid-row: 1; grid-column: 3; display: block; width: 40px; min-height: 38px; align-self: center; font-size: var(--text-big); line-height: 1; padding: 0; }
 body.phone .console .msub { display: none; }
-body.phone .console .endloads[data-off] { display: none; }
+body.phone .console .endloads[aria-disabled="true"] { display: none; }
 body.phone .modesw button, body.phone .console .tools button { min-height: 36px; }
 body.phone .modesw button { font-size: var(--text-ui); }
 body.phone .console:not(.open) > :is(.driver, .link, .time, .world) { display: none; }

@@ -13,10 +13,11 @@
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { button, el, put, seg, toggle } from './ui.js';
+import { button, el, lockNode, put, seg, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 
 const READY = 'ready';
+const NO_LOAD = 'no load is acting: nothing to end';
 
 // onGhost(on); onRate(k); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause
 // (pause.js); machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
@@ -26,7 +27,8 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
 
   // ---- End loads (a sim's) ----
   const endLoads = button('End loads', () => onEndLoads(), { shape: 'pill', variant: 'danger', title: 'end every load and take the weight off',
-    attrs: { class: 'endloads', 'data-off': '' } });
+    attrs: { class: 'endloads' } });
+  lockNode(endLoads, NO_LOAD); // locked until a load acts (loads(on))
 
   // ---- TIME (a sim's) ----
   const rate = el('input', { type: 'range', id: 'rate', 'data-verb': 'sim.timescale', 'data-widget': 'bar.rate', min: LO, max: 2, step: 0.01,
@@ -102,7 +104,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
         s.retitle('move', can ? 'Move pose: drag the plate (M)' : `Move pose: ${router.reason() ?? 'not here'}`);
       });
     },
-    loads(on) { if (on) endLoads.removeAttribute('data-off'); else endLoads.setAttribute('data-off', ''); },
+    loads(on) { lockNode(endLoads, on ? null : NO_LOAD); },
     // why the controls wait (null: none): the status line (the mode pills are Pose control's: modeswitch.js)
     lock(w) {
       why = w;

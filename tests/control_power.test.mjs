@@ -8,8 +8,8 @@ import { install } from './fake_dom.mjs';
 install();
 const { ARM_MS, powerCard } = await import('../web/control/power.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
-const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent.startsWith(label));
-// a lock is aria-disabled (the kit's button stays focusable); fix10: the reason node moves out of the button, then textContent === label
+const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
+// a lock is aria-disabled (the kit's button stays focusable); the reason sits outside the button, so textContent is the label
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
 const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
@@ -61,10 +61,10 @@ test('no Force… on the card: a release has no pose guard to force', () => {
 test('E-stop is never disabled: no frame, any state, any code, any gate', () => {
   const { c, sent } = card();
   const stop = byLabel(c.root, 'E-stop');
-  assert.ok(!locked(stop));
+  assert.ok(!locked(stop) && !stop.disabled);
   c.frame(P('off'), { ...ON, stop: 'not_on' });
   c.gate('Not connected to the host', 'Not connected to the host');
-  assert.ok(!locked(stop));
+  assert.ok(!locked(stop) && !stop.disabled);
   stop.dispatch('click');
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
 });
@@ -72,8 +72,7 @@ test('E-stop is never disabled: no frame, any state, any code, any gate', () => 
 test('Reboot: one row per leg the host says may reboot, only on a hub that has the verb', () => {
   const { c, sent } = card();
   c.frame(P('fault'), { ...ON, reboot: { legs: [2, 4] } });
-  // fix10: the reason node moves out of the button, then this is the label alone (a locked button's text carries its reason until then)
-  assert.deepEqual(c.root.querySelectorAll('button').filter((b) => b.textContent.startsWith('Reboot')).map((b) => b.textContent.match(/^Reboot L\d/)[0]), ['Reboot L2', 'Reboot L4']);
+  assert.deepEqual(c.root.querySelectorAll('button').filter((b) => /^Reboot L\d+$/.test(b.textContent)).map((b) => b.textContent), ['Reboot L2', 'Reboot L4']);
   byLabel(c.root, 'Reboot L4').dispatch('click');
   assert.deepEqual(sent, [{ type: 'power', action: 'reboot', leg: 4 }]);
   c.hello({ ...HELLO, verbs: [] });
@@ -102,4 +101,15 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   sc.configure({ sway: 'sways' });
   byLabel(sc.root, 'Stop').dispatch('click');
   assert.deepEqual(s, want((m) => m.type === 'stopScript'));
+});
+
+test('a lock is never an empty reason: a host word that is empty gives the fixed one (Enable, Release)', () => {
+  const { c } = card();
+  c.hello({ ...HELLO, powerWords: { already_on: '', moving: '' } });
+  c.frame(P('on'), ON);
+  assert.equal(locked(byLabel(c.root, 'Enable')), true);
+  assert.equal(byLabel(c.root, 'Enable').title, 'not available now');
+  c.frame(P('on'), { ...ON, enable: null, release: 'moving' });
+  assert.equal(locked(byLabel(c.root, 'Release')), true);
+  assert.equal(byLabel(c.root, 'Release').title, 'not available now');
 });

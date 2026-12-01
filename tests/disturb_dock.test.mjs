@@ -31,8 +31,8 @@ const buttons = (body) => body.querySelectorAll('button');
 const kindOf = (b) => (b.className.includes('g-tool') ? 'tool' : b.className.includes('g-ic') ? 'gesture' : 'kind-or-mod');
 const labelled = (body, label) => buttons(body).find((b) => b.attrs['aria-label']?.startsWith(label));
 
-// a lock is the kit's aria-disabled (a seg's kinds) or the native disabled (the gesture buttons, still hand-made): either is off
-const off = (b) => b.disabled === true || b.getAttribute('aria-disabled') === 'true';
+// the kit's controls (the kinds, a seg) are locked by aria-disabled; the dock's hand-made gestures and modifiers (g-*) take native disabled
+const off = (b) => (b.className.startsWith('g-') ? b.disabled === true : b.getAttribute('aria-disabled') === 'true');
 
 test('the dock\'s labels are attributes, not JS expandos (aria-label is what readers and selectors see)', () => {
   const { body } = dock();

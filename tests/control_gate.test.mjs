@@ -16,8 +16,8 @@ const { movePanel } = await import('../web/control/move.js');
 const up = { up: true, paused: false, off: false, lead: null };
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const POWER = (state, o = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...o });
-const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent.startsWith(label));
-// a lock is aria-disabled (the kit's button stays focusable); fix10: the reason node moves out of the button, then textContent === label
+const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
+// a lock is aria-disabled (the kit's button stays focusable); the reason sits outside the button, so textContent is the label
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 
 test('the gate: ok when linked, running, powered and nobody else drives; one reason each, the link first', () => {

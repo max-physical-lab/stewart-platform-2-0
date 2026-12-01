@@ -111,7 +111,7 @@ export function viewCube(v, orbit, parent = document.body) {
     triad.append(g);
     return [line, text];
   });
-  const home = button('⌂', () => orbit.home(), { title: 'home: the starting view, re-centered' });
+  const home = button('⌂', () => orbit.home(), { title: 'home: the starting view, re-centered', attrs: { 'aria-label': 'Home view' } });
   const root = el('div', { class: 'viewcube', tabindex: 0, role: 'group',
     'aria-label': 'view cube: the arrow keys turn the view by 45°, Home for the starting view' },
   el('div', { class: 'stage' }, cube), triad, home);

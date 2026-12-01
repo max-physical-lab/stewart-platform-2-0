@@ -3,6 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { VIEW, state } from '../web/control/pause.js';
+import { install } from './fake_dom.mjs';
+
+install();
 
 test('pause state: the host\'s, until a request of this page shows', () => {
   assert.equal(state(false, null), 'running');
@@ -17,4 +20,28 @@ test('pause view: the badge (with Resume) exactly while paused or resuming', () 
   for (const [s, v] of Object.entries(VIEW)) assert.equal(v.badge, s === 'paused' || s === 'resuming', s);
   assert.equal(VIEW.paused.label, 'Resume');
   assert.equal(VIEW.running.label, 'Pause');
+});
+
+// the toggle's pressed look is aria-pressed (no .on class); a press before the first paint does not throw; a failed send
+// leaves the pressed state at the host's (the send throws: nothing was asked)
+test('the Pause toggle: pressed is aria-pressed; a failed ask returns it to the host\'s state', async () => {
+  const { pauseControl } = await import('../web/control/pause.js');
+  document.addEventListener ??= () => {};
+  let fail = false;
+  const sent = [];
+  const p = pauseControl((on) => { if (fail) throw new Error('link down'); sent.push(on); });
+  p.hello({ paused: false });
+  p.frame({ paused: false, t: 0 });
+  assert.equal(p.button.getAttribute('aria-pressed'), 'false');
+  assert.equal(p.button.classList.contains('on'), false, 'no manual .on class');
+  fail = true;
+  assert.throws(() => p.button.dispatch('click'), /link down/);
+  assert.equal(p.button.getAttribute('aria-pressed'), 'false', 'back to the host\'s running state');
+  fail = false;
+  p.button.dispatch('click');
+  assert.deepEqual(sent, [true]);
+  assert.equal(p.button.getAttribute('aria-pressed'), 'true', 'pausing: pressed');
+  p.frame({ paused: true, t: 1 });
+  assert.equal(p.button.getAttribute('aria-pressed'), 'true');
+  assert.equal(p.button.classList.contains('on'), false);
 });

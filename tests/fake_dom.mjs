@@ -40,6 +40,8 @@ class Node {
   set selectedIndex(i) { this._sel = i >= 0 ? this.children[i] ?? null : null; }
   getAttribute(k) { return k === 'class' ? (this.className || null) : (this.attrs[k] ?? null); }
   removeAttribute(k) { delete this.attrs[k]; if (k === 'class') this.className = ''; if (k === 'id') this.id = ''; if (k === 'hidden') this.hidden = false; }
+  // focus: the one focused node (document.activeElement), as a browser keeps it
+  focus() { globalThis.document.activeElement = this; }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   dispatch(type) { for (const fn of this.listeners[type] ?? []) fn({ type, target: this }); }
   // a node moves: appended, it leaves its old parent (parentNode, as in a browser); a fragment's children move in, the fragment empty
@@ -120,7 +122,7 @@ class DOMParser {
 
 export function install() {
   const body = new Node('body');
-  globalThis.document = { body, createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
+  globalThis.document = { body, activeElement: null, createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
     createDocumentFragment: () => Object.assign(new Node('#document-fragment'), { nodeType: 11 }) };
   globalThis.DOMParser = DOMParser;
 }

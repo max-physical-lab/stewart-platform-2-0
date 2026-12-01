@@ -36,3 +36,25 @@ test('Apply sends the preset as the card shows it, and an edit sends only the fi
   apply.dispatch('click');
   assert.deepEqual(sent.at(-1), { type: 'sim', action: 'disturb', kind: 'push', size: 10, hold: 4 });
 });
+
+// Copy and End loads on the Disturb card are the kit's buttons: Copy is locked until the host reports a load (its reason is
+// the title), End loads is in the head and sends the undisturb
+test('Copy is a locked kit button until a load is reported; End loads is a kit button in the head', () => {
+  let cfg;
+  const sent = [];
+  const fakeNode = Object.getPrototypeOf(document.createElement('div'));
+  fakeNode.appendChild ??= function appendChild(c) { this.append(c); return c; }; // the card's event list appends rows with appendChild
+  const card = disturbCard({ add: (c) => { cfg = c; return { root: document.createElement('section'), show() {} }; } }, (m) => sent.push(m));
+  card.configure({ kinds: { push: PRESET }, limits: { push: { force: 10 } }, massMax: 1, dock: { presets: { push: 'push' } } }, null);
+  const all = (roots) => roots.flatMap((n) => [n, ...n.all()]);
+  const copy = all(cfg.body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'copy as command');
+  assert.equal(copy.getAttribute('aria-disabled'), 'true');
+  assert.equal(copy.title, 'nothing applied yet');
+  assert.notEqual(copy.disabled, true, 'no native disabled');
+  const stop = all(cfg.head).find((n) => n.tagName === 'BUTTON' && n.textContent === 'End loads');
+  assert.equal(stop.getAttribute('data-verb'), 'sim.undisturb');
+  stop.dispatch('click');
+  assert.deepEqual(sent, [{ type: 'sim', action: 'undisturb' }]);
+  card.frame({ events: [{ cmd: 'disturb push', say: 'a push', metrics: {}, label: 'push', size: 1, unit: 'N' }], weight: null });
+  assert.equal(copy.getAttribute('aria-disabled'), null, 'a load reported: Copy is on');
+});

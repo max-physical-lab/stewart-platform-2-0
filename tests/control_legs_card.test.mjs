@@ -15,3 +15,10 @@ test('the card asks to show once when frames carry legs and once when they stop;
   assert.deepEqual(calls, [false, true, false]);
   assert.equal(root.hidden, 'untouched');
 });
+
+// the command row wraps (panes.css), so a narrow card keeps its buttons whole
+test('the legs bench command row wraps: flex, wrap', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../web/look/panes.css', import.meta.url), 'utf8');
+  assert.match(css, /\.legs-controls\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+});
