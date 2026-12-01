@@ -12,6 +12,7 @@ from host.cal import geomsolve as ID
 from host.cal import geomstore as GS
 from host.sense import NotPlaceable
 from kin import lash as LA
+from kin.lash import crank_ik
 from kin.crank import CrankIK
 
 from . import DATA, RECS
@@ -53,7 +54,7 @@ def judge(prob: ID.Problem, values: dict, rows: list[dict]) -> list[dict]:
     the crank error (deg) with and without the backlash term, the camera's own noise on it (deg: J C J^T of the pose's covariance),
     the crank tip's displacement (mm). A row the camera does not place, or a leg does not reach, is kept with its reason."""
     ik = prob.ik(values)
-    geo = getattr(ik, "geo", ik)
+    geo = crank_ik(ik)
     vb = prob.sources["board"]
     out = []
     for r in rows:

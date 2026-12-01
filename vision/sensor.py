@@ -197,4 +197,4 @@ class VisionSensor:
                 "detect_ms": {"mean": float(np.mean(ms)) if ms else float("nan"), "p95": q(ms, 95), "max": q(ms, 100)},
                 "ready_minus_t_ms": {"mean": 1e3 * float(np.mean(lat)) if lat else float("nan"), "p95": 1e3 * q(lat, 95)},
                 "conf_mean": float(np.mean(conf)) if conf else float("nan"), "stamp_lag_s": self.stamp_lag,
-                "source": getattr(self.source, "info", {})}
+                "source": self.source.info}

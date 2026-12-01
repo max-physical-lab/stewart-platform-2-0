@@ -37,7 +37,7 @@ class DriveBank:
         F[:, S_V] = F[:, S_SLEW] = math.inf  # Servo(p, 0, 0): target, r, rd 0
         for i, c in enumerate(clocks):  # the delays a Drive derives, from a Drive (hw/drive.py owns them)
             ref = Drive(p, td[i], float(abs0[i]), c)
-            F[i, STALL_LAG] = getattr(ref, "stall_lag", 0.0)  # 0x9D's lag past its window, where modeled
+            F[i, STALL_LAG] = ref.stall_lag  # 0x9D's lag past its window, where modeled
             if c:
                 I[i, CLOCKED] = 1
                 F[i, PERIOD], F[i, NEXT_TICK], F[i, DEAD] = c[0], c[1], ref.dead

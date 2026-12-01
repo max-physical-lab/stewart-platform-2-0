@@ -61,7 +61,7 @@ def on_meshes(margin: float, slack: float | None = None) -> float:
 
 
 def _queries():
-    q = getattr(_TLS, "q", None)
+    q = getattr(_TLS, "q", None)  # (c) a thread-local: unset in each thread until its first query
     if q is None:
         within, contacts = coal.CollisionRequest(), coal.CollisionRequest()
         within.num_max_contacts, within.enable_contact = 1, False
@@ -78,9 +78,10 @@ class Collider:
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement: Placement = place
-        if getattr(scene, "render", False) and terms.SLACK:  # (design variants: collision meshes)
+        if scene.render and terms.SLACK:  # (design variants: collision meshes)
             raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
         self.parts = []
+        self._probe = None  # this collider's one Probe (space/probe.py Probe.of)
         for e in scene.catalog["parts"]:
             if e.get("collide") is False:  # enclosed by another part that is tested (gearbox internals)
                 continue

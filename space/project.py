@@ -107,7 +107,7 @@ def _bisect(sp, P, at, a, b, s0, stop, tol_u):
 
 def ladder(sp) -> list:
     """sp and its twins at error balls e·2^j (j = 1 … LADDER): one collider, its tables and probe."""
-    if getattr(sp, "_ladder", None) is None:
+    if sp._ladder is None:
         from .space import Space
         e, rho = sp.err["e"], sp.err["rho"]
         sp._ladder = [sp] + [Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2 ** j, "rho": rho})

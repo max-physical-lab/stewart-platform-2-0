@@ -49,6 +49,6 @@ class Index:
             names = named(node, pkg)
             for m in names:
                 out |= self.module(m)
-            if not getattr(node, "level", 0):
+            if not (node.level if isinstance(node, ast.ImportFrom) else 0):
                 out |= {PKG + top for m in names if (top := m.split(".")[0]) not in self.own}
         return out

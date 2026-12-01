@@ -55,7 +55,7 @@ class Probe:
 
     def __init__(self, collider: Collider):
         C = self.C = collider
-        if getattr(C, "_moved", False):  # its bounds (drift.py, bolted_hit) take a part's slot transform as its mesh's
+        if C._moved:  # its bounds (drift.py, bolted_hit) take a part's slot transform as its mesh's
             raise ValueError("Probe: a collider with rest transforms (a design variant) is not supported; use check()")
         self.drift = Drift(C)
         n = len(C.pairs)  # per pair, remembered: d (or a lower bound on it), an axis fixed in i's CAD
@@ -126,7 +126,7 @@ class Probe:
     @classmethod
     def of(cls, collider) -> "Probe":
         """The collider's one probe: every space on it shares its memory and culprit."""
-        if getattr(collider, "_probe", None) is None:
+        if collider._probe is None:
             collider._probe = cls(collider)
         return collider._probe
 

@@ -15,7 +15,7 @@ import numpy as np
 from host.cal import geomfit as GF
 from host.cal import geomstore as GS
 from kin.crank import CrankIK
-from kin.lash import load
+from kin.lash import crank_ik, load
 
 from . import DATA
 from . import data as D
@@ -47,7 +47,7 @@ def jumps(data: Path = DATA) -> dict:
 
     rig = rig_of()
     ik = CrankIK(rig)
-    geo = getattr(ik, "geo", ik)
+    geo = crank_ik(ik)
     vb, p = GS.board(D.store(data), rig)
     cam = np.asarray(D.read("anchor", data)["camera"], float)
     p = {**p, "camera": cam}

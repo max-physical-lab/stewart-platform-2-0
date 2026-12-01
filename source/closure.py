@@ -19,7 +19,7 @@ def _imported(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             yield node
         for field in ("body", "orelse", "finalbody", "handlers", "cases"):
-            todo.extend(getattr(node, field, ()))
+            todo.extend(getattr(node, field, ()))  # (c) statement nodes differ in their fields (Try: handlers; Match: cases)
 
 
 def named(node, pkg) -> list[str]:

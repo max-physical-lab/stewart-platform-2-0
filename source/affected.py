@@ -140,7 +140,7 @@ def _names(tree: ast.Module) -> set[str]:
 
 def _declared(tree: ast.Module) -> tuple[str, ...]:
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "SELECTED_BY" for t in node.targets):
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SELECTED_BY" for t in node.targets):
             return tuple(ast.literal_eval(node.value))
     return ()
 

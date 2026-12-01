@@ -34,7 +34,8 @@ def _defs(tree: ast.Module) -> dict[str, ast.stmt | list[str]]:
 
 def _fixture(node) -> tuple[bool, bool]:
     """(is a fixture, is autouse)."""
-    decs = [ast.unparse(d) for d in getattr(node, "decorator_list", [])]
+    decorators = node.decorator_list if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else []
+    decs = [ast.unparse(d) for d in decorators]
     fx = [d for d in decs if "fixture" in d]
     return bool(fx), any("autouse=True" in d for d in fx)
 

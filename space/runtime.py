@@ -169,6 +169,7 @@ class Space:
         self.srv = srv or server()
         self.P: Platform | None = self.srv.space.platform()
         self.signature, self.margin, self.err = self.srv.signature, self.srv.margin, self.srv.err
+        self._ladder: list | None = None  # sp and its twins at error balls e·2^j (space/project.py ladder)
 
     def close(self) -> None:
         """End this platform (idempotent); any later query raises SpaceError."""

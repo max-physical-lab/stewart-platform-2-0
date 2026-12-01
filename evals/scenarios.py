@@ -80,7 +80,7 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
     trial = Trial(p, law, camera=camera, kf=kf, lag=lag(ball, servo, j0),
                   seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief,
                   host_ball=nominal, host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None)
-    attach = getattr(law, "attach", None)
+    attach = getattr(law, "attach", None)  # (c) a policy from outside may read the host's frames itself: most do not
     if attach is not None:  # a policy that reads the host's frames itself (rl/policy.py RLPose)
         attach(trial.mode)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there

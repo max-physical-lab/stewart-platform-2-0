@@ -71,7 +71,7 @@ def digest(path: Path) -> str | None:
 
 
 def _loaded() -> set[str]:
-    return {str(Path(f).resolve()) for m in list(sys.modules.values()) if (f := getattr(m, "__file__", None))}
+    return {str(Path(f).resolve()) for m in list(sys.modules.values()) if (f := getattr(m, "__file__", None))}  # (c) builtin modules have no file
 
 
 if SourceFileLoader.get_code is not _recording_get_code:

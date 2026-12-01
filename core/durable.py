@@ -32,7 +32,7 @@ _NO_FULLSYNC = {errno.ENOTTY, errno.EINVAL, errno.ENOTSUP}  # F_FULLFSYNC refuse
 def _flush(fd: int, *, full: bool) -> None:
     """Push a file's bytes to the platter: F_FULLFSYNC on macOS (fsync alone does not reach it); fsync elsewhere, or where the filesystem
     refuses F_FULLFSYNC with one of _NO_FULLSYNC. Any other failure is the caller's (the write is not durable, so it must not pass)."""
-    f_full = getattr(fcntl, "F_FULLFSYNC", None)
+    f_full = getattr(fcntl, "F_FULLFSYNC", None)  # (c) a platform constant: macOS only
     if full and f_full is not None:
         try:
             fcntl.fcntl(fd, f_full)
