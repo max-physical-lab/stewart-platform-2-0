@@ -136,7 +136,7 @@ class ReadFeed:
             try:
                 self.feed_once()
                 self.error = None
-            except Exception as e:  # the machine's link or the status: kept; the feed carries on
+            except Exception as e:  # noqa: BLE001 the machine's link or the status: kept; the feed carries on
                 self.error = f"{type(e).__name__}: {e}"
             time.sleep(self.period)
 

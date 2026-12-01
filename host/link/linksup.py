@@ -151,7 +151,7 @@ class Supervisor(LinkCore):
                 except LinkError as e:
                     self.log.add("reconnect_failed", why=str(e))
                     wait = min(wait * 2, RECONNECT[1])
-            except Exception as e:  # a bug here must not leave a powered machine unsupervised: stop it, reconnect
+            except Exception as e:  # noqa: BLE001 a bug here must not leave a powered machine unsupervised: stop it, reconnect
                 tb = traceback.format_exc()
                 log.error("link reader: %s", tb)
                 try:

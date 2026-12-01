@@ -61,7 +61,7 @@ class LinkWatch:
             if (key != self.last_key and now - self.last_log >= MIN_GAP) or now - self.last_log >= BASELINE:
                 self.last_key, self.last_log = key, now
                 self.log.add("health", **{k: v for k, v in row(now, m).items() if k != "t"})
-        except Exception as e:  # observing must never take the link down
+        except Exception as e:  # noqa: BLE001 observing must never take the link down
             self.log.add("linkwatch_error", where="on_health", error=repr(e))
 
     def snapshot(self, kind: str, **why) -> None:
@@ -82,5 +82,5 @@ class LinkWatch:
                     last_sec = t
             pinned = self.log.pin_raw(f"{self.snaps}")
             self.log.add("fault_snapshot", cause=kind, **why, health_tail=tail, health_trend=trend, link=dict(self.stats), pinned_raw=pinned)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 logged in the link log
             self.log.add("linkwatch_error", where="snapshot", error=repr(e))
