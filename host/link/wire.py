@@ -74,6 +74,7 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
 
 # One Struct per layout: encode and decode take every size and offset from these, so no byte count is written twice.
 _SEQ = struct.Struct("<H")
+_CRC = struct.Struct("<H")  # the frame's trailing CRC-16
 _TARGET = struct.Struct("<q6f")  # tag µs, q
 _POWER = struct.Struct("<HB")  # seq, action code
 _POWER_LEG = struct.Struct("<HBB")  # seq, action code, leg (reboot)
@@ -171,7 +172,7 @@ def decode(raw: bytes):
     body = cobs_decode(raw)
     if len(body) < 3 or len(body) > MAX_FRAME:
         raise WireError(f"frame of {len(body)} bytes")
-    if struct.unpack("<H", body[-2:])[0] != crc16(body[:-2]):
+    if _CRC.unpack(body[-2:])[0] != crc16(body[:-2]):
         raise WireError("bad CRC")
     kind, p = body[0], body[1:-2]
     try:

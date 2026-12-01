@@ -87,6 +87,27 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
     assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "origin", "reply", "status", "health"}
 
 
+def _golden(kind: str) -> tuple[dict, bytes]:
+    (case,) = [c for c in GOLD["frames"] if c["fields"]["type"] == kind]
+    return case["fields"], bytes.fromhex(case["hex"])
+
+
+def test_health_decodes_field_by_field_to_the_golden_fields():
+    # (field by field, so a decode that swaps two fields with equal values is still caught)
+    f, raw = _golden("health")
+    (m,) = wire.Decoder().feed(raw)
+    scalars = ("seq", "f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused", "reset", "up_ms", "turns_crc")
+    assert {k: getattr(m, k) for k in scalars} == {k: f[k] for k in scalars}
+    tuples = ("asks", "misses", "skips", "slips", "giveups", "tec", "rec", "turns")
+    assert {k: getattr(m, k) for k in tuples} == {k: tuple(f[k]) for k in tuples}
+
+
+def test_origin_decodes_field_by_field_to_the_golden_fields():
+    f, raw = _golden("origin")
+    (m,) = wire.Decoder().feed(raw)
+    assert m.seq == f["seq"] and m.turns == tuple(f["turns"])
+
+
 def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():
     with pytest.raises(wire.WireError):
         wire.encode(wire.StatusMsg(1, Status(np.zeros(6), np.full(6, 1e300), "on", ("on",) * 6, None, False, 0.0, 0.0)))  # float32 overflow
