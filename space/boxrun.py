@@ -25,17 +25,16 @@ import argparse
 import itertools
 import json
 import math
-import multiprocessing as mp
 import os
 import tempfile
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from .box import AXES, COVER, DEPTH, LIMIT, Closer, arm_of, base, certify_box, frame, need, pose_of, why
-from .cores import die_with_parent, workers
+from .cores import workers
 from .project import LADDER
 from .scene import ASSETS
 
@@ -51,7 +50,6 @@ def _start(signature: str, home, axes, own, pivot=None) -> None:
     global _closer
     from space.runtime import server
 
-    die_with_parent()
     srv = server()
     if srv.signature != signature:
         raise SystemExit(f"box: the workers' motion space is another ({srv.signature} vs {signature}): run `npm run space`")
@@ -193,8 +191,8 @@ def main(argv=None) -> dict:
     if err is None:
         raise SystemExit("box: the motion space has no error ball (the cover needs it): run `npm run space`")
     pivot = None if a.pivot is None else [0.0, 0.0, pivot_height(a.pivot, ms)]
-    with ProcessPoolExecutor(n, mp.get_context("spawn"), initializer=_start,
-                             initargs=(srv.signature, home, axes, own, pivot)) as ex:
+    with procpool.pool(n, initializer=_start,
+                       initargs=(srv.signature, home, axes, own, pivot)) as ex:
         box = certify_box(srv.space, home, axes, limit, own,
                           Pool(ex, n, axes, home, limit, err["e"], err["rho"], own, pivot=pivot), pivot)
     out = {"signature": srv.signature, "home": home, "err": dict(err), "wall": "fast", "ladder": LADDER,

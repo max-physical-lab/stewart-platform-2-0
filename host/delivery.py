@@ -40,12 +40,12 @@ from __future__ import annotations
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from plant.plant import Plant
 from plant.servo import load
 from plant.terms import MACRO_DEFAULT
@@ -128,7 +128,7 @@ def measure(n: int = 1) -> dict:
     """Over SEEDS × PHASES."""
     p, _ = load()
     kvkp = p["kv"] * p["kp"]
-    with ProcessPoolExecutor(n) as ex:
+    with procpool.pool(n) as ex:
         per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
     return {"spread": 2 * peak / kvkp - 1 / RATE, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE),

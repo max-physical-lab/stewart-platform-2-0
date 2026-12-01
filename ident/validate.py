@@ -13,12 +13,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import multiprocessing as mp
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from . import latency, servo, suite, tapfit
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 from core import paths
@@ -153,7 +152,7 @@ def main() -> None:
     ap.add_argument("--store", type=Path, default=None, help="the calibration store: the verdict goes into its validate section (calrun.step.run)")
     a = ap.parse_args()
     ik = _env()[1]
-    with ProcessPoolExecutor(workers(), mp_context=mp.get_context("spawn")) as pool:
+    with procpool.pool(workers()) as pool:
         kept = a.reuse and (a.out / "machine" / "servo.npz").exists()
         real = Dossier(a.real) if a.real else Dossier(a.out / "machine") if kept else record(hidden(a.case), a.out / "machine", pool, ik)
         est = analyse(real)

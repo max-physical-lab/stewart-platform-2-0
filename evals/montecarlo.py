@@ -18,12 +18,12 @@ from __future__ import annotations
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from core import paths
 from host.host import BELIEFS
 from space import shard
@@ -120,7 +120,7 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(args.seed)
     jobs = shard.take([(i, *draw(rng, args.latency, args.noise, args.level)) for i in range(args.n)], args.shard)  # all drawn first: k shards = the whole run
-    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief, args.perturb)) as ex:  # space/cores.py
+    with procpool.pool(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief, args.perturb)) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
     res = result(args.n, args.seed, args.ctl, args.kf, trials, args.belief, {"perturb": args.perturb, "level": args.level, "latency": args.latency, "noise": args.noise})
     if args.shard:  # shard: trials only

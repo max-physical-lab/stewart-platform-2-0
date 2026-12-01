@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -223,3 +224,37 @@ def test_the_push_gate_fails_on_the_c_unit_result() -> None:
     assert "make -s -C firmware/g474 test" in text
     assert "cu=$sel" in text  # an error from the selection fails the gate
     assert re.search(r"\[ \$py -eq 0 \] && \[ \$nd -eq 0 \] && \[ \$cu -eq 0 \] \|\| exit 1", text), "the final gate lacks $cu"
+
+
+POOL_OWNER = "core/procpool.py"  # the only module that builds a process pool: spawn, and its workers end with their parent
+
+
+def builds_a_process_pool(call: ast.Call) -> bool:
+    """A ProcessPoolExecutor(...) or a multiprocessing pool (mp.Pool, get_context(...).Pool, ctx.Pool)."""
+    f = call.func
+    if isinstance(f, ast.Name):
+        return f.id == "ProcessPoolExecutor"
+    if not isinstance(f, ast.Attribute):
+        return False
+    if f.attr == "ProcessPoolExecutor":
+        return True
+    if f.attr != "Pool":
+        return False
+    v = f.value
+    if isinstance(v, ast.Name):
+        return v.id in {"mp", "multiprocessing", "ctx"}
+    return isinstance(v, ast.Call) and getattr(v.func, "attr", getattr(v.func, "id", "")) == "get_context"
+
+
+def test_process_pools_are_built_only_in_the_owner() -> None:
+    """core/procpool.py pool() is the one constructor: it fixes the spawn context and makes workers die with their parent.
+    A pool built anywhere else lacks both (the 19 orphans of 2026-10-21)."""
+    built: dict[str, list[int]] = {}
+    for f in tracked(".py"):
+        for node in ast.walk(ast.parse((ROOT / f).read_text(), f)):
+            if isinstance(node, ast.Call) and builds_a_process_pool(node):
+                built.setdefault(f, []).append(node.lineno)
+    assert POOL_OWNER in built, "the owner constructs no pool: the detector sees nothing"
+    elsewhere = {f: ls for f, ls in built.items() if f != POOL_OWNER}
+    assert not elsewhere, f"build pools with core.procpool.pool(n, initializer=...): {elsewhere}"
+

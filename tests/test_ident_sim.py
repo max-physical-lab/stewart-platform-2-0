@@ -2,12 +2,11 @@
 
 Heavy (a plant a run): go through the lane (`sh tools/lane.sh 4 uv run pytest tests/test_ident_sim.py`)."""
 
-import multiprocessing as mp
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pytest
 
+from core import procpool
 from kin.crank import CrankIK
 from plant.sensor import CameraSpec
 from host.cal import calibrate as C
@@ -37,7 +36,7 @@ def stand(args):
 
 @pytest.fixture(scope="module")
 def pool():
-    with ProcessPoolExecutor(WORKERS, mp_context=mp.get_context("spawn")) as ex:
+    with procpool.pool(WORKERS) as ex:
         yield ex
 
 

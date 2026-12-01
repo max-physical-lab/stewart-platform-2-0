@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from host.cal import geomfit as GF
 from host.cal import geomsolve as ID
 from host.cal import geomstore as GS
@@ -122,7 +122,7 @@ def variants(data: Path = DATA, jobs: int = 3, max_nfev: int = 300, log=print, o
     """Every VARIANTS fit (`only`: those named), `jobs` at a time; each also written as variants/<name> as it ends."""
     names = [n for n in VARIANTS if only is None or n in only]
     out = {}
-    with ProcessPoolExecutor(max_workers=jobs) as ex:
+    with procpool.pool(jobs) as ex:
         for name, doc in ex.map(variant, names, [data] * len(names), [max_nfev] * len(names)):
             D.write(f"variants/{name}", doc, data)
             log(f"variant {name}: held-out tip p95 {doc['held_out'].get('tip_mm', [None] * 2)[1]} mm, region rho {doc['region']['rho']}")

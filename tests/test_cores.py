@@ -2,6 +2,7 @@
 
 import pytest
 
+from core import procpool
 from space import cores
 
 
@@ -27,9 +28,8 @@ def test_a_cap_that_is_not_a_count_is_refused(monkeypatch, v):
 
 
 _PARENT = """
-import multiprocessing as mp, os, sys, time
-from concurrent.futures import ProcessPoolExecutor
-from space.cores import die_with_parent
+import os, time
+from core.procpool import pool
 
 def spin(_):
     print(os.getpid(), flush=True)
@@ -37,17 +37,18 @@ def spin(_):
         pass
 
 if __name__ == "__main__":
-    ex = ProcessPoolExecutor(1, mp.get_context("spawn"), initializer=die_with_parent)
-    ex.submit(spin, 0)
-    time.sleep(60)
+    ex = pool(2)
+    for i in range(2):
+        ex.submit(spin, i)
+    time.sleep(5)  # the workers are spinning by now: exit with them busy, no cleanup
+    os._exit(0)
 """
 
 
 def test_a_pool_worker_dies_with_its_parent(tmp_path):
-    """space/cores.py die_with_parent: a SIGKILLed parent's busy worker exits within seconds."""
+    """core/procpool.py pool: the parent's os._exit (no cleanup, no SIGKILL) leaves no busy worker running within seconds."""
     import os
     import select
-    import signal
     import subprocess
     import sys
     import time
@@ -64,18 +65,30 @@ def test_a_pool_worker_dies_with_its_parent(tmp_path):
     (tmp_path / "parent.py").write_text(_PARENT)
     env = {**os.environ, "PYTHONPATH": str(Path(__file__).parents[1])}
     proc = subprocess.Popen([sys.executable, str(tmp_path / "parent.py")], stdout=subprocess.PIPE, text=True, env=env)
-    child = None
+    workers: list[int] = []
     try:
         assert proc.stdout is not None
-        assert select.select([proc.stdout], [], [], 60)[0], "the worker never started"
-        child = int(proc.stdout.readline())  # the worker is spinning
-        proc.send_signal(signal.SIGKILL)
-        proc.wait(10)
+        while len(workers) < 2:  # each spinning task reports its worker's pid
+            assert select.select([proc.stdout], [], [], 60)[0], "the workers never started"
+            workers.append(int(proc.stdout.readline()))
+        proc.wait(30)  # the parent's os._exit
         t0 = time.time()
-        while alive(child) and time.time() - t0 < 10:
+        while any(alive(w) for w in workers) and time.time() - t0 < 5:
             time.sleep(0.2)
-        assert not alive(child), "the worker outlived its parent"
+        assert not any(alive(w) for w in workers), f"workers outlived their parent: {[w for w in workers if alive(w)]}"
     finally:
         proc.kill()
-        if child is not None and alive(child):
-            os.kill(child, signal.SIGKILL)
+        for w in workers:
+            if alive(w):
+                os.kill(w, 9)
+
+
+def test_the_pool_is_spawn_and_runs_its_initializer_after_die_with_parent(monkeypatch):
+    calls = []
+    monkeypatch.setattr(procpool, "die_with_parent", lambda: calls.append("die"))
+    procpool._chained(lambda *a: calls.append(a), (1, 2))
+    assert calls == ["die", (1, 2)]  # the parent watch comes first, whatever the caller's initializer does
+    made = {}
+    monkeypatch.setattr(procpool, "ProcessPoolExecutor", lambda n, **kw: made.update(n=n, **kw))
+    procpool.pool(3, initializer=print, initargs=("x",))
+    assert made["n"] == 3 and made["mp_context"].get_start_method() == "spawn" and made["initargs"] == (print, ("x",))

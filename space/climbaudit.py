@@ -11,14 +11,13 @@ Sampled, not proven (as the oracle).
 from __future__ import annotations
 
 import json
-import multiprocessing as mp
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from core import procpool
 from core import paths
 from .project import ladder, ranges
 from .scene import home_pose
@@ -82,7 +81,7 @@ def main(workers: int, n: int, count: int) -> None:
     jobs = [(*p, n) for p in passes(sp, poses)]
     print(f"{len(jobs)} balls above e at {len(poses)} poses ({time.perf_counter() - t0:.0f} s)", flush=True)
     levels = {}
-    with ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init) as pool:
+    with procpool.pool(workers, initializer=_init) as pool:
         for m, (pose, k, fail, worst, samples) in enumerate(pool.map(_audit, jobs)):
             lv = levels.setdefault(k, {"balls": 0, "samples": 0, "least": np.inf, "failures": []})
             lv["balls"], lv["samples"], lv["least"] = lv["balls"] + 1, lv["samples"] + samples, min(lv["least"], worst)

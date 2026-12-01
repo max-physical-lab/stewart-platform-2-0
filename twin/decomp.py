@@ -11,7 +11,6 @@ run in a process pool, one decomposition per process.
 
 from __future__ import annotations
 
-import concurrent.futures as cf
 import hashlib
 import json
 import os
@@ -21,6 +20,8 @@ from pathlib import Path
 
 import coacd
 import numpy as np
+
+from core import procpool
 
 THRESHOLD = 0.05  # CoACD's concavity threshold (its default: a piece's concavity is at most this, relative)
 MAX_PIECES = 48  # the most convex pieces a part is cut into: crank_yoke clamp_b, measured: 8 → 2.91×, 16 → 2.19×,
@@ -70,7 +71,7 @@ def convex_pieces_many(inputs: list[tuple[np.ndarray, np.ndarray, int]]) -> list
     miss = [i for i, o in enumerate(out) if o is None]
     if miss:
         jobs = [inputs[i] for i in miss]
-        with cf.ProcessPoolExecutor(min(len(jobs), os.cpu_count() or 1)) as ex:
+        with procpool.pool(min(len(jobs), os.cpu_count() or 1)) as ex:
             for i, pieces in zip(miss, ex.map(_run, jobs), strict=True):
                 out[i] = pieces
                 _store(CACHE / f"{keys[i]}.npz", pieces)

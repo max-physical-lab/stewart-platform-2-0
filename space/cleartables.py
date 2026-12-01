@@ -13,13 +13,12 @@ host's engine, the space search) a missing or stale file is an error
 
 from __future__ import annotations
 
-import multiprocessing as mp
 import time
-from concurrent.futures import ProcessPoolExecutor
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from core import procpool
 from . import clearance as cl
 from .jsjson import stringify
 from .limits import fnv, partner_signature
@@ -60,7 +59,7 @@ def build(workers: int, margin: float, out=None, log=print) -> dict:
     t0 = time.perf_counter()
     inner = cl.reach_box(scene.rig)
     got: dict[int, tuple[np.ndarray, int]] = {}
-    with ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init, initargs=(margin, inner)) as pool:
+    with procpool.pool(workers, initializer=_init, initargs=(margin, inner)) as pool:
         for n, (j, child, q) in enumerate(pool.map(_build, range(len(specs)), chunksize=4)):
             got[j] = child, q
             if n % 250 == 0:

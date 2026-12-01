@@ -14,13 +14,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import multiprocessing as mp
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from . import bringup
 from core import paths
 from host.cal.calfile import CalFile
@@ -127,7 +126,7 @@ def main() -> int:
     print("\n== recovered vs the hidden truth")
     for k, v in rec.items():
         print(f"  {k}: {v if isinstance(v, (bool, dict, str)) else np.round(v, 4).tolist()}")
-    with ProcessPoolExecutor(workers(), mp_context=mp.get_context("spawn")) as pool:
+    with procpool.pool(workers()) as pool:
         s = sessions(a.dir, truth, a, pool)
     print("\n== sessions on the hidden machine (ref: the sim as the benches draw it; uncal: this machine, nominal host; cal: this machine, calibrated host)")
     for mode in ("balance",):

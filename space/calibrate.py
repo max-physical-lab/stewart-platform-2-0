@@ -31,13 +31,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import multiprocessing as mp
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from . import nbfall, reach
 from .collide import Collider
 from .cores import workers
@@ -210,7 +209,7 @@ def main() -> None:
     t0, got = time.perf_counter(), {c: [] for c in CLASSES}
     poses = skipped = short = 0
     missed = []
-    with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn"), initializer=_init, initargs=(dict(ERR),)) as pool:
+    with procpool.pool(a.workers or workers(), initializer=_init, initargs=(dict(ERR),)) as pool:
         futs = [pool.submit(_job, lab, pts, a.n, a.step, out) for lab, pts, out in jobs]
         for n, f in enumerate(futs):
             lab, rows, m, sk, miss = f.result()

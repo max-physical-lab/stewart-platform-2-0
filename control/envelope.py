@@ -49,15 +49,15 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import multiprocessing as mp
 import os
 import tempfile
 import time
-from concurrent.futures import FIRST_EXCEPTION, Executor, ProcessPoolExecutor, wait
+from concurrent.futures import FIRST_EXCEPTION, Executor, wait
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from space.cores import workers
 from space.space import FAST
 from space.runtime import Space, current_signature
@@ -197,7 +197,7 @@ def main() -> None:
     if current_signature() != signature:  # here first, cheaply: in a worker it only breaks the pool
         raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
                          f"({signature} vs {current_signature()}): run `npm run space`")
-    with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_start, initargs=(signature,)) as ex:
+    with procpool.pool(a.workers, initializer=_start, initargs=(signature,)) as ex:
         balls = caps(home, pivots, ex)
     for name, r in balls.items():
         print(f"{name:8} pivot {r['pivot']:.2f} mm: cap {r['cap']:.2f}° covered, {r['sampled']:.2f}° sampled "

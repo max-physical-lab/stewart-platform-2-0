@@ -17,14 +17,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import multiprocessing as mp
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from .oracle import N, N_PATH, STEP, Oracle, certified
 from .cores import count, workers
 from .pipeline import tasks_path
@@ -81,7 +80,7 @@ def main() -> None:
     print(f"{a.doc} ({doc['signature']}): {len(jobs)} claims, {a.n} samples per family at a claim's end, "
           f"{a.n_path} along its path every {a.step} mm/deg", flush=True)
     a.workers = a.workers or workers()  # space/cores.py
-    with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_init) as pool:
+    with procpool.pool(a.workers, initializer=_init) as pool:
         futs = [pool.submit(_one, lab, paths, a.n, a.n_path, a.step, end, skip) for lab, paths, end, skip in jobs]
         for f in futs:
             lab, why, worst, m, s, reached = f.result()

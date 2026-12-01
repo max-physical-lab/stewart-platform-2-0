@@ -23,12 +23,12 @@ import json
 import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
-from multiprocessing import get_context
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
+from core import procpool
 from space.cores import workers
 from space.limits import Limits
 from space.trajectory import Walker, place
@@ -147,7 +147,7 @@ def walkers(n: int) -> ProcessPoolExecutor:
     joint tables fail here, with their reason, not as a broken pool."""
     rig, catalog = rig_of(ASSETS), json.loads((ASSETS / "catalog.json").read_text())
     Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, catalog)
-    return ProcessPoolExecutor(n, mp_context=get_context("spawn"), initializer=_start)
+    return procpool.pool(n, initializer=_start)
 
 
 def _walk(pool, runs: list, handled: list, limited: list) -> list:
@@ -176,7 +176,7 @@ def survey(xml: Path, log=print) -> list:
     procs = workers()  # space/cores.py
     pool = walkers(procs)
     try:
-        with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
+        with procpool.pool(procs) as ex:
             runs = list(ex.map(_run, [(xml, legs, at) for (_, _, legs), at in zip(jobs, ats, strict=True)]))
         names_ = [n for n, _, _ in jobs]
         walked = _walk(pool, [samples(m, rig, f) for f in runs], handled, limited)

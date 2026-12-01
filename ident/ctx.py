@@ -8,13 +8,13 @@ and, if a file is missing, says exactly what to record (`need`). The analysis ne
 
 from __future__ import annotations
 
-import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from host.cal.calfile import CalFile, NeedsData
 from space.cores import workers
 from .truth import Truth
@@ -79,7 +79,7 @@ class Ctx:
     @property
     def pool(self) -> ProcessPoolExecutor:
         if self._pool is None:
-            self._pool = ProcessPoolExecutor(workers(), mp_context=mp.get_context("spawn"))
+            self._pool = procpool.pool(workers())
         return self._pool
 
     def close(self) -> None:

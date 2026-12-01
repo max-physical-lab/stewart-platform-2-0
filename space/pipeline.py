@@ -34,14 +34,13 @@ key; this module writes home without it.
 from __future__ import annotations
 
 import json
-import multiprocessing as mp
 import os
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from core import procpool
 from core import paths
 from .cleartables import require
 from .collide import CLEAR, Collider
@@ -182,7 +181,7 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
              for s in (-1, 1)]
     tasks.sort(key=lambda t: t[:2] != ("axis", 5))  # yaw is the long pole: first, so it overlaps the others
     G = symmetries(scene.rig)
-    pool = ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init)
+    pool = procpool.pool(workers, initializer=_init)
     try:
         ext = {task: pool.submit(_extreme, *task) for task in tasks}
         trees = [pool.submit(_explore, budget["explore_n"], i + 1) for i in range(budget["explorers"])]  # first 6: the assets' own

@@ -2,11 +2,10 @@
 `excite` stream (docs/bringup.md §3). The fit's td is host tick → the shaft starts: the hidden drive's own td plus what the G474 and
 the buses add (sim.chain_delay). Heavy (a plant a run, ~20 s of simulated stream, a fit): lane."""
 
-import multiprocessing as mp
-from concurrent.futures import ProcessPoolExecutor
 
 import pytest
 
+from core import procpool
 from plant.params import drive
 from plant.plant import ASSETS
 from plant.servo import load
@@ -56,7 +55,7 @@ def one(name):
 
 @pytest.fixture(scope="module")
 def fits():
-    with ProcessPoolExecutor(WORKERS, mp_context=mp.get_context("spawn")) as ex:
+    with procpool.pool(WORKERS) as ex:
         return dict(zip(CASES, ex.map(one, CASES), strict=True))
 
 

@@ -56,26 +56,5 @@ def workers() -> int:
     return max(1, min(n, round(idle)))
 
 
-def die_with_parent() -> None:
-    """Call in a pool worker's initializer: the worker exits within about a second of its parent's death (a
-    poll between calls: a long C call that holds the GIL, coal's, delays it). A pool's workers outlive a
-    SIGKILLed or timed-out parent until their task ends (re-parented to init), and a long task spins on for
-    its whole length beside the next run (19 such on oscar, 2026-10-21). The parent is the pool's own pid
-    (multiprocessing.parent_process), so a parent already dead when this runs still counts."""
-    import multiprocessing as mp
-    import threading
-    import time
-
-    proc = mp.parent_process()
-    parent = proc.pid if proc is not None and proc.pid is not None else os.getppid()
-
-    def watch():
-        while os.getppid() == parent:
-            time.sleep(1.0)
-        os._exit(1)
-
-    threading.Thread(target=watch, name="die-with-parent", daemon=True).start()
-
-
 if __name__ == "__main__":
     print(workers())

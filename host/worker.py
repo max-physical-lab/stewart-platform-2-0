@@ -54,6 +54,8 @@ from typing import Any
 
 from hwc.serve.qos import set_class
 
+from core.procpool import parent_gone
+
 DEFAULT = 0x15  # QOS_CLASS_DEFAULT (sys/qos.h), below the live threads' 0x21
 POLL = 0.02  # s between a held child's looks at its gate
 
@@ -83,7 +85,7 @@ class Flag:
     def wait(self) -> None:
         """In the child: until set; if its parent is gone meanwhile (re-parented), the child ends."""
         while not self.v.value:
-            if os.getppid() != self.parent:
+            if parent_gone(self.parent):
                 raise SystemExit("the worker's parent is gone")
             time.sleep(POLL)
 
