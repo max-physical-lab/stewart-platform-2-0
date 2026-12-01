@@ -20,7 +20,7 @@ export const MAX_DELAY = 0.25; // s
 const EASE = 0.01; // s per s: how fast base rises and delay falls
 const MAX_QUEUE = 120; // frames held at most (2 s): past it, all are handed on
 
-export function makePlayout(deliver, now) {
+export function makeHandOn(deliver, now) {
   let q = [], lags = [], base = null, delay = 0, last = null; // q: frames, and after()'s {run} among them
   const hand = (x) => (x.run ? x.run() : deliver(x));
   function push(f) {
@@ -36,9 +36,10 @@ export function makePlayout(deliver, now) {
     q.push(f);
     if (q.length > MAX_QUEUE) flush();
   }
-  function tick() { // hand on every frame now due, in order (and the messages queued behind them)
+  function tick() { // hand on every frame now due, in order (and the messages queued behind them); true while some are still held
     const t = now();
     while (q.length && (q[0].run || q[0].w + base + delay <= t)) hand(q.shift());
+    return q.length > 0;
   }
   function flush() { const was = q; q = []; for (const x of was) hand(x); }
   // fn once the frames pushed so far are handed on: now, if none is held

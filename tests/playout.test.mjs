@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_DELAY, makePlayout } from '../web/control/playout.js';
+import { MAX_DELAY, makeHandOn } from '../web/control/playout.js';
 
 const FRAME = 1 / 60;
 
@@ -13,7 +13,7 @@ function run(trip, n = 600) {
     last = Math.max(last, 100 + i * FRAME + 5 + trip(i));
     arrive.push([last, { w: 100 + i * FRAME, i }]);
   }
-  const p = makePlayout((f) => got.push([t, f.i]), () => t);
+  const p = makeHandOn((f) => got.push([t, f.i]), () => t);
   let k = 0;
   for (t = 105; t < 105 + n * FRAME + 1; t += 0.001) {
     while (k < arrive.length && arrive[k][0] <= t) p.push(arrive[k++][1]);
@@ -39,7 +39,7 @@ test('a bursty link: handed on FRAME apart, in order, after the second it takes 
 
 test('frames without w (an older host) and a full queue are handed on at once', () => {
   const got = [];
-  const p = makePlayout((f) => got.push(f), () => 0);
+  const p = makeHandOn((f) => got.push(f), () => 0);
   p.push({ i: 0 });
   assert.equal(got.length, 1);
   for (let i = 0; i < 200; i++) p.push({ w: -1e3 + i, i }); // far in the future of a frozen clock
@@ -49,7 +49,7 @@ test('frames without w (an older host) and a full queue are handed on at once', 
 test('after(fn): at once when nothing is held, else behind the frames pushed before it and ahead of the ones after', () => {
   let t = 0;
   const got = [];
-  const p = makePlayout((f) => got.push(f.i), () => t);
+  const p = makeHandOn((f) => got.push(f.i), () => t);
   p.after(() => got.push('none held'));
   assert.deepEqual(got, ['none held']);
   got.length = 0;

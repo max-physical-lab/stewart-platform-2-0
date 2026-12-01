@@ -41,6 +41,8 @@ const CLIENT_ONLY = {
   fatal: 'the hub\'s own signal: hwc.serve.app closes every page\'s socket at it, so no page reads it; the error with fatal: true that follows is the page\'s word (reallive.py:232)',
   power: 'a host-internal Stop, re-queued to its own command loop (reallive.py:318): never written to a page',
 };
+// taken by the line itself, not by a page branch: hwc's link (hwc/operator/link.js) takes every frame and hands it to the pacer (makeHandOn)
+const LINE_OWNED = { frame: 'the hwc line takes frames (hwc/operator/link.js), which go to the pacer; web/control/link.js has no branch for them' };
 
 test('the scan finds the sends it must (an empty or broken scan would pass every other check)', () => {
   for (const t of ['frame', 'error', 'trial', 'recorded', 'planned', 'readiness']) assert.ok(sent.has(t), `no literal send of ${t}`);
@@ -48,7 +50,7 @@ test('the scan finds the sends it must (an empty or broken scan would pass every
 });
 
 test('every type the host sends to a page has a branch in link.js or a client-only allow-list entry', () => {
-  const unhandled = [...sent.keys()].filter((t) => !dispatched.has(t) && !(t in CLIENT_ONLY));
+  const unhandled = [...sent.keys()].filter((t) => !dispatched.has(t) && !(t in CLIENT_ONLY) && !(t in LINE_OWNED));
   assert.deepEqual(unhandled, [], `sent to pages with no branch in web/control/link.js: ${unhandled.map((t) => `${t} (${[...sent.get(t)].join(', ')})`).join('; ')}`);
 });
 
