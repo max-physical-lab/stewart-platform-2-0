@@ -59,13 +59,13 @@ def lash(st: dict, path: Path) -> None:
 
 
 def jumps(j: dict, path: Path) -> None:
-    """Each scanned leg's crank error as the camera sees it (deg; less its own negative side's mean) against its load: the jump, fit-free."""
+    """Each leg's crank error as the camera sees it on its symmetric scan (deg; less its own negative side's mean) against its load."""
     from bench.plot_style import apply_common_style, create_figure, style_axes
 
     apply_common_style()
     fig, ax, _ = create_figure()
     for x in j["jumps"]:
-        if x["jump"] is None or not x["step"]:
+        if x["jump"] is None or not x["step"] or x["rec"] not in j["figure"]:
             continue
         sel = sorted((r for r in j["rows"] if r["scan"] == x["scan"] and r["leg"] == x["leg"]), key=lambda r: r["load"])
         s, lim = x["step"], j["jump_load"]

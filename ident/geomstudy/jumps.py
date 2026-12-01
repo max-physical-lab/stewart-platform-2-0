@@ -3,7 +3,7 @@ error e = (the plate pose the camera sees, through CAD's legs' IK) - (the encode
 store's vision model; per scan and leg, the mean e on the side where that leg's load is >= +JUMP_LOAD less the side <= -JUMP_LOAD
 (`jump`), and the step fitted apart from a slope through it (`step`: the side means take the slope in when a scan runs far).
 
-A constant per leg (its zero, whatever frame the record was taken in: geom-1201d rev 88, geom-1201t rev 92) and the camera's own offset
+A constant per leg (its zero, whatever frame the record was taken in: geom-1201d rev 88, geom-1201t and 1201u rev 92) and the camera's own offset
 cancel in the difference, so the jump is the drive's backlash as the camera sees it, whatever main's fit trades it against (§8)."""
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ from kin.lash import load
 from . import DATA
 from . import data as D
 
-SCANS = ("geom-1201d", "geom-1201t")  # 1201d: legs 3, 4, 5 (scan-*.jsonl); 1201t: legs 0, 1, 2 (geomrec scan, tag scan in stills.jsonl)
+SCANS = ("geom-1201d", "geom-1201t", "geom-1201u")  # 1201d: legs 3, 4, 5 (scan-*.jsonl, loads to +-25); 1201t, 1201u: legs 0-2, 3-5 (geomrec scan)
+FIGURE = ("geom-1201t", "geom-1201u")  # the symmetric scans, one line per leg, drawn (plots.jumps); 1201d's repeat is in the table only
 JUMP_LOAD = 6.0  # load units (kin/lash.py): each side's rest, past the change (host/cal/geomfit.py REGION_LOAD)
 
 
@@ -75,7 +76,7 @@ def jumps(data: Path = DATA) -> dict:
         jump = round(float(side[1].mean() - side[-1].mean()), 3) if len(side[1]) and len(side[-1]) else None
         fit = step(np.array([r["load"] for r in sel]), np.array([r["e"] for r in sel]))
         out.append({"scan": sc, "rec": sel[0]["rec"], "leg": leg, "plus": _side(side[1]), "minus": _side(side[-1]), "jump": jump, "step": fit})
-    return {"camera": cam.round(4).tolist(), "jump_load": JUMP_LOAD, "skipped": skipped, "rows": rows, "jumps": out}
+    return {"camera": cam.round(4).tolist(), "jump_load": JUMP_LOAD, "figure": list(FIGURE), "skipped": skipped, "rows": rows, "jumps": out}
 
 
 def summary(j: dict) -> str:

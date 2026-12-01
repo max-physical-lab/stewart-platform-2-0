@@ -1,4 +1,4 @@
-# 幾何鑑別的原始資料（2026-12-01，REAL，store rev 88；腿 0–2 的掃描在 rev 92）
+# 幾何鑑別的原始資料（2026-12-01，REAL，store rev 88；對稱掃描 t、u 在 rev 92）
 
 > 研究本文（誤差傳播、模型取捨、區域驗收、未解）：[`docs/geometric-identification.md`](../../../docs/geometric-identification.md)。操作步驟：[`docs/bringup.md` §4.2](../../../docs/bringup.md)。
 
@@ -18,7 +18,7 @@ uv run python -m ident.geomstudy plots doc
 | `records/geom-1201X/stills.jsonl` | 第一行 `{header}`：錄製時 store 的 rev、零點、圈數、種子、train／test 數、`rho`（區域錄製）；之後一行一張靜照：`k`、`tag`（train／test／home）、`target`（主機的姿態，mm、deg）、`pre`（低 2° 的進場姿態）、`q`（六腿編碼器角，rad，含主機的校準零點）、`ids`、`px`（角點像素）、`frames`、`mono`、`at` |
 | `records/geom-1201X/link.json` | 錄製怎麼結束（`ended`）與標頭 |
 | `records/geom-1201d/scan-*.jsonl` | 受控掃描：一腿的負載沿 13 步直線穿過換邊；`leg`、`s`（路徑參數）、`pose`、`tau`（當時算的負載）、`q`、`ids`、`px`、`e`（當時 66 參數模型的誤差，僅供參考：`ident/geomstudy` 以模型 B 重算） |
-| `records/geom-1201t/stills.jsonl` | 腿 0、1、2 的受控掃描（rev 92，`geomrec scan --legs 0,1,2`）：home，然後每腿一條經過 home 的直線，負載從 −10 走到 +10（15 張），每腿之間回 home；掃描列 `tag` scan，並帶 `leg`、`s`；其餘欄位同上 |
+| `records/geom-1201t/`、`records/geom-1201u/` | 腿 0–2、腿 3–5 的受控掃描（rev 92，`geomrec scan --legs 0,1,2`、`--legs 3,4,5`）：home，然後每腿一條經過 home 的直線，負載從 −10 走到 +10（15 張），每腿之間回 home；掃描列 `tag` scan，並帶 `leg`、`s`；其餘欄位同上 |
 | `records/pilot-1201/` | 試行（rev 86）：`pilot.jsonl` 每張靜照的多幀偵測（`dets`）與編碼器角 `q1`、`q2`；`tags.json`、`poses.json` 是 train／test 分組與目標姿態；`calibration.json` 是當時的 store |
 | `records/rep-1201/` | 重複性錄製（rev 86，5 個姿態各約 20 次隨機造訪）：`rep.jsonl`、`rep_tags.json`、`rep_poses.json`、`calibration.json`，格式同試行 |
 | `start-calibration.json` | 錄製時的 store（rev 88）：擬合的起點 |
@@ -31,6 +31,6 @@ uv run python -m ident.geomstudy plots doc
 | `study/pilot.json` | 試行只擬合視覺（鏡頭、板圖）前後的留出像素誤差 |
 | `plots/distance.png` | 每張靜照最差腿的尖端誤差對離 home 的距離 |
 | `plots/lash.png` | 掃描三腿扣背隙項前的誤差對負載，與擬合的 β/2·tanh(load/2) |
-| `plots/jumps.png` | 相機直接量的誤差（減去各自負側平均）對負載，五腿；虛線是 c + kL + β/2·sign L |
+| `plots/jumps.png` | 相機直接量的誤差（減去各自負側平均）對負載，每條掃描每腿一條；虛線是 c + kL + β/2·sign L |
 
-錄製一覽（哪些可用、為何中斷）見研究本文 §3。d、f、h、i 屬同一編碼器座標框（rev 88、同零點、圈數 [−2, 1, −2, 1, −2, 1]），是合併擬合的四筆；a、b、c、e、g 是中斷的錄製，保留作為事故紀錄。t 在 rev 92 下錄（rev 90 那次錯誤的 rezero 之後重設了腿 2、3，見研究本文 §9），只進 `jumps`：跳變與常數零點無關，所以不同 rev 的掃描可以並列。
+錄製一覽（哪些可用、為何中斷）見研究本文 §3。d、f、h、i 屬同一編碼器座標框（rev 88、同零點、圈數 [−2, 1, −2, 1, −2, 1]），是合併擬合的四筆；a、b、c、e、g 是中斷的錄製，保留作為事故紀錄。t、u 在 rev 92 下錄（rev 90 那次錯誤的 rezero 之後重設了腿 2、3，見研究本文 §9），只進 `jumps`：跳變與常數零點無關，所以不同 rev 的掃描可以並列。
