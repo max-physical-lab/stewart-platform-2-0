@@ -44,7 +44,9 @@ if [ -n "$all" ]; then
   step basedpyright uv run basedpyright
 else
   base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
-  changed=$( { git diff --name-only --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
+  # the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it
+  changed=$( { git diff --name-only --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
+  [ -z "$changed" ] || changed=$(uv run python -I tools/pyright_scope.py $changed)
   if [ -z "$changed" ]; then
     echo "lint: basedpyright skipped: no .py changed since $(echo "$base" | cut -c1-8) (npm run lint:all checks everything)" >&2
   else
