@@ -136,7 +136,7 @@ def test_a_labelled_service_without_a_rule_is_refused_not_a_keyerror(monkeypatch
     paths.endpoints.cache_clear()
     try:
         monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
-        monkeypatch.setattr(deploygate, "label_pid", lambda label: None)
+        monkeypatch.setattr(deploygate, "label_state", lambda label: (deploygate.NOT_LOADED, None))
         assert "spare" in paths.deployable()
         assert deploygate.main(["spare"]) == deploygate.REFUSED
         assert '"no_rule"' in capsys.readouterr().out

@@ -31,6 +31,7 @@ def core(sent) -> Any:
     c: Any = object.__new__(LinkCore)
     c.tgt_last, c.tgt_changed, c.tgt_changed_g = -1, -math.inf, math.nan
     c.deaf, c.trouble, c.log, c.sent_times = False, None, Log(), deque(sent, maxlen=512)
+    c.clock = SimpleNamespace(held=lambda: False)  # (a link clock never held: the stall check runs)
     return c
 
 
