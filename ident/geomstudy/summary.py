@@ -112,7 +112,7 @@ def load(ld: dict) -> str:
 
 
 def gauge(m: dict, data: Path) -> str:
-    docs = [("B（零點自由）", m)] + [(n, D.read(f"variants/{n}", data)) for n in ("B-widecam@all", "nozero-widecam@all")]
+    docs = [("B@all", m)] + [(p.stem, json.loads(p.read_text())) for p in sorted((data / "study" / "variants").glob("*@all.json"))]
     out = ["| 擬合 | 代價 | px | 全部留出尖端 p95 mm | 相機移動（mm、°） | 主機的 home 實際在（mm、°） | 背隙 ° |", "|---|---|---|---|---|---|---|"]
     for name, s in docs:
         out.append(f"| {name} | {s['cost']:.0f} | {s['px_rms']['board']:.3f} | {_p(s['held_out'], 'tip_mm', 1)} | {s['gauge']['camera']} | "
@@ -140,10 +140,31 @@ def pilot(p: dict) -> str:
             f"（只擬合鏡頭與板子角點，姿態自由；train {p['train_px_after']['board']:.3f} px）")
 
 
-def render(data: Path = DATA) -> str:
+def parts(data: Path = DATA) -> dict[str, str]:
+    """The doc's blocks by key (docs/geometric-identification.md: <!-- geomstudy:KEY --> ... <!-- /geomstudy:KEY -->)."""
     m = D.read("main", data)
-    parts = [("錄製（§3）", records(data)), ("模型比較（§5）", models(data)), ("區域（§7）", region(m)), ("每腿（§7）", legs(m)),
-             ("誤差分箱（§4.4）", bins(m)), ("雜訊與重複性（§2、§4.1）", noise(m, D.read("rep", data))),
-             ("負載的側（§4.3）", load(D.read("load", data))), ("視覺模型（§1、§4.5）", vision(m)), ("共模（§8）", gauge(m, data)), ("掃描（§4.3）", scan(m)),
-             ("前導（§1）", pilot(D.read("pilot", data)))]
-    return "\n\n".join(f"### {t}\n\n{body}" for t, body in parts)
+    return {"records": records(data), "models": models(data), "region": region(m), "legs": legs(m), "bins": bins(m),
+            "noise": noise(m, D.read("rep", data)), "load": load(D.read("load", data)), "vision": vision(m), "gauge": gauge(m, data),
+            "scan": scan(m), "pilot": pilot(D.read("pilot", data))}
+
+
+def render(data: Path = DATA) -> str:
+    return "\n\n".join(f"### {k}\n\n{body}" for k, body in parts(data).items())
+
+
+def synced(text: str, blocks: dict[str, str]) -> str:
+    """`text` with each marked block's body (between the lines <!-- geomstudy:KEY --> and <!-- /geomstudy:KEY -->) replaced by
+    blocks[key]; a key marked but not given, or given but not marked, is an error."""
+    out, rest, seen = [], text, set()
+    while (i := rest.find("\n<!-- geomstudy:")) >= 0:  # (a marker is a line of its own)
+        i += 1
+        j = rest.index("-->", i)
+        key = rest[i + len("<!-- geomstudy:"):j].strip()
+        end = rest.index(f"\n<!-- /geomstudy:{key} -->", j) + 1
+        if key not in blocks:
+            raise KeyError(f"the doc marks {key!r}, which the study does not give")
+        out.append(rest[:j + 3] + "\n" + blocks[key] + "\n")
+        rest, seen = rest[end:], seen | {key}
+    if missing := set(blocks) - seen:
+        raise KeyError(f"the study gives {sorted(missing)}, which the doc does not mark")
+    return "".join(out) + rest

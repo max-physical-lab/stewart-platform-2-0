@@ -58,6 +58,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 - [`docs/simulation.md`](docs/simulation.md)：MuJoCo 模型、驗證數據、佔位值。
 - [`docs/balance-limits.md`](docs/balance-limits.md)：Balance 極限與 Monte Carlo 結果。
 - [`docs/bringup.md`](docs/bringup.md)：實機 bring-up、校準、系統鑑別與硬體需求 H2–H7。
+- [`docs/geometric-identification.md`](docs/geometric-identification.md)：相機校正曲柄的研究——誤差傳播、模型取捨、區域驗收。
 - [`docs/workflow.md`](docs/workflow.md)：指令、推送閘、git 規則。
 - [`docs/compute.md`](docs/compute.md)：felix lane、run.sh、計時。
 - [`docs/entrypoints.md`](docs/entrypoints.md)：行程、埠、launchd、部署。

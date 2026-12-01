@@ -123,6 +123,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/entrypoints.md`](docs/entrypoints.md) | 行程、埠、launchd、部署與 felix 現況 |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |
 | [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別（`ident/`）與硬體需求 H2–H7 |
+| [`docs/geometric-identification.md`](docs/geometric-identification.md) | 相機校正曲柄的研究：誤差傳播、零點＋背隙模型與取捨、區域驗收（原始資料 `bench/results/2026-12-01-geomid/`） |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 硬體清單、待定項、手冊索引 |
 | [`docs/hardware/controller-g474.md`](docs/hardware/controller-g474.md) | G474 控制板韌體：結構、CAN、現行定案 |
 | [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md) | G474 F5 送達韌體規格 |

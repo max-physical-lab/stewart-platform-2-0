@@ -1,4 +1,4 @@
-"""uv run python -m ident.geomstudy [main] [variants] [load] [rep] [pilot] [plots] [summary] [--data DIR] [--jobs N]: see the package."""
+"""uv run python -m ident.geomstudy <steps…> [--data DIR] [--jobs N] [--max-nfev N] [--only A,B]: the steps and what each writes are in the package."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 import time
 from pathlib import Path
 
-from . import DATA, HEAVY, LIGHT
+from . import DATA, DOC, HEAVY, LIGHT
 from . import data as D
 
 
@@ -41,6 +41,10 @@ def run() -> None:
 
             print(render(a.data))
             continue
+        elif step == "doc":
+            from .summary import parts, synced
+
+            DOC.write_text(synced(DOC.read_text(), parts(a.data)))
         print(f"geomstudy: {step} in {time.time() - t0:.0f} s", flush=True)
 
 

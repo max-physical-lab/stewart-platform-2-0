@@ -1,0 +1,14 @@
+{
+ "train": 43,
+ "test": 16,
+ "held_px_before": {
+  "board": 0.5589
+ },
+ "held_px_after": {
+  "board": 0.1232
+ },
+ "train_px_after": {
+  "board": 0.1114
+ },
+ "nfev": 300
+}

@@ -11,13 +11,15 @@ into DATA/plots/; the doc's tables printed from those files only (`summary`), so
     pilot     the pilot (59 stills, rev 86): the vision model alone (lens, map) fitted, the held-out pixel error before and after
     plots     distance.png, lash.png (from main.json)
     summary   the doc's tables (markdown) from the JSON files
+    doc       those tables written into the doc's marked blocks (tests/test_geomstudy.py: the doc is in step with the files)
 
     sh tools/run.sh 4 uv run python -m ident.geomstudy main variants load rep pilot     (heavy: fits of ~200 stills; felix)
-    uv run python -m ident.geomstudy plots summary                                     (light: from the JSON files)"""
+    uv run python -m ident.geomstudy plots doc                                         (light: from the JSON files)"""
 
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "bench" / "results" / "2026-12-01-geomid"
 RECS = ("geom-1201d", "geom-1201f", "geom-1201h", "geom-1201i")  # one encoder frame (rev 88, the same zero and turns)
 HEAVY = ("main", "variants", "load", "rep", "pilot")
-LIGHT = ("plots", "summary")
+LIGHT = ("plots", "summary", "doc")
+DOC = Path(__file__).resolve().parents[2] / "docs" / "geometric-identification.md"  # its marked blocks: `doc` rewrites them
