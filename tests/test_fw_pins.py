@@ -11,7 +11,7 @@ import pytest
 
 from host import currents
 from host.link import linkio
-from host.link.fwcfg import CORE, const
+from host.link.fwcfg import CFG, CORE, const
 
 
 def test_the_working_current_bounds_are_the_firmwares():
@@ -22,8 +22,9 @@ def test_the_working_current_bounds_are_the_firmwares():
 
 
 def test_the_host_silence_budget_is_the_firmwares_usb_fault():
-    """linkio.FW_SILENCE_S is the host's copy of the firmware's USB fault (the G474 holds safe after this much host silence)."""
-    assert linkio.FW_SILENCE_S == const("USB_FAULT")
+    """linkio.FW_SILENCE_S is read from fw_cfg.h's FW_USB_FAULT; the expected value comes from a separate read of the header's text, not the parser."""
+    m = re.search(r"^#define FW_USB_FAULT\s+([0-9.]+)\b", CFG.read_text(), re.M)
+    assert m is not None and linkio.FW_SILENCE_S == float(m.group(1))
 
 
 def test_the_firmware_refusals_quote_the_header_numbers():

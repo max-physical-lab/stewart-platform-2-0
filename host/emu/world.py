@@ -21,6 +21,9 @@ from .drivelink import Q
 from .plants import N, CrudePlant, Plant
 
 FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_enable` are acts
+# The SERVO42D hard-stops 2.6 ms after the heartbeat it is set to (measured: 0x98 at 300 ms stops it at 302.6 ms,
+# docs/hardware/servo42d/09-protection.md); the model stops a drive at the set time plus this. 0 turns the heartbeat off, no offset.
+DRIVE_SILENCE_OFFSET_S = 0.0026
 
 
 class World:
@@ -121,7 +124,7 @@ class World:
                              self._reply(leg, bytes([0x9D, 1])))
             elif code == 0x98:
                 ms = int.from_bytes(d[1:5], "big")
-                dv.set_silence(ta, 0.3026 if ms == 300 else ms / 1e3, self._reply(leg, bytes([0x98, 1])))
+                dv.set_silence(ta, (ms / 1e3 + DRIVE_SILENCE_OFFSET_S) if ms else 0.0, self._reply(leg, bytes([0x98, 1])))
             else:
                 raise AssertionError(f"a frame the model has no drive for: {d.hex()}")
         return fn

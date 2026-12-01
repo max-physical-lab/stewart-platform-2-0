@@ -22,6 +22,7 @@ import time
 from typing import Callable, Protocol
 
 from core import owner
+from .fwcfg import const
 from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write
@@ -32,7 +33,7 @@ WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, an
 # The real port's write budget, derived (X43, 2026-11-29). The G474 holds safe after FW_SILENCE_S of host silence (R38). A write may take at most
 # half of what the worst loop gap leaves of that budget: a stall the host can ride out is latency, not a dead link. The G474 shares its USB 2.0
 # hub with the UVC camera's isochronous stream (felix ioreg): several-ms stalls on its bulk-out are expected, not exceptional.
-FW_SILENCE_S = 0.250  # R38: the firmware holds safe after this much host silence
+FW_SILENCE_S = const("USB_FAULT")  # s: the firmware holds safe after this much host silence (fw_cfg.h FW_USB_FAULT)
 WORST_LOOP_GAP_S = 0.0748  # the worst loop gap of the Master's window (11:26–11:30): the faulted run, 74.8 ms; re-derive when a worse gap is seen
 REAL_WRITE_TIMEOUT = math.floor((FW_SILENCE_S - WORST_LOOP_GAP_S) / 2 * 100) / 100  # 0.08 s: half the rest of the budget, down to 10 ms (the half is a
 # safety factor, not derived: no stall-derived margin is computed yet)
