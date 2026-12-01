@@ -52,6 +52,9 @@ def booted(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, continuity=True)
     s.clock.sleep(5.0)
+    # braked at connect (stopped) before the rezero; a loaded box can lose the emulated link for a moment (fault until the reconnect: 12-01,
+    # the whole suite on felix found it in fault at 5 s), so the wait rides through a reconnect rather than reading the state once
+    assert s.wait(("stopped", "off"), 60.0), s.machine.status()
     rezero.rezero(s, s.machine.status().q.copy(), range(6))  # the reference where the legs stand (the operator's Confirm landing)
     s.clock.sleep(0.3)
     yield s
