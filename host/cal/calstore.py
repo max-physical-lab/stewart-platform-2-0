@@ -26,8 +26,9 @@ from core.paths import calibration_path
 # How long a caller waits for the calhist lock (lock_timeout) when a writer holds it. CalStore.update, fullsync on, 100 updates per run,
 # 2026-12-01 on oscar: at load ~110 (4 runs) median 14 ms, p99 39–66 ms, max 48–143 ms; at load 1.5 (1 run) median 10 ms, p99 16 ms,
 # max 17 ms. The old 0.05 s is under the loaded p99; 0.25 s is ~4× the worst loaded p99 and ~1.7× the worst loaded max. A waiter waits
-# only while the lock is held (a free lock is taken at once), so the longer wait costs a command its refusal, not a tick: the calibration
-# writers run on the command thread or the caltrim worker, never the tick.
+# only while the lock is held (a free lock is taken at once). Who waits for how long: caltrim's worker and the crank rig's trim and current
+# (outside the runner lock) use LOCK_WAIT_S; calwrites.zero_apply, the one store write under the tick's lock, uses 0.05 s (the tick waits at
+# most that long, and a contended lock is refused, not waited on); the CLI uses the default.
 LOCK_WAIT_S = 0.25
 HOST_KEYS = ("legmap", "sign", "turns", "zero", "current_ma")
 STORE_KEYS = ("rev", "write", "host_writes", "geom")  # (the store's own: an actor's change to `geom` is counted, see update)

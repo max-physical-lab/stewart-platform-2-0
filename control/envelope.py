@@ -49,8 +49,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
-import tempfile
 import time
 from concurrent.futures import FIRST_EXCEPTION, Executor, wait
 from pathlib import Path
@@ -66,6 +64,7 @@ from plant.ball import BALLS
 from plant.ball import pivot
 from kin.tilt import tilt_pose, toward
 from plant.plant import Plant
+from core import durable
 
 ASSET = Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json"
 DIRECTIONS = 72  # 5° apart
@@ -206,15 +205,7 @@ def main() -> None:
     if _space_of(data) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the caps were walked: run `npm run space`")
     data["home"]["balance"] = {"wall": FAST, "directions": DIRECTIONS, "refine": REFINE, "step": STEP, "balls": balls}
-    fd, tmp = tempfile.mkstemp(dir=ASSET.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(json.dumps(data, indent=1, ensure_ascii=False))
-        os.chmod(tmp, ASSET.stat().st_mode & 0o777)  # mkstemp's 0600 otherwise
-        os.replace(tmp, ASSET)  # readers see the old file or the new one
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    durable.replace_file(ASSET, json.dumps(data, indent=1, ensure_ascii=False).encode("utf-8"), fullsync=False)  # a build product
     print(f"-> {ASSET} home.balance in {time.time() - t0:.0f} s ({a.workers} workers)")
 
 

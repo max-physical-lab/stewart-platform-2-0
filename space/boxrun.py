@@ -25,8 +25,6 @@ import argparse
 import itertools
 import json
 import math
-import os
-import tempfile
 import time
 from pathlib import Path
 
@@ -37,6 +35,7 @@ from .box import AXES, COVER, DEPTH, LIMIT, Closer, arm_of, base, certify_box, f
 from .cores import workers
 from .project import LADDER
 from .scene import ASSETS
+from core import durable
 
 ASSET = Path(__file__).resolve().parent.parent / "design" / "box_A.json"  # versioned, not a build product: rl/region.py BOX_FILE
 PIVOT_ASSET = ASSET.with_name("box_P.json")  # the pivot frame's (--pivot): versioned beside box A, not read by rl/ yet
@@ -199,15 +198,7 @@ def main(argv=None) -> dict:
            "depth": DEPTH, "limit": limit, **box, "seconds": round(time.time() - t0), "workers": n,
            "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
                       "(space/climbaudit.py), not proven: the same as the sliders' ranges"}
-    fd, tmp = tempfile.mkstemp(dir=a.out.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(json.dumps(out, indent=1, ensure_ascii=False))
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, a.out)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    durable.replace_file(a.out, json.dumps(out, indent=1, ensure_ascii=False).encode("utf-8"), fullsync=False)  # a build product
     for i, ax in enumerate(axes):
         print(f"{ax:6} {box['lo'][i]:+8.3f} … {box['hi'][i]:+8.3f}   -: {box['faces'][ax + '-']}   +: {box['faces'][ax + '+']}")
     print(f"-> {a.out} ({box['frame']} frame, pivot {box['pivot']}): {box['nodes']} checks, {box['cells']} cells, {time.time() - t0:.0f} s ({n} workers)")

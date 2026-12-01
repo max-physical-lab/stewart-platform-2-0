@@ -24,7 +24,6 @@ model is staged (meshes exported, compiled, home loops checked) first too.
 from __future__ import annotations
 
 import json
-import os
 import sys
 import tempfile
 import time
@@ -48,6 +47,7 @@ from .model import ACCESSORIES, DEFAULT_STEP, ROOT, load_model
 from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
 from .step_parts import Part
+from core import durable
 
 ASSETS = ROOT / "web" / "assets"
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
@@ -87,8 +87,8 @@ def _swap_in(stage: Path, dest: Path) -> None:
     for src in sorted(stage.iterdir()):
         target = dest / src.name
         if src.is_dir() and target.exists():
-            os.replace(target, stage / f"{src.name}.old")
-        os.replace(src, target)
+            durable.replace_path(target, stage / f"{src.name}.old", fullsync=False)
+        durable.replace_path(src, target, fullsync=False)
 
 
 def assemble(step: Path = DEFAULT_STEP) -> tuple:
@@ -174,7 +174,7 @@ def main(argv: list[str]) -> None:
             _swap_in(stage, ASSETS)
         for dest, staged in plate_tmp.items():
             if design:  # the cutting drawing and its STEP land together
-                staged.replace(dest)
+                durable.replace_path(staged, dest, fullsync=False)
             else:  # no design: a plate STEP/drawing left from one would be stale
                 dest.unlink(missing_ok=True)
     finally:

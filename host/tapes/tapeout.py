@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import gzip
 import io
+import itertools
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import BinaryIO
 
@@ -53,34 +55,34 @@ def _tick(run, i: int) -> dict:
             "stamp": _row(run.stamp[i]), "theta": json_safe(run.theta[i]), "read_q": _row(run.read_q[i])}
 
 
-def _frames(run) -> list[dict]:
+def _frames(run) -> Iterator[dict]:
     truth = run.frame_truth_t
-    out = []
     for i, t in enumerate(run.frame_t):
         px = run.frame_px[i]
         exp = json_safe(truth[i]) if i < len(truth) else None
-        out.append({"kind": "event", "type": "frame", "t_ready": json_safe(t), "t_exp": exp,
-                    "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)]})
-    return out
+        yield {"kind": "event", "type": "frame", "t_ready": json_safe(t), "t_exp": exp,
+               "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)]}
 
 
-def _health(run) -> list[dict]:
+def _health(run) -> Iterator[dict]:
     h = run.health
     if not h.present:
-        return []
-    return [{"kind": "event", "type": "health", "t": json_safe(h.t[k]), "core": {f: int(v[k]) for f, v in h.core.items()},
-             "leg": {f: [int(x) for x in v[k]] for f, v in h.leg.items()}} for k in range(len(h.t))]
+        return
+    for k in range(len(h.t)):
+        yield {"kind": "event", "type": "health", "t": json_safe(h.t[k]), "core": {f: int(v[k]) for f, v in h.core.items()},
+               "leg": {f: [int(x) for x in v[k]] for f, v in h.leg.items()}}
 
 
-def _sent(sent) -> list[dict]:
-    return [] if sent is None else [{"kind": "event", "type": "sent", "t": json_safe(t), "q": _row(q)} for t, q in sent]
+def _sent(sent) -> Iterator[dict]:
+    for t, q in ([] if sent is None else sent):
+        yield {"kind": "event", "type": "sent", "t": json_safe(t), "q": _row(q)}
 
 
 def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) -> Path:
     """The run as one tape (`sp2.tape/1`, gzip): the header; a tick line per tick (unrounded, NaN as null); a frame and a health event
     per camera frame and HEALTH frame; the runner's sent samples when given; the end line (`ended`, the loop over the run, the trim).
-    Written through core/durable.py (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced (a recording
-    is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
+    Written through core/durable.py as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
+    (a recording is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"{path}: a recording of that name is there")
@@ -92,7 +94,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) ->
             f.write(json.dumps({"kind": "header", **header, "health_present": bool(run.health.present)}, allow_nan=False) + "\n")
             for i in range(len(run.tick_t)):
                 f.write(json.dumps(_tick(run, i), allow_nan=False) + "\n")
-            for line in [*_frames(run), *_health(run), *_sent(sent), end]:
+            for line in itertools.chain(_frames(run), _health(run), _sent(sent), (end,)):
                 f.write(json.dumps(line, allow_nan=False) + "\n")
 
     durable.write_file(path, body)

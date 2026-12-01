@@ -20,6 +20,7 @@ from pathlib import Path
 
 import coacd
 import numpy as np
+from core import durable
 
 from core import procpool
 
@@ -56,11 +57,8 @@ def _load(f: Path) -> list[np.ndarray] | None:
 
 def _store(f: Path, pieces: list[np.ndarray]) -> None:
     f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(f".{os.getpid()}.tmp.npz")
     arrays: dict[str, Any] = {"n": np.array(len(pieces)), **{f"p{j}": p for j, p in enumerate(pieces)}}
-    with tmp.open("wb") as fh:
-        np.savez(fh, **arrays)
-    os.replace(tmp, f)
+    durable.write_file(f, lambda fh: np.savez(fh, **arrays), fullsync=False)
 
 
 def convex_pieces_many(inputs: list[tuple[np.ndarray, np.ndarray, int]]) -> list[list[np.ndarray]]:

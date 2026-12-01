@@ -16,6 +16,7 @@ from host.cal.calfile import Outcome
 from host.cal.calibrate import Cal
 from .ctx import Ctx
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
+from core import durable
 
 RECIPE = ("With the host trimmed by calibration.json (Cal in force) and the plate level: record into <dir>/runs/ (the dossier of ident/dossier.py)\n"
           "  script_{{heave,tilt,sway,fast,ring}}.npz  host/scripts.py streams about home (ring: suite.EXTRA), marker camera on: Recorder + Run.save\n"
@@ -83,5 +84,5 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     o.sections = {"validation": {"ok": ok, "metrics": n, "failed": [f"{c}:{m}" for c, m, _ in bad]}}
     o.next = (["The sim is refit and validated against this machine: RL (phase 3) may train on `world_of(ap)` with the randomization of §7."]
               if ok else ["A metric is outside its tolerance: the step it points at is redone, then validate again. Do not train on this sim."])
-    json.dump(rep, open(ctx.dir / "validation_report.json", "w"), default=float, indent=1)
+    durable.replace_file(ctx.dir / "validation_report.json", json.dumps(rep, default=float, indent=1).encode())
     return o

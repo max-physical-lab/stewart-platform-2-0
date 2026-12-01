@@ -30,6 +30,7 @@ import numpy as np
 
 from kin.crank import CrankIK
 from host import accept
+from core import durable
 from host.tapes.tapestat import stat as tape_stat
 
 
@@ -152,7 +153,8 @@ def main(runs_dir: str, rig_path: str, force: bool = False) -> int:
     doc["sequence"] = {"poses": poses, "theta_deg": [r["to"] for r in seq], "provenance": [r["name"] for r in seq],
                        "note": "the 14 legsd arrive runs in time order: pose = CrankIK.forward(to_crank(θ)) from pose 0"}
     doc["motions"] = accept.motions(poses, baseline)
-    accept.DATA.write_text(json.dumps(doc, indent=1) + "\n")
+    durable.replace_file(accept.DATA, (json.dumps(doc, indent=1) + "\n").encode())
+    print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk not in ("provenance", "note")} for k, v in baseline.items()}, indent=1))
     print(f"wrote {accept.DATA} ({len(doc['motions'])} motions)")
     return 0
 

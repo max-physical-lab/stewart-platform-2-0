@@ -27,6 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes)
+from core import durable
 OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
 DUP_RC = 17
@@ -101,9 +103,7 @@ class Status:
             {"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)]}
 
     def save(self) -> None:
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=1))
-        tmp.replace(self.path)  # (a reader never sees half of it)
+        durable.replace_file(self.path, json.dumps(self.data, indent=1).encode(), fullsync=False)  # (a reader never sees half of it)
 
 
 def _slug(cmd: str) -> str:

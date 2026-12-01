@@ -84,6 +84,7 @@ def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock(), attach=lambda host: None, period=LoopStats(800.0)), host=SimpleNamespace(cal=None),
                           log=SimpleNamespace(add=lambda *a, **k: None))
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
+    e.lock = e.s.runner.lock  # (Engine.__init__: the runner's lock, which the verbs take between the ticks)
     m.calib = c
     e.zero_deg = np.degrees(c.zero_error)
     e.machine = "stub"

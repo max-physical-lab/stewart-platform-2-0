@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+from core import durable
 
 
 SETTLED_MM_S = 20.0  # mm/s: the ball counts as released-and-settled below this (08 §P5.8's proposal)
@@ -54,5 +55,6 @@ class HoldTap:
             raise ValueError(f"{path.name}: no tick was recorded: nothing to write")
         t, cmd, pos, vel = (np.array(c) for c in zip(*self.rows, strict=True))
         path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(path, t=t - t0, cmd=cmd, est_pos=pos, est_vel=vel, trim=np.zeros(6) if trim is None else np.asarray(trim, float))
+        durable.write_file(path, lambda fh: np.savez(fh, t=t - t0, cmd=cmd, est_pos=pos, est_vel=vel,
+                                                     trim=np.zeros(6) if trim is None else np.asarray(trim, float)))
         return path

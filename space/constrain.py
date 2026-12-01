@@ -23,12 +23,12 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from twin.mjcf import CHAIN, check
 from core.angle import DEG
+from core import durable
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 # A range is the clamps meeting, rigid at this scale: MuJoCo's default limit
@@ -83,13 +83,13 @@ def main() -> None:
         raise SystemExit(f"motion_space.json ({space['signature']}) is not the motion space the assets define now ({now}): "
                          f"run python -m space space first")
     tmp = path.with_name("stewart.constrained.xml")  # same directory: meshdir resolves
-    tmp.write_text(constrain(path.read_text(), limits, space))
+    tmp.write_text(constrain(path.read_text(), limits, space))  # a candidate: checked before it replaces anything
     try:
         check(tmp)
     except Exception:
         tmp.unlink()
         raise
-    os.replace(tmp, path)
+    durable.replace_path(tmp, path, fullsync=False)
     ranged = sum(j.get("limited") == "true" for j in ET.parse(path).getroot().iter("joint"))
     print(f"stewart.xml: {ranged} joint ranges, crank ctrlrange, motion space {space['signature']}")
 

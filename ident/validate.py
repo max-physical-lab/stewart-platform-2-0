@@ -21,6 +21,7 @@ from core import procpool
 from . import latency, servo, suite, tapfit
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 from core import paths
+from core import durable
 from core.rig import rig_of
 from host.cal.marker import local_of
 from space.cores import workers
@@ -161,7 +162,7 @@ def main() -> None:
     from .sim import tap_trace
     trace = tap_trace(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), **HOLDOUT)
     rep, ok = report(measure(sim, est["td_fit"], est["tau"], trace), measure(real, est["td_fit"], est["tau"], trace))
-    (a.out / "report.json").write_text(json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1))
+    durable.replace_file(a.out / "report.json", json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1).encode())
     print(show(rep))
     if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
         from datetime import datetime, timezone

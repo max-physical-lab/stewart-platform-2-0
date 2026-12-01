@@ -114,11 +114,11 @@ def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
     with pytest.raises(FileExistsError):  # a recording is never replaced
         write_run(final, HDR, run, trim=None, loop=None, ended="done")
 
-    def broken(src, dst):  # the rename fails: the partial file goes, the final name stays unwritten
+    def broken(src, dst):  # the commit (an exclusive link of the hidden temporary) fails: the temporary goes, the name stays unwritten
         raise OSError("disk gone")
 
-    monkeypatch.setattr(os, "replace", broken)
+    monkeypatch.setattr(os, "link", broken)
     other = tmp_path / "y.tape.jsonl.gz"
     with pytest.raises(OSError, match="disk gone"):
         write_run(other, HDR, run, trim=None, loop=None, ended="done")
-    assert not other.exists() and not (tmp_path / "y.tape.jsonl.gz.part").exists()
+    assert not other.exists() and os.listdir(tmp_path) == ["x.tape.jsonl.gz"]  # no hidden temporary left behind

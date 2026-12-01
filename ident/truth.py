@@ -17,6 +17,7 @@ import numpy as np
 from plant.sensor import CameraSpec
 
 from .sim import World
+from core import durable
 
 BALL_NAMES = ("golf", "pingpong", "tennis")
 WALL = {"distance": 0.30, "azimuth": 270.0}  # the wall's setup: where the tape says it stands
@@ -50,7 +51,7 @@ class Truth:
         return cls(d["seed"], d["case"], world, tuple(d["perm"]), tuple(d["sign"]), d["ball"], d["wall"], d["tape"])
 
     def save(self, path) -> None:
-        Path(path).write_text(json.dumps(self.to_json(), indent=1))
+        durable.replace_file(Path(path), json.dumps(self.to_json(), indent=1).encode())
 
     @classmethod
     def load(cls, path) -> Truth:

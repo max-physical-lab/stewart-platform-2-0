@@ -11,6 +11,7 @@ import numpy as np
 from host.cal.calfile import Outcome
 from host.cal.calibrate import HOME
 from .ctx import Ctx
+from core import durable
 
 STEP_DEG = 3.0  # deg of crank: the legmap step (others held, <= 1 A on the real drive)
 COS_MIN, GAP_MIN, CONFUSABLE_MIN = 0.97, 0.15, 20.0  # a leg's column explains the step; its runner-up is this far below; legs this far apart (deg)
@@ -141,8 +142,8 @@ def record_homing(ctx: Ctx) -> None:
     run.advance(p.t + 1.0)
     r = rec.run()
     px = [f for f in r.frame_px if f is not None]
-    ctx.path("homing.json").write_text(json.dumps({"q_read_rad": run.machine.status().q.tolist(),
-                                                   "px": mean_seen(px[len(px) // 3:]).tolist() if px else None, "frames": len(px)}))
+    durable.replace_file(ctx.path("homing.json"), json.dumps({"q_read_rad": run.machine.status().q.tolist(),
+                                                              "px": mean_seen(px[len(px) // 3:]).tolist() if px else None, "frames": len(px)}).encode())
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:

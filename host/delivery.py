@@ -46,6 +46,7 @@ from pathlib import Path
 import numpy as np
 
 from core import procpool
+from core import durable
 from plant.plant import Plant
 from plant.servo import load
 from plant.terms import MACRO_DEFAULT
@@ -156,7 +157,7 @@ def main() -> None:
     if a.workers is not None and a.workers < 1:
         ap.error("--workers: at least 1")
     js = measure(a.workers or workers())
-    a.out.write_text(json.dumps(js, indent=1))
+    durable.replace_file(a.out, json.dumps(js, indent=1).encode(), fullsync=False)  # a product: `npm run delivery` regenerates it
     if a.out == OUT:  # the asset: who measured it
         provenance.record("delivery.json", "host.delivery", "npm run delivery", ["host/delivery.py"], FILES,
                           js["timing"])

@@ -132,7 +132,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
     (a leg that reads wrong after ORIGIN is asked again, three times; then ORIGIN is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
-    anything moved. `lock_timeout`: the control thread passes 0.05 (its tick must not wait on the calibration lock)."""
+    anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock)."""
     legs = sorted(set(int(i) for i in legs))
     if not legs or any(not 0 <= i < N for i in legs):
         raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")

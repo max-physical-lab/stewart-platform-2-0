@@ -15,6 +15,7 @@ from host.cal.calfile import Outcome
 from host.cal.bringup_steps import H5_REPEATS
 from host.cal.canpoll import STILL_DEG, poll_can
 from .ctx import Ctx
+from core import durable
 
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
 H5_PASS, H5_WARN, H5_FELL = 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
@@ -54,7 +55,7 @@ def record_can(ctx: Ctx) -> None:
     run.advance(p.t + 0.05)
     poll = poll_can(run.machine, lambda dt: run.advance(p.t + dt))
     addr = list(range(1, 7))
-    ctx.path("can.json").write_text(json.dumps({**poll, "tec": 0, "rec": 0, "addresses": addr, "firmware": "simulated G474 (the C firmware, host/emu/cmachine.py)"}))
+    durable.replace_file(ctx.path("can.json"), json.dumps({**poll, "tec": 0, "rec": 0, "addresses": addr, "firmware": "simulated G474 (the C firmware, host/emu/cmachine.py)"}).encode())
 
 
 def analyse_can(ctx: Ctx) -> Outcome:
@@ -108,8 +109,8 @@ def record_h5(ctx: Ctx) -> None:
                 break
             run.advance(p.t + 0.25)
         landed.append(np.degrees(run.machine.status().q))
-    ctx.path("h5.json").write_text(json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(),
-                                               "creep_deg_per_h": None}))
+    durable.replace_file(ctx.path("h5.json"), json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(),
+                                                          "creep_deg_per_h": None}).encode())
 
 
 def analyse_h5(ctx: Ctx) -> Outcome:

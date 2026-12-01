@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import durable
 from host.link.linklog import read_raw
 from host.shadow import events as ev
 
@@ -121,7 +122,8 @@ def main(argv=None) -> int:
         cal = np.asarray(calib.load(str(path)).zero_error, float)
     res = replay(list(read_raw(a.base)), rig_of(), cal, mode=a.mode)
     out = Path(f"{a.base}.shadow.json")
-    out.write_text(json.dumps({"windows": res["windows"], "rt": res["rt"], "skipped": res["skipped"], "masked": res["masked"]}, default=float))
+    body = json.dumps({"windows": res["windows"], "rt": res["rt"], "skipped": res["skipped"], "masked": res["masked"]}, default=float)
+    durable.replace_file(out, body.encode(), fullsync=False)  # a product: replay of the raw link log reproduces it
     print(f"{out}: {len(res['windows'])} window(s)" + (f", rt {res['rt']:.2f}" if a.bench and res["rt"] else ""))
     return 0
 

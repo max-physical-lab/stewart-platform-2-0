@@ -23,6 +23,7 @@ from core import procpool
 from . import bringup
 from core import paths
 from host.cal.calfile import CalFile
+from core import durable
 from core.rig import rig_of
 from space.cores import workers
 
@@ -136,7 +137,7 @@ def main() -> int:
     print("\n== criteria")
     for k, ok in v.items():
         print(f"  [{'ok' if ok else 'FAIL'}] {k}")
-    (a.dir / "dryrun.json").write_text(json.dumps({"recovered": rec, "sessions": s, "verdict": v}, default=float, indent=1))
+    durable.replace_file(a.dir / "dryrun.json", json.dumps({"recovered": rec, "sessions": s, "verdict": v}, default=float, indent=1).encode())
     return 0 if all(v.values()) else 1
 
 

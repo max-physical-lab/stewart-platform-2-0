@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import math
 import os
@@ -22,7 +23,7 @@ from typing import Any
 import numpy as np
 
 from host.cal import calstore
-from core import paths
+from core import durable, paths
 from source import provenance as code
 
 SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
@@ -32,14 +33,18 @@ QUEUE = 8192  # lines: about 40 s of 200 Hz ticks in hand before a line is dropp
 
 class RunWriter:
     """One tape's file. The control tick only queues lines (`line`, `close`); a writer thread serializes and writes them, so the tick
-    never waits on the disk. A full queue drops the line and counts it; the end line carries the count as `dropped`. The file is opened
-    here (synchronously: a run must not start if its file cannot be made) and flushed after every line."""
+    never waits on the disk. A full queue drops the line and counts it; the end line carries the count as `dropped`. The file is written as
+    a hidden temporary beside its name (core/durable.py AtomicWriter) and committed by the writer thread after the last line: a run's file
+    appears whole or not at all, and a name that exists is never replaced. The name is checked here, so a run does not start on a taken name."""
 
     def __init__(self, path: str):
+        if os.path.exists(path):
+            raise FileExistsError(path)
         self.path = path
-        self._fh = open(path, "x")  # closed by the writer thread
+        self._w = durable.AtomicWriter(path, exclusive=True)
+        self._fh = io.TextIOWrapper(self._w.f, encoding="utf-8")
         self.dropped = 0
-        self.error = ""  # a write that failed: the rest of the lines are dropped (and counted)
+        self.error = ""  # a write that failed: the rest of the lines are dropped (and counted), the end line names it
         self._q: queue.Queue = queue.Queue(maxsize=QUEUE)
         self._closing = threading.Event()
         self._final: tuple[str, dict] = ("end", {})
@@ -84,6 +89,7 @@ class RunWriter:
             self.error = repr(e)
 
     def _write(self) -> None:
+        done = False
         try:
             while True:
                 try:
@@ -95,8 +101,16 @@ class RunWriter:
                 self._emit(kind, fields)
             kind, fields = self._final
             self._emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})})
+            done = True
         finally:
-            self._fh.close()
+            try:
+                if done:
+                    self._fh.flush()
+                    self._w.commit()  # the file appears whole, exclusively (FileExistsError is named in `error`, never hidden)
+                else:
+                    self._w.abort()
+            except Exception as e:
+                self.error = self.error or repr(e)
 
 
 def append_stat(path: str, res: dict) -> None:

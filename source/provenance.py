@@ -39,12 +39,12 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from functools import cache
 from pathlib import Path
 
 from . import closure
 from . import platform as float_env
+from core import durable
 
 ROOT = closure.ROOT
 PATH = ROOT / "web" / "assets" / "provenance.json"
@@ -167,10 +167,7 @@ def read(path: Path | None = None) -> dict:
 
 def _save(path: Path, doc: dict) -> None:
     """Write `doc` by rename (the caller holds the lock)."""
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".provenance-")
-    with os.fdopen(fd, "w") as f:
-        f.write(json.dumps(doc, indent=1, sort_keys=True) + "\n")
-    os.replace(tmp, path)
+    durable.replace_file(path, (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode(), fullsync=False)  # a build product's record
 
 
 def record(product: str, producer: str, rerun: str, roots, inputs, terms=None, path: Path | None = None) -> dict:

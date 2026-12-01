@@ -20,6 +20,7 @@ import numpy as np
 from host.tapes import tape as _tape
 
 from host.link import reads as rd
+from core import durable
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
@@ -82,10 +83,10 @@ class RunLog:
         for i, p in enumerate(self.frame_px):
             if p is not None:
                 px[i, :len(p)] = p
-        np.savez_compressed(Path(path), tick_t=self.tick_t, sent=self.sent, setpoint=self.setpoint, stamp=self.stamp, theta=self.theta,
-                            read_q=self.read_q, frame_t=self.frame_t, frame_px=px, frame_truth_t=self.frame_truth_t,
-                            meta=json.dumps(self.meta), h_present=self.health.present, h_t=self.health.t,
-                            **{f"h_{f}": v for f, v in self.health.core.items()}, **{f"h_{f}": v for f, v in self.health.leg.items()})
+        durable.write_file(Path(path), lambda fh: np.savez_compressed(
+            fh, tick_t=self.tick_t, sent=self.sent, setpoint=self.setpoint, stamp=self.stamp, theta=self.theta, read_q=self.read_q,
+            frame_t=self.frame_t, frame_px=px, frame_truth_t=self.frame_truth_t, meta=json.dumps(self.meta), h_present=self.health.present,
+            h_t=self.health.t, **{f"h_{f}": v for f, v in self.health.core.items()}, **{f"h_{f}": v for f, v in self.health.leg.items()}))
 
     @classmethod
     def load(cls, path) -> RunLog:
