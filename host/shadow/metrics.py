@@ -1,4 +1,4 @@
-"""The shadow's residuals, windows and state Pure numpy: the engine (child process) and
+"""The shadow's residuals, windows and state. Pure numpy: the engine (child process) and
 the offline replay feed it; nothing here runs a simulator.
 
 A sample is one real STATUS reading per leg whose stamp moved and whose qok bit is set, at its read time τ = stamp − θ

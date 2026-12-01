@@ -75,7 +75,7 @@ class Lateness:
 
 
 def enabled(kind: str, rig: str) -> bool:
-    """SP2_SHADOW=1 turns it on (0, the default, is off). Not yet on the crank-level rig."""
+    """SP2_SHADOW=1 turns it on (0, the default, is off). Not on the crank-level rig."""
     v = os.environ.get(ENV, "0")
     if v not in ("0", "1"):
         raise ValueError(f"{ENV}={v!r}: 0 or 1")
@@ -154,8 +154,7 @@ class ShadowFeed:
             return False
 
     def tick(self) -> None:
-        """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late
-        The feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
+        """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late, the feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
         if self.worker is None:
             return
         if self.lateness is not None:

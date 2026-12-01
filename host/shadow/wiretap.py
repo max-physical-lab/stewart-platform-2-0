@@ -1,4 +1,4 @@
-"""A read-only tap on the link's bytes what LinkCore wrote and read, both directions, stamped on the
+"""A read-only tap on the link's bytes: what LinkCore wrote and read, both directions, stamped on the
 link clock, the same bytes and place as the raw log (host/link/linklog.py RawLog). A bounded ring: full, a record is counted and
 dropped; it never blocks and never raises (it runs on the tick's write path and the reader's). The shadow's feed drains it.
 Standard library only: the hub imports it (tests/test_real_no_sim_imports.py)."""

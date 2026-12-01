@@ -1,4 +1,4 @@
-"""The entrypoint registry (deploy/entrypoints.json: 11 §2.O, 00-R25; the listener rule 13 §A9) against the tree.
+"""The entrypoint registry (deploy/entrypoints.json) against the tree.
 
 `modules` are the files that open a listener, a serial port or a camera; every one must be registered and every
 registered one must still do it. `files` and `dirs` cover the other `if __name__ == "__main__"` modules: each
@@ -21,7 +21,7 @@ LISTENER = re.compile(r"run_app\(|HTTPServer\(|serve_forever\(|TCPSite\(|serial\
 MAIN = re.compile(r"""if __name__ == ["']__main__["']""")
 ROLES = {"service", "client", "lab", "analysis", "study", "build", "tool", "library"}
 OWNERS = {"serial", "camera", "serial+camera", "n/a"}
-DOCS = ("docs/entrypoints.md", "docs/deploy.md", "CLAUDE.md")  # docs/deploy.md is P4.6's: checked once it exists
+DOCS = ("docs/entrypoints.md", "CLAUDE.md")  # the operator docs whose cited paths must exist
 OUTSIDE = ("hwc/", "design/out/", "cad/out/", "web/assets/")  # hwc/ is the hw-console package (a dependency, `hwc path web`); design/out, cad/out, web/assets are built products
 CITED = re.compile(r"`([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")  # `dir/with.ext` in backticks
 
@@ -58,9 +58,6 @@ def test_entrypoints_doc_names_every_service_and_lab():
 
 def test_doc_paths_exist():
     for name in DOCS:
-        if not (ROOT / name).exists():
-            assert name == "docs/deploy.md", f"{name} is missing"
-            continue
         for path in CITED.findall(text(name)):
             if not path.startswith(OUTSIDE):
                 assert (ROOT / path).exists(), f"{name} cites {path}, which does not exist"
@@ -74,7 +71,7 @@ def test_no_orphan_entrypoints():
             assert entry["role"] in ROLES, f"{path}: role {entry['role']!r} is not one of {sorted(ROLES)}"
             assert entry["owner_check"] in OWNERS, f"{path}: owner_check {entry['owner_check']!r} is not one of {sorted(OWNERS)}"
             assert entry["hardware"] == (entry["owner_check"] != "n/a"), f"{path}: hardware and owner_check disagree"
-            assert entry["role"] != "lab" or entry["hardware"], f"{path}: a lab touches hardware (13 §A3)"
+            assert entry["role"] != "lab" or entry["hardware"], f"{path}: a lab touches hardware"
     dirs = tuple(reg["dirs"])
     registered = set(reg["modules"]) | set(reg["files"])
     orphans = [p for p in tracked_py() if MAIN.search(text(p)) and p not in registered and not p.startswith(dirs)]

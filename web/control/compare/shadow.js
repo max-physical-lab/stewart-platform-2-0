@@ -1,4 +1,4 @@
-// The shadow twin on the control page The simulated platform the host runs beside the real one,
+// The shadow twin on the control page: the simulated platform the host runs beside the real one,
 // drawn as a second ghost (--stage-simghost: translucent amber) and as the Compare window's numbers. A page builds it only when its
 // hello has a shadow (hello.shadow: a sim page has none, and none is built). A frame's shadow block says where it is: hidden.pose
 // and q (its six legs' joints, leg-major: 36 numbers). The ghost fades while the shadow runs behind the machine (lag_s past LAG_FADE)

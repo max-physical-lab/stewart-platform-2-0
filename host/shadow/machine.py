@@ -1,4 +1,4 @@
-"""The shadow's machine The C firmware (host/emu/cmachine.py, the G474's own code and its drives on
+"""The shadow's machine: the C firmware (host/emu/cmachine.py, the G474's own code and its drives on
 the buses) over a ball-less Plant, booted and on at pose 0. It speaks the real host's encoder frame (q = crank − cal, the real
 STATUS.q's: `cal` the real host's calibration): the C machine reads in its own (q = crank − its magnets' zero error), so `send`
 adds the difference and `status` takes it off; a new `cal` (a rezero or ORIGIN on the real machine) changes only that

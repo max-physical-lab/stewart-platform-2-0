@@ -91,7 +91,7 @@ if [ "$svc" = real ]; then  # real may lag sim, never lead it. Sim's commit is w
   simsha=$(curl -s -m 5 "$(cd "$repo" && uv run --frozen python -m core.paths url sim)/api/deploy" | jq -r '.sha // empty' 2>/dev/null)
   if [ -z "$force" ] && { [ -z "$simsha" ] || ! git -C "$repo" merge-base --is-ancestor "$sha" "$simsha"; }; then
     log refused gate "$(jq -nc --arg s "${simsha:-none}" '{code: "real_ahead_of_sim", msg: ("sim runs " + $s)}')"
-    say "refused: $sha12 is not sim's commit (${simsha:-none}) or an ancestor of it: deploy sim first (U16)"
+    say "refused: $sha12 is not sim's commit (${simsha:-none}) or an ancestor of it: deploy sim first"
     exit 2
   fi
 fi

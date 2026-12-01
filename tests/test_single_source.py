@@ -3,7 +3,7 @@
 One grep rule per row of the single-source table: which tracked files may
 define the thing, and how many. KNOWN lists the duplicates still standing;
 like tests/test_repo_rules.py's OVER it is exact and only shrinks: a new duplicate fails, and so
-does a fixed one still listed (drop it). KNOWN is empty now.
+does a fixed one still listed (drop it). KNOWN is empty.
 """
 
 from __future__ import annotations
