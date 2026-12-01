@@ -71,7 +71,8 @@ def test_the_real_port_uses_the_real_budget_and_the_emulator_its_own():
     from host import machsel
 
     src = inspect.getsource(machsel)
-    assert 'REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_HANG' in src
+    assert 'REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT' in src
+    assert "machine.lock_wait = EMU_LOCK_WAIT" in src
 
 
 def test_the_real_port_raises_a_dead_link_when_pyserial_times_out_past_the_budget():

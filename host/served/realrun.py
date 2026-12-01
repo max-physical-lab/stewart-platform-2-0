@@ -278,7 +278,9 @@ class LoopStats:
         self._life, self._win = _Acc(hz), _Acc(hz)
 
     def observe(self, period: float) -> None:
-        """One iteration's period (s), measured from the previous iteration's start."""
+        """One iteration's period (s), measured from the previous iteration's start, on the link clock. A link hold is not in any period:
+        link time does not run while the link is held (Clock.now is frozen), so a held span adds nothing here (checked in `_loop`, which
+        passes now() differences only; not tested on its own)."""
         self._life.add(period)
         self._win.add(period)
 

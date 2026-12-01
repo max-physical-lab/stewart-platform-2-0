@@ -23,7 +23,7 @@ from .emu.process import launch  # (the host's side of the emulator's process: n
 from .cal import calib as calibration
 from .cal import calgeom
 from .cal.calib import Calib, CalibrationError
-from .link.linkio import EMU_HANG, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from .link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .opening import Opening
 from .served.realmachine import RealMachine
 
@@ -165,11 +165,11 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
     # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget, linkio.py X43). The emulator's
     # pty is read by a Python process at a fraction of real time: its write and its lock wait may last as long as the emulator may be silent before
-    # the link is lost (EMU_HANG), so a power command is never refused on the emulator for a busy lock.
-    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_HANG
+    # the link is lost (EMU_WRITE_TIMEOUT, EMU_LOCK_WAIT), so a power command is never refused on the emulator for a busy lock.
+    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT
     machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
     if spec.kind == "emu":
-        machine.lock_wait = EMU_HANG
+        machine.lock_wait = EMU_LOCK_WAIT
     machine.adoptable = adoptable
     try:
         machine.open()

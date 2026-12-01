@@ -61,7 +61,12 @@ EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link 
 
 REBASE_LAG = AHEAD  # link s: the hub restarts its segment at the capped time once the cap has held its link time this far behind the segment (a
 # stall's time is not repaid when the emulator runs again: the next segment starts from the held time)
-HELD_POLL = 0.001  # wall s a waiter looks again while the link is held: a resume is seen within it
+EMU_WRITE_TIMEOUT = EMU_HANG  # s a write to the emulator's pty may wait (machsel.py gives it to the transport). A stopped emulator's pty fills; the
+# link is judged lost after EMU_HANG of its silence, so a write waits no longer than that before it is a loss, not a refusal
+EMU_LOCK_WAIT = EMU_WRITE_TIMEOUT  # s a command waits for another thread's write to the emulator (LinkCore.lock_wait). It must outlast the write
+# it waits for (the holder waits up to EMU_WRITE_TIMEOUT), so the two share one bound
+HELD_POLL = 0.001  # wall s a waiter looks again while the link is held: a resume is seen within it. 1 kHz, a poll on the clock: a hold is bounded by
+# HOLD_MAX, so the cost is bounded too (~1000 wake-ups/s on the waiting thread for at most that long)
 _N = 8  # float64s in the shared file: the hub's segment [0:4] (seq, link0, wall0, scale) and the emulator's progress [4:8] (seq, world, wall, spare)
 _BYTES = 8 * _N
 READ_TRIES = 10_000  # reads of a seqlock record before it is a dead writer's (raise, never spin)
