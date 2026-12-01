@@ -47,10 +47,11 @@ class Log:
 class Machine:
     """The G474 as the engine sees it: `state`, `q` (rad, what it reads), `send` (what the host commands), `power` (recorded). `follow`
     False: the legs do not move whatever is sent (a leg that cannot follow). Besides MachineView (host/machine/machine.py), it carries
-    the served link facts the crank rig and its runner read (`msg`, `holds`, `reader_failed`), with the values AbsentMachine gives
-    while no device is there; test_the_stub_has_what_the_rig_reads pins the names against the real served machines."""
+    the served link facts the crank rig and its runner read (`msg`, `holds`, `reader_failed`), as a live link with every reading
+    valid (qok all, nothing lost: what RealMachine says while its link is up) that holds no STATUS message and no reader failure;
+    test_the_stub_has_what_the_rig_reads pins the names against the real served machines."""
 
-    msg = None  # the newest STATUS message: none (no link)
+    msg = None  # the newest STATUS message: none kept (the engine reads q, not the message)
     qok = wire.QOK_ALL
     lost = None
     hold_enable = None
