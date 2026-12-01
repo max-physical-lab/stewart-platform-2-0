@@ -114,11 +114,11 @@ class RealLive:
         return isinstance(self.session.machine, AbsentMachine)
 
     def demote(self, why: str, first: float | None = None) -> None:
-        """The device's port is gone (host/link/relink.py Unplug), or the emulated machine is opened again (host/emureset.py): this session becomes
+        """The device's port is gone (host/served/relink.py Unplug), or the emulated machine is opened again (host/emureset.py): this session becomes
         an absent one, the old session is closed (its drives told stop; for a device that is gone the stop cannot reach it, and the firmware's
         silence handling holds the drives). The host commands nothing while absent. The device is looked for again, as live.opening says
         (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""
-        from ..link.relink import Relink
+        from .relink import Relink
         done = [c for c in self.companions if isinstance(c, Relink)]  # (an earlier one has adopted: connected now)
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
@@ -185,7 +185,7 @@ class RealLive:
                 self.release_claim(token)
 
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
-        """The device an absent hub waited for is here (host/link/relink.py): its session takes over, with the port claim `token` it was
+        """The device an absent hub waited for is here (host/served/relink.py): its session takes over, with the port claim `token` it was
         opened under, and a crank-level rig's loop is made for it and started with the session's threads. The absent session is closed (it
         has nothing to stop). Called by the relink under `swap`, after its halt check."""
         if self.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
@@ -253,7 +253,7 @@ class RealLive:
     def _shutdown(self) -> None:
         """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
         release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives."""
-        from ..link.relink import Relink
+        from .relink import Relink
         with self._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
             with self.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made
                 if self._closed:

@@ -11,8 +11,8 @@ import threading
 from .. import machsel
 from core import owner
 from ..cal.calstore import CalStore, Conflict
-from .linkio import LinkError
-from ..served.realsession import Session
+from ..link.linkio import LinkError
+from .realsession import Session
 
 BACKOFF = (1.0, 5.0)  # s: the first wait, and the longest
 
@@ -93,7 +93,7 @@ class Relink:
 
 class Unplug:
     """A companion of RealLive for a connected real:sn: session: when its link is down AND its port is gone (the USB was pulled, and a replug
-    re-enumerates it under another /dev/cu.*), the session is taken down to an absent one and host/link/relink.py looks for the device again.
+    re-enumerates it under another /dev/cu.*), the session is taken down to an absent one and host/served/relink.py looks for the device again.
 
     A link that is down while its port is still there stays what it is (a silent drive: link_down, the machine's own reconnect). Once the port is
     gone the host cannot reach the drives: its close() cannot write to them. What keeps them safe is the firmware's own silence handling (the

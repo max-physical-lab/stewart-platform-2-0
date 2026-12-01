@@ -19,7 +19,7 @@ from host import machsel
 from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.served import realframe
-from host.link import relink as relink_mod
+from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal

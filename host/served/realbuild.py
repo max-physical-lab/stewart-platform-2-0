@@ -80,13 +80,13 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 
 
 def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
-    """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/link/relink.py looks for the
+    """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/served/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
     from hw.params import drive
     from hw.servo import load
 
     from .reallive import RealLive
-    from ..link.relink import Relink
+    from .relink import Relink
 
     rig = rig_of()
     live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
@@ -106,7 +106,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
 
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
-    except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/link/relink.py)
+    except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/served/relink.py)
         return absent(spec, opening, emit, lease, str(e))
     progress.plan()  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
     rig = rig_of()
@@ -132,8 +132,8 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
         live.serial_token = token
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
-        if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/link/relink.py)
-            from ..link.relink import Unplug
+        if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
+            from .relink import Unplug
             live.companions.append(Unplug(live))
         shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame

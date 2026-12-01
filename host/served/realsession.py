@@ -292,7 +292,7 @@ class Session:
     @classmethod
     def absent(cls, why: str) -> Session:
         """A session with no machine behind it yet (host/absent.py): what a hub serves while its device is not plugged in. Nothing is opened
-        and nothing is driven; host/link/relink.py takes it over when the device comes (RealLive.adopt)."""
+        and nothing is driven; host/served/relink.py takes it over when the device comes (RealLive.adopt)."""
         clock = Clock(1.0)
         return cls(AbsentMachine(why), IDENTITY, clock, EventLog(None, clock, raw=False))
 

@@ -1,4 +1,4 @@
-"""The session's swap and the port claim (host/served/reallive.py `swap`, host/link/relink.py): a relink's halt check and its adoption are one
+"""The session's swap and the port claim (host/served/reallive.py `swap`, host/served/relink.py): a relink's halt check and its adoption are one
 step against a demote or a shutdown that swaps the session and lets the port go; a demote's new relink is made and halted under the same lock;
 the port is let go even when the session's close raises, and a release that cannot take the store lock stays pending instead of raising.
 Events, not sleeps: each interleaving is forced by the test, and a bounded wait (WAIT) that never comes is a failure. Pure: the ports, the open
@@ -16,7 +16,7 @@ from core import owner
 from host import machsel
 from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
-from host.link import relink as relink_mod
+from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
