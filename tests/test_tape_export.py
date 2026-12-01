@@ -133,6 +133,29 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
                  "trim": [0.0] * 6}
 
 
+def test_a_tape_without_meta_with_an_empty_sender_keeps_the_sent_mismatch(tmp_path):
+    """The pre-meta form of a run whose sender sent nothing (sent=[], the tape's `sent_samples` 0): the export's meta says sent_mismatch
+    [0, N], as the served document 9666fcab's make wrote for it did (its sent=[] against N ticks)."""
+    p = write_run(tmp_path / "old2.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", sent=[])
+    doc = json.loads(Path(tape_export.export(p, tmp_path / "runs")["path"]).read_text())
+    assert doc["meta"]["sent_mismatch"] == [0, 1000]
+
+
+def test_a_served_recording_with_no_runner_has_no_rate(tmp_path, monkeypatch):
+    """A recording attached without a runner has no rate (ServedRecording.attach sets it from the runner): the tape's hz is null, the
+    document's meta has neither `rate` nor `hz`, and the export checks clean."""
+    from host.served import realrecord
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "fw": 1, "cfg": 2, "ended": "done"}
+    realrecord.make(_served_run(1000), None, "norun1", "synthetic", meta, str(tmp_path / "runs"))
+    doc = json.loads((tmp_path / "runs" / "norun1.json").read_text())
+    assert "rate" not in doc["meta"] and "hz" not in doc["meta"] and doc["meta"]["script"] == "excite"
+    assert tape.read(str(tmp_path / "tapes" / "norun1.tape.jsonl.gz")).header["hz"] is None
+    res = tape_export.export(tmp_path / "tapes" / "norun1.tape.jsonl.gz", tmp_path / "exported")
+    assert res["problems"] == [] and "rate" not in json.loads(Path(res["path"]).read_text())["meta"]
+
+
 def test_numpy_and_nan_in_the_meta_reach_the_document_as_json(tmp_path, monkeypatch):
     """Numpy values and NaN in a recording's meta are written as their JSON values (native numbers, null for NaN): the tape is written, and
     nothing is dropped."""

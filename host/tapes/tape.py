@@ -213,7 +213,8 @@ RUN_KEYS_BEFORE_META = ("script", "params", "script_t0")  # what a script tape w
 
 def run_meta(header: dict) -> dict:
     """A script tape's run meta: what its recording made, apart from the provenance (the header's top-level keys) and the end line's
-    (`ended`, `loop`). Tapes with a `meta` key carry it there; a tape written before has its run keys at the top level."""
+    (`ended`, `loop`). Tapes with a `meta` key carry it there; a tape written before has its run keys at the top level. The pre-meta
+    form is pinned by tests/test_tape_export.py (its export's meta, and an empty sender's sent_mismatch)."""
     if "meta" in header:
         return dict(header["meta"])
     return {k: header[k] for k in RUN_KEYS_BEFORE_META if k in header}

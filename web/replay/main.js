@@ -14,6 +14,10 @@ import { runPlot } from './plot.js';
 import { loadRun, frameRun } from './kinds.js';
 import { vsName, sampleAt, compareWords, loadVs } from './compare.js';
 
+// How to record a refused file again (hwc's runProblem takes one sentence per page, not per run): a served recording is re-exported from its
+// tape (host/tapes/tape_export.py); evals/record.py makes only the simulated trials.
+const RERECORD = 'uv run python -m host.tapes.tape_export <tape> (a served recording), or uv run python -m evals.record <ball>/<scenario> (a simulated trial)';
+
 // the band a settled ball stays in: evals/scenarios.py's SETTLE_MM, the default for a run without its own settle_mm
 const SETTLE_MM = 5;
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -37,12 +41,12 @@ function compareLoad(ctx, run) {
     else { P.vsGhost.visible(true); note(compareWords(vs, run, res.run)); }
   };
   if (vsCache.has(vs)) use(vsCache.get(vs));
-  else loadVs(vs, { fetchJson, robot: ctx.robot, runProblem, rerecord: 'uv run python -m evals.record' }).then((res) => { vsCache.set(vs, res); use(res); });
+  else loadVs(vs, { fetchJson, robot: ctx.robot, runProblem, rerecord: RERECORD }).then((res) => { vsCache.set(vs, res); use(res); });
 }
 
 startReplay({
   boot, ui, themeKey: 'stewart-control-theme', // the key the control page (viewmenu.js) and earlier visits wrote
-  rerecord: 'uv run python -m evals.record', interp: { ball_quat: 'quat' },
+  rerecord: RERECORD, interp: { ball_quat: 'quat' },
 
   setup(ctx) {
     P.ghost = makeGhost(ctx);

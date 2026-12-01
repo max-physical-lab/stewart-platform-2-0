@@ -124,7 +124,7 @@ def record(live, page, msg: dict) -> None:
     """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (core.paths)
     (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone: 00-R3.)"""
     name = realscripts.known(msg.get("name"))
-    meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec), "hz": live.session.runner.rate}
+    meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec)}  # (the rate: ServedRecording.attach)
     label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
     rec = realrecord.ServedRecording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
     realscripts.start(live, page, name, msg, rec)

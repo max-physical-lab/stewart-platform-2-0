@@ -176,7 +176,8 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
 
     h, end = rec.header, rec.end or {}
     prov = {k: h[k] for k in PROVENANCE_META if k in h}
-    meta = {**prov, "rate": h.get("hz"), **run_meta(h), "ended": end.get("ended"), "tape": _tape_meta(rec, path)}
+    rate = {} if h.get("hz") is None else {"rate": h["hz"]}  # (no sender, no rate: the key is absent, not null)
+    meta = {**prov, **rate, **run_meta(h), "ended": end.get("ended"), "tape": _tape_meta(rec, path)}
     if end.get("loop") is not None:
         meta["loop"] = end["loop"]
     sent = None if end.get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
@@ -194,7 +195,8 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
         raise ValueError(f"run_kind {kind!r}: one of {list(KINDS)}")
     stem = name or str(rec.header.get("name") or p.name.removesuffix(".gz").removesuffix(".jsonl").removesuffix(".tape"))
     rig = rig_of()
-    label = str(rec.header.get("label") or f"tape {p.name}")
+    label = rec.header.get("label")
+    label = f"tape {p.name}" if label is None else str(label)  # (an empty label stays empty)
     doc = legs_doc(rec, p, rig, stem, label) if kind == "legs-run" else script_doc(rec, p, rig, stem, label)
     out = Path(out_dir) if out_dir is not None else paths.runs_dir()
     out.mkdir(parents=True, exist_ok=True)
