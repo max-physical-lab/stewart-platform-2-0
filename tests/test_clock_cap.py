@@ -94,11 +94,20 @@ def test_only_the_owner_rebases_the_segment(tmp_path):
     assert other._s[0] != seq  # the owner restarts the segment at the held time
 
 
-def test_a_dead_writer_mid_record_raises_instead_of_spinning():
-    c = Clock(mono=Mono())
-    c._s[4] = 1.0  # an odd seqlock count: a writer that died mid-write
-    with pytest.raises(RuntimeError, match="mid-write"):
-        c.now()
+def test_a_writer_stopped_mid_record_leaves_the_last_consistent_value_standing():
+    m = Mono()
+    c = Clock(mono=m)
+    c.publish(0.0)
+    assert c.world_wall() == 0.0  # a consistent read: kept as the fallback
+    c._s[4] = 3.0  # an odd seqlock count: a writer stopped between its two increments
+    assert c.world_wall() == 0.0  # the last consistent publish stands: the reader does not die of it
+    m.t = 1.0
+    assert c.now() == pytest.approx(AHEAD)
+    m.t = 1.0
+    fresh = Clock(mono=m)  # made at 1: its line is 0 there
+    fresh._s[4] = 1.0  # torn before any consistent value: no world yet, no cap
+    m.t = 2.0
+    assert fresh.world_wall() is None and fresh.now() == pytest.approx(1.0)
 
 
 def test_a_wrong_size_file_is_recreated_by_its_owner(tmp_path):

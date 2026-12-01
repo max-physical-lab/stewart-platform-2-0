@@ -85,7 +85,7 @@ class Clock:
 
     `now()` = min(segment, world + AHEAD): the emulated machine holds link time once it is AHEAD behind, so a starved emulator slows the
     emulated system instead of expiring its budgets. Monotone per process. Without a progress record, `now()` is the segment itself (the real
-    machine, I2). Reads are seqlocks with a bound: a record that stays mid-write raises instead of spinning."""
+    machine, I2). Reads are seqlocks: a record caught mid-write (its writer stopped there) keeps its last consistent value."""
 
     def __init__(self, scale: float = 1.0, path: str | None = None, mono: Callable[[], float] = time.monotonic):
         import numpy as np
@@ -96,6 +96,7 @@ class Clock:
         self._lock = threading.Lock()  # this process's writers (set_scale, a rebase); each record still has one writer across processes
         self._last = -math.inf  # the last link time this process returned: now() never goes back
         self._held = False  # the last now() was capped (the owner's release restarts the segment at it)
+        self._good: dict[int, tuple] = {}  # the last consistent value read of each record (_read's fallback)
         if path is None:
             self._s = np.zeros(_N)
             self.owner = True
@@ -116,14 +117,17 @@ class Clock:
         s[at] += 1
 
     def _read(self, at: int) -> tuple:
-        """(seq, a, b, c) of the record at `at`, consistent (a seqlock); bounded: a writer that died mid-write raises."""
+        """(seq, a, b, c) of the record at `at`, consistent (a seqlock). A writer caught between its two increments (descheduled, or stopped
+        by a signal) keeps the record odd for as long as it is stopped: then the last consistent value stands, so a reader never dies of another
+        process's stop. The emulator's world is judged by its publish's wall instant, which is the last consistent value's too."""
         s = self._s
         for _ in range(READ_TRIES):
             q = s[at]
             vals = (float(q), float(s[at + 1]), float(s[at + 2]), float(s[at + 3]))
             if q == s[at] and q % 2 == 0:
+                self._good[at] = vals
                 return vals
-        raise RuntimeError(f"clock record {at} stays mid-write after {READ_TRIES} reads: its writer died")
+        return self._good.get(at, (0.0, 0.0, 0.0, 0.0))  # (seq 0: no record yet, the world's "none")
 
     def _world(self) -> tuple[float, float] | None:
         """(world link time, its wall instant) of the emulator's last publish; None: none yet (no cap)."""
