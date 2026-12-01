@@ -57,7 +57,7 @@ main() {
   pid=  # set before the traps: an interrupt before the background ssh starts has nothing to kill
 
   felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
-  heartbeat_start  # X25: while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
+  heartbeat_start  # while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
   trap 'heartbeat_stop; felix_cleanup' EXIT
   trap '[ -z "$pid" ] || kill $pid 2>/dev/null || :; exit 130' INT TERM
 
@@ -66,7 +66,7 @@ main() {
   # then the commit: from oscar
   # by its sha (git's v2 protocol serves any sha), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
   # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
-  # Never FETCH_HEAD (X81, 11-30): runs share it, and one run's fetch of an oscar snapshot landed between another's fetch of main and its
+  # Never FETCH_HEAD (11-30: runs share it, and one run's fetch of an oscar snapshot landed between another's fetch of main and its
   # merge of FETCH_HEAD: felix main fast-forwarded onto a working-tree snapshot. Main merges origin's ref by name; no fetch writes FETCH_HEAD.
   if [ "$target_name" = felix ]; then
     ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
@@ -91,7 +91,7 @@ main() {
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $ins | ssh_ "$target" "tar -C $run -xf -" || { echo "felix-run: could not ship$ins" >&2; exit 69; }
     echo "felix-run: shipped$ins" >&2
   fi
-  # The venv for this checkout's uv.lock (X25): built once per key (tools/felix-venv.sh: bounded, logged, stamped last, one build at a time
+  # The venv for this checkout's uv.lock: built once per key (tools/felix-venv.sh: bounded, logged, stamped last, one build at a time
   # per key), then used as it is: a stamped venv costs no uv call. The build's own output is on felix (<venv>.log); its failure says where.
   # UV_FROZEN: the run never rewrites uv.lock.
   venv=$(ssh_ "$target" "cd $run && sh tools/felix-venv.sh ensure \$HOME/.cache/sp2-venv" | tail -n 1) || {
@@ -124,7 +124,7 @@ main() {
   exit $status
 }
 # heartbeat_start / heartbeat_stop: every SP2_FELIX_HEARTBEAT_S (600) s while the run is alive, felix's queue and locks (tools/felix-state.sh) to
-# stderr, one dated line first: a run that waits names what it waits on (X25). A heartbeat that does not reach felix says so.
+# stderr, one dated line first: a run that waits names what it waits on. A heartbeat that does not reach felix says so.
 felix_state_cmd() {  # the run's own copy of the state dump (its sha, expanded here: the remote shell has no $run); felix main's if the run's is gone
   echo "sh \"$run/tools/felix-state.sh\" 2>/dev/null || sh ~/$repo/tools/felix-state.sh"
 }

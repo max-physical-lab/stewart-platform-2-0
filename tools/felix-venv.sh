@@ -9,7 +9,7 @@
 # sh tools/felix-venv.sh gc <cache dir> [<days>]            — report only (never deletes): venvs older than <days> (default 7) with no
 #                                                            process running from them.
 #
-# X25 (the wedge surface): every run used to `uv sync` its own worktree (silent, unbounded). Now a gate whose key is stamped uses the venv as it
+# The wedge surface: every run used to `uv sync` its own worktree (silent, unbounded). Now a gate whose key is stamped uses the venv as it
 # is; a build happens once per key, one at a time (lockf: a waiter says so), so two runs of the same lock never race a venv.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)

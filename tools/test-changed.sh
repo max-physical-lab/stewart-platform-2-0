@@ -19,7 +19,7 @@ cd "$(git rev-parse --show-toplevel)" || exit
 . tools/plat.sh
 for a in "$@"; do shift; case $a in --local) SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
 files=$(uv run python -m source.affected --why "$@") || exit
-# 00 §13 X2: stale assets (a CAD input newer than the build, a firmware change since delivery.json) fail the gate here, with the one
+# Stale assets (a CAD input newer than the build, a firmware change since delivery.json) fail the gate here, with the one
 # fix, when a selected file loads a machine model; it never defers the plant tests, and a light selection (no model) is not held up
 if [ -n "$files" ] && uv run python -m source.affected --heavy $files; then uv run python -m source.assetsfresh || exit 1; fi
 log=$(mktemp)

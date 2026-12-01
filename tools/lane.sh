@@ -200,7 +200,7 @@ me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
 trap 'rm -f "$me"; job_del' EXIT
 trap 'exit 130' INT TERM
 said= said_mem= never0= nv_said=
-adm_since= adm_said=0  # X25: a contended admit lock says so (who holds it), after SP2_LANE_CONTENDED_S (60) s, then every SP2_LANE_CONTENDED_EVERY_S (300) s
+adm_since= adm_said=0  # A contended admit lock says so (who holds it), after SP2_LANE_CONTENDED_S (60) s, then every SP2_LANE_CONTENDED_EVERY_S (300) s
 admit_contended() {  # the silent retries were the blind spot: the holders are named here, as tools/felix-state.sh names them
   now=$(date +%s)
   [ -n "$adm_since" ] || adm_since=$now

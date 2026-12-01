@@ -1,6 +1,6 @@
 #!/bin/sh
 # Not tools/lane-mem.sh: that is the memory watchdog, which SIGSTOPs jobs.
-# sh tools/lanewatch.sh [--continue-stopped] — felix's watchdog for the lanes (X41b; the repo copy of ~/tmp/sp2/lanewatch.sh, which ran on felix
+# sh tools/lanewatch.sh [--continue-stopped] — felix's watchdog for the lanes (the repo copy of ~/tmp/sp2/lanewatch.sh, which ran on felix
 # from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy). The legs
 # are energized when the hub says so: its `energized` key, the one predicate (host/deployinfo.py energized: a stopped crank still holds
 # power, and a tripped drive counts as running). While the
