@@ -6,7 +6,7 @@ import json
 import time
 from pathlib import Path
 
-from host.host import Hold
+from host.session.host import Hold
 from host.cal.calibrate import HOME
 
 from tests.realws import emu_server, frame_where, fresh, next_msg, run, until

@@ -100,7 +100,7 @@ def test_gui_only_has_no_flag():
 
 def test_every_route_is_listed():
     """Every non-static route of the emulator's and the real machine's server is a row of ROUTES on that kind, and no other."""
-    from host import machsel
+    from host.session import machsel
     from host.routetable import ROUTES
     from host.server import make_app
 

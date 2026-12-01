@@ -1,4 +1,4 @@
-"""host/modectx.py: Balance's context (Balance is the only control model left), read off the served session: the tilt cap has one
+"""host/session/modectx.py: Balance's context (Balance is the only control model left), read off the served session: the tilt cap has one
 answer when the cone cannot be read, and the certified cap is scaled."""
 
 from types import SimpleNamespace
@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from host import modectx
+from host.session import modectx
 
 
 def _plant(**attrs: object) -> Any:  # a test double: duck-typed (the tilt cap's plant)
@@ -36,7 +36,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     from hw import camera as camera_mod
     from plant import ballbody as ball_mod
     from host.rules import dynamics
-    from host import modectx, simtrial
+    from host.session import modectx, simtrial
     from host.served import realrecord  # noqa: F401  (realrecord: the record names are its)
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)

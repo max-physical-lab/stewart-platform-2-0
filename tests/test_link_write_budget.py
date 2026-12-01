@@ -68,7 +68,7 @@ def test_a_write_under_the_old_five_ms_is_not_counted():
 def test_the_real_port_uses_the_real_budget_and_the_emulator_its_own():
     import inspect
 
-    from host import machsel
+    from host.session import machsel
 
     src = inspect.getsource(machsel)
     assert 'REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT' in src

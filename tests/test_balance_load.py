@@ -12,7 +12,7 @@ from hw.camera import Camera
 from control.estimator import KFSpec
 from control.load import FRAMES, LOAD_CHI, STALE, Load, fit
 from hw.camera import Frame
-from host.modes import Balance
+from host.session.modes import Balance
 
 FPS, TICK, SIGMA = 120.0, 1 / 800, 0.5  # frames/s, host tick s, frame noise mm
 HOURS6 = 6 * 3600.0
@@ -131,7 +131,7 @@ def test_balance_gives_the_policy_a_load_only_while_frames_come(rig_json):
     bal.load.on, bal.load.L = True, np.array([500.0, 0])
     bal.load.m, bal.load.F[0, 0] = 1, 0.02  # taken, on the frame at 0.02
     bal.pose(0.1, host)
-    bal.pose(0.3, host)  # 0.28 s later: no frame, and not yet forgotten (host/modes.py LOST)
+    bal.pose(0.3, host)  # 0.28 s later: no frame, and not yet forgotten (host/session/modes.py LOST)
     assert np.array_equal(seen[-2]["load"], [500.0, 0]) and "load" not in seen[-1] and seen[-1]["ok"]
 
 

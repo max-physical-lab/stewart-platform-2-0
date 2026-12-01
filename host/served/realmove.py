@@ -18,7 +18,7 @@ from ..safety import certify
 from host.base.poseio import as_pose
 from host.base.rigdata import MOVE_SPEED
 from .realscripts import _ask
-from ..scriptrun import ScriptRun
+from host.session.scriptrun import ScriptRun
 
 
 class Go:

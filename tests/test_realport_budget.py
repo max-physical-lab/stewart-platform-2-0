@@ -9,7 +9,7 @@ import time
 import numpy as np
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.link.calmodel import IDENTITY
 from host.link import linkio
 

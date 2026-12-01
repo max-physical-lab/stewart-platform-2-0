@@ -13,7 +13,7 @@ import threading
 
 import numpy as np
 
-from ..host import Hold
+from host.session.host import Hold
 
 POLL_S = 0.005  # s: a certified pose is handed on within this (a stream walk costs 1-20 ms)
 

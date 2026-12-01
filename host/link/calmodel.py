@@ -35,7 +35,7 @@ class Calib:
     meta: dict = field(default_factory=dict)
     current_ma: tuple = (CURRENT_DEFAULT,) * N
     rev: int | None = field(default=None, compare=False)  # the file's rev this was read at (None: built in code, never loaded; host/cal/calstore.py)
-    warnings: tuple = field(default=(), compare=False)  # what the load noticed and let pass (host/machsel.py gate: no geometry stamp)
+    warnings: tuple = field(default=(), compare=False)  # what the load noticed and let pass (host/session/machsel.py gate: no geometry stamp)
 
     def config(self, seq: int = 0) -> ConfigCmd:
         return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma)

@@ -6,11 +6,11 @@ engine's lock). The command table (host/served/realcmd.py) calls these and nothi
 
 from __future__ import annotations
 
-from .served import realscripts
-from .cranklevel import rigverbs
+from host.served import realscripts
+from host.cranklevel import rigverbs
 from host.contract import verbs
-from .backends import rig_kind_of
-from .scriptrun import ScriptRun
+from host.session.backends import rig_kind_of
+from host.session.scriptrun import ScriptRun
 
 
 def script(live, page, msg: dict) -> None:
@@ -42,7 +42,7 @@ def _pause(live, rig: str, action: str) -> None:
         with live.crank.lock:
             live.crank.note = rigverbs.script_action(live.crank, action)
         return
-    with live.session.runner.lock:  # the platform's run: its one clock (host/scripts.py Progress)
+    with live.session.runner.lock:  # the platform's run: its one clock (host/session/scripts.py Progress)
         run = live.session.host.mode
         if not isinstance(run, ScriptRun):
             raise ValueError(f"script {action}: no script is running")

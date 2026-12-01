@@ -7,7 +7,7 @@ from typing import Any
 
 from hwc.serve.gate import Gate
 
-from host import machsel
+from host.session import machsel
 from host.contract import verbs
 from host.base import progress
 from core import paths
@@ -101,7 +101,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
     from hw.params import drive
-    from .. import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process
+    from host.session import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process
     from hw.servo import load
 
     from .reallive import RealLive  # reallive imports this module: the class is looked up when built

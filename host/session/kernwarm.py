@@ -53,7 +53,7 @@ def warm() -> None:
 
     s = _stamp()
     from host.base.rate import HOST_HZ
-    from host.modectx import KF
+    from host.session.modectx import KF
     from control.load import Load
     from plant.plant import Plant  # numba and the plant only when warming
     p = Plant("golf")
@@ -98,11 +98,11 @@ def balance_for(ball: str, rig: dict, cam):
 
     from hw.ball import BALLS
     from control.balancer import Balancer, ControlSpec
-    from host.modectx import KF
+    from host.session.modectx import KF
     from plant.plant import ASSETS
-    from host.simtrial import lag
-    from host.host import Host
-    from host.modes import Balance
+    from host.session.simtrial import lag
+    from host.session.host import Host
+    from host.session.modes import Balance
 
     space = json.loads((ASSETS / "motion_space.json").read_text())
     nominal = BALLS[ball]

@@ -44,7 +44,7 @@ export function legsPanel(desk, send) {
 
   return {
     card,
-    /** hello.moveLimits (host/hostframe.py): the inputs' bounds, and what the move is checked against */
+    /** hello.moveLimits (host/session/hostframe.py): the inputs' bounds, and what the move is checked against */
     hello(m) {
       lim = m.moveLimits ?? null;
       if (!lim) return;

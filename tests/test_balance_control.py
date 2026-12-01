@@ -8,12 +8,12 @@ from control.balancer import Balancer, ControlSpec, gains, tilt_for
 from plant.ballbody import pivot
 from control.estimator import ball_accel
 from kin.crank import pose_rotation
-from host.simtrial import Trial, fit_lag
+from host.session.simtrial import Trial, fit_lag
 from plant.plant import Plant
 from evals.scenarios import NAMED, run
-from host.host import Follow, Host
+from host.session.host import Follow, Host
 from host.emu.cmachine import CMachine
-from host.runner import Runner
+from host.session.runner import Runner
 
 
 def test_the_lqr_closes_a_stable_loop():
@@ -109,7 +109,7 @@ def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
 
 
 def test_the_fitted_lag_follows_the_build_products(monkeypatch):
-    import host.simtrial as sc
+    import host.session.simtrial as sc
 
     fits, built = [], ["a"]
     monkeypatch.setattr(sc, "_LAG", {})

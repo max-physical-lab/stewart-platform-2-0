@@ -2,14 +2,14 @@
 
 - script(mover, script, home, rate, params): the script's whole trajectory, sampled at the host's tick, asked of the motion space (the FAST
   wall). The first sample outside it refuses the script (`bad`). Otherwise the script's speed and crank acceleration give k, the slow-down
-  it needs (host/scriptgen.py speed): the caller runs `stretched(script, k)`, the same path in k times the time. Pure in its inputs.
+  it needs (host/session/scriptgen.py speed): the caller runs `stretched(script, k)`, the same path in k times the time. Pure in its inputs.
 - move(rig, plan, rate, what): a planned path's crank acceleration at the tick, held to a plan's room (host/safety/accel.py): ValueError
   where it is over, refused, not smoothed.
 
 Served: host/served/realscripts.py `certified` (through the certify worker's Walks) and host/served/realtwin.py `home_plan`.
-In-process: host/simulate.py (a script and its way home) and host/simtrial.py (the base move).
+In-process: host/session/simulate.py (a script and its way home) and host/session/simtrial.py (the base move).
 
-Not judged here, by design: the readiness gate and the ladder (host/safety/modegate.py, ladder.py) read the real machine's state and its
+Not judged here, by design: the readiness gate and the ladder (host/session/modegate.py, ladder.py) read the real machine's state and its
 evidence; a simulated run has neither. The lease and the tick are session plumbing (host/served/realsession.py), not a request's rule.
 """
 
@@ -85,7 +85,7 @@ def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict
 
 def in_process(mover: Space, scr: Script, home: ArrayLike, rate: float) -> tuple[Script, float]:
     """(the script an in-process run plays, its k), judged as the served machine judges it (vmax: the host's ceiling): Refused where the
-    served machine refuses it, else the same path stretched by the k the served machine would take (host/scriptgen.py stretched)."""
+    served machine refuses it, else the same path stretched by the k the served machine would take (host/session/scriptgen.py stretched)."""
     from host.rules.scriptmath import stretched
 
     judged = script(mover, scr, home, rate, {})

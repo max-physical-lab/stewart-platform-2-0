@@ -1,5 +1,5 @@
 """The real machine as a hwc session (host/served/reallive.py), on the emulated G474 (`emu`: a pty and a child process; no serial device is
-ever opened): its hello and frames pass hwc's contract and carry the host's joints, it never parks, the lease is host/leasing.py's
+ever opened): its hello and frames pass hwc's contract and carry the host's joints, it never parks, the lease is host/session/leasing.py's
 (the first command of a free lease takes it) and Stop is every page's. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
 
 import json
@@ -11,14 +11,14 @@ import pytest
 from hwc import wire
 from hwc.serve.lease import Lease
 
-from host import leasing, machsel
+from host.session import leasing, machsel
 from host.contract import modereg
 from host.rules import robotjson
 from hw.drop import judge_table
 from host.served import reallive, realscripts
-from host.safety import modegate
+from host.session import modegate
 from host.rules.opening import Opening
-from host.policy import REAL_POLICY
+from host.session.policy import REAL_POLICY
 from tests.waiting import first_value
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -74,7 +74,7 @@ def test_the_gate_never_parks_the_host(session):
 
 def test_first_command_takes_a_free_lease_and_another_page_is_refused(session):
     live, out, lease = session
-    assert live.command({"type": "power", "action": "enable"}, 7) is True  # nobody holds the lease: taken (host/leasing.py rule 1)
+    assert live.command({"type": "power", "action": "enable"}, 7) is True  # nobody holds the lease: taken (host/session/leasing.py rule 1)
     lease.take(7, {"type": "power", "action": "enable"})  # what the hub does with a command the session took
     assert live.command({"type": "mode", "mode": "idle"}, 8) is False
     r = _wait(out, lambda m: m.get("type") == "refused" and m.get("to") == 8)
@@ -93,7 +93,7 @@ def test_stopscript_free_on_real(session):
 
 
 def test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes_on(session):
-    """host/policy.py admit_common and the served command table: each refused to the page that sent it (re: its type, when it has
+    """host/session/policy.py admit_common and the served command table: each refused to the page that sent it (re: its type, when it has
     one), nothing taken; the session's threads go on."""
     live, out, lease = session
     lease.take(7, {"type": "claim"})

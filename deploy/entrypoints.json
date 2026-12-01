@@ -9,7 +9,7 @@
   },
   "modules": {
     "host/link/linkio.py": {"role": "library", "hardware": true, "owner_check": "serial"},
-    "host/machsel.py": {"role": "library", "hardware": true, "owner_check": "serial"},
+    "host/session/machsel.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/server.py": {"role": "service", "hardware": true, "owner_check": "serial"},
     "vision/camd.py": {"role": "service", "hardware": true, "owner_check": "camera"},
     "vision/camd_http.py": {"role": "library", "hardware": true, "owner_check": "camera"},
@@ -21,7 +21,7 @@
     "bench/load_inertia.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_report.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/cal/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
-    "host/delivery.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
+    "host/session/delivery.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "host/deploygate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/emu/emulator.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/analysis/gap.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},

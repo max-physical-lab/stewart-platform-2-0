@@ -17,7 +17,7 @@ ALLOWED = {  # file -> the (c) calls it keeps
     "evals/scenarios.py": 1,  # a policy from outside may have `attach`
     "host/cal/calcli.py": 1,  # argparse: `--by` exists on some subcommands only
     "host/client/cli.py": 3,  # argparse namespaces: computed dests, and `row` on subcommands without a verb
-    "host/modes.py": 1,  # a policy from outside may have `see`
+    "host/session/modes.py": 1,  # a policy from outside may have `see`
     "source/closure.py": 1,  # AST statement nodes differ in their fields
     "source/imported.py": 1,  # builtin modules have no `__file__`
     "space/collide.py": 1,  # a thread-local, unset until its first query

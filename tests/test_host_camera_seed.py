@@ -1,4 +1,4 @@
-"""host/host.py _solve with the camera's plate pose (host/sense/campose.py): the pose is the first FK seed while fresh, the solution
+"""host/session/host.py _solve with the camera's plate pose (host/sense/campose.py): the pose is the first FK seed while fresh, the solution
 nearest it wins when several close, and a lost machine reports the camera's pose and the crank angles IK gives for it.
 
 The stub tests fix the seed order on two synthetic solutions (the real rig has none found near the 12-01 incident: the search in

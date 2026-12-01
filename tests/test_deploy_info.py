@@ -5,7 +5,8 @@ import asyncio
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import deployinfo, machsel
+from host import deployinfo
+from host.session import machsel
 from host.server import make_app
 
 

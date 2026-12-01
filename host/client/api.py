@@ -1,11 +1,11 @@
 """A script's or an agent's end of the hub: a /ws client of `host.server` (sim, emu or real) with a plain synchronous API (the CLI
 over it: host/client/cli.py).
 
-The server's one process owns the machine; this is one more page of it: everyone watches, and the hub's lease (host/leasing.py)
+The server's one process owns the machine; this is one more page of it: everyone watches, and the hub's lease (host/session/leasing.py)
 says who commands. `claim()` takes the lease and renews it every hello.leaseRenewS (it lapses after 5 s of silence); a command is
 refused with `Refused` (its words are the server's) unless this client leads or nobody does. Stop and a script's Stop never claim
 (every page's). A success has no reply on the wire, so a command waits for what it is for (`power` its state, `move` its plan; the
-others a short settle for a refusal) and raises `Refused` when one comes. This client connects as `role=agent` (host/leasing.py).
+others a short settle for a refusal) and raises `Refused` when one comes. This client connects as `role=agent` (host/session/leasing.py).
 
 The socket is read by a thread of its own (an asyncio loop): `frame()` is the latest one, `wait()` and `wait_for()` look at the frames
 as they come, and a fatal error from the server (its host died) raises in whatever is waiting."""
@@ -23,7 +23,7 @@ from typing import Any
 import aiohttp
 
 from core import paths
-from ..policy import CERTIFY_S
+from host.session.policy import CERTIFY_S
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
@@ -49,7 +49,7 @@ class Client:
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
-        self.ready_doc: dict | None = None  # the latest `readiness` message (host/safety/modegate.py)
+        self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
         self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calrun/calreads.py answer)
         self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)

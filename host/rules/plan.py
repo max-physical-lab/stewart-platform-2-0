@@ -16,7 +16,7 @@ reference steps by ω/rate every host tick, and the shaft, following at the
 loop's bandwidth, sits mid-band; α_cmd = KV·(KP·(r − θ) − θ̇) answers the
 reference's distance from it. Evenly applied steps make a band of ω/rate;
 on the machine the band runs `spread` wider (delivery_spread: measured on
-the model, host/delivery.py): each drive's reference steps on its own tick
+the model, host/session/delivery.py): each drive's reference steps on its own tick
 (the G474 locked to it, fw_send.c), held one tick or, at the
 pattern's gap, two about the trajectory (docs/hardware/g474-delivery.md).
 Bounding |g + c/T²| by |g| + |c|/T² makes the torque bound a quadratic in
@@ -50,7 +50,7 @@ TORQUE_SHARE = 0.8
 def delivery_spread(rate: float) -> float:
     """s: how much wider than one host step the band of the drives' reference
     runs on the machine's timing (USB, the G474's delivery locked to each
-    drive's tick, the CAN buses), measured on the model (host/delivery.py ->
+    drive's tick, the CAN buses), measured on the model (host/session/delivery.py ->
     web/assets/delivery.json; refused if missing or stale); USB's rare
     hiccups are not in it: a drive saturates for a tick or two then."""
     check_rate(rate)

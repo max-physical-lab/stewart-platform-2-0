@@ -2,7 +2,7 @@
 (host/served/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
 
 - `block(h, st)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
-  and rates, `unreachable`, `lost`, `folded` (host/host.py);
+  and rates, `unreachable`, `lost`, `folded` (host/session/host.py);
 - `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance,
   moveLimits from `move_limits()`);
 - `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant;
@@ -25,15 +25,15 @@ from hw.drop import judge_table
 from core.paths import hardware_json
 from space.platform import Platform
 
-from .link.fwcfg import const
-from .cal import calib
+from host.link.fwcfg import const
+from host.cal import calib
 from host.contract import verbs
-from .safety import powerrules, powerview
-from .leasing import LEASE_RENEW_S
+from host.safety import powerrules, powerview
+from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.rules.plan import TORQUE_SHARE
 from host.base.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
-from .scripts import SCRIPTS
+from host.session.scripts import SCRIPTS
 
 CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
 

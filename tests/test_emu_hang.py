@@ -6,8 +6,8 @@ import os
 import numpy as np
 import pytest
 
-from host import machsel
-from host.host import Follow, Hold
+from host.session import machsel
+from host.session.host import Follow, Hold
 from host.served.realscripts import DEFAULTS
 from host.served.realsession import Session
 from host.rules.excite import excite

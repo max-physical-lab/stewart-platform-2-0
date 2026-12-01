@@ -8,9 +8,9 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
-from host.host import Follow, Host
+from host.session.host import Follow, Host
 from host.rules.plan import plan_move
-from host.runner import Runner
+from host.session.runner import Runner
 from space.scene import ASSETS
 
 RATE = 800

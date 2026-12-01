@@ -242,7 +242,7 @@ function build(app, link, first) {
   bus.add('world', { frame: [F.world, (f) => { if (f.sim && built.see(f)) rebuilt(); }] });
   bus.add('sim-frames', { frame: [F.sim, (f) => { catcher.frame(f); shadow.frame(f); disturbs.frame(f); }] });
   bus.add('kin', { frame: [F.pose, (f) => {
-    const drawn = f.base.pose, joints = byLeg(f.q, app.rig.legs.length); // drawn as q says, no IK here (host/hostframe.py envelope)
+    const drawn = f.base.pose, joints = byLeg(f.q, app.rig.legs.length); // drawn as q says, no IK here (host/session/hostframe.py envelope)
     if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6) || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {
       app.kin.place(drawn, joints);
       shown = { pose: drawn, joints };

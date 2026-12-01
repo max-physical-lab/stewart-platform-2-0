@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host.calrun.calmarks import holds
-from host.posehold import windows
+from host.session.posehold import windows
 from host.sense.marker import N_IDS, pad
 
 POSES = [[0.0, 0.0, 2.0, 0.0, 0.0, 0.0], [3.0, -2.0, 1.0, 0.5, -0.5, 1.0]]

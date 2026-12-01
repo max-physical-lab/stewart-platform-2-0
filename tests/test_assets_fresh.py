@@ -41,7 +41,7 @@ def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
 def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
     """A firmware commit makes delivery.json stale: the gate says so once (before, every plant test errored)."""
     def refuse(path=None):
-        raise RuntimeError("delivery.json is stale (the timing model changed): run `uv run python -m host.delivery`")
+        raise RuntimeError("delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`")
     monkeypatch.setattr(assetsfresh, "delivery_check", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: delivery") and "npm run delivery" in line and "\n" not in line

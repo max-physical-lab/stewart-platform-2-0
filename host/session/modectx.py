@@ -1,4 +1,4 @@
-"""What a control-model mode is built from (host/automodes.py build): one context, read off the served session (`from_real`)."""
+"""What a control-model mode is built from (host/session/automodes.py build): one context, read off the served session (`from_real`)."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def from_real(live, scale: float) -> ModeContext:
     from hw.camera import Camera
     from control.balancer import ControlSpec
     from plant.ballbody import pivot
-    from host.simtrial import lag
+    from host.session.simtrial import lag
 
     from host.rules.dynamics import model_for
 

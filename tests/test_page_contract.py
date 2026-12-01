@@ -19,11 +19,11 @@ from hwc.serve.lease import Lease
 from jsonschema import Draft202012Validator
 
 from host.world import launch
-from host import machsel
+from host.session import machsel
 from host.rules import robotjson
 from host.contract.modereg import MODES
 from host.rules.opening import Opening
-from host.policy import REAL_POLICY
+from host.session.policy import REAL_POLICY
 from host.served import reallive
 
 ROOT = Path(__file__).resolve().parents[1]

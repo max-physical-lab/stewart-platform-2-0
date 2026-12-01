@@ -4,7 +4,7 @@ Per plate axis the host's model is a chain of integrators,
     ṗ = v,   v̇ = a + b,   ȧ = w
 a: the ball's acceleration the tilt gives, b: the filter's bias
 (control/estimator.py), w: the input, how fast the tilt changes. The plate
-follows `a` within ~5.5 ms (host/simtrial.py fit_lag), so a is the controller's own state and
+follows `a` within ~5.5 ms (host/session/simtrial.py fit_lag), so a is the controller's own state and
 the tilt it streams is continuous: the servos follow it, and the host's
 belief of the pose (sensor, filter) stays true. A step in the tilt instead
 overshoots ~20 % and, through a wrong belief, corrupts the estimate it is
@@ -127,7 +127,7 @@ def tilt_for(a: np.ndarray, k: float, tilt_max: float) -> tuple[float, float]:
 
 
 class Balancer:
-    """Policy for host/simtrial.py Trial: (t, estimate) -> pose."""
+    """Policy for host/session/simtrial.py Trial: (t, estimate) -> pose."""
 
     a: np.ndarray  # (2,) mm/s²
     ie: np.ndarray

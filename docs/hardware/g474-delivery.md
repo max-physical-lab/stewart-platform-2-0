@@ -1,7 +1,7 @@
 # G474 的 F5 送達：每顆驅動器鎖相（韌體規格）
 
 > 2026-10-19。使用者：STM32 的目的是把平順度推到最高（低振動、低噪音）。本檔是 G474 把主機的曲柄角變成 F5 幀的方式，精確到可以照著寫韌體。
-> 實作：韌體核心 `firmware/g474/core/`（`fw_send.c` 送達、`fw_slots.c` 時槽與匯流排派送、`fw_play.c` 軌跡重建、`fw_tick.c` tick 估計；模擬機器 `host/emu/cmachine.py` 跑同一份）；預算量測 `host/delivery.py`（→ `web/assets/delivery.json` → `host/rules/plan.py`）。
+> 實作：韌體核心 `firmware/g474/core/`（`fw_send.c` 送達、`fw_slots.c` 時槽與匯流排派送、`fw_play.c` 軌跡重建、`fw_tick.c` tick 估計；模擬機器 `host/emu/cmachine.py` 跑同一份）；預算量測 `host/session/delivery.py`（→ `web/assets/delivery.json` → `host/rules/plan.py`）。
 > 未在實機驗證的假設標 ⚠️，彙整在 §7。
 
 ## 0. 結論
@@ -23,7 +23,7 @@
 - **泛化**：F5 在位置 k < F5N，其餘 k 是空檔；F5 的保持 = 到下一個 F5 的 tick 數（k+1 < F5N 時 1，否則 PATTERN − k）；讀取每 `read_gaps` 個空檔一次（`read_gaps` = round((PATTERN − F5N)/(READ_HZ·PATTERN·DRIVE_TICK))）；同匯流排的**每一顆**都與其他顆錯開 STAGGER = 2.5 tick（`_partner_read`、`_yields` 對全部同匯流排的顆檢查）；EDF 派送、回覆窗淨空對全部同匯流排的顆。擷取（§4.4）的「夥伴空檔」＝同匯流排任一顆鎖定者的空檔（三顆時匯流排不再保證安靜：回覆若等過別的幀就是「相接」樣本，不更新擬合，多等幾個樣本即可）。
 - **未鎖定的驅動器**（還沒有新鮮的 tick）：F5 計時器每 tick 一個 F5 會到每顆 800 Hz 且沒對齊驅動器自己的 tick，bench 上驅動器因此卡死（見 controller-g474 §8）；改為每 `UNLOCKED_EVERY`（3）個計時器 tick 才一個、依腿序錯開（約 267 Hz）。C 與 Python 相同（`FW_UNLOCKED_EVERY`）。
 - **起始位置 `_start_k`**（`F5N·2 ≤ PATTERN` 的稀疏 pattern）：一顆鎖定時，從 PATTERN 個起點中選使它的 F5 離同匯流排已鎖定各顆的 F5（對 PATTERN·P 取圓周距離）最遠者，同分取最小 k；密 pattern（5/4、8/7）一律 0。C 與 Python 逐位元相同（`fw_start_k`／`Send._start_k`）。
-- **評估**（模型，`host.delivery.ripple`，2 seed × 3 計時器相位；匯流排負載 = 三顆的 `bus.bits`/時間）。**「匯流排負載」欄是 2026-11-24 的模型量，當時韌體是 `FW_FLAG_EVERY 0`（12/24 ms 輪替，旗標 1/3）；產生它的腳本未留存（ad-hoc CFLAGS 覆寫），不可重現**。2026-11-27 改 `FW_FLAG_EVERY 5`（旗標 ≈8 Hz）後的現行值見表後〈現行〉。
+- **評估**（模型，`host.session.delivery.ripple`，2 seed × 3 計時器相位；匯流排負載 = 三顆的 `bus.bits`/時間）。**「匯流排負載」欄是 2026-11-24 的模型量，當時韌體是 `FW_FLAG_EVERY 0`（12/24 ms 輪替，旗標 1/3）；產生它的腳本未留存（ad-hoc CFLAGS 覆寫），不可重現**。2026-11-27 改 `FW_FLAG_EVERY 5`（旗標 ≈8 Hz）後的現行值見表後〈現行〉。
 
 | pattern（PATTERN/F5N） | 每顆 F5/s | 匯流排負載 | 跳過 | 漣波峰值（每 motor rad/s，/s） | 讀取 /s/顆 |
 |---|---|---|---|---|---|
@@ -33,7 +33,7 @@
 | 8/7 | 879 | 71% | 0 | 198 | 51–84（不均） |
 
   8/7 對 5/4 沒有任何好處（峰值同為 1 tick 保持的 ~200，負載更高、讀取更不均），所以 FW_STAGGER 在三顆時並不卡住 5 tick 的 pattern：模型裡三個空檔排得進去（讀取被延到下一個空檔，每顆 ~74 Hz 而非 100 Hz）。4/2 的峰值與 3/1 相同（最長保持 2 對 3 tick 的差被「保持中點」吃掉），負載更高 → 3/1 勝。
-- **〈現行〉3/1 + `FW_FLAG_EVERY 5`（2026-12-01）**：匯流排負載 **37.7 %**（每條匯流排的線上時間佔比，12 次的平均；最大 37.8 %），取代上表的 34.5 %（舊 rotation、`FW_FLAG_EVERY 0`）。量測：`sh tools/run.sh 1 uv run python -m host.busload`（felix，`host/busload.py`）：同 `host.delivery` 的機器模型與 1 Hz 偏航掃描、同時鐘抽樣（seed 1–3）、quiet USB，G474 計時器相位 0／4／8／12 of 16；負載 = `hw/can.py` `Bus.bits` 的增量 ÷ 掃描窗長。韌體即 `firmware/g474/core` 現行原始碼（`fw_cfg.h` 的 `FW_FLAG_EVERY 5`）。
+- **〈現行〉3/1 + `FW_FLAG_EVERY 5`（2026-12-01）**：匯流排負載 **37.7 %**（每條匯流排的線上時間佔比，12 次的平均；最大 37.8 %），取代上表的 34.5 %（舊 rotation、`FW_FLAG_EVERY 0`）。量測：`sh tools/run.sh 1 uv run python -m host.busload`（felix，`host/busload.py`）：同 `host.session.delivery` 的機器模型與 1 Hz 偏航掃描、同時鐘抽樣（seed 1–3）、quiet USB，G474 計時器相位 0／4／8／12 of 16；負載 = `hw/can.py` `Bus.bits` 的增量 ÷ 掃描窗長。韌體即 `firmware/g474/core` 現行原始碼（`fw_cfg.h` 的 `FW_FLAG_EVERY 5`）。
 - **為什麼選 3/1 而不是 5/4**：模型量不到 TEC，而 bench 量到：計時器自由跑的 F5 ≥ 600 Hz/顆就 TEC 135–144（error passive），即使每條只有一顆；400 Hz 乾淨，333.33 Hz + 4 ms lead 最乾淨（rms 0.067°）。3/1 的 335 F5/s 在已驗證乾淨的速率內、負載少一半。代價是平順度：預算 spread 1.06 → **2.63 ms**（`web/assets/delivery.json`），漣波峰值 202 → 339（仍優於舊計時器設計的 667）。**5/4 是備案**：bench 上若鎖 tick 的 804 F5/s 也乾淨（TEC 0、無 error passive），把 `PATTERN`/`F5N` 改成 5/4（Python 與 C 兩邊）、重量 delivery、再過一次簽章日。
 - **TICK 不動**（1/800）：未鎖定的驅動器退回計時器時照舊 800 Hz F5（超過 bench 乾淨的 400 Hz）；致能時六顆都已鎖定，這只在失鎖的過渡期發生。⚠️ 實機若在過渡期出 TEC，把 TICK 與 READ_HZ 的 `every` 一併降到 400 Hz（STATUS 速率跟著變，主機端的假設要一起查）。
 
@@ -100,7 +100,7 @@ q̇(h) = d12 + c·(2h − t1 − t2)
   ```
   x_k = N · ( q( (τ_k + τ_next)/2 − off − LAG ) − c_i )      取整到 F5 的 absAxis 計數（16384/圈）
   ```
-  取整規則：n = floor(x·16384/(2π) + 0.5)，半數往 +∞（不是銀行家捨入，也不是往零取整）；模擬同式（同一份 C 核心，`fw_can42d.h`，B9），`host/delivery.py` 的過期判斷含核心原始碼的雜湊。
+  取整規則：n = floor(x·16384/(2π) + 0.5)，半數往 +∞（不是銀行家捨入，也不是往零取整）；模擬同式（同一份 C 核心，`fw_can42d.h`，B9），`host/session/delivery.py` 的過期判斷含核心原始碼的雜湊。
   參考因此對稱地落在軌跡兩側：1 tick 保持時 ±ω·P/2，空檔的 2 tick 保持時 ±ω·P。理論峰值 KV·KP·P = 174 /s（1.6× 均勻 800 Hz）；模擬量到 199 /s（plant 0.1 ms 步長與迴路本身的響應）。
 - 未鎖定的驅動器（還沒學到、或失鎖）照舊用 800 Hz 計時器，但目標同樣取軌跡（送出時刻 + 幀長 + P/2 + 0.625 ms − LAG），不是「最新的一幀」。
 - ⚠️ 位置 4 的空檔每 5 tick 一次：漣波裡有 201 Hz（及倍頻）的線譜，舊設計是 ~100 Hz 的拍頻。若麥克風（B8）聽得到這條線，把空檔的位置在 4/5 之間偽隨機抖動（平均 5 tick 一個），把線譜攤成寬頻；峰值不變。
@@ -184,7 +184,7 @@ CCR1 ← min(所有 send_at, 計時器, 等回覆的釋放)
 
 條件（量於 b9d9dbf，主機轉速上限與 F5 速度欄位 2500 RPM）：live 機器（時脈化驅動器、G474、USB 不含罕見卡頓），3 組時脈抽樣；五個情境：sweep（1 Hz yaw ±10°，delivery.py 的量測）、sway、fast（3 Hz、驅動器極限）、move（全速測試動作 FROM→TO）、drag（Stream ±20 mm x）。所有設計跑**同一組動作**（以 A 的預算規劃）；預算一欄是各設計自己量到的 spread 與它允許的 W、T。
 
-**預算**（`host/delivery.py` 的量測，各設計自己的：sweep × 3 組時脈 × 16 個計時器相位）
+**預算**（`host/session/delivery.py` 的量測，各設計自己的：sweep × 3 組時脈 × 16 個計時器相位）
 
 | 設計 | spread (ms) | 漣波峰值（每 motor rad/s，/s） | W（馬達 RPM／曲柄 RPM） | T（s） |
 |---|---|---|---|---|

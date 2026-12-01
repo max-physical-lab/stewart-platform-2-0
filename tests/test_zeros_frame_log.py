@@ -5,7 +5,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from host import machsel
+from host.session import machsel
 from host.calrun import rezero
 from host.cal.calstore import origin_of
 from host.calrun.rezero import TURN

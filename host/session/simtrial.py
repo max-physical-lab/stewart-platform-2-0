@@ -1,8 +1,8 @@
 """A balance trial on the simulated machine: the host balancing, logged.
 
-The host (host/host.py, Balance mode: camera -> filter -> policy) drives the
+The host (host/session/host.py, Balance mode: camera -> filter -> policy) drives the
 simulated machine (host/emu/cmachine.py: the G474's firmware over the plant) on the plant's
-clock (host/runner.py); the camera (plant/sensor.py) watches the plant.
+clock (host/session/runner.py); the camera (plant/sensor.py) watches the plant.
 The policy sees only the host's estimate, never the plant. `level` (deg,
 roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
 `base`: the pose it balances about; the machine boots at pose 0, so it moves
@@ -14,7 +14,7 @@ from a fixed seed as a session draws its own, booted, the F5 speed at the
 firmware's, the host's 800 Hz ticks over USB, host/emu/cmachine.py wired; the
 phase of the pose against a streamed sine about the pose origin, as a
 first-order lag; the balancer tilts about the pivot, with a translation the
-legs add): the host's expected pose for the filter's input (host/modes.py
+legs add): the host's expected pose for the filter's input (host/session/modes.py
 Balance.lag). The Trial below runs the lumped machine (every frame on its
 own step) on the same τ.
 """
@@ -32,9 +32,9 @@ import numpy as np
 from host.machine.timing import check_rate
 from host.safety import admission
 from host.rules.dynamics import Dynamics, model_for
-from host.host import Follow
+from host.session.host import Follow
 from host.served.siminproc import assemble
-from host.modes import Balance, Policy
+from host.session.modes import Balance, Policy
 from host.rules.plan import plan_move
 from host.base.rate import HOST_HZ
 
@@ -59,7 +59,7 @@ class Trial:
     seed: int = 0
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
     rate: float = HOST_HZ  # Hz, host ticks
-    belief: str = "lagged"  # the host's plate pose for reading frames (host/host.py)
+    belief: str = "lagged"  # the host's plate pose for reading frames (host/session/host.py)
     level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
     host_ball: Ball | None = None  # the ball the host plans with (None: the plant's; evals/perturb.py)

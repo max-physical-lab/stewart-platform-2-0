@@ -10,9 +10,9 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
-from host.host import Follow, Host
+from host.session.host import Follow, Host
 from core.profile import along
-from host.runner import Runner
+from host.session.runner import Runner
 from space.scene import ASSETS
 
 pytestmark = pytest.mark.slow  # runs the machine (the plant): npm test only, like the repo's other plant tests

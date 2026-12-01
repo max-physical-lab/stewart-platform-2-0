@@ -1,6 +1,6 @@
 """The emulator's serving-pass timing: the wall gap between passes its loop did not spend waiting on purpose, and the link lag (plant s
 the world is behind the clock). Both are reported in every EMU_WORLD line (host/emu/worldwire.py) and are the measured inputs of
-EMU_HANG and AHEAD (host/link/linkio.py, host/machsel.py): a bound is a multiple of what was seen here, never a guess."""
+EMU_HANG and AHEAD (host/link/linkio.py, host/session/machsel.py): a bound is a multiple of what was seen here, never a guess."""
 
 from __future__ import annotations
 

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host import machsel
+from host.session import machsel
 
 
 def port(device: str, serial: str | None):

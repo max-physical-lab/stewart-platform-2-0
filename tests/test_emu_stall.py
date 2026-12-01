@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.link.linkio import EMU_HANG
 from host.served.realsession import Session
 from tests.realws import enable_at_rest

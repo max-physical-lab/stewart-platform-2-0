@@ -9,7 +9,7 @@ import pytest
 
 from host.link import wire
 from host.base.rate import HOST_HZ
-from host.runner import Runner
+from host.session.runner import Runner
 from host.shadow import engine
 from host.shadow import machine as shm
 from host.shadow.engine import Shadow

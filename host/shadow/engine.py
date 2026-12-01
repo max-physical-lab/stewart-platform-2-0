@@ -24,10 +24,10 @@ from collections import deque
 import numpy as np
 
 from plant import joints
-from host.host import Host
-from host.hostframe import drawn
+from host.session.host import Host
+from host.session.hostframe import drawn
 from host.base.rate import HOST_HZ
-from host.runner import Runner
+from host.session.runner import Runner
 
 from . import machine as shm
 from .anchor import HOLD_S, PULL_S, STILL, Anchors, Pull
@@ -43,7 +43,7 @@ LDOWN_S, COVER_S, CATCH_UP = 10.0, 30.0, 1.5  # s: L_down's minimum, the coverag
 
 
 class TapeHost:
-    """The real host, replayed: a Host for host/runner.py (rate, tick) that sends the real TARGETs (or an anchor's pull)."""
+    """The real host, replayed: a Host for host/session/runner.py (rate, tick) that sends the real TARGETs (or an anchor's pull)."""
 
     def __init__(self, rate: float = HOST_HZ):
         self.rate, self.targets = rate, deque()

@@ -2,9 +2,9 @@
 symlink moves (deploy/deploy-felix.sh step 5), so a broken build never replaces a working one.
 
 Checks, in order: the session's code imports (host.served.reallive); the served rig reads (core/rig.py) and SP2_RIG names one
-(host/machsel.py rig_kind); the camera spec is one the machine can have (host/served/realsensor.py check_spec, the run path's own check);
+(host/session/machsel.py rig_kind); the camera spec is one the machine can have (host/served/realsensor.py check_spec, the run path's own check);
 no asset is stale (source/assetsfresh.py refusals: the one freshness judgement); real only, the calibration passes the start gate with
-the same rig the hub gates with (host/machsel.py `gate`, at host/paths.calibration_path()); the state dir is writable; the endpoint table
+the same rig the hub gates with (host/session/machsel.py `gate`, at host/paths.calibration_path()); the state dir is writable; the endpoint table
 parses. It never opens a serial port and never builds a session: a real check is safe while another process owns the G474."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from core.rig import rig_of
 
 def check(spec, camera: str = "none") -> dict:
     """{"ok", "problems": [str], "facts": {...}}: ok when there is no problem."""
-    from . import machsel  # (imports the served machine: only the real check needs it)
+    from host.session import machsel  # (imports the served machine: only the real check needs it)
     from .served.realsensor import check_spec as check_camera
     problems: list[str] = []
     facts: dict = {"machine": str(spec), "state_dir": str(paths.state_dir())}

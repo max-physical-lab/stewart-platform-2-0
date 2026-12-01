@@ -1,6 +1,6 @@
 """The PC ↔ G474 USB link and the PC's own tick (docs/hardware/controller-g474.md
 §5: the PC sends six crank angles every tick, the G474 its reads every F5
-timer tick): what host/runner.py puts between the host and the machine in
+timer tick): what host/session/runner.py puts between the host and the machine in
 the live session. Lumped runs (validation, scenarios) go without it, as
 before: the host's frame reaches the firmware on its own step, the status
 it reads is the machine's now.

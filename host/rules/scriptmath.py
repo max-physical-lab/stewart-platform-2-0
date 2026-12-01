@@ -1,7 +1,7 @@
 """The generated scripts' arithmetic, free of the session: the Script a script is (its label, trajectory, duration and push window),
 the continuous peaks of its crank path (crank_motion, FINE), the speed check that slows a script to the caps (speed) and the
-stretch that does it (stretched). The admission certifies with these (host/safety/admission.py); the builders (host/scriptgen.py)
-and the session (host/scripts.py) make the scripts."""
+stretch that does it (stretched). The admission certifies with these (host/safety/admission.py); the builders (host/session/scriptgen.py)
+and the session (host/session/scripts.py) make the scripts."""
 
 from __future__ import annotations
 

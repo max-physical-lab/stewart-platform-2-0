@@ -30,7 +30,7 @@ import numpy as np
 
 from hwc.serve.inbox import Inbox
 
-from host import machsel
+from host.session import machsel
 from host.contract import verbs
 from core import paths
 from . import realcmd, realframe, realmove, realrecord, realscripts
@@ -40,8 +40,8 @@ from ..link.linkio import LinkError
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from host.rules.opening import Opening
 from .realsession import Session
-from ..scriptrun import ScriptRun
-from ..host import Hold
+from host.session.scriptrun import ScriptRun
+from host.session.host import Hold
 
 if TYPE_CHECKING:
     from .realwall import RealWall
@@ -63,7 +63,7 @@ class RealLive:
         self.recording: realrecord.ServedRecording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
         self.trial, self.meter, self.trial_sig = None, None, "none"  # a real trial (`start_trial`), under runner.lock
         self.trial_mark: Any = None  # the runner's mark at the trial's start
-        self.hold_tap = None  # a level hold's per-tick record (host/tapes/holdtap.py), under runner.lock
+        self.hold_tap = None  # a level hold's per-tick record (host/session/holdtap.py), under runner.lock
         self.stage_max: str | None = None  # --stage-max: the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/calrun/boardrec.py; calhandlers.board_record)
@@ -357,7 +357,7 @@ class RealLive:
         """A real trial the page `page` started (host/served/realmodes.py start, after the session's Balance is installed): its clock from now,
         its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick."""
         from . import realmodes  # realmodes calls this: loaded after it
-        from ..tapes.holdtap import HoldTap
+        from host.session.holdtap import HoldTap
         from ..safety.trialmeter import Meter, Trial
 
         s = self.session
@@ -407,7 +407,7 @@ class RealLive:
             done = trial_done
             if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
                 from host.calrun import calrecord
-                t_release = ht.release_time()  # the proposed release (host/tapes/holdtap.py); the trial's start when none is seen
+                t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
                 ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")

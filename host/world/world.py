@@ -91,7 +91,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
 
 
 def script_push(runner, run, running) -> None:
-    """A script's push (host/scripts.py: wrench, t0, t1 s into the script)
+    """A script's push (host/session/scripts.py: wrench, t0, t1 s into the script)
     on the plant, while running() still says this run is the host's mode."""
     w, t0, t1 = run.script.push
     start = run.t0 + run.home.T

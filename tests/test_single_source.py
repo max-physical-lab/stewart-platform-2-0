@@ -39,7 +39,7 @@ RULES: dict[str, Rule] = {
     "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)),  # the one rig map (host/rules/rigmap.py)
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
-    "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
+    "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/session/modectx.py",)),
     "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json"),
                         only=("deploy/endpoints.json",), skip=("tests/",)),  # tests pin the values they check
     # The dev hub's port is endpoints.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that

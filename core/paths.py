@@ -77,7 +77,7 @@ def joint_limits_json() -> Path:
 
 
 def hardware_json() -> Path:
-    """The built-hardware overrides (cad/hardware.json: crank length and rest angle, twin/build.py and host/hostframe.py read it)."""
+    """The built-hardware overrides (cad/hardware.json: crank length and rest angle, twin/build.py and host/session/hostframe.py read it)."""
     return ROOT / "cad" / "hardware.json"
 
 

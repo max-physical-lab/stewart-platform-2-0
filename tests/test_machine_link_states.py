@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.served import realcmd, realframe
 from host.served import relink as relink_mod
 from host.machine.absent import AbsentMachine

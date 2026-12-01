@@ -3,7 +3,7 @@ touches the sim stack: the estimators take logs).
 
 `World` is the truth the host is not told: the encoders' zero error per leg (`zero`, crank rad: host/emu/cmachine.py
 CMachine.set_zero) and the ball. `balance_at` runs the host's Balance mode about a base pose and returns the log
-(host/simtrial.py Trial.run: truth beside the host's own records); `hold_at` streams a smooth move to a setpoint and
+(host/session/simtrial.py Trial.run: truth beside the host's own records); `hold_at` streams a smooth move to a setpoint and
 reads the pose the plate stands at: the end-to-end check that a calibration took (residual = stands − setpoint).
 Both take the calibration the host would be given (`cal`: Host.cal, the zero error it trims by).
 """
@@ -18,13 +18,13 @@ import numpy as np
 from control.balancer import Balancer, ControlSpec
 
 from plant.ballbody import pivot
-from host.simtrial import Trial
+from host.session.simtrial import Trial
 from plant.plant import Plant
 from evals.scenarios import WARMUP, lag
 from hw.camera import CameraSpec
 from host.shadow.plantver import plant as make_plant
 from host.rules.applied import TAU_NOMINAL
-from host.host import Follow
+from host.session.host import Follow
 from core.profile import smoothstep
 
 from host.cal.calibrate import HOME
@@ -56,7 +56,7 @@ def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=Non
 
 def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
     """Balance the ball about `base` (mm, deg; the plate moved there first) for `seconds` from the ball's release
-    at xy: the log of host/simtrial.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
+    at xy: the log of host/session/simtrial.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
     ctl = ControlSpec()
     p = plant_of(w)
     cap = p.tilt_cap
@@ -81,7 +81,7 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
 
 
 def stream(w: World, pose_of_t, seconds: float, cal=None, taps=()):
-    """The host streaming `pose_of_t` (s from the start -> mm, deg; host/host.py Follow) for `seconds`: the Run
+    """The host streaming `pose_of_t` (s from the start -> mm, deg; host/session/host.py Follow) for `seconds`: the Run
     (host/tapes/runlog.py) it leaves."""
     return _stream(w, pose_of_t, seconds, None, cal, taps)[0]
 

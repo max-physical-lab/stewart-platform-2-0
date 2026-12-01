@@ -1,5 +1,5 @@
 """control/load.py in the loop it is for: the balancer (control/balancer.py) on a ball the filter (control/estimator.py) follows
-through the frames, with the load test beside the filter as host/modes.py Balance runs them; the plate is ideal (the pose asked
+through the frames, with the load test beside the filter as host/session/modes.py Balance runs them; the plate is ideal (the pose asked
 for is the pose it has), so what differs from the host is the input model's error, set here."""
 
 import numpy as np

@@ -23,7 +23,7 @@ export async function boot(container, status, { coalesce = false, simplify = 0, 
     attach: (drawn) => attachRig(drawn),
     extend: ({ v, parts, kin }) => {
       const collision = attachInspect(v, parts, kin);
-      const sim = attachSim(v, kin, status); // runs on the host (host/simulate.py)
+      const sim = attachSim(v, kin, status); // runs on the host (host/session/simulate.py)
       return { collision, sim, simulate: (scenario, opts) => sim.run(scenario, opts) };
     } });
   return { ...ctx, rig: ctx.raw, robotHash: robot.robot_hash }; // the replay page warns on a run of another build (hwc/replay/run.js)

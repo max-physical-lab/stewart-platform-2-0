@@ -10,14 +10,14 @@ import pytest
 
 from host.calrun import calrecord
 from host.cal.bringup_steps import H5_REPEATS
-from host import machsel
+from host.session import machsel
 from core import paths
 from host.served.realsession import Session
 from ident.ctx import Ctx
 from ident.step_can import analyse_can, analyse_h5
 from tests.realws import enable_at_rest, on_again
 from core.profile import smoothstep
-from host.host import Follow
+from host.session.host import Follow
 
 H5_MOVE = 1.5  # link s: ident/step_can.py's move to home
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
@@ -51,7 +51,7 @@ def _home(s) -> None:
     if s.status().state != "on":
         enable_at_rest(s)
         assert s.wait("on", 10.0), s.status()
-    # the host's own tick must have taken the "on" too: on that transition it sets Hold(the measured pose) (host/host.py), which would
+    # the host's own tick must have taken the "on" too: on that transition it sets Hold(the measured pose) (host/session/host.py), which would
     # replace a Follow put in before it (12-01, felix under load: the move was dropped and the plate came to rest where it had landed)
     end = s.clock.now() + 10.0
     while s.host.power != "on":

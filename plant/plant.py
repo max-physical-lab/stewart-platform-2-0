@@ -17,7 +17,7 @@ Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
 No host here: the drives (hw/drive.py: a SERVO42D each, with its enable state and protections) take
 frames (`f5` to all, or `drives[i]`) and hold their last target; the firmware that turns the host's crank
-angles into frames, and the host itself, are host/machine/machine.py and host/host.py. `powered`: the drives
+angles into frames, and the host itself, are host/machine/machine.py and host/session/host.py. `powered`: the drives
 start enabled, zeroed at pose 0 (a booted machine: a plant nobody commands holds pose 0); else disabled,
 the shaft free. A disabled drive gives no torque: the cranks are back-driven by the load against the
 motor's detent and friction (hw/params.py `DETENT`, `FRICTION`: placeholders, docs/simulation.md).

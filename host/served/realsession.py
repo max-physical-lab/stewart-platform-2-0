@@ -1,8 +1,8 @@
 """The host driving a real (or emulated) machine, headless: the bring-up session.
 
-The same Host as the live session's (host/host.py), on the wall clock (host/served/realrun.py), over host/machine/realmachine.py.
+The same Host as the live session's (host/session/host.py), on the wall clock (host/served/realrun.py), over host/machine/realmachine.py.
 It is what bring-up needs before the pages do: connect (the
-calibration refused if absent: host/machsel.py), power (enable, release, stop, clear), hold, a certified way home and
+calibration refused if absent: host/session/machsel.py), power (enable, release, stop, clear), hold, a certified way home and
 Balance, a status report, the event log. The real machine
 has no ball or camera here (the camera pipeline is its own), so Balance levels the plate about home.
 
@@ -25,7 +25,7 @@ import numpy as np
 from host.link import calgeom
 from host.emu import geomsim
 from host.calrun import rezero, zerocheck
-from .. import machsel
+from host.session import machsel
 from core import paths
 from ..safety import powerrules, powerview
 from host.rules.opening import Opening
@@ -33,22 +33,22 @@ from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
 from ..link.calmodel import IDENTITY
 from ..cal.calstore import CalStore
-from ..host import Hold, Host
+from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
 from host.base.rate import HOST_HZ
 from ..link.linkio import LinkError
-from ..ready import await_ready
+from host.session.ready import await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/preflight.py)
-from .realtwin import home_plan, twin_of  # (host/served/realtwin.py; host/safety/certify.py and host/simulate.py import home_plan there)
+from .realtwin import home_plan, twin_of  # (host/served/realtwin.py; host/safety/certify.py and host/session/simulate.py import home_plan there)
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/preflight.py)
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
 
-READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
-# The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/automodes.py.
+READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
+# The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
 
 
 class Session:
@@ -70,7 +70,7 @@ class Session:
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
              rate: float = HOST_HZ, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
              ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None, camera: str = "none") -> Session:
-        """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/ready.py: every leg's read valid and the
+        """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/session/ready.py: every leg's read valid and the
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
         starve the link's threads) before the tick starts, not at the first Balance. `camera`: host/served/realsensor.py's spec (a fault holds)."""
@@ -235,8 +235,8 @@ class Session:
             self.runner.sensor = sensor
 
     def set_mode(self, mode: str) -> None:
-        """Idle: the one mode a session sets itself (a page's `mode idle`). The ball modes are built by host/automodes.py from
-        host/modectx.py's from_real and started as a trial (host/served/realmodes.py start): not here."""
+        """Idle: the one mode a session sets itself (a page's `mode idle`). The ball modes are built by host/session/automodes.py from
+        host/session/modectx.py's from_real and started as a trial (host/served/realmodes.py start): not here."""
         if mode != "idle":
             raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets 'idle'")
         self.require_on()

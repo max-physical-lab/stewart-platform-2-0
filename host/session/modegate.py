@@ -1,4 +1,4 @@
-"""host/safety/modegate.py: the readiness document and its one table of codes.
+"""host/session/modegate.py: the readiness document and its one table of codes.
 
 `report(live)` is hello.readiness and the `{type: readiness}` message. `snapshot(live)` reads what the rules need off the live
 session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
@@ -18,10 +18,10 @@ from typing import TYPE_CHECKING, Protocol, TypedDict
 from core import paths
 
 if TYPE_CHECKING:
-    from ..modectx import TiltPlant
-from ..cal.calstore import CalStore
-from .ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
-from ..link.wiremsg import Status
+    from host.session.modectx import TiltPlant
+from host.cal.calstore import CalStore
+from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
+from host.link.wiremsg import Status
 from host.contract.modereg import MODES, RUNS, TILT_MODES
 
 # code -> what it means (the `why` a missing entry carries unless it says more).
@@ -238,8 +238,8 @@ def snapshot(live: LiveLike) -> Snapshot:
 
 
 def _cap(twin: Sequence[TiltPlant] | None) -> tuple[float | None, str | None]:
-    """The Balance tilt cap the readiness gate reads (host/modectx.py tilt_cap: the reason when it cannot be read; None: no twin yet)."""
-    from ..modectx import tilt_cap
+    """The Balance tilt cap the readiness gate reads (host/session/modectx.py tilt_cap: the reason when it cannot be read; None: no twin yet)."""
+    from host.session.modectx import tilt_cap
     from control.balancer import ControlSpec  # the spec's tilt limit is the cap's other half
 
     if twin is None:
@@ -249,7 +249,7 @@ def _cap(twin: Sequence[TiltPlant] | None) -> tuple[float | None, str | None]:
 
 
 def _busy(s: SessionLike) -> bool:
-    from ..scriptrun import ScriptRun
+    from host.session.scriptrun import ScriptRun
 
     return isinstance(s.host.mode, ScriptRun)
 

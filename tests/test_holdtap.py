@@ -1,4 +1,4 @@
-"""host/tapes/holdtap.py: a level hold's per-tick record (ident/step_level.py's file) from the host's tick, and calrecord's level recorder
+"""host/session/holdtap.py: a level hold's per-tick record (ident/step_level.py's file) from the host's tick, and calrecord's level recorder
 asks the balance trial with its record name and length. Pure: a fake host, no simulator."""
 
 from types import SimpleNamespace
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from host.calrun import calrecord
-from host.tapes import holdtap
+from host.session import holdtap
 from core import paths
 from host.cal.levelhold import START, WINDOW
 

@@ -6,7 +6,7 @@ Balancer, or any (t, estimate) -> pose) picks the next pose from the
 estimate, and the estimator learns what that pose will do to the ball.
 Frames update the estimator whenever they reach the host: the ball's pixel
 read back onto the plate through the host's belief of the plate pose at the
-exposure (host/host.py belief; hw/camera.py backproject).
+exposure (host/session/host.py belief; hw/camera.py backproject).
 
 The input model: the ball's acceleration on a plate at the pose the host
 expects the platform to have, the setpoint through a first-order lag `lag`
@@ -28,7 +28,7 @@ import numpy as np
 from hw.camera import Camera
 from control.estimator import BallKF, KFSpec, ball_accel
 from control.load import Load
-from host.modectx import KF
+from host.session.modectx import KF
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 LOST = 0.5  # s without a sighting
@@ -91,7 +91,7 @@ class Balance:
         a fault, off) or the pose is lost the host asks for no pose, so nothing
         predicted; the filter goes on to it with the host's setpoint (not on:
         the pose the encoders read; lost: the last one there was).
-        (host/host.py `frame` has clamped a stamp later than the arrival.)"""
+        (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
             self._predict(f.t, ball_accel(host.setpoint, self.k))
         if f.px is not None:

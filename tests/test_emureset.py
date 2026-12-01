@@ -9,7 +9,7 @@ import pytest
 from hwc.serve.lease import Lease
 
 from host.emu import emureset
-from host import machsel
+from host.session import machsel
 from host.contract import verbs
 from host.served import reallive
 from host.rules.opening import Opening

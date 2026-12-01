@@ -1,4 +1,4 @@
-"""host/host.py Host.frame: a frame stamped later than it arrived (a clock offset) is clamped to its arrival, so no mode's filter runs ahead of the host."""
+"""host/session/host.py Host.frame: a frame stamped later than it arrived (a clock offset) is clamped to its arrival, so no mode's filter runs ahead of the host."""
 
 from types import SimpleNamespace
 
@@ -7,8 +7,8 @@ import numpy as np
 from hw.ball import BALLS
 from hw.camera import Camera
 from hw.camera import Frame
-from host.host import Host
-from host.modes import Balance
+from host.session.host import Host
+from host.session.modes import Balance
 
 
 def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it(rig_json):

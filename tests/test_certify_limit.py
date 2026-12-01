@@ -1,8 +1,8 @@
-"""host/policy.py CERTIFY_S: the wall-clock limit one certification call may take (120 s, the worker's own
+"""host/session/policy.py CERTIFY_S: the wall-clock limit one certification call may take (120 s, the worker's own
 cold start included). The script's limit and the client's start budget are derived from it, so a change
 here moves all three together."""
 
-from host import policy
+from host.session import policy
 from host.client import api
 from host.served import realscripts
 

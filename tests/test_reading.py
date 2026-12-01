@@ -1,4 +1,4 @@
-"""host/host.py Reading.update (per drive, in floats) against the numpy it replaced: the same bits on reads
+"""host/session/host.py Reading.update (per drive, in floats) against the numpy it replaced: the same bits on reads
 new, stale, repeated and missing (NaN: a drive not read yet), each way round. Exact on any platform: one
 subtraction and one division each, the same either way."""
 
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.host import Reading
+from host.session.host import Reading
 
 
 def _numpy(r: Reading, st) -> np.ndarray:

@@ -97,9 +97,9 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
 
 
 def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():
-    """host/scripts.py's scripts are the deleted JS twin's scenarios (frozen: tests/jsfixture.py;
+    """host/session/scripts.py's scripts are the deleted JS twin's scenarios (frozen: tests/jsfixture.py;
     tests/test_space_assets.py walks them through the motion space)."""
-    from host.scripts import SCRIPTS
+    from host.session.scripts import SCRIPTS
     from tests import jsfixture
 
     out = jsfixture.load("scenarios", samples=41)
@@ -115,8 +115,8 @@ def test_a_script_runs_about_where_its_move_home_ends():
     """ScriptRun plays the script as offsets from its home plan's end, so the
     host's home (motion_space.json) moves every script with it."""
     from host.rules.plan import Plan
-    from host.scripts import SCRIPTS
-    from host.scriptrun import ScriptRun
+    from host.session.scripts import SCRIPTS
+    from host.session.scriptrun import ScriptRun
 
     home = np.array([0, 0, 30.0, 0, 0, 0])
     plan = Plan(start=np.zeros(6), end=home, T=0.4, Tmin=0.4, binding=None)

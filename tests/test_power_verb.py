@@ -1,4 +1,4 @@
-"""host/powerverb.py: the power verb's one handler, backend by machine and rig (host/backends.py). Stubs only: each backend is a recorder, so this
+"""host/session/powerverb.py: the power verb's one handler, backend by machine and rig (host/session/backends.py). Stubs only: each backend is a recorder, so this
 is the dispatch, the holds, and the refusals before any machine action."""
 
 import threading
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host import powerverb
+from host.session import powerverb
 
 
 def platform_live(calls):

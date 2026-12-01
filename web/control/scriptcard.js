@@ -1,5 +1,5 @@
 // Pose control's menu template (posecontrol.js; Position · Script): the host runs a scripted trajectory
-// (host/scripts.py, listed by hello.scripts) — a planned move home first,
+// (host/session/scripts.py, listed by hello.scripts) — a planned move home first,
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { button, checkbox, el, note, select, tag } from './ui.js';

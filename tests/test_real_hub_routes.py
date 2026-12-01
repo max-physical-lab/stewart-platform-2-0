@@ -1,12 +1,12 @@
 """The real machine's hub runs no simulator: /api/simulate is the simulated hub's alone, and the routes the real hub
 serves leave no Simulator behind (it would take the GIL from the 800 Hz tick and the G474's 250 ms silence would fault). The simulated
-hub's runs are made in a child process (host/simulate.py), never on its own tick's process either."""
+hub's runs are made in a child process (host/session/simulate.py), never on its own tick's process either."""
 
 import asyncio
 
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import machsel, simulate
+from host.session import machsel, simulate
 from host.server import make_app
 
 

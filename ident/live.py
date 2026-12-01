@@ -1,8 +1,8 @@
-"""The calibration a link would open with (host/machsel.py): no step records from the link here. `can` was (`record_can`, its own
+"""The calibration a link would open with (host/session/machsel.py): no step records from the link here. `can` was (`record_can`, its own
 open of the G474: a second opener); it is recorded through the hub (`calrun.record {step: "can"}`) or by hand
 (`RECIPE_CAN`), and `--real` only analyses.
 
-The link needs a CONFIG (host/link/calmodel.py). `real:` goes through the host's own gate (host/machsel.py `gate`): the file must validate and match
+The link needs a CONFIG (host/link/calmodel.py). `real:` goes through the host's own gate (host/session/machsel.py `gate`): the file must validate and match
 the rig's geometry, exactly as for the server and the console; before the leg map exists this step is recorded by hand (`RECIPE_CAN`). `emu` is wired as the plant is: the file's calibration when it validates, else identity.
 """
 
@@ -16,7 +16,7 @@ def calibration_so_far(ctx: Ctx, spec=None):
     """(host.link.calmodel.Calib, note). `real:`: the host's gate on the file (MachineRefused says why not). Else the file's own
     when it validates, else IDENTITY (the emulator's wiring)."""
     from host.link import calmodel
-    from host import machsel
+    from host.session import machsel
     from core.rig import rig_of  # the gate checks the file's geometry stamp: can opens the real link too, CONFIG included
     if spec is not None and spec.kind == "real":
         try:

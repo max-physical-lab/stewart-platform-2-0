@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "The consumer keys of hwc/1 hello and frame that this host and the control page share",
-  "description": "What host/hostframe.py and host/served/realframe.py add to hwc/1's core keys (hwc/schema/wire.schema.json only defines the core). The page reads these keys by name (web/control); a rename here must fail a test, not blank a panel, so every key the page reads is required here and tests/test_page_contract.py validates the real output against this file. Types are the producer's: null where the producer says None. Keys that only a simulation or a crank rig has are optional. Sub-objects without `properties` are not checked below their level.",
+  "description": "What host/session/hostframe.py and host/served/realframe.py add to hwc/1's core keys (hwc/schema/wire.schema.json only defines the core). The page reads these keys by name (web/control); a rename here must fail a test, not blank a panel, so every key the page reads is required here and tests/test_page_contract.py validates the real output against this file. Types are the producer's: null where the producer says None. Keys that only a simulation or a crank rig has are optional. Sub-objects without `properties` are not checked below their level.",
   "$defs": {
     "hello_ext": {
       "type": "object",
@@ -315,7 +315,7 @@
       }
     },
     "frame_ext": {
-      "description": "frame's keys beside hwc/1's core (host/hostframe.py envelope, the served frame: host/served/realframe.py frame).",
+      "description": "frame's keys beside hwc/1's core (host/session/hostframe.py envelope, the served frame: host/served/realframe.py frame).",
       "type": "object",
       "required": [
         "t",
@@ -405,7 +405,7 @@
       }
     },
     "frame_host": {
-      "description": "frame.host: the host's own block (host/hostframe.py block, mode_keys) and the served frame's additions (host/served/realframe.py). The mode keys are null (or false for walking) when the mode has none.",
+      "description": "frame.host: the host's own block (host/session/hostframe.py block, mode_keys) and the served frame's additions (host/served/realframe.py). The mode keys are null (or false for walking) when the mode has none.",
       "type": "object",
       "required": [
         "t",
@@ -516,7 +516,7 @@
           ]
         },
         "lostCamera": {
-          "description": "the camera's plate pose while the host is lost with a fresh one (host/host.py _solve_seen): pose mm and deg, q_deg the crank angles IK gives for it (null: that leg does not close), age s; null when not lost or no camera pose",
+          "description": "the camera's plate pose while the host is lost with a fresh one (host/session/host.py _solve_seen): pose mm and deg, q_deg the crank angles IK gives for it (null: that leg does not close), age s; null when not lost or no camera pose",
           "type": [
             "object",
             "null"
@@ -580,7 +580,7 @@
           }
         },
         "script": {
-          "description": "the running script (host/scriptrun.py ScriptRun.state): its name, s into it (negative: going home) and its length T s.",
+          "description": "the running script (host/session/scriptrun.py ScriptRun.state): its name, s into it (negative: going home) and its length T s.",
           "type": [
             "object",
             "null"

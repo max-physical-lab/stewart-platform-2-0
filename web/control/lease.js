@@ -1,4 +1,4 @@
-// Who drives the machine (host/leasing.py): the lease chip in the top bar. Nobody holds it: this page's first
+// Who drives the machine (host/session/leasing.py): the lease chip in the top bar. Nobody holds it: this page's first
 // command takes it (the hub's rule 1), nothing to press. This page holds it: "you drive", and a claim every
 // hello.leaseRenewS keeps it while the tab is visible only (a hidden tab lets it lapse: an agent may claim it then).
 // Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:

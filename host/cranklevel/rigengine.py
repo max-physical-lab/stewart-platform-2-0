@@ -33,7 +33,7 @@ from host.rules.admit import err_limit, parse_start, size_run
 from host.tapes import tape
 from host.base.refused import Refused
 
-from host.scriptrun import ScriptRun
+from host.session.scriptrun import ScriptRun
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
 HZ = HOST_HZ  # the one tick (host/base/rate.py): the crank rig runs on the platform's 800 Hz link

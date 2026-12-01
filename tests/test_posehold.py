@@ -1,10 +1,10 @@
-"""host/posehold.py: the pose-hold script (the camera stage's poses through the hub): each pose held after a min-jerk move, the dwells
+"""host/session/posehold.py: the pose-hold script (the camera stage's poses through the hub): each pose held after a min-jerk move, the dwells
 measured in script time, refused input named."""
 
 import numpy as np
 import pytest
 
-from host.posehold import pose_hold, windows
+from host.session.posehold import pose_hold, windows
 
 POSES = np.array([[0.0, 0.0, 2.0, 0.0, 0.0, 0.0], [3.0, -2.0, 1.0, 0.5, -0.5, 1.0], [-4.0, 1.0, -2.0, -1.0, 0.5, 0.0]])
 

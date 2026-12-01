@@ -44,14 +44,14 @@ geometry is certified before execution and timing only chooses when:
   host holds (host/safety/certify.py; `outside` tells it is one; `cancelled` stops it
   between samples, `progress` hears each stage).
   Outside is outside the fast wall: a rest Enable holds where the platform
-  fell (host/host.py) is outside it or not, whatever the mesh test says.
+  fell (host/session/host.py) is outside it or not, whatever the mesh test says.
   A stream does not start outside the space: entering Stream there takes the
   way out only into it (`enter`: to its first sample in the space, no route:
   a stream needs only to be inside; a sag past a stream's limit moves one
   sample), its targets waiting until it is in (host/served/realstream.py). In is inside
   the fast wall too, where a stream may start (in on the meshes alone it
   was refused there).
-Scripts are certified once (host/scripts.py walked through the machine's
+Scripts are certified once (host/session/scripts.py walked through the machine's
 space about home in tests/test_space_assets.py);
 the balancer's tilt stays inside its cap (control/balancer.py).
 The space must be the one the plant's MJCF was built for (signature).

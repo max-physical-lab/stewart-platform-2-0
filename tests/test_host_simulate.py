@@ -1,4 +1,4 @@
-"""The agent page's simulated runs (host/simulate.py): a script on the
+"""The agent page's simulated runs (host/session/simulate.py): a script on the
 simulated machine, sampled for playback (in a child process); a wrong question is the page's (400)."""
 
 import asyncio
@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from host.scripts import SCRIPTS
+from host.session.scripts import SCRIPTS
 from host.server import make_app
-from host.simulate import FPS, TAIL, Simulator, run
+from host.session.simulate import FPS, TAIL, Simulator, run
 
 
 @pytest.fixture(scope="module")

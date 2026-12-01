@@ -256,7 +256,7 @@ _NEG_LIST = re.compile(r"^-[\d.]+(,[-+\d.eE]*)+$")
 
 
 def rig_kind_of(hello: dict) -> str:
-    """The hub's rig: hello.machineInfo.rig (host/hostframe.py), else a bare hello's own, else the platform."""
+    """The hub's rig: hello.machineInfo.rig (host/session/hostframe.py), else a bare hello's own, else the platform."""
     return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or "platform"
 
 

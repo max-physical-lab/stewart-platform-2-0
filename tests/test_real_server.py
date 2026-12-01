@@ -8,9 +8,9 @@ import json
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import machsel
+from host.session import machsel
 from host.served import reallive
-from host.host import Follow, Hold
+from host.session.host import Follow, Hold
 from host.rules.opening import Opening
 from host.server import make_app
 from hwc.serve.app import HUB

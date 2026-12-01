@@ -1,7 +1,7 @@
-"""The scripts the served machine (host/served/reallive.py, `--machine emu|real:<dev>`) runs: Excite, and the generated wave, brown, chirp (host/scriptgen.py).
+"""The scripts the served machine (host/served/reallive.py, `--machine emu|real:<dev>`) runs: Excite, and the generated wave, brown, chirp (host/session/scriptgen.py).
 
-A script here is host/scripts.py's `Script`: a trajectory as offsets about home, a duration. The real machine runs it as `Run`
-(host/scripts.py ScriptRun's own mode: the certified way home first, then the trajectory about home), the simulated one offline as the
+A script here is host/session/scripts.py's `Script`: a trajectory as offsets about home, a duration. The real machine runs it as `Run`
+(host/session/scripts.py ScriptRun's own mode: the certified way home first, then the trajectory about home), the simulated one offline as the
 host's `Follow` of the same trajectory (tests/test_real_scripts.py): one function, so a script validated on the simulated machine is
 the one the real one is given. What a real run is held to, at its start (`start`):
 
@@ -32,18 +32,18 @@ from host.rules.excite import home as stream_home
 from host.rules import scriptmath
 from ..safety import admission, certify
 from ..safety.ladder import FIRST_SCALE, RUNG, max_scale, scale_ok  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
-from ..policy import CERTIFY_S
-from ..posehold import pose_hold
-from ..scriptrun import ScriptRun
+from host.session.policy import CERTIFY_S
+from host.session.posehold import pose_hold
+from host.session.scriptrun import ScriptRun
 from host.rules.scriptmath import Script
-from ..scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
+from host.session.scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
 
-DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
+DEFAULTS = EXCITE_DEFAULTS  # the one table (host/session/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
 
 
 REGISTRY = {n: e.make() for n, e in _REGISTRY.items() if REAL <= e.kinds}  # what hello's `scripts` lists (the label): the real machine's entries
-POSE_HOLD = "pose-hold"  # the camera stage's poses through the hub (host/posehold.py): a min-jerk move to each, a measured dwell
+POSE_HOLD = "pose-hold"  # the camera stage's poses through the hub (host/session/posehold.py): a min-jerk move to each, a measured dwell
 KNOWN = (*REGISTRY, POSE_HOLD)  # the script names a command may name
 
 

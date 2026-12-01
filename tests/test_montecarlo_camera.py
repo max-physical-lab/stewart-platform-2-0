@@ -33,6 +33,6 @@ def test_span_parses_lo_colon_hi_and_refuses_the_rest():
 
 def test_belief_is_a_host_belief_and_the_report_carries_it():
     from evals.montecarlo import result
-    from host.host import BELIEFS
+    from host.session.host import BELIEFS
     assert "lagged" in BELIEFS
     assert result(0, 0, "", "", [], "command")["belief"] == "command" and result(0, 0, "", "", [])["belief"] == "lagged"

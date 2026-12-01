@@ -1,4 +1,4 @@
-"""The one script run: a path followed on the one script clock (host/scripts.py Progress), paused and resumed through it, on every
+"""The one script run: a path followed on the one script clock (host/session/scripts.py Progress), paused and resumed through it, on every
 machine and rig. Three uses, one class:
 
   the sim's and the real platform's script   ScriptRun(name, home_plan, t0, script=…): the planned way home first (home_plan), then the
@@ -24,7 +24,7 @@ from host.tapes import tape
 from host.rules.admit import ACTIVE, LIVE, Start
 from host.base.rigdata import EASE
 from host.rules.scriptmath import Script
-from host.scripts import SCRIPTS, Progress
+from host.session.scripts import SCRIPTS, Progress
 from host.tapes.tapeout import LEGS_CHANNELS
 
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
@@ -62,7 +62,7 @@ class ScriptRun:
         self._closed_w: tape.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
         self.tape_error = ""  # the run's file stopped being written (the writer's error): the run goes on, the record is not whole
 
-    # ---- the platform's: the way home, then the script about it (host/served/realscripts.py, host/scriptverb.py)
+    # ---- the platform's: the way home, then the script about it (host/served/realscripts.py, host/session/scriptverb.py)
     def elapsed(self, t: float) -> float:
         """s into the script itself (0 while going home)."""
         return self.progress.prog

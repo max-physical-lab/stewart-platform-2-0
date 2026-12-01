@@ -1,5 +1,5 @@
 """One verb table: the catalog is host/contract/verbtable.py (its rows, VERBS); this module derives from them what used to be
-written out several times — hwc's Policy per kind (host/policy.py POLICY / REAL_POLICY), the session's message types (KINDS), what is
+written out several times — hwc's Policy per kind (host/session/policy.py POLICY / REAL_POLICY), the session's message types (KINDS), what is
 taken while the simulation is paused (TAKEN), hello.verbs, and whether a verb exists on this kind and rig (`allowed`).
 
 It also owns the one refusal (`refusal`: hwc's, with the verb row's `widget` and a stable `code`) and the one bounds check on a

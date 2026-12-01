@@ -1,4 +1,4 @@
-"""host/host.py: the host's forward kinematics (Host.fk, nearest_pose), on the real rig (kin.crank.CrankIK over web/assets/rig.json).
+"""host/session/host.py: the host's forward kinematics (Host.fk, nearest_pose), on the real rig (kin.crank.CrankIK over web/assets/rig.json).
 
 The rig tests read the built rig (a missing one fails them, with `npm run assets`); the code paths that need no rig
 (the fixed-seed contract of nearest_pose, fk(None)) run on any checkout.
@@ -7,7 +7,7 @@ The rig tests read the built rig (a missing one fails them, with `npm run assets
 import numpy as np
 
 from kin.crank import ZERO, CrankIK
-from host.host import FAR_SEEDS, NEAR_STEP, Host
+from host.session.host import FAR_SEEDS, NEAR_STEP, Host
 from host.sense.campose import CameraPose
 from tests.built import _built
 

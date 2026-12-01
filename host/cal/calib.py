@@ -1,7 +1,7 @@
 """The real machine's calibration file: what the host must know before it drives hardware.
 
 One JSON file, written by the bring-up flow (docs/bringup.md §1-2; the orchestrator, ident/), read here.
-The host refuses to start the real machine without it (host/machsel.py): a wrong leg map or sign drives
+The host refuses to start the real machine without it (host/session/machsel.py): a wrong leg map or sign drives
 the wrong leg or the right one the wrong way, and a wrong turn count swings a crank 22.5° (§1.1).
 
     {"version": 1,

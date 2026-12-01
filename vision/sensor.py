@@ -4,8 +4,8 @@
 frame, and queues `Frame(t, ready, px, truth, d_px=…)` in the units plant/sensor.py documents: `t` the exposure
 (host clock, s), `ready` when the host has it (after detection), `px` the ball center's pixel (the model's convention,
 None: not seen or below the confidence floor), `d_px` the apparent diameter. `truth` is NaN (the real machine has no truth)
-and `xy` stays for the host's own reading (host/modes.py Balance). The host polls `update()` each tick exactly as it does
-a simulated `Sensor` (host/runner.py), and the filters see nothing different.
+and `xy` stays for the host's own reading (host/session/modes.py Balance). The host polls `update()` each tick exactly as it does
+a simulated `Sensor` (host/session/runner.py), and the filters see nothing different.
 
 Stamps: `t` = the driver's capture stamp (mapped to the host clock) else the receive time, minus `stamp_lag`: the delay
 between the true exposure and that stamp, **measured** (ident/camlatency.py), 0 until then. `ready` is the clock when the
@@ -164,7 +164,7 @@ class VisionSensor:
         with self.lock:
             self.ms.append((time.perf_counter() - t0) * 1e3)
         ready = g.t_recv + self.offset if self.source.virtual else self._now()
-        t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/host.py clamps it too)
+        t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/session/host.py clamps it too)
         self.last_t = t
         f = Frame(t, ready, None if det is None else det.px, NO_TRUTH, d_px=None if det is None else det.d_px)
         if self.probe is not None:

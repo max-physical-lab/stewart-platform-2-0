@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.cal import calhist
 from host.calrun import rezero
 from host.link import calmodel

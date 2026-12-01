@@ -7,7 +7,7 @@ import time
 import numpy as np
 
 from host.sense.marker import N_IDS
-from host import machsel
+from host.session import machsel
 from host.served.realsession import Session
 
 SCALE = 0.25

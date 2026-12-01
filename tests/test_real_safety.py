@@ -12,7 +12,7 @@ import time
 import pytest
 
 from host.served import reallive, realframe
-from host.host import Follow, Hold
+from host.session.host import Follow, Hold
 
 from tests.realws import SlowEnable, emu_server, frame_where, next_msg, run, until
 

@@ -9,13 +9,13 @@ import pytest
 from hwc import run as hwcrun
 
 from host import client as hc
-from host import scripts
+from host.session import scripts
 from host.served import realrecord, realscripts
 from host.tapes import tape_export
 from host.rules import robotjson
 from host.cal.calibrate import HOME
 from host.tapes.runlog import RunLog
-from host.host import Follow, Hold
+from host.session.host import Follow, Hold
 from ident.sim import World, stream
 
 from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until

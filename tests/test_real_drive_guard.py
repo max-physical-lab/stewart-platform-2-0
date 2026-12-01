@@ -7,8 +7,8 @@ import threading
 import pytest
 
 from host.served import realscripts
-from host.scriptrun import ScriptRun
-from host.host import Hold
+from host.session.scriptrun import ScriptRun
+from host.session.host import Hold
 
 from tests.realws import emu_server, enable_on, next_msg, run, until
 from tests.test_real_scripts import _enabled

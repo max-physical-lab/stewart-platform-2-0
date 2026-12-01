@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host.safety.accel import AccelGuard
-from host.host import Hold, Host
+from host.session.host import Hold, Host
 from host.rules.level import RAMP, RAMP_ACC, ramp
 from host.link.wiremsg import Status
 

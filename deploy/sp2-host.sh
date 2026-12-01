@@ -11,7 +11,7 @@
 #   3. its logs: ~/sp2-state/logs/<svc>.{out,err}.log over 50 MB are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds
 #      them open, O_APPEND: a rename would leave it writing into .1);
 #   4. exec (the plist's SIGTERM reaches Python: the hub stops the drives and closes): host.server <port> <ip> --machine M
-#      [--camera C: SP2_CAMERA, e.g. emu for the SIM hub's emulator] (the rig: SP2_RIG in the environment, which host/machsel.py
+#      [--camera C: SP2_CAMERA, e.g. emu for the SIM hub's emulator] (the rig: SP2_RIG in the environment, which host/session/machsel.py
 #      rig_kind reads; host.server has no --rig) [--log <links>/link-<utc>.jsonl: the real machine's only, the bench's record; an
 #      emulator's run is reproduced, not kept: an always-on SIM hub's raw wire at 800 Hz would only fill the disk];
 #      camd: vision.camd --bind <ip> --port <port>.

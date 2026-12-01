@@ -101,7 +101,7 @@ def test_thresholds_are_the_firmwares():
     for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
         assert getattr(reads, name) == float(value)
-    from host.host import AGE_MAX  # (host/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
+    from host.session.host import AGE_MAX  # (host/session/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
     assert AGE_MAX == reads.READ_FRESH
 
 

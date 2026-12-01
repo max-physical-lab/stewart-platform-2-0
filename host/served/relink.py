@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 
-from .. import machsel
+from host.session import machsel
 from core import owner
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError

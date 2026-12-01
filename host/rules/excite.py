@@ -1,7 +1,7 @@
 """The excite stream (docs/bringup.md §3), a pose about home: a multisine 2–79 Hz for the linear gains and delay, then big
 heave and roll squares at periods incommensurate with the reads' rhythm (each step is seen at a new phase), which drive the
 drive to its speed and torque ceilings, then small squares that ring at the loop's own frequency (what puts kv in reach).
-The host streams it as a script (host/scripts.py excite); ident/servo.py fits the drives to what it recorded."""
+The host streams it as a script (host/session/scripts.py excite); ident/servo.py fits the drives to what it recorded."""
 
 from __future__ import annotations
 

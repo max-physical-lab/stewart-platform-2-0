@@ -1,11 +1,11 @@
-"""Script runner: one script clock (host/scripts.py Progress) under both rigs' runs. A pause eases the progress to rest and holds it; a
+"""Script runner: one script clock (host/session/scripts.py Progress) under both rigs' runs. A pause eases the progress to rest and holds it; a
 resume eases it back and carries on from where it stopped. Pure: no simulator, no link."""
 
 import numpy as np
 
 from host.base.rigdata import EASE
-from host.scripts import SCRIPTS, Progress
-from host.scriptrun import ScriptRun
+from host.session.scripts import SCRIPTS, Progress
+from host.session.scriptrun import ScriptRun
 
 
 def test_the_clock_holds_on_a_pause_and_carries_on_on_a_resume():

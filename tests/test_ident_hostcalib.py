@@ -9,7 +9,7 @@ import pytest
 
 from host.cal import calib
 from host.link import calmodel
-from host import machsel
+from host.session import machsel
 from host.cal.calstore import CalStore, Conflict
 from ident import bringup
 from host.base.refused import Refused

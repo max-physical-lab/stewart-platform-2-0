@@ -4,7 +4,7 @@ them the same way in the hub and in the certify worker, and a pose-hold's bad nu
 import pytest
 
 from host.served import realscripts as RS
-from host.posehold import windows
+from host.session.posehold import windows
 
 POSES = [[0.0, 0.0, 2.0, 0.0, 0.0, 0.0], [3.0, -2.0, 1.0, 0.5, -0.5, 1.0]]
 

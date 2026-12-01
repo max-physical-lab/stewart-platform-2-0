@@ -24,7 +24,7 @@ On every transition into "on" the mode becomes Hold(the measured pose)
 (`resynced` counts them, so the caller can tell its own mode was dropped).
 
 Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
-as it is, Balance (host/modes.py), Stream and Go (host/served/realstream.py, realmove.py). Units: mm, deg, s; crank angles rad.
+as it is, Balance (host/session/modes.py), Stream and Go (host/served/realstream.py, realmove.py). Units: mm, deg, s; crank angles rad.
 """
 
 from __future__ import annotations
@@ -42,11 +42,11 @@ from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, pose_rotation
 from kin.lash import crank_ik
 
-from .link.clocksync import ClockSync
+from host.link.clocksync import ClockSync
 from host.rules.level import ramp
-from .link.wiremsg import Status
+from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
-from .sense.campose import CameraPose
+from host.sense.campose import CameraPose
 
 BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
@@ -80,7 +80,7 @@ class Reading:
 
 
 class Mode(Protocol):
-    """What the host asks its mode each tick. `frame`: the camera frames it takes (host/modes.py Balance), None for a mode that takes none."""
+    """What the host asks its mode each tick. `frame`: the camera frames it takes (host/session/modes.py Balance), None for a mode that takes none."""
 
     @property
     def frame(self) -> Callable[[Any, Host], None] | None: ...

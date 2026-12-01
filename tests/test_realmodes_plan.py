@@ -1,11 +1,11 @@
-"""host/served/realmodes.py plan and host/safety/modegate.py require: a mode's start on a snapshot of the real machine is refused with every
+"""host/served/realmodes.py plan and host/session/modegate.py require: a mode's start on a snapshot of the real machine is refused with every
 missing item, or runs at the stage, tier and scale the ladder allows. And the ladder's status for the hub. Pure: snapshots, tmp files."""
 
 import pytest
 from typing import Any
 
 from host.served import realmodes
-from host.safety import modegate
+from host.session import modegate
 from host.safety.ladder import Evidence, Ladder, status
 
 SIG = "abc"

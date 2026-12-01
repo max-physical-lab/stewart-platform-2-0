@@ -1,6 +1,6 @@
 """The terms the F5 delivery measurement depends on, as data: timing() is what delivery.json stores and what the judge
 (source/assetsfresh.py delivery_check) compares with the live model. Pure: it loads no simulator (no MuJoCo, no coal), so the
-real hub can judge a measurement. host/delivery.py measures and documents what the constants mean."""
+real hub can judge a measurement. host/session/delivery.py measures and documents what the constants mean."""
 
 from __future__ import annotations
 
@@ -58,6 +58,6 @@ def check_rate(rate: float) -> None:
     it, so any other rate has no machine (the rigid model, mech.sim --rigid, takes any)."""
     if rate != RATE_INT:
         raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only "
-                         f"(web/assets/delivery.json): rerun `uv run python -m host.delivery` at the new rate first")
+                         f"(web/assets/delivery.json): rerun `uv run python -m host.session.delivery` at the new rate first")
 
 

@@ -95,8 +95,8 @@ def _tape_meta(rec: TapeFile, path: Path) -> dict:
 
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
-    from host.hostframe import Aim  # MuJoCo: host/hostframe.py -> host/rules/plan.py; this is an offline tool
-    from host.host import ZERO
+    from host.session.hostframe import Aim  # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool
+    from host.session.host import ZERO
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]
     if len(T) < 2:
@@ -129,12 +129,12 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     """The hwc.run/1 document of a served script's `run` (host/tapes/runlog.py RunLog). Its samples: `t` from the first tick, a sample every
     tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say (their reads, trim applied, through the host's
     FK), `base.pose` that pose; `extra.setpoint` and `extra.setpoint_joints` the host's setpoint and its joints. Joints are solved by the one
-    function the live frames use (host/hostframe.py Aim.target, a pose past the reach keeps the last), then unwrapped in time as the
+    function the live frames use (host/session/hostframe.py Aim.target, a pose past the reach keeps the last), then unwrapped in time as the
     setpoint's are. No ball, camera or estimate: `meta.kind` is "script".
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
-    from host.host import Host, ZERO
-    from host.hostframe import Aim
+    from host.session.host import Host, ZERO
+    from host.session.hostframe import Aim
 
     sent = run.sent_log if sent is None else sent
     dt = float(np.median(np.diff(run.tick_t)))

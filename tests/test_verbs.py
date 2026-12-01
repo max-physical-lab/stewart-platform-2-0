@@ -9,7 +9,7 @@ from host.contract import verbs
 ROOT = Path(__file__).resolve().parents[1]
 STOP, REL, SS = ("power", "stop"), ("power", "release"), ("stopScript", None)
 
-# host/policy.py before the table (3ba6e417 :20-36, :44-50), literally
+# host/session/policy.py before the table (3ba6e417 :20-36, :44-50), literally
 OLD_SIM = dict(urgent={STOP, REL}, coalesced={"stream", "ranges"}, drives={"mode", "stream", "move", "script", "power"},
                free={STOP, REL, SS, ("sim", "undisturb"), ("ranges", None), ("sim", "preview")}, pausing={("sim", "pause")},
                with_action={"power", "sim"}, refusal_action={"sim"})
@@ -17,7 +17,7 @@ OLD_REAL = dict(OLD_SIM, drives=OLD_SIM["drives"] | {"record"}, free={STOP}, pau
 OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STOP, REL, SS}
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
 # every difference is on purpose. (field, kind) -> (added, removed)
-TAKE = ("claim", "take")  # a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
+TAKE = ("claim", "take")  # a person's takeover, every connection may send it (gui_only decides, host/session/leasing.py)
 SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # the shadow beside a real machine, free, refused without SP2_SHADOW
 READY = ("readiness", "get")  # every page's, paused too
 VISION, VISION_LIVE, VISION_MEASURE = ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure")  # 11-30: the machines', free (host/camera/visioncal.py)

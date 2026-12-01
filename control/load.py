@@ -29,7 +29,7 @@ d), and 0 from the first frame that does not. The tests are those of a change de
 (Basseville & Nikiforov 1993, *Detection of Abrupt Changes*, ch. 2: a GLR of "one regime in the window"),
 with a duration prior: a load that has held load_t is taken to stay.
 
-Kernels in numba (`tick` per host tick, `fit` per frame; warmed by host/kernwarm.py); units mm, s. C2 and so y grow without bound
+Kernels in numba (`tick` per host tick, `fit` per frame; warmed by host/session/kernwarm.py); units mm, s. C2 and so y grow without bound
 under a held mean command (½·ā·t²: 1e11 mm after 6 h of 260 mm/s²), so `fit` takes the window's own line off y and works on
 the quadratic's residuals: x = t − the newest frame's, never the time since the Load began."""
 
@@ -53,7 +53,7 @@ CHANGE_SIG, CHANGE_MIN, CHANGE_FLOOR = 3.0, 0.2, 100.0  # a change of load insid
 MIN_FRAMES = 30
 CLIP = 5.0  # sd: a frame counts at most this much in the residual tests (one stray sighting is not a change of load)
 GRACE = 0.05  # s a taken load is held through a window that fails the tests (a stray frame, a dropout) before it is let go
-STALE = 0.15  # s without a frame: `held` gives none, L = 0 to the balancer (before host/modes.py LOST)
+STALE = 0.15  # s without a frame: `held` gives none, L = 0 to the balancer (before host/session/modes.py LOST)
 
 
 @numba.njit(cache=True)
@@ -231,7 +231,7 @@ def fit(F, m, window, r, res, need, out):
 
 
 class Load:
-    """The sustained-load test beside a filter (host/modes.py Balance): `tick` with the filter's every input,
+    """The sustained-load test beside a filter (host/session/modes.py Balance): `tick` with the filter's every input,
     `frame` with every frame it corrects with; `held(t)` the load the balancer adds to the bias."""
 
     def __init__(self, spec):

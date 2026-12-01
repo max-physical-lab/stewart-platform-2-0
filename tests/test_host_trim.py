@@ -1,9 +1,9 @@
-"""host/host.py trim: the calibrated zero error (Host.cal) ramped in, kept while nothing is driven, never a jump at Enable."""
+"""host/session/host.py trim: the calibrated zero error (Host.cal) ramped in, kept while nothing is driven, never a jump at Enable."""
 
 import numpy as np
 import pytest
 
-from host.host import Hold, Host
+from host.session.host import Hold, Host
 from host.link.wiremsg import Status
 
 

@@ -1,8 +1,8 @@
-"""The real (or emulated) machine's hello and frame on the pages' wire (hwc/1; host/hostframe.py builds the envelope).
+"""The real (or emulated) machine's hello and frame on the pages' wire (hwc/1; host/session/hostframe.py builds the envelope).
 
-The same `host` block as the simulated session's (host/hostframe.py), without what only a simulation has: no `sim`, no ball, no
+The same `host` block as the simulated session's (host/session/hostframe.py), without what only a simulation has: no `sim`, no ball, no
 camera. Hello and the frame envelope come from hostframe (hello_of, envelope): one builder for both sessions. The pages draw `q` at
-`base.pose`; the host solves `q` (host/hostframe.py Drawn) at the pose the encoders say. What the real machine adds: `host.link` (the link's
+`base.pose`; the host solves `q` (host/session/hostframe.py Drawn) at the pose the encoders say. What the real machine adds: `host.link` (the link's
 counters), `host.tick` (the host's own tick lateness: host/served/realrun.py jitter), `host.failed`, and `driver` (the page that holds the lease)."""
 
 from __future__ import annotations
@@ -15,15 +15,15 @@ from control.balancer import ControlSpec
 
 from host.calrun import zerocheck
 from host.emu import emutime, emuworld
-from host import leasing
+from host.session import leasing
 from host.contract import modereg
 from host.rules import robotjson
-from ..safety import modegate
+from host.session import modegate
 from ..shadow import plantver
-from ..host import Hold
+from host.session.host import Hold
 from .realmove import Go
 from .realstream import Stream
-from ..scriptrun import ScriptRun
+from host.session.scriptrun import ScriptRun
 from ..tapes.tape import json_safe
 from host.base.buildid import BUILD
 
@@ -45,7 +45,7 @@ def mode_of(s) -> str:
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own; `sim` on the emulated machine."""
-    from .. import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build
+    from host.session import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build
 
     plant, safety = live.session.ready()
     spec = ControlSpec()
@@ -72,7 +72,7 @@ def _sim_hello(live, plant, tilt_max: float) -> dict:
 
 def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
-    from .. import hostframe  # see hello
+    from host.session import hostframe  # see hello
 
     s = live.session
     plant = s.ready()[0]

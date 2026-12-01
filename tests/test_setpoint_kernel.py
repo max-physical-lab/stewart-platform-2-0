@@ -18,7 +18,7 @@ import pytest
 from host.rules import setpoint_kernel as kern
 from host.rules.dynamics import Dynamics
 from host.rules.streambudget import Local, StreamBudget
-from host.scripts import SCRIPTS
+from host.session.scripts import SCRIPTS
 from host.rules.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
 from source.platform import mirrors_accelerate
 from tests.floatcmp import EPS, same

@@ -15,8 +15,8 @@ from host.calrun import caltrim
 from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.emu.cmachine import CMachine
-from host.host import Follow, Host
-from host.runner import Runner
+from host.session.host import Follow, Host
+from host.session.runner import Runner
 from space.scene import ASSETS
 from tests.calfixtures import write_cal_file
 

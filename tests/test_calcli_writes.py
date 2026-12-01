@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from core import owner, paths
-from host import machsel
+from host.session import machsel
 from host.calrun import boardcal as BC
 from host.cal import boardstore as BS
 from host.cal import calcli, calhist

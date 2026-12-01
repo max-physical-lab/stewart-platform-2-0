@@ -1,4 +1,4 @@
-"""Session.open's readiness (host/ready.py) and Session.release_retry on the emulated G474 (host/emu/emulator.py, through the real link:
+"""Session.open's readiness (host/session/ready.py) and Session.release_retry on the emulated G474 (host/emu/emulator.py, through the real link:
 host/machine/realmachine.py over a pty). Link time runs at SCALE of wall time; every time below is link seconds. A test's own gate
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
@@ -8,9 +8,9 @@ import os
 import numpy as np
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.served import realsession
-from host.host import Hold
+from host.session.host import Hold
 from host.link.linkio import LinkError
 from host.served.realsession import Session
 

@@ -12,7 +12,7 @@ const read = (rel) => readFileSync(`${ROOT}${rel}`, 'utf8');
 
 // the host's outbound paths: the served machine's hub (host/served, host/server.py, the frame and hello builders) and the emulated
 // hub's world wire (host/emu/emuworld.py, host/emu/), and the wall's replies to the page (host/safety/guard.py)
-const SCOPE = ['host/served', 'host/emu', 'host/server.py', 'host/hostframe.py', 'host/emu/emuworld.py', 'host/safety/guard.py'];
+const SCOPE = ['host/served', 'host/emu', 'host/server.py', 'host/session/hostframe.py', 'host/emu/emuworld.py', 'host/safety/guard.py'];
 
 function pyFiles(rel) {
   const p = `${ROOT}${rel}`;

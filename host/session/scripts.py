@@ -1,5 +1,5 @@
 """Scripted runs for the host (control page Script mode), in Python. name -> Script(label, trajectory(t) -> offset [mm, deg] added to
-where the host's move home ends (ScriptRun; host/simulate.py plans it to
+where the host's move home ends (ScriptRun; host/session/simulate.py plans it to
 motion_space.json's home, Plant.home), duration s, push (wrench, t0, t1) or
 None: a wrench on the platform
 (N, N·m about its center, world frame: it does not turn with the plate)
@@ -11,7 +11,7 @@ a push is the simulated world's (plant/plant.py `wrench`), not the host's.
 push*: hold home and take a hand-sized push (10 N sideways / 0.5 N·m tilt)
 for 0.5 s, then let go.
 
-host/scriptrun.py ScriptRun is the host mode that runs one: a planned move home first, so the
+host/session/scriptrun.py ScriptRun is the host mode that runs one: a planned move home first, so the
 script starts from home whatever the setpoint was.
 """
 
@@ -70,7 +70,7 @@ class Progress:
 
 
 # ---- the one registry: every script by name, with the kinds it runs on and the numbers it takes. The fixed scripts
-# above run in-process (host/simulate.py); excite (the real machine's, the multisine about home) is built from its numbers, certified by the real
+# above run in-process (host/session/simulate.py); excite (the real machine's, the multisine about home) is built from its numbers, certified by the real
 # path (host/served/realscripts.py). SCRIPTS is the in-process view of the table (the parameterless ones); REGISTRY is the table.
 INPROC, REAL = frozenset({"inproc"}), frozenset({"real"})
 EXCITE_DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}  # the real machine's excite, when a command leaves a number out
@@ -109,9 +109,9 @@ class Entry:
 
 
 def _gen(kind: str) -> Callable[..., Script]:
-    """A host/scriptgen.py builder, imported at use (it imports this module)."""
+    """A host/session/scriptgen.py builder, imported at use (it imports this module)."""
     def build(**p) -> Script:
-        from . import scriptgen
+        from host.session import scriptgen
         return getattr(scriptgen, kind)(**p)
     return build
 
@@ -125,4 +125,4 @@ GEN_DEFAULTS = {
 REGISTRY: dict[str, Entry] = {**{n: Entry(n, INPROC, functools.partial(_fixed, s)) for n, s in _FIXED.items()},
                               "excite": Entry("excite", REAL, excite, EXCITE_DEFAULTS),
                               **{n: Entry(n, REAL, _gen(n), d) for n, d in GEN_DEFAULTS.items()}}
-SCRIPTS: dict[str, Script] = {n: e.make() for n, e in REGISTRY.items() if INPROC <= e.kinds and not e.defaults}  # host/simulate.py's view
+SCRIPTS: dict[str, Script] = {n: e.make() for n, e in REGISTRY.items() if INPROC <= e.kinds and not e.defaults}  # host/session/simulate.py's view

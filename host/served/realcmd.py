@@ -1,11 +1,11 @@
 """The real machine's commands (host/served/reallive.py): what a page may send, who may, and what each does.
 
-Everyone watches; the lease (hwc.serve.lease; the rules both sessions apply: host/leasing.py) says who commands. Stop and a script's
+Everyone watches; the lease (hwc.serve.lease; the rules both sessions apply: host/session/leasing.py) says who commands. Stop and a script's
 Stop are every page's. Anything else is taken from the page that holds the lease, or from any page while nobody holds it (that page
 then does); a `claim` takes or renews it (a client driving the machine sends one each leaseRenewS). A page refused is told who has
 control and the way out.
 
-`admit` is host/policy.py's admit_common with the device check (an absent G474). `run` executes on a command thread (the machine answers
+`admit` is host/session/policy.py's admit_common with the device check (an absent G474). `run` executes on a command thread (the machine answers
 a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first, then the verb's handler from
 REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are host/served/realsession.Session's own, nothing new."""
 
@@ -13,15 +13,15 @@ from __future__ import annotations
 
 from host.calrun import calhandlers
 from host.emu import emureset, emutime, emuworld
-from host import leasing, powerverb, rangeverb, scriptverb, streamverb
+from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
 from . import emuadmit
 from host.machine import realmachine
 from host.served import realmodes, realmove, realrecord, realscripts
-from ..safety import modegate
+from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
-from ..policy import admit_common
+from host.session.policy import admit_common
 from host.world.world import BALL_ACTIONS, DISTURB_ACTIONS
 
 
@@ -50,7 +50,7 @@ def refused(msg, why: str, page) -> dict:
 
 
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
-    """A mode (host/safety/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
+    """A mode (host/session/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
     switch: modeless; balance is a real trial (host/served/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
     if name in TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})
@@ -104,7 +104,7 @@ def mode_verb(live, page, msg: dict) -> None:
 
 def script(live, page, msg: dict) -> None:
     """A script, or with `record` (a slug, or "" for a stamped name) the platform's recorded run (its file is the platform's;
-    host/scriptverb.py takes the rest)."""
+    host/session/scriptverb.py takes the rest)."""
     if msg.get("record") is not None and live.crank is None and msg.get("action") is None:
         record(live, page, msg)
     else:
@@ -138,7 +138,7 @@ def record(live, page, msg: dict) -> None:
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
 # a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one
 REAL_HANDLERS = {
-    "power": lambda live, page, msg: powerverb.power(live, msg),  # host/powerverb.py: the one handler (the recover ladder included)
+    "power": lambda live, page, msg: powerverb.power(live, msg),  # host/session/powerverb.py: the one handler (the recover ladder included)
     "mode": mode_verb,
     "ladder": ladder,
     "readiness": readiness,

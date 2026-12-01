@@ -8,7 +8,7 @@
 // previews and refusals ({re: the command's type, action (a sim's), message});
 // errors and throws are the session's or the world's (every page). The line itself (dial, redial,
 // the silence watchdog, ordering) is hwc's (hwc/operator/link.js); this file adds the lease URL
-// (role=gui: host/leasing.py) and the dispatch by message type. Frames are handed on at the host's
+// (role=gui: host/session/leasing.py) and the dispatch by message type. Frames are handed on at the host's
 // pace by makeHandOn (playout.js). A handler that throws is logged and costs its own message only.
 import { makeLink as makeHwcLink } from 'hwc/operator/link.js';
 import { makeHandOn } from './playout.js';
@@ -17,7 +17,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
   onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {},
   now = () => performance.now() } = {}) {
-  // role=gui: a person's page (host/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
+  // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1&role=gui`;
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   const line = makeHwcLink({

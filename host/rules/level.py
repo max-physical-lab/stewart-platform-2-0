@@ -1,8 +1,8 @@
 """The host's trim ramp (crank rad; mm, deg).
 
-The calibrated zero error (ident/, `Host.cal`) is the crank offset the host corrects by (host/host.py Host.trim: reads + trim,
+The calibrated zero error (ident/, `Host.cal`) is the crank offset the host corrects by (host/session/host.py Host.trim: reads + trim,
 sends − trim, the angles sent closing on a pose); `ramp` moves the host's trim toward it at RAMP
-rad/s per crank while the machine is driven (host/host.py `_retrim`).
+rad/s per crank while the machine is driven (host/session/host.py `_retrim`).
 """
 
 from __future__ import annotations

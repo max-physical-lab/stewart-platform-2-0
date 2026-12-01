@@ -25,7 +25,7 @@ import numpy as np
 
 from core import procpool
 from core import paths
-from host.host import BELIEFS
+from host.session.host import BELIEFS
 from space import shard
 from space.cores import count, workers
 
@@ -109,7 +109,7 @@ def main() -> None:
     ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes")
     ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
     ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
-    ap.add_argument("--belief", default="lagged", choices=BELIEFS, help="the host's plate pose for reading frames (host/host.py)")
+    ap.add_argument("--belief", default="lagged", choices=BELIEFS, help="the host's plate pose for reading frames (host/session/host.py)")
     ap.add_argument("--perturb", default="", help="the truth off the host's nominal, k=v,k=v (evals/perturb.py)")
     ap.add_argument("--level", type=float, default=LEVEL, help="the hidden level error range, ±deg")
     ap.add_argument("--latency", type=span, default=LATENCY_MS, help="camera latency range lo:hi, ms")

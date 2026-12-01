@@ -5,7 +5,7 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 
 from __future__ import annotations
 
-from host import leasing
+from host.session import leasing
 from host.calrun import calreads, calwrites, zerocheck
 
 

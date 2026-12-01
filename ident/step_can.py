@@ -37,9 +37,9 @@ def cold(zero=None, ball=None):
     `ball`: a plant with a ball in it, which a camera's sight line needs)."""
     from plant.plant import Plant
     from host.emu.cmachine import CMachine
-    from host.host import Host
+    from host.session.host import Host
     from host.base.rate import HOST_HZ
-    from host.runner import Runner
+    from host.session.runner import Runner
     p = Plant(ball, powered=False)
     p.advance(1.5)
     land = p.cranks()[0] - p.q0
@@ -85,7 +85,7 @@ def analyse_can(ctx: Ctx) -> Outcome:
 
 def record_h5(ctx: Ctx) -> None:
     from host.safety.powerrules import REST
-    from host.host import Follow
+    from host.session.host import Follow
     from core.profile import smoothstep
 
     from host.cal.calibrate import HOME

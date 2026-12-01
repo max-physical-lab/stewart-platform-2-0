@@ -8,7 +8,7 @@ import pytest
 
 from kin.crank import CrankIK
 from plant.plant import ASSETS
-from host import scripts
+from host.session import scripts
 from host.served import realscripts
 from host.safety import accel
 from host.safety.accel import A_LIM

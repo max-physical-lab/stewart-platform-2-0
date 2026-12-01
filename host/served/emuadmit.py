@@ -6,11 +6,11 @@ of this (host/emu/emutime.py)."""
 from __future__ import annotations
 
 from host.contract import verbs
-from ..policy import ACTED
+from host.session.policy import ACTED
 
 
 def admit(live, msg) -> bool | str:
-    """After the common admission (host/policy.py admit_common): True (queue it) or ACTED (a pause: done); ValueError: refused (why)."""
+    """After the common admission (host/session/policy.py admit_common): True (queue it) or ACTED (a pause: done); ValueError: refused (why)."""
     clock, key = live.session.clock, live.policy.key(msg)
     if key in live.policy.pausing:
         if not isinstance(msg.get("on"), bool):

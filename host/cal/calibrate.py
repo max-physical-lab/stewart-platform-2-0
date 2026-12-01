@@ -3,7 +3,7 @@
 `BASES`: where the ball is held (mm, deg; level tilt, the other four spread over the motion space: x, y, z, yaw move
 how the zero error shows as a tilt, which is what lets tilt alone fix all six crank offsets: docs/bringup.md §2).
 Each hold gives one host/cal/levelhold.py equilibrium; `solve` turns them into `Cal` (host/cal/homing.py), whose `zero` is
-what `Host.cal` takes (host/host.py: the trim it keeps, under the level estimator's) and whose `cov` says what is
+what `Host.cal` takes (host/session/host.py: the trim it keeps, under the level estimator's) and whose `cov` says what is
 left. `check` is the acceptance: the plate's residual pose over test setpoints, from the model.
 """
 

@@ -1,6 +1,6 @@
 """The simulated machine (host/machine/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC, the hardened build) and
 its six drives on the CAN buses (host/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
-machine a Runner (host/runner.py) steps.
+machine a Runner (host/session/runner.py) steps.
 
 Booted (`booted`): the real firmware refuses drives found enabled at power-up (their crank angle unknown:
 "enabled at power-up … qok 0"), so a booted machine is made the way the bench makes one, CONFIG then Enable, with the platform held
@@ -238,7 +238,7 @@ def wired(plant, tim, rng: np.random.Generator, booted: bool = True, level: tupl
     """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
     F5 timer `tim` and its USB link to the PC (host/link/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
     0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`: see machine_around. The host's
-    calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/simtrial.py fit_lag) and the shadow."""
+    calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag) and the shadow."""
     m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level)
     m.boot() if booted else m.configure()
     return m, Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), m.status())

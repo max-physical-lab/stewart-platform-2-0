@@ -19,12 +19,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core import paths
-from .emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
-from .cal import calib as calibration
-from .link import calmodel
+from host.emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
+from host.cal import calib as calibration
+from host.link import calmodel
 from host.link import calgeom
-from .link.calmodel import Calib, CalibrationError
-from .link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from host.link.calmodel import Calib, CalibrationError
+from host.link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from host.rules.opening import Opening
 from host.machine.realmachine import RealMachine
 

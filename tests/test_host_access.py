@@ -1,5 +1,5 @@
 """Who reaches the host and who drives it (hwc.serve.access, hwc.serve.lease), and the commands
-queue a flood cannot hold a Stop behind (hwc.serve.inbox), with this machine's table (host/policy.py). No session: these are the server's."""
+queue a flood cannot hold a Stop behind (hwc.serve.inbox), with this machine's table (host/session/policy.py). No session: these are the server's."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -12,7 +12,7 @@ from hwc.serve.inbox import CAP, Inbox
 from hwc.serve.lease import LEASE, Lease
 
 from host.contract import verbs
-from host.policy import admit_common
+from host.session.policy import admit_common
 from host.contract.verbs import refusal
 from host.server import make_app
 

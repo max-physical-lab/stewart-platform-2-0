@@ -14,7 +14,7 @@ DWELL = 0.5  # s settled before the run ends
 
 
 def judge_table() -> dict:
-    """What counts as a caught ball, as evals/scenarios.py judges a run: hello.judge on every machine (host/hostframe.py machine_hello),
+    """What counts as a caught ball, as evals/scenarios.py judges a run: hello.judge on every machine (host/session/hostframe.py machine_hello),
     which the catch page reads, and the run meta's settle_mm (host/tapes/tape_export.py run_doc)."""
     return {"settle": SETTLE_MM, "landed_mm": LANDED_MM, "dwell": DWELL}
 

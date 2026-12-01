@@ -113,7 +113,7 @@ test('the line asks for the build steps and hands them on before the hello', asy
   const heard = [];
   makeLink({ onOpen: () => heard.push('open'), onWarming: (m) => heard.push(m.name), onHello: () => heard.push('hello') });
   const [ws] = sockets;
-  assert.equal(ws.url, 'ws://felix:8730/ws?progress=1&role=gui'); // a person's page (host/leasing.py)
+  assert.equal(ws.url, 'ws://felix:8730/ws?progress=1&role=gui'); // a person's page (host/session/leasing.py)
   ws.onopen();
   for (const m of [{ type: 'warming', step: 4, of: 5, name: 'motion space' }, { type: 'hello' }]) ws.onmessage({ data: JSON.stringify(m) });
   assert.deepEqual(heard, ['open', 'motion space', 'hello']);

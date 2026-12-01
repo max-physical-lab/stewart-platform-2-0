@@ -1,4 +1,4 @@
-"""The real platform's stream (the verb is host/streamverb.py): a host mode that follows a stream of poses through the one
+"""The real platform's stream (the verb is host/session/streamverb.py): a host mode that follows a stream of poses through the one
 stream filter (host/rules/setpoint.py StreamFilter), the simulation's own: host/rules/streambudget.py stream_filter, StreamBudget at the setpoint's pose.
 This module loads no simulator (the filter is built by the verb, whose dynamics model is loaded then, never at import).
 

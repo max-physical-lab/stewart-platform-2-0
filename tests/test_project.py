@@ -1,7 +1,7 @@
 """One function for every input (space/project.py): the farthest certified
 pose along a segment, and per axis the connected interval around a pose;
 the Stream gate keeps to both (host/safety/guard.py), the pages ask for ranges
-(host/rangeverb.py)."""
+(host/session/rangeverb.py)."""
 
 import numpy as np
 import pytest

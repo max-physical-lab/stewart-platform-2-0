@@ -1,13 +1,13 @@
 """The crank rig's run delivers what was asked: a short run is not time-warped. A 250 °/s roundtrip of 0.302 s (the Master's real run, 2026-11-29)
 ran 0.69 s with its peak at 0.76 of the asked speed, because the run began at rate 0 and eased in over EASE 0.8 s. A run now begins at full
-rate; the ease stays for a pause or a resume (host/scriptrun.py)."""
+rate; the ease stays for a pause or a resume (host/session/scriptrun.py)."""
 
 from __future__ import annotations
 
 import numpy as np
 
 from host.rules.admit import parse_start, size_run
-from host.scriptrun import ScriptRun
+from host.session.scriptrun import ScriptRun
 
 TH0 = np.full(6, 16.0)
 PEAK = 200.0  # deg/s: 2·peak²/far under the 5,000 deg/s² cap at this duration (host/safety/accel.py)  # deg/s
@@ -46,7 +46,7 @@ def test_a_run_starts_at_its_full_rate(tmp_path):
 
 
 def test_a_pause_still_eases_to_rest_and_a_resume_back_to_speed(tmp_path):
-    from host.scriptrun import EASE
+    from host.session.scriptrun import EASE
 
     run = _run(tmp_path, dur=2.0, peak=60.0)  # a long run, so there is room to pause
     t = 0.0

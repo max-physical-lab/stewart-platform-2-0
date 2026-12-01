@@ -9,7 +9,7 @@ import pytest
 
 from host.cal import calib as C
 from host.link import calmodel
-from host import machsel
+from host.session import machsel
 from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN

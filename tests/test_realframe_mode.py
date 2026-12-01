@@ -4,11 +4,11 @@ the last mode left."""
 
 from types import SimpleNamespace
 
-from host.host import Hold
+from host.session.host import Hold
 from host.served.realframe import mode_of
 from host.served.realmove import Go
 from host.served.realstream import Stream
-from host.scriptrun import ScriptRun
+from host.session.scriptrun import ScriptRun
 
 
 def _s(mode, label="idle"):

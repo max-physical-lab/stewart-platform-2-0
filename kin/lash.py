@@ -13,7 +13,7 @@ the controlled scan along a load's reversal (geom-1201d, legs 3-5) had each chan
 
 LashIK wraps the legs' CrankIK (kin/mech.py ik_of: zeros and geometry) so that a reader of a still's encoder angles sees the backlash:
 reach/solve give the encoders' angles for a pose, forward the pose for the encoders' (the judge, the identification, the recorder). The
-host does not drive through it: it takes the backlash as part of its trim's target (host/host.py use_ik, _retrim), ramped within the
+host does not drive through it: it takes the backlash as part of its trim's target (host/session/host.py use_ik, _retrim), ramped within the
 trim's share of the acceleration cap (host/rules/level.py; at speed a static load is not the drive's, and a ramp crossing the band at a fast
 move's pace would ask ~2500 deg/s² of the cap's 5000). Statics needs every rod: a pose where a leg does not reach, or a singular one, is
 unreachable for every leg here (no load to say where a backlash rests)."""

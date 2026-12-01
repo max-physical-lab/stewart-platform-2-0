@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.served import realmodes
-from host.host import Hold
+from host.session.host import Hold
 from host.served.realsession import Session
 from tests.waiting import holds_within
 from tests.realws import on_again
@@ -61,7 +61,7 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
 
 
 def test_balance_is_refused_while_the_camera_is_down(cam):
-    """Balance is a trial (host/served/realmodes.py start): the readiness gate refuses it with the camera dead (host/safety/modegate.py), and so would
+    """Balance is a trial (host/served/realmodes.py start): the readiness gate refuses it with the camera dead (host/session/modegate.py), and so would
     the start's own check (runner.sensor_fault)."""
     _unplug(cam)
     if cam.status().state != "on":

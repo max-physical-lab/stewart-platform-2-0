@@ -18,7 +18,7 @@ from .powerrules import View
 
 
 class EncoderReads(Protocol):
-    """The host's encoder reads (host/host.py Reading): each drive's crank angle (rad) and its rate (rad/s)."""
+    """The host's encoder reads (host/session/host.py Reading): each drive's crank angle (rad) and its rate (rad/s)."""
 
     @property
     def q(self) -> NDArray[np.float64]: ...

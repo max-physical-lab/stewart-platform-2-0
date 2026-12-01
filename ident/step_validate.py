@@ -19,7 +19,7 @@ from .ctx import Ctx
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 
 RECIPE = ("With the host trimmed by calibration.json (Cal in force) and the plate level: record into <dir>/runs/ (the dossier of ident/dossier.py)\n"
-          "  script_{{heave,tilt,sway,fast,ring}}.npz  host/scripts.py streams about home (ring: suite.EXTRA), marker camera on: Recorder + Run.save\n"
+          "  script_{{heave,tilt,sway,fast,ring}}.npz  host/session/scripts.py streams about home (ring: suite.EXTRA), marker camera on: Recorder + Run.save\n"
           "  balance_{{offset,offset2,level}}.npz       a ball let go at (60,-40), (-40,30), (0,0) mm: t, est_pos, cmd of the host's Balance for 3 s\n"
           "  tap2.npz                                 the hammer tap 25 mm right, 15 mm back of the centre (ident/dossier.py HOLDOUT, ~60 % of the centre tap)\n"
           "Run each case 3x: a tolerance below 3 sigma of the machine's own repeat is not a test (bringup §6). missing: {m}")

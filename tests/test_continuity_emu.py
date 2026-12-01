@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from host.safety import continuity as c
-from host import machsel
+from host.session import machsel
 from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN

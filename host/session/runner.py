@@ -19,12 +19,12 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Protocol
 
-from .host import Host
+from host.session.host import Host
 
 if TYPE_CHECKING:
     from plant.plant import Plant
 
-    from .link.wiremsg import Status
+    from host.link.wiremsg import Status
 
 
 class Stepped(Protocol):

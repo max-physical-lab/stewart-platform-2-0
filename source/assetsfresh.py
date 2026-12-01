@@ -58,10 +58,10 @@ def delivery_check(path: Path | None = None) -> float:
     """s: the measured band beyond the even step; RuntimeError when the measurement is missing or was made on another timing model."""
     path = paths.delivery_json() if path is None else path
     if not path.exists():
-        raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.delivery`")
+        raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.session.delivery`")
     js = json.loads(path.read_text())
     if js["timing"] != json.loads(json.dumps(provenance.terms_now("delivery.json"))):
-        raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.delivery`")
+        raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`")
     return js["spread"]
 
 

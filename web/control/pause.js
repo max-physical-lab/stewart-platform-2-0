@@ -1,4 +1,4 @@
-// Pause (the top bar's SIM section; host/policy.py admit, hwc.serve.gate): the simulation stops
+// Pause (the top bar's SIM section; host/session/policy.py admit, hwc.serve.gate): the simulation stops
 // where it is — the host computes nothing, sends no frames, so this page
 // draws nothing either (it draws only when a frame comes or the view is
 // turned) — and Resume continues from the same state. Every page sees it
@@ -30,7 +30,7 @@ export const VIEW = {
 // in which Space is the press's, not Resume. -> {button, badge, hello(sim), frame(f), failed()}; badge: over the
 // view while paused. Keys: P toggles the pause; Space resumes while paused (not while a control has the focus).
 // Keys act where the button does: a sim present (hello) and the link up (up()). A machine with no simulation has
-// no pause to send (host/policy.py would act on it without a button to show it).
+// no pause to send (host/session/policy.py would act on it without a button to show it).
 export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false), up = /** @type {() => boolean} */ (() => true) } = {}) {
   const asked = pending();
   let paused = false, shown = null, t = null;

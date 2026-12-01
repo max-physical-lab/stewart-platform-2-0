@@ -1,6 +1,6 @@
 """The balancer's certified tilt cap at home, per ball -> motion_space.json home.balance.
 
-Balance (host/modes.py) tilts the plate about the ball's pivot c
+Balance (host/session/modes.py) tilts the plate about the ball's pivot c
 (control/balancer.py `pivot`: (1+k)·r above the plate top), not about the
 pose's origin: its pose is home + [c − R·c, roll, pitch, 0], R =
 Ry(pitch)·Rx(roll), and its cap bounds the plate normal's tilt θ from

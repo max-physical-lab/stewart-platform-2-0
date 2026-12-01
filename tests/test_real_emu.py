@@ -12,7 +12,7 @@ import time
 import numpy as np
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.served.realsession import Session
 from tests.realws import enable_at_rest
 
@@ -58,7 +58,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert s.wait("on", 30), s.status()
     s.clock.sleep(1.0)
     drift = np.abs(_pose(s) - before)
-    assert drift[:3].max() < 1.0 and drift[3:].max() < 0.2, drift  # held where it lay: Hold(measured) (host/host.py)
+    assert drift[:3].max() < 1.0 and drift[3:].max() < 0.2, drift  # held where it lay: Hold(measured) (host/session/host.py)
     assert s.host.resynced >= 1
     s.drive_power("stop")
     assert s.wait("stopped", 10)
@@ -80,7 +80,7 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     assert s.wait("on", 30)
     from types import SimpleNamespace
 
-    from host import automodes, modectx
+    from host.session import automodes, modectx
 
     # a certified way home, then Balance (no ball: it levels the plate about home); built as the trial's Balance is (realmodes.start)
     ctx = modectx.from_real(SimpleNamespace(session=s), 1.0)

@@ -1,5 +1,5 @@
 // Each leg's crank lag: the host's crank command minus the encoders' reading
-// (frame host.qTarget − host.q, host/hostframe.py block), in degrees. It
+// (frame host.qTarget − host.q, host/session/hostframe.py block), in degrees. It
 // includes the drive's delay: a moving machine lags by design. The same for a
 // simulated frame and a real one (both carry the host block); none while
 // either side is unknown (a machine still booting). legBars draws six rows

@@ -93,13 +93,13 @@ OWNERS: dict[str, str | None] = {
     "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
     "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/world/launch.py", "BOARD_DT": "host/calrun/boardrun.py",
-    "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
+    "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/session/simulate.py", "AT_ZERO": "host/session/scripts.py",
     "PEAK": "host/calrun/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
     "HOLD_ERR": "host/base/rigdata.py", "RAMP_ERR": "host/base/rigdata.py", "TH_MIN": "host/base/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
     "TH_MAX": "host/base/rigdata.py", "MOVE_PEAK_MAX": "host/base/rigdata.py", "RUN_PEAK": "host/base/rigdata.py",
     "TRIM_PEAK": "host/base/rigdata.py", "TRAJ_TH_MAX": "host/base/rigdata.py",
     "EASE": "host/base/rigdata.py", "READ_HZ": None,
-    "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/policy.py",
+    "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/session/policy.py",
     "WAY_OUT_S": None,  # a way out was the sim session's (retired with the sim kind)
     "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapes/tapestat.py", "FINE_STEP": "host/tapes/tapestat.py",
     "ENABLE_TIMEOUT": "host/base/rigdata.py", "TRAJ_START_TOL": "host/base/rigdata.py", "TRAJ_DT": "host/base/rigdata.py", "TRAJ_MIN_N": "host/base/rigdata.py",
@@ -139,10 +139,10 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("refusal: one class", _defs("Refused"), {"host/base/refused.py"}, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/rules/setpoint.py"}, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/rules/planning.py"}, "move-planner"),
-    ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, "script-runner"),
+    ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/session/scriptrun.py"}, "script-runner"),
     ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rules/rigmap.py"}, "rig-map"),
     ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate", _defs("Host", "Engine"),
-     {"host/host.py", "host/cranklevel/rigengine.py"}, "one-engine"),
+     {"host/session/host.py", "host/cranklevel/rigengine.py"}, "one-engine"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, "tape-format"),
     ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, "crankik"),
@@ -212,8 +212,8 @@ def test_the_ladder_is_one_module():
 
 
 def test_one_power_handler():
-    """The verb table's power dispatches to one module-level function (host/powerverb.py); the machines' own methods named power are
+    """The verb table's power dispatches to one module-level function (host/session/powerverb.py); the machines' own methods named power are
     the machine interface, not the verb."""
     found = {rel for rel, tree in _trees().items() if rel.startswith("host/")
              for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "power"}
-    assert found == {"host/powerverb.py"}, found
+    assert found == {"host/session/powerverb.py"}, found

@@ -1,7 +1,7 @@
 """The simulated machine in this process: the MuJoCo plant, the G474's C firmware over it and the PC's tick and USB to it
 (host/emu/cmachine.py wired), the host calibrated to it (the magnets' zero error) and the runner stepping them on the plant's clock
-(host/runner.py). Its draws come from `rng` in one order: the magnets, the clocks, then the firmware's and the USB's. The one assembly
-of the balance lag's fit and the balance trial (host/simtrial.py), the agent page's runs (host/simulate.py), the identification's simulated
+(host/session/runner.py). Its draws come from `rng` in one order: the magnets, the clocks, then the firmware's and the USB's. The one assembly
+of the balance lag's fit and the balance trial (host/session/simtrial.py), the agent page's runs (host/session/simulate.py), the identification's simulated
 machine (ident/sim.py) and the tests that drive the machine directly."""
 
 from __future__ import annotations
@@ -11,10 +11,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..host import Host
+from host.session.host import Host
 from host.machine.machine import machine_clocks
 from host.base.rate import HOST_HZ
-from ..runner import Runner
+from host.session.runner import Runner
 from ..emu.cmachine import CMachine, machine_around, wired
 
 if TYPE_CHECKING:
@@ -37,8 +37,8 @@ def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = No
     up off where it lies (configured: CONFIG, the homing turns).
     `plant`: a plant the caller built (its magnets and clocks are its own; `ball` and `fit` unused), not yet stepped if booted.
     `level`: (roll, pitch) deg, pose 0's hidden mis-level, before the boot (host/emu/cmachine.py CMachine.level); None: none.
-    `events`: [(t, fn(plant))] disturbances (host/runner.py). `usb`: False drops the USB model: the host's tick reaches the machine at once
-    (the lumped run, host/simtrial.py), True the link of host/link/usb.py. `sensor` is the camera the runner reads (None: none).
+    `events`: [(t, fn(plant))] disturbances (host/session/runner.py). `usb`: False drops the USB model: the host's tick reaches the machine at once
+    (the lumped run, host/session/simtrial.py), True the link of host/link/usb.py. `sensor` is the camera the runner reads (None: none).
     The host's calibration is the machine's own (calibrate_host) unless `host_cal` gives one (the identification's, None: the machine's).
     `zero` (crank rad, 6): the encoders' zero error the host is not told, set after that calibration so it never sees it; `cam_off`:
     the sensor's hidden offset from the rig's (host/cal/extrinsics.py moved), applied to `sensor` likewise. Both are the truth an

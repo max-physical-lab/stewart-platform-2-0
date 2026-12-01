@@ -1,5 +1,5 @@
 // Simulated runs on the agent page, played back on the twin: the host runs a
-// script on the simulated machine (host/simulate.py: the host streaming it to
+// script on the simulated machine (host/session/simulate.py: the host streaming it to
 // the drives, the MuJoCo plant) and sends it sampled; this module only asks
 // and plays (no simulation in the browser). Every frame shows the plate's
 // true pose and the machine's joints there (legs, cranks and the gearbox

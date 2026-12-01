@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.host import Hold
+from host.session.host import Hold
 from host.served.realwall import RealWall
 from host.safety.guard import wire_of
 

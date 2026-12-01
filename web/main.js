@@ -2,7 +2,7 @@
 // plus this machine's way to a pose: URL params ?pose=x,y,z,r,p,y&collide=1&sim=<scenario>&playback=0.25.
 // await twin.setPose(pose) has the host solve the pose (no IK in the page) and draws it;
 // await twin.inspect(pose) has the host check collisions there (inspect.js, space/ in Python) and highlights them;
-// twin.simulate(script) has the host run it on the simulated machine (simview.js, host/simulate.py) and plays it
+// twin.simulate(script) has the host run it on the simulated machine (simview.js, host/session/simulate.py) and plays it
 // back. The user's interactive page is control.html (control/), a separate tab with its own scene. twin.eye()
 // (or &eye) looks through the camera under the cover; twin.view() leaves it.
 import { startAgent } from 'hwc/agent.js';

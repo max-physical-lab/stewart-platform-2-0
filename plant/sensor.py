@@ -5,8 +5,8 @@ host `latency` s after the exposure (USB transfer + detection; ASSUMED
 until measured: time a LED flash against the host clock). The plant renders
 the frame truthfully: the ball's center through the real plate pose and
 both acrylic slabs (hw/camera.py), plus pixel noise. The frame carries
-the pixel; reading it back onto the plate is the host's (host/modes.py
-Balance, with its belief of the plate pose: host/host.py), which fills `xy`.
+the pixel; reading it back onto the plate is the host's (host/session/modes.py
+Balance, with its belief of the plate pose: host/session/host.py), which fills `xy`.
 A ball outside the image or hidden by the machine, or not yet placed
 (parked), gives a frame without a pixel.
 

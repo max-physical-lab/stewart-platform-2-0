@@ -215,7 +215,7 @@
 | 205 | ![](205-one-home-move-drag-from-home.jpg) | 修正後：Move 中拖 z 到 −15（相對 home）：不送命令、滑桿不被拉回，ghost 低 15 mm、Pose 圖的目標虛線同步，Now 顯示 WAITING FOR GO |
 | 206 | ![](206-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
 | 207 | ![](207-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
-| 208 | ![](208-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
+| 208 | ![](208-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/session/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
 | 209 | ![](209-balance-way-in-planning.jpg) | 733f694（felix）：yaw 38.75° 放手塌到 z −46.5、yaw 49.4，Enable 後按 Balance：Now 顯示「planning way out… 0 %」，way out 在背景認證，frame 照常更新（rt 0.30）；routing 階段一段 segment 是一次 engine 呼叫，所以百分比停在 0（之後改成每段分 4 片回報） |
 | 210 | ![](210-balance-from-collapse-home.jpg) | 同一流程認證完成：Balance 進入，平台回到 home（z 29.98），沒有球所以顯示 no ball。之前所有 mode 從塌落姿態都會被拒（「rests outside the motion space」） |
 | 211 | ![](211-move-way-out-planning-percent.jpg) | b3d0dc2，felix 上新 checkout（numba 快取是冷的）：同一個 yaw 49.4 塌落，Move → Home → Go。Move 卡片與 Now 顯示「planning way out… 3 % (the straight line)」，ghost 是目標。Go 0.2 s 後就進入佇列（修正前在 session 執行緒上要 9.4 s：numba 在第一次 `outside()` 裡編譯） |
@@ -243,7 +243,7 @@
 | 263 | ![](263-walls-roll-clamped-at-wall.jpg) | 把 roll 拉到 −30°：本地夾在牆 −17.89°（`band.clamp` 向內取到 0.01），平台停在牆上；放開後重新要 ranges：roll 的下界就是目前值、y 只剩 ≥ 0（roll 的牆與 y 耦合）。數字框寬度只顯示 `-17.` 是既有樣式 |
 | 264 | ![](264-hostik-cold-collapse-from-qpos.jpg) | host-ik（頁面不跑 IK）：控制頁冷開機，機台斷電塌在 z −50.3：實體機台直接由 frame 的 `sim.joints`（MuJoCo qpos，6×6 rad）組 FK 畫出，不再對 pose 解 IK；腿、萬向節、齒輪箱輪都在模擬的實際關節角 |
 | 265 | ![](265-hostik-agent-inspect-via-place.jpg) | agent 頁 `await twin.inspect([0,0,−50,0,0,45])`：先 `twin.setPose` 問主機 `/api/place`（從上一個姿態 (−30,20,−10,−5,6,−40) 走過去出 reach → 自動改從零位解），畫出後主機 report：9 個碰撞、min clearance 0.00（與 `tests/test_host_inspect.py` 的 CLASH 計數相同）；setPose 兩次往返 4.3 ms（本機） |
-| 266 | ![](266-hostik-agent-sim-joints.jpg) | agent 頁 `twin.simulate('heave')` 的 t 0.99 s 幀：每幀帶 `joints`（host/simulate.py），頁面依關節畫；頂座正好接在頂板上（z 49.98，對 setpoint −0.016 mm） |
+| 266 | ![](266-hostik-agent-sim-joints.jpg) | agent 頁 `twin.simulate('heave')` 的 t 0.99 s 幀：每幀帶 `joints`（host/session/simulate.py），頁面依關節畫；頂座正好接在頂板上（z 49.98，對 setpoint −0.016 mm） |
 | 267 | ![](267-hostik-replay-joints.jpg) | 回放頁 golf-flick t 1.227 s（tilt 6.7°）：機台由錄製的 `joints`、ghost 由 `setpoint_joints`（主機沿整段 run 追蹤分支解、時間上 unwrap）內插畫出；新錄製檔 143 → 566 kB |
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`ï¼å·²ç§»è³ `tools/ghostlat.mjs`ï¼è¦ 6f66cf6cï¼），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py`ï¼å·²éå½¹ï¼removed in f4a4b872ï¼ 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |

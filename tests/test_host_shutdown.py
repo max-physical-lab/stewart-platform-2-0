@@ -13,7 +13,8 @@ import pytest
 
 from hwc.serve.app import Hub
 
-from host import machsel, server
+from host.session import machsel
+from host import server
 from host.served import reallive
 
 

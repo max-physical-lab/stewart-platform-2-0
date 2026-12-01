@@ -193,7 +193,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       if (f.sim && kind.get() !== f.sim.kind) { kind.set(f.sim.kind); put(mini, f.sim.kind); }
     },
     // why the commands wait (a pause, no link; null: they do not): the host refuses a new ball, and no frame would
-    // put the old one back in the select. Preview stays (a paused world takes it: host/policy.py TAKEN)
+    // put the old one back in the select. Preview stays (a paused world takes it: host/session/policy.py TAKEN)
     lock: (why) => { gate = why; paint(); },
     // the host's answer to this page's preview (host/world/pitch.py describe)
     preview(t) {

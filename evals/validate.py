@@ -25,11 +25,11 @@ import mujoco
 import numpy as np
 
 from core import paths
-from host.host import Hold, Host
+from host.session.host import Hold, Host
 from host.emu.cmachine import CMachine
 from host.base.rate import HOST_HZ
-from host.runner import Runner
-from host.scripts import SCRIPTS
+from host.session.runner import Runner
+from host.session.scripts import SCRIPTS
 from twin.massmodel import mech_model
 from kin.crank import CrankIK
 from mech.rigid import simulate

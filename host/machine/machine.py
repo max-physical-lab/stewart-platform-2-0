@@ -1,6 +1,6 @@
 """The machine behind the host's USB link, as the host sees it.
 
-The PC (host/host.py) and the STM32G474 (docs/hardware/controller-g474.md)
+The PC (host/session/host.py) and the STM32G474 (docs/hardware/controller-g474.md)
 speak crank angles; IK, filtering and safety live on the PC. Per host tick:
     host -> machine  send(q): crank angles, rad (q[0], MJCF A qpos;
                      0 at pose 0)

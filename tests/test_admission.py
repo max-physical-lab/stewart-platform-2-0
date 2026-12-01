@@ -1,5 +1,5 @@
 """host/safety/admission.py: the one judgement of a motion request, served and in-process alike. A script the served path refuses
-(host/served/realscripts.py certified, through the certify worker's Walks) is refused in-process (`in_process`, host/simulate.py), and one it
+(host/served/realscripts.py certified, through the certify worker's Walks) is refused in-process (`in_process`, host/session/simulate.py), and one it
 slows is slowed by the same k, to the same path in k times the time. A planned path over the crank's room is refused by `move`.
 The served side is pinned by what it answers (its refusal's time, its k), not by the judge it calls."""
 
@@ -120,7 +120,7 @@ class _Move:
 
 def test_a_path_within_the_room_passes_and_one_over_it_is_refused(home):
     # The served way home (host/served/realtwin.py home_plan) runs plan_path, which needs the delivery asset refreshed
-    # (`host.delivery` says it is stale in this checkout), so the cases here are hand-built plans of the same profile.
+    # (`host.session.delivery` says it is stale in this checkout), so the cases here are hand-built plans of the same profile.
     rig = rig_of()
     target = home + np.array([0, 0, 0, 10, 0, 0])
     with pytest.raises(ValueError, match="crank acceleration"):

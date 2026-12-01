@@ -110,7 +110,7 @@ static bool gap_read(fw_t *f, int i, double tau, int reg) {
 
 /* a read in gap k is answered before its drive's next F5 goes (AIM before the tick after the gap): not so in the gap right before
  * an F5, whose reply is due as that F5 is sent; the F5 waits for it (fw_reply_hazard: the same CAN ID) behind the bus's other F5s
- * and missed its tick (12-01, host/delivery.py on the emulated bus: 1-5 F5s a 2 s sweep a tick late, the worst chatter 712 against
+ * and missed its tick (12-01, host/session/delivery.py on the emulated bus: 1-5 F5s a 2 s sweep a tick late, the worst chatter 712 against
  * 320 for the Python model, which had no such wait; reads here only: none late, 320). A pattern with one gap has no other place */
 static bool reply_clear(const fw_t *f, int k) {
     return f->pattern - f->f5n < 2 || (k + 1) % f->pattern >= f->f5n;

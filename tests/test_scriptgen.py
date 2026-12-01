@@ -1,4 +1,4 @@
-"""host/scriptgen.py and its place in host/served/realscripts.py: generated motions (wave, brown, chirp) rest on home at both ends and peak at
+"""host/session/scriptgen.py and its place in host/served/realscripts.py: generated motions (wave, brown, chirp) rest on home at both ends and peak at
 `amp`; their numbers come from a command like Excite's; the one speed rule (`speed`: min(vmax, the host's ceiling)) slows a script that
 turns a crank faster (the same path, in more time). On the served (emulated) machine: tests/test_real_scripts.py."""
 
@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host.served import realscripts
-from host import scriptgen
+from host.session import scriptgen
 from host.rules import scriptmath
 from host.cal.calibrate import HOME
 

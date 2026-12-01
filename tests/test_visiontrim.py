@@ -12,8 +12,8 @@ from host.calrun import caltrim
 from host.link import calmodel
 from host.camera import visiontrim as VT
 from host.emu.cmachine import CMachine
-from host.host import Follow, Host
-from host.runner import Runner
+from host.session.host import Follow, Host
+from host.session.runner import Runner
 
 RATE = 15.0  # camd's detections, Hz
 

@@ -162,7 +162,7 @@ type = "forbidden"
 source_modules = [
     "host.served.realrun",
     "host.machine.realmachine",
-    "host.host",
+    "host.session.host",
     "host.deployinfo",
     "core.paths",
     "host.cal.calstore",
@@ -175,7 +175,7 @@ source_modules = [
     "host.calrun.calwrites",
     "host.calrun.calreads",
     "host.calrun.calhandlers",
-    "host.rangeverb",
+    "host.session.rangeverb",
     "host.machine.realdiag",
     "host.machine.absent",
     "host.served.relink",
@@ -183,7 +183,7 @@ source_modules = [
     "host.calrun.boardrun",
     "host.served.realmove",
     "host.served.realscripts",
-    "host.streamverb",
+    "host.session.streamverb",
     "host.served.realstream",
     "host.served.realcmd",
     "host.served.realsession",
@@ -217,11 +217,11 @@ type = "layers"
 containers = ["host"]
 layers = [
     "analysis : assetspair : busload : cal.calcli : client : deploygate : deployinfo : hubs : inspect : preflight : routetable : server",
-    "automodes : backends : calrun : camera : cranklevel : delivery : host : hostframe : kernwarm : leasing : machsel : modectx : modes : policy : posehold : powerverb : rangeverb : ready : runner : safety.modegate : scriptgen : scriptrun : scripts : scriptverb : served : shadow : simtrial : simulate : streamverb : tapes.holdtap : tapes.tape_export",
-    "cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : contract : rules : safety.accel : safety.admission : safety.certify : safety.continuity : safety.crankway : safety.escape : safety.guard : safety.ladder : safety.lastpose : safety.powerrules : safety.powerview : safety.recover : safety.trialmeter : safety.wallgate : safety.wayout : tapes.runlog : tapes.tape : tapes.tapeout : tapes.tapestat",
+    "calrun : camera : cranklevel : served : session : shadow : tapes.tape_export",
+    "cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : contract : rules : safety : tapes.runlog : tapes.tape : tapes.tapeout : tapes.tapestat",
     "emu : machine : sense : world",
     "link",
     "base",
 ]
-exhaustive_ignores = ["cal", "safety", "tapes"]
+exhaustive_ignores = ["cal", "tapes"]
 exhaustive = true

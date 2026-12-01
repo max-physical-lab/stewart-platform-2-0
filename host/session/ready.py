@@ -10,10 +10,10 @@ import math
 
 import numpy as np
 
-from .link import wire
-from .link.fwcfg import const
-from .link.linkio import LinkError
-from .link.wiremsg import Status
+from host.link import wire
+from host.link.fwcfg import const
+from host.link.linkio import LinkError
+from host.link.wiremsg import Status
 
 REST = const("REST")  # rad/s of crank: at rest (the firmware's, fw_cfg.h)
 

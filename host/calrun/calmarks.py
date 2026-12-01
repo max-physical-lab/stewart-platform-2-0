@@ -3,7 +3,7 @@ files ident's analysers read.
 
 - camera_holds.npz (ident/step_camera.py): per pose its absolute pose, the mean corner pixels of the frames that arrived in that pose's
   dwell (NaN where a corner was not seen), and how many frames there were. The dwells are cut from the script's own time 0 (the tape
-  header's script_t0: host s, after the way home) by host/posehold.py windows.
+  header's script_t0: host s, after the way home) by host/session/posehold.py windows.
 - latency.npz (ident/latency.py): the excite run's Run file, as the servo recorder's collect writes it.
 
 Pure given the arrays: `holds` takes the frames' arrival times and their padded pixels; the tape is read in `collect_holds`."""
@@ -13,7 +13,7 @@ from __future__ import annotations
 import numpy as np
 
 from core import durable
-from host.posehold import windows
+from host.session.posehold import windows
 
 
 def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tuple[np.ndarray, np.ndarray]:

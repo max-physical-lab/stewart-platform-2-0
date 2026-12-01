@@ -1,4 +1,4 @@
-"""The agent page's simulated runs: a script (host/scripts.py) on the simulated machine — the host streaming it to the drives over the
+"""The agent page's simulated runs: a script (host/session/scripts.py) on the simulated machine — the host streaming it to the drives over the
 simulated USB (host/emu/cmachine.py wired: the G474's C firmware), the MuJoCo plant — sampled for playback.
 
   GET  /api/simulate               {scripts: {name: label}}
@@ -23,7 +23,7 @@ import numpy as np
 from aiohttp import web
 
 from host.base.refused import Refused
-from .scripts import SCRIPTS
+from host.session.scripts import SCRIPTS
 
 FPS = 60
 TAIL = 0.2  # s past the script's end: the platform settling
@@ -40,13 +40,13 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from plant import joints
 
     from host.rules.dynamics import model_for
-    from .served.siminproc import assemble
-    from .hostframe import block, drawn
+    from host.served.siminproc import assemble
+    from host.session.hostframe import block, drawn
     from host.base.rate import HOST_HZ
-    from .safety import admission
-    from .safety.guard import Safety
-    from .scriptrun import ScriptRun
-    from .served.realtwin import home_plan
+    from host.safety import admission
+    from host.safety.guard import Safety
+    from host.session.scriptrun import ScriptRun
+    from host.served.realtwin import home_plan
     from host.world import world
 
     t_wall = time.perf_counter()
@@ -126,7 +126,7 @@ class Simulator:
     def _in_child(self, name: str) -> dict:
         from host.base.worker import DEFAULT, Worker
         if self._worker is None:
-            self._worker = Worker("host.simulate:Runs", qos=DEFAULT)
+            self._worker = Worker("host.session.simulate:Runs", qos=DEFAULT)
         return self._worker.call("run", name).result()
 
     def close(self) -> None:

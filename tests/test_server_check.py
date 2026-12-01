@@ -9,7 +9,8 @@ import pytest
 
 from host.link import calgeom
 from host.link import linkio
-from host import machsel, preflight
+from host.session import machsel
+from host import preflight
 from core import paths
 from source import assetsfresh, provenance
 

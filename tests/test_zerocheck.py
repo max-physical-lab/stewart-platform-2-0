@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host import machsel
+from host.session import machsel
 from host.calrun import rezero, zerocheck
 from host.cal.calstore import CalStore
 from host.calrun.rezero import TURN

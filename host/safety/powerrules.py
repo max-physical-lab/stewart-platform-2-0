@@ -122,7 +122,7 @@ def reboot_legs(v: View) -> list[int]:
 
 
 def can_all(v: View, c: Ctx) -> dict[str, dict[str, object]]:
-    """Every action's verdict now, for the pages (frame.power_can; host/hostframe.py encodes it as codes)."""
+    """Every action's verdict now, for the pages (frame.power_can; host/session/hostframe.py encodes it as codes)."""
     out: dict[str, dict[str, object]] = {}
     for a in ("enable", "release", "clear"):
         r = verdict(a, v, Ctx(c.kind, c.rig))

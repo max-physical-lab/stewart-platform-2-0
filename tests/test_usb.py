@@ -1,15 +1,15 @@
 """The PC ↔ G474 USB link and the PC's tick (host/link/usb.py), alone and in the
-live session's runner (host/runner.py): seeded, in order, late and lost now
+live session's runner (host/session/runner.py): seeded, in order, late and lost now
 and then, nothing changed for runs without it."""
 
 import numpy as np
 import pytest
 
 from plant.plant import Plant
-from host.host import Host
+from host.session.host import Host
 from host.emu.cmachine import CMachine
 from host.machine.machine import machine_clocks
-from host.runner import Runner
+from host.session.runner import Runner
 from host.link.usb import DROP, LATE, LATENCY, TICK_JITTER, TICK_LATE, Draws, Link, Pipe
 
 

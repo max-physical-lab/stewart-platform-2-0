@@ -1,11 +1,11 @@
-"""host/safety/modegate.py: the readiness document and its one table of codes (CODES is the source; nothing else is read)."""
+"""host/session/modegate.py: the readiness document and its one table of codes (CODES is the source; nothing else is read)."""
 
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from host.safety import modegate
+from host.session import modegate
 from host.safety.ladder import Ladder
 from host.contract.modereg import MODES
 

@@ -26,7 +26,7 @@ the bytes still match (the same content, re-expressed), so the note can then cha
                        plant/plant.py Plant refuses it stale (masses built from other materials)
     joint_limits.json  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
                        STEP, TOL); Limits refuses it swept under others (the geometry: its signatures)
-    delivery.json      host/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
+    delivery.json      host/session/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
                        source/assetsfresh.py delivery_check()
 """
 
@@ -132,7 +132,7 @@ def _path(f, root: Path | None = None) -> Path:
 
 def digests(files, raw: bool = False) -> dict:
     """{repo-relative name: content hash} of each file (a path, or a name as recorded); `raw`: the bytes' hash even for
-    JSON (a term that pins generated files bit for bit: host/delivery.py timing)."""
+    JSON (a term that pins generated files bit for bit: host/session/delivery.py timing)."""
     return {_name(_path(f)): (sha if raw else content)(_path(f)) for f in files}
 
 

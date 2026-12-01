@@ -274,10 +274,10 @@ def test_the_identified_ik_reads_encoder_angles(rig_json):
 
 def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_from_cad(rig_json, tmp_path):
     """host/rules/applied.py: a store's accepted identification (a flat store, the hubs') is the host's IK from the session's start
-    (host/host.py use_ik); not accepted: CAD's. host/cal/geomfit.py cad_dev: the joints' distance from CAD's against the error ball."""
+    (host/session/host.py use_ik); not accepted: CAD's. host/cal/geomfit.py cad_dev: the joints' distance from CAD's against the error ball."""
     from host.rules.applied import Applied
     from host.cal.geomfit import cad_dev
-    from host.host import Host
+    from host.session.host import Host
 
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(3)

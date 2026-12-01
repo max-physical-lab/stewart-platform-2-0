@@ -1,4 +1,4 @@
-"""One hello and one frame envelope (host/hostframe.py hello_of, envelope): the served session's (host/served/realframe.py)
+"""One hello and one frame envelope (host/session/hostframe.py hello_of, envelope): the served session's (host/served/realframe.py)
 builds them only there, and the page reads `q` at `base.pose`, never the host's `joints`/`drawn` keys
 (removed in refactor C: they were the real host's own copy of q and base.pose)."""
 
@@ -17,7 +17,7 @@ def _text(rel: str) -> str:
 def test_only_hostframe_calls_the_wire_builders():
     for rel in ("host/served/realframe.py",):
         assert "wire.hello(" not in _text(rel), f"{rel} builds hello itself: use hostframe.hello_of"
-    assert "wire.hello(" in _text("host/hostframe.py")
+    assert "wire.hello(" in _text("host/session/hostframe.py")
 
 
 def test_the_page_reads_q_and_base_pose_only():
@@ -28,7 +28,7 @@ def test_the_page_reads_q_and_base_pose_only():
 
 
 def test_the_envelope_is_the_one_frame_shape():
-    from host import hostframe
+    from host.session import hostframe
 
     env = hostframe.envelope(t=1.0, w=2.0, q=[0.0] * 36, pose=[0.0] * 6, mode="idle", paused=False, k=1.0, rt=1.0, driver=None,
                              lease=None, power_can={}, machine=None, shadow=None, host={}, sim={"x": 1})

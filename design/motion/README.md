@@ -21,7 +21,7 @@ gearbox and torque-share criteria.
 
 - Model: `host/rules/dynamics.py` `Dynamics` on the built `stewart.xml`; budget `host/rules/plan.py` `budget(dyn, 800 Hz)`: per-leg motor
   acceleration `per_torque·|τ| + chatter·|q̇| ≤ min(a_max, p_max/(N|q̇|))`; crank speed cap `w_max` = 16.36 rad/s (2500 RPM / 16).
-- Spread: `common.py` reads the stored delivery spread (0.00263 s, `host/delivery.py`) without re-measuring; every result carries
+- Spread: `common.py` reads the stored delivery spread (0.00263 s, `host/session/delivery.py`) without re-measuring; every result carries
   `stale_spread: true`.
 - Motions: 12 roundtrips = 24 legs (home → edge → home) at 85 % of reach (z +120/−19, roll ±33, pitch ±38, yaw ±57, x ±62,
   y +68/−54). 14-waypoint sequence: home, [tilt, tilt + 15 mm along the plate normal, home] × 4 (roll +20, pitch +20, roll −20,
@@ -143,7 +143,7 @@ The gearbox criterion decides: every time-optimal profile tested excites the ban
    Ruckig S-curve is a free parameter, not a torque-rate bound.
 3. Corner rounding at the waypoint joins, then the blended test (§5 sequence).
 4. Balance's real setpoint rate: the Brownian stream's σ (0.05 mm/tick) is an assumption.
-5. Re-measure the delivery spread on the real plant (`host/delivery.py`); `common.py` still uses the stored value.
+5. Re-measure the delivery spread on the real plant (`host/session/delivery.py`); `common.py` still uses the stored value.
 
 **Recommended shape if a time-optimal planner is revisited:** keep min-jerk for plan_move / plan_path. A time-optimal option needs a
 torque-rate bound inside the path problem and the drive's power ceiling as a speed-dependent torque cap before a 20 % cut is

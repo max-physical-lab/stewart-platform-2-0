@@ -1,4 +1,4 @@
-"""The live session's batching (host/runner.py advance: the plant takes a run of steps in one kernel call) is
+"""The live session's batching (host/session/runner.py advance: the plant takes a run of steps in one kernel call) is
 bit-identical to stepping one step at a time (plant batches False). One seed, the same moves and a rest: the
 plant's state bit for bit (qpos, qvel, act, the warm start), each drive's state, the C firmware's status and
 the host's setpoint, at every segment's end."""
@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 
 from core.profile import along
-from host.delivery import STEADY, _Stepwise
+from host.session.delivery import STEADY, _Stepwise
 from host.emu.cmachine import CMachine
-from host.host import Follow, Host
+from host.session.host import Follow, Host
 from host.machine.machine import machine_clocks
-from host.runner import Runner
+from host.session.runner import Runner
 from plant.plant import Plant
 
 pytestmark = pytest.mark.slow  # runs the machine (the plant): npm test only, like the repo's other plant tests

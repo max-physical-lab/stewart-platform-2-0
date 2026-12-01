@@ -100,10 +100,10 @@ def test_state_sets_match_the_firmware():
 
 
 def test_power_can_matches_check():
-    """frame.power_can (host/hostframe.py) is null exactly where the verdict is ok, else its code; reboot names its legs."""
+    """frame.power_can (host/session/hostframe.py) is null exactly where the verdict is ok, else its code; reboot names its legs."""
     import random
 
-    from host import hostframe
+    from host.session import hostframe
 
     rng = random.Random(4)
     for _ in range(200):

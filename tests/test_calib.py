@@ -1,4 +1,4 @@
-"""The real machine's calibration file (host/cal/calib.py) and the machine choice that gates on it (host/machsel.py)."""
+"""The real machine's calibration file (host/cal/calib.py) and the machine choice that gates on it (host/session/machsel.py)."""
 
 import ast
 import json
@@ -10,7 +10,7 @@ import pytest
 
 from host.cal import calib, calstore
 from host.link import calmodel
-from host import machsel
+from host.session import machsel
 from host.rules.opening import Opening
 from core.rig import rig_of
 from tests.calfixtures import seed_cal

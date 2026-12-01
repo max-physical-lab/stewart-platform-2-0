@@ -1,11 +1,11 @@
-"""host/host.py: crank angles with no platform pose (encoders gone wrong) make the host lost; while lost it sends the cranks it had
+"""host/session/host.py: crank angles with no platform pose (encoders gone wrong) make the host lost; while lost it sends the cranks it had
 when it lost the pose, whatever the encoders say next; a pose found again is held where it is (Hold there, not the old setpoint)."""
 
 from dataclasses import replace
 
 import numpy as np
 
-from host.host import Hold, Host
+from host.session.host import Hold, Host
 from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
 from core.rig import rig_of

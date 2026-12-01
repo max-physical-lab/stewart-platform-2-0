@@ -2,7 +2,7 @@
 // progress. Pure: no DOM, no socket. The window that shows it is not yet chosen. Every verb message is built by
 // verbMsg from the verb's row in hello.verbs (web/control/verbmsg.js): its bounds are the host's, not copied here. What stays here is
 // what no verb row declares: a theta (the rig-typed `target`), a script's peak (deg/s), the run shapes. The move's limits are the host's
-// (hello.moveLimits, host/hostframe.py), passed in.
+// (hello.moveLimits, host/session/hostframe.py), passed in.
 
 import { LEGS } from '../common.js';
 import { verbMsg } from '../verbmsg.js';

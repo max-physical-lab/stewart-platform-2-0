@@ -1,7 +1,7 @@
 """Sim-vs-real validation (docs/bringup.md §6): the same host scripts on both machines, the same metrics from the
 logs, compared.
 
-`script_metrics` reads one Run (host/tapes/runlog.py) of a host script (host/scripts.py: the stream about home) with the
+`script_metrics` reads one Run (host/tapes/runlog.py) of a host script (host/session/scripts.py: the stream about home) with the
 marker camera on (host/sense/marker.py): per leg the crank tracking error against the targets sent (after the drives' own
 delay: the fitted td, so what is left is the response, not the delay), the encoders' peak speed, and the plate's
 pose against the setpoint from the markers (host/sense/marker.py `pose_from_pixels`: the camera's frame, where the ball
@@ -35,12 +35,12 @@ def _ring(t: float) -> np.ndarray:
     return np.array([0.0, 0.0, z * square(t, pz), r * square(t, pr), 0.0, 0.0])
 
 
-EXTRA = {"ring": (_ring, 2.0)}  # name -> (trajectory about home, seconds): suite-only scripts, beside host/scripts.py
+EXTRA = {"ring": (_ring, 2.0)}  # name -> (trajectory about home, seconds): suite-only scripts, beside host/session/scripts.py
 
 
 def scripted(name: str):
-    """(pose_of_t, seconds): host/scripts.py's `name` streamed about home after a LEAD s move there from pose 0."""
-    from host.scripts import SCRIPTS
+    """(pose_of_t, seconds): host/session/scripts.py's `name` streamed about home after a LEAD s move there from pose 0."""
+    from host.session.scripts import SCRIPTS
     trajectory, duration = EXTRA[name] if name in EXTRA else (SCRIPTS[name].trajectory, SCRIPTS[name].duration)
 
     def pose_of_t(t: float) -> np.ndarray:

@@ -2,7 +2,7 @@
 
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
 and pitch: an encoder zero error, host/machine/machine.py), the host balancing
-(host/simtrial.py: camera, filter, balancer control/balancer.py) about home
+(host/session/simtrial.py: camera, filter, balancer control/balancer.py) about home
 (motion_space.json, as the live machine: moved there from pose 0 first) with
 the ball's certified tilt cap (min(spec, Plant.tilt_cap)), WARMUP s there
 with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
@@ -40,7 +40,7 @@ from hw.camera import Camera
 from control.balancer import Balancer, ControlSpec
 from plant.ballbody import pivot
 from control.estimator import KFSpec
-from host.simtrial import Trial, lag
+from host.session.simtrial import Trial, lag
 from evals.perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
 from plant.plant import Plant
 from hw.camera import CameraSpec
@@ -64,7 +64,7 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
         belief: str = "lagged", perturb: Perturb | None = None, policy=None, servo: dict | None = None,
         j0: float | None = None) -> tuple[dict, dict]:
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
-    (host/modes.py Policy; e.g. rl/policy.py RLPose); None: the Balancer of `control`. `servo`, `j0`: a refit
+    (host/session/modes.py Policy; e.g. rl/policy.py RLPose); None: the Balancer of `control`. `servo`, `j0`: a refit
     machine's drive (ident/sim.py World's), the host's filter lag fitted on it."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (evals/perturb.py)
     nominal = BALLS[ball]

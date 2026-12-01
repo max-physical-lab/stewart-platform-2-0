@@ -1,11 +1,11 @@
-"""host/streamverb.py: the stream verb's one handler, backend by rig (host/backends.py). Stubs only: the crank engine is replaced by a
+"""host/session/streamverb.py: the stream verb's one handler, backend by rig (host/session/backends.py). Stubs only: the crank engine is replaced by a
 recorder; the key is `target` on every rig."""
 
 import threading
 from types import SimpleNamespace
 
-from host import streamverb
-from host.backends import rig_kind_of
+from host.session import streamverb
+from host.session.backends import rig_kind_of
 
 
 def platform_live():

@@ -1,5 +1,5 @@
 """The F5 delivery chatter, measured on the machine model (host/rules/plan.py's
-chatter budget reads it): `uv run python -m host.delivery` -> web/assets/delivery.json.
+chatter budget reads it): `uv run python -m host.session.delivery` -> web/assets/delivery.json.
 
 With F5 acc = 0 every frame steps a drive's reference, and the cascade
 answers its distance from where the shaft follows: α_cmd = KV·(KP·(r − θ) − θ̇).
@@ -53,12 +53,12 @@ from source.terms import MACRO_DEFAULT
 from source import provenance
 from space.cores import workers
 
-from .emu import board as emu_board
-from .emu.cmachine import CMachine
-from .host import Follow, Host
-from .link import usb
+from host.emu import board as emu_board
+from host.emu.cmachine import CMachine
+from host.session.host import Follow, Host
+from host.link import usb
 from host.machine.machine import machine_clocks
-from .runner import Runner
+from host.session.runner import Runner
 from host.machine.timing import FILES, FW_TICK, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
 
 STEADY = (emu_board.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
@@ -132,7 +132,7 @@ def measure(n: int = 1) -> dict:
         per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
     return {"spread": 2 * peak / kvkp - 1 / RATE_INT, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE_INT),
-            "runs": per, "timing": timing(), "source": "host/delivery.py"}
+            "runs": per, "timing": timing(), "source": "host/session/delivery.py"}
 
 
 def main() -> None:
@@ -145,7 +145,7 @@ def main() -> None:
     js = measure(a.workers or workers())
     durable.replace_file(a.out, json.dumps(js, indent=1).encode(), fullsync=False)  # a product: `npm run delivery` regenerates it
     if a.out == OUT:  # the asset: who measured it
-        provenance.record("delivery.json", "host.delivery", "npm run delivery", ["host/delivery.py"], FILES,
+        provenance.record("delivery.json", "host.session.delivery", "npm run delivery", ["host/session/delivery.py"], FILES,
                           js["timing"])
     print(json.dumps(js, indent=1))
 

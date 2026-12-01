@@ -1,7 +1,7 @@
 """The real machine's mode request, checked before anything moves (`{type: mode, mode, secs, scale?, record?, base?}`).
 
 Pure: `plan` joins the request's own limits (secs, record name, base: balance only, host/served/realmodes.py `parse`) with the readiness
-gate (host/safety/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
+gate (host/session/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
 the mode (the way home, the drive, the trial's recording) is host/served/reallive.py's and host/served/realcmd.py's, which call `plan` first and
 refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."""
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from core import paths
 
-from ..safety import modegate
+from host.session import modegate
 from ..safety.ladder import FIRST_SCALE, Evidence, max_scale, scale_ok
 from host.contract.modereg import MODES, TRIAL_MODES
 from .realrecord import NAME
@@ -99,7 +99,7 @@ def start(live, page, msg: dict) -> None:
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
-    from .. import automodes, modectx
+    from host.session import automodes, modectx
     from . import realrecord
 
     rec = realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \

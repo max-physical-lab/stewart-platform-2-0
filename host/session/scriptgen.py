@@ -1,5 +1,5 @@
 """Generated scripts for the served machine (host/served/realscripts.py): continuous motions of the platform as offsets about home, each a
-host/scripts.py `Script`, at rest on home at both ends (a smoothstep fade of `ramp` s). `amp` is each axis's peak (x, y, z mm,
+host/session/scripts.py `Script`, at rest on home at both ends (a smoothstep fade of `ramp` s). `amp` is each axis's peak (x, y, z mm,
 roll, pitch, yaw deg); one number is every axis.
 
   wave(amp, hz, secs, mix, seed, ramp)   per axis a sum of `mix` sines at hz, hz·φ, hz·φ², … (φ the golden ratio: never in step)

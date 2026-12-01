@@ -30,13 +30,13 @@
 
 ## 視覺管線（`vision/`，實機相機 → `hw.camera.Frame`）
 
-實機要的是把 USB 相機的畫面變成濾波器吃的那個東西：`Frame(t, ready, px, truth, d_px)`（單位同 `plant/sensor.py`：`t` 曝光時刻、`ready` 主機拿到的時刻、`px` 球心像素〔模型座標：像素 i 涵蓋 [i, i+1)〕、`d_px` 外框短軸）。`truth` 是 NaN（實機沒有真值），`xy` 留給主機（`host/modes.py`）。**全部沒有碰過實機**：以下精度是對模型畫出來的合成影像量的，真實光學、打光與球的外觀要在實機上重量（`vision.snap`、`vision.validate`、`ident.camlatency`）。
+實機要的是把 USB 相機的畫面變成濾波器吃的那個東西：`Frame(t, ready, px, truth, d_px)`（單位同 `plant/sensor.py`：`t` 曝光時刻、`ready` 主機拿到的時刻、`px` 球心像素〔模型座標：像素 i 涵蓋 [i, i+1)〕、`d_px` 外框短軸）。`truth` 是 NaN（實機沒有真值），`xy` 留給主機（`host/session/modes.py`）。**全部沒有碰過實機**：以下精度是對模型畫出來的合成影像量的，真實光學、打光與球的外觀要在實機上重量（`vision.snap`、`vision.validate`、`ident.camlatency`）。
 
 | 檔 | 做什麼 |
 |---|---|
 | `source.py` | `UsbSource`（OpenCV：像素格式、解析度、fps、緩衝 1、手動曝光**全部明講**，讀回驅動答的，不符就報錯而不是默默降級）、`VideoSource`（錄影重播：`virtual` 以檔案時鐘決定性地播，或 `pace=clock` 對著一個時鐘播）。時間戳：驅動給的緩衝戳（V4L2 有，AVFoundation／DirectShow 多半是 0）映到主機時鐘（`StampMap`：receive−stamp 的滾動最小值，戳永不晚於到達），沒有就用接收時間；用了哪種記在 `stamp`（driver／host） |
 | `detect.py`、`ellipse.py` | 找球：half-res 的 top-hat／black-hat → 連通元件（圓、大小）當種子 → 沿 64 條射線取外框的最陡邊（`warpPolar`、拋物線次像素）→ 穩健橢圓擬合（印刷標記壓在邊上、眩光、雜邊成離群點）→ **由橢圓的錐面還原球心**（橢圓中心不是球心的像：離軸 θ、角半徑 α 差約 tanθ·sec²θ·α²，板邊上乒乓球 5.6 px；`px` 是 `Camera.project` 的，`d_px` 是 `Camera.diameter` 的短軸）。有先驗（上一幀外推）就直接追蹤，不重新搜尋。信心 = 內點比 × 邊強度／導數雜訊 × 橢圓殘差；低於 0.5 就是沒看到（px=None）。`decoys`：印刷標記該在的位置，剔除（暗球逆光時必要） |
-| `sensor.py` | `VisionSensor`：執行緒讀、偵測、佇列（有界，滿了丟最舊並計數）；主機每 tick 呼叫 `update()`，與模擬的 `Sensor` 同介面（`host/runner.py` 不變）。`t` = 戳 − `stamp_lag`（量到的曝光→戳延遲，沒量就是 0）；`ready` = 偵測完的時鐘。相機死掉（`UsbSource` 連續 5 次抓不到／解不出幀）→ 下一次 `update()` 丟例外，不是「球一直看不到」。主機時鐘（`--camera` 在 live host 上是 plant 的時鐘）重來（重建機台）或停住（Pause）時重新對時（`reanchored`；Pause 後的殘差 ≤ 一個 chunk，4 ms × timescale）；實機相機的 session 不寫快照（`snapshot.keep`）。`report()`：frames／found／dropped（驅動戳的缺口、佇列滿）／偵測 ms／ready−t |
+| `sensor.py` | `VisionSensor`：執行緒讀、偵測、佇列（有界，滿了丟最舊並計數）；主機每 tick 呼叫 `update()`，與模擬的 `Sensor` 同介面（`host/session/runner.py` 不變）。`t` = 戳 − `stamp_lag`（量到的曝光→戳延遲，沒量就是 0）；`ready` = 偵測完的時鐘。相機死掉（`UsbSource` 連續 5 次抓不到／解不出幀）→ 下一次 `update()` 丟例外，不是「球一直看不到」。主機時鐘（`--camera` 在 live host 上是 plant 的時鐘）重來（重建機台）或停住（Pause）時重新對時（`reanchored`；Pause 後的殘差 ≤ 一個 chunk，4 ms × timescale）；實機相機的 session 不寫快照（`snapshot.keep`）。`report()`：frames／found／dropped（驅動戳的缺口、佇列滿）／偵測 ms／ready−t |
 | `latency.py`、`fakes.py` | H7，見 bringup.md §4 |
 | `synth.py`、`markers.py`、`validate.py` | 合成影像（模型的針孔＋兩片壓克力光線追蹤的球、印刷標記畫在球**上面**〔板在鏡頭與球之間，墨水不透明〕、眩光、天花板、PSF、動態模糊、散粒＋讀出雜訊、8 bit）與精度表 |
 | `cli.py`、`snap.py` | `--camera usb:<i>｜video:<檔>｜camd`；第一次看實機影像（`python -m vision.snap` 存疊了外框的 jpg） |

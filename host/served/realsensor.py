@@ -4,7 +4,7 @@ camera that fails or goes quiet turned into a fault the host can act on, never a
 The sensor is any of: vision/sensor.py VisionSensor (usb:, video:), host/emu/emucam.py EmuCam (emu), or whatever else has the
 same surface (update, stop, and report() if it has one). The frame's times are the sensor's own: a VisionSensor's are on
 the host's clock (`clock=` at its construction), an EmuCam's are the G474's, taken to the host's by its theta, so a
-frame's t and ready are on the host's clock either way when the host takes them (host/host.py Host.frame clamps t to ready).
+frame's t and ready are on the host's clock either way when the host takes them (host/session/host.py Host.frame clamps t to ready).
 
 `state` is "live" (a frame in the last STALE_S link s), "stale" (none for longer: the camera has stopped), or "dead" (its
 read raised: `fault` says why, and it is kept: the first fault is the one reported). Balance and the other camera modes

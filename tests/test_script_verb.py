@@ -1,4 +1,4 @@
-"""host/scriptverb.py: the script verbs' one handler each, with the backend chosen by the machine and rig (sim, real platform, crank-level).
+"""host/session/scriptverb.py: the script verbs' one handler each, with the backend chosen by the machine and rig (sim, real platform, crank-level).
 Stubs only: each backend is replaced by a recorder, so this is the dispatch, not the run."""
 
 import threading
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host import scriptverb
+from host.session import scriptverb
 
 
 def platform_live(mode=None):

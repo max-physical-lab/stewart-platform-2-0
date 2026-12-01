@@ -48,10 +48,10 @@ def test_the_sides_change_is_a_ramp(rig_json):
 
 
 def test_the_host_takes_the_backlash_into_its_trim_at_its_ramp(rig_json):
-    """host/host.py: a LashIK given (use_ik) drives the legs' own IK; the backlash at the setpoint is the trim's target, ramped at
+    """host/session/host.py: a LashIK given (use_ik) drives the legs' own IK; the backlash at the setpoint is the trim's target, ramped at
     host/rules/level.py's rate (a step in it would be the acceleration a ramp exists to avoid), so the angles sent at rest are the encoders'
     the LashIK gives for the pose."""
-    from host.host import Hold, Host
+    from host.session.host import Hold, Host
     from host.link.wiremsg import Status
 
     ik0 = CrankIK(rig_json)

@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from host import machsel
+from host.session import machsel
 from host.link.fwdiag import parse_log
 from host.machine.realmachine import DiagRefused
 from host.served.realsession import Session

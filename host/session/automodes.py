@@ -1,13 +1,13 @@
 """The session's control-model modes (host/served/realmodes.py): today one, Balance, about home, the way there planned (host/rules/plan.py
-plan_path) from the waypoints `home` and run first. Everything is read off a ModeContext (host/modectx.py from_real). A new control
+plan_path) from the waypoints `home` and run first. Everything is read off a ModeContext (host/session/modectx.py from_real). A new control
 model is one more branch here and one entry in host/contract/modereg.py MODES."""
 
 from __future__ import annotations
 
 from control.balancer import Balancer
 
-from .modectx import ModeContext
-from .modes import Balance
+from host.session.modectx import ModeContext
+from host.session.modes import Balance
 
 
 def build(ctx: ModeContext, mode: str, plan):

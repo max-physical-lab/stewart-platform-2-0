@@ -15,7 +15,7 @@ from typing import Any, cast
 import pytest
 
 from core import owner, paths
-from host import machsel
+from host.session import machsel
 from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.served import realframe

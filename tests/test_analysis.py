@@ -12,7 +12,7 @@ import pytest
 
 from host.tapes import tape, tapestat
 from host.analysis import gap
-from host.scriptrun import EASE, ScriptRun
+from host.session.scriptrun import EASE, ScriptRun
 from host.base.refused import Refused
 from host.base.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK
 from host.rules.admit import err_limit, parse_start, size_run
