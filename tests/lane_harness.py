@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.waiting import first_value, wait_until
+
 ROOT = Path(__file__).resolve().parent.parent
 LANE_LIB = ROOT / "tools" / "lane-lib.sh"
 
@@ -54,6 +56,28 @@ def reaped(tmp_path):
 def stderr(p: subprocess.Popen[str]) -> str:
     assert p.stderr is not None
     return p.stderr.read()
+
+
+def queued(tmp: Path, p: subprocess.Popen, n: int) -> Path:
+    """The queue ticket of lane job `p` (asking for `n` slots), once it is queued: lane.sh names it <key>-<pid>-<n>."""
+    return first_value(lambda: next(iter((tmp / "lane" / "queue").glob(f"*-{p.pid}-{n}")), None), 10,
+                       f"job {p.pid} to queue")
+
+
+def _mtime(t: Path):
+    try:
+        return t.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
+def rounds(ticket: Path, k: int = 2) -> None:
+    """Return once the queued job has run `k` more rounds of its loop. Each round rewrites its ticket and then scans the
+    lane, so after two rewrites the scan that began after this call has finished: a job the lane must still hold has been
+    looked at and not admitted. A ticket that is gone means the job was admitted (the caller's check fails on it)."""
+    for _ in range(k):
+        seen = _mtime(ticket)
+        wait_until(lambda seen=seen: _mtime(ticket) != seen, 30, f"{ticket.name} rewritten by its waiter")
 
 
 def reap(tmp: Path) -> list[int]:

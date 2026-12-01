@@ -18,6 +18,7 @@ sys.modules["stages"] = stages
 spec.loader.exec_module(stages)
 jobreg = sys.modules["jobreg"]  # (stages puts tools/ on the path and imports it)
 from core.proc import group_alive
+from tests.waiting import wait_until
 
 TOOLS = Path(__file__).resolve().parent.parent / "tools"
 
@@ -54,7 +55,8 @@ def test_a_failing_stage_stops_the_pipeline_and_leaves_the_rest_pending(tmp_path
 def test_a_stage_with_no_output_and_no_cpu_is_killed_as_stalled(tmp_path):
     rc = stages.run("t", ["sleep 30"], tmp_path, tick=0.2, stall_min=0.03)  # 1.8 s
     d = status(tmp_path)
-    assert rc == stages.STALLED_RC and d["state"] == "stalled" and d["stages"][0]["elapsed_s"] < 15
+    assert rc == stages.STALLED_RC and d["state"] == "stalled"
+    assert not group_alive(d["stages"][0]["pgid"])  # the stall killed the stage's group: its 30 s sleep did not run out
 
 
 def test_a_silent_stage_that_burns_cpu_is_busy_not_stalled(tmp_path):
@@ -100,8 +102,7 @@ def test_a_stopped_tree_is_seen_as_paused_and_is_not_killed_as_stalled(tmp_path)
     p = subprocess.Popen(["sleep", "30"])
     try:
         os.kill(p.pid, signal.SIGSTOP)
-        time.sleep(0.3)
-        assert stages.tree_info(p.pid)[1] is True
+        wait_until(lambda: stages.tree_info(p.pid)[1] is True, 10, "the stopped tree seen as paused")
     finally:
         p.kill()
         p.wait()

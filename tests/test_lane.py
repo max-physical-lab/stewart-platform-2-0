@@ -13,8 +13,8 @@ import pytest
 from tests.lane_harness import env as lane_env, stderr
 
 env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
-from tests.waiting import first_value, path_appears, wait_until
-from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
+from tests.waiting import path_appears
+from tests.lane_harness import queued, reaped, rounds  # noqa: F401 — reaped: autouse, the test's lanes are torn down at its end
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
@@ -25,28 +25,6 @@ def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen[str]
     """n processes of half a GB: n slots."""
     return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env(tmp, slots, SP2_LANE_GB="0.5"),
                             stderr=subprocess.PIPE, text=True, **kw)
-
-
-def queued(tmp: Path, p: subprocess.Popen, n: int) -> Path:
-    """The queue ticket of job `p` (asking for `n` slots), once it is queued: lane.sh names it <key>-<pid>-<n>."""
-    return first_value(lambda: next(iter((tmp / "lane" / "queue").glob(f"*-{p.pid}-{n}")), None), 10,
-                       f"job {p.pid} to queue")
-
-
-def _mtime(t: Path):
-    try:
-        return t.stat().st_mtime_ns
-    except FileNotFoundError:
-        return None
-
-
-def rounds(ticket: Path, k: int = 2) -> None:
-    """Return once the queued job has run `k` more rounds of its loop. Each round rewrites its ticket and then scans the
-    lane, so after two rewrites the scan that began after this call has finished: a job the lane must still hold has been
-    looked at and not admitted. A ticket that is gone means the job was admitted (the caller's check fails on it)."""
-    for _ in range(k):
-        seen = _mtime(ticket)
-        wait_until(lambda seen=seen: _mtime(ticket) != seen, 30, f"{ticket.name} rewritten by its waiter")
 
 
 def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):

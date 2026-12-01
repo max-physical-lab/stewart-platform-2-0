@@ -7,9 +7,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from tests.lane_harness import env as lane_env, stderr
+from tests.lane_harness import env as lane_env, queued, reaped, rounds, stderr  # noqa: F401 — reaped: autouse, the lanes are torn down at the end
 from tests.waiting import path_appears
-from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
 
 def env(tmp: Path, slots: str = "8", **extra: str) -> dict:
@@ -61,7 +60,7 @@ def test_a_request_that_fits_once_a_running_job_ends_waits_as_before(tmp_path):
     path_appears(tmp_path / "up", 20)
     avail(tmp_path, "2.5")
     waiter = lane(tmp_path, e, "0.5", 4, "touch", str(tmp_path / "ran"))
-    time.sleep(4)
+    rounds(queued(tmp_path, waiter, 4), 2)
     assert waiter.poll() is None and not (tmp_path / "ran").exists()  # waiting (SP2_LANE_NEVER_S=0 would have refused a never at once)
     avail(tmp_path, "100")  # the memory outside the lane is back
     assert waiter.wait(30) == 0 and (tmp_path / "ran").exists()
@@ -74,7 +73,7 @@ def test_a_request_that_fits_once_a_running_job_ends_waits_as_before(tmp_path):
 def test_a_shortfall_that_clears_within_the_bound_is_a_wait_said_once(tmp_path):
     avail(tmp_path, "1.0")
     p = lane(tmp_path, env(tmp_path, SP2_LANE_NEVER_S="60"), "0.5", 2, "touch", str(tmp_path / "ran"))
-    time.sleep(5)  # (several rounds)
+    rounds(queued(tmp_path, p, 2), 3)  # (several rounds)
     assert p.poll() is None
     avail(tmp_path, "100")
     assert p.wait(30) == 0 and (tmp_path / "ran").exists()

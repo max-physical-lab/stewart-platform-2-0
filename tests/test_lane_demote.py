@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from tests.lane_harness import run_marker
+from tests.waiting import wait_until
 
 ROOT = Path(__file__).resolve().parent.parent
 WATCH = ROOT / "tools" / "lanewatch.sh"
@@ -61,9 +62,14 @@ def _job(tmp: Path):
     """A lane job's tree: a shell whose command line holds the run marker (as lane jobs do), and a child sleep."""
     run = f"{run_marker()}test-{os.getpid()}-{time.monotonic_ns()}"
     p = subprocess.Popen(["sh", "-c", "sleep 120 & wait", run])
-    time.sleep(0.3)
-    child = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
-    return p, [int(c) for c in child]
+    children: list[int] = []
+
+    def forked() -> bool:  # the job's child sleep: forked once the shell is up
+        children[:] = [int(c) for c in subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()]
+        return bool(children)
+
+    wait_until(forked, 10, "the job's child sleep")
+    return p, children
 
 
 def _env(tmp: Path, url: str, ticks: int) -> dict:
