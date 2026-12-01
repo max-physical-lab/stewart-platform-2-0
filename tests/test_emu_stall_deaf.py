@@ -16,6 +16,7 @@ import numpy as np
 from host.link import wire
 from host.emulator import USB_ONE_WAY, Emulator
 from host.link.linkcore import DEAF_FRAMES, DEAF_STALL, LinkCore
+from host.link.linkio import AHEAD
 
 
 class Log:
@@ -59,6 +60,32 @@ def test_a_count_that_stands_on_the_g474s_own_clock_is_deaf():
         t += 0.00125
         c._check_heard(status(10, 5.000 + t), now=t)
     assert c.deaf and "applied none" in c.trouble and len(sent) > DEAF_FRAMES
+
+
+def _overloaded(deaf: bool):
+    """TARGETs written every 1.25 ms for 0.4 s while the emulator's world runs AHEAD behind the link (held all along). A deaf G474 applies none;
+    a live one applies each TARGET its world has reached. Returns (core, deaf-at-end)."""
+    sent = np.arange(0.0, 0.4, 1 / 800)
+    world = [0.0]
+    c = core(sent, world=lambda: world[0])
+    tgt = 10
+    for k in range(1, 320):
+        t = k * 0.00125
+        world[0] = t - AHEAD  # the cap holds link time AHEAD of the world: each TARGET is due once the world has reached it
+        if not deaf:
+            tgt = 10 + int(np.searchsorted(sent, world[0], side="right"))  # applied: the count of TARGETs the world has reached
+        c._check_heard(status(tgt, t), now=t)
+    return c
+
+
+def test_an_overloaded_deaf_emulator_is_caught():
+    c = _overloaded(deaf=True)
+    assert c.deaf and "applied none" in c.trouble
+
+
+def test_an_overloaded_live_emulator_is_not_read_as_deaf():
+    c = _overloaded(deaf=False)
+    assert not c.deaf and c.trouble is None
 
 
 def emulator(base=10.0, c0=2.0) -> Any:
