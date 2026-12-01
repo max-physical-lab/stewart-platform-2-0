@@ -32,8 +32,7 @@ from space.scene import home_pose  # (the motion space's home: rig-derived, not 
 BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose box sampled (the motion space certifies)
 BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
 MIN_CORNERS = 70  # of the board's corners in the image (20 px in from its edge) at the pose
-APPROACH_DEG = 2.0  # deg every crank is below the pose before it: > the backlash (0.1-0.2 deg p-p); 0.5 tripped the G474's F5 follow
-# check on REAL 12-01 (leg 4 'read still for 550 ms, target moved 0.5 deg': a move that small is all inside its window)
+APPROACH_DEG = 2.0  # deg every crank is below the pose before it: ten times the backlash (0.1-0.2 deg p-p)
 HOME_EVERY = 8
 NO_STILL_MAX = 3  # stills in a row that the camera does not give: the record stops (the board out of view, camd down)
 SPEED, SETTLE, FRAMES = 0.5, 1.5, 24  # the moves' share of the fastest; s held before a still; frames a still is made of (~1.6 s)
@@ -67,8 +66,9 @@ def approach(ik, pose, deg: float = APPROACH_DEG, samples: int = 11) -> np.ndarr
     if not ok.all():
         raise ValueError(f"approach: a leg does not reach {np.round(pose, 2).tolist()}")
     pre = ik.forward(q - np.radians(deg), guess=pose, chord=False)
-    Q = np.array([ik.reach(pre + s * (pose - pre))[0] for s in np.linspace(0, 1, samples)])
-    if not (np.diff(Q, axis=0) > 0).all():
+    got = [ik.reach(pre + s * (pose - pre)) for s in np.linspace(0, 1, samples)]
+    Q = np.array([g[0] for g in got])
+    if not all(g[1].all() for g in got) or not (np.diff(Q, axis=0) > 0).all():
         raise ValueError(f"approach: a crank does not rise all the way into {np.round(pose, 2).tolist()}")
     return pre
 
@@ -78,10 +78,15 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
     poses = design(vb, values, ik, int(np.ceil(spare * (n_train + n_test))), seed)
     home = home_pose()
     rows: list[dict] = []
+    home_pre = approach(ik, home).tolist()
     for p in poses:
+        try:
+            pre = approach(ik, p).tolist()
+        except ValueError:  # (a pose its approach does not rise into: dropped, the design has spares)
+            continue
         if len(rows) % HOME_EVERY == 0:
-            rows.append({"home": True, "target": home.tolist(), "pre": approach(ik, home).tolist()})
-        rows.append({"home": False, "target": p.tolist(), "pre": approach(ik, p).tolist()})
+            rows.append({"home": True, "target": home.tolist(), "pre": home_pre})
+        rows.append({"home": False, "target": p.tolist(), "pre": pre})
     return rows
 
 
@@ -111,8 +116,11 @@ def _go(c, pose) -> None:
     plan_ = c.move([float(x) for x in pose], SPEED)
     T = float(plan_.get("T", 3.0))
     time.sleep(T)
-    if not c.wait_for(lambda f: f.get("host", {}).get("move") is None, timeout=T + 10.0):
-        raise TimeoutError(f"the move to {np.round(pose, 2).tolist()} did not end within {T + 10.0:g} s")
+    end = time.monotonic() + 10.0
+    while c.frame(fresh=True).get("host", {}).get("move") is not None:  # (a frame made after the call: never one from before the Go)
+        if time.monotonic() > end:
+            raise TimeoutError(f"the move to {np.round(pose, 2).tolist()} did not end within {T + 10.0:g} s")
+        time.sleep(0.05)
 
 
 def _state(c) -> str:
