@@ -125,8 +125,13 @@ def _go(c, pose) -> None:
         time.sleep(0.05)
 
 
+def _power(c) -> dict:
+    """The frame's power block (state, drives, fault, clearable): what a stop names in full."""
+    return dict(c.frame(fresh=True).get("host", {}).get("power") or {})
+
+
 def _state(c) -> str:
-    return str(c.frame(fresh=True).get("host", {}).get("power", {}).get("state"))
+    return str(_power(c).get("state"))
 
 
 def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print) -> str:
@@ -150,8 +155,9 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
                 return f"stopped: {type(e).__name__}: {e}"
             time.sleep(SETTLE)
             st = c.ask({"type": "cal", "action": "vision.still", "frames": FRAMES}, timeout=15.0)
-            if (s := _state(c)) != "on":
-                return f"stopped: power {s}"
+            if (pw := _power(c)).get("state") != "on":
+                got = {k: st.get(k) for k in ("why", "frames", "mono")} if isinstance(st, dict) else st
+                return f"stopped: power {json.dumps(pw)} after the still of row {k} ({json.dumps(got)})"
             if not isinstance(st, dict) or "q" not in st:
                 log(json.dumps({"k": k, "no_still": st}))
                 missed += 1
