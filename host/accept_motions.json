@@ -6,6 +6,14 @@
   "max_err_deg": "deg",
   "delay_ms": "ms"
  },
+ "origin": {
+  "machine": "real: the legsd bench loop on the G474 (legsd retired; its 66 run files stay on felix ~/tmp/sp2/runs)",
+  "date": "2026-11-29",
+  "commit": "b09f9879",
+  "pins": "the roundtrip and sequence pins (max_err_deg, delay_ms, step_ms, legsd_delay_ms) and the X63 pin rule (1.5 x q99 of the per-run max_err, x61)",
+  "reproducible_at_head": false,
+  "note": "tools/accept_pin.py at HEAD reproduces the pre-X63 max_err (worst run, 2.707 / 1.637) and not the pinned max (3.601 / 0.972) or delay_ms (12.772 / 12.73): the X63 max computation is not in the tree. The re-derivation from an emu hub was not run (the emu hub stalls at 'opening the machine' in this worktree)."
+ },
  "baseline": {
   "roundtrip": {
    "max_err_deg": 3.601,

@@ -239,3 +239,9 @@ def test_an_emulated_motion_runs_each_waypoint_at_its_ratio_and_says_so():
     assert "vmax" not in hub.sent[-1] and [x["speed"] for x in hub.sent if x.get("dry") is not True] == [0.5, 0.5]
     assert r["ratios"] == [0.5, 0.5] and r["label"] == "vmax 60 emulated by ratio 0.5000"
     assert "refused" not in r
+
+
+def test_the_baseline_records_its_origin():
+    """The pins are the legsd real-machine measurement (the M8 gate is defined against it): the file says which commit set them and when."""
+    o = accept.load()["origin"]
+    assert o["commit"] == "b09f9879" and o["date"] == "2026-11-29" and o["machine"].startswith("real")
