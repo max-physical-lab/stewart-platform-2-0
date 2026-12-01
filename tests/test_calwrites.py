@@ -265,7 +265,7 @@ def test_a_refused_trim_changes_no_file(tmp_path, cal_file):
     """The readiness check runs before the store write (one lock): a refused trim leaves the file byte-identical and the zero as it was."""
     c = calib.load(cal_file)
     e = engine(tmp_path, Machine(state="off"), c)
-    before, zero = cal_file.read_bytes(), e.zero.copy()
+    before, zero = cal_file.read_bytes(), e.zero_deg.copy()
     r = verb(calwrites.trim, e, 0, 2.0)
     assert not r["ok"] and "Enable first" in r["msg"]
-    assert cal_file.read_bytes() == before and np.array_equal(e.zero, zero)
+    assert cal_file.read_bytes() == before and np.array_equal(e.zero_deg, zero)

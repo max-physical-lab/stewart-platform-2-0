@@ -9,7 +9,7 @@ import itertools
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 import numpy as np
 
@@ -89,7 +89,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) ->
     end = {"kind": "end", "ended": ended, "trim": None if trim is None else _row(trim), "loop": loop, "ticks": len(run.tick_t),
            "frames": len(run.frame_t), "dropped": 0, "sent_samples": None if sent is None else len(sent)}  # (null: no sender was tapped)
 
-    def body(raw: BinaryIO) -> None:
+    def body(raw: IO[bytes]) -> None:
         with gzip.GzipFile(fileobj=raw, mode="wb") as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:
             f.write(json.dumps({"kind": "header", **header, "health_present": bool(run.health.present)}, allow_nan=False) + "\n")
             for i in range(len(run.tick_t)):

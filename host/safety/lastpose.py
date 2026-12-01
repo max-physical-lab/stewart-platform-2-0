@@ -166,7 +166,7 @@ class Keeper:
             if plan is not None:
                 self._write(*plan)
 
-    def _sample(self) -> tuple | None:
+    def _sample(self) -> tuple[list[float], float, bool, c.Frame] | None:
         """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, force, frame), or None."""
         m = self.machine
         try:
