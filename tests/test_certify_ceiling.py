@@ -2,7 +2,7 @@
 
 import pytest
 
-from host.safety.certify import speed_ceiling
+from host.safety.admission import speed_ceiling
 
 
 def test_absent_is_no_ceiling():

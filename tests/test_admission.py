@@ -98,6 +98,15 @@ def test_a_script_slowed_on_served_is_slowed_identically_in_process(safety, home
     assert speed(ran, home, HOST_HZ, None)["k"] == pytest.approx(1.0, abs=0.02)  # the slowed script is within the cap
 
 
+def test_the_walk_answers_before_a_malformed_vmax_is_read(safety, home):
+    """A script that leaves the space with a malformed vmax is reported as leaving it; the vmax error is for a script that walks."""
+    bad_vmax = {**REFUSED, "vmax": -1}
+    got = _Walks(safety).w.script_check(_Call(), "wave", bad_vmax, home, HOST_HZ)
+    assert got["bad"] is not None
+    with pytest.raises(ValueError, match="vmax"):
+        _Walks(safety).w.script_check(_Call(), "wave", {**SLOWED, "vmax": -1}, home, HOST_HZ)
+
+
 class _Move:
     """A min-jerk move of `T` s from `a` to `b` (host/plan.py's profile): the poses a plan commands, read by accel.ticks."""
 

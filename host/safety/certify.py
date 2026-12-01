@@ -18,7 +18,6 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ..worker import DEFAULT, CallFuture, Worker
-from .admission import speed_ceiling  # the judge's (host/safety/admission.py); re-exported for the served path's callers
 
 if TYPE_CHECKING:
     from ..tapes.runlog import RunLog
@@ -78,7 +77,7 @@ class Walks:
         from . import admission
 
         script = realscripts.build(name, params)
-        return dict(admission.script(self.safety.mover, script, home, rate, speed_ceiling(params), call.cancelled))
+        return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled))
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
         from core.rig import rig_of

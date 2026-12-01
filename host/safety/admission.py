@@ -1,6 +1,6 @@
 """The admission judgement of a motion request: one set of rules, applied by the served machine and by the in-process runs alike.
 
-- script(mover, script, home, rate, vmax): the script's whole trajectory, sampled at the host's tick, asked of the motion space (the FAST
+- script(mover, script, home, rate, params): the script's whole trajectory, sampled at the host's tick, asked of the motion space (the FAST
   wall). The first sample outside it refuses the script (`bad`). Otherwise the script's speed and crank acceleration give k, the slow-down
   it needs (host/scriptgen.py speed): the caller runs `stretched(script, k)`, the same path in k times the time. Pure in its inputs.
 - move(rig, plan, rate, what): a planned path's crank acceleration at the tick, held to a plan's room (host/safety/accel.py): ValueError
@@ -66,9 +66,10 @@ def trajectory(script: Script, home: ArrayLike, rate: float) -> tuple[list[float
     return times, poses
 
 
-def script(mover: Space, scr: Script, home: ArrayLike, rate: float, vmax: float | None,
+def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict[str, object],
            cancelled: Callable[[], bool] = lambda: False) -> Judged:
-    """Judge `scr` about `home` (see the module doc). `cancelled()` stops the walk between samples (a refusal with `bad` = where it stopped)."""
+    """Judge `scr` about `home` (see the module doc); `params` is the page's (its `vmax`, read by speed_ceiling after the walk, so a
+    script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
     from space.space import FAST  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)
 
     from ..scriptgen import speed
@@ -78,7 +79,7 @@ def script(mover: Space, scr: Script, home: ArrayLike, rate: float, vmax: float 
     for t, pose in zip(times, poses, strict=True):
         if cancelled() or mover.check(pose, FAST) is not None:
             return {"bad": (t, pose.tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0, "accel": 0.0}
-    got = speed(scr, home, rate, vmax)
+    got = speed(scr, home, rate, speed_ceiling(params))
     return {"bad": None, "peak": got["peak"], "cap": got["cap"], "k": got["k"], "accel": got["accel"]}
 
 
@@ -87,7 +88,7 @@ def in_process(mover: Space, scr: Script, home: ArrayLike, rate: float) -> tuple
     served machine refuses it, else the same path stretched by the k the served machine would take (host/scriptgen.py stretched)."""
     from ..scriptgen import stretched
 
-    judged = script(mover, scr, home, rate, None)
+    judged = script(mover, scr, home, rate, {})
     if (r := refusal(scr.label, {}, judged)) is not None:
         raise r
     return stretched(scr, judged["k"]), judged["k"]
