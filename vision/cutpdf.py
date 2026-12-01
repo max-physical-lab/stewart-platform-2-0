@@ -8,6 +8,7 @@ from itertools import pairwise
 
 import numpy as np
 
+from core.pdf import one_page_pdf
 from twin.drawing import LINE, MARGIN, PT, ROTATE_DEG
 
 ARC_STEP = np.pi / 4  # one cubic Bézier per 45° (twin/drawing.py ARCS = 8 a circle)
@@ -63,17 +64,4 @@ def pdf(circles: list, slots: list, outline: list, rotate: float = ROTATE_DEG, m
         ops += slot(u, v, w, length, ang + a)
     u, v = at(outline[0], outline[1])
     ops += circle(u, v, outline[2])
-    body = "\n".join(ops).encode()
-    s = f"{side * PT:.4f}"
-    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {s} {s}] /Contents 4 0 R /Resources << >> >>".encode(),
-            b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body)]
-    out, offsets = bytearray(b"%PDF-1.4\n"), []
-    for i, o in enumerate(objs, 1):
-        offsets.append(len(out))
-        out += b"%d 0 obj\n%s\nendobj\n" % (i, o)
-    xref = len(out)
-    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
-    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
-    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
-    return bytes(out)
+    return one_page_pdf(side * PT, "\n".join(ops).encode())

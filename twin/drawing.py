@@ -24,6 +24,8 @@ import numpy as np
 from build123d import GeomType, Solid, import_step
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 
+from core.pdf import one_page_pdf
+
 ROOT = Path(__file__).resolve().parent.parent
 PLATE_STEP = ROOT / "cad" / "out" / "moving_plate.step"
 # Drawing frame = plate frame turned by this about the plate center: the view
@@ -121,20 +123,7 @@ def pdf(circles: list[list[float]], margin: float = MARGIN) -> bytes:
     order), page centered on the origin."""
     side = 2 * (max(np.hypot(x, y) + r for x, y, r in circles) + margin)
     body = "\n".join([f"{LINE * PT:.6f} w"] + [_circle(x + side / 2, y + side / 2, r) for x, y, r in circles])
-    s = f"{side * PT:.4f}"
-    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
-            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {s} {s}] /Contents 4 0 R /Resources << >> >>".encode(),
-            b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body.encode()), body.encode())]
-    out, offsets = bytearray(b"%PDF-1.4\n"), []
-    for i, o in enumerate(objs, 1):
-        offsets.append(len(out))
-        out += b"%d 0 obj\n%s\nendobj\n" % (i, o)
-    xref = len(out)
-    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
-    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
-    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
-    return bytes(out)
+    return one_page_pdf(side * PT, body.encode())
 
 
 def write(solid: Solid, path: Path, rotate: float = ROTATE_DEG) -> dict:

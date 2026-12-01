@@ -42,6 +42,18 @@ def _defs(*names: str) -> set[str]:
     return set().union(*(_module_names().get(n, frozenset()) for n in names))
 
 
+def _json_number_checks() -> set[str]:
+    """Files that define is_number, or a module-level `_num` that calls it (a JSON-number check with a range). The name `_num` alone is
+    not the role: camd_http's `_num` reads a query-string value with a default and calls no check, so it does not match."""
+    out = set(_defs("is_number"))
+    for rel, tree in _trees().items():
+        for n in tree.body:
+            if isinstance(n, ast.FunctionDef) and n.name == "_num" and any(
+                    isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", None)) == "is_number" for c in ast.walk(n)):
+                out.add(rel)
+    return out
+
+
 def _run_writers() -> set[str]:
     """Files that call hwc.run's writers (make, write, write_index), reached through `from hwc import run` or `import hwc.run as …`."""
     out = set()
@@ -91,7 +103,7 @@ def _range_tables() -> set[str]:
 OWNERS: dict[str, str | None] = {
     "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/machine/timing.py", "CAN_BIT_RATE": "hw/can.py",
     "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
-    "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
+    "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/world/launch.py", "BOARD_DT": "host/calrun/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/session/simulate.py", "AT_ZERO": "host/session/scripts.py",
     "PEAK": "host/calrun/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
@@ -124,18 +136,27 @@ def test_constant_has_one_definition(name: str, owner: str | None) -> None:
 # Roles: (concept, defining files, the one owner); the case fails when a second module defines the concept.
 # Roles whose second copy still exists: the strict xfail states that copy (it fails once the copy is gone).
 ROLE_XFAIL: dict[str, str] = {}
+# Copies of the angle wrap and of the Rodrigues rotation outside their owners (core/angle.py, core/rot.py). Each allowed copy states why it
+# cannot call the owner: the numba kernels are @njit and core/angle.py, core/rot.py are plain Python.
+WRAP_COPIES: dict[str, str] = {
+    "space/ik.py": "numba kernel: the atan2(sin, cos) wrap inline (@njit), cannot call core.angle.wrap",
+    "space/nbclear.py": "numba kernel: the floor form q - 2π·floor((q+π)/2π), not atan2; cannot call core.angle.wrap",
+    "kin/crankkernel.py": "numba kernel: atan2 of the two parts (@njit), cannot call core.angle.wrap",
+}
+RODRIGUES_COPIES: dict[str, str] = {
+    "space/ik.py": "numba kernel: rot_into writes the rotation into R in place (@njit), cannot call core.rot.rot",
+}
 ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/cal/calib.py"}, set(),
      "calib-writer"),
     ("serial port: one opener (host/link/linkio.py)", _opened_serial(), {"host/link/linkio.py"}, "serial-opener"),
     ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, "min-jerk"),
     ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, "smoothstep"),
-    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", "space/ik.py"},
-     "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
-    ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "kin/crankkernel.py"},
-     "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
-    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/base/refused.py", "host/world/profiles.py",
-     "vision/camd_http.py"}, "is-number"),  # (the _num of profiles and camd_http read a field with its range or default)
+    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", *RODRIGUES_COPIES},
+     "rodrigues"),
+    ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", *WRAP_COPIES}, "wrap"),
+    ("message: one JSON-number check", _json_number_checks(), {"host/base/refused.py", "host/world/profiles.py"}, "is-number"),
+    # (profiles' _num reads a field with its range through is_number)
     ("refusal: one class", _defs("Refused"), {"host/base/refused.py"}, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/rules/setpoint.py"}, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/rules/planning.py"}, "move-planner"),

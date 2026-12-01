@@ -96,19 +96,25 @@ def refusals() -> list[str]:
     return [*out, *extra]
 
 
-def main(argv: list[str] | None = None) -> int:
-    del argv
+def run(check, ok: str) -> int:
+    """The command's exit status and output for the refusals `check()` returns: one stderr line each and 1; none, `ok` on stdout and 0.
+    A crash in `check` is a traceback and 2: not a stale product, so the callers must not tell a user to rebuild the assets for a bug."""
     try:
-        lines = refusals()
-    except Exception:  # noqa: BLE001 a crash is not a stale product: the callers must not tell a user to rebuild the assets for a bug
+        lines = check()
+    except Exception:  # noqa: BLE001 a crash is not a stale product (see above)
         traceback.print_exc()
         return 2
     for line in lines:
         print(line, file=sys.stderr)
     if lines:
         return 1
-    print("fresh")
+    print(ok)
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    del argv
+    return run(refusals, "fresh")
 
 
 if __name__ == "__main__":

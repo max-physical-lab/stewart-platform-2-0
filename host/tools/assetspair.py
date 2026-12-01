@@ -12,7 +12,6 @@ to ~0; the check allows TOL_MM. Nothing is closed by a solver: a solver would ab
 from __future__ import annotations
 
 import sys
-import traceback
 from pathlib import Path
 
 from core import paths
@@ -70,17 +69,7 @@ def refusals() -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     del argv
-    try:
-        lines = refusals()
-    except Exception:  # noqa: BLE001 a crash is not a stale product: the callers must not tell a user to rebuild the assets for a bug
-        traceback.print_exc()
-        return 2
-    for line in lines:
-        print(line, file=sys.stderr)
-    if lines:
-        return 1
-    print("fresh (pair checked)")
-    return 0
+    return assetsfresh.run(refusals, "fresh (pair checked)")
 
 
 if __name__ == "__main__":
