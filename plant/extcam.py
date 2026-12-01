@@ -5,11 +5,14 @@ f = 648 px; plant/sensor.py CameraSpec is the same module under the plate) watch
 They are MOUNTED ON THE PLATE'S RIM (`ExtRig.mounted`, the default: a mount is a pose in the plate frame: origin at
 the platform center, z along the normal, the top face 43 mm up) and move with it; the world pose of a camera is the
 plate's pose at the exposure × its mount. (`mounted=False`: fixed in the world, a ring around the machine, the
-comparison.) Each camera is free-running: its own exposure phase and clock rate, a latency from exposure to the host, a
-centroid noise in px, an exposure time (motion blur). No lens distortion (ASSUMED: the listing
-does not say; fisheyes: plant/extfish.py), no motion blur in the optics beyond that, calibration of the mount perfect unless the tracker is given a
-perturbed truth. Mounts that are not on the plate would need no plate pose; these do: the host knows the plate only as
-well as it knows its pose (FK or command, plus the hidden level error), the cameras see it as it is.
+comparison.) Modelled: the pinhole or equidistant projection (plant/extfish.py), the mount's pose, occlusion by the plate,
+the leg mounts, the machine and the other cameras, the smallest apparent diameter (`min_px`), and the centroid noise per
+axis (`noise_px`, the host's `sigma`). Calibration of the mount is perfect unless the tracker is given a perturbed truth.
+Not modelled: lens distortion (ASSUMED: the listing does not say), clock-rate skew between the cameras and the host,
+exposure time and motion blur (the ball is projected at its center, at the instant of exposure), and timestamp error
+against the exposure. `fps` and `latency` are carried by the specs and modes, but this module does not read them.
+The host knows the plate only as well as it knows its pose (FK or command, plus the hidden level error); the cameras
+see it as it is.
 
 Sensor and lenses (ASSUMED: the listing gives only 1280×960, 120 fps, 102° / 77° lenses): 1/3″, 4.8 × 3.6 mm at
 3.75 µm: f = 2.43 mm gives exactly the rig's 89.3° × 73.1° and f_px = 648. `LENSES` are the M12 focal lengths
@@ -35,8 +38,6 @@ SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0
 LENSES = {"2.4mm/102°": 2.43, "2.8mm": 2.8, "3.6mm": 3.6, "6mm": 6.0, "8mm": 8.0}  # M12 focal lengths, mm
 MODES = {"1280x960@120": (1280, 960, 120.0, 1.0, 0.015), "640x480@240": (640, 480, 240.0, 1.4, 0.008),
          "320x240@480": (320, 240, 480.0, 1.8, 0.005)}  # (w, h, fps, angular-noise factor, latency s): first LISTED, rest ASSUMED
-MJPEG_BPP = 0.15  # bytes/px of a UVC MJPEG frame (0.1-0.25 over scenes and qualities: ASSUMED)
-USB2_ISO = 24.576e6  # bytes/s: the most isochronous traffic a USB 2.0 high-speed bus carries (3 x 1024 B per 125 us microframe)
 DIAG_MM = math.hypot(*SENSOR_MM)
 RIM = 150.0  # mm: the cameras' distance from the axis on the rim (the disc is 140; the mounts clamp it at 163)
 
@@ -54,13 +55,8 @@ class ExtSpec:
     w: int = 1280
     h: int = 960
     fov_diag: float = 102.0  # deg
-    skew_ppm: float = 50.0  # σ of each camera's clock-rate error, ppm
     min_px: float = 4.0  # the smallest apparent diameter a detector finds
     assume_px: float | None = None  # the noise the host's filter assumes (None: max(1.5 · noise_px, 0.25))
-    exposure: float = 0.002  # s the shutter is open (ASSUMED: the module's limit is not in the listing; auto-exposure of
-    # a 120 fps UVC module is ≤ 1/120 s; 2 ms with the room lit)
-    sync: float = 0.0005  # s, σ of the plate-pose timestamp's error against the exposure (host clock vs the camera's)
-    blur_k: float = 0.1  # centroid σ added per px of blur, px/px (ASSUMED); blur > 2 ball diameters: not detected
     fisheye: float | None = None  # full field of view (deg) along the long side of an equidistant lens (plant/extfish.py); None: pinhole
 
     @property
@@ -79,11 +75,6 @@ class ExtSpec:
         w, h, fps, k, lat = MODES[name]
         return replace(self, w=w, h=h, fps=fps, latency=lat, noise_px=self.noise_px * k * w / 1280)
 
-    @property
-    def usb_bytes(self) -> float:
-        """bytes/s one camera in this mode puts on its USB bus (MJPEG at MJPEG_BPP)."""
-        return MJPEG_BPP * self.w * self.h * self.fps
-
     def lens(self, name: str) -> "ExtSpec":
         if name in FISHEYES:
             return replace(self, fisheye=FISHEYES[name])
@@ -92,7 +83,7 @@ class ExtSpec:
 
 EXT3 = ExtSpec()
 EXT3_FAST = ExtSpec(fps=240.0, latency=0.005, noise_px=0.3)
-EXT3_IDEAL = ExtSpec(fps=240.0, latency=0.001, noise_px=0.05, exposure=0.0005, sync=0.0001)
+EXT3_IDEAL = ExtSpec(fps=240.0, latency=0.001, noise_px=0.05)  # ideal in the modelled fields only (module docstring)
 
 
 @dataclass(frozen=True)
