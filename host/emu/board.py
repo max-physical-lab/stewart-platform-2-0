@@ -46,24 +46,31 @@ class Board:
         self.world.sent.clear()
 
 
-def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = JITTER) -> Board:
+def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = JITTER,
+          mech: np.ndarray | None = None, lash: np.ndarray | None = None) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
     port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (None: host/emu/lib.py's); `jitter`: the drives' reply
-    lateness (host/emu/world.py `_late`; None: none)."""
+    lateness (host/emu/world.py `_late`; None: none). `mech`: the identified legs (kin/mech.py, 66; the mujoco plant only) and `lash` their
+    drives' backlash (rad, 6): the machine is that one, and the calibration the host knows is its zero (crank = q + zero: encoders at pose 0
+    less the error; the encoders read the cranks less the backlash, plant/plant.py `off`)."""
     rng = np.random.default_rng(seed)
     clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
+    off = np.zeros(6)  # the encoders' reading at pose 0 (kin/mech.py pose0 for the identified machine; CAD's is zero)
     if plant == "crude":
+        if mech is not None:
+            raise ValueError("the crude plant has no links to lay out from identified legs (--plant mujoco)")
         p = CrudePlant(abs0, clocks, 16 * rng.uniform(-0.9, 0.5, 6), log)
     elif plant == "mujoco":
-        p = MujocoPlant(abs0, clocks, log, ball)
-        p.run_to(round(LANDING / p.dt))
+        mp = MujocoPlant(abs0, clocks, log, ball, mech=mech, lash=lash)
+        mp.run_to(round(LANDING / mp.dt))
+        p, off = mp, mp.plant.encoder0
     else:
         raise ValueError(f"plant {plant!r}: mujoco or crude")
     land = p.cranks()
     frac = ((16 * land + abs0) % (2 * math.pi)) / 16  # the single-turn encoder, as crank rad: what the firmware has of a leg's angle
     err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error: q = crank + err, within half a turn (docs/bringup.md §2)
     turns = np.round((land + err - frac) / TURN).astype(int)  # the homing turn counts that put q there
-    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in err))  # (zero: crank = q + zero)
+    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(z - e) for z, e in zip(off, err, strict=True)))  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
     board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed), app, calib, err, None, kw)

@@ -41,6 +41,8 @@ import tty
 
 
 from .emu import board as B
+from .cal import geomsim
+from .emu.plants import MujocoPlant
 from .emu.timing import PassTiming
 from .emu.worldwire import WorldWire
 from .link import wire
@@ -300,8 +302,15 @@ def main(argv=None) -> None:
     ap.add_argument("--camera-fd", type=int, default=None, help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)")
     ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
     ap.add_argument("--camera-marks", action="store_true", help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball")
+    ap.add_argument("--geometry", default="identified", choices=("identified", "cad"),
+                    help="the legs the machine is built on: identified (host/cal/geomsim.py, when the real machine's fit has exported one) or cad")
     args = ap.parse_args(argv)
-    board = B.build(args.seed, args.plant, args.booted, args.ball)
+    ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load(rig_of())
+    mech = None if ident is None else ident["legs"]
+    lash = None if ident is None else ident["lash"]
+    print(f"emulator geometry: {'identified' if mech is not None else 'CAD'}"
+          f"{'' if lash is None else ', with the drives backlash'}", file=sys.stderr, flush=True)
+    board = B.build(args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash)
     clock = Clock(args.timescale, args.clock)
     cam = None
     if args.camera_fd is not None and args.camera_marks:
@@ -312,10 +321,11 @@ def main(argv=None) -> None:
         from .emu.camwire import CamWire
 
         cam = CamWire(getattr(board.world.p, "plant", board.world.p), args.camera_fd, args.seed, args.camera_truth)
-    inner = getattr(board.world.p, "plant", board.world.p)
     world = None
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
-        world = WorldWire(board.world, inner, args.seed, rig_of(), board.err)
+        assert isinstance(board.world.p, MujocoPlant)
+        inner = board.world.p.plant  # plant/plant.py's Plant
+        world = WorldWire(board.world, inner, args.seed, inner.host_ik, board.err)  # (the host's frame: the machine's own IK)
     tp, device, slave = open_pty()
     emu = Emulator(board, clock, cam, world, pty_room(slave))
     stop = threading.Event()

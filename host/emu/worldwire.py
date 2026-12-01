@@ -16,7 +16,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from kin.crank import ZERO, CrankIK
+from kin.crank import ZERO
 from host.disturb import SAMPLE, Disturber
 from host.readout import Readout, ball_block
 
@@ -26,10 +26,11 @@ CMD = 19  # the app's count(): leg i's `cmd`, the crank angle its last TARGET wa
 
 
 class WorldWire:
-    def __init__(self, world, plant, seed: int, rig: dict, err):
-        """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; rig: rig.json's (the kinematics); err: the
-        encoders' zero error (host/emu/board.py Rig.err: the firmware's q is crank + err)."""
-        self.world, self.plant, self.ik, self.err = world, plant, CrankIK(rig), np.asarray(err, float)
+    def __init__(self, world, plant, seed: int, ik, err):
+        """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; ik: the host's IK in the encoders' frame
+        (plant/plant.py `host_ik`: CAD's, or the identified machine's with its backlash); err: the encoders' zero error
+        (host/emu/board.py Rig.err: the firmware's q is crank + err)."""
+        self.world, self.plant, self.ik, self.err = world, plant, ik, np.asarray(err, float)
         self.d = Disturber(plant)
         self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
         self.told, self.next_frame = ZERO.copy(), plant.t

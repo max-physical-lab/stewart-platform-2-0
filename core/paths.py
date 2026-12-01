@@ -30,6 +30,11 @@ def calibration_path() -> Path:
     return Path(os.environ.get("SP2_CALIBRATION") or state_dir() / "calibration.json")
 
 
+def identified_path() -> Path:
+    """SP2_IDENTIFIED, else <state>/identified.json: the identified legs the simulated machine is built on (host/cal/geomsim.py)."""
+    return Path(os.environ.get("SP2_IDENTIFIED") or state_dir() / "identified.json")
+
+
 def tapes_dir() -> Path:
     return state_dir() / "tapes"
 

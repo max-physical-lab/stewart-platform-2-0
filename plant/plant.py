@@ -38,6 +38,7 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from core.paths import ASSETS
 from core.rig import rig_of
@@ -49,6 +50,10 @@ from plant.certcap import certified
 from plant.reads import Reads
 from plant import hit, impact
 from plant.ball import pivot
+from kin import mech as MK
+from kin.crank import CrankIK, pose_of
+from kin.lash import LashIK
+from plant.identified import overlay
 from plant.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from plant.bank import DriveBank
 from plant.drive import Drive
@@ -56,7 +61,7 @@ from plant.external import External, add_load, to_xfrc, total
 from plant.fresh import check_fresh
 from plant.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
-from plant.stepper import BIG, Stepper
+from plant.stepper import BIG, Q0, Stepper
 from plant.visual import Visual, split, world_lowest
 from plant.whatif import set_j0
 from plant.terms import MACRO_DEFAULT
@@ -71,8 +76,16 @@ def macro_steps() -> int:
 
 class Plant(BallWorld, Reads):
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True, abs0=None,
-                 clocks=None, fast=True, vdc: float | None = MACHINE_VDC, macro: int | None = None, servo: dict | None = None):
-        rig = rig_of(xml.parent)
+                 clocks=None, fast=True, vdc: float | None = MACHINE_VDC, macro: int | None = None, servo: dict | None = None,
+                 mech: np.ndarray | None = None, lash: np.ndarray | None = None):
+        """mech: the identified legs (kin/mech.py: 66, zeros in z), the plant is that machine, its links laid out from the identified
+        rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
+        `self.off` at the plate's pose (`_sync_backlash`). None: CAD's. `self.encoder0`: the encoders' angles at pose 0, no backlash
+        (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`)."""
+        rig_cad = rig_of(xml.parent)
+        self.encoder0 = np.zeros(6) if mech is None else MK.pose0(rig_cad, mech)
+        self.host_ik = CrankIK(rig_cad) if mech is None else MK.identified(CrankIK(rig_cad), {"legs": mech, "lash": lash})
+        rig = rig_cad if mech is None else MK.identified_rig(rig_cad, mech)
         self.signature, self.home, envelope = assetsfresh.constrained(xml)  # home: mm, deg, about pose 0
         assetsfresh.build_check(xml)  # its STEPs or materials changed since: refused
         check_fresh(xml, self.signature)  # the assets it was built for (plant/fresh.py)
@@ -93,6 +106,8 @@ class Plant(BallWorld, Reads):
             a.set_to_motor()
             a.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
             a.gear[0] = self.drive["efficiency"] * self.drive["ratio"]
+        if mech is not None:
+            overlay(spec, rig)  # the identified legs' bodies, joints and bolt sites (before the CAD's visuals are split off)
         self.ball = BALLS[ball] if isinstance(ball, str) else ball
         if self.ball:
             add_ball(spec, self.ball)
@@ -112,6 +127,13 @@ class Plant(BallWorld, Reads):
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= space/kin.py q[0] = 0)
+        if lash is not None and mech is None:
+            raise ValueError("lash is the identified machine's: give mech too")
+        self._lash: LashIK | None = None  # (its offset is the drives' backlash at a pose)
+        if lash is not None:
+            assert isinstance(self.host_ik, LashIK)  # (mech given: kin/mech.py `identified` wraps it)
+            self._lash = self.host_ik
+        self.off = np.zeros(self.n)  # rad: the encoders read the cranks less this (the backlash at the plate's pose, `_sync_backlash`)
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
@@ -205,13 +227,32 @@ class Plant(BallWorld, Reads):
         a Python plant."""
         if self._stepper is None:
             return
+        self._sync_backlash()
         if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
             self.s, self.synced = s, False
+
+    def _sync_backlash(self) -> None:
+        """The drives' backlash (kin/lash.py): a crank sits beta/2 to the side its load holds it on, so its encoder reads the crank less
+        `off` at the plate's pose. Taken once per batch (the plate moves little within one; the batch is the kernel's own grain), and the
+        drive's servo tracks the encoder: the stepper's shaft reference is q0 + off, so the crank settles beta/2 from the encoder's target.
+        Where the plate's pose has no load to rest the backlash on (a leg does not reach it, or it is singular: LashIK.offset raises), the
+        offset last taken is held: the legs cannot be there, so the plate is not driven by them at that pose."""
+        if self._lash is None:
+            return
+        pa = self.m.jnt_qposadr[self.m.joint("plate").id]
+        R = Rotation.from_quat(self.d.qpos[pa + 3:pa + 7], scalar_first=True).as_matrix()
+        try:
+            self.off = self._lash.offset(pose_of(R, self.d.qpos[pa:pa + 3] * 1e3 - self.center))
+        except ValueError:
+            pass  # (held: see above)
+        if self._stepper is not None:
+            self._stepper.G[Q0:Q0 + self.n] = self.q0 + self.off
 
     def step_py(self) -> None:
         """Plant.step in Python: the reference plant/stepper.py is checked against (fast=False)."""
         t, N, d = self.t, self.drive["ratio"], self.d
-        q, qd = (d.qpos[self.a_adr] - self.q0).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
+        self._sync_backlash()
+        q, qd = (d.qpos[self.a_adr] - self.q0 - self.off).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
         passive = None  # motor N·m: a disabled drive's detent and friction (not in alpha)
         for i, dv in enumerate(self.drives):
             th, om = N * q[i], N * qd[i]

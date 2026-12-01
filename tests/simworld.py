@@ -15,7 +15,7 @@ class World:
     def __init__(self, seed: int = 5, ball: str = "golf"):
         self.sim = assemble(np.random.default_rng(seed), ball)
         self.plant = p = self.sim.plant
-        self.wire = WorldWire(self.sim.machine.world, p, seed, p.rig, self.sim.machine.err)
+        self.wire = WorldWire(self.sim.machine.world, p, seed, p.host_ik, self.sim.machine.err)
         self.hand = CamWire(p, None, seed)  # its frames go nowhere: a test reads the plant
         self.reports: list[dict] = []
         self.wire.out = self.reports.append

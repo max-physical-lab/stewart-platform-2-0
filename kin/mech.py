@@ -17,9 +17,9 @@ import copy
 
 import numpy as np
 
-from core.rot import rotvec
+from core.rot import rot, rotvec
 
-from .crank import CrankIK
+from .crank import ZERO, CrankIK
 
 NAMES = ("px", "py", "pz", "a1", "a2", "z", "c", "L", "ux", "uy", "uz")
 NL = len(NAMES)
@@ -71,3 +71,47 @@ def touch(n_legs: int = 6) -> np.ndarray:
     for i in range(n_legs):
         t[i, i * NL:(i + 1) * NL] = True
     return t
+
+
+def identified_rig(rig: dict, d) -> dict:
+    """The rig of the machine `d` describes (66: the legs as the store holds them, zeros in z): CAD's rig with each leg's pivot, crank
+    axis and lengths, and plate point written into its joints and mount, so that CrankIK(identified_rig(rig, d)) is ik_of(CrankIK(rig), d)
+    in its rest frame: the crank's rest angle 0 is the encoders' pose-0 angle q0 (`pose0`), the rest angle θ = q − q0 (geometry; the
+    backlash is the plant's, plant/plant.py `Plant.off`). The rest chain is CAD's, carried by the crank's basis change B (CAD's crank basis
+    → the rest basis): every joint of the chain turns by B, the crank tip sits at pivot + c·e1, the rod top at rod L from the tip along
+    B·(CAD's rod direction), and the mount's translation puts the plate point at the identified `upper`. The MJCF is laid out from this
+    rig (plant/identified.py)."""
+    ik0 = CrankIK(rig)
+    ik = ik_of(ik0, d)
+    q0 = ik.reach(ZERO)[0]
+    out = copy.deepcopy(rig)
+    for i, g in enumerate(out["legs"]):
+        w, pivot, e1 = ik.w[i], ik.pivot[i], ik.e1[i]
+        e1_rest = rot(w, q0[i]) @ e1  # the crank's rest direction: encoder angle q0 is the rest
+        e2_rest = np.cross(w, e1_rest)
+        B0 = np.column_stack([ik0.w[i], ik0.e1[i], ik0.e2[i]])
+        B = np.column_stack([w, e1_rest, e2_rest]) @ B0.T  # CAD's crank basis -> the rest basis (a rotation)
+        lower = pivot + ik.c[i] * e1_rest
+        up = lower + ik.rod[i] * (B @ _cad_rod_dir(rig, i))
+        mount = g["mount"]
+        mount["t"] = (ik.upper[i] - np.asarray(mount["R"]) @ up).tolist()
+        g["joints"][0].update(point=pivot.tolist(), dir=w.tolist())
+        for k in range(1, 6):
+            j = g["joints"][k]
+            j["point"] = (lower if k < 3 else up).tolist()
+            j["dir"] = (B @ np.asarray(rig["legs"][i]["joints"][k]["dir"], float)).tolist()
+        g["lower"], g["upper"] = lower.tolist(), up.tolist()
+        g["pivot"], g["crank_len"], g["rod_len"] = pivot.tolist(), float(ik.c[i]), float(ik.rod[i])
+    return out
+
+
+def _cad_rod_dir(rig: dict, i: int) -> np.ndarray:
+    """CAD's rod direction (unit, from the crank tip to the rod's top) of leg i."""
+    g = rig["legs"][i]
+    v = np.asarray(g["upper"], float) - np.asarray(g["lower"], float)
+    return v / np.linalg.norm(v)
+
+
+def pose0(rig: dict, d) -> np.ndarray:
+    """The encoders' angles that hold the plate at pose 0 (6, rad) with no backlash: the geometry's q0, the rest's origin."""
+    return ik_of(CrankIK(rig), d).reach(ZERO)[0]

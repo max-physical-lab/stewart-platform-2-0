@@ -94,7 +94,8 @@ class MujocoPlant:
         self.plant.run(s)  # (it returns early at a drive's Python callback: a frame on a bus the caller must look at)
 
     def cranks(self) -> np.ndarray:
-        return self.plant.cranks()[0] - self.plant.q0
+        """The encoders' angles from pose 0 (rad): the cranks less the drives' backlash (plant/plant.py `off`; zero for CAD's)."""
+        return self.plant.cranks()[0] - self.plant.q0 - self.plant.off
 
     @property
     def theta(self) -> np.ndarray:

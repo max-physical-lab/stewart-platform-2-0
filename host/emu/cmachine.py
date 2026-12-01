@@ -73,10 +73,10 @@ class CMachine:
     def _calib(self) -> Calib:
         """The CONFIG: the homing turns of the magnets as they are (a hidden zero error moved them), the zero error the host knows."""
         abs0 = np.array([dv.abs0 for dv in self.plant.drives])
-        land = self.plant.cranks()[0] - self.plant.q0
-        frac = ((16 * land + abs0) % (2 * math.pi)) / 16
+        land = self.plant.cranks()[0] - self.plant.q0 - self.plant.off  # (the encoders' angles: the cranks less the backlash)
+        frac =((16 * land + abs0) % (2 * math.pi)) / 16
         turns = np.round((land + (abs0 / 16 + TURN / 2) % TURN - TURN / 2 - frac) / TURN).astype(int)
-        return Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in self.err))
+        return Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)))
 
     def set_zero(self, zero) -> None:
         """A zero error hidden from the host (crank rad a leg: q = crank − zero), before the machine boots."""
