@@ -9,7 +9,7 @@
 # (tools/lane.sh) when one of them loads a machine model (source/affected.py
 # --heavy), beside it otherwise. Passing, the build products (web/assets,
 # cad/out) are recorded as tested: the next run selects the tests of any
-# rebuilt since.
+# rebuilt since. A change under firmware/g474 also runs its C unit tests (make -C firmware/g474 test), and a failure fails the gate.
 #
 #   npm run test:changed                      # this branch against origin/main
 #   npm run test:changed -- HEAD^             # the last commit (a merge: what it brought)
@@ -61,5 +61,11 @@ wait $node || nd=$?
 [ $nd -eq 0 ] && grep -E '^ℹ (tests|fail) ' "$log" || cat "$log"
 rm -f "$log"
 echo "test:changed: $n pytest files in $(($(date +%s) - t0)) s (exit $py), node --test (exit $nd)" >&2
-[ $py -eq 0 ] && [ $nd -eq 0 ] || exit 1
+# The G474 core's C unit tests (firmware/g474, plain C, no pytest) when a file under it changed, or every test is named: the same gate
+cu=0
+if uv run python -m source.affected --c-units "$@"; then
+  make -s -C firmware/g474 test || cu=$?
+  echo "test:changed: G474 C unit tests (make -C firmware/g474 test) exit $cu" >&2
+fi
+[ $py -eq 0 ] && [ $nd -eq 0 ] && [ $cu -eq 0 ] || exit 1
 uv run python -m source.affected --stamp

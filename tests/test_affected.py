@@ -162,3 +162,21 @@ def test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test(
     assert pick(repo) == ["test_rules.py"]
     (repo / "pyproject.toml").write_text(PYPROJECT.replace("not slow", "slow"))
     assert len(pick(repo)) == len([f for f in FILES if f.startswith("tests/test_")])
+
+
+def test_the_c_unit_tests_run_when_the_g474_firmware_changes(repo):
+    """source/affected.py c_units: a file under firmware/g474 (added, changed or deleted) runs `make -C firmware/g474 test`;
+    other changes do not; a named tests/conftest.py (the nightly whole suite) does."""
+    assert not affected.c_units("HEAD")
+    (repo / "README.md").write_text("y\n")
+    assert not affected.c_units("HEAD")
+    (repo / "firmware/g474/core").mkdir(parents=True)
+    (repo / "firmware/g474/core/fw_admit.c").write_text("x\n")
+    assert affected.c_units("HEAD")
+    assert affected.c_units("HEAD", ["tests/conftest.py"])
+    git = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
+    git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "firmware")
+    assert not affected.c_units("HEAD")
+    (repo / "firmware/g474/core/fw_admit.c").unlink()
+    assert affected.c_units("HEAD")  # a deletion counts

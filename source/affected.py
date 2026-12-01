@@ -29,6 +29,9 @@ merge is the backstop): a dependency no string spells (a computed path).
     uv run python -m source.affected [base | a..b] [paths…] [--depth n] [--why]   # test files
     uv run python -m source.affected --stamp     # the products as tested (tools/test-changed.sh)
     uv run python -m source.affected --heavy <test files>   # exit 0: one loads a machine model (lane)
+    uv run python -m source.affected --c-units [base | a..b] [paths…]   # exit 0: make -C firmware/g474 test runs
+The G474 core's C unit tests are not pytest: any change under firmware/g474/ (added, changed, deleted) selects them, and so
+does a named tests/conftest.py (the nightly whole suite).
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ GLOBAL = ("tests/conftest.py",)  # pyproject.toml and uv.lock: source/depchange.
 PRODUCTS = ("web/assets", "cad/out")
 DEPTH = 1  # the changed test files and the ones that import or name a changed file
 HEAVY = {"plant/plant.py", "host/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes
+C_UNITS = "firmware/g474/"  # the G474 core's C unit tests (make -C firmware/g474 test): every file under it
 STAMP = ROOT / ".pytest_cache" / "sp2-products.json"
 JS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}/[^'"]+)['"]""")
 JS = (".js", ".mjs")
@@ -276,6 +280,14 @@ def heavy(tests: list[str]) -> bool:
     return False
 
 
+def c_units(base: str, extra=()) -> bool:
+    """Whether `make -C firmware/g474 test` is selected: a file under C_UNITS changed, was added or deleted since `base`,
+    or a path in `extra` is tests/conftest.py (named as the nightly whole suite runs every test)."""
+    now, gone = changed(base)
+    touched = now | gone | set(extra)
+    return any(f.startswith(C_UNITS) for f in touched) or bool(set(extra) & set(GLOBAL))
+
+
 def main(argv: list[str]) -> None:
     if argv == ["--stamp"]:
         return stamp()
@@ -286,8 +298,11 @@ def main(argv: list[str]) -> None:
     p.add_argument("paths", nargs="*", help="files to count as changed too (a rebuilt web/assets/rig.json)")
     p.add_argument("--depth", type=int, default=DEPTH, help=f"how far from a change (default {DEPTH}; -1: any)")
     p.add_argument("--why", action="store_true", help="each file's distance and the change it reaches (stderr)")
+    p.add_argument("--c-units", action="store_true", help="exit 0 when the G474 C unit tests are selected (no pytest files)")
     a = p.parse_args(argv)
     base = a.base or git("merge-base", "HEAD", "origin/main").strip()
+    if a.c_units:
+        sys.exit(0 if c_units(base, a.paths) else 1)
     for t in select(base, a.paths, a.depth, a.why):
         print(t)
 

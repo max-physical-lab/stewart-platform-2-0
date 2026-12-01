@@ -35,34 +35,49 @@ static void a_fault(const char *what) {
     CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, what) != NULL);
 }
 
+/* the fault text for a crank outside its leg's range (the bounds are fw_q_range's: fw_cfg.h FW_Q_*, so the test follows them) */
+static const char *outside(int leg, double v, char *buf, size_t n) {
+    double lo, hi;
+    fw_q_range(leg, &lo, &hi);
+    snprintf(buf, n, "TARGET: q[%d] = %.3f rad is outside [%.3f, %.3f]", leg, v, lo, hi);
+    return buf;
+}
+
 static void nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason(void) {
     double q[FW_N];
     struct { int leg; double v; const char *what; } cases[] = {
         {1, NAN, "TARGET: q[1] is not finite"}, {3, INFINITY, "TARGET: q[3] is not finite"}, {0, -INFINITY, "TARGET: q[0] is not finite"},
-        {2, 1e9, "TARGET: q[2] = 1000000000.000 rad is outside"}, {0, 2.7, "TARGET: q[0] = 2.700 rad is outside [-2.634, 1.636]"},
-        {1, -2.0, "TARGET: q[1] = -2.000 rad is outside [-1.636, 2.634]"}, {4, -2.7, "TARGET: q[4] = -2.700 rad is outside"},
+        {2, 1e9, "TARGET: q[2] = 1000000000.000 rad is outside"}, {0, 2.7, NULL}, {1, -2.1, NULL},
+        {4, -2.7, "TARGET: q[4] = -2.700 rad is outside"},
     };
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
+        char buf[96];
+        const char *what = cases[c].what ? cases[c].what : outside(cases[c].leg, cases[c].v, buf, sizeof buf);
         on();
         zeros(q);
         for (int k = 0; k < 4; k++) send(q, k);
         double held = w.f.leg[cases[c].leg].target;
         q[cases[c].leg] = cases[c].v;
         send(q, 4);
-        a_fault(cases[c].what);
+        a_fault(what);
         CHECK(w.f.leg[cases[c].leg].target == held); /* the last admitted target stays: not the bad one */
     }
 }
 
 static void the_envelope_edges_are_inside_and_the_mirror_legs_mirror(void) {
-    double q[FW_N] = {1.5, -1.5, 1.5, -1.5, 1.5, -1.5};
+    double q[FW_N] = {1.5, -1.5, 1.5, -1.5, 1.5, -1.5}, r[FW_N];
     on();
     for (int k = 0; k < 100; k++) send(q, k); /* walks there at the slew limit: 1.5 rad takes 74 frames; no fault on the way */
     CHECK(w.f.state == FW_ON && w.f.usb_slewed > 0);
     for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].cmd - q[i]) < 1e-12);
-    double r[FW_N] = {-2.6, 2.6, -2.6, 2.6, -2.6, 2.6}; /* the other edge of each */
+    for (int i = 0; i < FW_N; i++) { /* the other edge of each leg's range */
+        double lo, hi;
+        fw_q_range(i, &lo, &hi);
+        r[i] = q[i] > 0 ? lo : hi;
+    }
     for (int k = 100; k < 350; k++) send(r, k);
-    CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd + 2.6) < 1e-12 && fabs(w.f.leg[1].cmd - 2.6) < 1e-12);
+    CHECK(w.f.state == FW_ON);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].cmd - r[i]) < 1e-12);
 }
 
 static void a_step_jump_is_cut_to_the_certified_speed_and_counted_not_a_fault(void) {
@@ -154,14 +169,19 @@ static void the_return_value_is_what_tgt_counts(void) {
 }
 
 static void the_playout_never_extrapolates_past_the_certified_range(void) {
-    double q[FW_N], hi = FW_Q_HI_EVEN, step = (hi - 1.0) / 42.0;
+    double q[FW_N], hi = FW_Q_HI_EVEN;
     int k = 0;
     on();
     for (int i = 0; i < FW_N; i++) q[i] = i % 2 ? -0.2 : 0.0; /* (odd legs mirrored: their range is the other way up) */
     q[0] = 1.0;
     for (; k < 60; k++) send(q, k); /* leg 0 walks to 1.0 */
-    for (int j = 1; j <= 42; j++, k++) { /* then rises at 12 rad/s to the very edge of its range: no slew cut, no fault */
-        q[0] = 1.0 + step * j;
+    /* then rises to the very edge of its range, at a constant rate under the certified FW_SLEW (no cut, no fault). The steps are equal:
+     * a short last step would make the quadratic playout decelerate and reverse once the host goes quiet (fw_play_at). */
+    int n = (int)ceil((hi - 1.0) / (12.0 * 1.25e-3));
+    double st = (hi - 1.0) / n;
+    CHECK(st < FW_SLEW * 1.25e-3);
+    for (int j = 1; j <= n; j++, k++) {
+        q[0] = fmin(1.0 + st * j, hi);
         send(q, k);
     }
     CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - hi) < 1e-9);
