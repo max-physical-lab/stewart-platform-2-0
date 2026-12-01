@@ -46,7 +46,7 @@ CAP = 4.0  # mm: a cell's loss the meshes are asked at (a wider margin costs coa
 EPS = 1e-6  # mm: a CLEAR cell's distance above base
 SHORT, CLEAR = -1, -2  # leaves: some point of the cell may be closer than base / none is
 IDENTITY = coal.Transform3s(np.eye(3), np.zeros(3))
-VERSION = 1  # the build's rules (a change re-derives every table: space/space.py SEARCH counts it)
+VERSION = 1  # the build's rules: cleartables.py signs the tables with it (a change re-derives them); SEARCH does not read it, so a change that moves the motion space bumps SEARCH too
 
 Frame = tuple[NDArray[np.float64], NDArray[np.float64]]  # (R 3×3, t 3)
 Screw = tuple[int, int, int]  # (leg, joint, sign)

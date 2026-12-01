@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 500  # was 300 until 2026-11-30: 82 files sat at 250–300 and classes were cut into mixins to fit
-SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.c", "*.h", "web/*", "hwc-dependency")  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
+SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.c", "*.h", "*.md", "web/*", "hwc-dependency")  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
 
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
 # Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
@@ -240,6 +240,17 @@ def test_agent_page_loads_no_other_pages_module() -> None:
     assert {hwc / "agent.js", hwc / "shared/boot.js", ROOT / "web/main.js", ROOT / "web/shared/boot.js"} <= closure
     reached = {str(f): page for f in sorted(closure) if (page := input_taking_page(f, hwc))}
     assert not reached, f"the agent page loads another page's modules (move the shared part out of them): {reached}"
+
+
+SEARCH_NUMBER = re.compile(r"\bSEARCH`?\s+\d")  # a doc quoting the motion space's search version by its number
+
+
+def test_docs_name_the_search_constant_not_its_number() -> None:
+    """The docs name space/space.py's SEARCH and do not quote its value, which a bump would leave stale. docs/process is a
+    dated log whose captions record the version of each screenshot, so it keeps its numbers."""
+    quoted = {f: SEARCH_NUMBER.findall((ROOT / f).read_text(encoding="utf-8")) for f in tracked(".md") if not f.startswith("docs/process/")}
+    assert not {f: v for f, v in quoted.items() if v}, "quote the constant instead (space/space.py SEARCH): " + str(
+        {f: v for f, v in quoted.items() if v})
 
 
 def test_every_measured_test_file_exists() -> None:

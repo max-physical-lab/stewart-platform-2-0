@@ -7,7 +7,7 @@
 1. **驅動器模態**：plate 的 6 個模態＝每支曲柄上的伺服彈簧（k = N²η·J0·KP·KV = 518 N·m/rad，`host/rules/dynamics.py` 的 `stiffness`）對曲柄座標慣量；阻尼比 ζ = ω/2KP。home 約 41–55 Hz（模型），低於 40 Hz 只出現在近奇異姿態。
 2. **先壞的是驅動器的 stall 保護（0x9D）或離開動作空間**，不是翻倒或折腿。stall trip 的機制見 §2；離開空間由 `space/` 的認證擋下。
 3. **近奇異是 Type-2**：連桿只能沿自己的線出力，六條連桿線線性相依時無法傳遞缺的那個方向的力。在這些姿態，平台在連桿線退化的方向上變軟，衝擊的位移放大，驅動器的曲柄需求不變；近奇異區內平台可能雙穩（同一設定點停在不同下垂）。
-4. **動作空間加條件邊際（已採用、預設啟用）**：`space/condition.py` 要求誤差球上 σ_min(Ã) ≥ `COND` 0.25，姿態本身的 σ 至少 `COND + FALL`（FALL 0.08，隨誤差 e 縮放）。`COND` 0.25 約等於線性重力下垂 ≤ 0.5 mm。代價是認證體積變小；`SEARCH` 13（`space/space.py`）是它的版本號。
+4. **動作空間加條件邊際（已採用、預設啟用）**：`space/condition.py` 要求誤差球上 σ_min(Ã) ≥ `COND` 0.25，姿態本身的 σ 至少 `COND + FALL`（FALL 0.08，隨誤差 e 縮放）。`COND` 0.25 約等於線性重力下垂 ≤ 0.5 mm。代價是認證體積變小；`SEARCH`（`space/space.py`）是它的版本號。
 5. **串流在重力吃掉驅動器餘裕時停下，不崩潰**：`host/rules/streambudget.py` 的 `room` 為驅動器加速上限的一半減去重力轉矩，≤ 0 時丟 `GravityLimit`（`host/rules/streamparts.py`）；`host/rules/setpoint.py` 把目標退回最後一個預算撐得住的姿態煞停，frame 的 `limit` 告訴頁面原因。之後目標要 `StreamBudget.holds` 通過才接受。Move（`host/rules/plan.py`）沿直線被牆擋時正常拒絕。
 6. **衝擊上限**（`host/world/primitive.py` `HIT`）：扭擊 0.5 N·m·s（原 0.8；roll 的 stall trip 在約 0.8 N·m·s，0.8 已貼在門檻上）。
 
