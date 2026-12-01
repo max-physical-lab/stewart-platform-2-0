@@ -12,7 +12,7 @@ firmware's bytes go out as it writes them. Cold by default as the live session b
 when the host's CONFIG comes); `--booted`: on at pose 0.
 
 Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works), SIGUSR2 DEAF (host frames are ignored: a
-G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process), the drives' (host/emu/drivelink.py):
+G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (host/emu/drivelink.py):
 `fault <leg> mute|frozen_f5|trip|lose_enable [off]`, and `reboot <cause>` (the firmware powers up again, the drives as they were).
 The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, whose camera looks at the plant and writes its
 frames to fd N: host/emu/camwire.py, read by host/emucam.py) and `disturb <json>` (host/emu/worldwire.py) are each answered by one
@@ -323,7 +323,14 @@ def main(argv=None) -> None:
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     signal.signal(signal.SIGUSR1, lambda *_: setattr(emu, "mute", not emu.mute))
     signal.signal(signal.SIGUSR2, lambda *_: setattr(emu, "deaf", not emu.deaf))
-    threading.Thread(target=lambda: [emu.command(line) for line in sys.stdin], daemon=True).start()
+    def commands() -> None:
+        try:
+            for line in sys.stdin:
+                emu.command(line)
+        finally:  # EOF (or no stdin): the host holds the write end, so its end means the host is gone; the emulator goes with it
+            stop.set()
+
+    threading.Thread(target=commands, name="emu-stdin", daemon=True).start()
     c = board.calib
     emu.publish()  # the hub's cap has its first world before the device is announced
     print(f"EMU_DEVICE={device}", flush=True)

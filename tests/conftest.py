@@ -3,6 +3,7 @@
 import json
 import os
 import struct
+import sys
 
 # One BLAS summation order on every machine, set before numpy loads (a multithreaded BLAS sums in an order
 # that depends on the thread count). NUMBA_NUM_THREADS stays as it is: no kernel here is prange-parallel.
@@ -120,6 +121,17 @@ def _no_wall_left_running():
     for p in left:
         p.terminate()
     assert not left, f"{len(left)} 'wall' process(es) left running: stop the sessions (the `stopping` fixture)"
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_emulator_left_running():
+    """An emulator process launch() started (host/emu/process.py) is closed by its test; one never closed idles on a core and eats
+    CPU after the run (12-01: 2 h). Ended here: only the children this session launched, found in process.py's own registry."""
+    yield
+    proc = sys.modules.get("host.emu.process")  # not imported: no emulator was started
+    if proc is not None:
+        n = proc.reap_children()
+        assert not n, f"{n} emulator process(es) left running: close the EmuProcess (EmuProcess.close()) in its test"
 
 
 @pytest.fixture(scope="session")

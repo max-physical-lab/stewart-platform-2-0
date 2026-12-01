@@ -76,6 +76,7 @@ class EmuProcess:
 
     def close(self) -> None:
         """The child stopped and reaped, and its pipes closed (each one an fd held until GC otherwise: a test run's emulators add up)."""
+        _CHILDREN.discard(self.proc)
         if self.proc.poll() is None:
             self.proc.terminate()
             try:
@@ -88,6 +89,24 @@ class EmuProcess:
         _close_pipes(self.proc, stdout=self.reader is None or not self.reader.is_alive())
         if self.clock is not None:
             _drop(self.clock)
+
+
+_CHILDREN: set[subprocess.Popen] = set()  # the emulators launch() started and close() has not stopped: reap_children() ends the rest
+
+
+def reap_children() -> int:
+    """Stop every emulator still running that launch() started (a test session's end: an EmuProcess its test never closed); the number."""
+    left = [p for p in _CHILDREN if p.poll() is None]
+    for p in left:
+        p.terminate()
+    for p in left:
+        try:
+            p.wait(10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+    _CHILDREN.clear()
+    return len(left)
 
 
 def _drop(clock: Clock) -> None:
@@ -124,6 +143,7 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
                                         *(["--camera-marks"] if camera_marks else [])]
     proc = subprocess.Popen(cmd + (["--booted"] if booted else []) + cam, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                             cwd=Path(__file__).resolve().parents[2], pass_fds=() if camera_fd is None else (camera_fd,))
+    _CHILDREN.add(proc)
     box: list = []
 
     def read() -> None:
@@ -136,6 +156,7 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
     if len(box) < 2 or not box[0].startswith("EMU_DEVICE=") or not box[1].startswith("EMU_CALIB="):
         proc.kill()
         proc.wait()
+        _CHILDREN.discard(proc)
         reader.join(2.0)
         _close_pipes(proc, stdout=not reader.is_alive())
         if owned is not None:
