@@ -34,10 +34,10 @@ static inline int64_t fw_ord(double x) {
 #define fw_ge(a, b) (!FW_UNORD(a, b) && fw_ord(a) >= fw_ord(b))
 
 #define FW_N 6  /* drives (legs) */
-#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (plant/can.py BUSES) */
+#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (hw/can.py BUSES) */
 #define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 
-/* plant/can.py frame_time: a classic frame of n data bytes, 500 kbit/s, 10 % stuffing */
+/* hw/can.py frame_time: a classic frame of n data bytes, 500 kbit/s, 10 % stuffing */
 #define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / 500e3)
 /* FW_FT for the lengths 0..8 as compile-time constants: the same doubles, without the divide at run time */
 static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(4), FW_FT(5), FW_FT(6), FW_FT(7), FW_FT(8)};
@@ -49,7 +49,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_TICK (1.0 / 800)           /* the F5 timer */
 #define FW_LAG 2.5e-3                 /* from a target's host time to the middle of the hold it acts in */
 #define FW_DRIVE_TICK 0.995e-3        /* hw/drive.py DRIVE_TICK: the drive's nominal command tick */
-#define FW_REPLY_C (0.55e-3 - FW_FT(2) - FW_FT(8)) /* plant/drive.py REPLY_PROC; boot calibration: g474-delivery §4.6 */
+#define FW_REPLY_C (0.55e-3 - FW_FT(2) - FW_FT(8)) /* hw/drive.py REPLY_PROC; boot calibration: g474-delivery §4.6 */
 #define FW_QUEUE 2 /* drive ticks a request can wait: a request right behind an F5 is served the tick after it (one frame per tick, servo42d-model §1) */
 #define FW_ACQUIRE (FW_ASK_TX + FW_QUEUE * FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)
 #define FW_REPLY_PENDING FW_ACQUIRE /* s after a request (or an F3, F7, 0x3D) during which its reply may still be on its way (fw_reply_hazard) */
@@ -86,7 +86,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_QUIET 2e-3
 #define FW_MISSES 3
 #define FW_QUIET_GIVE_UP 3e-3
-#define FW_REENABLE 1.32              /* plant/drive.py REENABLE */
+#define FW_REENABLE 1.32              /* hw/drive.py REENABLE */
 #define FW_CLEAR_WAIT (FW_REENABLE + 0.08)
 /* the reads */
 #define FW_NO_REPLY 0.15
@@ -108,7 +108,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #endif
 #define FW_FOLLOW_WIN 0.3 /* s: a drive whose read has not moved (FW_FOLLOW_MOVE) for this long while the F5s sent to it moved FW_FOLLOW_SPAN is not following them: a fault (bench 2026-11-25: a drive silently stops following F5 once in ~100 Enables, reports on and untripped, and only F3 0 then F3 1 brings it back) */
 #define FW_FOLLOW_MOVE 0.25 /* crank deg: the read moved less than this = not moving */
-#define FW_FOLLOW_SPAN 0.5 /* crank deg (= 2 × FW_FOLLOW_MOVE; a plain number: ident/reads.py fw_const reads it) of F5 travel in the window that a drive must answer with a move: two read steps
+#define FW_FOLLOW_SPAN 0.5 /* crank deg (= 2 × FW_FOLLOW_MOVE; a plain number: host/link/fwcfg.py reads it) of F5 travel in the window that a drive must answer with a move: two read steps
  * unanswered. Was 2.0: a hang under a slow, small move went unseen (11-30: leg 1 held still 5.7 s under 2.1 deg, the plate pulled
  * 2 mm / 1.1 deg off). Bounds, measured on the real machine's link log (11-30, ~1700 still-read windows, 11 moves and holds): a healthy
  * drive left at most 0.215 deg unanswered (the floor: no false fault); 2.0 deg crank cost 2 mm of pose there, so the most a hang may
@@ -140,7 +140,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
  * Copied here by hand, rounded outward at 1e-5 rad, whenever `npm run space` changes that range (tests/test_g474c_admit.py
  * compares; 12-01: the space of the 108.6 mm crank). The slew is the host's own certified motor
- * ceiling (plant/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
+ * ceiling (hw/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
 #define FW_Q_LO_EVEN (-2.36990)  /* legs 0 2 4: [-135.785, 115.138] deg */
 #define FW_Q_HI_EVEN (2.00954)
 #define FW_SLEW (2500.0 * 2 * 3.14159265358979323846 / 60.0 / 16.0) /* crank rad/s */

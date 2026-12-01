@@ -1,4 +1,4 @@
-/* The USB side as a shared library for the Python parity tests (tests/test_g474c_wire.py, _app.py): the codec
+/* The USB side as a shared library for the Python parity tests (tests/test_g474c_wire.py, tests/test_g474c_app.py): the codec
  * alone (status/reply encoders, a stream decoder) and the whole fw_app over flat calls, its CAN frames in a ring and
  * its USB bytes in a buffer the test drains. Not firmware. */
 #include <stdio.h>
@@ -179,7 +179,7 @@ void sa_set_cal(sa *s, const double *a, const double *l) { fw_set_cal(&s->app.co
 /* LOG!: the board's text (core/fw_diag.c) from the emulator's own state. The fields it does not model are 0 or empty; nothing is made up.
  * The board writes the same text in 128-byte chunks (usb_link.c). */
 static void log_word(sa *s) {
-    static char text[2816];
+    static char text[FW_DIAG_TEXT_N];
     fw_diag d = {0};
     d.usb_n = s->usb_n;
     d.boot_reset = s->reset;

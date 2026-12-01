@@ -24,6 +24,9 @@ void fw_hist_put(fw_hist *h, const char *s, size_t n);
 /* the oldest first, up to max bytes (the newest of them); returns the length written */
 size_t fw_hist_read(const fw_hist *h, char *out, size_t max);
 
+/* The size of the LOG! text: six legs with ten-digit counters and the longest boot notes (about 3.9 KB), then the console history in what is left. */
+#define FW_DIAG_TEXT_N 4736
+
 /* The chip's own counters as LOG! reports them. */
 typedef struct {
     uint32_t usb_n, usb_max;                       /* USB packets in, and the worst one's cycles */
@@ -46,8 +49,9 @@ typedef struct {
 /* feed one byte: true on the byte that completes the word (the matcher starts over) */
 int fw_word_feed(fw_word *w, uint8_t c);
 
-/* LOG!: the text into out (cap bytes), the N, M, P and per-leg L lines, then the console history, then "LOG end\n". Returns the length, as the board writes
- * it in 128-byte chunks. legs: the core's fw_leg array of nlegs (FW_N) legs. */
+/* LOG!: the text into out (cap bytes), the N, M, P and per-leg L lines, then the console history, then "LOG end\n". The legs are cut at the
+ * first that does not fit, the history takes the room left, and "LOG end\n" always ends the text: nothing is written past cap. Returns the
+ * length, which is at most cap; the board writes it in 128-byte chunks. legs: the core's fw_leg array of nlegs (FW_N) legs. */
 size_t fw_diag_log(const fw_diag *d, const fw_leg *legs, int nlegs, char *out, size_t cap);
 
 #endif

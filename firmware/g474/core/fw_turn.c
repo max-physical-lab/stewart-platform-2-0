@@ -1,4 +1,4 @@
-/* Whole-turn continuity (bench 2026-11-28; host/continuity.py is the host's half). A crank's q is its encoder residue in [0, one turn)
+/* Whole-turn continuity (bench 2026-11-28; host/safety/continuity.py is the host's half). A crank's q is its encoder residue in [0, one turn)
  * plus a whole number of turns; the residue is measured, the whole number is not. A boot takes it from the CONFIG window (`turns`),
  * right only near the pose the calibration was made at; a drive that was silent may have restarted, its 0x31 at 0 again, so the core's
  * q (c + 0x31) is no longer the crank. Here:
@@ -12,7 +12,7 @@
 
 #include "fw_core.h"
 
-#define AMBIGUOUS 0.25   /* of a turn (host/continuity.py AMBIGUOUS): past it the two nearest whole turns are almost equally far */
+#define AMBIGUOUS 0.25   /* of a turn (host/safety/continuity.py AMBIGUOUS): past it the two nearest whole turns are almost equally far */
 #define PRE_KEEP 1.0     /* s with no give-up before a leg's q_pre is let go (a run of misses is FW_MISSES x FW_NO_REPLY = 0.45 s) */
 
 /* a request to leg i was given up on (fw_run, before misses counts it): the first of a run keeps the leg's q as it was */

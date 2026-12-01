@@ -78,7 +78,7 @@ static void dfu_watch(const uint8_t *p, size_t n) {
         if (p[i] == 'S' && i + 3 < n && p[i + 1] == 'T' && p[i + 2] == 'V' && p[i + 3] >= '1' && p[i + 3] <= '9') starve_req_ms = (uint32_t)(p[i + 3] - '0') * 100U;
 #endif
         if (fw_word_feed(&log_w, p[i])) { /* the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link (core/fw_diag.c) */
-            static char text[2816];
+            static char text[FW_DIAG_TEXT_N];
             fw_diag d = {.usb_n = usb_n, .usb_max = usb_max, .prof_irq = prof_irq, .prof_total = prof_total, .starve_n = starve_n,
                          .starve_max = starve_max, .iwdg_pr = (uint32_t)IWDG->PR, .iwdg_rlr = (uint32_t)IWDG->RLR, .boot_reset = (int)boot_reset,
                          .boot_note = boot_note, .boot_note2 = boot_note2, .hist = hal_console_ring()};
