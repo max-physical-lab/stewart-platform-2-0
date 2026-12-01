@@ -22,7 +22,7 @@ from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
 from host.session.policy import admit_common
-from host.world.world import BALL_ACTIONS, DISTURB_ACTIONS
+from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
 
 
 def admit(live, msg, page) -> bool | str:

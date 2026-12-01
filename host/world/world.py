@@ -16,9 +16,8 @@ from hw.drop import drop_case
 from space.runtime import Space
 
 from host.world import pitch
+from host.world.actions import BALL_ACTIONS
 
-BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand: the emulator's `sim` actions (the verb table reads it)
-DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/world/disturb.py)
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world

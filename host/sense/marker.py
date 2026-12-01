@@ -1,11 +1,11 @@
 """A camera frame of the calibration target on the plate: the ChArUco board's inner corners (vision/target.py, the board camd tracks).
 
-On the real machine the board lies on the plate (`top`) and camd finds its corners; here the plant's camera model
-(hw/camera.py) projects the corners at their fixed plate-frame positions through the true plate pose, with the camera's pixel
-noise and latency (plant/sensor.py CameraSpec). The board's geometry is vision/target.py's Target: the layout below is derived
+On the real machine the board lies on the plate (`top`) and camd finds its corners; the simulated frames are host/emu/markersensor.py's
+MarkerSensor, the same MarkFrame. The board's geometry is vision/target.py's Target: the layout below is derived
 from it, not copied. Corner i is ChArUco id i; a frame carries the pixels of the corners it sees (`ids`, `marks`), and the analysers
 take them as a fixed set of N_IDS points, NaN where a corner is not seen (`pad`). The marker is what a calibration needs that a ball
 cannot give: the plate's pose from the camera alone (ident/latency.py, ident/camera.py), with no ball dynamics in between.
+This module is the real path's: it imports no simulator (tests/test_real_no_sim_imports.py).
 """
 
 from __future__ import annotations
@@ -17,10 +17,8 @@ import numpy as np
 
 from kin.crank import pose_rotation
 from hw.camera import Frame
-from plant.sensor import Sensor
 from vision.target import Target, nominal
 
-MM = 1e-3
 BOARD = Target()  # the board camd tracks (vision/target.py: 12×9 squares, 88 inner corners): the one source of the layout
 MARKS = nominal(BOARD, 0.0, 0.0)[:, :2]  # (N_IDS, 2) plate-frame mm of each corner at the nominal placement (corner i = ChArUco id i)
 N_IDS = len(MARKS)
@@ -57,25 +55,6 @@ def pad(ids, px, n: int = N_IDS) -> np.ndarray:
     if ids is not None and len(ids):
         out[np.asarray(ids, int)] = np.asarray(px, float)
     return out
-
-
-class MarkerSensor(Sensor):
-    def __init__(self, plant, marks=MARKS, spec=None, seed: int = 0, phase: float = 0.0, cam=None):
-        super().__init__(plant, spec, seed, phase)
-        self.local = local_of(self.cam, marks)
-        if cam is not None:  # a camera other than the rig's (the hidden intrinsics of a test)
-            self.cam = cam
-
-    def _expose(self, t: float) -> Frame:
-        p = self.plant
-        R, x = p.plate_frame()
-        pts = x / MM + (R @ self.local.T).T  # world mm
-        px = np.array([self.cam.project(q, R) for q in pts])
-        ready = t + self.spec.latency
-        ids, seen = observe(px, self.cam, self.spec.noise_px, self.rng)
-        if not len(ids):
-            return MarkFrame(t, ready, None, np.zeros(2), ids=ids, marks=None)
-        return MarkFrame(t, ready, seen[0], np.zeros(2), marks=seen, ids=ids)
 
 
 def pixels(pose, cam, local=None) -> np.ndarray:

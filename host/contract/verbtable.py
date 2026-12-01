@@ -9,7 +9,7 @@ from dataclasses import replace
 
 from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
 from host.contract.verbs import BOTH, CRANK, EMU, Verb, args
-from host.world.world import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
+from host.world.actions import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"

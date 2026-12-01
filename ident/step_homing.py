@@ -129,7 +129,8 @@ def record_homing(ctx: Ctx) -> None:
 
     from host.sense.geometry import moved
     from host.tapes.runlog import Recorder
-    from host.sense.marker import MarkerSensor, mean_seen
+    from host.emu.markersensor import MarkerSensor
+    from host.sense.marker import mean_seen
     from .step_can import cold
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
