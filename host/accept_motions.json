@@ -10,9 +10,9 @@
   "machine": "real: the legsd bench loop on the G474 (legsd retired; its 66 run files stay on felix ~/tmp/sp2/runs)",
   "date": "2026-11-29",
   "commit": "b09f9879",
-  "pins": "the roundtrip and sequence pins (max_err_deg, delay_ms, step_ms, run_delay_ms); max_err_deg is accept.pin_max (1.5 x q99 of the per-run max error, x61)",
+  "pins": "the roundtrip and sequence pins (max_err_deg, delay_ms, step_ms, run_delay_ms); max_err_deg is accept.pin_max (1.5 x q99 of the per-run max error)",
   "reproducible_at_head": false,
-  "note": "tools/accept_pin.py at HEAD reproduces max_err_deg (3.601 / 0.972), the worst runs, step_ms and run_delay_ms. It does not reproduce delay_ms (computes 13.18 / 12.96; stored 12.772 / 12.73) or the sequence poses (stored poses differ from CrankIK.forward on web/assets/rig.json by up to 22.7 mm; the rig they were computed with is not in git). The tool refuses to replace the stored pins without --force. The x47 field keeps the pre-X63 pins (2.707 / 1.637; delay 13.0 / 12.73).",
+  "note": "tools/accept_pin.py at HEAD reproduces max_err_deg (3.601 / 0.972), the worst runs, step_ms and run_delay_ms. It does not reproduce delay_ms (computes 13.18 / 12.96; stored 12.772 / 12.73) or the sequence poses (stored poses differ from CrankIK.forward on web/assets/rig.json by up to 22.7 mm; the rig they were computed with is not in git). The tool refuses to replace the stored pins without --force. The per_leg_rule field keeps the pre-change pins (2.707 / 1.637; delay 13.0 / 12.73).",
   "status": "open: the pins are still the legsd real-machine measurement; no emu re-pin has been made, so the acceptance rests on a retired machine"
  },
  "baseline": {
@@ -79,16 +79,16 @@
     "run-20261129-113546"
    ],
    "note": "max_err_deg: the per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapes/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). run_delay_ms (reported): median of the run's own per-tick delay.",
-   "x47": {
-    "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+   "per_leg_rule": {
+    "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
     "old": {
      "max_err_deg": 2.707,
      "delay_ms": 13.0,
      "worst_run": "run-20261129-112717"
     }
    },
-   "x61": {
-    "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+   "pin_max_rule": {
+    "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
     "previous": {
      "max_err_deg": 2.497,
      "worst_run": "run-20261129-112837",
@@ -287,16 +287,16 @@
     "run-20261129-120006"
    ],
    "note": "max_err_deg: the per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapes/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). run_delay_ms (reported): median of the run's own per-tick delay.",
-   "x47": {
-    "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+   "per_leg_rule": {
+    "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
     "old": {
      "max_err_deg": 1.637,
      "delay_ms": 12.73,
      "worst_run": "run-20261129-120000"
     }
    },
-   "x61": {
-    "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+   "pin_max_rule": {
+    "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
     "previous": {
      "max_err_deg": 0.651,
      "worst_run": "run-20261129-115953",
@@ -394,16 +394,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -608,16 +608,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -822,16 +822,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -1036,16 +1036,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -1250,16 +1250,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -1464,16 +1464,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -1678,16 +1678,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -1892,16 +1892,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -2106,16 +2106,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -2320,16 +2320,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -2534,16 +2534,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -2748,16 +2748,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -2962,16 +2962,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -3176,16 +3176,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -3390,16 +3390,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -3604,16 +3604,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -3818,16 +3818,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -4032,16 +4032,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -4246,16 +4246,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -4460,16 +4460,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -4674,16 +4674,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -4888,16 +4888,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -5102,16 +5102,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -5316,16 +5316,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -5530,16 +5530,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -5744,16 +5744,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -5958,16 +5958,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -6172,16 +6172,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -6386,16 +6386,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -6600,16 +6600,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -6814,16 +6814,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -7028,16 +7028,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -7242,16 +7242,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -7456,16 +7456,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -7670,16 +7670,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -7884,16 +7884,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -8098,16 +8098,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -8312,16 +8312,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -8526,16 +8526,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -8740,16 +8740,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -8954,16 +8954,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -9168,16 +9168,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -9382,16 +9382,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -9596,16 +9596,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -9810,16 +9810,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -10024,16 +10024,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -10238,16 +10238,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -10452,16 +10452,16 @@
     "run_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 2.707,
       "delay_ms": 13.0,
       "worst_run": "run-20261129-112717"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 2.497,
       "worst_run": "run-20261129-112837",
@@ -10762,16 +10762,16 @@
     "run_delay_ms": 13.42,
     "delay_runs": 14,
     "n_runs": 14,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 1.637,
       "delay_ms": 12.73,
       "worst_run": "run-20261129-120000"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 0.651,
       "worst_run": "run-20261129-115953",
@@ -10958,16 +10958,16 @@
     "run_delay_ms": 13.42,
     "delay_runs": 14,
     "n_runs": 14,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 1.637,
       "delay_ms": 12.73,
       "worst_run": "run-20261129-120000"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 0.651,
       "worst_run": "run-20261129-115953",
@@ -11154,16 +11154,16 @@
     "run_delay_ms": 13.42,
     "delay_runs": 14,
     "n_runs": 14,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 1.637,
       "delay_ms": 12.73,
       "worst_run": "run-20261129-120000"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 0.651,
       "worst_run": "run-20261129-115953",
@@ -11350,16 +11350,16 @@
     "run_delay_ms": 13.42,
     "delay_runs": 14,
     "n_runs": 14,
-    "x47": {
-     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "per_leg_rule": {
+     "rule": "Pins recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). Same provenance runs, no run added. The all-leg values are kept under `old`, and the all-leg rule reproduces them exactly.",
      "old": {
       "max_err_deg": 1.637,
       "delay_ms": 12.73,
       "worst_run": "run-20261129-120000"
      }
     },
-    "x61": {
-     "rule": "X63 \u2462: pin_max = 1.5 x q99 of the group's per-run max_err (the same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (X47 x47 field keeps the all-leg pins).",
+    "pin_max_rule": {
+     "rule": "pin_max = 1.5 x q99 of the group's per-run max_err (same provenance runs, per-leg rule); leave-one-out over the group's runs fires 0/n (test_accept). The previous pin was the worst run's max (the per_leg_rule field keeps the all-leg pins).",
      "previous": {
       "max_err_deg": 0.651,
       "worst_run": "run-20261129-115953",

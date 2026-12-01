@@ -62,20 +62,20 @@ def test_the_baseline_pins_both_delay_columns_and_the_worst_runs():
     assert b["roundtrip"]["n_runs"] == 52 and b["roundtrip"]["delay_runs"] == 52
     assert b["sequence"]["max_err_deg"] == 0.972 and b["sequence"]["worst_run"] == "run-20261129-115953"  # was 0.651
     assert b["sequence"]["n_runs"] == 14 and b["sequence"]["delay_runs"] == 14
-    assert b["roundtrip"]["x47"]["old"] == {"max_err_deg": 2.707, "delay_ms": 13.0, "worst_run": "run-20261129-112717"}
-    assert b["roundtrip"]["x61"]["previous"]["max_err_deg"] == 2.497 and b["sequence"]["x61"]["previous"]["max_err_deg"] == 0.651
-    assert b["sequence"]["x47"]["old"] == {"max_err_deg": 1.637, "delay_ms": 12.73, "worst_run": "run-20261129-120000"}
+    assert b["roundtrip"]["per_leg_rule"]["old"] == {"max_err_deg": 2.707, "delay_ms": 13.0, "worst_run": "run-20261129-112717"}
+    assert b["roundtrip"]["pin_max_rule"]["previous"]["max_err_deg"] == 2.497 and b["sequence"]["pin_max_rule"]["previous"]["max_err_deg"] == 0.651
+    assert b["sequence"]["per_leg_rule"]["old"] == {"max_err_deg": 1.637, "delay_ms": 12.73, "worst_run": "run-20261129-120000"}
     for kind in ("roundtrip", "sequence"):
         assert b[kind]["delay_ms"] > 0 and 10 < b[kind]["run_delay_ms"] < 20  # like-for-like (gated) and legsd's own (kept)
 
 
 def test_the_pin_is_1_5_q99_and_leave_one_out_fires_nowhere():
     """accept.pin_max (1.5 x q99 of the group's per-run max error) reproduces each stored pin from the stored per-run list; each run
-    against the pin of the others fires 0 times (the lists are the provenance runs, the rule is the one in x61.rule)."""
+    against the pin of the others fires 0 times (the lists are the provenance runs, the rule is the one in pin_max_rule.rule)."""
     import numpy as np
 
     for base in accept.load()["baseline"].values():
-        x = base["x61"]
+        x = base["pin_max_rule"]
         m = np.array(x["per_run"]["max_err_deg"])
         assert len(m) == x["n"] == base["n_runs"] and len(x["per_run"]["runs"]) == len(m)
         assert base["max_err_deg"] == round(accept.pin_max(m), 3)

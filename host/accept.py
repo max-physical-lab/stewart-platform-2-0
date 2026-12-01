@@ -1,4 +1,4 @@
-"""The motion acceptance (16 §2 M7, C2): the 26 motions of the motion-control contract, run through host.client on any hub (sim, emu,
+"""The motion acceptance: the 26 motions of the motion-control contract, run through host.client on any hub (sim, emu,
 real). Per motion: the max crank error (encoders q against the commanded crank qTarget, deg), the lag (host/tapes/tapestat.py stat: the delay of
 the readback behind the command, the one computation legsd and the real hub run; averaged over the legs that travel at least
 MIN_TRAVEL_DEG), the first-step time (reported, not gated: the first command to the first 0.5 deg step, which is the move's ease-in), and
@@ -8,9 +8,9 @@ tools/accept_pin.py), by the same functions on both sides.
 The sequence is the 14 legsd arrive poses, pinned in accept_motions.json; `python -m host.accept --write-motions` rebuilds the motions from it.
 Poses are [x, y, z (mm), roll, pitch, yaw (deg)] from pose 0 (the host's convention: kin/crank.py pose_rotation, R = Rz·Ry·Rx).
 
-Until M2 (a list of poses in one move) a sequence runs as successive moves, each waited for. Until M3 (`vmax`) a hub that does not take
-`vmax` runs each waypoint at the ratio that emulates it: a dry run at speed 1 gives the waypoint's planned peak crank speed (M2a, the
-per-leg peaks of host/planpeak.py), and the move runs at min(1, vmax / peak); the record says so (`label`, `ratios`)."""
+A hub that takes no list of poses in one move gets a sequence as successive moves, each waited for. A hub whose `move` takes no `vmax`
+runs each waypoint at the ratio that emulates it: a dry run at speed 1 gives the waypoint's planned peak crank speed (the per-leg `peak_dps`
+of the dry plan), and the move runs at min(1, vmax / peak); the record says so (`label`, `ratios`)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and
 )
 STEP_DEG = 0.5  # the reported first-step time: the crank has moved this far from where it stood
 STATUS_HZ = FIRMWARE_HZ  # the real machine's STATUS rate (host/link/wire.py: fixed in every state): its quantization is one step per side
-LAG_SAMPLES = 2  # the lag tolerance: the baseline plus two host sample periods, one quantization step per side (16 §5)
+LAG_SAMPLES = 2  # the lag tolerance: the baseline plus two host sample periods, one quantization step per side
 MOVE_TIMEOUT = 60.0  # s a move may take to finish. Planned times at 60 deg/s (model): longest 4.23 s (yaw +-57 round trip), 14-point sequence
 # 3.46 s. 60 s is 14 x the longest with no written source; a 1.5 x planned-time bound is unmeasured (the acceptance runner's elapsed is not on felix).
 
@@ -73,7 +73,7 @@ def lag_ms(t, cmd_deg, read_deg) -> tuple[float | None, list[int]]:
     tt = np.asarray(t, float)
     legs = [i for i in range(6) if np.abs(np.gradient(cmd[:, i], tt)).max() >= MIN_PEAK]
     st = stat(t, cmd, rd)
-    legs = [i for i in legs if i in st.get("delay_legs", [])]  # (X47: the legs the stat's own rule lets count: a leg that barely moves has no delay)
+    legs = [i for i in legs if i in st.get("delay_legs", [])]  # (the legs the stat's own rule lets count: a leg that barely moves has no delay)
     if not legs or st.get("slow") or "delay_leg_ms" not in st:
         return None, []
     return float(np.mean([st["delay_leg_ms"][i] for i in legs])), legs
@@ -105,7 +105,7 @@ def period_ms(machine: str, t) -> tuple[float, str]:
     """The host sample period (ms) that sets the lag's quantization, and its source: the real machine's STATUS rate, else (the sim's and
     the emulator's frames) the median interval of the run's own samples."""
     if machine.startswith("real"):
-        return 1000 / STATUS_HZ, f"STATUS {STATUS_HZ} Hz"
+        return 1000 / STATUS_HZ, f"STATUS {STATUS_HZ:g} Hz"
     return float(np.median(np.diff(np.asarray(t, float)))) * 1000, "measured frame interval"
 
 
@@ -122,7 +122,7 @@ def verdict(max_err: float, lag: float | None, base: dict, tol: float) -> str:
 
 
 def supports_vmax(hello: dict) -> bool:
-    """Whether this hub's `move` takes `vmax` (M3): its verb table says so."""
+    """Whether this hub's `move` takes `vmax`: its verb table says so."""
     return any(v.get("type") == "move" and "vmax" in str(v.get("args", "")) for v in hello.get("verbs", []))
 
 
@@ -139,7 +139,7 @@ def emulated_ratio(c, pose, vmax: float) -> float:
     """The `speed` that holds this waypoint's peak crank speed at vmax (deg/s) on a hub that takes no vmax: the dry run from where the hub
     stands gives the planned peak on its worst leg at speed 1, and the plan's T = Tmin / speed scales every leg's rate by speed."""
     planned = c.move(pose, 1.0, dry=True)
-    if "peak_dps" not in planned:  # (no hub's dry plan reports it yet: host/planpeak.py was pruned as an orphan in 3417ee79)
+    if "peak_dps" not in planned:
         raise RuntimeError("this hub's dry move reports no per-leg peak_dps, so vmax cannot be emulated: run on a hub whose move takes vmax")
     peak = max(planned["peak_dps"])
     return 1.0 if peak <= vmax else vmax / peak
@@ -226,7 +226,7 @@ def run_all(url: str, ids: list[str] | None, data: dict) -> list[dict]:
                 lag, legs = lag_ms(s["t"], s["cmd"], s["read"]) if len(s["t"]) >= 20 else (None, [])
                 r["lag_ms"] = None if lag is None else round(lag, 2)
                 r["lag_legs"] = legs
-                period, src = period_ms(machine, s["t"]) if len(s["t"]) >= 2 else (1000 / STATUS_HZ, f"STATUS {STATUS_HZ} Hz")
+                period, src = period_ms(machine, s["t"]) if len(s["t"]) >= 2 else (1000 / STATUS_HZ, f"STATUS {STATUS_HZ:g} Hz")
                 tol = tolerance_ms(base["delay_ms"], period)
                 r.update(period_ms=round(period, 3), period_src=src, tol_ms=round(tol, 2))
                 r["verdict"] = verdict(r["max_err_deg"], lag, base, tol)
