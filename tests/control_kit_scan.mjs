@@ -91,8 +91,8 @@ function strings(n) {
   }
   return out;
 }
-// a static -1 (a number, or the string) on a kit control's attrs takes the control out of the tab order (the palette rows: the input is the
-// only tab stop); on a hand-made node a tabindex is always a hit
+// a static -1 (a number, or the string) takes a node out of the tab order. Attribute-form -1 on a kit button's attrs is the only exemption:
+// palette rows are options of a listbox-like list whose input owns keyboard focus. Every other control and every hand-made node: a hit.
 function isNegOne(n) {
   if (!n) return false;
   if (n.type === 'UnaryExpression' && n.operator === '-' && n.argument.type === 'Literal' && n.argument.value === 1) return true;
@@ -144,11 +144,12 @@ export function scanSource(rel, src) {
   }
   // a kit control (button, toggle, ...): its attrs object carries no disabled, title, aria-disabled, class on, role, tabindex or handler.
   function kit(n) {
+    const isButton = n.callee.name === 'button';
     for (const o of n.arguments.flatMap(objectsOf)) for (const p of o.properties) {
       if (keyName(p) !== 'attrs') continue;
       for (const a of objectsOf(p.value)) for (const q of a.properties) {
         const k = keyName(q);
-        if (k === 'disabled' || k === 'title' || k === 'aria-disabled' || k === 'role' || (k === 'tabindex' && !isNegOne(q.value)) || (k && HANDLER.test(k))
+        if (k === 'disabled' || k === 'title' || k === 'aria-disabled' || k === 'role' || (k === 'tabindex' && !(isButton && isNegOne(q.value))) || (k && HANDLER.test(k))
           || (k === 'class' && hasOn(strings(q.value)))) add(q, 'kit-attrs');
       }
     }

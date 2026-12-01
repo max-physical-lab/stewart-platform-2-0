@@ -61,3 +61,17 @@ test('the highlighted row carries aria-current="true" and no other row does; the
   key(input, 'ArrowUp');
   assert.deepEqual(current(), ['true', null, null]);
 });
+
+test('Tab and Shift+Tab in the input are prevented: the palette stays open and the focus stays on the input (a modal)', () => {
+  const p = palette({ verbs: () => ROWS });
+  p.open(true);
+  const input = [...p.root.all()].find((n) => n.tagName === 'INPUT');
+  input.focus();
+  for (const shiftKey of [false, true]) {
+    let prevented = 0;
+    for (const fn of input.listeners.keydown) fn({ type: 'keydown', key: 'Tab', shiftKey, target: input, preventDefault: () => { prevented++; } });
+    assert.equal(prevented, 1, `Tab (shift ${shiftKey}) is default-prevented`);
+    assert.equal(p.isOpen(), true, 'Tab does not close the palette');
+    assert.equal(globalThis.document.activeElement, input, 'the focus stays on the input');
+  }
+});

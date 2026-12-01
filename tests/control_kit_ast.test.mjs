@@ -220,6 +220,10 @@ test('[role] a tabindex of -1 in a kit control attrs is not a tab stop (the row 
   assert.deepEqual(kinds("button('x', f, {attrs: {tabindex: -1}})"), [], 'a kit button out of the tab order passes');
   assert.deepEqual(kinds("button('x', f, {attrs: {tabIndex: -1, class: 'pal-row'}})"), [], 'the key in any case');
   assert.deepEqual(kinds("button('x', f, {attrs: {tabindex: 0}})"), ['kit-attrs'], 'a tab stop in a kit attrs is still a hit');
+  for (const call of ['slider', 'seg', 'numberField', 'toggle']) {
+    assert.deepEqual(kinds(`${call}('x', f, {attrs: {tabindex: -1}})`), ['kit-attrs'], `${call} out of the tab order is a real control removed from the tab order`);
+  }
+  assert.deepEqual(kinds("button('x', f, {attrs: {tabindex: '0'}})"), ['kit-attrs'], 'a string 0 on a button is a tab stop');
   assert.deepEqual(kinds("el('li', {tabindex: -1})"), ['role'], 'a hand-made node: any tabindex is a hit');
   assert.deepEqual(kinds('x.tabIndex = -1'), ['role'], 'the property form too');
   assert.deepEqual(kinds("n.setAttribute('tabindex', '-1')"), ['role']);

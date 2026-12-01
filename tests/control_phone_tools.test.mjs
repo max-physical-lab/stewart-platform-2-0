@@ -51,3 +51,29 @@ test('a press on the tools row that is not a tool option, or outside the row, le
   press(other);
   assert.ok(bar.classList.contains('open'), 'a press elsewhere in the bar is not a tool pick');
 });
+
+test('a press on a button of the menu outside the tools row, or on a range in it, leaves the menu open', () => {
+  const { bar, button } = setup();
+  press(button);
+  const ghost = document.createElement('button');
+  ghost.textContent = 'Ghost';
+  const range = document.createElement('input');
+  range.type = 'range';
+  bar.append(ghost, range);
+  press(ghost);
+  assert.ok(bar.classList.contains('open'), 'a menu button that is not a tool (Ghost, View) does not shut the menu');
+  press(range);
+  assert.ok(bar.classList.contains('open'), 'a range inside the menu does not shut it');
+  assert.equal(expanded(button), 'true');
+});
+
+test('a locked tool is refused and the menu stays open with the reason; an unlocked tool still shuts it', () => {
+  const { bar, button, s } = setup();
+  s.lock((id) => (id === 'disturb' ? 'the Hand tool is locked while the drives are on' : null));
+  press(button);
+  press(s.button('disturb').querySelector('.tool-l'));
+  assert.ok(bar.classList.contains('open'), 'the refused pick keeps the menu open, so its reason is seen');
+  assert.equal(expanded(button), 'true');
+  press(s.button('move').querySelector('.tool-l'));
+  assert.equal(expanded(button), 'false', 'a tool that is not locked shuts the menu as before');
+});

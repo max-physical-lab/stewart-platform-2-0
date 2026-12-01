@@ -18,8 +18,8 @@ export const ALLOW = {
   ],
   "web/control/console.js": [
     { kind: "clickable", text: "rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); })",
-      why: "the TIME track's double-click sets 1× (the kit slider has no reset control). The keyboard path is slow, stated plainly: the range's arrow keys step 0.01 log2 per press and Home goes to the range minimum, not to 1×, so a key reaches 1× only by many presses. A visible 1× button was not added: the tag rule allows one control per verb and widget (sim.timescale, bar.rate, the slider's), so a button would break it" },
-    { kind: "title write", text: "time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×'",
+      why: "the TIME track's double-click sets 1× (or, when this computer cannot run 1×, its fastest: Math.min(0, logMax)); the kit slider has no reset control. The keyboard path is slow, stated plainly: the range's arrow keys step 0.01 log2 per press and Home goes to the range minimum, not to 1×, so a key reaches 1× only by many presses. A visible 1× button was not added: the tag rule allows one control per verb and widget (sim.timescale, bar.rate, the slider's), so a button would break it" },
+    { kind: "title write", text: "time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1× (or, when this computer cannot run 1×, its fastest)'",
       why: "the TIME row's div: a text node, not a kit control; its title explains the time ratio and the hatched past-max range" },
     { kind: "title write", text: "status.title = t",
       why: "the status line: a text node, not a kit control; its title is the status text, which the line may cut" },
@@ -77,8 +77,8 @@ export const ALLOW = {
       why: "pointer drag moves the window and Shift snaps it while dragging; no keyboard alternative: moving a window is a desktop pointer feature (resizing too), and the kit has no drag handle" },
   ],
   "web/control/win/phone.js": [
-    { kind: "clickable", text: "bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tools button')) open(false); })",
-      why: "a delegated dismiss: a click on a button of the console's tools row (.tools: the Move | Hand seg, a kit seg whose options are buttons) shuts the ⋯ menu; the kit seg takes the press and the bar hears it, and Escape (onEscape above) closes the menu by key; not a kit control's own handler" },
+    { kind: "clickable", text: "bar.addEventListener('click', (e) => {\n    const tool = /** @type {Element} */ (e.target).closest?.('.tools button');\n    if (tool && tool.getAttribute('aria-disabled') !== 'true') open(false);\n  })",
+      why: "a delegated dismiss: a click on an enabled button of the console's tools row (a locked tool, aria-disabled, is refused and keeps the menu open with its reason) (.tools: the Move | Hand seg, a kit seg whose options are buttons) shuts the ⋯ menu; the kit seg takes the press and the bar hears it, and Escape (onEscape above) closes the menu by key; not a kit control's own handler" },
     { kind: "attr key", text: "title: 'drag, or tap to step its height'",
       why: "pointer-only: a drag or a tap on the grabber steps the sheet between its detents; no keyboard path to the height (the segbar above picks the half, not the height), so the sheet's height has no key" },
   ],
@@ -87,8 +87,8 @@ export const ALLOW = {
       why: "the ⌘K / Ctrl-K shortcut to the command palette: a keyboard alias of the palette's own kit button, a document key listener, not a clickable node" },
   ],
   "web/control/palette.js": [
-    { kind: "clickable", text: "input.addEventListener('keydown', (e) => {\n    const hits = shown();\n    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }\n    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }\n    else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);\n  })",
-      why: "the palette's keyboard path: the input (a kit text field) takes ↑/↓ to move the highlight and Enter to pick it; Escape closes it (onEscape). The rows are kit buttons; no combobox pattern is claimed" },
+    { kind: "clickable", text: "input.addEventListener('keydown', (e) => {\n    const hits = shown();\n    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }\n    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }\n    else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);\n    else if (e.key === 'Tab') e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)\n  })",
+      why: "the palette's keyboard path: the input (a kit text field) takes ↑/↓ to move the highlight and Enter to pick it; Tab is held in the input (a modal, focus does not leave for the page behind); Escape closes it (onEscape). The rows are kit buttons; no combobox pattern is claimed" },
     { kind: "clickable", text: "root.addEventListener('click', (e) => { if (e.target === root) close(); })",
       why: "the palette's backdrop: a click on the dim area outside the box closes it (a pointer dismiss); Escape closes it too, the keyboard path; no kit element is an overlay" },
   ],

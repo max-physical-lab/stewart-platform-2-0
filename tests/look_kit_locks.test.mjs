@@ -228,14 +228,18 @@ test('every :disabled selector left in web/look is on the allow-list with its re
 
 // the ⌘K palette's highlighted row (palette.js: .sel on its li) keeps the accent in every state of the row: the kit's hover tint is
 // .btn:hover (0,4,0), so the row's own hover rule must be the one that paints, and an unhighlighted row keeps the tint
-test('the palette: the highlighted row is accent and accent ink on hover and on focus-visible; another row takes the kit hover tint', () => {
+test('the palette: the highlighted row is accent and accent ink on hover; another row takes the kit hover tint', () => {
   mount('<ul class="pal-list"><li class="sel"><button class="btn quiet pal-row" id="row">x</button></li><li><button class="btn quiet pal-row" id="other">y</button></li></ul>');
   assert.equal(painted('background', q('#row')), 'var(--accent)');
   assert.equal(painted('color', q('#row')), 'var(--accent-ink)');
   assert.equal(painted('background', q('#row'), ':hover'), 'var(--accent)', 'hover keeps the accent (the kit tint would win without this rule)');
   assert.equal(painted('color', q('#row'), ':hover'), 'var(--accent-ink)', 'and the ink');
-  assert.equal(painted('background', q('#row'), ':focus-visible'), 'var(--accent)');
   assert.equal(painted('background', q('#other'), ':hover'), 'var(--hover)', 'an unhighlighted row takes the kit tint');
+});
+
+// the rows are out of the tab order and their press keeps the focus in the input: no rule paints a row on focus
+test('no palette row rule keys on focus: a row is never focused (tabindex -1, its mousedown is prevented)', () => {
+  assert.doesNotMatch(read(LOOK, 'workspace.css'), /pal-row:focus/);
 });
 
 // the legs meters' labels (L0..L5) keep the muted colour the panel's .muted label had (panels/legbars.js: the container's class)

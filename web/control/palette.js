@@ -49,6 +49,7 @@ export function palette({ verbs }) {
     if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }
     else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }
     else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);
+    else if (e.key === 'Tab') e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)
   });
   onEscape(() => { close(); return false; }, ESC.dismiss);
   root.addEventListener('click', (e) => { if (e.target === root) close(); });

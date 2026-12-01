@@ -48,7 +48,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   window.addEventListener('pointerup', () => { held = false; });
   rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); });
   const time = row('time', 'TIME', pause, rate, rateOut, rateMax);
-  time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×';
+  time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1× (or, when this computer cannot run 1×, its fastest)';
 
   // ---- TOOL (a sim's): what a press on the view does ----
   const toolBox = el('div', { class: 'tools' }); // Move | Hand: tools(router) fills it
