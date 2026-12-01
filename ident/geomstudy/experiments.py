@@ -18,7 +18,8 @@ from . import DATA, RECS
 from . import data as D
 
 BOARD = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place")]
-VARIANTS = {  # name -> (records, free blocks, widened priors): the models compared (doc §5) and the observability controls (§8)
+VARIANTS = {  # name -> (records, free blocks, widened priors[, start]): the models compared (doc §5) and the observability controls (§8);
+    # start "anchored": the store with anchor.json's camera (anchor.py), else the store
     "zeros@d": (("geom-1201d",), BOARD + [(ID.MECH, "zero")], {}),
     "legs66@d": (("geom-1201d",), BOARD + [(ID.MECH, "legs")], {}),
     "B@d": (("geom-1201d",), GF.FREE, {}),
@@ -33,6 +34,8 @@ VARIANTS = {  # name -> (records, free blocks, widened priors): the models compa
     "B-fixf-fixmap@all": (RECS, GF.FREE, {("board", "lens"): [1e-3, 1e-3, 1, 1, 1, 1, 1, 1, 1], ("board", "map"): 1e-3}),
     # every one above moves home the same +8.6 mm in z: can the camera alone carry it (zeros and backlash held at the store's)?
     "camonly-widecam@all": (RECS, BOARD, {("board", "camera"): 10.0}),
+    # it does (anchor.py, re-fitted on the pose differences: the bundle adjustment above stops at its start, status 2): model B from it
+    "B-anchored@all": (RECS, GF.FREE, {}, "anchored"),
 }
 N_BOX, SEED = 300, 0  # the load experiment's poses drawn from the recorder's box, and its seed
 
@@ -86,12 +89,14 @@ def gauge(prob: ID.Problem, values: dict) -> dict:
             "home_moves": moved.round(3).tolist()}
 
 
-def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, log=print) -> tuple[dict, list[dict]]:
+def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, log=print, start: str | None = None) -> tuple[dict, list[dict]]:
+    from .anchor import anchored_store
+
     heads, rows, _ = GF.load(D.records(recs, data))
-    res = GF.fit(D.store(data), rig(), rows, max_nfev, log, free=free, widen=widen)
+    res = GF.fit(anchored_store(data) if start == "anchored" else D.store(data), rig(), rows, max_nfev, log, free=free, widen=widen)
     f = res["fit"]
     m = f.values[ID.MECH]
-    return {"recs": list(recs), "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns", "seed", "rho")} for h in heads],
+    return {"recs": list(recs), "start": start or "store", "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns", "seed", "rho")} for h in heads],
             "free": [f"{o}.{b}" for o, b in res["prob"].free], "widen": {f"{o}.{b}": np.asarray(k, float).tolist() for (o, b), k in (widen or {}).items()},
             "stills": {"train": res["train"], "test": res["test"]}, "held_out": res["held"], "before": res["before"],
             "region": res["region"], "accepted": res["accepted"], "why": res["why"], "cad": res["cad"], "deviation": res["dev"],
@@ -108,8 +113,8 @@ def main(data: Path = DATA, max_nfev: int = 300, log=print) -> dict:
 
 
 def variant(name: str, data: Path = DATA, max_nfev: int = 300) -> tuple[str, dict]:
-    recs, free, widen = VARIANTS[name]
-    doc, _ = _fit(recs, free, widen, max_nfev, data, log=lambda s: None)
+    recs, free, widen, *start = VARIANTS[name]
+    doc, _ = _fit(recs, free, widen, max_nfev, data, log=lambda s: None, start=start[0] if start else None)
     return name, {"name": name, **doc}
 
 

@@ -20,10 +20,14 @@ def run() -> None:
     a = ap.parse_args()
     from . import experiments as X
 
-    for step in [s for s in (*HEAVY, *LIGHT) if s in a.steps]:  # (in dependency order: rep and the plots read main)
+    for step in [s for s in (*HEAVY, *LIGHT) if s in a.steps]:  # (in dependency order: rep and the plots read main, variants anchor)
         t0 = time.time()
         if step == "main":
             D.write("main", X.main(a.data, a.max_nfev), a.data)
+        elif step == "anchor":
+            from .anchor import anchor
+
+            D.write("anchor", anchor(a.data), a.data)
         elif step == "variants":
             X.variants(a.data, a.jobs, a.max_nfev, only=None if a.only is None else a.only.split(","))
         elif step == "load":

@@ -113,10 +113,29 @@ def load(ld: dict) -> str:
 
 def gauge(m: dict, data: Path) -> str:
     docs = [("B@all", m)] + [(p.stem, json.loads(p.read_text())) for p in sorted((data / "study" / "variants").glob("*@all.json"))]
-    out = ["| 擬合 | 代價 | px | 全部留出尖端 p95 mm | 相機移動（mm、°） | 主機的 home 實際在（mm、°） | 背隙 ° |", "|---|---|---|---|---|---|---|"]
+    out = ["| 擬合 | 起點 | 結束（status、nfev） | 代價 | px | 全部留出尖端 p95 mm | 相機相對起點移動（mm、°） | 主機的 home 實際在（mm、°） | 背隙 ° |",
+           "|---|---|---|---|---|---|---|---|---|"]
     for name, s in docs:
-        out.append(f"| {name} | {s['cost']:.0f} | {s['px_rms']['board']:.3f} | {_p(s['held_out'], 'tip_mm', 1)} | {s['gauge']['camera']} | "
-                   f"{s['gauge']['home_moves']} | {np.round(s['lash_deg'], 2).tolist()} |")
+        out.append(f"| {name} | {s.get('start', 'store')} | {s['status']}、{s['nfev']} | {s['cost']:.0f} | {s['px_rms']['board']:.3f} | "
+                   f"{_p(s['held_out'], 'tip_mm', 1)} | {s['gauge']['camera']} | {s['gauge']['home_moves']} | {np.round(s['lash_deg'], 2).tolist()} |")
+    return "\n".join(out)
+
+
+def anchor(a: dict) -> str:
+    o, r = a["offset"], a["rods"]
+    out = ["| 每張靜照的差（x y z mm、roll pitch yaw °） | n | 平均 | sd | 扣掉對姿態的線性項後的 sd |", "|---|---|---|---|---|"]
+    for name, c in (("相機的位姿 − 編碼器 FK，store 的相機", o["before"]), ("舊桿長的 FK − CAD 的 FK，同一組編碼器", r["stills"]),
+                    ("相機的位姿 − 編碼器 FK，重新錨定的相機", o["after"])):
+        out.append(f"| {name} | {c['n']} | {c['mean']} | {c['sd']} | {c['sd_pose_linear']} |")
+    out += ["", f"舊桿長（`board.model.rod_mm`，相對 CAD）：{r['rod_mm']} mm；它們在 home 讓平台位於 {r['home']}（mm、°）。",
+            f"重新錨定：相機移動 {a['moved']}（eye mm、turn °），加權差的 rms 各迭代 {a['refit_rms']}。", "",
+            "| 相機（零點照 store、無背隙項） | train 尖端 p50／p95／max mm | test 尖端 p50／p95／max mm | test 平板 p95 mm、° | 區域 ρ |",
+            "|---|---|---|---|---|"]
+    for name, c in (("store", a["cards"]["before"]), ("重新錨定", a["cards"]["after"])):
+        t, h = c["train"], c["test"]
+        out.append(f"| {name} | {_p(t, 'tip_mm', 0)}／{_p(t, 'tip_mm', 1)}／{_p(t, 'tip_mm', 2)} | "
+                   f"{_p(h, 'tip_mm', 0)}／{_p(h, 'tip_mm', 1)}／{_p(h, 'tip_mm', 2)} | {_p(h, 'plate_mm', 1)}、{_p(h, 'plate_deg', 1)} | "
+                   f"{c['region']['rho'] if c['region']['rho'] is not None else '無'} |")
     return "\n".join(out)
 
 
@@ -144,7 +163,7 @@ def parts(data: Path = DATA) -> dict[str, str]:
     """The doc's blocks by key (docs/geometric-identification.md: <!-- geomstudy:KEY --> ... <!-- /geomstudy:KEY -->)."""
     m = D.read("main", data)
     return {"records": records(data), "models": models(data), "region": region(m), "legs": legs(m), "bins": bins(m),
-            "noise": noise(m, D.read("rep", data)), "load": load(D.read("load", data)), "vision": vision(m), "gauge": gauge(m, data),
+            "noise": noise(m, D.read("rep", data)), "load": load(D.read("load", data)), "vision": vision(m), "gauge": gauge(m, data), "anchor": anchor(D.read("anchor", data)),
             "scan": scan(m), "pilot": pilot(D.read("pilot", data))}
 
 
