@@ -14,6 +14,11 @@ from host.served import realcmd
 from host.policy import REAL_POLICY, admit_common
 
 ROOT = Path(__file__).resolve().parents[1]
+# the rows of the crank-level hello that the page's JS tests build messages from (tests/verb_rows.json: regenerate with
+# `uv run python -m tests.test_handler_registry`)
+PINNED = {("move", None), ("calrun", "trim"), ("calrun", "current"), ("calrun", "zero.apply"), ("calrun", "fit"), ("calrun", "lens.record"),
+          ("calrun", "restore"), ("calrun", "vision.apply"), ("calrun", "vision.follow"), ("cal", "status"), ("cal", "history"), ("cal", "diff"),
+          ("cal", "job"), ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure"), ("cal", "vision.tau")}
 
 
 class Live:
@@ -62,10 +67,9 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
     assert by[("calrun", "current")]["defaults"] == {"ma": 1000.0}
     assert by[("calrun", "current")]["bounds"] == {"ma": [100.0, 3000.0]}
     assert "bounds" not in by[("claim", None)]
-    want = {("calrun", "trim"), ("calrun", "current"), ("calrun", "zero.apply"), ("move", None)}
     pinned = json.loads((ROOT / "tests" / "verb_rows.json").read_text())
-    assert {(r["type"], r["action"]) for r in pinned} == want
-    assert {(r["type"], r["action"]): r for r in pinned} == {k: by[k] for k in want}
+    assert {(r["type"], r["action"]) for r in pinned} == PINNED
+    assert {(r["type"], r["action"]): r for r in pinned} == {k: by[k] for k in PINNED}
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
@@ -126,3 +130,8 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
         row = verbs.find(msg)
         assert row is not None and row.lease == "free" and row.kinds >= {"emu", "real"}, msg
         assert verbs.handler_for(realcmd.REAL_HANDLERS, msg) is calhandlers.read, msg
+
+
+if __name__ == "__main__":
+    rows = [r for r in verbs.hello_verbs("real", "crank-level") if (r["type"], r["action"]) in PINNED]
+    (ROOT / "tests" / "verb_rows.json").write_text(json.dumps(rows, indent=2) + "\n")

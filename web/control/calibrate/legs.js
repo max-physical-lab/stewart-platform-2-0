@@ -5,7 +5,7 @@
 // verbMsg from the host's verb row (its bounds and defaults, never copied here); a refusal comes back as the host's words (refusals.js).
 import { LEGS } from '../common.js';
 import { el, tag } from '../ui.js';
-import { rowOf, verbMsg } from '../verbmsg.js';
+import { rowOf, sendVerb } from '../verbmsg.js';
 
 const TRIM = 0.1; // deg a press (calrun.trim)
 const at = (a, i) => (Array.isArray(a) ? a[i] : a);
@@ -23,7 +23,8 @@ export function legsCard({ send, rev }) {
   // the rows are the hello's (read when used: this card is built before the hello arrives); a message is built from its row and sent; a
   // value the row's bounds refuse is said here, not sent (the host would refuse it too)
   const out = (type, action, values) => {
-    try { send(verbMsg(rowOf(type, action), values)); say.textContent = ''; } catch (e) { say.textContent = String(e.message ?? e); }
+    say.textContent = '';
+    sendVerb(send, type, action, values, (e) => { say.textContent = String(e.message ?? e); });
   };
   const ma = el('input', { type: 'number', min: 100, max: 3000, step: 50, value: 1000, 'aria-label': 'run current, mA', class: 'cal-field num' });
   let shown = false; // the bounds and the pre-fill once, when the hello's row is there (a poll after it must not reset what the operator typed)
@@ -37,7 +38,7 @@ export function legsCard({ send, rev }) {
     'Set'), 'calrun.current', 'cal-current');
   const zero = tag(el('button', { class: 'btn primary sm', type: 'button', title: 'zero every leg where it stands (the file\'s rev you see)',
     onclick: () => out('calrun', 'zero.apply', { source: 'manual', legs: 'all', expect_rev: rev() }) }, 'Zero all legs'), 'calrun.zero.apply', 'cal-zero-apply-manual');
-  const status = tag(el('button', { class: 'btn quiet sm', type: 'button', title: 'read the calibration file now', onclick: () => send({ type: 'cal', action: 'status' }) }, 'Reload'),
+  const status = tag(el('button', { class: 'btn quiet sm', type: 'button', title: 'read the calibration file now', onclick: () => sendVerb(send, 'cal', 'status') }, 'Reload'),
     'cal.status', 'cal-header');
   const rows = LEGS.map((i) => {
     const cells = { map: el('td', { class: 'n' }, '–'), zero: el('td', { class: 'n' }, '–'), turns: el('td', { class: 'n' }, '–'), current: el('td', { class: 'n' }, '–') };

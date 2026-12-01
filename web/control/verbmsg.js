@@ -38,3 +38,15 @@ export function verbMsg(row, values = {}) {
   }
   return msg;
 }
+
+/**
+ * Sends the message of (type, action) built from its row and `values` (verbMsg). A row not on this machine, or a value its bounds refuse,
+ * is not sent: `onError` gets the RangeError (a card says it there); with none, the error is thrown (the caller's own handler sees it).
+ */
+export function sendVerb(send, type, action, values = {}, onError = null) {
+  try { send(verbMsg(rowOf(type, action), values)); return true; } catch (e) {
+    if (!onError) throw e;
+    onError(e);
+    return false;
+  }
+}

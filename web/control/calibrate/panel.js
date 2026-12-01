@@ -7,6 +7,7 @@
 // through reply(m) (link.js).
 import { has } from '../status.js';
 import { el } from '../ui.js';
+import { sendVerb } from '../verbmsg.js';
 import { historyCard } from './history.js';
 import { jobCard } from './job.js';
 import { legsCard } from './legs.js';
@@ -28,15 +29,17 @@ export function calibratePanel(desk, { send }) {
   const seg = el('div', { class: 'seg sm cal-modes', role: 'tablist' }, pills.manual, pills.vision);
   desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [seg, manual, vision.root] });
 
+  // a read before the hello's rows is not sent (there is no row to build it from yet; the hello's poll follows)
+  const read = (action, values) => sendVerb(send, 'cal', action, values, () => {});
   const reads = () => {
     if (mode === 'vision') vision.read();
-    else { send({ type: 'cal', action: 'status' }); send({ type: 'cal', action: 'job' }); }
+    else { read('status'); read('job'); }
   };
   const poll = () => {
     clearInterval(timer);
     if (!on) return;
     reads();
-    if (mode === 'manual') send({ type: 'cal', action: 'history', limit: 50 });
+    if (mode === 'manual') read('history', { limit: 50 });
     timer = setInterval(reads, POLL_MS);
   };
   const paint = () => {

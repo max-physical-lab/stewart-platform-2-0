@@ -6,6 +6,7 @@
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show, words } from './hostwords.js';
 import { ARM_MS, arming, button, el, note, tag } from './ui.js';
+import { sendVerb } from './verbmsg.js';
 import { has } from './status.js';
 
 export { ARM_MS };
@@ -49,7 +50,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
   const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
-    send({ type: 'calrun', action: 'zero.apply', source: 'landing', legs: 'all' }); }));
+    sendVerb(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (e) => status.set(String(e.message ?? e))); }));
   landBtn.classList.add('primary');
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);

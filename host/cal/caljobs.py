@@ -19,11 +19,11 @@ from pathlib import Path
 from host.cal import boardrec
 from core import paths
 from core.proc import kill_group
+from host.verbtable import LENS_SECONDS, LENS_SECONDS_DEFAULT
 
 PROGRESS = re.compile(r"^PROGRESS (\S+) ([0-9.]+)\s*$")
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
-LENS_SECONDS = (1, 600)  # s: a hand-held lens recording's length (06 P3.5b; the catalog's 1..600, default 120)
 
 
 def lens_record(msg: dict) -> dict:
@@ -31,7 +31,7 @@ def lens_record(msg: dict) -> dict:
     name = str(msg.get("name", ""))
     if not NAME_RE.match(name):
         raise ValueError(f"calrun.lens.record: name {name!r}: letters, digits, _ - . (at most 64)")
-    seconds = int(msg.get("seconds", 120))
+    seconds = int(msg.get("seconds", LENS_SECONDS_DEFAULT))
     if not LENS_SECONDS[0] <= seconds <= LENS_SECONDS[1]:
         raise ValueError(f"calrun.lens.record: seconds {LENS_SECONDS[0]}..{LENS_SECONDS[1]}")
     got = boardrec.camd_post(f"/record?name={name}&mode=lens&seconds={seconds}")

@@ -456,7 +456,9 @@
     "type": "slug"
    },
    "seconds": {
-    "type": "int"
+    "type": "int",
+    "lo": 1.0,
+    "hi": 600.0
    }
   }
  },

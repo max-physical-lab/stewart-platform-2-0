@@ -205,10 +205,12 @@ def message_types() -> set[str]:
 
 def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
     """hello.verbs: the rows on this kind and rig, as the pages and host.client read them. `bounds` and `defaults` (additive) are the
-    numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy."""
+    numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy.
+    `choices` (additive) is an enum argument's values, by name (its one list, host/*.py), so a page offers exactly what the host takes."""
     return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
              "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary,
              **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
              **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
+             **({"choices": {a.name: list(a.choices()) for a in v.args if a.source is not None}} if any(a.source for a in v.args) else {}),
              **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
             for v in on(kind) if rig in v.rigs]

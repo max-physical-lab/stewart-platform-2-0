@@ -14,6 +14,8 @@ BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the worl
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
 MODE_ENUM = "enum(host.modereg:MODES)"
+LENS_SECONDS = (1, 600)  # s: a hand-held lens recording's length (calrun.lens.record; the page and the host read it from hello.verbs)
+LENS_SECONDS_DEFAULT = 120
 GESTURE = "a continuous gesture of the page's; an agent uses move or run"
 
 
@@ -114,7 +116,7 @@ _ROWS: tuple[Verb, ...] = (
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)"),
     Verb("calrun", "fit", rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:FIT_STEPS)@ recs:str@"), widget="cal-fit-<step>",
          cli="cal fit STEP RECS", summary="a fit of recorded boards (host.cal.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)"),
-    Verb("calrun", "lens.record", rigs=BOTH, drives=True, args=args("name:slug@ seconds?:int"), widget="cal-lens-record",
+    Verb("calrun", "lens.record", rigs=BOTH, drives=True, args=args(f"name:slug@ seconds?:int[{LENS_SECONDS[0]},{LENS_SECONDS[1]}]={LENS_SECONDS_DEFAULT}"), widget="cal-lens-record",
          cli="cal lens-record NAME [--seconds S]", summary="camd records a lens run for the hand-held board (no machine moves; 06 P3.5b)"),
     Verb("calrun", "restore", rigs=BOTH, drives=True, args=args("rev:int@ expect_rev:int"), widget="cal-restore",
          cli="cal restore REV --expect-rev N", summary="the file as it was at a rev, as a new rev (off only)"),

@@ -2,6 +2,7 @@
 // rev changed (cal.diff: the keys' old and new values, the row is its control: cal-history), and Restore (calrun.restore: the file as it
 // was at a rev, as a new rev; off only). Restore is two presses, the way the Release is; the host says what it refuses.
 import { el, tag } from '../ui.js';
+import { sendVerb } from '../verbmsg.js';
 import { heading } from './legs.js';
 
 // `at` is the rev's UTC stamp (host/cal/calhist.py): shown in the page's own time, month-day hour:minute
@@ -15,7 +16,7 @@ const when = (at) => {
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
 export function historyCard({ send, rev }) {
   const list = el('ul', { class: 'cal-hist' }), words = el('pre', { class: 'cal-diff', hidden: '' });
-  const refresh = tag(el('button', { class: 'btn quiet sm', type: 'button', title: 'read the file\'s revs now', onclick: () => send({ type: 'cal', action: 'history', limit: 50 }) },
+  const refresh = tag(el('button', { class: 'btn quiet sm', type: 'button', title: 'read the file\'s revs now', onclick: () => sendVerb(send, 'cal', 'history', { limit: 50 }) },
     'Reload'), 'cal.history', 'cal-history');
   const root = el('section', { class: 'cal-history-card' }, heading('History', refresh), list, words);
   let armed = null; // the rev a Restore waits to confirm: its second press sends it
@@ -31,7 +32,7 @@ export function historyCard({ send, rev }) {
           picked?.classList.remove('on');
           picked = li;
           li.classList.add('on');
-          send({ type: 'cal', action: 'diff', a: r.rev - 1, b: r.rev });
+          sendVerb(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev });
         } }, `rev ${r.rev}`), 'cal.diff', 'cal-history');
         const restore = tag(el('button', { class: 'btn quiet sm', type: 'button', title: `the file as it was at rev ${r.rev}, as a new rev (drives off)` }, 'Restore'),
           'calrun.restore', 'cal-restore');
@@ -43,7 +44,7 @@ export function historyCard({ send, rev }) {
           }
           armed = null;
           restore.textContent = 'Restore'; restore.classList.remove('danger');
-          send({ type: 'calrun', action: 'restore', rev: r.rev, expect_rev: rev() });
+          sendVerb(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (e) => { words.textContent = String(e.message ?? e); words.hidden = false; });
         });
         const meta = [when(r.at), r.actor, `${n} key${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
         li.append(diff, el('div', { class: 'cal-what' }, el('span', { class: 'why', title: r.reason ?? '' }, r.reason ?? '—'), el('span', { class: 'meta' }, meta)), restore);

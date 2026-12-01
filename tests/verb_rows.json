@@ -1,83 +1,257 @@
 [
- {
-  "type": "move",
-  "action": null,
-  "lease": "lease",
-  "urgent": false,
-  "widget": "move.go",
-  "cli": "move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
-  "args": {
-   "target": "pose|deg6|num",
-   "legs?": "legs",
-   "speed?": "num",
-   "dry?": "bool"
+  {
+    "type": "move",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "move.go",
+    "cli": "move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
+    "args": {
+      "target": "pose|deg6|num",
+      "legs?": "legs",
+      "speed?": "num",
+      "dry?": "bool"
+    },
+    "summary": "Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only",
+    "bounds": {
+      "speed": [
+        0.0,
+        1.0
+      ]
+    }
   },
-  "summary": "Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only",
-  "bounds": {
-   "speed": [
-    0.0,
-    1.0
-   ]
+  {
+    "type": "cal",
+    "action": "status",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-header",
+    "cli": "cal status",
+    "args": {},
+    "summary": "the calibration file: rev, zero, turns, trims"
+  },
+  {
+    "type": "cal",
+    "action": "history",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-history",
+    "cli": "cal history [--limit N]",
+    "args": {
+      "limit?": "int"
+    },
+    "summary": "the file's revs, newest last (actor, reason, keys)"
+  },
+  {
+    "type": "cal",
+    "action": "diff",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-history",
+    "cli": "cal diff A B",
+    "args": {
+      "a": "int",
+      "b": "int"
+    },
+    "summary": "what changed between two revs (keys: the old and new values)"
+  },
+  {
+    "type": "cal",
+    "action": "job",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal job",
+    "args": {},
+    "summary": "the current calibration job: its state and progress (06 P3.5b)"
+  },
+  {
+    "type": "cal",
+    "action": "vision",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal vision [--since T]",
+    "args": {
+      "since?": "num"
+    },
+    "summary": "the vision calibration: Live or not, and its rows after `since` (per leg true \u2212 read deg, rms, rms_px, corners, why)"
+  },
+  {
+    "type": "cal",
+    "action": "vision.live",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-vision-live",
+    "cli": "cal vision-live --on|--no-on",
+    "args": {
+      "on": "bool"
+    },
+    "summary": "vision calibration Live (measure back to back, a timeline) or Off"
+  },
+  {
+    "type": "cal",
+    "action": "vision.measure",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-vision-measure",
+    "cli": "cal vision-measure",
+    "args": {},
+    "summary": "one vision measurement now (its row comes in cal.vision)"
+  },
+  {
+    "type": "cal",
+    "action": "vision.tau",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-vision-tau",
+    "cli": "cal vision-tau",
+    "args": {},
+    "summary": "the camera's time offset \u03c4 from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating motion; a measured \u03c4 is used by the rows from then on (cal.vision's tau: s, sd_s, lag)"
+  },
+  {
+    "type": "calrun",
+    "action": "vision.apply",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-vision-apply",
+    "cli": "cal vision-apply",
+    "args": {},
+    "summary": "calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision"
+  },
+  {
+    "type": "calrun",
+    "action": "vision.follow",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-vision-follow",
+    "cli": "cal vision-follow --on|--no-on",
+    "args": {
+      "on": "bool"
+    },
+    "summary": "Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow"
+  },
+  {
+    "type": "calrun",
+    "action": "fit",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-fit-<step>",
+    "cli": "cal fit STEP RECS",
+    "args": {
+      "step": "enum",
+      "recs": "str"
+    },
+    "summary": "a fit of recorded boards (host.cal.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)",
+    "choices": {
+      "step": [
+        "lens",
+        "selfcal",
+        "baseline",
+        "geom"
+      ]
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "lens.record",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-lens-record",
+    "cli": "cal lens-record NAME [--seconds S]",
+    "args": {
+      "name": "slug",
+      "seconds?": "int"
+    },
+    "summary": "camd records a lens run for the hand-held board (no machine moves; 06 P3.5b)",
+    "bounds": {
+      "seconds": [
+        1.0,
+        600.0
+      ]
+    },
+    "defaults": {
+      "seconds": 120.0
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "restore",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-restore",
+    "cli": "cal restore REV --expect-rev N",
+    "args": {
+      "rev": "int",
+      "expect_rev": "int"
+    },
+    "summary": "the file as it was at a rev, as a new rev (off only)"
+  },
+  {
+    "type": "calrun",
+    "action": "trim",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-trim-<leg>\u00b1",
+    "cli": "cal trim LEG DEG",
+    "args": {
+      "leg": "leg",
+      "deg": "num"
+    },
+    "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/cal/caltrim.py; the crank rig: while it is on)",
+    "bounds": {
+      "leg": [
+        0.0,
+        5.0
+      ],
+      "deg": [
+        -2.0,
+        2.0
+      ]
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "current",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-current",
+    "cli": "cal current MA",
+    "args": {
+      "ma": "ma6"
+    },
+    "summary": "the drives' working current (off only)",
+    "bounds": {
+      "ma": [
+        100.0,
+        3000.0
+      ]
+    },
+    "defaults": {
+      "ma": 1000.0
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "zero.apply",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-zero-apply-<source>",
+    "cli": "cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
+    "args": {
+      "source": "enum",
+      "legs": "legs",
+      "truth_deg?": "deg6",
+      "expect_rev?": "int",
+      "keep_fraction?": "bool"
+    },
+    "summary": "make legs read the given theta (host/cal/rezero.py: the only re-zero)",
+    "choices": {
+      "source": [
+        "manual",
+        "skip",
+        "landing"
+      ]
+    }
   }
- },
- {
-  "type": "calrun",
-  "action": "trim",
-  "lease": "lease",
-  "urgent": false,
-  "widget": "cal-trim-<leg>±",
-  "cli": "cal trim LEG DEG",
-  "args": {
-   "leg": "leg",
-   "deg": "num"
-  },
-  "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/cal/caltrim.py; the crank rig: while it is on)",
-  "bounds": {
-   "leg": [
-    0.0,
-    5.0
-   ],
-   "deg": [
-    -2.0,
-    2.0
-   ]
-  }
- },
- {
-  "type": "calrun",
-  "action": "current",
-  "lease": "lease",
-  "urgent": false,
-  "widget": "cal-current",
-  "cli": "cal current MA",
-  "args": {
-   "ma": "ma6"
-  },
-  "summary": "the drives' working current (off only)",
-  "bounds": {
-   "ma": [
-    100.0,
-    3000.0
-   ]
-  },
-  "defaults": {
-   "ma": 1000.0
-  }
- },
- {
-  "type": "calrun",
-  "action": "zero.apply",
-  "lease": "lease",
-  "urgent": false,
-  "widget": "cal-zero-apply-<source>",
-  "cli": "cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
-  "args": {
-   "source": "enum",
-   "legs": "legs",
-   "truth_deg?": "deg6",
-   "expect_rev?": "int",
-   "keep_fraction?": "bool"
-  },
-  "summary": "make legs read the given theta (host/cal/rezero.py: the only re-zero)"
- }
 ]
