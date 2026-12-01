@@ -208,7 +208,7 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, 
 
     vb, p0 = GS.board(doc, rig)
     rows = [r for r in rows if len(r["ids"]) >= MIN_CORNERS]
-    tr = [still(r) for r in rows if r["tag"] in ("train", "home")]
+    tr = [still(r) for r in rows if r["tag"] in ("train", "home", "scan")]  # (scan: a backlash crossed, host/cal/geomrec.py scan_line)
     te = [still(r) for r in rows if r["tag"] == "test"]
     if len(tr) < 12:
         raise ValueError(f"geomfit: {len(tr)} train stills (want at least 12)")

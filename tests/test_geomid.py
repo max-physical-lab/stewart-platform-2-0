@@ -337,3 +337,16 @@ def test_the_judge_gives_the_plate_pose_its_crank_error_is_taken_from(rig_json):
         assert np.array_equal(e, e0) and rms == rms0
         assert pose.shape == (6,) and np.abs(pose[:3] - r["pose"][:3]).max() < 0.5, (pose, r["pose"])
         assert np.abs(pose[3:] - r["pose"][3:]).max() < 0.2, (pose, r["pose"])
+
+
+def test_a_scan_crosses_its_legs_backlash_on_a_line_in_view(rig_json):
+    """host/cal/geomrec.py scan_line: the leg's load runs from one side's SCAN_LOAD to the other's, every pose in BOX, reached and seen."""
+    from kin.lash import load
+
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    for leg in (0, 3):
+        line = GR.scan_line(vb, vb.zeros(), ik0, leg, tries=200)
+        L = np.array([load(ik0, p)[leg] for p in line])
+        assert len(line) == GR.SCAN_STEPS and min(L[0], L[-1]) <= -GR.SCAN_LOAD and max(L[0], L[-1]) >= GR.SCAN_LOAD, L
+        assert ((line >= GR.BOX_LO) & (line <= GR.BOX_HI)).all() and all(ik0.reach(p)[1].all() for p in line)
+        assert np.allclose(np.diff(line, axis=0), (line[1] - line[0]))  # (a straight line, evenly spaced)

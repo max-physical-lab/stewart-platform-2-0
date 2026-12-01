@@ -9,10 +9,16 @@ repeatability test). A pose the hub does not certify is skipped. Each pose is ap
 APPROACH_DEG lower (`approach`), then the pose: the same way into every still (where the backlash then rests is the load's: kin/lash.py). Every HOME_EVERY-th still is home
 (drift and repeatability). Stills are tagged train or test (held out by the fit, host/cal/geomfit.py) to N_TEST of N_TRAIN + N_TEST.
 
+A scan (`scan_line`, step `scan`): for each leg asked, SCAN_STEPS stills on a straight line through home along which that leg's load
+runs from -SCAN_LOAD to +SCAN_LOAD, its backlash crossed. Random stills reverse a leg's load in a few of them only, where a backlash is
+traded against a zero and the camera's turn (docs/geometric-identification.md §8); a scan measures the jump itself. Tagged scan (the fit
+trains on them), each with its leg and its place on the line.
+
 Out: <board dir>/geom/<name>/stills.jsonl, a header line {header: ...} (the store's rev and zero: the encoders' frame the stills are in)
 then one line per still as it is taken, so the fit can run on what is in while the record goes on:
 
     uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--rho R] [--plan]
+    uv run python -m host.cal.geomrec scan NAME --legs 0,1,2 [--steps 13] [--seed 1] [--plan]
     uv run python -m host.cal.geomfit geom <board dir>/geom/NAME       (or calrun.fit geom geom/NAME through the hub)
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal that is not the space's), the legs are left as they are."""
@@ -41,6 +47,8 @@ HOME_EVERY = 8
 NO_STILL_MAX = 3  # stills in a row that the camera does not give: the record stops (the board out of view, camd down)
 SPEED, SETTLE, FRAMES = 0.5, 1.5, 24  # the moves' share of the fastest; s held before a still; frames a still is made of (~1.6 s)
 N_TRAIN, N_TEST = 40, 16
+SCAN_LOAD = 2.5 * CLEAR_LOAD  # load units: a scan's ends, past its leg's change on either side (each side's rest beyond REGION_LOAD 6)
+SCAN_STEPS = 15
 DIR = "geom"
 
 
@@ -57,8 +65,7 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     if np.abs(L0).min() < CLEAR_LOAD:
         raise ValueError(f"design: a leg's load at home {np.round(L0, 1).tolist()} is within {CLEAR_LOAD} of its side's change")
     side0 = np.sign(L0)
-    rng, ids = np.random.default_rng(seed), np.arange(vb.n)
-    w, h = vb.cam0.w, vb.cam0.h
+    rng = np.random.default_rng(seed)
     out: list[np.ndarray] = []
     rev = np.zeros(6, int)
     for _ in range(2000 * n):
@@ -77,8 +84,7 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
         lacking = np.maximum(reversed_min - rev, 0)
         if not (other & (lacking > 0)).any() and len(out) + int(lacking.sum()) >= n:  # (the places left are the reversed ones')
             continue
-        px = vb.predict(p, values, ids)
-        if int(((px[:, 0] > margin) & (px[:, 0] < w - margin) & (px[:, 1] > margin) & (px[:, 1] < h - margin)).sum()) >= min_corners:
+        if _seen(vb, values, p, min_corners, margin):
             out.append(p)
             rev += other
     if len(out) < n:
@@ -87,6 +93,49 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
         raise ValueError(f"design: legs {np.flatnonzero(rev < reversed_min).tolist()} have fewer than {reversed_min} poses with the load "
                          f"on its other side (per leg {rev.tolist()})")
     return np.array(out)[rng.permutation(len(out))]  # (the reversed ones come last as drawn: a record stopped early had none, geom-1201f)
+
+
+def _seen(vb, values: dict, p, min_corners: int, margin: float) -> bool:
+    px = vb.predict(p, values, np.arange(vb.n))
+    w, h = vb.cam0.w, vb.cam0.h
+    return int(((px[:, 0] > margin) & (px[:, 0] < w - margin) & (px[:, 1] > margin) & (px[:, 1] < h - margin)).sum()) >= min_corners
+
+
+def scan_line(vb, values: dict, ik, leg: int, steps: int = SCAN_STEPS, seed: int = 1, tries: int = 400, samples: int = 41,
+              min_corners: int = MIN_CORNERS, margin: float = 20.0) -> np.ndarray:
+    """(steps, 6) poses evenly spaced on a straight line along which `leg`'s load runs from one side's SCAN_LOAD to the other's, every one
+    in BOX, reached and seen; of `tries` random lines through home, the shortest such stretch (in the box's half widths: the least the
+    other legs' loads and the camera's error change along it). ValueError: none found."""
+    from kin.lash import load
+
+    geo, home, half = getattr(ik, "geo", ik), home_pose(), (BOX_HI - BOX_LO) / 2
+    rng, s = np.random.default_rng(seed), np.linspace(-1.0, 1.0, samples)
+    best, best_len = None, np.inf
+    for _ in range(tries):
+        u = rng.uniform(-1, 1, 6) * half
+        P = home + s[:, None] * u
+        ok = ((P >= BOX_LO) & (P <= BOX_HI)).all(1) & np.array([ik.reach(p)[1].all() for p in P])
+        Li = np.array([load(geo, p)[leg] if k else np.nan for p, k in zip(P, ok, strict=True)])
+        c = samples // 2  # (home: the run of reached poses through it)
+        lo, hi = c, c
+        while lo > 0 and ok[lo - 1]:
+            lo -= 1
+        while hi < samples - 1 and ok[hi + 1]:
+            hi += 1
+        far = np.flatnonzero(np.abs(Li[lo:hi + 1]) >= SCAN_LOAD) + lo  # (each side's rest; between two of opposite sign: the change)
+        ends = [(a, b) for a, b in zip(far[:-1], far[1:], strict=True) if np.sign(Li[a]) != np.sign(Li[b])]
+        if not ends:
+            continue
+        a, b = min(ends, key=lambda e: e[1] - e[0])
+        length = (s[b] - s[a]) * float(np.max(np.abs(u) / half))
+        if length >= best_len:
+            continue
+        line = home + np.linspace(s[a], s[b], steps)[:, None] * u
+        if all(ik.reach(p)[1].all() and _seen(vb, values, p, min_corners, margin) for p in line):
+            best, best_len = line, length
+    if best is None:
+        raise ValueError(f"scan_line: no line through home in the box takes leg {leg}'s load from -{SCAN_LOAD} to +{SCAN_LOAD} in view")
+    return best
 
 
 def approach(ik, pose, deg: float = APPROACH_DEG, samples: int = 11) -> np.ndarray:
@@ -131,6 +180,21 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
     if (rev < want).any():  # (an approach dropped some: the design's count is the one kept)
         raise ValueError(f"plan: legs {np.flatnonzero(rev < want).tolist()} keep fewer than {want} poses with the load reversed "
                          f"(per leg {rev.tolist()}; another seed)")
+    return rows
+
+
+def scan_plan(vb, values: dict, ik, legs: list[int], steps: int = SCAN_STEPS, seed: int = 1) -> list[dict]:
+    """The rows of a scan record: for each leg, its line (`scan_line`) in order, each pose {target, pre, tag: scan, leg, s: its place on
+    the line, 0 to 1}; home first and between legs (drift)."""
+    home = home_pose()
+    home_row = {"home": True, "target": home.tolist(), "pre": approach(ik, home).tolist()}
+    rows: list[dict] = [home_row]
+    for leg in legs:
+        line = scan_line(vb, values, ik, leg, steps, seed)
+        for k, p in enumerate(line):
+            rows.append({"home": False, "tag": "scan", "leg": leg, "s": round(k / (len(line) - 1), 4), "target": p.tolist(),
+                         "pre": approach(ik, p).tolist()})
+        rows.append(home_row)
     return rows
 
 
@@ -202,7 +266,7 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
     missed = 0
     with out.open("a") as fh:
         for k, r in enumerate(rows):
-            t = "home" if r["home"] else tag(done, n_train, n_test)
+            t = "home" if r["home"] else r.get("tag") or tag(done, n_train, n_test)
             if t is None:
                 return "done"
             t0 = time.time()
@@ -227,7 +291,8 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
                 continue
             missed = 0
             done[t] = done.get(t, 0) + 1
-            row = {"k": k, "tag": t, "target": r["target"], "pre": r["pre"], "at": time.strftime("%H:%M:%S"), "s": round(time.time() - t0, 2), **st}
+            row = {"k": k, "tag": t, **{f: r[f] for f in ("leg", "s") if f in r}, "target": r["target"], "pre": r["pre"],
+                   "at": time.strftime("%H:%M:%S"), "took": round(time.time() - t0, 2), **st}
             fh.write(json.dumps(row) + "\n")
             fh.flush()
             log(json.dumps({"k": k, "tag": t, "corners": len(st["ids"]), "frames": st.get("frames"), "done": done}))
@@ -236,7 +301,7 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("step", choices=("record",))
+    ap.add_argument("step", choices=("record", "scan"))
     ap.add_argument("name")
     ap.add_argument("--hub", default="real")
     ap.add_argument("--train", type=int, default=N_TRAIN)
@@ -244,6 +309,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--rho", type=float, help="a region's record: poses within rho of the box's half widths from home (geomfit's regions)")
     ap.add_argument("--plan", action="store_true", help="the rows only (moves nothing)")
+    ap.add_argument("--legs", help="scan: the legs whose backlash is crossed (comma-separated)")
+    ap.add_argument("--steps", type=int, default=SCAN_STEPS, help="scan: stills per leg's line")
     a = ap.parse_args()
     if not os.environ.get("SP2_STATE_DIR"):
         raise SystemExit("geomrec: run with the hub's state, SP2_STATE_DIR=~/sp2-state (real) or ~/sp2-state/sim (sim): its store and board dir")
@@ -255,7 +322,11 @@ def main() -> None:
     doc, rig = store().read(), rig_of()
     vb, values = GS.board(doc, rig)
     ik = GS.ik(doc, rig)  # (the legs as the store has them, backlash included: the frame the encoders read)
-    rows = plan(vb, values, ik, a.train, a.test, a.seed, rho=a.rho)
+    legs = None if a.legs is None else [int(x) for x in a.legs.split(",")]
+    if a.step == "scan" and not legs:
+        raise SystemExit("geomrec scan: --legs (comma-separated)")
+    rows = scan_plan(vb, values, ik, legs, a.steps, a.seed) if a.step == "scan" and legs else plan(vb, values, ik, a.train, a.test, a.seed, rho=a.rho)
+    n_train, n_test = (0, 0) if a.step == "scan" else (a.train, a.test)
     if a.plan:
         json.dump(rows, sys.stdout, indent=1)
         return
@@ -265,7 +336,8 @@ def main() -> None:
     c = Client(hub_url(a.hub), who="geomrec")
     c.claim()  # (before the record's directory: a claim refused leaves no name taken)
     d.mkdir(parents=True)
-    header = {"rev": doc.get("rev"), "zero": doc.get("zero"), "turns": doc.get("turns"), "seed": a.seed, "train": a.train, "test": a.test, "rho": a.rho,
+    header = {"rev": doc.get("rev"), "zero": doc.get("zero"), "turns": doc.get("turns"), "seed": a.seed, "train": n_train, "test": n_test, "rho": a.rho,
+              "scan": legs, "scan_load": SCAN_LOAD if legs else None,
               "approach_deg": APPROACH_DEG, "frames": FRAMES, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (d / "stills.jsonl").write_text(json.dumps({"header": header}) + "\n")
     ended = "stopped: did not start"
@@ -273,7 +345,7 @@ def main() -> None:
         if _state(c) != "on":
             c.power("enable", timeout=20)
             time.sleep(1.0)
-        ended = record(c, rows, d / "stills.jsonl", a.train, a.test, log=lambda s: print(s, flush=True))
+        ended = record(c, rows, d / "stills.jsonl", n_train, n_test, log=lambda s: print(s, flush=True))
         if not ended.startswith("stopped"):
             _go(c, home_pose())
             _go(c, np.zeros(6))
