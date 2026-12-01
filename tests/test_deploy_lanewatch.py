@@ -8,6 +8,8 @@ import subprocess
 import threading
 from pathlib import Path
 
+from tests.lane_harness import run_marker
+
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 
@@ -87,7 +89,7 @@ def test_uninstall_lanewatch_restores_the_lane_jobs_it_leaves_demoted(tmp_path):
     tp.write_text('#!/bin/sh\necho "$@" >>"$FAKE_TP_LOG"\n')
     tp.chmod(0o755)
     env = {**env, "SP2_LANEWATCH_TASKPOLICY": str(tp), "FAKE_TP_LOG": str(tmp_path / "tp.log")}
-    job = subprocess.Popen(["sh", "-c", "sleep 120; :", f"/tmp/sp2-run-uninstall-{os.getpid()}-{id(tp)}"])
+    job = subprocess.Popen(["sh", "-c", "sleep 120; :", f"{run_marker()}uninstall-{os.getpid()}-{id(tp)}"])
     threading.Thread(target=job.wait, daemon=True).start()
     try:
         assert _run_install(env).returncode == 0

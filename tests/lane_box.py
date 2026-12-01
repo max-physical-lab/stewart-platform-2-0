@@ -43,7 +43,7 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; esac
         self.set_remote(1, 0)  # the other Mac has room unless a test says otherwise
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
             "PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_MACHINE": me, "SP2_HEAVY_HERE": "1", "SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"),
-            "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": "8", "SP2_PLAT_AVAIL_FILE": str(tmp / "avail"),
+            "SP2_LANE_SLOTS": "8", "SP2_PLAT_AVAIL_FILE": str(tmp / "avail"),
             "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0", "SP2_PLAT_RSS_FILE": str(tmp / "rss"), "SP2_LANE_RAMP_S": "0", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
             "GIT_COMMITTER_EMAIL": "t@t"}
         self.repo = tmp / "repo"

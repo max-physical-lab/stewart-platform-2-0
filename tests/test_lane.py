@@ -1,6 +1,6 @@
 """tools/lane.sh: a job takes ⌈2·n·GB⌉ half-GB slots; a narrow one starts beside a
-wide one, a job that does not fit waits for its slots, the old lanes count while
-held, GB per process defaults by the caller's checkout, and the job's exit status
+wide one, a job that does not fit waits for its slots, GB per process defaults
+by the caller's checkout, and the job's exit status
 comes back. The slots are the RAM less the reserve; a
 job waits while the available memory would fall under the floor."""
 
@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.waiting import wait_until
 from tests.lane_harness import env as lane_env, stderr
 
 env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
@@ -65,68 +64,6 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     go1.touch()
     assert all(p.wait(15) == 0 for p in [*held, wide, narrow])
     assert (tmp_path / "x").exists() and not list((tmp_path / "lane" / "queue").iterdir())
-
-
-@pytest.mark.parametrize(("lock", "weight"), [("heavy.lock", 24), ("old/1.lock", 6)])
-def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
-    """The single lock is 12 GB, a slot of the 3-GB lane 3 GB: 24 and 6 half-GB slots."""
-    go, path = tmp_path / "go", tmp_path / lock
-    path.parent.mkdir(exist_ok=True)
-    old = subprocess.Popen(["lockf", "-k", str(path), "sh", "-c",
-                            f"touch {tmp_path}/held; while [ ! -e {go} ]; do sleep 0.05; done"])
-    path_appears(tmp_path / "held", 10)
-    assert lane(tmp_path, weight + 1, 1, "true").wait(10) == 0  # one spare
-    two = lane(tmp_path, weight + 1, 2, f"touch {tmp_path}/two")
-    time.sleep(NOT_YET_S)
-    assert not (tmp_path / "two").exists()
-    go.touch()
-    assert old.wait(10) == 0 and two.wait(10) == 0
-
-
-def free(lock: Path) -> bool:
-    """Not held: free on one of two probes 0.2 s apart (the guard's own probe holds it for a few ms)."""
-    probe = lambda: subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0
-    return probe() or (time.sleep(0.2) or probe())
-
-
-def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
-    """8 slots, a 4-slot job: no room for an old job (6), so the guard holds the old lane's slot files (the
-    old copies find their lane full); a 2-slot job still starts (the guard's holds do not count); the lane
-    empty, the guard lets go and leaves."""
-    go, old = tmp_path / "go", tmp_path / "old"
-    old.mkdir()
-    job = lane(tmp_path, 8, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
-    path_appears(tmp_path / "a", 60)
-    marks = tmp_path / "lane" / "guard"
-    wait_until(lambda: all((marks / str(o)).exists() for o in range(10)), 60, "the guard left an old slot free")
-    assert not any(free(old / f"{o}.lock") for o in range(10))
-    assert lane(tmp_path, 8, 2, "true").wait(10) == 0
-    go.touch()
-    assert job.wait(10) == 0
-    wait_until(lambda: free(old / "0.lock") and free(tmp_path / "lane" / "guard.lock"), 15, "the guard stayed")
-
-
-def guard_passes(tmp: Path) -> int:
-    """The looks the guard has had so far (tools/lane.sh guard: one a pass over the lanes)."""
-    try:
-        return int((tmp / "lane" / "guard.pass").read_text() or 0)
-    except (FileNotFoundError, ValueError):
-        return 0
-
-
-def test_the_guard_leaves_the_old_lane_room_this_one_has(tmp_path):
-    """Counted in the guard's passes, not seconds: a loaded box delays them, not the verdict."""
-    go, old = tmp_path / "go", tmp_path / "old"
-    old.mkdir()
-    job = lane(tmp_path, 20, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
-    path_appears(tmp_path / "a", 60)
-    wait_until(lambda: not free(tmp_path / "lane" / "guard.lock"), 60, "no guard")
-    seen = guard_passes(tmp_path)
-    while guard_passes(tmp_path) < seen + 10:  # 16 spare: room for an old job beside it, ten looks later still
-        assert free(old / "0.lock") and not list((tmp_path / "lane" / "guard").iterdir())
-        time.sleep(0.05)
-    go.touch()
-    assert job.wait(60) == 0
 
 
 @pytest.mark.parametrize(("args", "slots", "label"), [

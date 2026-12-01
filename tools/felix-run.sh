@@ -52,7 +52,7 @@ main() {
   done
   short=$(git rev-parse --short "$ref")
   id=$ref-$$
-  run=/tmp/sp2-run-$id
+  run=$run_marker$id
   back=$top/design/out/$target_name/$short
   pid=  # set before the traps: an interrupt before the background ssh starts has nothing to kill
 
@@ -79,7 +79,7 @@ main() {
   # its worktree and its job, shipping assets or building its venv, is idle for minutes; a day left them piling up, 11-30).
   # (find, not a glob: felix's login shell is zsh, where an unmatched /tmp/sp2-run-* aborts the command and with it every run, 11-30;
   # /tmp/ with the slash: /tmp is a symlink, which find does not enter)
-  ssh_ "$target" "cd $repo && { for d in \$(find /tmp/ -maxdepth 1 -type d -name 'sp2-run-*' -mmin +60); do \
+  ssh_ "$target" "cd $repo && { for d in \$(find ${run_marker%/*}/ -maxdepth 1 -type d -name $(q "${run_marker##*/}*") -mmin +60); do \
     ! pgrep -f \"\$d\" >/dev/null && { git worktree remove --force \"\$d\" 2>/dev/null || rm -rf \"\$d\"; }; done; git worktree prune; } 2>/dev/null || :"
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \

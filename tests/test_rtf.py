@@ -61,7 +61,6 @@ def test_busy_machine_warns_after_the_quiet_wait_and_still_runs(tmp_path):
 
 def test_lane_hints_at_rtf_for_a_timing_command(tmp_path):
     e = env(tmp_path) | {"SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp_path / "lane"),
-                         "SP2_LANE_OLD": str(tmp_path / "old"), "SP2_LANE_LEGACY": str(tmp_path / "h"),
                          "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5", "SP2_LANE_MAIN": "1"}
     timing = subprocess.run(["sh", str(LANE), "1", "echo", "space.bench"], env=e, capture_output=True, text=True)
     plain = subprocess.run(["sh", str(LANE), "1", "echo", "hello"], env=e, capture_output=True, text=True)

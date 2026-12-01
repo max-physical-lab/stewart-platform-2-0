@@ -51,7 +51,8 @@ log() { echo "$(date '+%F %T') $*" | cut -c1-400 >>"$dir/lanewatch.log"; }
 # tree: the lane jobs (command line holding $match) and their descendants, from one process table a tick (a pgrep per process walked the
 # tree with one full scan each: on a loaded felix beside CI's whole suite, hundreds of processes deep, a tick took past 30 s, 12-01). The
 # match goes to awk through the environment, so awk's own command line does not hold it.
-match=${SP2_LANEWATCH_MATCH:-/tmp/sp2-run-|${SP2_LANE_DIR:-/tmp/sp2-lane-gb}/}
+. "$(dirname "$0")/lane-lib.sh"  # run_marker: the run worktrees' mark (no jq there: this daemon is a launchd job, and lane-lib needs none)
+match=${SP2_LANEWATCH_MATCH:-$run_marker|${SP2_LANE_DIR:-/tmp/sp2-lane-gb}/}
 tree() {
   ps -Ao pid=,ppid=,command= 2>/dev/null | M="$match" awk '
     BEGIN { n = split(ENVIRON["M"], mark, "|") }

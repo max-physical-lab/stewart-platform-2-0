@@ -199,7 +199,7 @@ memguard_up() {  # one watchdog: in its own session, like guard_up
 # fit 2 = never here (never_fits: not even with the lane empty; score = the GB short then). score = 0 when it fits, else the GB that must still be freed before it would: the larger of the slots short (n + every live waiter's slots − spare, in
 # GB) and the memory short (floor + n/2 + unreal − available; a paging machine counts as having none), at least 0.1: what run.sh compares.
 room_report() {
-  scan; _s1=$spare; sleep 0.2; scan  # (a slot the guard or a waiter probes at that instant reads held: twice, the larger)
+  scan; _s1=$spare; sleep 0.2; scan  # (a slot a waiter probes at that instant reads held: twice, the larger)
   [ "$spare" -ge "$_s1" ] || spare=$_s1
   _ahead=$(ahead) _q=0
   for _t in $(ls "$dir/queue" 2>/dev/null); do _w=${_t#*-}; ! kill -0 "${_w%-*}" 2>/dev/null || _q=$((_q + ${_t##*-})); done

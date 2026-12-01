@@ -15,6 +15,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from tests.lane_harness import run_marker
+
 ROOT = Path(__file__).resolve().parent.parent
 WATCH = ROOT / "tools" / "lanewatch.sh"
 ENDPOINTS = ROOT / "deploy" / "endpoints.json"
@@ -56,8 +58,8 @@ def _fake_taskpolicy(tmp: Path) -> Path:
 
 
 def _job(tmp: Path):
-    """A lane job's tree: a shell whose command line holds /tmp/sp2-run- (as lane jobs do), and a child sleep."""
-    run = f"/tmp/sp2-run-test-{os.getpid()}-{time.monotonic_ns()}"
+    """A lane job's tree: a shell whose command line holds the run marker (as lane jobs do), and a child sleep."""
+    run = f"{run_marker()}test-{os.getpid()}-{time.monotonic_ns()}"
     p = subprocess.Popen(["sh", "-c", "sleep 120 & wait", run])
     time.sleep(0.3)
     child = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
@@ -67,7 +69,7 @@ def _job(tmp: Path):
 def _env(tmp: Path, url: str, ticks: int) -> dict:
     return {**os.environ, "SP2_LEGS_STATUS_URL": url, "SP2_LANEWATCH_PERIOD": "0.1", "SP2_LANEWATCH_TICKS": str(ticks),
             "SP2_LANEWATCH_TASKPOLICY": str(tmp / "taskpolicy"), "SP2_LANEWATCH_DIR": str(tmp / "watch"), "FAKE_TP_LOG": str(tmp / "tp.log"),
-            "SP2_LANEWATCH_MATCH": f"/tmp/sp2-run-test-{os.getpid()}-"}  # this test's jobs (_job), not the machine's real lanes
+            "SP2_LANEWATCH_MATCH": f"{run_marker()}test-{os.getpid()}-"}  # this test's jobs (_job), not the machine's real lanes
 
 
 def _calls(tmp: Path) -> str:

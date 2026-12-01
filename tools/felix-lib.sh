@@ -1,11 +1,12 @@
 # Sourced (`. tools/felix-lib.sh`, not run) by tools/felix-run.sh and tools/felix-gc.sh:
 # what a throwaway checkout on felix needs of
 # its script. The caller sets $tool (its name, for warnings) and, for
-# felix_hold / felix_cleanup, $id (<sha>-<pid>) and $run (/tmp/sp2-run-$id).
-# The hosts: deploy/endpoints.json (the one table; no fallback here, or there would be two)
+# felix_hold / felix_cleanup, $id (<sha>-<pid>) and $run ($run_marker$id, from tools/lane-lib.sh).
+# The hosts: deploy/endpoints.json (the one table; no fallback here, or there would be two). Also the ssh to them: ssh_ below.
 endpoints=${here:-$(dirname "$0")}/../deploy/endpoints.json
 command -v jq >/dev/null 2>&1 && [ -r "$endpoints" ] || { echo "${tool:-felix}: needs jq and $endpoints (the host table)" >&2; exit 2; }
 felix=$(jq -r .hosts.felix.ssh "$endpoints") oscar=$(jq -r .hosts.oscar.ssh "$endpoints")
+. "${here:-$(dirname "$0")}/lane-lib.sh"  # run_marker, the one spelling of the run worktree's path
 repo=project/max-physical-lab/stewart-platform-2-0
 # The Mac a run goes to: felix, or oscar (SP2_REMOTE=oscar: tools/run.sh sends a job there from felix when oscar has the room; it may be asleep,
 # and its main checkout is a person's working copy: felix-run never fast-forwards it). Everything below says "felix" for the default.
@@ -16,7 +17,8 @@ case $target_name in
   *) echo "${tool:-felix}: SP2_REMOTE is felix or oscar, not '$target_name'" >&2; exit 2 ;;
 esac
 
-ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$@"; }
+# ssh_ [host] …: ssh with the batch options; $ssh_timeout (default 10) is the connect timeout in seconds (where.sh asks 4).
+ssh_() { ssh -o BatchMode=yes -o ConnectTimeout="${ssh_timeout:-10}" -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$@"; }
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
 
 # felix_hold: /tmp/sp2-lock-$id stays locked on felix from now until this shell

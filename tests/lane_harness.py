@@ -6,6 +6,15 @@ from pathlib import Path
 
 import pytest
 
+ROOT = Path(__file__).resolve().parent.parent
+LANE_LIB = ROOT / "tools" / "lane-lib.sh"
+
+
+def run_marker() -> str:
+    """The path mark of every run worktree on felix, read from its owner (tools/lane-lib.sh): a test that fakes a lane job names it."""
+    return subprocess.run(["sh", "-c", f'. "{LANE_LIB}"; printf %s "$run_marker"'], capture_output=True, text=True, check=True).stdout
+
+
 # Every SP2_* variable is stripped from the inherited environment: the lane tests stripped three different
 # prefix sets, and their union is all of SP2_*, so no knob of the developer's shell reaches a lane run.
 def inherited_env() -> dict:
@@ -14,11 +23,10 @@ def inherited_env() -> dict:
 
 def env(tmp: Path, slots: int | str | None = None, **extra: str) -> dict:
     """The environment of a lane.sh run under `tmp`, the base of every lane test (`extra` wins). It runs THIS lane.sh
-    (MAIN), with its lane dir, old dir and legacy lock under `tmp`; the machine is not swapping (the real memory gate has
-    its own tests); the guard looks every 0.1 s and does not ramp (tests count its passes, not wait for a ramp)."""
-    e = inherited_env() | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
-                           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_PLAT_SWAPPING": "0",
-                           "SP2_LANE_RAMP_S": "0", "SP2_LANE_GUARD_TICK": "0.1"}
+    (MAIN), with its lane dir under `tmp`; the machine is not swapping (the real memory gate has its own tests); the
+    lane does not ramp (its tests do not wait for one)."""
+    e = inherited_env() | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_PLAT_SWAPPING": "0",
+                           "SP2_LANE_RAMP_S": "0"}
     if slots is not None:
         e["SP2_LANE_SLOTS"] = str(slots)
     return e | extra
@@ -35,8 +43,8 @@ def track(obj):
 
 @pytest.fixture(autouse=True)
 def reaped(tmp_path):
-    """Every lane job, holder, waiter, guard and watchdog a test starts under its tmp_path is gone when the test ends, pass or fail
-    (a job left behind kept its lane slot and its guard for ~46 min, and failed the next test's lane)."""
+    """Every lane job, holder, waiter and watchdog a test starts under its tmp_path is gone when the test ends, pass or fail
+    (a job left behind kept its lane slot for ~46 min, and failed the next test's lane)."""
     yield tmp_path
     while _OPEN:
         _OPEN.pop().close()
@@ -50,7 +58,7 @@ def stderr(p: subprocess.Popen[str]) -> str:
 
 def reap(tmp: Path) -> list[int]:
     """SIGCONT then SIGKILL every process whose command names <tmp> (the test's lane jobs, waiters, guard and watchdog), and the whole group of
-    each one that leads its own (guard_up/memguard_up setsid: the `sh lane.sh --guard` under the lockf does not name <tmp>). A failed watchdog
+    each one that leads its own (memguard_up setsid: the `sh lane.sh --memguard` under the lockf does not name <tmp>). A failed watchdog
     test once left 8 processes, some stopped, alive for 20 min under a deleted worktree."""
     import os
     import signal

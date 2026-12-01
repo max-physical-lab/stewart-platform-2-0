@@ -7,6 +7,8 @@ import plistlib
 import re
 from pathlib import Path
 
+from tests.lane_harness import run_marker
+
 ROOT = Path(__file__).resolve().parent.parent
 WATCH = ROOT / "tools" / "lanewatch.sh"
 PLIST = ROOT / "deploy" / "launchd" / "com.stewart2.real.plist.in"
@@ -19,12 +21,13 @@ def _plist() -> dict:
 
 def test_the_watchdog_demotes_only_lane_job_trees():
     text = WATCH.read_text()
-    assert re.search(r"match=\$\{SP2_LANEWATCH_MATCH:-/tmp/sp2-run-\}", text), "the watchdog's tree is no longer the /tmp/sp2-run- processes"
+    assert re.search(r"\. \"\$\(dirname \"\$0\"\)/lane-lib\.sh\"", text) and "match=${SP2_LANEWATCH_MATCH:-$run_marker|" in text, \
+        "the watchdog's tree is no longer the run worktrees' processes (tools/lane-lib.sh run_marker)"
 
 
 def test_the_real_hub_command_line_is_not_a_lane_job():
     args = " ".join(_plist()["ProgramArguments"])
-    assert "/tmp/sp2-run-" not in args, args  # so lanewatch's tree never holds the hub
+    assert run_marker() not in args, args  # so lanewatch's tree never holds the hub
 
 
 def test_the_real_hub_runs_at_nice_zero_and_interactive():

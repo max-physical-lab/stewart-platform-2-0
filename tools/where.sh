@@ -11,11 +11,12 @@ set -u
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
 here=$(dirname "$0")
 command -v plat_ncpu >/dev/null 2>&1 || . "$here/plat.sh"
+command -v lane_slot_free >/dev/null 2>&1 || . "$here/lane-lib.sh"
 
 probe() {  # this machine's facts, as lines the report below prints
   n=$(plat_laneslots) free=0 i=0
   while [ $i -lt "$n" ]; do
-    lockf -k -s -t 0 "$dir/$i.lock" true && free=$((free + 1))
+    lane_slot_free "$dir/$i.lock" && free=$((free + 1))
     i=$((i + 1))
   done
   echo "lane $free $n $(plat_availgb) $(plat_loadavg) $(plat_ncpu) ${SP2_LANE_FLOOR_GB:-2} $(plat_swapping)"
@@ -58,16 +59,16 @@ report() {  # report <name> <this machine?> : the probe's lines (here, or over s
 
 if [ "${1:-}" = --probe ]; then probe; exit 0; fi  # (the other machine runs only this: it has no checkout, so the table is read below)
 
-endpoints="$here/../deploy/endpoints.json"
-oscar=$(jq -r .hosts.oscar.ssh "$endpoints") && felix=$(jq -r .hosts.felix.ssh "$endpoints") || { echo "where: needs jq and $endpoints" >&2; exit 2; }
+tool=where
+. "$here/felix-lib.sh"  # the host table ($oscar, $felix) and ssh_ (tools/felix-lib.sh: jq and deploy/endpoints.json, or it says so and exits 2)
 
 me=$(plat_machine); [ "$me" != unknown ] || me=  # (tools/plat.sh: by the Tailscale IP)
 for r in oscar felix; do
   if [ "$r" = "$me" ] || { [ -z "$me" ] && [ "$r" = oscar ]; }; then  # no Tailscale IP of either: this machine reports as oscar
     report "$r (here)" "$(probe)"
   else
-    eval "host=\$$r"
-    report "$r" "$(cat "$here/plat.sh" "$0" | ssh -o BatchMode=yes -o ConnectTimeout=4 "$host" 'sh -s -- --probe' 2>/dev/null)"
+    host=$oscar; [ "$r" = oscar ] || host=$felix
+    report "$r" "$(cat "$here/plat.sh" "$here/lane-lib.sh" "$0" | ssh_timeout=4 ssh_ "$host" 'sh -s -- --probe' 2>/dev/null)"
   fi
 done
 # this checkout's web/assets: what felix-run would ship from here (host/tools/assetspair.py: the leaf judge and the pair: fresh or stale, and why)

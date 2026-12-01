@@ -21,15 +21,15 @@ main() {
   esac
   . "$(dirname "$0")/felix-lib.sh"
   script=$(cat <<'REMOTE'
-dry=$1; cd ~/"$2" || exit 1
+dry=$1; cd ~/"$2" || exit 1; marker=$3
 say() { if [ "$dry" = 1 ]; then echo "would: $*"; else echo "$*"; fi; }
 do_() { [ "$dry" = 1 ] || "$@"; }
 held() { lockf -ksn -t 0 "$1" true; [ $? -eq 75 ]; }  # 75: EX_TEMPFAIL, the lock is held (69: no such file)
 live() { held "/tmp/sp2-lock-$2" || pgrep -f "$1(/| |\$)" >/dev/null; }
 gone=
-for d in /tmp/sp2-run-*; do
+for d in "$marker"*; do
   [ -d "$d" ] || continue
-  id=${d##*/}; id=${id#sp2-*-}
+  id=${d#"$marker"}
   if live "$d" "$id"; then echo "busy: $d"; continue; fi
   say "remove worktree $d"
   do_ git worktree remove --force "$d" 2>/dev/null || do_ rm -rf "$d"
@@ -40,7 +40,7 @@ git for-each-ref --format='%(refname)' refs/runs | while read -r r; do
   id=${r#refs/runs/}; id=${id%%/*}
   busy=0
   held "/tmp/sp2-lock-$id" && busy=1
-  for d in /tmp/sp2-run-$id; do
+  for d in "$marker$id"; do
     [ ! -e "$d" ] || case " $gone " in (*" $d "*) ;; (*) busy=1 ;; esac  # a dry run left it
   done
   [ $busy -eq 0 ] || continue
@@ -54,7 +54,7 @@ done
 exit 0
 REMOTE
 )
-  ssh_ "$target" "sh -c $(q "$script") sh $dry $(q "$repo")"
+  ssh_ "$target" "sh -c $(q "$script") sh $dry $(q "$repo") $(q "$run_marker")"
   exit 0
 }
 main "$@"

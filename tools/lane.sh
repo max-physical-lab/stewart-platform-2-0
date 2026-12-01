@@ -18,7 +18,7 @@
 # the numbers and the largest -m / n that fits (tools/lane-mem.sh never_gate). What a RUNNING job holds is measured, not
 # taken from its -m (2026-10-24: 4 jobs declared 2.5 GB, held 3.3 GB, all admitted, oscar at load 128 / 8.9 GB swap):
 # tools/lane-mem.sh charges max(declared, RSS of its process tree), a young job its declared size plus a ramp
-# allowance, and `--memguard`, a watchdog started like `--guard`, SIGSTOPs the newest job's tree when the machine
+# allowance, and `--memguard`, a watchdog started beside each lane, SIGSTOPs the newest job's tree when the machine
 # runs out of memory or pages and SIGCONTs it when there is room (docs/compute.md). A sim process held
 # 2.1–2.6 GB until the plant and the host's dynamics dropped the visual
 # meshes (plant/visual.py, host/rules/dynamics.py: Plant('golf') 941 → 108 MB);
@@ -37,16 +37,6 @@
 # gate before the batch's jobs), arrival order within a number. Waiting is all it does: a job
 # that runs is never stopped for a newer one.
 #
-# The old lanes (copies of this script in older worktrees) count while held:
-# each of the 3-GB lane's slots /tmp/sp2-lane/<0-9>.lock as 6, the single lock
-# /tmp/sp2-heavy.lock as 24 (both read twice 0.2 s apart: not another waiter's
-# probe). The old copies cannot see this lane, so a guard (`--guard`, one per
-# lane, its own session, started by any job or waiter, gone 5 s after the
-# lane empties) holds the old lane's free slot files while this lane has no
-# room for an old job (6 slots) beside its queue's head: the old copies find
-# their lane full. Its holds ($SP2_LANE_DIR/guard/<i> names the guard) are not
-# counted. It never waits on a lock: no cycle with the jobs or the old copies.
-#
 # Local by default (user, 2026-10-23: oscar and felix are full lanes, memory-gated; felix's through
 # tools/felix-run.sh). This script only ever queues HERE: `sh tools/run.sh` (same arguments) puts the job on whichever Mac has room, asking
 # `lane.sh --room [-m GB] <n>` (one line: would it be admitted now, else how many GB short; nothing started).
@@ -62,12 +52,13 @@ set -u
 # checkout detection and the forwarded tree, stay the caller's.
 # SP2_LANE_MAIN is set by the hand-over itself (no loop) and by the lane's own tests, which run this very file.
 _main=$HOME/project/max-physical-lab/stewart-platform-2-0/tools
-if [ -z "${SP2_LANE_MAIN:-}" ]; then  # (lane.sh, and the two files it sources: any of them stale hands over)
-  for _f in lane.sh lane-mem.sh plat.sh; do
+if [ -z "${SP2_LANE_MAIN:-}" ]; then  # (lane.sh, and the files it sources: any of them differing hands over)
+  for _f in lane.sh lane-mem.sh plat.sh lane-lib.sh; do
     if [ -f "$_main/$_f" ] && ! cmp -s "$_main/$_f" "$(dirname "$0")/$_f"; then SP2_LANE_MAIN=1 exec sh "$_main/lane.sh" "$@"; fi
   done
 fi
 . "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux
+. "$(dirname "$0")/lane-lib.sh"  # lane_slot_free: the one per-slot probe (where.sh uses it too)
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 [ -n "${SP2_LANE_SLOTS:-}" ] || SP2_LANE_SLOTS=$(plat_laneslots)
 # SP2_LANE_CAP, when set, caps the slots here (an exported SP2_LANE_SLOTS too; the lane's own tests).
@@ -76,32 +67,24 @@ if [ -n "${SP2_LANE_CAP:-}" ] && [ "$SP2_LANE_SLOTS" -gt "$SP2_LANE_CAP" ]; then
 fi
 N=$SP2_LANE_SLOTS
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
-old=${SP2_LANE_OLD:-/tmp/sp2-lane}
-legacy=${SP2_LANE_LEGACY:-/tmp/sp2-heavy.lock}
-OLD="0 1 2 3 4 5 6 7 8 9"
-mkdir -p "$dir/queue" "$dir/guard"
+mkdir -p "$dir/queue"
 me=
 over=0 unreal=0 charged=0
 . "$(dirname "$0")/lane-mem.sh"  # what the running jobs hold, and the watchdog
 
 held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
-  ! lockf -k -s -t 0 "$1" true && { sleep 0.2; ! lockf -k -s -t 0 "$1" true; }
+  ! lane_slot_free "$1" && { sleep 0.2; ! lane_slot_free "$1"; }
 }
-ours() {  # ours <i>: the guard holds the old lane's slot <i>
-  [ -s "$dir/guard/$1" ] && kill -0 "$(cat "$dir/guard/$1")" 2>/dev/null
-}
-scan() {  # free, nfree: this lane's free slots; spare: nfree less what the old lanes hold and what the running jobs hold beyond their -m
+scan() {  # free, nfree: this lane's free slots; spare: nfree less what the running jobs hold beyond their -m
   free= nfree=0 i=0
   while [ $i -lt "$N" ]; do
-    lockf -k -s -t 0 "$dir/$i.lock" true && { free="$free $i"; nfree=$((nfree + 1)); }
+    lane_slot_free "$dir/$i.lock" && { free="$free $i"; nfree=$((nfree + 1)); }
     i=$((i + 1))
   done
   spare=$nfree
-  for o in $OLD; do [ ! -e "$old/$o.lock" ] || ours $o || ! held "$old/$o.lock" || spare=$((spare - 6)); done
-  ! held "$legacy" || spare=$((spare - 24))
   lane_account; spare=$((spare - over))
 }
-ahead() {  # the need of the oldest live waiter queued before this one ($me; the guard: the head's)
+ahead() {  # the need of the oldest live waiter queued before this one ($me)
   for t in $(ls "$dir/queue" | sort -t- -k1,1n -k2,2n); do
     [ "$dir/queue/$t" != "$me" ] || { echo 0; return; }
     q=${t#*-}
@@ -110,35 +93,6 @@ ahead() {  # the need of the oldest live waiter queued before this one ($me; the
   done
   echo 0
 }
-guard() {
-  idle=0 pass=0
-  while [ $idle -lt 5 ]; do
-    pass=$((pass + 1)) && echo $pass >"$dir/guard.pass"  # (read by tests/test_lane.py: passes, not seconds, say the guard had its look)
-    scan
-    head=$(ahead)
-    if [ "$nfree" -eq "$N" ] && [ "$head" -eq 0 ]; then idle=$((idle + 1)); else idle=0; fi
-    if [ $idle -eq 0 ] && [ "$spare" -lt $((6 + head)) ]; then
-      for o in $OLD; do
-        if [ -e "$dir/guard/$o" ]; then  # held, unless its holder is gone
-          ! lockf -k -s -t 0 "$old/$o.lock" true || rm -f "$dir/guard/$o"
-        else  # the marker is written under the lock and removed before it frees
-          lockf -k -s -t 0 "$old/$o.lock" sh -c 'echo "$2" >"$1"; while [ -e "$1" ] && kill -0 "$2"; do sleep 1; done
-            rm -f "$1"' guard "$dir/guard/$o" $$ >/dev/null 2>&1 &
-        fi
-      done
-    else
-      rm -f "$dir/guard/"*
-    fi
-    sleep "${SP2_LANE_GUARD_TICK:-1}"
-  done
-  rm -f "$dir/guard/"*
-}
-guard_up() {  # one guard: started in its own session (the caller's process group may be killed under it)
-  lockf -k -s -t 0 "$dir/guard.lock" true || return 0
-  (perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' lockf -k -s -t 0 "$dir/guard.lock" sh "$0" --guard \
-    </dev/null >/dev/null 2>&1 &)
-}
-[ "${1:-}" != --guard ] || { guard; exit 0; }
 [ "${1:-}" != --memguard ] || { memguard; exit 0; }
 room=; [ "${1:-}" != --room ] || { room=1; shift; }  # --room [-m GB] <n>: would it be admitted now? One line, nothing started (room_report, tools/lane-mem.sh; tools/run.sh)
 
@@ -242,15 +196,13 @@ while :; do
     pick=$(echo $free | cut -d ' ' -f "1-$n")
     echo "lane: $n of $N slots ($p × $gb GB) after $(($(date +%s) - t0)) s" >&2
     memguard_up  # the watchdog watches it
-    guard_up
     # Each slot one lockf around the next, the highest first (one order for every job: no cycle). Up to
-    # 1 s for each: a waiter's or the guard's probe holds a slot for a few ms (with -t 0 it failed 2 of
+    # 1 s for each: a waiter's probe holds a slot for a few ms (with -t 0 it failed 2 of
     # 3 admissions in a busy lane); a slot taken since the scan is 75: scan again.
     (for s in $pick; do set -- lockf -k -s -t 1 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
     [ $r -eq 75 ] || exit $r
     job_del  # a slot taken since the scan: not running yet
   fi
-  guard_up
   sleep 2
 done
