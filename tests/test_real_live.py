@@ -55,10 +55,12 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     assert frame["host"]["tick"]["n"] > 0 and frame["host"]["link"]["sent"] >= 0
 
 
-def test_the_real_hub_hello_carries_the_judge_table(session):
+def test_the_reallive_hello_on_the_emulator_carries_the_judge_table(session):
+    """The hello of host/served/reallive.py (the real path's own builder; its machine here is the emulated G474, `emu`): the judge is at the top
+    level, not under sim, which the catch page reads from every machine's hello."""
     live, _, _ = session
     hello = json.loads(json.dumps(live.hello()))
-    assert hello["judge"] == judge_table() and "landed_mm" not in hello["sim"]  # every machine's hello, outside sim (the catch page reads it)
+    assert hello["machine"] == "emu" and hello["judge"] == judge_table() and "landed_mm" not in hello["sim"]
 
 
 def test_the_gate_never_parks_the_host(session):

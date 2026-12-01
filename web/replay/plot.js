@@ -7,7 +7,8 @@ const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 };
 
-// The settle band is the run's own settle_mm (host/record.py run_doc); a run without one draws no band.
+// The settle band is the run's own meta.settle_mm (host/tapes/tape_export.py run_doc). A run recorded before that has none, and draws no
+// band: the number is not copied into the page. The axis floor (10 mm) does not depend on the band.
 // onSeek(t): a click or drag at time t (s).
 export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
   const canvas = document.createElement('canvas');
@@ -35,7 +36,7 @@ export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const t = run.t, T1 = t[t.length - 1], band = run.settle_mm;
-    const top = nice(Math.max(band ? band * 2 : 1, ...run.truth.map(dist))); // (1 mm: the axis's floor for a run with no band)
+    const top = nice(Math.max(10, ...run.truth.map(dist))); // 10 mm floor: the axis as it was (2 × the 5 mm band), whatever the run's band
     const x = (s) => L + (s / T1) * (w - L - R), y = (v) => T + (1 - v / top) * (h - T - B);
     g.font = `${tok('--text-chart')} ${tok('--font-mono')}`;
     g.fillStyle = tok('--panel-muted');

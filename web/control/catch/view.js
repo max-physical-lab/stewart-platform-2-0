@@ -80,6 +80,8 @@ export function makeCatch(app, { sim, desk, feed }) {
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {
       if (!on || base.tone === 'alarm') return base; // the host holding wins
+      // no simulated world (the real machine's hello has no sim, its frames no ball): nothing to judge, and the page says so
+      if (!world) return { text: 'no ball source', tone: 'cool', say: 'this machine has no simulated ball, so no catch is judged here', detail: base.detail };
       if (!judge) return { text: 'not judged', tone: 'cool', say: 'hello gives no catch thresholds', detail: base.detail };
       const c = catchStatus(state, { settle_mm: judge.settle_mm, height: dropH });
       return c ? { ...c, detail: base.detail } : base;

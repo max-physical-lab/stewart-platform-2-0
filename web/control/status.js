@@ -63,7 +63,7 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (mode === 'move') return { text: 'waiting for Go', tone: 'cool', detail: d,
     say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };
   return { text: 'tracking', tone: 'cool', detail: d,
-    say: `the host shapes the slider target into ${show(words.f5Hz)} Hz crank angles the drives can follow`};
+    say: `the host shapes the slider target into ${show(words.f5Hz)} Hz crank angles the drives can follow` };
 }
 
 // The page's gate (main.js gateOf): what it may send the host, and why it may not. gate {up, paused, off, lead}:

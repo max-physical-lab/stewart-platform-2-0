@@ -123,12 +123,16 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
 
 def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_path):
     """The exporter of 9666fcab (script_doc over the header's top-level keys) gave this tape's document exactly this meta; the export keeps it
-    and adds `script_t0`, which the header held at the top level and the old exporter did not read."""
+    and adds `script_t0`, which the header held at the top level and the old exporter did not read, and `settle_mm` (the replay's band:
+    every run carries the judge's settle, D15)."""
+    from plant.drop import judge_table
+
     p = write_run(tmp_path / "old1.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     res = tape_export.export(p, tmp_path / "runs")
     m = json.loads(Path(res["path"]).read_text())["meta"]
     assert m == {"calibration_sha": "cafe", "cfg": 2, "ended": "done", "fw": 1, "git": "abc1234", "kind": "script", "loop": {"ticks": 1000},
                  "machine": "emu", "params": {"secs": 5.0}, "rate": 200.0, "script": "excite", "script_t0": 52.5,
+                 "settle_mm": judge_table()["settle"],
                  "tape": {"file": "old1.tape.jsonl.gz", "schema": tape.SCHEMA, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()},
                  "trim": [0.0] * 6}
 

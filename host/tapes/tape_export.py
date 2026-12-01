@@ -29,6 +29,7 @@ from host import robotjson
 from host.cranklevel.rigmap import to_target
 from host.tapes import tape, tapestat
 from host.tapes.tape import TapeFile, json_safe, run_meta
+from plant.drop import judge_table
 from plant import joints
 
 FPS = 200  # a sample every 5 ms
@@ -63,7 +64,7 @@ def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_
     flat = [[x for leg in row for x in leg] for row in q]
     ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
     return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=fps, scene=robotjson.SCENE, t=t, q=flat,
-                       base=[{"pose": p} for p in pose], meta=json_safe(meta),
+                       base=[{"pose": p} for p in pose], meta=json_safe({"settle_mm": judge_table()["settle"], **meta}),
                        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}})
 
 

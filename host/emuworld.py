@@ -8,7 +8,7 @@ frame's `sim` say what only a simulation has."""
 from __future__ import annotations
 
 from control.balancer import ControlSpec
-from plant.drop import SETTLE_MM
+from plant.drop import judge_table
 
 KEEP_UP = 0.95  # rt under this share of k is behind
 PASSED = ("type", "action")  # the command's own; the rest is the hand's (xy, height, v, roll …), as world.ball reads them
@@ -41,7 +41,7 @@ def disturb(live, page, msg: dict) -> None:
     emu = live.session.emulator
     if emu is None:
         raise ValueError("no emulator in this session")
-    band = [list(ControlSpec().target), SETTLE_MM] if msg["action"] == "disturb" and live.session.mode == "balance" else None
+    band = [list(ControlSpec().target), judge_table()["settle"]] if msg["action"] == "disturb" and live.session.mode == "balance" else None
     emu.disturb({**msg, **({"band": band} if band is not None else {})})  # (the page's message as the Disturber takes it)
 
 
