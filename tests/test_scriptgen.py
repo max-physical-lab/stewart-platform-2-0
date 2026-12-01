@@ -55,8 +55,18 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
     assert scriptgen.speed(fast, HOME, 200, 1e9)["cap"] < 1e9  # never above the host's ceiling
 
 
+def test_a_negative_or_non_finite_vmax_is_refused_not_certified_with_no_limit():
+    fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
+    for bad in (-10, -1e-9, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            scriptgen.speed(fast, HOME, 200, bad)
+    with pytest.raises(ValueError):
+        realscripts.params("wave", {"vmax": -10, "amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1})
+    assert scriptgen.speed(fast, HOME, 200, 0.0)["cap"] == scriptgen.speed(fast, HOME, 200, None)["cap"]  # 0: the host's ceiling
+
+
 def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_it_at_the_tick():
-    """A script is certified at the acceleration cap too, on its continuous peak (scriptgen.FINE), so the runtime guard
+    """2026-11-30: a script is certified at the acceleration cap too, on its continuous peak (scriptgen.FINE), so the runtime guard
     (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
     from host.safety import accel
     from host.dynamics import Dynamics

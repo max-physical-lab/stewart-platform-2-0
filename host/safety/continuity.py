@@ -84,6 +84,8 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
         q, fr = tuple(float(x) for x in d["q_rad"]), d["frame"]
         if d["v"] != 1 or not q or not all(map(math.isfinite, q)) or not _is_mapping(fr) or not {"sign", "turns"} <= fr.keys():
             return None
+        # sign/turns are not type-checked: they enter only through len() and == against the caller's frame (a non-int entry
+        # fails it; 1.0 and True equal 1, the same value), and the one unframed reader has no caller in the host
         if not len(q) == len(fr["sign"]) == len(fr["turns"]) or (frame is None and len(q) != N_LEGS):
             return None
         if frame is not None and (fr["sign"], fr["turns"]) != (list(frame["sign"]), list(frame["turns"])):

@@ -19,6 +19,7 @@ home. `{type: script, name: excite, scale, secs, taper}` runs it, `{type: record
 
 from __future__ import annotations
 
+import math
 import threading
 from collections.abc import Mapping
 from typing import Any
@@ -66,6 +67,8 @@ def params(name: str, msg: dict) -> dict:
         vs = v if k == "amp" and isinstance(v, list) and len(v) == 6 else [v]
         if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in vs):
             raise ValueError(f"{name} {k}: {'one number or six' if k == 'amp' else 'a number'}")
+    if not 0 <= out["vmax"] < math.inf:  # the wire's entry: a negative or non-finite vmax is refused here, not certified
+        raise ValueError(f"{name} vmax: a finite number >= 0 (deg/s; 0: the host's ceiling), got {out['vmax']!r}")
     return {k: (int(v) if k in INTS else [float(x) for x in v] if isinstance(v, list) else float(v)) for k, v in out.items()}
 
 

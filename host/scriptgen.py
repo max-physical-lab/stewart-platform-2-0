@@ -12,6 +12,7 @@ that holds both caps, `stretched` slows a script down to it (the same path, in m
 
 from __future__ import annotations
 
+import math
 import numpy as np
 from numpy.typing import ArrayLike
 from scipy import signal
@@ -113,12 +114,14 @@ def crank_motion(script: Script, home, rate: float, crank_q) -> tuple[float, flo
 
 
 FINE = 8  # samples per host tick for a script's continuous peaks: the central second difference reads a peak low by about (2πf·h)²/12;
-#   Excite ×0.25: 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
+#   Excite ×0.25 (2026-11-30): 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
 
 
 def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> dict[str, float]:
     """{peak: `script`'s fastest crank (deg/s), cap: min(vmax, the host's ceiling) (vmax 0 or None: the ceiling), k: the slow-down to it (≥ 1)}.
     The ceiling is the planner's (host/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
+    if vmax is not None and not 0 <= vmax < math.inf:  # 0: the ceiling; a negative or non-finite cap would certify with no limit
+        raise ValueError(f"speed: vmax must be a finite number >= 0 deg/s (0: the host's ceiling), got {vmax!r}")
     from plant.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
     from .dynamics import model_for
@@ -127,8 +130,10 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     dyn = model_for(rig_of())
     ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))
     cap = min(ceiling, vmax or ceiling)
+    if not cap > 0:  # k = peak / cap would turn negative, and the max below would hide it as k = 1
+        raise ValueError(f"speed: cap {cap!r} deg/s is not positive")
     peak, acc = crank_motion(script, home, rate, dyn.crank_q)
-    # The speed rule alone certified scripts: the acceleration cap is the script's too. Slowing by k divides the
+    # 2026-11-30: the speed rule alone certified scripts: the acceleration cap is the script's too. Slowing by k divides the
     # continuous peaks by k and k² exactly (the same path in k times the time)
     return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_PLAN))), "accel": acc}
 

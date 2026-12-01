@@ -86,7 +86,7 @@ def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, An
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/tapes/tape_export.py export; the run list, index.json,
     made again) -> {name, path, samples}. meta.git and meta.calibration_sha (the source's commit, the calibration file as it is now) come
     from the tape's provenance builder, the same as a legs run's header. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
-    session's folders, passed in: the certify worker is a process started once, its environment the first session's (a test's
+    session's folders, passed in: the certify worker is a process started once, its environment the first session's (2026-11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
     from host.tapes.tape import json_safe
     from host.tapes.tape_export import export

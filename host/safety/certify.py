@@ -10,6 +10,7 @@ the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelle
 from __future__ import annotations
 
 import atexit
+import math
 import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
@@ -34,12 +35,12 @@ class Call(Protocol):
 
 
 def speed_ceiling(params: dict[str, object]) -> float | None:
-    """The script's speed ceiling (deg/s) from the page's params: a number, or absent (None). Anything else is a ValueError (an assert would vanish under -O)."""
+    """The script's speed ceiling (deg/s) from the page's params: a finite number >= 0 (0: the host's ceiling), or absent (None). Anything else is a ValueError (an assert would vanish under -O)."""
     v = params.get("vmax")
     if v is None:
         return None
-    if isinstance(v, bool) or not isinstance(v, int | float):
-        raise ValueError(f"vmax must be a number (deg/s) or absent, got {v!r}")
+    if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v < math.inf:  # a negative cap would certify with no limit
+        raise ValueError(f"vmax must be a finite number >= 0 (deg/s; 0: the host's ceiling) or absent, got {v!r}")
     return float(v)
 
 
