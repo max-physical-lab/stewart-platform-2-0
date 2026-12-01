@@ -44,8 +44,7 @@ class Log(Protocol):  # host/log's EventLog: add(kind, **fields)
 
 class KeeperMachine(Protocol):
     """The machine the keeper reads and sets (host/served/realmachine.py RealMachine, the link's facts): its clock, the calibration the
-    frame is counted in, qok, lost and rx (read: properties), the hold on Enable and the Enable check it installs (set). `jumps` is read
-    with getattr: the simulated machine has none."""
+    frame is counted in, qok, lost, rx and jumps (read: properties), the hold on Enable and the Enable check it installs (set)."""
 
     @property
     def clock(self) -> Clock: ...
@@ -61,6 +60,9 @@ class KeeperMachine(Protocol):
 
     @property
     def rx(self) -> float: ...
+
+    @property
+    def jumps(self) -> int: ...
 
     hold_enable: str | None
     enable_check: Callable[[], None] | None
@@ -180,7 +182,7 @@ class Keeper:
         q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
         if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
             return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
-        jumps: int = getattr(m, "jumps", 0)  # (after the sample: a relabel between the two is counted against it, never missed)
+        jumps: int = m.jumps  # (after the sample: a relabel between the two is counted against it, never missed)
         ok = self._continuous(q, frame, jumps)
         if ok:
             self._trail, self._jumps = tuple(q), jumps
@@ -232,7 +234,7 @@ class Keeper:
                 return
             with self._lk:
                 self.seq += 1
-                self._trail, self._jumps = tuple(legs), getattr(m, "jumps", 0)
+                self._trail, self._jumps = tuple(legs), m.jumps
                 self.pacer.wrote(self.clock.now(), legs)
                 if self.held is not None:
                     if m.hold_enable == self.held:

@@ -13,7 +13,6 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ..link.wiremsg import QOK_ALL
 from ..machine import Status
 from .powerrules import View
 
@@ -39,8 +38,12 @@ class HostLike(Protocol):
 
 
 class MachineLike(Protocol):
-    """The machine's status (host/machine.py Machine). The real link's facts (qok, lost, hold_enable) and the simulated machine's lack
-    of them are read with getattr."""
+    """The served machine's status and link facts (host/served/realmachine.py RealMachine; host/absent.py AbsentMachine has the same
+    four, for a device that is not plugged in)."""
+
+    qok: int
+    lost: str | None
+    hold_enable: str | None
 
     def status(self) -> Status: ...
 
@@ -52,7 +55,13 @@ class CrankEngine(Protocol):
     def m(self) -> MachineLike: ...
 
     @property
-    def runner(self) -> object: ...
+    def runner(self) -> RunnerFailed: ...
+
+
+class RunnerFailed(Protocol):
+    """The served runner's failure (host/served/realrun.py RealRunner.failed: why its host died, None while it runs)."""
+
+    failed: str | None
 
 
 def view(host: HostLike, machine: MachineLike, *, failed: str | None = None,
@@ -64,16 +73,16 @@ def view(host: HostLike, machine: MachineLike, *, failed: str | None = None,
         return View("unknown", link_lost=str(e), host_dead=failed)
     with lock if lock is not None else contextlib.nullcontext():
         speed = None if host.enc is None else float(np.abs(host.enc.qd).max())
-    return View(st.state, tuple(st.drives), bool(st.clearable), int(getattr(machine, "qok", QOK_ALL)), getattr(machine, "lost", None),
-                host.lost, host_dead=failed, crank_speed=speed, held=getattr(machine, "hold_enable", None))
+    return View(st.state, tuple(st.drives), bool(st.clearable), int(machine.qok), machine.lost,
+                host.lost, host_dead=failed, crank_speed=speed, held=machine.hold_enable)
 
 
 def crank(eng: CrankEngine, now: float) -> View:
     """The crank-level rig's View (host/cranklevel/rigengine.py): no platform pose, so no pose_lost. The caller holds the engine's lock."""
-    failed = getattr(eng.runner, "failed", None)
+    failed = eng.runner.failed
     try:
         st = eng.m.status()
     except RuntimeError as e:  # (LinkError: no STATUS yet)
         return View("unknown", link_lost=str(e), host_dead=failed)
-    return View(st.state, tuple(st.drives), bool(st.clearable), int(getattr(eng.m, "qok", QOK_ALL)), getattr(eng.m, "lost", None),
-                host_dead=failed, held=getattr(eng.m, "hold_enable", None))
+    return View(st.state, tuple(st.drives), bool(st.clearable), int(eng.m.qok), eng.m.lost,
+                host_dead=failed, held=eng.m.hold_enable)

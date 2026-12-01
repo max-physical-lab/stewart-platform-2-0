@@ -104,6 +104,7 @@ class SessionLike(Protocol):
     host: HostLike
     runner: RunnerLike
     ball: str
+    _twin: Sequence[TiltPlant] | None
 
     def status(self) -> Status: ...
 
@@ -156,7 +157,8 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     out += [_missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st)
             for st in STEP_NEEDS.get(mode, ()) if snap.steps.get(st) != "done"]
     camera_on = snap.camera != "none"
-    if "camera" in getattr(MODES.get(mode), "needs", ()) and camera_on and snap.camera != "live":  # only a mode that uses it (modereg needs)
+    spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
+    if spec is not None and "camera" in spec.needs and camera_on and snap.camera != "live":  # only a mode that uses it (modereg needs)
         out.append(_missing("camera", f"camera is {snap.camera}"))  # Balance without one is S1; Stream never needs it
     if mode in BALLS and snap.ball not in BALLS[mode]:
         out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))
@@ -189,18 +191,29 @@ def _stage_view(snap: Snapshot, mode: str, miss: list[Missing]) -> StageView:
     return view
 
 
-def snapshot(live: object) -> Snapshot:
+class SpecLike(Protocol):
+    kind: str
+
+
+class LiveLike(Protocol):
+    """The served session the readiness reads (host/served/reallive.py RealLive): its spec, its rig, its stage cap, its session (None: none up)."""
+    spec: SpecLike
+    rig_kind: str
+    stage_max: str | None
+    session: SessionLike | None
+
+
+def snapshot(live: LiveLike) -> Snapshot:
     """What the rules read off `live` (its spec's kind, its rig, its session). Never raises: anything not readable makes its rule refuse.
     The live object's optional attributes are read with getattr: a session that is not up has none of them."""
-    spec = getattr(live, "spec", None)
-    kind: str | None = getattr(spec, "kind", None)
+    kind: str | None = live.spec.kind
     kind = kind if kind in ("emu", "real") else None
-    rig = str(getattr(live, "rig_kind", None) or "platform")
+    rig = str(live.rig_kind or "platform")
     if kind is None:
         return Snapshot(kind=None, rig=rig)
     snap = Snapshot(kind=kind, rig=rig, ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
-                    stage_max=getattr(live, "stage_max", None))
-    s: SessionLike | None = getattr(live, "session", None)
+                    stage_max=live.stage_max)
+    s: SessionLike | None = live.session
     if s is None:
         return snap
     with contextlib.suppress(Exception):
@@ -211,7 +224,7 @@ def snapshot(live: object) -> Snapshot:
 
             cf = CalFile(paths.calibration_path(), kind=doc.get("kind", kind))
             steps = {st: cf.status(st) for st in STEPS}
-        twin: Sequence[TiltPlant] | None = getattr(s, "_twin", None)
+        twin: Sequence[TiltPlant] | None = s._twin  # pyright: ignore[reportPrivateUsage] (the built twin; None before the first Balance, not a lazy build)
         cap, why = _cap(twin)
         sensor = s.runner.sensor
         snap = Snapshot(kind=kind, rig=rig, power=s.status().state, lost=s.host.lost, busy=_busy(s),
@@ -241,7 +254,7 @@ def _busy(s: SessionLike) -> bool:
     return isinstance(s.host.mode, ScriptRun)
 
 
-def report(live: object) -> Readiness:
+def report(live: LiveLike) -> Readiness:
     """The readiness document of `live`'s machine: every mode's ok, stage, tier, scale, tilt cap and missing list."""
     snap = snapshot(live)
     _rev[0] += 1

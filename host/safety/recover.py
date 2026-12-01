@@ -32,6 +32,8 @@ class _Clock(Protocol):
 class _Machine(Protocol):
     """The machine the ladder drives: its status, and power actions (`reboot` takes a leg)."""
 
+    qok: int
+
     def status(self) -> Status: ...
 
     def power(self, action: str, leg: int | None = None) -> None: ...
@@ -53,7 +55,7 @@ class RecoverEngine(Protocol):
 
 
 def _qok(eng: RecoverEngine) -> int:
-    return int(getattr(eng.m, "qok", wire.QOK_ALL))
+    return int(eng.m.qok)
 
 
 def begin(eng: RecoverEngine) -> None:
