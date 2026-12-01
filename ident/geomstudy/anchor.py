@@ -97,12 +97,24 @@ def refit(vb, p0: dict, ik: CrankIK, stills: list, iters: int = 4) -> tuple[np.n
     return cam, hist
 
 
+def views(prob: ID.Problem, stills: list) -> tuple[dict, int]:
+    """geomfit.views of every still whose camera pose the IK reaches (with its Jacobian's steps), and how many were not."""
+    got, skipped = [], 0
+    for s in stills:
+        try:
+            got.append(GF.views(prob, prob.values, [s]))
+        except ValueError:  # (the store's camera puts some stills ~8 mm higher: past the reach at the box's top)
+            skipped += 1
+    return {k: np.concatenate([g[k] for g in got]) for k in got[0]}, skipped
+
+
 def cards(vb, p: dict, rig: dict, doc: dict, st: dict) -> dict:
-    """The train and test cards (geomfit.budget) and the test's region on CAD's legs, the store's zeros, no backlash, camera p."""
+    """The train and test cards (geomfit.budget) and the test's region on CAD's legs, the store's zeros, no backlash, camera p; the
+    stills left out (camera pose out of reach)."""
     prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": GS.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6)}}, [],
                       CrankIK(rig))
-    v = {k: GF.views(prob, prob.values, s) for k, s in st.items()}
-    return {"train": GF.budget(v["train"]), "test": GF.budget(v["test"]), "region": GF.region(prob.ik0, v["test"])}
+    (vt, nt), (vh, nh) = views(prob, st["train"]), views(prob, st["test"])
+    return {"train": GF.budget(vt), "test": GF.budget(vh), "region": GF.region(prob.ik0, vh), "skipped": {"train": nt, "test": nh}}
 
 
 def anchor(data: Path = DATA) -> dict:
