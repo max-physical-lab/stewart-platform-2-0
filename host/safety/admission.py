@@ -82,15 +82,15 @@ def script(mover: Space, scr: Script, home: ArrayLike, rate: float, vmax: float 
     return {"bad": None, "peak": got["peak"], "cap": got["cap"], "k": got["k"], "accel": got["accel"]}
 
 
-def in_process(mover: Space, scr: Script, home: ArrayLike, rate: float) -> Script:
-    """The script an in-process run plays, judged as the served machine judges it (vmax: the host's ceiling): Refused where the served
-    machine refuses it, else the same path stretched by the k the served machine would take (host/scriptgen.py stretched)."""
+def in_process(mover: Space, scr: Script, home: ArrayLike, rate: float) -> tuple[Script, float]:
+    """(the script an in-process run plays, its k), judged as the served machine judges it (vmax: the host's ceiling): Refused where the
+    served machine refuses it, else the same path stretched by the k the served machine would take (host/scriptgen.py stretched)."""
     from ..scriptgen import stretched
 
     judged = script(mover, scr, home, rate, None)
     if (r := refusal(scr.label, {}, judged)) is not None:
         raise r
-    return stretched(scr, judged["k"])
+    return stretched(scr, judged["k"]), judged["k"]
 
 
 def refusal(name: str, params: object, judged: Judged) -> Refused | None:

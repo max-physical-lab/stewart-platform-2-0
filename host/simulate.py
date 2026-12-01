@@ -2,7 +2,7 @@
 simulated USB (host/emu/cmachine.py wired: the G474's C firmware), the MuJoCo plant — sampled for playback.
 
   GET  /api/simulate               {scripts: {name: label}}
-  POST /api/simulate {scenario}    {name, label, T, fps, ratio, frames, ms}
+  POST /api/simulate {scenario}    {name, label, T, k, fps, ratio, frames, ms}   (k: the slow-down the speed cap took; 1: as asked)
 
 frames: from the script's start (after the host's certified move home: host/served/realtwin.py home_plan) to its end, FPS a second:
 {t s, pose (the plate's true pose), joints (the machine's joint vector there, 6×6 rad: what the page draws, no IK), setpoint (the
@@ -60,7 +60,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
         spaces.clear()
         safety = spaces[p.signature] = Safety(p.signature)
     home = home_plan(safety, p.rig, HOST_HZ, host.setpoint, p.home)
-    script = admission.in_process(safety.mover, SCRIPTS[name], p.home, HOST_HZ)  # judged as served (host/safety/admission.py)
+    script, k = admission.in_process(safety.mover, SCRIPTS[name], p.home, HOST_HZ)  # judged as served (host/safety/admission.py)
     mode = host.mode = ScriptRun(name, home, runner.next, script=script)
     if mode.script.push:
         world.script_push(runner, mode, lambda: host.mode is mode)
@@ -80,7 +80,8 @@ def run(name: str, spaces: dict | None = None) -> dict:
                            "qTarget": _round(h["qTarget"], 6), "qd": _round(h["qd"], 5),
                            "load": _round(machine.take_load(), 4)})
         if elapsed >= T + TAIL - 1e-9:
-            return {"name": name, "label": SCRIPTS[name].label, "T": T, "fps": FPS,
+            # T: the run's duration (the script stretched by k, the speed cap); label: the script's own, unstretched
+            return {"name": name, "label": SCRIPTS[name].label, "T": T, "k": k, "fps": FPS,
                     "ratio": model_for(p.rig).drive["ratio"], "frames": frames,
                     "ms": round(1e3 * (time.perf_counter() - t_wall))}
     raise RuntimeError(f"{name} did not finish in {HOME_TIMEOUT_S + T + TAIL:.1f} s of simulated time")
