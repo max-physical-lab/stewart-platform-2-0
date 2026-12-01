@@ -87,9 +87,11 @@ class Node {
   // the child list as a browser reads it (the kit table reads them: a cell that holds nodes is not set over)
   get childNodes() { return this.children; }
   get firstChild() { return this.children[0] ?? null; }
+  get lastChild() { return this.children.at(-1) ?? null; }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
   // as a browser: the text becomes one text child node (none for ''), so childNodes and firstChild see it
-  set textContent(t) { for (const c of this.children) { this._blur(c); c.parentNode = null; } this.children = []; if (t !== '') this.append(text(String(t))); }
+  // null (and undefined, a nullable DOMString) is the empty string, as in a browser: no text node at all
+  set textContent(t) { for (const c of this.children) { this._blur(c); c.parentNode = null; } this.children = []; if (t != null && t !== '') this.append(text(String(t))); }
   // classList over className (the one state): add, remove, toggle(name, force) and contains keep className in sync
   get classList() {
     const n = this;

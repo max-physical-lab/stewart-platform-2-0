@@ -136,3 +136,22 @@ test('focus() does nothing on a hidden node (or one below a hidden node) or a na
   locked.focus();
   assert.equal(document.activeElement, locked, 'aria-disabled: still focusable (the kit\'s lock)');
 });
+
+test('textContent = null (and undefined) empties the node, as a browser does: no "null" text node', () => {
+  const n = document.createElement('span');
+  n.textContent = 'x';
+  n.textContent = null;
+  assert.equal(n.textContent, '');
+  assert.equal(n.childNodes.length, 0, 'no text node at all');
+  n.textContent = 'y';
+  n.textContent = undefined;
+  assert.equal(n.textContent, '', 'a nullable DOMString: undefined is null');
+});
+
+test('lastChild is the last child node, null when none', () => {
+  const p = document.createElement('div');
+  assert.equal(p.lastChild, null);
+  const a = document.createElement('i');
+  p.append(a, 'tail');
+  assert.equal(p.lastChild.textContent, 'tail');
+});

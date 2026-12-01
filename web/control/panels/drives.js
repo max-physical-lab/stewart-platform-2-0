@@ -13,34 +13,17 @@
 import { LEGS } from '../common.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars } from './legbars.js';
-import { UNKNOWN, el, num, put, round } from '../ui.js';
+import { UNKNOWN, el, meter, num, put } from '../ui.js';
 
 const LAG_SCALE = 5; // deg: a crank lag bar's full width (clipped past it; the number says)
 const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
 const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart', 'data-min': 'm', style: `height:${height}px` }, c) }; };
 
-export function meter(label, limit) {
-  const fill = el('div', { class: 'fill' }), val = el('span', { class: 'val' }, '–');
-  let width = '', cls = '';
-  const tick = el('div', { class: 'tick', style: `left:${100 * limit}%` });
-  const root = el('div', { class: 'meter' }, el('span', { class: 'muted' }, label), el('div', { class: 'track' }, fill, tick), val);
-  return {
-    root,
-    limit: (f) => { tick.style.left = `${100 * f}%`; },
-    set(f, text, alarm) {
-      const known = Number.isFinite(f); // an unknown fraction: an empty fill and the dash, never NaN%
-      const w = `${known ? round(Math.min(100, Math.max(0, 100 * f)), 1) : 0}%`;
-      if (w !== width) fill.style.width = width = w;
-      const c = alarm ? 'fill alarm' : 'fill';
-      if (c !== cls) fill.className = cls = c;
-      put(val, known ? text : UNKNOWN);
-    },
-  };
-}
-
 // feed: the charts' (samples {t, loadMax %, wMax %}); limits: hello's {rpmMax, torqueShare} (configure: every hello's)
 export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
-  const meters = LEGS.map((i) => meter(`τ L${i}`, torqueShare));
+  // the kit meter: the share is its tick (shown from the start, moved by configure); the dash until the first frame (the kit
+  // writes no text at build)
+  const meters = LEGS.map((i) => { const m = meter({ label: `τ L${i}`, tick: torqueShare }); m.set(NaN, UNKNOWN); return m; });
   const omega = key('--sky', '');
   const load = chartBox(64);
   timeChart(load.canvas, feed, { unit: '%', range: [0, 100], ticks: [0, 100], series: [
@@ -53,16 +36,17 @@ export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
   function configure(h) {
     ({ rpmMax, torqueShare } = h);
     omega.lastChild.textContent = `ω of ${rpmMax}`;
-    for (const m of meters) m.limit(torqueShare);
+    for (const m of meters) m.setTick(torqueShare);
   }
   configure({ rpmMax, torqueShare });
   return {
     configure,
     // load: per leg, of the ceiling (null: unknown)
     update(loads) {
+      // an unknown load: an empty fill and the dash (the kit takes NaN as unknown: no valuenow, a 0% fill); the tone is a string
       LEGS.forEach((i) => {
-        if (loads) meters[i].set(loads[i], `${num(100 * loads[i], 0)} %`, loads[i] > torqueShare);
-        else meters[i].set(0, '–', false);
+        const f = loads ? loads[i] : NaN, known = Number.isFinite(f);
+        meters[i].set(known ? f : NaN, known ? `${num(100 * f, 0)} %` : UNKNOWN, loads && f > torqueShare ? 'bad' : '');
       });
       if (!loads) { put(mini, '–'); mini.style.color = ''; return; }
       const peak = Math.max(...loads), who = loads.indexOf(peak);
