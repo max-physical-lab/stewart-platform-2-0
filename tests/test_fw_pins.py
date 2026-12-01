@@ -53,9 +53,6 @@ def test_the_drive_and_bus_timings_are_the_firmwares():
     assert const("TICK") == 1 / FIRMWARE_HZ
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "drift on main: hw/drive.py REPLY_PROC takes the unstuffed least frame (hw/can.py min_frame_time, 0.202 ms) while "
-    "fw_cfg.h FW_REPLY_C still stuffs at 1.1 (0.167 ms); the header is stale until its owner re-derives the number"))
 def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
     """FW_REPLY_C is a macro with arithmetic (const() reads numbers only): the header is compiled and its value compared exactly with
     hw/drive.py's REPLY_PROC, without fp contraction (the header's own rule)."""
