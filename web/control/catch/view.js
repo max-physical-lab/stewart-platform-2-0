@@ -16,9 +16,6 @@ import { catchStatus } from './status.js';
 import { dropHeight, makeTracker, onPlate } from './track.js';
 import { makeTrail } from './trail.js';
 
-// What counts as caught, as evals/scenarios.py judges a run (SETTLE_MM,
-// LANDED_MM, DWELL); a host that says (hello.sim) is taken at its word.
-const JUDGE = { settle_mm: 5, landed_mm: 0.5, dwell: 0.5 };
 const FLYING = new Set(['falling', 'bouncing', 'catching', 'settling']);
 
 // sim(action, extra): the link's simulated-world action; desk: the page's
@@ -26,7 +23,7 @@ const FLYING = new Set(['falling', 'bouncing', 'catching', 'settling']);
 export function makeCatch(app, { sim, desk, feed }) {
   const center = app.rig.platform.center;
   const aim = makeAim(app), trail = makeTrail(app.v), panel = makeBallDash(desk, feed);
-  let on = false, world = null, judge = JUDGE, tiltMax = null, tracker = null, seen = null;
+  let on = false, world = null, judge = null, tiltMax = null, tracker = null, seen = null; // judge: what counts as caught (hello), or none
   let preview = null, flight = null, dropH = null, radius = null, kind = null, simT = 0, pose = null, state = { phase: 'ready' };
   const flightEnd = (t) => t.t + (t.landing?.onPlate ? t.landing.t + 1 : t.arc.at(-1)[0]); // sim s it is drawn until
 
@@ -46,8 +43,10 @@ export function makeCatch(app, { sim, desk, feed }) {
     hello(m) {
       world = m.sim ?? null;
       tiltMax = m.balance?.tiltMax ?? null;
-      judge = /** @type {typeof JUDGE} */ (Object.fromEntries(Object.entries(JUDGE).map(([k, x]) => [k, world?.[k] ?? x])));
-      judge.settle_mm = m.balance?.settle ?? judge.settle_mm;
+      // what counts as caught, as evals/scenarios.py judges a run: the host's thresholds (hello.balance.settle, hello.sim.landed_mm,
+      // hello.sim.dwell); any missing and no catch is judged (the status says so; the tracker still reads the ball's speed)
+      const [settle_mm, landed_mm, dwell] = [m.balance?.settle, world?.landed_mm, world?.dwell];
+      judge = [settle_mm, landed_mm, dwell].every(Number.isFinite) ? { settle_mm, landed_mm, dwell } : null;
       tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target ?? [0, 0] });
       card.configure(world);
       reset();
@@ -73,7 +72,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       const ball = s.ball && onPlate(s.ball.pos, f.base.pose, center, world.plateTop, s.radius);
       const was = state.phase;
       state = tracker.feed(f.t, ball);
-      seen = ball && { ...ball, speed: state.speed, air: ball.gap > judge.landed_mm };
+      seen = ball && { ...ball, speed: state.speed, air: judge ? ball.gap > judge.landed_mm : null }; // air: null, not judged
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
       trail.push(f.t, s.ball?.pos ?? null);
@@ -82,6 +81,7 @@ export function makeCatch(app, { sim, desk, feed }) {
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {
       if (!on || base.tone === 'alarm') return base; // the host holding wins
+      if (!judge) return { text: 'not judged', tone: 'cool', say: 'hello gives no catch thresholds', detail: base.detail };
       const c = catchStatus(state, { settle_mm: judge.settle_mm, height: dropH });
       return c ? { ...c, detail: base.detail } : base;
     },
@@ -91,7 +91,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       if (t.kind !== kind && kind !== null) return; // another plant's
       flight = t;
       dropH = radius == null ? null : dropHeight(t.p, pose, center, world?.plateTop ?? 0, radius); // not from the plate at pose 0: Balance runs about home z 30
-      if (t.landing?.onPlate) { tracker?.thrown(); state = { phase: 'falling' }; }
+      if (t.landing?.onPlate && judge) { tracker.thrown(); state = { phase: 'falling' }; }
       trail.clear();
       sketch();
     },

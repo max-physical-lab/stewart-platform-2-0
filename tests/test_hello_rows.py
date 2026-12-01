@@ -5,13 +5,13 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
-from host import hostframe, launch, pitch, verbs
+from host import emuworld, hostframe, launch, pitch, verbs
 
 ROWS = json.loads((Path(__file__).resolve().parent / "hello_rows.json").read_text())
 
 
 def test_the_pinned_rows_are_the_hosts_hello_rows():
-    assert ROWS == {"launch": pitch.launch_table(), "moveLimits": hostframe.move_limits()}
+    assert ROWS == {"launch": pitch.launch_table(), "moveLimits": hostframe.move_limits(), "judge": emuworld.judge_table()}
 
 
 def test_the_page_sliders_sit_inside_the_host_bounds():

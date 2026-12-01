@@ -18,7 +18,8 @@ import { stale } from '../web/control/catch/trail.js';
 import { BY, PRESETS, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
 
 // the host's launch table (hello.sim.launch: tests/hello_rows.json, pinned by tests/test_hello_rows.py): the sliders' ranges and the envelopes
-const LAUNCH = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')).launch;
+const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')); // the judge's thresholds too (judge)
+const LAUNCH = HELLO.launch;
 const { range: RANGE, envelopes: ENVELOPES } = LAUNCH;
 
 const DEG = Math.PI / 180;
@@ -48,7 +49,15 @@ test('onPlate: at home, rolled by hand, and anywhere back to where it was put', 
   close(back.gap, 2.5);
 });
 
-const JUDGE = { settle_mm: 5, landed_mm: 0.5, dwell: 0.5, plate_radius: 140 };
+const JUDGE = { settle_mm: HELLO.judge.settle, landed_mm: HELLO.judge.landed_mm, dwell: HELLO.judge.dwell, plate_radius: 140 };
+test('the judge is hello\'s: no threshold in hello, no catch judged, the speed still read', () => {
+  const tr = makeTracker({ plate_radius: 140 });
+  tr.feed(0, { pos: [0, 0], gap: 100 });
+  const fly = tr.feed(0.1, { pos: [3, 0], gap: 90 });
+  assert.equal(fly.phase, 'ready');
+  close(fly.speed, 30, 1e-9);
+  for (let i = 0; i < 40; i++) assert.equal(tr.feed(0.2 + i * 0.05, { pos: [0, 0], gap: 0 }).phase, 'ready');
+});
 const run = (tr, frames) => frames.map(([t, b]) => tr.feed(t, b));
 
 test('tracker: stale frames, fall, landing, catching, settling, caught', () => {

@@ -38,7 +38,7 @@ export function makeBallDash(desk, feed) {
       val.textContent = '–';
       gap.textContent = mini.textContent = '';
     },
-    // ball: {pos [x, y] plate mm, gap mm, speed mm/s, air (the gap is past the host's landed_mm)} | null (view.js);
+    // ball: {pos [x, y] plate mm, gap mm, speed mm/s, air (the gap is past the host's landed_mm; null: no judge)} | null (view.js);
     // host: the frame's (est {pos, vel} | null, setpoint); tiltMax: the balancer's cap (deg) | null
     update(ball, host, tiltMax) {
       const est = host.est;
@@ -52,6 +52,7 @@ export function makeBallDash(desk, feed) {
       if (cls !== tone) fill.className = tone = cls;
       put(val, tiltMax ? `${num(deg, 1)}° / ${num(tiltMax, 1)}°` : `${num(deg, 1)}°`);
       put(gap, !ball ? 'no ball on the plate'
+        : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` // no judge (hello): the gap only
         : ball.air ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate');
       put(mini, ball ? `${num(Math.hypot(...ball.pos), 1)} mm off` : 'no ball');
     },

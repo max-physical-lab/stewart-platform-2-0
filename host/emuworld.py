@@ -8,7 +8,7 @@ frame's `sim` say what only a simulation has."""
 from __future__ import annotations
 
 from control.balancer import ControlSpec
-from plant.drop import SETTLE_MM
+from plant.drop import DWELL, LANDED_MM, SETTLE_MM
 
 KEEP_UP = 0.95  # rt under this share of k is behind
 PASSED = ("type", "action")  # the command's own; the rest is the hand's (xy, height, v, roll …), as world.ball reads them
@@ -56,6 +56,12 @@ def rt(live, k: float) -> float:
     return k if (w := _world(live)) is None else w["rt"]
 
 
+def judge_table() -> dict:
+    """The thresholds the catch page judges a catch with (evals/scenarios.py): hello.balance.settle on every machine, and
+    hello.sim.landed_mm and hello.sim.dwell on the emulator. The page reads them from hello and never copies them."""
+    return {"settle": SETTLE_MM, "landed_mm": LANDED_MM, "dwell": DWELL}
+
+
 def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     """hello.sim: what only a simulation has, as the page's tools read it (the pitcher, the disturbances, pause and the timescale): the
     balls and this one, the plate's top, the timescale and its ceiling, the hand, the drops Balance is verified for, the disturbances'
@@ -64,7 +70,7 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     if emu is None:
         return None
     from plant.ball import BALLS
-    from plant.drop import DROP, DROP_V, DWELL, LANDED_MM
+    from plant.drop import DROP, DROP_V
 
     from . import disturb, emutime
     from .link.linkio import MAX_K
@@ -74,7 +80,8 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     t = emutime.state(live.session.clock)
     return {"balls": list(BALLS), "kind": emu.ball_kind, "plateTop": plate_top, "k": t["k"], "paused": t["paused"], "throw": live.throw,
             "hand": {"flick": FLICK, "pushS": PUSH_S}, "kMax": MAX_K,
-            "drop": {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}, "landed_mm": LANDED_MM, "dwell": DWELL,
+            "drop": {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V},
+            "landed_mm": judge_table()["landed_mm"], "dwell": judge_table()["dwell"],
             "launch": launch_table(),
             "disturb": disturb.hello(rate, BALLS[emu.ball_kind], tilt_max)}
 

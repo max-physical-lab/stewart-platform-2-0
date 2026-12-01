@@ -1,8 +1,9 @@
 // What the page makes of the live session's frames in Balance mode (pure: no
 // DOM, no three): the ball on the plate, and how a catch is going. The host
 // does not judge a catch (the real one would not either); the page does, for
-// its words only, with the host's thresholds (hello.sim: evals/scenarios.py
-// SETTLE_MM, LANDED_MM, DWELL).
+// its words only, with the host's thresholds (hello: balance.settle, sim.landed_mm,
+// sim.dwell: host/emuworld.py judge_table, evals/scenarios.py). Without them
+// the tracker judges nothing: the phase stays ready and the speed is still read.
 //
 // frame: {t, base: {pose: [x, y, z mm, roll, pitch, yaw deg] the plate's true
 // pose}, sim: {ball: {pos world mm, quat} | null, radius mm}}.
@@ -49,6 +50,7 @@ const BOUNCE = 15; // mm: a fall turning to a rise below this is a bounce (≥ o
 //   edge once landed or below its top (beyond the edge in the air: a throw
 //   from the side still coming in); a ball back after none is ready again.
 export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target = [0, 0] }) {
+  const judging = [settle_mm, landed_mm, dwell].every(Number.isFinite); // none of them in hello: no catch is judged
   let phase = 'ready', t0 = null, sent = null, landedAt = null, settledAt = null;
   let last = null, g1 = null, g2 = null; // the last frame {t, ball}; its gap and the one before (null: no ball)
   const clear = (p) => { phase = p; t0 = sent = landedAt = settledAt = null; };
@@ -89,7 +91,7 @@ export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target 
     feed(t, ball) {
       const speed = ball && last?.ball && t > last.t
         ? Math.hypot(ball.pos[0] - last.ball.pos[0], ball.pos[1] - last.ball.pos[1]) / (t - last.t) : 0;
-      const out = step(t, ball);
+      const out = judging ? step(t, ball) : {};
       g2 = g1;
       g1 = ball ? ball.gap : null;
       last = { t, ball };

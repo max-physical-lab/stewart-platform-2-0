@@ -12,7 +12,6 @@ import time
 import numpy as np
 
 from control.balancer import ControlSpec
-from plant.drop import SETTLE_MM
 
 from .. import emutime, emuworld, leasing, modereg, robotjson
 from ..safety import modegate
@@ -57,7 +56,7 @@ def hello(live) -> dict:
         device=live.spec.device, shadow=_shadow_hello(live),
         calibrated=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
         ratio=live.ratio, home=plant.home.tolist(), safety=safety,
-        balance={"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)}, scripts=live.scripts,
+        balance={"target": list(spec.target), "settle": emuworld.judge_table()["settle"], "tiltMax": min(spec.tilt_max, cap)}, scripts=live.scripts,
         extra=_sim_hello(live, plant, min(spec.tilt_max, cap))))
 
 
