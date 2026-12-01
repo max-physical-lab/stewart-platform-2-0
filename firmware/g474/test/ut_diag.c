@@ -45,6 +45,46 @@ static size_t log_into(size_t cap, char **out_p) {
     return fw_diag_log(&d, legs, FW_N, out, cap);
 }
 
+/* the console word matcher: a byte that breaks a partial match restarts it at a lead L, and the word completes on its last byte only */
+static void console_words_match_byte_by_byte(void) {
+    fw_word w = {"LOG!\n", 5, 0};
+    const char *s = "LOLOG!\nLOG!X";
+    int hits = 0, at = -1;
+    for (size_t i = 0; s[i]; i++)
+        if (fw_word_feed(&w, (uint8_t)s[i])) { hits++; at = (int)i; }
+    CHECK(hits == 1 && at == 6);
+    CHECK(w.at == 0); /* the X after the unfinished "LOG!" breaks the match: the matcher starts over */
+}
+
+/* the console history: a read gives the newest bytes that fit, and a wrapped ring keeps the last FW_HIST_N bytes put */
+static void console_history_keeps_the_newest_bytes(void) {
+    static fw_hist h;
+    static char all[FW_HIST_N], big[FW_HIST_N + 3];
+    char out[16];
+    CHECK(fw_hist_read(&h, out, sizeof out) == 0); /* nothing put yet */
+    fw_hist_put(&h, "abcdef", 6);
+    CHECK(fw_hist_read(&h, out, 4) == 4 && memcmp(out, "cdef", 4) == 0);
+    CHECK(fw_hist_read(&h, out, 16) == 6 && memcmp(out, "abcdef", 6) == 0);
+    for (size_t i = 0; i < sizeof big; i++) big[i] = (char)('a' + i % 26);
+    fw_hist_put(&h, big, sizeof big); /* wraps the ring */
+    CHECK(fw_hist_read(&h, all, FW_HIST_N) == FW_HIST_N);
+    CHECK(all[0] == big[3] && all[FW_HIST_N - 1] == big[sizeof big - 1]);
+}
+
+/* a chip with no traffic and no console history: zero rates (no divide by zero), no history text, the terminator last */
+static void quiet_chip_reports_zero_rates_and_no_history(void) {
+    static fw_leg legs[FW_N];
+    static char out[FW_DIAG_TEXT_N];
+    fw_diag z;
+    memset(&z, 0, sizeof z);
+    z.boot_note = "";
+    z.boot_note2 = "";
+    size_t m = fw_diag_log(&z, legs, FW_N, out, sizeof out);
+    CHECK(m > 8 && m <= sizeof out && memcmp(out + m - 8, "LOG end\n", 8) == 0);
+    CHECK(strstr(out, "P tick n=0 avg=0 max=0 rx n=0 avg=0 max=0") != NULL);
+    CHECK(strstr(out, "\nL 5 ") != NULL && out[m - 9] == '\n'); /* the last leg line, then straight to the terminator */
+}
+
 void ut_diag(void) {
     ten_digit_counters();
     for (size_t cap = 1; cap <= FW_DIAG_TEXT_N; cap++) {
@@ -70,4 +110,7 @@ void ut_diag(void) {
     char *some = malloc(10);
     CHECK(fw_hist_read(&hist, some, 10) == 10);
     free(some);
+    console_words_match_byte_by_byte();
+    console_history_keeps_the_newest_bytes();
+    quiet_chip_reports_zero_rates_and_no_history();
 }

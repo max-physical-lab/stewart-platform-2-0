@@ -38,4 +38,5 @@ void ut_turnpick(void);
 void ut_held(void);
 void ut_playout(void);
 void ut_diag(void);
+void ut_app(void);
 #endif
