@@ -1,7 +1,7 @@
-"""calrun.record (13 §A10, §B; 06 P3.5c): one bring-up step recorded through the hub, into the calibration's `runs/` folder, in the
+"""calrun.record: one bring-up step recorded through the hub, into the calibration's `runs/` folder, in the
 form ident's analysers read (ident/step_*.py RECIPE). The analysis is not here: `calrun.step.run` reads what this wrote.
 
-RECORDABLE is the table: each step, its stage (13 §A10: a = the platform's first recordings, b = the excite through the script path,
+RECORDABLE is the table: each step, its stage (a = the platform's first recordings, b = the excite through the script path,
 c = the camera, d = the trial), the files it leaves, and the recorder that makes them (None: not recordable yet, with the reason).
 Every recorder refuses before it moves anything (ValueError naming what is missing); a refusal changes no calibration rev.
 
@@ -17,23 +17,23 @@ from pathlib import Path
 from typing import Any
 
 from core import paths
+from host.cal.bringup_steps import H5_REPEATS
+from host.cal.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
 from .calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
 
 RUNS = "runs"  # the folder under the calibration file's directory (ident/ctx.py Ctx.runs)
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
-H5_REPEATS = 10  # ident/step_can.py H5_REPEATS
 REST_S = 1.0  # s the plate must hold still before a landing is read
-REST_DEG = 0.05  # deg: a still machine's encoders repeat within this (ident/step_can.py Q_STILL)
 AT_HOME_DEG = 0.5  # deg: a pose this close to home (every leg) starts a round
 
 
 @dataclass(frozen=True)
 class Step:
-    stage: str  # a | b | c | d (13 §A10)
+    stage: str  # a | b | c | d (the stages of the RECORDABLE table)
     out: tuple[str, ...]  # the files under runs/ (<s>, <k>, <b> are the step's own parameters)
     recorder: str | None  # a key of RECORDERS; None: not recordable yet
     why: str = ""  # why not, when recorder is None
-    camera: bool = False  # the marker camera's pixels are part of it (camd tap, P3.2)
+    camera: bool = False  # the marker camera's pixels are part of it (the camd tap)
 
 
 RECORDABLE: dict[str, Step] = {
@@ -97,9 +97,8 @@ def _write(name: str, doc: dict) -> Path:
 
 
 def can(live, page, msg: dict) -> dict:
-    """The CAN poll (ident/step_can.py poll_can, the hub's machine): six reads over half a second. TEC and REC are not read off the G474
+    """The CAN poll (host/cal/canpoll.py poll_can, the hub's machine): six reads over half a second. TEC and REC are not read off the G474
     yet (None: analyse_can says so, a warning)."""
-    from ident.step_can import poll_can  # the analyser's own poll: the same evidence
 
     s = _session(live)
     doc = poll_can(s.machine, s.clock.sleep, tec=None, rec=None, addresses=list(CAN_ADDRESSES), firmware=None)
@@ -115,11 +114,11 @@ def _at_home(s) -> bool:
 
 
 def _rest(s, timeout: float = 20.0) -> None:
-    """Until the plate has been still for REST_S (within REST_DEG) — an enable is refused while it moves, so this is the landing's wait."""
+    """Until the plate has been still for REST_S (within STILL_DEG) — an enable is refused while it moves, so this is the landing's wait."""
     end, still, last = s.clock.now() + timeout, 0.0, None
     while s.clock.now() < end:
         q = s.status().q
-        if last is not None and abs(q - last).max() <= math.radians(REST_DEG):
+        if last is not None and abs(q - last).max() <= math.radians(STILL_DEG):
             still += 0.1
             if still >= REST_S:
                 return
@@ -224,7 +223,7 @@ def _need_camera(live) -> None:
 
 
 def camera(live, page, msg: dict) -> dict:
-    """The camera stage (13 A10): part "holds" (default), the plate taken through the camera poses (ident/calibrate CAM_POSES, each a
+    """The camera stage: part "holds" (default), the plate taken through the camera poses (host/cal/calibrate.py CAM_POSES, each a
     measured dwell) as a pose-hold recording `camera_holds`; part "still", the plate held at home for STILL_DWELL s as `camera_still`.
     With `collect`, the finished tape is written as the analyser's file (ident/step_camera.py)."""
     import numpy as np

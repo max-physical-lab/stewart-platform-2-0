@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.cal import calrecord
+from host.cal.bringup_steps import H5_REPEATS
 from host import machsel
 from core import paths
 from host.served.realsession import Session
@@ -68,7 +69,7 @@ def _home(s) -> None:
 
 
 def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
-    for _ in range(calrecord.H5_REPEATS):
+    for _ in range(H5_REPEATS):
         _home(sess)
         calrecord.start(SimpleNamespace(session=sess), None, {"step": "h5"})
     o = analyse_h5(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]

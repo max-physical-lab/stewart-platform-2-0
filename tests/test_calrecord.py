@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from host.cal import calrecord
+from host.cal.bringup_steps import H5_REPEATS
 from core import paths
 from host.cal.calfile import STEPS
 from ident.ctx import Ctx
@@ -110,7 +111,7 @@ def test_h5_appends_one_repeat_per_call_and_ident_reads_the_file(cal):
     sess = FakeSession()
     for k in (1, 2):
         out = calrecord.start(live_of(sess), None, {"step": "h5"})
-        assert out["repeats"] == k and out["of"] == calrecord.H5_REPEATS
+        assert out["repeats"] == k and out["of"] == H5_REPEATS
     assert sess.state == "off"  # released after each repeat
     o = analyse_h5(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]
     assert [c.name for c in o.checks if c.name == "repeats"] and not next(c for c in o.checks if c.name == "repeats").ok  # two of ten

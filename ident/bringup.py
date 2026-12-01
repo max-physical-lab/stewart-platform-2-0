@@ -28,7 +28,8 @@ from host.cal.calfile import DEPENDS, CalFile, NeedsData, Outcome
 from host.cal.calfile import STEPS as ORDER
 from .ctx import Ctx
 from .step_drive import DRY
-from .steps import BY_ID, STEPS, hooks, next_info, runbook_md
+from host.cal.bringup_steps import BY_ID, STEPS, next_info
+from .steps import hooks, runbook_md
 
 SIM_DIR = Path("design/out/bringup/sim")
 
@@ -184,7 +185,7 @@ def plan(step: str) -> int:
 
 
 def next_step(f: CalFile, as_json: bool) -> int:
-    info = next_info(f)  # the same answer cal.next gives the playground (steps.next_info)
+    info = next_info(f)  # the same answer cal.next gives the playground (host/cal/bringup_steps.next_info)
     if info is None:
         print("all steps are done and current." if not as_json else json.dumps({"next": None}))
         return 0

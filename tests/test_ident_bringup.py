@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pytest
 
+from host.cal import bringup_steps
 from ident import bringup, latency, steps
 from host.cal import calibrate as C
 from host.applied import Applied
@@ -48,8 +49,8 @@ def test_a_step_is_stale_when_what_it_was_fitted_on_is_redone(tmp_path):
 
 
 def test_the_registry_is_the_order_of_the_file_and_every_step_has_its_functions():
-    assert tuple(s.id for s in steps.STEPS) == STEPS
-    for s in steps.STEPS:
+    assert tuple(s.id for s in bringup_steps.STEPS) == STEPS
+    for s in bringup_steps.STEPS:
         rec, ana = steps.hooks(s.id)
         assert callable(rec) and callable(ana), s.id
         assert s.gate and s.human, s.id
@@ -90,7 +91,7 @@ def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_dec
     rng = np.random.default_rng(3)
     perm, sign = rng.permutation(6), rng.choice([-1, 1], 6)
     q0 = ik.solve(C.HOME, np.zeros(6))
-    k = len(pixels(C.HOME, cam))  # the board's corners (X32: the ChArUco board is the only marker target)
+    k = len(pixels(C.HOME, cam))  # the board's corners (the ChArUco board is the only marker target)
     px = np.zeros((6, 4, k, 2))
     for a in range(6):  # address a turns leg perm[a] by sign[a] * (what the host sent)
         poses = [C.HOME]
@@ -216,7 +217,7 @@ def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(
     d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), 0.002, 4.0, -3.0]
     truth = X.moved(cam0, d)
     poses = np.array(C.CAM_POSES)
-    k = len(pixels(C.HOME, truth))  # the board's corners (X32)
+    k = len(pixels(C.HOME, truth))  # the board's corners
     px = np.array([pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (k, 2)) for p in poses])
     np.savez_compressed(c.path("camera_holds.npz"), poses=poses, px=px, frames=np.full(len(poses), 78))
     ft = np.arange(0.1, 3.0, 1 / 120)

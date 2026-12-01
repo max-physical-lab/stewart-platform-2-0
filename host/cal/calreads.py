@@ -1,5 +1,5 @@
-"""The calibration reads (docs/unify-plan/12 §3.5: `cal.*`): free, any page, on the real machine, the emulator and the simulation alike, because
-they read the one calibration file and nothing else. No write, no lock beyond the store's read. Split from host/cal/calwrites.py (06 P3.7 / #7):
+"""The calibration reads (the `cal.*` verbs): free, any page, on the real machine, the emulator and the simulation alike, because
+they read the one calibration file and nothing else. No write, no lock beyond the store's read. Split from host/cal/calwrites.py so
 the reads import nothing that moves a leg.
 
 `answer` is the one reply shape of a cal verb (the sim and the real machine both send it: the page reads `type`, `action`, `ok`, `data`)."""
@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from host.cal import calib as _calib
+from host.cal.bringup_steps import next_info, step_list
 from host.cal.calstore import CalStore
 
 
@@ -50,11 +51,10 @@ def diff(a: int, b: int) -> dict:
 
 
 def next_step(whole: bool = False) -> object:
-    """cal.next (06 P3.5a): the bring-up's next step (ident/steps.next_info), or with `whole` the whole list (steps.step_list: the page's
+    """cal.next: the bring-up's next step (host/cal/bringup_steps.next_info), or with `whole` the whole list (step_list: the page's
     runbook reads it). Over the file the host reads, as the bring-up reads it (its own view; the kind is the file's). A file that is not a
     bring-up calibration is a refusal."""
     from host.cal.calfile import CalFile  # the bring-up's view of the file: loaded when a page asks for it
-    from ident.steps import next_info, step_list
     doc = store().read() or {}
     f = CalFile(_calib.default_path(), kind=doc.get("kind", "real"))
     return step_list(f) if whole else next_info(f)

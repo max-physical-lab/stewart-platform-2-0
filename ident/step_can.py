@@ -1,6 +1,6 @@
 """Steps 1-2: the wiring and CAN check, and the H5 power-off back-drive test (docs/bringup.md §1, §1.1, §9 H5).
 
-`poll_can` is written against the Machine protocol (host/machine.py), so the real machine's object goes in where the
+`poll_can` (host/cal/canpoll.py) is written against the Machine protocol (host/machine.py), so the real machine's object goes in where the
 simulated one does. `record_*` are the `--sim` recordings; `analyse_*` read the files either way.
 """
 
@@ -12,31 +12,21 @@ from typing import Any
 import numpy as np
 
 from host.cal.calfile import Outcome
+from host.cal.bringup_steps import H5_REPEATS
+from host.cal.canpoll import STILL_DEG, poll_can
 from .ctx import Ctx
 
-Q_STILL = 0.05  # deg: a still machine's encoders repeat within this over the poll
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
-H5_REPEATS, H5_PASS, H5_WARN, H5_FELL = 10, 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
+H5_PASS, H5_WARN, H5_FELL = 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
 
 RECIPE_CAN = ("Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/served/realmachine.py):\n"
-              "  from ident.step_can import poll_can; import time, json\n"
+              "  from host.cal.canpoll import poll_can; import time, json\n"
               "  json.dump(poll_can(m, time.sleep, tec=…, rec=…, addresses=[…6 CAN ids…], firmware='…'), open('<dir>/runs/can.json','w'))\n"
               "(TEC/REC from the G474's CAN peripheral; one unanswered request per drive: lessons-from-1.0 A)")
 RECIPE_H5 = ("H5, plate at home, drives enabled: move to home, record 0x35->crank deg of all six, cut the drives' power (`release`),\n"
              "wait until the plate rests, record the six again; 10 repeats (vary the start pose a little). Write\n"
              "  <dir>/runs/h5.json = {\"home_deg\": [[6]x10], \"landing_deg\": [[6]x10], \"creep_deg_per_h\": null | [6]}\n"
              "Hand on the supply; a power-down only from home.")
-
-
-def poll_can(machine, wait, seconds: float = 0.5, polls: int = 6, **extra) -> dict:
-    """Poll a Machine's status `polls` times over `seconds` (wait(dt): let time pass): the evidence of `analyse_can`."""
-    out = []
-    for _ in range(polls):
-        st = machine.status()
-        out.append({"t": np.asarray(st.t).tolist(), "q": np.asarray(st.q).tolist(), "state": st.state, "drives": list(st.drives),
-                    "fault": st.fault})
-        wait(seconds / polls)
-    return {"polls": out, **extra}
 
 
 def cold(zero=None, ball=None):
@@ -75,7 +65,7 @@ def analyse_can(ctx: Ctx) -> Outcome:
     o.check("fault", str(last["fault"]), "none", last["fault"] is None)
     o.check("drives tripped", sum(x == "tripped" for x in last["drives"]), "== 0", "tripped" not in last["drives"])
     o.check("six reads present", int(np.isfinite(last["t"]).sum()), "== 6", bool(np.isfinite(last["t"]).all() and np.isfinite(last["q"]).all()))
-    o.under("encoder repeat over the poll (deg)", float(np.ptp(q, axis=0).max()) if len(polls) > 1 else 0.0, Q_STILL)
+    o.under("encoder repeat over the poll (deg)", float(np.ptp(q, axis=0).max()) if len(polls) > 1 else 0.0, STILL_DEG)
     ids = d.get("addresses") or []
     o.check("six distinct drive addresses", len(set(ids)), "== 6", len(set(ids)) == 6)
     for k in ("tec", "rec"):

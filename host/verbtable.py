@@ -29,7 +29,7 @@ def _sim(action: str, **kw) -> Verb:
 
 
 _ROWS: tuple[Verb, ...] = (
-    # ---- the lease (12 §3.1) ----
+    # ---- the lease ----
     Verb("claim", None, rigs=BOTH, paused_ok=True, args=args("who?:str"), widget="lease.chip", cli="claim [--who S]",
          summary="take or renew the lease (a client sends one each leaseRenewS while it drives)"),
     Verb("claim", "take", rigs=BOTH, lease="free", args=args("who?:str"), gui_only=("*",), widget="lease.take",
@@ -37,7 +37,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="take the lease now, from whoever holds it (a person's, from the playground)"),
     Verb("readiness", "get", rigs=BOTH, lease="free", paused_ok=True, args=args(f"mode?:{MODE_ENUM}@"), cli="readiness [MODE]",
          summary="which modes may run now, and why not (08 §4.3; also hello.readiness)"),
-    # ---- power (12 §3.2) ----
+    # ---- power ----
     _power("enable", summary="the drives on, holding where they stand"),
     _power("release", urgent=True, paused_ok=True, summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"),
     _power("stop", lease="free", urgent=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
@@ -45,7 +45,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb("power", "recover", rigs=frozenset({CRANK}), drives=True, cli="power recover",
          summary="the way out of a fault that needs no one at the machine (host/safety/recover.py)"),
     Verb("power", "reboot", rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG", summary="boot one leg's drive again (its crank angle unknown, its drive off)"),
-    # ---- motion and modes (12 §3.3) ----
+    # ---- motion and modes ----
     Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str"), widget="bar.modes",
          cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K]",
          summary="switch the mode; balance on the real machine is a timed trial (08 §P5.5: secs, scale, record)"),
@@ -66,7 +66,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb("stopScript", None, lease="free", paused_ok=True, widget="script.stop", cli="stop-script", summary="end the running script"),
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes"),
-    # ---- the simulated world (12 §3.4) ----
+    # ---- the simulated world ----
     # (on the emulated machine too: pause and timescale act on its shared link clock (host/emutime.py); the hand's ball actions and the
     # disturbances and a throw's preview go to the emulator's world (host/emuworld.py); reset and kind open a new emulator (host/emureset.py))
     _sim("pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
@@ -78,10 +78,10 @@ _ROWS: tuple[Verb, ...] = (
     _sim("kind", args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),
     _sim("disturb", widget="disturb.add"),
     _sim("stream", widget="disturb.stream"),
-    # ---- the crank-level rig (12 §3.6, P1.7): the legs' verbs, and the calibration verbs that act on the running machine ----
+    # ---- the crank-level rig: the legs' verbs, and the calibration verbs that act on the running machine ----
     Verb("fw", "log", rigs=BOTH, args=args("wait?:num"), cli="fw log [--wait S]",
          summary="the G474's console (LOG!: its last lines and counters), read with the drives off (13 §A4)"),
-    # ---- calibration (12 §3.5, P3.5a): the reads are free; the writes and the drives are calrun's (lease, drives: dropped by Stop) ----
+    # ---- calibration: the reads are free; the writes and the drives are calrun's (lease, drives: dropped by Stop) ----
     Verb("cal", "status", rigs=BOTH, lease="free", widget="cal-header", cli="cal status", summary="the calibration file: rev, zero, turns, trims"),
     Verb("cal", "history", rigs=BOTH, lease="free", args=args("limit?:int"), widget="cal-history", cli="cal history [--limit N]",
          summary="the file's revs, newest last (actor, reason, keys)"),
@@ -89,8 +89,8 @@ _ROWS: tuple[Verb, ...] = (
          summary="what changed between two revs (keys: the old and new values)"),
     Verb("cal", "job", rigs=BOTH, lease="free", cli="cal job", summary="the current calibration job: its state and progress (06 P3.5b)"),
     Verb("cal", "next", rigs=BOTH, lease="free", cli="cal next [--all]", args=args("all?:bool"),
-         summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (ident/steps: next_info, step_list; 06 P3.5a)"),
-    # vision calibration (user 11-30, host/camera/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
+         summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (host/cal/bringup_steps: next_info, step_list)"),
+    # vision calibration (host/camera/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
     Verb("cal", "vision", rigs=BOTH, lease="free", args=args("since?:num"), cli="cal vision [--since T]",
          summary="the vision calibration: Live or not, and its rows after `since` (per leg true − read deg, rms, rms_px, corners, why)"),
     Verb("cal", "vision.live", rigs=BOTH, lease="free", args=args("on:bool"), widget="cal-vision-live", cli="cal vision-live --on|--no-on",
@@ -135,7 +135,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="make legs read the given theta (host/cal/rezero.py: the only re-zero)"),
     Verb("calrun", "skip.watch", rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("on:bool apply?:bool"), cli="cal skip-watch --on|--no-on [--apply]",
          summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic; 06 P3.7)"),
-    # ---- the shadow (12 §3.1, P2.4c): beside the real machine when SP2_SHADOW=1 at start; refused when the session has none ----
+    # ---- the shadow: beside the real machine when SP2_SHADOW=1 at start; refused when the session has none ----
     Verb("shadow", "on", lease="free", cli="shadow on", summary="the shadow beside this machine: on (tap and child)"),
     Verb("shadow", "off", lease="free", cli="shadow off", summary="the shadow off: the tap comes off, the child idles"),
 )
