@@ -37,6 +37,18 @@ test('a bursty link: handed on FRAME apart, in order, after the second it takes 
   assert.ok(p.delay() > 0.1 && p.delay() <= MAX_DELAY);
 });
 
+test('tick() reports whether frames are still held: true while some are, false once none is', () => {
+  let t = 0;
+  const got = [];
+  const p = makeHandOn((f) => got.push(f.i), () => t);
+  assert.equal(p.tick(), false, 'nothing held');
+  for (let i = 0; i < 100; i++) p.push({ w: i / 60, i }); // a burst: the last ones are due only after the delay (as above)
+  assert.equal(p.tick(), true, 'some frames of the burst are still held');
+  t = 10;
+  assert.equal(p.tick(), false, 'everything handed on');
+  assert.equal(got.length, 100);
+});
+
 test('frames without w (an older host) and a full queue are handed on at once', () => {
   const got = [];
   const p = makeHandOn((f) => got.push(f), () => 0);

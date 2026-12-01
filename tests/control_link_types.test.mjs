@@ -1,7 +1,7 @@
 // The host-to-page message types by name: every {"type": "<literal>"} the host sends to a page has a branch in
 // web/control/link.js, or an allow-list entry here with the reason no page reads it. Message shapes (hello and
 // frame keys) are checked in tests/test_page_contract.py; this file checks names only. Sends built from a variable (verbs.refusal's refused,
-// calreads' cal and calrun, hwc's hello and warming) are outside the scan; their names are dispatched in link.js anyway.
+// calreads' cal and calrun, hwc's hello and warming) are outside the scan; hwc's hello reaches the page through makeHwcLink's onHello, warming and the rest are dispatched in link.js.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import test from 'node:test';
