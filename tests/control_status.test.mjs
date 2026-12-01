@@ -45,7 +45,7 @@ test('balance: no ball, looking, balancing, balanced; a real machine has no worl
 });
 
 test('balance from a real hello: instruments maps it through balanceInputs, so r < hello.judge.settle is balanced', () => {
-  // realframe's hello as the page gets it: balance without settle (D15), the judge at the top level
+  // realframe's hello as the page gets it: balance without settle, the judge at the top level
   const hello = { balance: { target: [0, 0], tiltMax: 12 }, judge: HELLO.judge };
   const at = (r) => status(frame({ est: { pos: [r, 0], vel: [0, 0] } }), { mode: 'balance', goal: null, ...balanceInputs(hello) }).text;
   assert.equal(at(HELLO.judge.settle - 0.5), 'balanced');

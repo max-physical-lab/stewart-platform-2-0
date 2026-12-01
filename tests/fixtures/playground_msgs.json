@@ -1,5 +1,5 @@
 {
- "_": "The playground's exact messages, in a session's order (P1.6; 10-X5). tests/test_playground_emu.py sends them to an emulated hub; tests/control_power.test.mjs checks the page's builders make them. A move's target is filled by the test (the home pose plus dz).",
+ "_": "The playground's exact messages, in a session's order. tests/test_playground_emu.py sends them to an emulated hub; tests/control_power.test.mjs checks the page's builders make them. A move's target is filled by the test (the home pose plus dz).",
  "steps": [
   {"msg": {"type": "claim", "who": "playground"}, "then": "claimed"},
   {"msg": {"type": "power", "action": "enable"}, "then": "on"},

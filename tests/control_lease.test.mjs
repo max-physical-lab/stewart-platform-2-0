@@ -1,4 +1,4 @@
-// The lease chip (web/control/lease.js; host/leasing.py, 12 §3.1): its words for each holder, the message its button sends,
+// The lease chip (web/control/lease.js; host/leasing.py): its words for each holder, the message its button sends,
 // two presses to take a live lease, one to claim a lapsed one, and the renewal: only while this page drives and is seen.
 import assert from 'node:assert/strict';
 import test from 'node:test';

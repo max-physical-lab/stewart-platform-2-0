@@ -1,6 +1,6 @@
-// The host-to-page message types by name (audit D68): every {"type": "<literal>"} the host sends to a page has a branch in
-// web/control/link.js, or an allow-list entry here with the reason no page reads it. Message shapes are the D48 card's (hello and
-// frame keys, tests/test_page_contract.py); this file checks names only. Sends built from a variable (verbs.refusal's refused,
+// The host-to-page message types by name: every {"type": "<literal>"} the host sends to a page has a branch in
+// web/control/link.js, or an allow-list entry here with the reason no page reads it. Message shapes (hello and
+// frame keys) are checked in tests/test_page_contract.py; this file checks names only. Sends built from a variable (verbs.refusal's refused,
 // calreads' cal and calrun, hwc's hello and warming) are outside the scan; their names are dispatched in link.js anyway.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';

@@ -137,7 +137,7 @@ test('a Go refused, a mode change: the line and the plan are cleared', () => {
   assert.equal(c.status(), '');
 });
 
-test('Go before the sliders\' latest pose is decided waits for it and goes to it, not to the target before it (X82)', () => {
+test('Go before the sliders\' latest pose is decided waits for it and goes to it, not to the target before it', () => {
   let ready = false, target = [0, 0, 0, 0, 0, 0];
   const sent = [], checks = [];
   const p = movePanel({ running: () => true, go: (t, speed) => sent.push([t, speed]), getTarget: () => target,

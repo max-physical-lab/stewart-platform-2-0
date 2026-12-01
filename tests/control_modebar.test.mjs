@@ -1,4 +1,4 @@
-// The mode pills from the host (web/control/modebar.js, modeswitch.js lock; 08 §4.3): their names are hello.modes', in its order;
+// The mode pills from the host (web/control/modebar.js, modeswitch.js lock): their names are hello.modes', in its order;
 // a mode the readiness says may not run is disabled, its title the host's words verbatim; the page's own gate comes first.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -14,7 +14,7 @@ const { modeSwitch } = await import('../web/control/modeswitch.js');
 const HELLO = { modes: [{ name: 'idle', label: 'Idle', group: 'Manual', summary: 'the host holds where it is' },
   { name: 'move', label: 'Move', group: 'Manual', summary: 'set a target, then Go' },
   { name: 'balance', label: 'Balance', group: 'Auto', summary: 'the host keeps a ball on the plate' }] };
-const MISS = [{ code: 'stage_max', why: 'P5: not on the real machine yet', hint: null }, { code: 'camera', why: 'no camera', hint: null }];
+const MISS = [{ code: 'stage_max', why: 'not on the real machine yet', hint: null }, { code: 'camera', why: 'no camera', hint: null }];
 const READY = { rev: 1, modes: { idle: { ok: true, missing: [] }, move: { ok: true, missing: [] }, balance: { ok: false, missing: MISS } } };
 const bar = () => modeSwitch({ modes: modeList(HELLO), onMode() {} });
 const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.className === 'opt' && HELLO.modes.some((m) => m.label === p.textContent));
@@ -27,7 +27,7 @@ test('modeList: the host\'s modes, in its order, as the bar takes them', () => {
 
 test('gate: ok, or the missing words joined; a mode the document lacks may not run', () => {
   assert.deepEqual(gate(READY, 'move'), { ok: true, missing: [], why: null });
-  assert.equal(gate(READY, 'balance').why, 'P5: not on the real machine yet; no camera');
+  assert.equal(gate(READY, 'balance').why, 'not on the real machine yet; no camera');
   assert.equal(gate(READY, 'nosuch').ok, false);
   assert.equal(gate(null, 'idle').ok, false);
 });
@@ -37,7 +37,7 @@ test('a mode not ready is disabled with the host\'s words; the gate\'s reason co
   const [idle, move, balance] = pills(b);
   lockModes(b, READY, null);
   assert.deepEqual([idle.disabled, move.disabled, balance.disabled], [false, false, true]);
-  assert.equal(balance.title, 'P5: not on the real machine yet; no camera');
+  assert.equal(balance.title, 'not on the real machine yet; no camera');
   assert.equal(move.title, 'manual: set a target, then Go');
   lockModes(b, READY, 'Paused: Resume first');
   assert.ok([idle, move, balance].every((p) => p.disabled && p.title === 'Paused: Resume first'));
