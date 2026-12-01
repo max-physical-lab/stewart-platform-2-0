@@ -4,6 +4,10 @@
 #   1. the mirror: rsync -rt (local to local: macOS's openrsync copies locally, it cannot push to a host) of everything but run/
 #      (owner files, sockets) and *.part, to "$SP2_BACKUP_DEST" (/Volumes/TOSHIBA EXT/sp2-state); MANIFEST.sha256 in the state dir
 #      is brought up to date first (files changed since the last one are hashed again; gone ones dropped) and goes with it;
+#      a file that vanishes while the run goes on is not a failure (the REAL hub rotates links/ during the ~12-minute copy, 12-01):
+#      skipped in the manifest (when it is gone before hashing, or when its copy finds it gone: its line goes, the drive's copy of the
+#      manifest follows) and counted in backup.log. openrsync reports each such source as one "rsync(PID): error: SRC: open (2) in CWD:
+#      No such file or directory" line and exits 23 (GNU rsync: 24). The run fails on any other error line, and on any other exit code;
 #   2. logs over 100 MB (logs/*.log) are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds them open with O_APPEND);
 #   3. old deploys: ~/deploy/sp2-* that no ~/deploy/<svc> symlink points at, beyond the newest 3, are removed (git worktree remove).
 # A missing cold drive is exit 3 (nothing is written); every run appends one line to deploy.log's sibling backup.log.
@@ -18,6 +22,7 @@ note() { printf '{"utc":"%s","step":"%s","msg":"%s","elapsed_s":%d}\n' "$(date -
 
 [ -d "$state" ] || { echo "backup: no $state" >&2; exit 2; }
 [ -d "$(dirname "$dest")" ] || { note skipped "$(dirname "$dest") is not mounted"; exit 3; }
+mkdir -p "$state/run" || { echo "backup: cannot create $state/run" >&2; exit 2; }
 
 # 2. logs
 for f in "$state"/logs/*.log; do
@@ -31,7 +36,7 @@ done
 
 # 1. the manifest, then the mirror
 man="$state/MANIFEST.sha256"
-new="$man.part"
+new="$state/run/MANIFEST.sha256.part"  # in run/: find below must not list the manifest's own temp files
 (
   cd "$state" || exit 1
   if [ -e MANIFEST.sha256 ]; then
@@ -43,19 +48,52 @@ new="$man.part"
     p=${line#*  }
     [ -f "$p" ] && ! grep -qxF "$p" "$new.changed" && printf '%s\n' "$line"
   done > "$new"
-  while IFS= read -r p; do plat_sha256 "$p"; done < "$new.changed" >> "$new"
+  hashed=0 gone=0
+  while IFS= read -r p; do
+    if h=$(plat_sha256 "$p" 2>/dev/null); then printf '%s\n' "$h" >> "$new"; hashed=$((hashed + 1))
+    elif [ -e "$p" ]; then echo "backup: cannot hash $p" >&2; exit 1  # unreadable: the mirror would fail on it too
+    else gone=$((gone + 1)); fi  # removed after the listing: no line for it (the next run would drop it anyway)
+  done < "$new.changed"
   sort -k2 "$new" > "$new.sorted" && mv -f "$new.sorted" MANIFEST.sha256
-  n=$(wc -l < "$new.changed" | tr -d ' ')
   rm -f "$new" "$new.changed"
-  echo "$n"
+  echo "$hashed $gone"
 ) > "$state/run/backup.hashed" || { note failed "the manifest"; exit 1; }
-note manifest "$(cat "$state/run/backup.hashed") file(s) hashed"
+read -r hashed gone < "$state/run/backup.hashed"
+note manifest "$hashed file(s) hashed, $gone vanished before hashing (skipped)"
+
 mkdir -p "$dest" || { note failed "cannot create $dest"; exit 1; }
-if rsync -rt ${SP2_BACKUP_RSYNC_OPTS:-} --exclude 'run/' --exclude '*.part' "$state/" "$dest/"; then
+err="$state/run/backup.rsync.err"
+rc=0
+rsync -rt ${SP2_BACKUP_RSYNC_OPTS:-} --exclude 'run/' --exclude '*.part' "$state/" "$dest/" 2> "$err" || rc=$?
+cat "$err" >&2
+gone_list="$state/run/backup.vanished"
+: > "$gone_list"
+vanished=0 other=0
+while IFS= read -r line; do
+  case $line in
+    '') ;;
+    "rsync("*"): error: $state/"*"No such file or directory")  # the source vanished after its listing: "rsync(PID): error: SRC: open (2) in CWD: ..."
+      p=${line#*error: "$state"/}; printf '%s\n' "${p%%: *}" >> "$gone_list"; vanished=$((vanished + 1)) ;;
+    *) other=$((other + 1)) ;;
+  esac
+done < "$err"
+if [ "$rc" -ne 0 ] && { [ "$rc" -ne 23 ] && [ "$rc" -ne 24 ] || [ "$vanished" -eq 0 ] || [ "$other" -ne 0 ]; }; then
+  note failed "rsync exited $rc: $vanished vanished source(s), $other other error line(s)"
+  exit 1
+fi
+if [ "$vanished" -gt 0 ]; then
+  # the manifest hashed them before their copy: their lines go, and the drive's copy of the manifest follows
+  (
+    cd "$state" || exit 1
+    while IFS= read -r line; do
+      grep -qxF "${line#*  }" "$gone_list" || printf '%s\n' "$line"
+    done < MANIFEST.sha256 > "$state/run/MANIFEST.sha256.vanished" && mv -f "$state/run/MANIFEST.sha256.vanished" MANIFEST.sha256
+  ) && rsync -t "$man" "$dest/" || { note failed "the manifest after vanished sources"; exit 1; }
+fi
+if [ "$vanished" -eq 0 ]; then
   note mirrored "$state -> $dest"
 else
-  note failed "rsync exited $?"
-  exit 1
+  note mirrored "$state -> $dest; $vanished file(s) vanished during the copy, not mirrored (rsync exited $rc, list in run/backup.vanished)"
 fi
 
 # 3. old deploys
