@@ -67,23 +67,23 @@ def test_a_child_that_stops_answering_is_killed_and_said_and_the_next_start_is_a
     (an error), the stream's walk is not waited for, and the next start spawns a new child that walks."""
     g = WallGate(background=True)
     try:
-        g.silent_max = 900  # the child's cold compile (its first walk) is work, not silence: judged once it is warm
+        g.silent_max = 0.5  # unproven: its cold compile (the first walk) is not judged, however slow
         g.start(home().tolist())
         wait_until(lambda: (g.poll(), g.credit)[1], 120, "the child read its start")
         g.stream(home().tolist())
+        assert not g.proven
         first_value(lambda: reply(g, "streamed"), 120, "a streamed reply")  # the child is warm and idle
+        assert g.proven
         child = g.proc
         assert child is not None and child.pid is not None
         pid = child.pid
         os.kill(pid, signal.SIGSTOP)
-        g.silent_max = 0.5
         g.stream([5, -3, 34, 2, -1, 3])
         err = first_value(lambda: next((m for m in g.poll() if m[0] == "error"), None), 30, "the hung child's error")
         assert err[:2] == ("error", "gate") and "did not answer" in err[2], err
         assert g.proc is None and not g.walking
         with pytest.raises(ProcessLookupError):  # reaped: no child left stopped
             os.kill(pid, 0)
-        g.silent_max = 900  # the new child's cold start is judged once it is warm, as the first one's was
         g.start(home().tolist())
         g.stream([5, -3, 34, 2, -1, 3])
         m = first_value(lambda: reply(g, "streamed"), 120, "a streamed reply from the new child")

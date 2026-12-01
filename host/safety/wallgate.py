@@ -189,12 +189,13 @@ class WallGate:
         self.ranges_out: dict[str, None] = {}  # the ranges requests written and not answered, by page
         self.quiet: float | None = None  # monotonic: the child's last message, or when it began to owe one (None: owes nothing)
         self.silent_max = SILENT_MAX_S  # s: the child may be silent this long while it owes an answer (_watch)
+        self.proven = False  # the child has answered a walk: its first walks still compile, as slow as the machine's load makes them
         self.inline: deque[Reply] = deque()
         if background:
             self._spawn()  # its engine and JIT warm before the first Stream
 
     def _spawn(self) -> None:
-        self.outbox, self.credit = [], True
+        self.outbox, self.credit, self.proven = [], True, False
         self.conn, child = mp.get_context("spawn").Pipe()
         self.proc = mp.get_context("spawn").Process(target=_serve, args=(child, self.signature), name="wall",
                                                     daemon=True)
@@ -219,8 +220,8 @@ class WallGate:
 
     def _watch(self, heard: bool) -> None:
         """A background child owing an answer and silent past `silent_max` (since its last message) is hung: killed and said."""
-        if not self.background or self.proc is None:
-            return
+        if not self.background or self.proc is None or not self.proven:
+            return  # a child that has not answered a walk yet may be compiling under load: no bound holds before its first answer
         now = time.monotonic()
         if not self._owing():
             self.quiet = None
@@ -323,6 +324,7 @@ class WallGate:
             if walk and m[1 if m[0] == "streamed" else 3] != self.gen:
                 continue  # an earlier stream's
             if walk:
+                self.proven = True
                 last = m[-1]  # the walk's seq (None: none, nothing answered)
                 if isinstance(last, int):
                     self.answered = max(self.answered, last)
