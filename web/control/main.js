@@ -49,7 +49,7 @@ import { nowPanel } from './panels/now.js';
 import { attachPick } from './pick.js';
 import { makeRouter } from './pointer.js';
 import { posePanel } from './pose.js';
-import { setWords, words } from './hostwords.js';
+import { setWords, show, words } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
@@ -199,7 +199,7 @@ function build(app, link, first) {
   const bus = makeBus(), P = HELLO.page, F = FRAME;
   const isOn = (f) => !f.host.power || f.host.power.state === 'on'; // off: no target to show, nothing to drive
   bus.add('reload', { hello: [P, (m) => reload.hello(m.build)] });
-  bus.add('words', { hello: [P, (m) => { h = m; setWords(m); sw.retitle('stream', `streaming: sliders streamed live (${words.f5Hz} Hz)`); poseCtl.hello(m.modes); }] });
+  bus.add('words', { hello: [P, (m) => { h = m; setWords(m); sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`); poseCtl.hello(m.modes); }] });
   bus.add('lead', { hello: [P, (m) => lead.hello(m.you)] });
   bus.add('modes', { hello: [P, (m) => { modes = modeNames(m); ready = m.readiness; }] }); // hello.modes: the host's registry (host/modereg.py MODES)
   bus.add('verbs', { hello: [P, (m) => setVerbs(m.verbs)] }); // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos

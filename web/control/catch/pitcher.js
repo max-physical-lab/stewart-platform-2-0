@@ -13,9 +13,9 @@
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
-import { words } from '../hostwords.js';
+import { show } from '../hostwords.js';
 import { button, el, note, put, select, tag } from '../ui.js';
-import { BY, PRESETS, command, fromLog, randomShot, toLog } from './throwspec.js';
+import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
 // Keep (x, y) within R: the axis being moved gives way.
 export function clampDisc(xy, R, moved) {
@@ -67,7 +67,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const placeBtn = tag(act('Place', 'place', 'set a ball down at the center'), 'sim.place', 'pitcher.place');
   const throwBtn = tag(button('Throw', go, true), 'sim.throw', 'pitcher.throw');
   tag(kind.root, 'sim.kind', 'pitcher.kind');
-  let shot = { ...PRESETS.drop1[1] }, envelope = null, world = null, timer = 0;
+  let shot = { ...presets(null).drop1[1] }, envelope = null, world = null, timer = 0;
 
   // ---- the pad: the plate from above, x right, y up (SVG y down); the hand on the rim ----
   const P = plate * 1.3, bR = plate * 0.08;
@@ -80,9 +80,9 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     svg('line', { class: 'cross', x1: -plate, x2: plate }), svg('line', { class: 'cross', y1: -plate, y2: plate }),
     env, envText, way, hand, ball);
 
-  const preset = select('', [['', 'preset…'], ...Object.entries(PRESETS).map(([k, [t]]) => [k, t])], '', (k) => {
-    if (!k) return;
-    set({ ...PRESETS[k][1], azimuth: shot.azimuth, aim: shot.aim });
+  const preset = select('', [['', 'preset…'], ...Object.entries(presets(null)).map(([k, [t]]) => [k, t])], '', (k) => {
+    if (!k || !world?.launch) return; // (the presets' heights are the host's, from its launch table)
+    set({ ...presets(world.launch)[k][1], azimuth: shot.azimuth, aim: shot.aim });
     preset.set('');
   });
   const pool = select('', [], 'drops20', (..._a) => {}); // its options: the host's envelopes (configure)
@@ -178,8 +178,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       buildLaunch(L?.range ?? {});
       height.range(L?.height ?? null); distance.range(L?.distance ?? null); spin.range(L?.spin ?? null);
       if (L) pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), 'drops20');
-      flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${world?.hand?.flick ?? words.flick} mm/s)`;
-      pushBtn.dataset.base = pushBtn.title = `a steady push on the ball for ${world?.hand?.pushS ?? words.pushS} s`;
+      flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${show(world?.hand?.flick)} mm/s)`;
+      pushBtn.dataset.base = pushBtn.title = `a steady push on the ball for ${show(world?.hand?.pushS)} s`;
       envelope = world?.drop ?? null;
       status.set('');
       if (world) {

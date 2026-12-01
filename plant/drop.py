@@ -11,6 +11,12 @@ import numpy as np
 SETTLE_MM = 5.0  # mm: how far the platform may sit from settled before the run counts as landed
 LANDED_MM = 0.5  # gap under the ball: still bouncing above it
 DWELL = 0.5  # s settled before the run ends
+
+
+def judge_table() -> dict:
+    """What counts as a caught ball, as evals/scenarios.py judges a run: hello.judge on every machine (host/hostframe.py machine_hello),
+    which the catch page reads, and the run meta's settle_mm (host/record.py)."""
+    return {"settle": SETTLE_MM, "landed_mm": LANDED_MM, "dwell": DWELL}
 # The drops the Monte Carlo draws (evals/montecarlo.py, drop_case), and so
 # verifies: within r mm of the center, height mm above the plate, each
 # sideways velocity component within ±v/√2 mm/s (DROP_V: host/pitch.py's

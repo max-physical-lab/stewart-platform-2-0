@@ -12,6 +12,7 @@ from hwc import wire
 from hwc.serve.lease import Lease
 
 from host import leasing, machsel, modereg, robotjson
+from plant.drop import judge_table
 from host.served import reallive, realscripts
 from host.safety import modegate
 from host.opening import Opening
@@ -52,6 +53,12 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     assert q.shape == (36,) and np.isfinite(q).all() and "joints" not in frame["host"] and "drawn" not in frame["host"]
     assert len(frame["host"]["pose"]) == 6 and np.isfinite(frame["host"]["pose"]).all() and frame["driver"] is None
     assert frame["host"]["tick"]["n"] > 0 and frame["host"]["link"]["sent"] >= 0
+
+
+def test_the_real_hub_hello_carries_the_judge_table(session):
+    live, _, _ = session
+    hello = json.loads(json.dumps(live.hello()))
+    assert hello["judge"] == judge_table() and "landed_mm" not in hello["sim"]  # every machine's hello, outside sim (the catch page reads it)
 
 
 def test_the_gate_never_parks_the_host(session):

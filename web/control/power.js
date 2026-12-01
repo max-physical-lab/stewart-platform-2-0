@@ -4,7 +4,7 @@
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
 // E-stop is never disabled (DV8). Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
-import { words } from './hostwords.js';
+import { show, words } from './hostwords.js';
 import { ARM_MS, arming, button, el, note, tag } from './ui.js';
 import { has } from './status.js';
 
@@ -18,11 +18,11 @@ export function powerView(p) {
     case 'off': return tripped ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
       : { text: 'off', tone: 'cool', say: 'Enable holds the platform here, then pick a mode. Off: it rests where it fell.' };
     case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
-    case 'on': return { text: 'on', tone: 'fine', say: `the host drives it: ${words.f5Hz} Hz crank angles` };
+    case 'on': return { text: 'on', tone: 'fine', say: `the host drives it: ${show(words.f5Hz)} Hz crank angles` };
     case 'stopped': return { text: 'stopped', tone: 'hot',
       say: 'braked and holding (F7). Enable resumes from here; Release lets it down' };
     case 'clearing': return { text: 'clearing', tone: 'hot',
-      say: `the tripped drive re-enables itself ${words.clearWait.toFixed(1)} s after 0x3D, then is zeroed where it stands (or disabled again, from off)` };
+      say: `the tripped drive re-enables itself ${show(words.clearWait, 1)} s after 0x3D, then is zeroed where it stands (or disabled again, from off)` };
     case 'fault': return { text: 'fault', tone: 'alarm',
       say: `${p.fault ?? 'fault'}; the other legs hold. Clear a stall trip, or Release (then Enable)` };
     default: return { text: p.state, tone: 'alarm', say: 'unknown state' };
@@ -74,7 +74,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     enable.title = why ?? sayNo(no('enable')) ?? 'zero each drive where it stands, enable it, hold there';
     enable.classList.toggle('primary', !enable.disabled);
     clear.disabled = !!why;
-    clear.title = why ?? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`;
+    clear.title = why ?? `clear a stall trip (0x3D): the drive re-enables in ${show(words.clearWait, 1)} s`;
     release.disabled = no('release') !== null || !!held;
     release.textContent = live('release') ? 'Confirm release' : 'Release';
     release.title = held ?? sayNo(no('release')) ?? 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)';

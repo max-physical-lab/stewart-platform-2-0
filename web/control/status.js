@@ -8,7 +8,7 @@
 //   operator's target pose (stream, move); target: where the balancer keeps
 //   the ball (plate frame mm) and settle (mm: this close is balanced), both
 //   hello.balance.
-import { words } from './hostwords.js';
+import { show, words } from './hostwords.js';
 import { powerView } from './power.js';
 
 const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
@@ -40,7 +40,7 @@ export function status(f, { mode, goal = null, target, settle }) {
     if (!s) return { text: 'ready', tone: 'cool', detail: d, say: 'pick a script, Run: the host goes home first' };
     if (s.elapsed < 0) return { text: 'going home', tone: 'hot', detail: d, say: `then ${s.name}` };
     if (s.elapsed < s.T) return { text: `running ${s.name}`, tone: 'hot', detail: d,
-      say: `streamed as written: ${words.f5Hz} Hz crank angles to the drives` };
+      say: `streamed as written: ${show(words.f5Hz)} Hz crank angles to the drives` };
     return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
   }
   if (mode === 'balance') {
@@ -63,7 +63,7 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (mode === 'move') return { text: 'waiting for Go', tone: 'cool', detail: d,
     say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };
   return { text: 'tracking', tone: 'cool', detail: d,
-    say: `the host shapes the slider target into ${words.f5Hz} Hz crank angles the drives can follow` };
+    say: `the host shapes the slider target into ${show(words.f5Hz)} Hz crank angles the drives can follow`};
 }
 
 // The page's gate (main.js gateOf): what it may send the host, and why it may not. gate {up, paused, off, lead}:

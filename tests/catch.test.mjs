@@ -13,9 +13,9 @@ import { arcPoints, makeAim } from '../web/control/catch/aim.js';
 import { clampDisc } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { rotationOf } from 'hwc/shared/kin/math.js';
-import { dropHeight, makeTracker, onPlate } from '../web/control/catch/track.js';
+import { dropHeight, judgeOf, makeTracker, onPlate } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
-import { BY, PRESETS, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
+import { BY, command, fromLog, presets, randomShot, toLog } from '../web/control/catch/throwspec.js';
 
 // the host's launch table (hello.sim.launch: tests/hello_rows.json, pinned by tests/test_hello_rows.py): the sliders' ranges and the envelopes
 const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')); // the judge's thresholds too (judge)
@@ -59,6 +59,20 @@ test('the judge is hello\'s: no threshold in hello, no catch judged, the speed s
   for (let i = 0; i < 40; i++) assert.equal(tr.feed(0.2 + i * 0.05, { pos: [0, 0], gap: 0 }).phase, 'ready');
 });
 const run = (tr, frames) => frames.map(([t, b]) => tr.feed(t, b));
+
+test('the judge comes from hello.judge alone: a hello with no sim judges a catch; none in hello judges nothing', () => {
+  const noSim = { judge: HELLO.judge, balance: { target: [0, 0] } }; // the real machine: every machine's hello, no sim
+  const judge = judgeOf(noSim);
+  assert.deepEqual(judge, { settle_mm: HELLO.judge.settle, landed_mm: HELLO.judge.landed_mm, dwell: HELLO.judge.dwell });
+  const tr = makeTracker({ ...judge, plate_radius: 140, target: [0, 0] });
+  tr.feed(0, { pos: [0, 0], gap: 0 });
+  tr.thrown();
+  const seq = run(tr, [[0.04, { pos: [30, 20], gap: 30 }], [0.12, { pos: [29, 20], gap: 0.2 }], [0.5, { pos: [3, 0], gap: 0 }],
+    [1.01, { pos: [1, 0], gap: 0 }]]);
+  assert.equal(seq.at(-1).phase, 'caught'); // judged: not 'ready' (the unjudged tracker never leaves it)
+  assert.equal(judgeOf({ balance: { target: [0, 0] } }), null);
+  assert.equal(judgeOf({ judge: { settle: 5, landed_mm: 0.5 } }), null); // one missing: none
+});
 
 test('tracker: stale frames, fall, landing, catching, settling, caught', () => {
   const tr = makeTracker(JUDGE);
@@ -180,7 +194,7 @@ test('command: the aimed form host/pitch.py takes, one launch setter, backspin l
 });
 
 test('presets and random throws are complete shots; the log sliders invert', () => {
-  for (const [, [label, s]] of Object.entries(PRESETS)) {
+  for (const [, [label, s]] of Object.entries(presets(LAUNCH))) {
     assert.ok(label && BY.includes(s.by) && s.height > 0, label);
     if (s.by !== 'rest') assert.ok(s.value === 'terminal' || (s.value >= RANGE[s.by].lo && s.value <= RANGE[s.by].hi), label);
   }

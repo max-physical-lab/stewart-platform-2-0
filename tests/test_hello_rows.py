@@ -1,17 +1,24 @@
-"""The control page's hello rows that its tests read: tests/hello_rows.json is the host's launch table and move limits, pinned."""
+"""The control page's hello rows that its tests read: tests/hello_rows.json is the host's launch table, move limits and judge table, pinned."""
 
 import json
 import math
 from pathlib import Path
 from types import SimpleNamespace
 
-from host import emuworld, hostframe, launch, pitch, verbs
+from host import hostframe, launch, pitch, verbs
+from plant.drop import judge_table
 
 ROWS = json.loads((Path(__file__).resolve().parent / "hello_rows.json").read_text())
 
 
 def test_the_pinned_rows_are_the_hosts_hello_rows():
-    assert ROWS == {"launch": pitch.launch_table(), "moveLimits": hostframe.move_limits(), "judge": emuworld.judge_table()}
+    assert ROWS == {"launch": pitch.launch_table(), "moveLimits": hostframe.move_limits(), "judge": judge_table()}
+
+
+def test_the_judge_table_is_in_every_machines_hello():
+    safety = SimpleNamespace(extent=None, crank=None)
+    for rig in (verbs.PLATFORM, verbs.CRANK):
+        assert hostframe.machine_hello(1.0, [0.0] * 6, safety, {}, rig)["judge"] == judge_table()
 
 
 def test_the_page_sliders_sit_inside_the_host_bounds():

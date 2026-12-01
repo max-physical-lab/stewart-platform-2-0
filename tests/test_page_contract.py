@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 HELLO_NUMBERS = ["rate.ctrl_hz", "rate.frame_hz", "k", "f5Hz", "clearWait", "rpmMax", "torqueShare", "ratio", "sim.plateTop", "sim.hand.flick", "sim.hand.pushS",
-                 "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "balance.tiltMax"]
+                 "sim.kMax", "sim.k", "judge.settle", "judge.landed_mm", "judge.dwell", "balance.tiltMax"]
 HELLO_PRESENT = ["build", "scripts", "mode", "power", "home", "space", "crank", "balance.target", "sim.balls", "sim.kind", "sim.drop",
                  "sim.paused", "sim.disturb", "kind", "machine", "machineInfo.kind", "machineInfo.rig", "verbs", "leaseRenewS", "powerWords",
                  "readiness.modes"]
@@ -85,19 +85,15 @@ def test_frame_has_the_sections_the_page_reads(session):
         at(frame, p)
 
 
-def test_the_pages_word_defaults_are_the_hosts():
-    """web/control/hostwords.js holds the numbers a page says before hello: each default must be the host's value
-    (hello sends the host's, so a page only differs before the first hello, and then it should not be a copy)."""
-    from host.link.fwcfg import const
-    from host.world import FLICK, PUSH_S
-
+def test_the_pages_word_defaults_hold_no_copy_of_the_host():
+    """web/control/hostwords.js: the host's numbers are null until hello (setWords), and a word then shows '–'; no literal copy.
+    The values hello sends are pinned by test_hello_has_every_path_the_page_reads (f5Hz, clearWait, sim.hand.*)."""
     src = (ROOT / "web/control/hostwords.js").read_text()
     words = re.search(r"words = \{([^}]*)\}", src)
     assert words is not None
-    default = {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", words.group(1))}
-    assert default["f5Hz"] == round(1 / const("TICK"))  # hello's f5Hz: the F5 timer (fw_cfg.h FW_TICK)
-    assert math.isclose(default["clearWait"], const("CLEAR_WAIT"), rel_tol=1e-9)  # 0x3D to enabled again
-    assert default["flick"] == FLICK and default["pushS"] == PUSH_S  # host/world.py
+    fields = re.findall(r"(\w+):\s*(\S+?)\s*(?=,|$)", words.group(1))
+    assert {k for k, _ in fields} == {"f5Hz", "clearWait", "flick", "pushS"}
+    assert all(v == "null" for _, v in fields), fields
 
 
 def test_the_pages_enumerations_are_the_hosts(session):

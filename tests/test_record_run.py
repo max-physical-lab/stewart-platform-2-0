@@ -32,6 +32,16 @@ def doc():
                            est=[[None, None]] * N, meta={"frames": [], "metrics": {}})
 
 
+def test_a_run_carries_the_settle_band_its_replay_draws():
+    from plant.drop import judge_table
+    _, _, d = doc()
+    assert d["meta"]["settle_mm"] == judge_table()["settle"]  # the replay's band (run.meta.settle_mm)
+    rig, q, _ = doc()
+    own = run_doc(rig, name="x", label="x", t=[0.0], pose=[[0.0] * 6], setpoint=[[0.0] * 6], q=q[:1].tolist(), setpoint_joints=q[:1].tolist(),
+                  meta={"settle_mm": 2.0})
+    assert own["meta"]["settle_mm"] == 2.0  # a caller's own band wins
+
+
 def test_q_is_the_wire_order_and_the_file_checks_clean():
     rig, q, d = doc()
     robot = robotjson.robot_of(rig)

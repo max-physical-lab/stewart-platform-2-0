@@ -7,9 +7,9 @@ const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 };
 
-// settleMm: the band for a run that has no settle_mm of its own (the run's wins).
+// The settle band is the run's own settle_mm (host/record.py run_doc); a run without one draws no band.
 // onSeek(t): a click or drag at time t (s).
-export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } = {}) {
+export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.height = `${height}px`;
   canvas.style.cursor = 'ew-resize';
@@ -34,8 +34,8 @@ export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } =
     canvas.height = Math.round(h * dpr);
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const t = run.t, T1 = t[t.length - 1], band = run.settle_mm ?? settleMm;
-    const top = nice(Math.max(band * 2, ...run.truth.map(dist)));
+    const t = run.t, T1 = t[t.length - 1], band = run.settle_mm;
+    const top = nice(Math.max(band ? band * 2 : 1, ...run.truth.map(dist))); // (1 mm: the axis's floor for a run with no band)
     const x = (s) => L + (s / T1) * (w - L - R), y = (v) => T + (1 - v / top) * (h - T - B);
     g.font = `${tok('--text-chart')} ${tok('--font-mono')}`;
     g.fillStyle = tok('--panel-muted');
@@ -43,7 +43,7 @@ export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } =
     g.fillText('0', L - 10, h - B);
     g.fillText(`${T1.toFixed(1)} s`, w - R - 28, h - 3);
     g.fillStyle = tok('--panel-grid');
-    g.fillRect(L, y(band), w - L - R, y(0) - y(band)); // the settle band
+    if (band != null) g.fillRect(L, y(band), w - L - R, y(0) - y(band)); // the settle band
     g.strokeStyle = tok('--panel-line');
     g.strokeRect(L, T, w - L - R, h - T - B);
     g.fillStyle = tok('--panel-muted');

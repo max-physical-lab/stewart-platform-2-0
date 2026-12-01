@@ -18,8 +18,6 @@ import { vsName, sampleAt, compareWords, loadVs } from './compare.js';
 // tape (host/tapes/tape_export.py); evals/record.py makes only the simulated trials.
 const RERECORD = 'uv run python -m host.tapes.tape_export <tape> (a served recording), or uv run python -m evals.record <ball>/<scenario> (a simulated trial)';
 
-// the band a settled ball stays in: evals/scenarios.py's SETTLE_MM, the default for a run without its own settle_mm
-const SETTLE_MM = 5;
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const fetchJson = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 
@@ -51,7 +49,7 @@ startReplay({
   setup(ctx) {
     P.ghost = makeGhost(ctx);
     if (vs) { P.vsGhost = makeGhost(ctx, { token: '--stage-compare', name: 'compare-ghost', order: 3 }); P.vsGhost.visible(false); }
-    P.plot = runPlot({ settleMm: SETTLE_MM, onSeek: (s) => { ctx.player.pause(); ctx.player.seek(s); } });
+    P.plot = runPlot({ onSeek: (s) => { ctx.player.pause(); ctx.player.seek(s); } });
     P.right = document.getElementById('right');
     P.right.append(ui.el('section', { class: 'panel' }, ui.el('h2', {}, 'What happened',
       ui.el('small', {}, ui.el('span', { class: 'cool' }, '— ball '), ui.el('span', { class: 'hot' }, '— host’s estimate'))),

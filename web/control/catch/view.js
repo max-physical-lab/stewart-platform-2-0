@@ -13,7 +13,7 @@ import { makeBallDash } from './balldash.js';
 import { route } from '../refusals.js';
 import { pitcherCard } from './pitcher.js';
 import { catchStatus } from './status.js';
-import { dropHeight, makeTracker, onPlate } from './track.js';
+import { dropHeight, judgeOf, makeTracker, onPlate } from './track.js';
 import { makeTrail } from './trail.js';
 
 const FLYING = new Set(['falling', 'bouncing', 'catching', 'settling']);
@@ -39,14 +39,13 @@ export function makeCatch(app, { sim, desk, feed }) {
   return {
     card,
     ball: () => seen, // the last frame's ball on the plate {pos, gap, speed, air} | null
-    // hello: {sim: {balls, kind, plateTop, drop?, landed_mm?, dwell?, throw?} | absent, balance: {target, settle?, tiltMax?}}
+    // hello: {sim: {balls, kind, plateTop, drop?, throw?} | absent, judge: {settle, landed_mm, dwell} (every machine), balance: {target, tiltMax?}}
     hello(m) {
       world = m.sim ?? null;
       tiltMax = m.balance?.tiltMax ?? null;
-      // what counts as caught, as evals/scenarios.py judges a run: the host's thresholds (hello.balance.settle, hello.sim.landed_mm,
-      // hello.sim.dwell); any missing and no catch is judged (the status says so; the tracker still reads the ball's speed)
-      const [settle_mm, landed_mm, dwell] = [m.balance?.settle, world?.landed_mm, world?.dwell];
-      judge = [settle_mm, landed_mm, dwell].every(Number.isFinite) ? { settle_mm, landed_mm, dwell } : null;
+      // what counts as caught, as evals/scenarios.py judges a run: the host's thresholds (hello.judge); any missing and no catch is judged
+      // (the status says so; the tracker still reads the ball's speed)
+      judge = judgeOf(m);
       tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target ?? [0, 0] });
       card.configure(world);
       reset();

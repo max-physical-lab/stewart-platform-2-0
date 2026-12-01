@@ -20,6 +20,7 @@ import numpy as np
 from hwc import wire
 
 from plant import joints
+from plant.drop import judge_table
 from space.platform import Platform
 
 from .link.fwcfg import const
@@ -119,7 +120,7 @@ def machine_hello(ratio, home, safety, balance: dict, rig: str, scripts=None) ->
             "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
             "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance,
-            **({"moveLimits": move_limits()} if rig == verbs.CRANK else {})}
+            "judge": judge_table(), **({"moveLimits": move_limits()} if rig == verbs.CRANK else {})}
 
 
 def calibration_info(kind: str, path=None) -> dict | None:

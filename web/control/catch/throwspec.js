@@ -29,17 +29,20 @@ export function command(s) {
 }
 
 const shot = (o) => ({ aim: [0, 0], height: 1000, distance: 0, azimuth: 0, by: 'rest', value: 0, arc: 'low', spin: 0, ...o });
-// Presets: what a person or a launcher would do (azimuth: the current one's, kept by the card).
-export const PRESETS = {
-  drop01: ['drop 0.1 m', shot({ height: 100 })],
-  drop1: ['drop 1 m', shot({ height: 1000 })],
-  drop5: ['drop 5 m', shot({ height: 5000 })],
-  drop20: ['drop 20 m', shot({ height: 20000 })],
-  terminal: ['terminal speed', shot({ height: 2000, by: 'speed', value: 'terminal' })],
-  lob: ['lob', shot({ height: 1000, distance: 3000, by: 'apex', value: 3000 })],
-  flat: ['flat throw', shot({ height: 300, distance: 4000, by: 'speed', value: 9, arc: 'low' })],
-  smash: ['smash', shot({ height: 2500, distance: 1500, by: 'elevation', value: -40 })],
-};
+// Presets: what a person or a launcher would do (azimuth: the current one's, kept by the card). drop20 is the height slider's top
+// (hello.sim.launch.height); launch null (before hello) gives the labels only.
+export function presets(launch) {
+  return {
+    drop01: ['drop 0.1 m', shot({ height: 100 })],
+    drop1: ['drop 1 m', shot({ height: 1000 })],
+    drop5: ['drop 5 m', shot({ height: 5000 })],
+    drop20: ['drop 20 m', shot({ height: launch?.height.hi ?? null })],
+    terminal: ['terminal speed', shot({ height: 2000, by: 'speed', value: 'terminal' })],
+    lob: ['lob', shot({ height: 1000, distance: 3000, by: 'apex', value: 3000 })],
+    flat: ['flat throw', shot({ height: 300, distance: 4000, by: 'speed', value: 9, arc: 'low' })],
+    smash: ['smash', shot({ height: 2500, distance: 1500, by: 'elevation', value: -40 })],
+  };
+}
 
 // A log slider's position (0…1) and back, over [lo, hi]; zero: position 0 is 0 (a distance).
 export function toLog(x, lo, hi, zero = false) {
