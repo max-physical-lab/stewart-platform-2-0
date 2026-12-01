@@ -7,7 +7,6 @@ writes it into the model, plant/plant.py before it runs on it, the cap certifier
 from __future__ import annotations
 
 import json
-import zipfile
 from pathlib import Path
 
 from .terms import CLEAR, SLACK, SLACK_RULE
@@ -32,10 +31,10 @@ def assets_signature(assets: Path = ASSETS) -> str:
     if SLACK:
         try:
             mesh_key(Path(assets))
-        except ValueError as e:  # a collision.npz without its key: a judge says so, it does not crash
-            raise RuntimeError(str(e) if "has no key" in str(e) else f"{Path(assets).name}/collision.npz is unreadable ({e}): run `npm run assets`") from None
-        except (OSError, EOFError, zipfile.BadZipFile) as e:  # empty, cut short or not a zip
-            raise RuntimeError(f"{Path(assets).name}/collision.npz is unreadable ({e.__class__.__name__}): run `npm run assets`") from None
+        except Exception as e:  # any failure reading the key (empty, cut short, not a zip, a corrupt member: zlib, zipfile, numpy's header parse): a refusal, not a crash
+            if isinstance(e, ValueError) and "has no key" in str(e):  # built before keys were stored: mesh_key's own advice
+                raise RuntimeError(str(e)) from e
+            raise RuntimeError(f"{Path(assets).name}/collision.npz is unreadable ({e.__class__.__name__}): run `npm run assets`") from e
     code = (CLEAR, SLACK, SLACK_RULE, tuple(sorted(ERR.items())), SEARCH)
     keyed = [f for f in (Path(assets) / "collision.npz",) if f.exists()]  # the meshes' key slacked reads (mesh_key): these assets' own
     stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files + keyed)))

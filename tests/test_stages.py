@@ -1,5 +1,6 @@
 """tools/stages.py: a long job as stages with a log each, a status file, a heartbeat and a stall watchdog (no /dev/null, no && chain)."""
 
+import errno
 import importlib.util
 import json
 import os
@@ -115,6 +116,57 @@ def test_the_job_s_output_reaches_the_caller_as_it_is_and_its_exit_code_too(tmp_
     assert rc == 7 and cap.out == "hello\n" and "oops\n" in cap.err and "failed rc=7" in cap.err  # stdout is the job's, its stderr stays stderr
     log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()  # the log has both streams (their order between them is the pumps')
     assert sorted(log.splitlines()) == ["hello", "oops"]
+
+
+def test_a_caller_that_merges_stdout_and_stderr_sees_the_jobs_own_order(tmp_path):
+    """Our fd 1 and fd 2 are one pipe (the caller ran 2>&1): the job's two streams share it, so its write order is exact."""
+    n = 300
+    cmd = f'i=1; while [ $i -le {n} ]; do echo "out $i"; echo "err $i" >&2; i=$((i+1)); done'
+    child = ("import importlib.util, sys\n"
+             "from pathlib import Path\n"
+             f"spec = importlib.util.spec_from_file_location('stages', {str(TOOLS / 'stages.py')!r})\n"
+             "m = importlib.util.module_from_spec(spec)\n"
+             "sys.modules['stages'] = m\n"
+             "spec.loader.exec_module(m)\n"
+             f"out = Path({str(tmp_path)!r})\n"
+             f"st = m.Status('t', [{cmd!r}], out)\n"
+             "sys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n")
+    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
+    assert r.returncode == 0
+    assert r.stdout.splitlines() == [f"{k} {i}" for i in range(1, n + 1) for k in ("out", "err")]
+
+
+def test_a_log_that_cannot_be_written_does_not_block_the_job_and_fails_the_stage(tmp_path, monkeypatch, capfd):
+    real_open = open
+
+    class FullDisk:  # a log whose every write fails with ENOSPC; close and flush behave
+        def __init__(self, fh):
+            self._fh = fh
+
+        def write(self, _chunk):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        def flush(self):
+            self._fh.flush()
+
+        def close(self):
+            self._fh.close()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.close()
+
+    monkeypatch.setattr(stages, "open", lambda path, mode: FullDisk(real_open(path, mode)), raising=False)
+    marker = tmp_path / "done.marker"
+    line = "padding " * 10
+    cmd = f"i=0; while [ $i -lt 3000 ]; do echo \"line $i {line}\"; i=$((i+1)); done; touch {marker}"  # (> 64 KB: a blocked job stops here)
+    rc = stages.run("t", [cmd], tmp_path, tick=0.2, stall_min=0.03, ident="x")  # (a blocked job is killed as stalled, rc 124)
+    d = status(tmp_path)
+    assert marker.exists() and rc == stages.LOG_RC and rc != stages.STALLED_RC
+    assert d["state"] == "failed" and d["stages"][0]["state"] == "failed" and "No space left" in d["stages"][0]["log_error"]
+    assert capfd.readouterr().out.count("line ") == 3000  # the caller still gets every line
 
 
 def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):

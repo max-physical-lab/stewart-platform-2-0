@@ -69,7 +69,7 @@ N=$SP2_LANE_SLOTS
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
 mkdir -p "$dir/queue"
 me=
-over=0 unreal=0 charged=0
+over=0 unreal=0 charged=0 acct_ok=1
 . "$(dirname "$0")/lane-mem.sh"  # what the running jobs hold, and the watchdog
 
 held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
@@ -153,7 +153,7 @@ t0=$(date +%s)
 me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
 trap 'rm -f "$me"; job_del' EXIT
 trap 'exit 130' INT TERM
-said= said_mem= never0= nv_said=
+said= said_mem= never0= nv_said= ps_said=
 adm_since= adm_said=0  # A contended admit lock says so (who holds it), after SP2_LANE_CONTENDED_S (60) s, then every SP2_LANE_CONTENDED_EVERY_S (300) s
 admit_contended() {  # the silent retries were the blind spot: the holders are named here, as tools/felix-state.sh names them
   now=$(date +%s)
@@ -170,7 +170,9 @@ while :; do
     adm_since=
     scan
     never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)
-    if [ "$spare" -ge $((n + $(ahead))) ]; then
+    if [ "$acct_ok" = 0 ]; then  # the running jobs cannot be counted (ps failed): no admission, retried every round
+      [ -n "$ps_said" ] || { echo "lane: waiting: the process list cannot be read (ps failed), so the running jobs cannot be counted" >&2; ps_said=1; }
+    elif [ "$spare" -ge $((n + $(ahead))) ]; then
       if memok; then fit=1
       elif [ -z "$said_mem" ]; then
         if [ "$swapping" = 1 ]; then echo "lane: waiting for memory: the machine is paging (tools/plat.sh plat_swapping)" >&2

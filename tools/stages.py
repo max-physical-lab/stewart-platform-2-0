@@ -3,7 +3,12 @@
 `run NAME [--from N] [--stall MIN] [--tick S]` runs PIPELINES[NAME]'s stages in order and stops at the first failure; `exec [NAME] --
 cmd …` runs any one command the same way (tools/lane.sh does, for every job). Nothing goes to /dev/null: a stage's output (its stdout
 to ours, its stderr to ours, both in the log) is `design/out/stages/NAME/NN-stage.log` and `status.json` beside it (atomically rewritten every tick) says which stage runs, since when, its
-log bytes, the CPU seconds of its whole process tree, how long it has been idle, exit codes, the commit and whether the tree was dirty.
+output bytes, the CPU seconds of its whole process tree, how long it has been idle, exit codes, the commit and whether the tree was dirty.
+
+Streams: when our fd 1 and fd 2 are one open file (the caller ran `2>&1`, or both are one terminal) the job's stdout and stderr share one
+pipe, so the log and the caller see its write order exactly. When the caller keeps them apart, each stream has its own pipe and pump: each
+stream's own order is exact, but the order between the two streams (in the log and on the caller's side) is decided by the pumps' scheduling.
+A log write that fails (a full disk) does not stop the job: the output is still drained and passed on, and the stage ends failed with `log_error`.
 
 Stall: a stage whose log has not grown AND whose tree used no CPU for `--stall` minutes (default 30) is hung, not busy (a silent stage
 burning CPU is `silent, busy`; a SIGSTOPped one, the lane's memory watchdog, is `PAUSED`): its group is killed, rc 124, the pipeline stops.
@@ -33,6 +38,7 @@ sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes; core.p
 from core import durable
 OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
+LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
 DUP_RC = 17
 
 from core.proc import group_alive, kill_group, leader_start
@@ -118,21 +124,27 @@ def _slug(cmd: str) -> str:
 
 
 def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Path = ROOT) -> int:
-    """One stage under the heartbeat; its exit code (STALLED_RC if the watchdog killed it, 128+signal if interrupted)."""
+    """One stage under the heartbeat; its exit code (STALLED_RC if the watchdog killed it, 128+signal if interrupted, LOG_RC if the job
+    ran but its log could not be written: the stage fails and `log_error` says why)."""
     log = out / s["log"]
     t0 = time.time()
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
-    with open(log, "wb") as fh:
-        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+    log_errors: list[str] = []  # (the log's write and close errors: the job is still drained, and the stage fails)
+    fh = open(log, "wb")
+    try:
+        merged = _same_open_file(1, 2)  # the caller ran 2>&1 (or both are one terminal): one pipe keeps the job's own order
+        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=cwd, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT if merged else subprocess.PIPE, start_new_session=True,
                                 env={**os.environ, "PYTHONUNBUFFERED": "1", "SP2_STAGED": "1"})
         # The group is the stage's own session (pgid == its leader's pid). Recorded now, so a runner killed before the next tick still
         # leaves reap_orphans what it needs: the group, and the leader's start time (a pid is reused, the start time is not).
         s.update(pid=proc.pid, pgid=proc.pid, leader_started=leader_start(proc.pid))
         st.save()
-        counted = [0]  # bytes through the pumps: the log's size and what the caller sees are the same bytes
-        lock = threading.Lock()  # (the two pumps share the log and the count)
-        pumps = [threading.Thread(target=_pump, args=(src, fd, fh, counted, lock), daemon=True) for src, fd in ((proc.stdout, 1), (proc.stderr, 2))]
+        counted = [0]  # bytes through the pumps: the job's output, whether or not the log took it (so a busy job is not a stalled one)
+        lock = threading.Lock()  # (the pumps share the log and the count)
+        streams = [(proc.stdout, 1)] if merged else [(proc.stdout, 1), (proc.stderr, 2)]
+        pumps = [threading.Thread(target=_pump, args=(src, fd, fh, counted, lock, log_errors), daemon=True) for src, fd in streams]
         for pump in pumps:
             pump.start()
 
@@ -160,7 +172,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                 s.update(bytes=size, cpu_s=round(cpu, 1), silent_s=round(silent, 1), elapsed_s=round(now - t0, 1))
                 st.save()
                 what = "writing" if grew_log else "PAUSED (SIGSTOP)" if paused else "silent, busy" if grew_cpu else "silent, idle"
-                say(f"[{st.data['name']}] {s['n']}/{len(st.data['stages'])} {s['cmd']}  {now - t0:.0f}s  log {size}B  cpu {cpu:.0f}s  {what}  (idle {silent:.0f}s)")
+                say(f"[{st.data['name']}] {s['n']}/{len(st.data['stages'])} {s['cmd']}  {now - t0:.0f}s  out {size}B  cpu {cpu:.0f}s  {what}  (idle {silent:.0f}s)")
                 if silent >= stall:
                     s["state"] = "stalled"
                     _kill(proc)
@@ -168,16 +180,26 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                     for pump in pumps:
                         pump.join(5)
                     say(f"[{st.data['name']}] STALLED: {s['cmd']} wrote nothing and used no CPU for {silent:.0f}s: killed")
-                    return STALLED_RC
+                    rc = STALLED_RC
+                    break
         finally:
             for sg, h in old.items():
                 signal.signal(sg, h)
             kill_group(proc.pid, proc)  # (this runner never leaves its stage's group behind: nor a grandchild it started)
-    for pump in pumps:
-        pump.join(5)
+        for pump in pumps:
+            pump.join(5)
+    finally:
+        try:
+            fh.close()
+        except OSError as e:
+            log_errors.append(f"closing the log: {e}")
     if interrupted:
         s["state"] = "interrupted"
         return 128 + interrupted[0]
+    if log_errors:
+        s["log_error"] = "; ".join(log_errors)
+        say(f"[{st.data['name']}] {s['cmd']}: the log {log} is incomplete: {s['log_error']}")
+        return rc or LOG_RC
     return rc
 
 
@@ -186,13 +208,26 @@ def say(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
-def _pump(src, fd: int, fh, counted: list, lock: threading.Lock) -> None:
-    """One of the job's streams to the log (both streams, as they come) and to our own same stream (fd 1 or 2): its stderr stays stderr."""
+def _same_open_file(a: int, b: int) -> bool:
+    """Whether fds a and b are one open file or pipe (the caller merged them)."""
+    try:
+        return os.path.samestat(os.fstat(a), os.fstat(b))
+    except OSError:
+        return False
+
+
+def _pump(src, fd: int, fh, counted: list, lock: threading.Lock, log_errors: list[str]) -> None:
+    """One of the job's streams, to the log and to our own fd (1 or 2) as the bytes come. A log write that fails is recorded once and
+    the log takes no more bytes, but the stream is still read and passed on, so the job never blocks on a full pipe."""
     while chunk := src.read1(65536):
         with lock:
-            fh.write(chunk)
-            fh.flush()
             counted[0] += len(chunk)
+            if not log_errors:
+                try:
+                    fh.write(chunk)
+                    fh.flush()
+                except (OSError, ValueError) as e:  # (a full disk or a quota: the stage fails with this, and the job still runs to its end)
+                    log_errors.append(f"writing the log: {e}")
         try:
             os.write(fd, chunk)
         except OSError:  # (the reader of our stdout went away: the log still has it all)
@@ -305,7 +340,7 @@ def show(name: str, out: Path) -> int:
     d = json.loads(p.read_text())
     print(f"{d['name']}  {d['state']}  commit {d['commit']}{'+dirty' if d['dirty'] else ''}  runner pid {d['pid']}")
     for s in d["stages"]:
-        extra = f"  log {s.get('bytes', 0)}B cpu {s.get('cpu_s', 0)}s silent {s.get('silent_s', 0)}s" if s["state"] == "running" else ""
+        extra = f"  out {s.get('bytes', 0)}B cpu {s.get('cpu_s', 0)}s silent {s.get('silent_s', 0)}s" if s["state"] == "running" else ""
         print(f"  {s['n']:>2} {s['state']:<11} {s.get('elapsed_s', 0):>8.0f}s  {s['cmd']}{extra}")
     return 0
 

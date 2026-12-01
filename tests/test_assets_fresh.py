@@ -149,3 +149,25 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
         (tmp_path / "collision.npz").write_bytes(bad)
         with pytest.raises(RuntimeError, match="collision.npz is unreadable .*: run `npm run assets`"):
             signature.assets_signature(tmp_path)
+    # a corrupt byte inside the key's compressed member, the zip directory intact: zlib.error or a CRC refusal from the read, the same refusal
+    import zipfile
+
+    from space import scene
+    np.savez_compressed(tmp_path / "collision.npz", key=np.array("k" * 4000))
+    good = bytearray((tmp_path / "collision.npz").read_bytes())
+    info = zipfile.ZipFile(tmp_path / "collision.npz").getinfo("key.npy")
+    h = info.header_offset  # the member's local header: 30 bytes, then its name and extra field, then its data
+    data = h + 30 + int.from_bytes(good[h + 26:h + 28], "little") + int.from_bytes(good[h + 28:h + 30], "little")
+    refused = 0
+    for at in range(data, data + info.compress_size):
+        bad = bytearray(good)
+        bad[at] ^= 0xFF
+        (tmp_path / "collision.npz").write_bytes(bytes(bad))
+        scene._key.cache_clear()  # (the key is remembered per path, mtime and size: a rewrite is read again)
+        try:
+            scene.mesh_key(tmp_path)
+        except Exception:  # a flip that breaks the member's decode: the judge refuses it with the fix
+            refused += 1
+            with pytest.raises(RuntimeError, match="collision.npz is unreadable .*: run `npm run assets`"):
+                signature.assets_signature(tmp_path)
+    assert refused, "no flipped byte of the member broke its decode: the case is not exercised"

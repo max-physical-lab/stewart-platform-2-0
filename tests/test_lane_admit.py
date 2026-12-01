@@ -76,6 +76,15 @@ def test_where_lists_every_stopped_job(tmp_path):
 _HANDOVER = re.search(r"for _f in ([^;]+); do", (TOOLS / "lane.sh").read_text())
 assert _HANDOVER, "tools/lane.sh's hand-over loop (for _f in ...; do) not found"
 SOURCED = tuple(_HANDOVER.group(1).split())
+_SOURCING = re.compile(r'^\s*\. "\$\(dirname "\$0"\)/([^"]+)"', re.M)  # `. "$(dirname "$0")/<file>"`, a line that sources a file beside it
+
+
+def test_every_file_the_lane_sources_is_in_the_hand_over_loop():
+    """Each sourcing line of lane.sh, lane-mem.sh and lane-lib.sh names a file in lane.sh's hand-over loop, so a stale copy of any of them
+    hands the job over to main (test_a_stale_copy_of_any_file_the_lane_runs_hands_over_to_main runs the loop's list)."""
+    sourced = {f for name in ("lane.sh", "lane-mem.sh", "lane-lib.sh") for f in _SOURCING.findall((TOOLS / name).read_text())}
+    assert {"plat.sh", "lane-lib.sh", "lane-mem.sh"} <= sourced, sorted(sourced)
+    assert sourced <= set(SOURCED), f"sourced but not in the hand-over loop: {sorted(sourced - set(SOURCED))}"
 
 
 @pytest.mark.parametrize("stale", [*SOURCED, None])
