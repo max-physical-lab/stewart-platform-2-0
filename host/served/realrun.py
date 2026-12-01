@@ -20,6 +20,7 @@ import time
 import numpy as np
 
 from host.base.threadguard import guarded
+from host.machine.machine import ServedMachine
 from ..safety.accel import AccelGuard
 from host.session.host import Hold, Host
 from ..link.fwcfg import const
@@ -74,7 +75,7 @@ def tick_thread_time_constraint(period: float, computation: float, constraint: f
 
 
 class RealRunner:
-    def __init__(self, host: Host, machine, clock: Clock, rate: float = HOST_HZ, log=None, sensor=None):
+    def __init__(self, host: Host, machine: ServedMachine, clock: Clock, rate: float = HOST_HZ, log=None, sensor=None):
         """sensor: the camera on the tick (host/served/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
         self.host, self.machine, self.clock, self.rate, self.log = host, machine, clock, rate, log
         self.sensor = sensor

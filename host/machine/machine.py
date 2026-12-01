@@ -23,7 +23,7 @@ fw_cfg.h's (host/link/fwcfg.py const).
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
@@ -31,6 +31,9 @@ from hw.drive import DRIVE_TICK
 
 from host.link.fwcfg import const
 from host.link.wiremsg import Status
+
+if TYPE_CHECKING:
+    from host.link.wire import StatusMsg
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
@@ -64,6 +67,20 @@ class MachineView(Protocol):
     def has_firmware(self) -> bool: ...  # True: a G474 answers (its health() frames are the machine's); the simulation has none
 
     def health(self) -> list: ...  # [(host s, wire.HealthMsg)] the G474's diagnostic frames, oldest first
+
+
+class ServedMachine(MachineView, Protocol):
+    """A machine a hub serves over a link: RealMachine (the G474, or the emulator behind its pipe) and AbsentMachine (no device). The
+    hub's tick (host/served/realrun.py RealRunner) and the crank-level rig (host/cranklevel) read these besides the view; the simulated
+    machines (CMachine, ShadowMachine) are never served, so they need not have them."""
+
+    @property
+    def msg(self) -> StatusMsg | None: ...  # the latest STATUS; None before the first
+
+    def holds(self, cfg: int) -> bool: ...  # the G474 holds our CONFIG `cfg` (its crc)
+
+    @property
+    def reader_failed(self) -> str | None: ...  # why the link's reader thread died; None while it runs
 
 
 DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)

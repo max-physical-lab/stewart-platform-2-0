@@ -9,7 +9,7 @@ from host.served.realrun import KEEP, RealRunner
 
 
 def test_recent_reads_the_last_n_ticks_of_the_ring():
-    r = RealRunner(cast(Any, None), None, Clock())  # no host: recent() reads only the ring
+    r = RealRunner(cast(Any, None), cast(Any, None), Clock())  # no host: recent() reads only the ring
     assert r.recent() == {"p99_ms": None, "max_ms": None, "overruns": 0}
     ticks = KEEP + 100  # wrapped: the newest 100 overwrote the ring's start
     late = np.arange(ticks) * 1e-6  # s: tick k was k µs late

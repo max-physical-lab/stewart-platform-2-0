@@ -124,7 +124,8 @@ class FrameMode:
 
 
 def runner(host, sensor):
-    return RealRunner(host, StubMachine(), LinkClock(), sensor=sensor)
+    machine: Any = StubMachine()  # (the calls the tick makes; not a served machine)
+    return RealRunner(host, machine, LinkClock(), sensor=sensor)
 
 
 def test_frames_reach_the_host_before_its_tick():
@@ -141,7 +142,8 @@ def test_a_camera_fault_holds_a_frame_mode_keeps_the_loop_and_is_kept():
     assert isinstance(host.mode, Hold) and np.array_equal(host.mode.target, host.setpoint)
     assert r.sensor_fault == "OSError: gone" and r.failed is None
     r._tick(0.001)  # and the loop goes on, with the platform held
-    assert len(r.machine.sent) == 2 and isinstance(host.mode, Hold)
+    machine: Any = r.machine
+    assert len(machine.sent) == 2 and isinstance(host.mode, Hold)
 
 
 def test_a_mode_without_frames_is_not_changed_but_the_fault_is_recorded():
