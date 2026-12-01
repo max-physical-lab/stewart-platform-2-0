@@ -9,7 +9,7 @@ import pytest
 from host import disturb
 from plant.ball import BALLS
 from host.ballcaps import G, hit_cap, stream_cap
-from host.kinds import KINDS, resolve
+from host.kinds import ALL, resolve
 from host.primitive import STREAM, TTL, expand, lower, phrase
 from tests.simworld import World
 
@@ -17,7 +17,7 @@ RNG = np.random.default_rng(0)
 R = 80.0
 
 
-@pytest.mark.parametrize("name", list(KINDS))
+@pytest.mark.parametrize("name", list(ALL))  # the presets and the gestures (press, drag): a gesture is a primitive too
 def test_a_recipe_is_its_primitive(name):
     ev = resolve({"kind": name, **({"seed": 3} if name == "wind" else {})}, RNG, R)
     again = resolve(lower(expand(ev)), RNG, R)
