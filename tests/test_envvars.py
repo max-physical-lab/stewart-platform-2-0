@@ -12,7 +12,7 @@ from core.envvars import REGISTRY
 
 ROOT = Path(__file__).resolve().parent.parent
 SCANNED = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml")  # code, scripts, launchd templates, CI
-SELECTED_BY = SCANNED  # a change to any file that may name a variable selects this
+SELECTED_BY = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml")  # = SCANNED, written out: source/affected.py reads a literal
 EXCLUDED = (":!tests/", ":!docs/", ":!core/envvars.py")  # the registry's own keys are the names, not uses
 NAME = re.compile(r"\bSP2_[A-Z0-9_]*[A-Z0-9]\b")  # no trailing _: a prefix such as SP2_PLAT_ is not a name
 
@@ -49,3 +49,8 @@ def test_every_registered_name_is_used() -> None:
 def test_entries_are_names_with_one_line_meanings() -> None:
     bad = [n for n, m in REGISTRY.items() if not NAME.fullmatch(n) or not m.strip() or "\n" in m]
     assert not bad, bad
+
+
+def test_selected_by_is_what_is_scanned() -> None:
+    """source/affected.py reads SELECTED_BY as a literal, so it is written out; it must stay the scanned globs."""
+    assert SELECTED_BY == SCANNED
