@@ -82,7 +82,7 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     if (rev < reversed_min).any():
         raise ValueError(f"design: legs {np.flatnonzero(rev < reversed_min).tolist()} have fewer than {reversed_min} poses with the load "
                          f"on its other side (per leg {rev.tolist()})")
-    return np.array(out)
+    return np.array(out)[rng.permutation(len(out))]  # (the reversed ones come last as drawn: a record stopped early had none, geom-1201f)
 
 
 def approach(ik, pose, deg: float = APPROACH_DEG, samples: int = 11) -> np.ndarray:
