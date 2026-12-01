@@ -31,6 +31,7 @@ from host.cal.skipmonitor import FRAMES, _default_store, acquire
 from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
 from host.camera.visiontrim import VisionTrim
+from host.camera.visionwork import model_kind
 from host.worker import Worker
 from host.cal.skiprule import LIMIT, TRUST_PX
 
@@ -174,8 +175,8 @@ class VisionCal:
         """A measurement's row (never raises: what went wrong is its `why`)."""
         row: dict = {"at": time.time(), "ok": False, "why": None, "e_deg": None, "rms_deg": None, "rms_px": None, "corners": 0, "trusted": False}
         try:
-            if not isinstance(CalStore(Path(self.store_path)).read().get("board", {}).get("model"), dict):
-                return {**row, "why": "no board model in the calibration store (the vision baseline is not installed)"}
+            if model_kind(CalStore(Path(self.store_path)).read()) is None:
+                return {**row, "why": "no vision model in the calibration store (no accepted geometric identification, no board model)"}
             label = (self.progress or {}).get("step") or "still"
             st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES), tau=self.tau[0])
             if "q" not in st:

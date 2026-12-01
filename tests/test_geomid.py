@@ -136,3 +136,31 @@ def test_only_the_spaces_refusal_skips_a_pose():
     assert GR._space_refusal(Refused("the target is outside the motion space (z)", re="move"))
     assert not GR._space_refusal(Refused("still moving: Stop it, or wait for it to end", re="move"))
     assert not GR._space_refusal(OSError("host unreachable"))
+
+
+@pytest.mark.slow
+def test_the_judge_on_an_accepted_fit_is_the_fits_own_crank_error(rig_json):
+    """host/cal/geomjudge.py GeomModel.crank_error = camera_cranks − q (the same quantity the fit judged held out), and the vision
+    companion takes it only when the store's fit is accepted (host/camera/visionwork.py model_kind)."""
+    from host.camera.visionwork import model_kind
+    from host.cal.geomjudge import GeomModel
+
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    rng = np.random.default_rng(2)
+    p = {"lens": np.zeros(9), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])}
+    d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(1), .2, .3, .3, .3, .3], 6))
+    doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": False})))
+    assert model_kind(doc) is None
+    with pytest.raises(ValueError):
+        GeomModel(doc, rig_json)
+    doc[GS.FIT]["accepted"] = True
+    assert model_kind(doc) == "geom"
+    m = GeomModel(doc, rig_json)
+    prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": d}}, [], ik0)
+    for r in _record(vb, ik0, {"board": p, "legs": d}, 3, 0, seed=4):
+        q = np.asarray(r["q"]) + np.radians([0.3, -0.2, 0.1, 0, 0.4, -0.1])  # encoders off by a known amount
+        e, rms = m.crank_error(q, np.asarray(r["ids"]), np.asarray(r["px"]))
+        s = GF.still({**r, "q": q.tolist()})
+        want = np.degrees(ID.camera_cranks(prob, prob.values, "board", s.obs["board"]) - q)
+        assert np.allclose(e, want, atol=2e-3) and rms < 0.3, (e, want, rms)
+        assert np.allclose(e, [-0.3, 0.2, -0.1, 0, -0.4, 0.1], atol=0.05), e

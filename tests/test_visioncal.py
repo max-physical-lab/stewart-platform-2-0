@@ -60,7 +60,7 @@ def test_no_board_model_and_camd_down(tmp_path, store, monkeypatch):
     bare = tmp_path / "bare.json"
     bare.write_text(json.dumps({"version": 1, "rev": 1}))
     r = VisionCal(SimpleNamespace(), {}, store_path=str(bare), log_dir=tmp_path, worker=Judge()).one()
-    assert not r["ok"] and "no board model" in r["why"]
+    assert not r["ok"] and "no vision model" in r["why"]
 
     def down(live, **kw):
         raise RuntimeError("camd /frame: 502")
