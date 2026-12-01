@@ -1,5 +1,5 @@
 """The signature of the motion space the built assets define now (space/space.py space_signature), from
-their JSON and collision.npz's stored key (rig.json, catalog.json, joint_limits.json; the key through
+their JSON and their own collision.npz's stored key (rig.json, catalog.json, joint_limits.json; the key through
 space/limits.py slacked: ~10 ms, no mesh loaded), so that whoever
 runs on a motion_space.json can tell it from the assets it was computed for: space/constrain.py before it
 writes it into the model, plant/plant.py before it runs on it, the cap certifiers before they start."""
@@ -27,11 +27,11 @@ def assets_signature(assets: Path = ASSETS) -> str:
         if not f.exists():
             raise RuntimeError(f"no {f.parent.name}/{f.name}: run `npm run assets`")
     code = (CLEAR, SLACK, SLACK_RULE, tuple(sorted(ERR.items())), SEARCH)
-    keyed = [f for f in (ASSETS / "collision.npz",) if f.exists()]  # the meshes' key slacked reads (mesh_key)
+    keyed = [f for f in (Path(assets) / "collision.npz",) if f.exists()]  # the meshes' key slacked reads (mesh_key): these assets' own
     stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files + keyed)))
     key = Path(assets).resolve()
     hit = _cache.get(key)
     if hit is None or hit[0] != stamp:
         rig, catalog, limits = (json.loads(f.read_text()) for f in files)
-        hit = _cache[key] = (stamp, space_signature(rig, catalog, limits, CLEAR, dict(ERR)))
+        hit = _cache[key] = (stamp, space_signature(rig, catalog, limits, CLEAR, dict(ERR), Path(assets)))
     return hit[1]

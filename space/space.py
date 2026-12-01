@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Generator
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
@@ -54,13 +55,14 @@ Meshes = bool | Literal["fast"]
 SEARCH = 14  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
-def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
+def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, assets: Path | None = None) -> str:
     """What a motion space was computed for (motion_space.json): the assembly,
     the joint and partner tables, the clearance and the meshes' slack on it, the
     operational error, and by
-    which search (SEARCH: an older search's file is refused)."""
-    return fnv(stringify([partner_signature(rig, catalog), limits_file["table"], limits_file["partners"], margin, err,
-                          *tables.slacked(), SEARCH]))
+    which search (SEARCH: an older search's file is refused). `assets`: the directory whose collision.npz key is the meshes'
+    (default: the built assets)."""
+    return fnv(stringify([partner_signature(rig, catalog, assets), limits_file["table"], limits_file["partners"], margin, err,
+                          *tables.slacked(assets), SEARCH]))
 
 
 def run[T](g: Generator[object, None, T]) -> T:

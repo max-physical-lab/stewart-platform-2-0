@@ -22,21 +22,22 @@ MADE_BY = {
     "joint_limits.json": "npm run limits",
 }
 # The products the freshness judge vouches for (source/assetsfresh.py stale()): a test that loads one refuses with the judge's line when
-# the built model is stale, the same refusal a Plant or the push gate gives, instead of loading the stale model.
+# the built model is stale, the refusal a Plant gives (its checks: the motion space, the build, the signature; not the delivery, which
+# a session judges), instead of loading the stale model.
 JUDGED = frozenset({"stewart.xml", "motion_space.json"})
 
 
 @cache
-def judged() -> str | None:
-    """The judge's refusal line for the built assets (None when they are fresh), asked once per process."""
-    return assetsfresh.stale()
+def judged(assets: Path) -> str | None:
+    """The judge's refusal line for the assets in `assets` (None when they are fresh), asked once per process and directory."""
+    return assetsfresh.stale(assets / "stewart.xml", delivery=False)
 
 
 def _built(name: str, by: str | None = None) -> Path:
     path = ASSETS / name
     if not path.is_file():
         pytest.fail(f"{path} missing: run `{by or MADE_BY.get(name, 'npm run assets')}` first")
-    if name in JUDGED and (line := judged()) is not None:
+    if name in JUDGED and (line := judged(ASSETS.resolve())) is not None:
         pytest.fail(line)
     return path
 

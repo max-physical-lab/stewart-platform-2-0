@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import math
 import struct
+from pathlib import Path
 
 import numpy as np
 
@@ -61,19 +62,20 @@ def leg_signature(rig: dict) -> str:
                            [g["bodies"][b] for b in rig["bodies"]]] for g in rig["legs"]]))
 
 
-def slacked() -> list:
-    """[SLACK, collision.npz's key (scene.mesh_key), terms.SLACK_RULE] as signatures hash them; [] at 0 (the signature from before the slack, unchanged)."""
-    return [terms.SLACK, mesh_key(), SLACK_RULE] if terms.SLACK else []
+def slacked(assets: Path | None = None) -> list:
+    """[SLACK, the collision.npz key of `assets` (default: the built assets; scene.mesh_key), terms.SLACK_RULE] as signatures hash them;
+    [] at 0 (the signature from before the slack, unchanged)."""
+    return [terms.SLACK, mesh_key() if assets is None else mesh_key(assets), SLACK_RULE] if terms.SLACK else []
 
 
-def partner_signature(rig: dict, catalog: dict) -> str:
+def partner_signature(rig: dict, catalog: dict, assets: Path | None = None) -> str:
     """The partner sweep also depends on the plate, the mounts' bolted placement,
     every collidable part (id, name, volume, centroid, bounding box) and the
-    meshes' clearance slack (space/terms.py SLACK)."""
+    meshes' clearance slack (space/terms.py SLACK; the meshes of `assets`, default the built assets)."""
     shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
               for e in catalog["parts"] if e.get("collide") is not False]
     p = rig["platform"]
-    return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]), *slacked(),
+    return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]), *slacked(assets),
                           _fixed([*np.ravel(p["home"]["R"]), *p["home"]["t"]]),
                           [_fixed([*np.ravel(g["mount"]["R"]), *g["mount"]["t"]]) for g in rig["legs"]], shapes]))
 

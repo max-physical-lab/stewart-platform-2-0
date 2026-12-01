@@ -96,10 +96,12 @@ def test_the_built_model_loader_refuses_with_the_judges_line(monkeypatch, tmp_pa
     (tmp_path / "stewart.xml").write_text("<mujoco/>")
     monkeypatch.setattr(built, "ASSETS", tmp_path)
     try:
-        monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: "stale assets (check: motion space): run `npm run space`")
+        asked = []
+        monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: asked.append((a, k)) or "stale assets (check: motion space): run `npm run space`")
         built.judged.cache_clear()
         with pytest.raises(pytest.fail.Exception, match="npm run space"):
             built.model_path()
+        assert asked == [((tmp_path.resolve() / "stewart.xml",), {"delivery": False})]  # the directory it loads from, the Plant's checks
         monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: None)
         built.judged.cache_clear()
         assert built.model_path() == tmp_path / "stewart.xml"
