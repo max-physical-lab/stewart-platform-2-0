@@ -1,0 +1,188 @@
+"""The geometric identification's stills (plan S3), driven through the hub as a client (host/client): every move is the hub's certified Go
+under this client's lease, every still the hub's `cal.vision.still` (camd's detections paired with the encoders at their exposures).
+
+The poses (`design`): random in BOX (the pilot's pool, 12-01), kept when the stored vision model sees at least MIN_CORNERS corners there;
+taken in random order (a tour would correlate the poses with the path between them: the 12-01 repeatability test). A pose the hub does
+not certify is skipped. Each pose is approached from below: first the pose where every crank is APPROACH_DEG lower (`approach`), then the
+pose, so each transmission's backlash (0.1-0.2 deg p-p) is taken up the same way at every still. Every HOME_EVERY-th still is home
+(drift and repeatability). Stills are tagged train or test (held out by the fit, host/cal/geomfit.py) to N_TEST of N_TRAIN + N_TEST.
+
+Out: <board dir>/geom/<name>/stills.jsonl, a header line {header: ...} (the store's rev and zero: the encoders' frame the stills are in)
+then one line per still as it is taken, so the fit can run on what is in while the record goes on:
+
+    uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--plan]
+    uv run python -m host.cal.geomfit geom <board dir>/geom/NAME       (or calrun.fit geom geom/NAME through the hub)
+
+Ends at home, then pose 0, then released; stopped early (a fault, a refusal that is not the space's), the legs are left as they are."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+from core import paths
+from space.scene import home_pose  # (the motion space's home: rig-derived, not a number here)
+
+BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose box sampled (the motion space certifies)
+BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
+MIN_CORNERS = 70  # of the board's corners in the image (20 px in from its edge) at the pose
+APPROACH_DEG = 0.5  # deg every crank is below the pose before it (> the backlash, 0.1-0.2 deg p-p)
+HOME_EVERY = 8
+SPEED, SETTLE, FRAMES = 0.5, 1.5, 24  # the moves' share of the fastest; s held before a still; frames a still is made of (~1.6 s)
+N_TRAIN, N_TEST = 40, 16
+DIR = "geom"
+
+
+def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_CORNERS, margin: float = 20.0) -> np.ndarray:
+    """(n, 6) poses in BOX that every leg reaches and the camera sees at least min_corners corners of, in the order drawn."""
+    rng, out, ids = np.random.default_rng(seed), [], np.arange(vb.n)
+    w, h = vb.cam0.w, vb.cam0.h
+    for _ in range(200 * n):
+        if len(out) == n:
+            break
+        p = BOX_LO + (BOX_HI - BOX_LO) * rng.random(6)
+        if not ik.reach(p)[1].all():
+            continue
+        px = vb.predict(p, values, ids)
+        if int(((px[:, 0] > margin) & (px[:, 0] < w - margin) & (px[:, 1] > margin) & (px[:, 1] < h - margin)).sum()) >= min_corners:
+            out.append(p)
+    if len(out) < n:
+        raise ValueError(f"design: {len(out)} of {n} poses found in the box with {min_corners} corners in view")
+    return np.array(out)
+
+
+def approach(ik, pose, deg: float = APPROACH_DEG) -> np.ndarray:
+    """The pose with every crank `deg` below `pose`'s (FK from the pose itself): moving from it to `pose` turns every crank up."""
+    q, ok = ik.reach(np.asarray(pose, float))
+    if not ok.all():
+        raise ValueError(f"approach: a leg does not reach {np.round(pose, 2).tolist()}")
+    return ik.forward(q - np.radians(deg), guess=np.asarray(pose, float), chord=False)
+
+
+def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, seed: int = 1, spare: float = 1.5) -> list[dict]:
+    """The rows to take: {target, pre}, home every HOME_EVERY-th; `spare` times the poses wanted (a refused one is skipped)."""
+    poses = design(vb, values, ik, int(np.ceil(spare * (n_train + n_test))), seed)
+    home = home_pose()
+    rows: list[dict] = []
+    for p in poses:
+        if len(rows) % HOME_EVERY == 0:
+            rows.append({"home": True, "target": home.tolist(), "pre": approach(ik, home).tolist()})
+        rows.append({"home": False, "target": p.tolist(), "pre": approach(ik, p).tolist()})
+    return rows
+
+
+def tag(done: dict, n_train: int, n_test: int) -> str | None:
+    """The next pose's tag (test to n_test of the whole, spread through the run), or None when both are full."""
+    tr, te = done.get("train", 0), done.get("test", 0)
+    if tr >= n_train and te >= n_test:
+        return None
+    if te < n_test and (tr >= n_train or (te + 1) * (n_train + n_test) <= (tr + te + 1) * n_test):
+        return "test"
+    return "train"
+
+
+def out_dir(name: str) -> Path:
+    return paths.board_dir() / DIR / name
+
+
+def _space_refusal(e: Exception) -> bool:
+    m = str(e)
+    return any(w in m for w in ("certif", "space", "outside", "collid", "reach"))
+
+
+def _go(c, pose) -> None:
+    plan_ = c.move([float(x) for x in pose], SPEED)
+    time.sleep(float(plan_.get("T", 3.0)))
+
+
+def _state(c) -> str:
+    return str(c.frame(fresh=True).get("host", {}).get("power", {}).get("state"))
+
+
+def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print) -> str:
+    """Take the stills (the client `c` holds the lease, the machine on). -> how it ended: done | short | stopped: <why>."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    done: dict = {}
+    with out.open("a") as fh:
+        for k, r in enumerate(rows):
+            t = "home" if r["home"] else tag(done, n_train, n_test)
+            if t is None:
+                return "done"
+            t0 = time.time()
+            try:
+                _go(c, r["pre"])
+                _go(c, r["target"])
+            except Exception as e:  # a pose the space does not certify is skipped; anything else ends the record
+                if _space_refusal(e) and not r["home"]:
+                    log(json.dumps({"k": k, "skip": f"{type(e).__name__}: {e}"[:200]}))
+                    continue
+                return f"stopped: {type(e).__name__}: {e}"
+            time.sleep(SETTLE)
+            st = c.ask({"type": "cal", "action": "vision.still", "frames": FRAMES}, timeout=15.0)
+            if (s := _state(c)) != "on":
+                return f"stopped: power {s}"
+            if not isinstance(st, dict) or "q" not in st:
+                log(json.dumps({"k": k, "no_still": st}))
+                continue
+            done[t] = done.get(t, 0) + 1
+            row = {"k": k, "tag": t, "target": r["target"], "pre": r["pre"], "at": time.strftime("%H:%M:%S"), "s": round(time.time() - t0, 2), **st}
+            fh.write(json.dumps(row) + "\n")
+            fh.flush()
+            log(json.dumps({"k": k, "tag": t, "corners": len(st["ids"]), "frames": st.get("frames"), "done": done}))
+    return "done" if tag(done, n_train, n_test) is None else "short"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    ap.add_argument("step", choices=("record",))
+    ap.add_argument("name")
+    ap.add_argument("--hub", default="real")
+    ap.add_argument("--train", type=int, default=N_TRAIN)
+    ap.add_argument("--test", type=int, default=N_TEST)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--plan", action="store_true", help="the rows only (moves nothing)")
+    a = ap.parse_args()
+    from host.cal import geomstore as GS
+    from host.cal.calreads import store
+    from host.client.api import Client
+    from host.client.cli import hub_url
+    from host.served.realtwin import rig_of
+    from kin import mech as MK
+    from kin.crank import CrankIK
+
+    doc, rig = store().read(), rig_of()
+    vb, values = GS.board(doc, rig)
+    ik = MK.ik_of(CrankIK(rig), GS.legs(doc))
+    rows = plan(vb, values, ik, a.train, a.test, a.seed)
+    if a.plan:
+        json.dump(rows, sys.stdout, indent=1)
+        return
+    d = out_dir(a.name)
+    if (d / "stills.jsonl").exists():
+        raise SystemExit(f"{d}: already recorded (a new name)")
+    d.mkdir(parents=True, exist_ok=True)
+    header = {"rev": doc.get("rev"), "zero": doc.get("zero"), "turns": doc.get("turns"), "seed": a.seed, "train": a.train, "test": a.test,
+              "approach_deg": APPROACH_DEG, "frames": FRAMES, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    (d / "stills.jsonl").write_text(json.dumps({"header": header}) + "\n")
+    c = Client(hub_url(a.hub), who="geomrec")
+    c.claim()
+    if _state(c) != "on":
+        c.power("enable", timeout=20)
+        time.sleep(1.0)
+    ended = record(c, rows, d / "stills.jsonl", a.train, a.test, log=lambda s: print(s, flush=True))
+    if not ended.startswith("stopped"):
+        _go(c, home_pose())
+        _go(c, np.zeros(6))
+        time.sleep(1.0)
+        c.power("release", timeout=20)
+    (d / "link.json").write_text(json.dumps({"ended": ended, **header}, indent=1))
+    print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
+
+
+if __name__ == "__main__":
+    main()

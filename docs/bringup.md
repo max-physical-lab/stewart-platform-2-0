@@ -222,6 +222,30 @@ Balance's sensitivity sweep (`cam_mm`): a camera 2 mm off leaves 2 of 400 trials
 
 **What limits it on the real machine.** (1) The pose the plate stands at is only as good as §2's zero calibration; its 0.07 mm adds ≈ 0.3 px, the fit residual to expect is 0.3–0.6 px, not the sim's 0.06. (2) The principal point and f are fitted; lens distortion is not modelled (§8 #9). (3) The acrylic slabs' index and thickness are the rig's; a wrong one looks like a shifted eye and is absorbed in the same way. **Check on the real machine:** the residual per marker, and the plate-plane error between two fits from different pose subsets (should be < 0.3 mm); if it is not, the model (not the data) is missing something.
 
+### 4.2 Geometric identification: the legs, the lens and the board from encoder ↔ vision stills (12-01)
+
+**Why.** On REAL the camera-implied crank angle differed from the encoders by 2–4.4° per leg; 5 poses × 100 random revisits showed it **systematic and repeatable** (not slip). The pixel error lives in the board's print and flatness (largest), the hand-held lens calibration (f off 1.45 %, centre locked), the legs' geometry against CAD, and the transmissions' backlash (0.1–0.2° p-p). The plate's refraction thickness was not a factor. A manual 90° crank reference is not needed: the zeros are identified with the rest (sim: full ID → 0.025° held out).
+
+**Model** (sources decoupled from the core: a plate-pose source is a module with parameter blocks, `host/sense/`; vision now, plate IMUs and manual references later).
+
+| Block | Where | Refit when |
+|---|---|---|
+| lens (9: fx fy cx cy k1 k2 p1 p2 k3) | `host/sense/lens.py` | the lens or camera is changed |
+| camera (6: eye mm, turn deg) | `host/sense/board.py` | the camera is remounted (otherwise permanent: the world anchor, it also settles the board's 3-fold twin) |
+| map (3 per corner, mm) | `host/sense/board.py` | a new print of the board |
+| place (x, y mm, yaw deg) | `host/sense/board.py` | the board is put down again (a few stills) |
+| target (squares, square, marker, surface, dictionary) | `vision/target.py` | config, not fitted |
+| legs (11 per leg: pivot, axis tilt ×2, zero, crank, rod, plate joint) | `kin/mech.py` | the mechanism is rebuilt |
+
+Core: `host/cal/geomsolve.py` (robust sparse bundle adjustment: still poses and the free blocks; pixel factors, the crank factor IK(pose) − zero − q at 0.05°, a prior per entry; soft_l1). Sim (`tests/test_ident_geom.py`, `tests/test_geomid.py`): a hidden rig (camera, lens, legs, placement off) is recovered to < 0.05° rms held out from > 1° before; the vision-only fit finds a hidden lens and map. REAL pilot (59 stills): lens + 3D map took the held-out pixel error from 0.64 to **0.12 px**.
+
+**Record** (`host/cal/geomrec.py`, a hub client: every move is the hub's certified Go, every still the free verb `cal.vision.still`). Random poses in the box that the stored model sees ≥ 70 corners of (no tour: a tour correlates pose with path). Each pose is approached with every crank 0.5° below it first (the same backlash side at every still). Home is every 8th still. 40 train + 16 test; a pose the space refuses is skipped. `stills.jsonl` grows one line per still, so it can be fitted mid-run.
+
+    uv run python -m host.cal.geomrec record NAME [--hub real] [--train 40] [--test 16] [--seed 1] [--plan]
+    uv run python -m host.cal.geomfit geom <board dir>/geom/NAME [--no-write]      (or calrun.fit geom NAME)
+
+**Fit and accept** (`host/cal/geomfit.py`). Train and home are fitted; test is judged by the camera-implied crank error that a consumer would see. Accepted when the held-out median is ≤ 0.05° and the max ≤ 0.15°, and the legs stay within machining (pivot and plate joint ≤ 2 mm, axis ≤ 1°, lengths ≤ 1 mm). The store's `sense`, `mech` and `geomfit` sections (actor `ident:geom`, `host/cal/geomstore.py`) are written only once the record has ended. A fit of a running record leaves `fit.json` beside the stills and nothing else. Consumers read the sections only when `geomfit.accepted`.
+
 ## 5. Ball: restitution and friction (not measured)
 
 No bring-up step measures the ball. `plant/ball.py` carries literature values (golf: μ 0.18, e_x 0.1, Cross, Am. J. Phys. 70, 1093 (2002)); the Balance sim depends on them only through the bounce-on-release and the rolling. The fit that once produced them (the angled-drop map) is not built, and its consumers are gone. Until a measurement exists they stay wide priors in §7; the impact's tangential model is `plant/impact.py` (Routh–Coulomb + e_x, `docs/simulation.md`). **[open]** A ball-on-plate measurement is needed only if the ball's sim parameters prove to matter to the Balance margins (§7 sensitivity: the ball rows are not in the current sweep).

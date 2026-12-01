@@ -86,8 +86,8 @@ class Jobs:
 
 # ---- the fit (calrun.fit, 06 P3.5b): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
 ROOT = Path(__file__).resolve().parents[2]
-FIT_STEPS = ("lens", "selfcal", "baseline")  # boardcal's lens and selfcal, skipwatch's baseline (the catalog's enum)
-FIT_MODULE = {"lens": "host.cal.boardcal", "selfcal": "host.cal.boardcal", "baseline": "host.cal.skipwatch"}
+FIT_STEPS = ("lens", "selfcal", "baseline", "geom")  # boardcal's lens and selfcal, skipwatch's baseline, the geometric identification
+FIT_MODULE = {"lens": "host.cal.boardcal", "selfcal": "host.cal.boardcal", "baseline": "host.cal.skipwatch", "geom": "host.cal.geomfit"}
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; the P3.10 measurement replaces this number)
 _JOBS = Jobs()
 
@@ -104,7 +104,8 @@ def fit(step: str, recs: str) -> dict:
     names = [r.strip() for r in recs.split(",") if r.strip()]
     if not names or not all(NAME_RE.match(r) for r in names):
         raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
-    dirs = [str(paths.board_dir() / r) for r in names]
+    base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/cal/geomrec.py's records)
+    dirs = [str(base / r) for r in names]
     job = _JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT)
     return job.view()
 

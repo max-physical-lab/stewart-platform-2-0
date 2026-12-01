@@ -1,0 +1,114 @@
+"""The geometric identification's record and fit (host/cal/geomrec.py, geomfit.py, geomstore.py): the poses are approached from below on
+every crank and are in view; the tags hold out the asked share; the store's sections give back the board and legs they were made from; a
+record of a hidden rig (camera, lens, legs, board placement off) fitted gives the camera-implied cranks on the held-out stills, and is
+written to the store only once the record has ended."""
+
+import json
+
+import numpy as np
+import pytest
+
+from host.cal import geomfit as GF
+from host.cal import geomrec as GR
+from host.cal import geomstore as GS
+from host.cal import geomsolve as ID
+from host.cal.calstore import CalStore
+from host.sense.board import VisionBoard
+from host.sense.lens import Lens
+from kin import mech as MK
+from kin.crank import CrankIK
+from plant.camera import Camera
+from vision.target import Target
+
+
+def _board(rig_json):
+    cam = Camera(rig_json)
+    return VisionBoard(rig_json, Target(), Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
+
+
+def test_approach_turns_every_crank_up_into_the_pose(rig_json):
+    ik = CrankIK(rig_json)
+    for p in ([0, 0, 32.5, 0, 0, 0], [12, -8, 40, 5, -6, 10]):
+        q = ik.reach(np.array(p, float))[0]
+        q_pre = ik.reach(GR.approach(ik, p))[0]
+        assert np.allclose(np.degrees(q - q_pre), GR.APPROACH_DEG, atol=1e-6)
+
+
+def test_tags_hold_out_the_share_spread_through_the_run():
+    done, seq = {}, []
+    while (t := GR.tag(done, 40, 16)) is not None:
+        done[t] = done.get(t, 0) + 1
+        seq.append(t)
+    assert done == {"train": 40, "test": 16}
+    assert "test" in seq[:5] and "test" in seq[-5:]  # (spread, not all at one end)
+
+
+def test_design_keeps_poses_in_view_and_in_reach(rig_json):
+    vb, ik = _board(rig_json), CrankIK(rig_json)
+    P = GR.design(vb, vb.zeros(), ik, 10, seed=2)
+    assert P.shape == (10, 6) and ((P >= GR.BOX_LO) & (P <= GR.BOX_HI)).all()
+    for p in P:
+        px = vb.predict(p, vb.zeros(), np.arange(vb.n))
+        assert (((px > 20) & (px < [vb.cam0.w - 20, vb.cam0.h - 20])).all(1)).sum() >= GR.MIN_CORNERS
+
+
+def test_store_sections_give_back_the_board_and_legs(rig_json):
+    vb = _board(rig_json)
+    rng = np.random.default_rng(0)
+    p = {"lens": np.zeros(9), "camera": rng.normal(0, 1, 6), "map": rng.normal(0, 0.2, 3 * vb.n), "place": rng.normal(0, 1, 3)}
+    d = rng.normal(0, 0.1, 66)
+    doc = GS.sections(vb, p, d, {"accepted": True})
+    doc = json.loads(json.dumps(doc))  # (as the store keeps it)
+    vb2, p2 = GS.board(doc, rig_json)
+    assert vb2.target == vb.target and np.allclose(vb2.lens0.K, vb.lens0.K)
+    for k in ("camera", "map", "place"):
+        assert np.allclose(p2[k], p[k])
+    assert np.allclose(GS.legs(doc), d) and GS.accepted(doc)
+
+
+def _record(vb, ik0, truth, n_train, n_test, seed):
+    ikT, rng = MK.ik_of(ik0, truth["legs"]), np.random.default_rng(seed)
+    P = GR.design(vb, truth["board"], ikT, n_train + n_test, seed=seed, min_corners=40)
+    rows = []
+    for k, p in enumerate(P):
+        ids = np.arange(0, vb.n, 2)
+        raw = vb.predict(p, truth["board"], ids)
+        ok = (raw[:, 0] > 20) & (raw[:, 0] < vb.cam0.w - 20) & (raw[:, 1] > 20) & (raw[:, 1] < vb.cam0.h - 20)
+        q = MK.cranks(ikT, truth["legs"], p)[0]
+        rows.append({"k": k, "tag": "test" if k >= n_train else "train", "q": q.tolist(), "ids": ids[ok].tolist(),
+                     "px": (raw[ok] + rng.normal(0, 0.05, (int(ok.sum()), 2))).tolist()})
+    return rows
+
+
+@pytest.mark.slow
+def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_path):
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    rng = np.random.default_rng(5)
+    truth = {"board": {"lens": np.array([0.004, 0.004, 4, -3, 0.02, -0.01, 0, 0, 0.0]), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]),
+                       "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])},
+             "legs": rng.normal(0, np.tile([.4, .4, .4, np.radians(.4), np.radians(.4), np.radians(1.5), .2, .4, .4, .4, .4], 6))}
+    doc = {"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}  # the store's start: CAD, the nominal camera and lens
+    doc = json.loads(json.dumps(doc))
+    rows = _record(vb, ik0, truth, 24, 8, seed=7)
+    res = GF.fit(doc, rig_json, rows, max_nfev=40, log=lambda s: None)
+    assert res["before"]["max_deg"] > 1.0, res["before"]  # the hidden rig is far from CAD
+    assert res["held"]["rms_deg"] < 0.05 and res["held"]["max_deg"] < 0.15, res["held"]
+    # only an ended record is written: the sections go in as a new rev that the store gives back
+    path = tmp_path / "calibration.json"
+    path.write_text(json.dumps(doc))
+    store = CalStore(path, fullsync=False)
+    f = res["fit"]
+    secs = GS.sections(res["vb"], f.values["board"], f.values[ID.MECH]["legs"], {"accepted": res["accepted"]})
+    rev = GS.write(store, secs, "test").get("rev")
+    back = store.read()
+    assert rev == 2 and np.allclose(GS.legs(back), f.values[ID.MECH]["legs"])
+
+
+def test_load_reads_the_rows_and_whether_the_record_ended(tmp_path):
+    d = tmp_path / "r1"
+    d.mkdir()
+    (d / "stills.jsonl").write_text(json.dumps({"header": {"rev": 3}}) + "\n" + json.dumps({"k": 0, "tag": "train"}) + "\n")
+    heads, rows, ended = GF.load([d])
+    assert heads == [{"rev": 3}] and rows == [{"k": 0, "tag": "train", "rec": "r1"}] and not ended
+    (d / "link.json").write_text("{}")
+    assert GF.load([d])[2]

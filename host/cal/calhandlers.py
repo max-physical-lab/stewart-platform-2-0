@@ -98,4 +98,5 @@ REAL = {
     "cal.vision": read,
     "cal.vision.live": read,
     "cal.vision.measure": read,
+    "cal.vision.still": read,
 }

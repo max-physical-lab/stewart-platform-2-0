@@ -37,6 +37,7 @@ from host.cal.skiprule import LIMIT, TRUST_PX
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log
 LOG = "visionlog.jsonl"
 IDLE = 0.2  # s: the thread's wait while nothing is asked
+STILL_FRAMES = (FRAMES, 48)  # a still's frames (cal.vision.still): camd's 15 Hz takes 48 in 3.2 s, inside acquire's ACQUIRE_S
 
 
 class VisionCal:
@@ -119,6 +120,14 @@ class VisionCal:
     def measure(self) -> None:
         """One measurement, taken on the thread (the page reads it with snapshot: busy and progress, then the row)."""
         self._ask("measure")
+
+    def still(self, frames: int = FRAMES) -> dict:
+        """One still now, as it is taken (host/cal/skipmonitor.py acquire: {q rad, ids, px raw, mono, frames}), not judged: the geometric
+        identification's (host/cal/geomrec.py). No still: {why, seen, corners, paired}. Taken on the caller's thread (at most ACQUIRE_S)."""
+        if not STILL_FRAMES[0] <= frames <= STILL_FRAMES[1]:
+            raise ValueError(f"cal.vision.still: frames {frames}: {STILL_FRAMES[0]}..{STILL_FRAMES[1]}")
+        st = acquire(self.live, frames=frames, tau=self.tau[0])
+        return st if "q" in st else {**st, "why": no_still(st)}
 
     def calibrate(self) -> None:
         """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy."""
@@ -220,11 +229,14 @@ def no_still(st: dict) -> str:
 
 
 def verb(live, msg: dict) -> dict:
-    """cal.vision {since?} (the rows after `since`), cal.vision.live {on}, cal.vision.measure: each answers with the snapshot."""
+    """cal.vision {since?} (the rows after `since`), cal.vision.live {on}, cal.vision.measure: each answers with the snapshot;
+    cal.vision.still {frames?}: with the still (VisionCal.still)."""
     vc = getattr(live, "vision", None)
     if vc is None:
         raise ValueError("cal.vision: this machine has no vision calibration (no camera)")
     action = msg.get("action")
+    if action == "vision.still":
+        return vc.still(int(msg.get("frames", FRAMES)))
     if action == "vision.live":
         vc.set_live(bool(msg["on"]))
     elif action == "vision.measure":
