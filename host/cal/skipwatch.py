@@ -65,9 +65,8 @@ class Model:
 
     def __init__(self, rig: dict, bl: Baseline):
         self.target, self.intr, self.cam0 = Target(**bl.target), Intrinsics.from_json(bl.intr), Camera(rig)
-        # the camera and the board's corners are boardfit's (one construction: the same as host/cal/boardhome.py's); the baseline keeps no σ
-        self.board = BoardCal(np.r_[bl.cam, bl.board].astype(float), np.full(10, np.nan), bl.rms_px, bl.stills,
-                              self.target, self.intr.through_cover)
+        # the camera and the board's corners are boardfit's (BoardCal.of_baseline: the same as applied.camera's); no σ, never serialised
+        self.board = BoardCal.of_baseline(bl.cam, bl.board, bl.rms_px, bl.stills, bl.target, self.intr.through_cover)
         self.cam, self.L = self.board.camera(self.cam0), self.board.local(self.cam0)
         self.ik = with_rods(CrankIK(rig), bl.rod_mm)
 

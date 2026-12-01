@@ -46,11 +46,17 @@ def lens(cam: Camera, target: Target, through_cover: bool) -> Camera:
 @dataclass
 class BoardCal:
     d: np.ndarray  # the 10 unknowns (NAMES)
-    sd: np.ndarray  # their 1σ
+    sd: np.ndarray | None  # their 1σ; None: not fitted here (a skipwatch baseline keeps no σ), and such a BoardCal is not serialised
     rms: float  # px, model pixels
     views: int
     target: Target
     through_cover: bool
+
+    @classmethod
+    def of_baseline(cls, cam, board, rms_px: float, views: int, target: dict | None, through_cover: bool) -> BoardCal:
+        """The board as a fitted baseline (host/cal/skipwatch.py) or the store's board.model holds it: the judge's and applied.camera's
+        one construction. A missing target is the default board (the store's older files)."""
+        return cls(np.r_[cam, board].astype(float), None, float(rms_px), int(views), Target(**(target or {})), bool(through_cover))
 
     def camera(self, cam0: Camera) -> Camera:
         return moved(lens(cam0, self.target, self.through_cover), [*self.d[:6], 0.0])
@@ -60,6 +66,8 @@ class BoardCal:
         return placed(nominal(self.target, cam0.plate_top, cam0.plate_t), self.d[6:])
 
     def to_json(self) -> dict:
+        if self.sd is None:
+            raise ValueError("a BoardCal without σ (a skipwatch baseline's board) is not serialisable")
         t = asdict(self.target)
         return {"params": dict(zip(NAMES, self.d.tolist(), strict=True)), "sd": dict(zip(NAMES, self.sd.tolist(), strict=True)), "rms_px": self.rms,
                 "views": self.views, "target": t, "through_cover": self.through_cover}

@@ -114,12 +114,12 @@ class Applied:
     def camera(self, cam):
         """The camera the host reads frames with. The board's model (lens, then the pose the board's fit found, as skipwatch.Model
         builds it) when it is applied; else the camera step's delta; else the rig's own."""
-        from host.cal.boardfit import lens  # plant.camera: mujoco
+        from host.cal.boardfit import BoardCal  # plant.camera: mujoco
         from host.cal.extrinsics import moved
         intr = self._board_lens()
         if self.model is not None and intr is not None:
-            from vision.target import Target
-            return moved(lens(cam, Target(), intr.through_cover), [*self.model["cam"], 0.0])
+            m = self.model
+            return BoardCal.of_baseline(m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover).camera(cam)
         return cam if self.cam_delta is None else moved(cam, self.cam_delta)
 
     def _board_lens(self):

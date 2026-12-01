@@ -3,15 +3,18 @@
 import json
 import subprocess
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from plant.camera import Camera
 from host.applied import Applied
 from host.cal import skipwatch as SW
 from host.cal.calfile import STEPS, CalFile, Outcome
 from vision.intrinsics import Intrinsics, to_model
+from vision.target import Target
 
 ROOT = Path(__file__).resolve().parent.parent
 SECTIONS = {
@@ -72,12 +75,14 @@ def test_lag_and_kf_noise_come_from_their_steps(tmp_path, rig_json):
     assert kf is not None and abs(kf.meas_mm - 0.4 * dist / cam0.f) < 1e-12
 
 
-def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_json):
+@pytest.mark.parametrize("surface", ["top", "under"])
+def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_json, surface):
     cam0 = Camera(rig_json)
     K = cam0.K
     intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True)
     model = {"cam": [0.6, -0.4, 0.3, 0.05, -0.02, 0.01], "board": [0.4, -0.3, 0.6, 0.002], "rod_mm": [0.1] * 6, "rms_px": 0.5,
-             "stills": 38, "basis": {"rev": 1}, "twin_suspect": False, "stale": None}  # a board fit's camera: off its CAD place
+             "stills": 38, "basis": {"rev": 1}, "twin_suspect": False, "stale": None,  # a board fit's camera: off its CAD place
+             "target": asdict(Target(surface=surface))}  # "under": the plate's slab is not in the board's light path (boardfit.lens)
     path = make(tmp_path, "camera")
     with_board(path, model, intr.to_json())
     ap = Applied.load(path)
@@ -86,6 +91,8 @@ def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_j
     got = ap.camera(cam0)
     for pt in (np.array([0.0, 0.0, 500.0]), np.array([30.0, -20.0, 480.0])):
         assert np.allclose(got.project(pt, np.eye(3)), want.project(pt, np.eye(3)), rtol=0, atol=1e-9)
+    assert (got.f, got.cover_t, got.plate_t) == (want.f, want.cover_t, want.plate_t)
+    assert got.plate_t == (0.0 if surface == "under" else cam0.plate_t)
     px = np.array([[100.0, 200.0], [600.0, 480.0]])
     assert np.allclose(ap.pixel_map(cam0)(px), to_model(intr, px, cam0))
 
