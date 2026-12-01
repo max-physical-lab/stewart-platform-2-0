@@ -7,6 +7,7 @@ release is the machine's own (its refusal reaches the caller); the verb table le
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -16,6 +17,11 @@ from host.calrun.calwrites import ZERO_SOURCES, current, zero_apply
 from host.cranklevel import rigverbs as crank
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
+from host.link import wire
+from host.link.calmodel import IDENTITY
+from host.machine.absent import AbsentMachine
+from host.machine.machine import MachineView
+from host.machine.realmachine import RealMachine
 from host.served.realrun import LoopStats, RealRunner
 
 
@@ -40,7 +46,16 @@ class Log:
 
 class Machine:
     """The G474 as the engine sees it: `state`, `q` (rad, what it reads), `send` (what the host commands), `power` (recorded). `follow`
-    False: the legs do not move whatever is sent (a leg that cannot follow)."""
+    False: the legs do not move whatever is sent (a leg that cannot follow). Besides MachineView (host/machine/machine.py), it carries
+    the served link facts the crank rig and its runner read (`msg`, `holds`, `reader_failed`), with the values AbsentMachine gives
+    while no device is there; test_the_stub_has_what_the_rig_reads pins the names against the real served machines."""
+
+    msg = None  # the newest STATUS message: none (no link)
+    qok = wire.QOK_ALL
+    lost = None
+    hold_enable = None
+    has_firmware = False
+    reader_failed = None
 
     def __init__(self, state: str = "on", follow: bool = True):
         self.state, self.follow = state, follow
@@ -52,6 +67,12 @@ class Machine:
         self.powers: list[tuple] = []
         self.calib = None
         self.expect = 0
+
+    def holds(self, cfg: int) -> bool:
+        return False
+
+    def health(self) -> list:
+        return []
 
     def status(self):
         return SimpleNamespace(state=self.state, drives=list(self.drives), fault=self.fault, q=self.q.copy(), t=self.t.copy(), clearable=False)
@@ -71,7 +92,8 @@ class Machine:
 
 def session(machine: Machine, rev: int | None = 3):
     calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
-    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=SimpleNamespace(stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0)))
+    runner = SimpleNamespace(stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0), failed=None)  # (RealRunner.failed)
+    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=runner)
 
 
 class _NoLock:
@@ -239,3 +261,14 @@ def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
     assert eng.ramp_deg is None
     assert max(steps) < 1.0  # no jump of a turn at the boundary
     assert abs(last - 40.0) < 0.05
+
+
+def test_the_stub_has_what_the_rig_reads():
+    """The stub carries every MachineView member and the served link facts the crank rig reads on its machine (`msg`, `holds`,
+    `reader_failed`) and its runner (`failed`), and the real served machines (RealMachine, AbsentMachine) carry the same names. A stub that
+    falls behind the machines fails here, not as an AttributeError inside a tick."""
+    names = [n for n in vars(MachineView) if not n.startswith("_")] + ["msg", "holds", "reader_failed"]
+    real = RealMachine(cast(Any, lambda: None), IDENTITY)  # (no pipe is opened: nothing here connects)
+    for obj in (Machine(), AbsentMachine("no device"), real):
+        assert [n for n in names if not hasattr(obj, n)] == [], type(obj).__name__
+    assert hasattr(session(Machine()).runner, "failed")
