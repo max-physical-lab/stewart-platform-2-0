@@ -65,8 +65,9 @@ def delivery_check(path: Path | None = None) -> float:
     return js["spread"]
 
 
-def stale(xml: Path | None = None) -> str | None:
-    """None when a Plant on `xml` (default: the built assets' stewart.xml) would load; else the one line the gate prints."""
+def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
+    """None when a Plant on `xml` (default: the built assets' stewart.xml) would load; else the one line the gate prints.
+    `delivery`: judge the model's delivery.json beside it too (default: only the built assets', where another model's xml has none)."""
     xml = Path(xml) if xml is not None else paths.ASSETS / "stewart.xml"
     if not xml.is_file():
         return f"no built assets: {xml} missing (`npm run assets`, or sh tools/run.sh it on felix)"
@@ -78,20 +79,26 @@ def stale(xml: Path | None = None) -> str | None:
         build_check(xml)
     except RuntimeError as e:
         return f"stale assets (check: build content hashes, source/provenance.py): {e}"
-    if xml.parent == paths.ASSETS:  # (the delivery is the built assets' own: another model's xml has none)
+    if xml.parent == paths.ASSETS if delivery is None else delivery:
         try:
-            delivery_check()
+            delivery_check(xml.parent / "delivery.json")
         except RuntimeError as e:
             return (f"stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
                     f"on felix): {e}")
     return None
 
 
-def refusals() -> list[str]:
+def refusals(assets: Path | None = None) -> list[str]:
     """Every refusal, in the order a deploy reads them: the provenance's stale products, then the first check that refuses (the pair check
-    is host/tools/assetspair.py: deployinfo.assets() must not load MuJoCo)."""
-    out = provenance.stale_lines(provenance.report())
-    line = stale()
+    is host/tools/assetspair.py: deployinfo.assets() must not load MuJoCo). `assets`: another directory of built assets, judged the same way
+    against THIS checkout's inputs (tools/assets-pull.sh judges a peer's copy before it takes it); default: this checkout's own."""
+    if assets is None:
+        out = provenance.stale_lines(provenance.report())
+        line = stale()
+    else:
+        assets = Path(assets)
+        out = provenance.stale_lines(provenance.report(assets / "provenance.json"))
+        line = stale(assets / "stewart.xml", delivery=True)
     extra = [] if line is None else [line]
     return [*out, *extra]
 
@@ -113,8 +120,12 @@ def run(check, ok: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    del argv
-    return run(refusals, "fresh")
+    """`[]`: judge this checkout's built assets; `[DIR]`: judge the directory DIR (tools/assets-pull.sh judges a peer's copy this way)."""
+    args = sys.argv[1:] if argv is None else argv
+    if not args:
+        return run(refusals, "fresh")
+    assets = Path(args[0])
+    return run(lambda: refusals(assets), "fresh")
 
 
 if __name__ == "__main__":

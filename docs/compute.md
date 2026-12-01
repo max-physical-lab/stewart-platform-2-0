@@ -40,11 +40,15 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決：現在放不放得進�
 
 ## 放置：`tools/run.sh`
 
-一天四次：一台 24 槽全空、另一台 0/24 還排著 6 個——呼叫者各自選了一台。`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）在兩台之間放置：
+`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）在兩台之間放置，**felix 優先**（使用者 2026-12-02：「改盡量felix，滿了才oscar」）：
 
-1. **本機現在放得下 → 本機，就是 `lane.sh`**（不 ssh、不多印一行）。
-2. 否則**對面現在放得下 → 對面**（`felix-run.sh`：已推的 commit 在 `/tmp/sp2-run-*` worktree，跑在對面自己的 lane 與記憶體閘）。
-3. 兩台都滿 → 排在**還要釋放的 GB 較少**那台，對面要贏 `SP2_PLACE_MARGIN_GB`（2）才去。排進去就不再搬。
+1. **felix 現在放得下 → felix**（`felix-run.sh`：已推的 commit 在 `/tmp/sp2-run-*` worktree，跑在 felix 自己的 lane 與記憶體閘）。
+2. 否則**oscar 現在放得下 → oscar**（就是本機 `lane.sh`，不多印一行）。
+3. 兩台都滿 → 排在 felix；只有 felix 還要釋放的 GB 比 oscar 多出 `SP2_PLACE_MARGIN_GB`（2）以上，才排 oscar。排進去就不再搬。
+
+從 felix 起跑則兩台對調（本機先、再 oscar、再排本機）。`SP2_HEAVY_HERE` 已移除：felix 優先已取代它，設了也不影響放置。
+
+**素材先於放置**（`tools/assets-pull.sh`）：任何放置前先判斷本 checkout 的 `web/assets`、`cad/out`（gitignored 建置產物）。過期時，felix 的副本若對本 checkout 的程式是新鮮的，就先拉過來：先只拉四個小檔判斷（leaf judge），過了才拉整份並跑 pair 檢查，暫存後才換入，本地新鮮的從不覆寫。兩邊都過期則本機跑，理由寫在 `--dry` 的 `place:` 行（`assets stale here`）。
 
 **怎麼讀「放得下」**：用 `lane.sh --room`（上節），不另外重造。對面則把**本 checkout 的** `lane.sh`、`lane-mem.sh`、`plat.sh` 以 tar 經 ssh 丟到它的暫存目錄執行（`SP2_LANE_MAIN=1`）。
 
@@ -65,7 +69,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第�
 
 ## 重運算只在 felix（使用者 2026-10-29）
 
-oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起一律送 felix（felix 滿了可用 `SP2_HEAVY_HERE=1` 或 `SP2_PLACE=local` 在 oscar 跑，使用者 2026-11-30；否則在 felix 排隊）；`tools/plat.sh` `plat_laneslots` 讓 oscar 的 lane 最多 `SP2_OSCAR_SLOTS`（4）槽，`SP2_OSCAR_UNCAPPED=1` 解除；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類與可能跑 `timing` 測試的 pytest 留在本機（`tools/lane-pin.sh`，見上〈不搬〉）；要量精確 RTF 用 `sh tools/rtf.sh`。即時 sim hub 常駐 felix，優先權高於批次（Interactive vs nice 10）。
+oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起先看 felix，felix 滿了才用 oscar 的 lane（見〈放置〉；使用者 2026-11-30、2026-12-02）；計時與 serving 指令從 oscar 一律送 felix（`SP2_PLACE=local` 仍可強制在 oscar 跑）；`tools/plat.sh` `plat_laneslots` 讓 oscar 的 lane 最多 `SP2_OSCAR_SLOTS`（4）槽，`SP2_OSCAR_UNCAPPED=1` 解除；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類與可能跑 `timing` 測試的 pytest 留在本機（`tools/lane-pin.sh`，見上〈不搬〉）；要量精確 RTF 用 `sh tools/rtf.sh`。即時 sim hub 常駐 felix，優先權高於批次（Interactive vs nice 10）。
 
 ## 分片：`evals.montecarlo --shard i/k`（`space/shard.py`）
 

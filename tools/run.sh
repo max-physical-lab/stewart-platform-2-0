@@ -1,28 +1,31 @@
 #!/bin/bash
-# sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <n> <command …>: a heavy job on whichever Mac has room (user, 2026-10-25: four times in one
-# day agents queued on one Mac while the other idled — felix 0/24 slots free with 6 waiting, oscar 24/24 free, and the reverse). The same arguments
-# as `sh tools/lane.sh [-m GB] <n> <command …>`, which it runs when the job stays here. Placement, from what the lanes themselves read
-# (`lane.sh --room`: the admission's scan, the oldest waiter's need, available − unreal − n/2 against the floor; tools/lane-mem.sh room_report):
-#   1. it fits HERE now                    -> here, exactly lane.sh (no ssh, no other check, no output of its own)
-#   2. it fits on the other Mac now        -> there (tools/felix-run.sh: the pushed commit in a worktree, under that Mac's own lane)
-#   3. neither                             -> queued where fewer GB must still be freed (the room score: the larger of the slots and the memory
-#                                             short); the other Mac only when it is better by SP2_PLACE_MARGIN_GB (2): a run there costs a
-#                                             checkout, a uv sync and a copy-back. Not re-placed once queued (a job that left the queue would lose
-#                                             its place to later arrivals).
-#   "never fits here" (fit 2: not even with the lane empty, so waiting here cannot help) is not "full": it goes to the other Mac (queued there if
-#   need be), and when it never fits there either (or the other Mac cannot take it) it runs here, where lane.sh refuses it (exit 76, with the numbers).
-# Heavy work lives on felix (user, 2026-10-29: oscar is the laptop in use; nothing heavy may load it). From oscar the default placement is
-# therefore felix, queued in felix's lane when it is full, never here unless asked (SP2_PLACE=local or SP2_HEAVY_HERE=1: allowed when felix is full, user 2026-11-30); a dirty tree is shipped as a
-# snapshot commit (tracked + untracked, not ignored: refs/sp2/snap/<pid>, deleted after); felix not answering is exit 69, not a run here.
-# Never moved: SP2_LOCAL=1 (an RTF / timing measurement), a Mac that is neither oscar nor felix, timing and serving
-# commands, pytest that may run timing tests (tools/lane-pin.sh). Not shippable (a dirty tree: the other Mac has the commit,
-# not the files; HEAD pushed to no remote, except oscar -> felix, which fetches it from oscar by sha; a missing -i path), the other Mac not
-# answering ssh in 4 s (oscar sleeps: asked once, never retried), a run that fails before the job started there: the job runs here, with a line
-# saying why. SP2_PLACE=local|felix|oscar forces a Mac (the other one: refused, exit 69, where it would have fallen back).
+# sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <n> <command …>: a heavy job on the Mac that has room, felix first. Heavy work
+# lives on felix (user, 2026-10-29: oscar is the laptop in use); oscar takes a job when felix is full (user, 2026-12-02: 「改盡量felix，滿了才oscar」).
+# The same arguments as `sh tools/lane.sh [-m GB] <n> <command …>`, which runs the job when it stays here. Placement reads what the lanes
+# themselves say (`lane.sh --room` on each Mac: the admission's scan, the oldest waiter's need, available − unreal − n/2 against the floor;
+# tools/lane-mem.sh room_report). Felix is the first choice, so from oscar:
+#   1. felix fits now                          -> felix (tools/felix-run.sh: the pushed commit in a worktree, under felix's own lane)
+#   2. else oscar fits now                     -> here, exactly lane.sh (no output of its own)
+#   3. neither: queued on felix, unless felix's shortfall exceeds oscar's by more than SP2_PLACE_MARGIN_GB (2): then queued here
+# From felix the same order holds with the two Macs swapped: here first (fits -> lane.sh, no ssh), then the other Mac, then the queue here
+# unless the other Mac's shortfall is smaller by more than the margin. A job that can never run on a Mac (fit 2: not even with its lane empty)
+# goes to the other one; a job that can never run on either is refused by the lane here, with the numbers (exit 76).
+# Assets first: a job on a Mac ships or reads that Mac's built products (web/assets, cad/out; gitignored). Before anything is placed, this
+# checkout's are judged (tools/assets-pull.sh): stale ones are replaced by the other Mac's copy when it is fresh for this checkout's code;
+# when no fresh copy exists the job runs here (a remote run would refuse the stale assets), with the reason on the line. Absent assets
+# (never built here) are neutral. A run where the other Mac is not answering ssh keeps its local assets as they are.
+# Pinned here, never moved (tools/lane-pin.sh): SP2_LOCAL=1 (an RTF measurement), a job inside a lane job (SP2_LANE_HELD), a Mac that is neither
+# oscar nor felix, and on felix a timing or serving command or pytest that may run timing tests. On oscar those last go to felix (forced: queued
+# there when it is full, never run on oscar). SP2_PLACE=local|felix|oscar forces a Mac (the other one refused: exit 69 where it would have fallen back).
+# Not shippable (a dirty tree from felix: the other Mac has the commit, not the files; HEAD on no remote, except oscar -> felix, which fetches it
+# from oscar by sha; a missing -i file): the job stays here and says why. A dirty tree on oscar goes as a snapshot commit (refs/sp2/snap/<pid>).
+# The other Mac not answering ssh in 4 s: asked once, and the job runs here (it queues when it does not fit). A run that fails before the job
+# started there runs here, with a line saying why; a forced one is refused (exit 69).
 # Remote runs differ from local ones: the job runs on the HEAD commit in /tmp/sp2-run-* there (not the files here), from the same relative
 # directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); -i <path> ships a gitignored input of this checkout (design/out/rl/law.json;
 # web/assets and cad/out go anyway), -o <path> (from the repo root, as for felix-run) comes back under design/out/<machine>/<short ref>/ (never
-# in place); a local run needs neither. --dry prints "place: <here|felix|oscar> — why" and runs nothing.
+# in place). --dry prints "place: <here|felix|oscar> — why" and runs nothing (an assets pull is judged, not done: a stale copy is fetched to
+# see whether it is fresh).
 #   sh tools/run.sh 2 npm run space
 #   sh tools/run.sh -m 2 -o design/out/x 4 uv run python -m space limits
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
@@ -34,7 +37,7 @@ tool=run
 . "$here/lane-pin.sh"
 usage() { echo "usage: sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 
-dry= gb=${SP2_LANE_GB:-} ins=() outs=()
+dry= gb=${SP2_LANE_GB:-} ins=() outs=() note=
 [ "${1:-}" != --dry ] || { dry=1; shift; }
 while :; do
   case ${1:-} in
@@ -50,10 +53,15 @@ p=$1; shift
 [ $# -gt 0 ] || usage
 all="$*"
 
-go_local() {  # go_local <why>: the lane here (a line when it says something the caller should know)
-  [ -z "$dry" ] || { echo "place: here — $1"; exit 0; }
+go_local() {  # go_local <why> [<stderr line>]: the lane here (a line when it says something the caller should know); a dry run says why and stops
+  [ -z "$dry" ] || { echo "place: here — $1${note:+; $note}"; exit 0; }
+  [ -z "$note" ] || echo "run: $note" >&2
   [ $# -lt 2 ] || echo "run: $2" >&2
   exec sh "$here/lane.sh" ${gb:+-m "$gb"} "$p" "${CMD[@]}"
+}
+go_to() {  # go_to <here|$peer> <why>: the job on the named Mac (the lane here, or felix-run on the other one)
+  if [ "$1" = here ]; then go_local "$2"; fi
+  go_remote "$2"
 }
 room() {  # room <label> <outcome of lane.sh --room>: fit score gb into $<label>_fit, _score, _gb (empty when the line is not one)
   local _ f s g
@@ -96,7 +104,8 @@ remote_room() {  # lane.sh --room on the other Mac, from THIS checkout's lane fi
 }
 go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was started there, the job runs here
   local rel cmd a started rp rc args=()
-  [ -z "$dry" ] || { echo "place: $peer — $1"; exit 0; }
+  [ -z "$dry" ] || { echo "place: $peer — $1${note:+; $note}"; exit 0; }
+  [ -z "$note" ] || echo "run: $note" >&2
   echo "run: $peer — $1" >&2
   rel=$(git rev-parse --show-prefix)
   cmd=; for a in "${CMD[@]}"; do cmd="${cmd:+$cmd }$(q "$a")"; done
@@ -118,38 +127,50 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
   rm -f "$started"
   exit $rc
 }
+shortof() {  # shortof <fit> <score>: the phrase for a Mac that is not free now
+  if [ "$1" = 2 ]; then echo "can never run it ($2 GB short even empty)"; else echo "full ($2 GB short)"; fi
+}
 
 CMD=("$@")
 me=$(plat_machine) place=${SP2_PLACE:-auto} forced=0
 case $me in oscar) peer=felix rhost=$felix ;; felix) peer=oscar rhost=$oscar ;; *) peer= ;; esac
 case $place in local) go_local "SP2_PLACE=local" ;; auto) ;; felix | oscar) forced=1 ;; *) echo "run: SP2_PLACE is auto, local, felix or oscar" >&2; exit 2 ;; esac
 if [ -n "${SP2_LOCAL:-}${SP2_LANE_HELD:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / inside a lane job / an unknown Mac)"; fi
-if [ "$me" = oscar ] && [ $forced = 0 ] && [ -z "${SP2_HEAVY_HERE:-}" ]; then place=felix forced=1 heavy=1; fi  # heavy work lives on felix (header): timing/serving jobs too
-why=
-if [ -z "${heavy:-}" ] && timing_cmd; then go_local "pinned here (timing or serving command)"; fi
-if [ -z "${heavy:-}" ] && may_pin; then go_local "pinned here ($why)"; fi
+why= pin=
+if timing_cmd; then pin="timing or serving command"; elif may_pin; then pin=$why; fi
+if [ -n "$pin" ]; then
+  if [ "$me" = oscar ] && [ $forced = 0 ]; then place=felix forced=1  # heavy work lives on felix: oscar never runs a timing or serving command
+  else go_local "pinned here ($pin)"; fi
+fi
+if [ $forced = 1 ] && [ "$place" = "$me" ]; then go_local "SP2_PLACE=$me"; fi
+# the assets first (header): a stale copy here is replaced by the other Mac's when that is fresh for this checkout; the verdict line
+# (note) is said in the placement's reason. Status 0: fresh here, or absent with nothing fresh there; 1 / 69: stale here, nothing to take.
+av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$?
+[ -z "$av" ] || note=$av
 if [ $forced = 1 ]; then
-  [ "$place" != "$me" ] || go_local "SP2_PLACE=$me"
   shippable || { echo "run: SP2_PLACE=$place: $why_not" >&2; exit 69; }
   go_remote "SP2_PLACE=$place"
 fi
+[ "$ap" = 0 ] || go_local "assets stale here, no fresh copy on $peer to take"
 
 here_line=$(SP2_LANE_MAIN=1 sh "$here/lane.sh" --room ${gb:+-m "$gb"} "$p" 2>/dev/null)
 room l "$here_line"
 [ -n "$l_fit" ] || go_local "no room reading here"  # (lane.sh says what is wrong itself)
-[ "$l_fit" != 1 ] || go_local "fits now"
+[ "$me" = felix ] && [ "$l_fit" = 1 ] && go_local "fits now (felix first: this is felix)"  # (oscar asks felix first, below)
 gb=$l_gb
-if [ "$l_fit" = 2 ]; then st="can never run here, $l_score GB short even with the lane empty"; else st="full ($l_score GB short)"; fi  # (2: lane.sh refuses it, tools/lane-mem.sh never_gate)
-shippable || go_local "$st, and the other Mac cannot take it: $why_not" "$peer not asked: $why_not"
+st=$(shortof "$l_fit" "$l_score")
+shippable || go_local "$([ "$l_fit" = 1 ] && echo "fits now" || echo "$st"), and $peer cannot take it: $why_not" "$peer not asked: $why_not"
 room r "$(remote_room)"
-[ -n "$r_fit" ] || go_local "$st, $peer not answering" "$peer did not answer in 4 s (asleep?); queueing here"
-if [ "$r_fit" = 1 ]; then go_remote "here: $st; it fits there now"; fi
-if [ "$l_fit" = 2 ]; then  # never here: there, queued if need be, unless it never fits there either (lane.sh here refuses it with the numbers)
-  [ "$r_fit" != 2 ] || go_local "$st, and $peer $r_score GB short too: refused by the lane" "never fits on either Mac (here $l_score GB short, $peer $r_score)"
-  go_remote "here: $st; there $r_score GB short: queued there"
+[ -n "$r_fit" ] || go_local "$([ "$l_fit" = 1 ] && echo "fits now" || echo "$st"), $peer not answering" "$peer did not answer in 4 s (asleep?): not asked again"
+# the order: felix first (a is the Mac to try first, b the other one; "here" is this Mac, $peer the other)
+if [ "$me" = oscar ]; then a=$peer b=here fa=$r_fit fb=$l_fit sa=$r_score sb=$l_score
+else a=here b=$peer fa=$l_fit fb=$r_fit sa=$l_score sb=$r_score; fi
+if [ "$fa" = 1 ]; then go_to "$a" "$a fits now (felix first)"; fi
+if [ "$fb" = 1 ]; then go_to "$b" "$b fits now; $a $(shortof "$fa" "$sa")"; fi
+if [ "$fa" = 2 ] && [ "$fb" = 2 ]; then go_local "never fits on either Mac: here $l_score GB short even empty, $peer $r_score" "refused by the lane"; fi
+if [ "$fa" = 2 ]; then go_to "$b" "$a can never run it ($sa GB short even empty); queued on $b"; fi
+if [ "$fb" = 2 ]; then go_to "$a" "$b can never run it ($sb GB short even empty); queued on $a"; fi
+if awk -v x="$sa" -v y="$sb" -v m="${SP2_PLACE_MARGIN_GB:-2}" 'BEGIN { exit !(x > y + m) }'; then
+  go_to "$b" "both full: $a $sa GB short, $b $sb; $a's shortfall exceeds $b's by more than SP2_PLACE_MARGIN_GB: queued on $b"
 fi
-[ "$r_fit" != 2 ] || go_local "full ($l_score GB short), and $peer can never run it ($r_score GB short even empty)" "$peer can never run it ($r_score GB short even empty); queueing here"
-if awk -v r="$r_score" -v l="$l_score" -v m="${SP2_PLACE_MARGIN_GB:-2}" 'BEGIN { exit !(r + m < l) }'; then
-  go_remote "both full; there $r_score GB short, here $l_score: queued there"
-fi
-go_local "both full; here $l_score GB short, $peer $r_score" "both full (here $l_score GB short, $peer $r_score): queued here"
+go_to "$a" "both full: $a $sa GB short, $b $sb: queued on $a"

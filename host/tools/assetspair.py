@@ -59,17 +59,25 @@ def pair_fault(assets: Path) -> str | None:
     return None
 
 
-def refusals() -> list[str]:
-    """The leaf judge's refusals, then the pair's fault (only when the assets hold a pair to judge)."""
-    out = assetsfresh.refusals()
-    if paths.rig_json().is_file() and (paths.ASSETS / "stewart.xml").is_file() and (fault := pair_fault(paths.ASSETS)) is not None:
+def refusals(assets: Path | None = None) -> list[str]:
+    """The leaf judge's refusals, then the pair's fault (only when the assets hold a pair to judge). `assets`: judge that directory
+    instead of this checkout's built assets (tools/assets-pull.sh judges a peer's copy this way)."""
+    if assets is None:
+        out = assetsfresh.refusals()
+        assets = paths.ASSETS
+    else:
+        assets = Path(assets)
+        out = assetsfresh.refusals(assets)
+    if (assets / "rig.json").is_file() and (assets / "stewart.xml").is_file() and (fault := pair_fault(assets)) is not None:
         out.append(f"stale assets (check: pair, host/tools/assetspair.py): {fault}")
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
-    del argv
-    return assetsfresh.run(refusals, "fresh (pair checked)")
+    """`[]`: judge this checkout's built assets; `[DIR]`: judge the directory DIR (the same two checks, the same refusals)."""
+    args = sys.argv[1:] if argv is None else argv
+    assets = Path(args[0]) if args else None
+    return assetsfresh.run(lambda: refusals(assets), "fresh (pair checked)")
 
 
 if __name__ == "__main__":
