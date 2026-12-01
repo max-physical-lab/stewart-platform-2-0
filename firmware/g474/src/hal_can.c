@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "fw_bittime.h"
+#include "fw_canbits.h"
 #include "hal_can.h"
 #include "fw_wire.h"
 _Static_assert(CAN_N == FW_BUSES, "the bus count the core reports (fw_wire.h) is the HAL's");
@@ -109,6 +110,7 @@ static void init_bus(int k, const fw_bittime *bt) {
 
 void hal_can_init(void) {
     fw_bittime bt;
+    fw_can_bits_init(); /* the stuffing and CRC tables, before any frame: the first one would build them inside an interrupt */
     /* the kernel clock is the HSE (hal_clock.c); the chooser follows the board's crystal */
     if (!fw_bittime_choose(HSE_VALUE, 500000U, 0.8, &bt)) fail();
     __HAL_RCC_FDCAN_CLK_ENABLE();

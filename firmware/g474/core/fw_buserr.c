@@ -19,6 +19,7 @@ void fw_bus_off(fw_t *f, double now, int bus) {
     f->bus_fault_n++;
     b->quiet_until = now + BUS_OFF_RECOVER + BUS_OFF_QUIET;
     b->txq = 0; /* whatever was queued is gone with the controller's reset */
+    b->q_n = b->q_h = 0;
     b->free = b->quiet_until;
     for (int k = 0; k < BUS_OFF_MAX - 1; k++) b->bus_offs[k] = b->bus_offs[k + 1];
     b->bus_offs[BUS_OFF_MAX - 1] = (uint32_t)(now * 1e3);
@@ -54,6 +55,11 @@ void fw_tx_lost(fw_t *f, double now, int bus, const fw_frame *fr) {
 void fw_tx_cancelled(fw_t *f, double now, int bus) {
     fw_bus *b = &f->bus[bus];
     f->now = now;
-    if (b->txq > 0) b->txq--;
+    if (b->txq > 0) {
+        int64_t seq;
+        double dt;
+        fw_txq_pop(b, &seq, &dt); /* the cancelled frame is the oldest queued: its span is not corrected (it never went out) */
+        b->txq--;
+    }
     if (b->txq == 0 && b->free > now) b->free = now;
 }

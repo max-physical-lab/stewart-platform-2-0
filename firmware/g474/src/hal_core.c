@@ -103,13 +103,15 @@ void hal_tick_event(void) {
     if ((heartbeat & 0x7FU) == 0) load_flush();
 }
 
-/* a frame's end: its SOF (the FDCAN timestamp) plus its exact length on the wire, never in the future */
+/* a frame's end: its SOF (the FDCAN timestamp) plus its exact length on the wire, the time of its last bit. The interrupt that reports
+ * it can run before that (the intermission after the frame is still on the wire), so the end may lie a few us after `ref` (now):
+ * it is returned as it is, and the core's first bit (rx_start) stays the SOF */
 static double frame_end(uint64_t ref, double ref_d, uint16_t ts16, uint16_t id, uint8_t dlc, const uint8_t *d) {
     unsigned nb = fw_can_bits(id, dlc, d);
     if (nb >= 256U) nb = 255U; /* (no frame is that long) */
     uint64_t end = hal_ts_to_ticks(ts16, ref) + (uint64_t)nb * (BOARD_TICK_HZ / (uint32_t)CAN_BITRATE); /* the bit time is a whole number of ticks (2 us = 20): integers, one conversion */
-    uint32_t ago = (uint32_t)(ref - (end < ref ? end : ref)); /* (under 7 ms: the SOF is younger than that) */
-    return (ref_d - (double)ago) * (1.0 / (double)BOARD_TICK_HZ);
+    int64_t ahead = (int64_t)(end - ref); /* signed: negative for a frame that ended before ref (the counts differ by far less than 2^63) */
+    return (ref_d + (double)ahead) * (1.0 / (double)BOARD_TICK_HZ);
 }
 
 uint32_t last_rx[3][2];

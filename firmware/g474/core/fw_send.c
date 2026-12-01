@@ -21,22 +21,54 @@ static void span(fw_bus *b, double a, double e) { /* the last WIRES frames' (sta
     b->span_s[(h + m) % FW_WIRES] = a;
     b->span_e[(h + m) % FW_WIRES] = e;
     b->span_len = m + 1;
+    b->span_n++;
+}
+
+/* the span number `seq` (span()) gets the real start and end the port reported; one that has rolled out of the ring is gone */
+static void span_set(fw_bus *b, int64_t seq, double a, double e) {
+    int64_t oldest = b->span_n - b->span_len;
+    if (seq < oldest || seq >= b->span_n) return;
+    int i = (b->span_h + (int)(seq - oldest)) % FW_WIRES;
+    b->span_s[i] = a;
+    b->span_e[i] = e;
+}
+
+static void txq_push(fw_bus *b, int64_t seq, double dt) { /* our frame queued on the port: its span is corrected when it is reported */
+    if (b->q_n == FW_TXQ_MAX) { /* more frames than the port's FIFO (3) holds: only a port that never reports them gets here; the oldest goes */
+        b->q_h = (b->q_h + 1) % FW_TXQ_MAX;
+        b->q_n--;
+    }
+    int i = (b->q_h + b->q_n) % FW_TXQ_MAX;
+    b->q_seq[i] = seq;
+    b->q_dt[i] = dt;
+    b->q_n++;
+}
+
+bool fw_txq_pop(fw_bus *b, int64_t *seq, double *dt) {
+    if (b->q_n == 0) return false;
+    *seq = b->q_seq[b->q_h];
+    *dt = b->q_dt[b->q_h];
+    b->q_h = (b->q_h + 1) % FW_TXQ_MAX;
+    b->q_n--;
+    return true;
 }
 
 /* a frame to drive `leg` over its bus (hw/can.py Bus.send's timing): its wire time is its exact length (fw_can_bits, the
- * bits the port times it by too), so a reply that waited for it is seen to (fw_reply_tick); its start is predicted (a
- * drive's frame may take the wire first), and the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
+ * bits the port times it by too), so a reply that waited for it is seen to (fw_reply_tick). Booked only once the port has
+ * it: a refused frame is not on the wire and leaves no trace. Its start is predicted (a drive's frame may take the wire
+ * first); the port's TX-complete report (fw_tx_done) gives its real end */
 bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
     fw_bus *b = &f->bus[fw_bus_of(f, leg)];
-    double start = fw_gt(f->now, b->free) ? f->now : b->free;
-    double dt = (double)fw_can_bits(fr->id, fr->dlc, fr->d) / FW_CAN_RATE;
-    b->free = start + dt;
-    span(b, b->free - dt, b->free);
     if (fw_lt(f->now, b->quiet_until)) return false; /* bus recovering from bus-off: nothing goes out (fw_buserr.c) */
     if (!f->port.can_tx(f->port.ctx, fw_bus_of(f, leg), fr)) { /* the port's FIFO is full: the frame is not on the wire */
         f->tx_refused++;
         return false;
     }
+    double start = fw_gt(f->now, b->free) ? f->now : b->free;
+    double dt = (double)fw_can_bits(fr->id, fr->dlc, fr->d) / FW_CAN_RATE;
+    b->free = start + dt;
+    span(b, b->free - dt, b->free);
+    txq_push(b, b->span_n - 1, dt);
     b->txq++;
     if (f->cfg.hardened) { /* these draw a reply too: late for a 0x92 */
         uint8_t c = fr->d[0];
@@ -55,9 +87,15 @@ void fw_bus_busy(fw_t *f, int bus, double until) {
     if (until > f->bus[bus].free) f->bus[bus].free = until;
 }
 
+/* the port's TX event: the oldest queued frame has left, its last bit at t_end. Its span gets that end (the frame's start is
+ * its exact length before it); `free` follows once nothing is queued */
 void fw_tx_done(fw_t *f, int bus, double t_end) {
     fw_bus *b = &f->bus[bus];
-    if (b->txq > 0 && --b->txq == 0) b->free = t_end;
+    if (b->txq == 0) return;
+    int64_t seq;
+    double dt;
+    if (fw_txq_pop(b, &seq, &dt)) span_set(b, seq, t_end - dt, t_end);
+    if (--b->txq == 0) b->free = t_end;
 }
 
 /* a frame to drive `leg` queued now could start together with its reply: the reply carries the request's CAN ID, so a frame of

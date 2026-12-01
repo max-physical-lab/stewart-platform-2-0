@@ -170,6 +170,52 @@ static void a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_
     CHECK(w.f.leg[0].tick.v == v0 + 1 && fabs(b->span_s[last] - t1) < 1e-12);
 }
 
+/* the port reports our frame done 3 us after the predicted end (the SOF lags the core's prediction on the board): the span takes the
+ * reported end, so a reply that began at that end waited for our frame and is not a sample */
+static void a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins(void) {
+    start(false, 0, NAN);
+    fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
+    fw_frame f5 = {.id = 1, .dlc = 8};
+    double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE;
+    CHECK(fw_tx(&w.f, 0, &f5) && b->free == end);
+    double real = end + 3e-6;
+    fw_tx_done(&w.f, fw_bus_of(&w.f, 0), real);
+    int last = (b->span_h + b->span_len - 1) % FW_WIRES;
+    CHECK(fabs(b->span_e[last] - real) < 1e-12 && fabs(b->span_s[last] - (real - (end - w.f.now))) < 1e-12);
+    uint8_t p[7] = {0x31, 0, 0, 0, 0, 0x12, 0x34};
+    fw_frame r;
+    can42d_make(&r, 1, p, 7);
+    double rb = (double)fw_can_bits(1, r.dlc, r.d) / FW_CAN_RATE;
+    uint32_t v0 = w.f.leg[0].tick.v;
+    fw_can_rx(&w.f, w.now, 0, r.d, r.dlc, real + rb); /* its first bit where ours really ended: it waited */
+    CHECK(w.f.leg[0].tick.v == v0);
+}
+
+/* a frame the port refuses (FIFO full, or the bus recovering from bus-off) is not on the wire: it books neither the wire's
+ * busy time nor a span */
+static void a_refused_frame_books_nothing(void) {
+    start(false, 0, NAN);
+    fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
+    fw_frame f5 = {.id = 1, .dlc = 8};
+    CHECK(fw_tx(&w.f, 0, &f5));
+    double free0 = b->free;
+    int len0 = b->span_len, txq0 = b->txq;
+    int64_t n0 = b->span_n;
+    double s0[FW_WIRES], e0[FW_WIRES];
+    memcpy(s0, b->span_s, sizeof s0);
+    memcpy(e0, b->span_e, sizeof e0);
+    w.refuse = true;
+    CHECK(!fw_tx(&w.f, 0, &f5) && w.f.tx_refused == 1);
+    w.refuse = false;
+    CHECK(b->free == free0 && b->span_len == len0 && b->span_n == n0 && b->txq == txq0);
+    CHECK(memcmp(s0, b->span_s, sizeof s0) == 0 && memcmp(e0, b->span_e, sizeof e0) == 0);
+    fw_bus_off(&w.f, w.now, fw_bus_of(&w.f, 0)); /* the bus recovers: silent until quiet_until */
+    free0 = b->free;
+    len0 = b->span_len;
+    n0 = b->span_n;
+    CHECK(!fw_tx(&w.f, 0, &f5) && b->free == free0 && b->span_len == len0 && b->span_n == n0);
+}
+
 void ut_bus(void) {
     an_f5_waits_for_the_reply_then_goes();
     a_reply_that_never_comes_holds_it_back_no_longer_than_it_can_be_on_its_way();
@@ -181,4 +227,6 @@ void ut_bus(void) {
     a_stop_does_not_wait();
     the_unhardened_core_is_the_pythons_it_does_not_wait();
     a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_to_have_waited();
+    a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins();
+    a_refused_frame_books_nothing();
 }

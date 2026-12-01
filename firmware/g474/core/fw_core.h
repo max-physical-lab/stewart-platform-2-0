@@ -17,6 +17,7 @@ typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_t
 #define FW_FAULT_LEN 192
 #define FW_DUE_MAX 16
 #define FW_CTL_MAX 16 /* control frames (0x92 F3 F7 0x3D...) waiting for a bus that cannot take them now */
+#define FW_TXQ_MAX 8 /* frames of a bus whose spans are corrected when the port reports them done (the port's TX FIFO is 3 deep) */
 #define FW_ALL_LEGS ((1u << FW_N) - 1) /* the legs as a bit mask */
 
 typedef struct fw_port {
@@ -85,7 +86,11 @@ typedef struct {
     int legs[FW_PER_BUS], nlegs;
     double free;                       /* the wire is busy until then (predicted at each send) */
     double span_s[FW_WIRES], span_e[FW_WIRES];
-    int span_h, span_len;
+    int span_h, span_len;              /* the ring: span_len spans from span_h, the oldest first */
+    int64_t span_n;                    /* spans booked on the bus so far: span k is the k-th, the ring holds spans span_n - span_len .. span_n - 1 */
+    int64_t q_seq[FW_TXQ_MAX];         /* our frames queued on the port, oldest first: each one's span number ... */
+    double q_dt[FW_TXQ_MAX];           /* ... and its wire time (fw_send.c) */
+    int q_h, q_n;
     int held[FW_PER_BUS], nheld;               /* timer frames held for a reply */
     int txq;                           /* frames queued, not yet reported done (fw_tx_done) */
     double quiet_until;                /* bus-off recovery: nothing sent before (fw_buserr.c) */
@@ -170,6 +175,7 @@ void fw_tx_lost(fw_t *f, double now, int bus, const fw_frame *fr); /* the port: 
 /* ---- internal, between the core's files ---- */
 int fw_bus_of(const fw_t *f, int leg);
 bool fw_tx(fw_t *f, int leg, const fw_frame *fr); /* false: not on the wire (the bus is recovering, or the port's FIFO is full) */
+bool fw_txq_pop(fw_bus *b, int64_t *seq, double *dt); /* the oldest of our queued frames leaves the port: its span's number and wire time; false if none is recorded (fw_send.c) */
 void fw_f5(fw_t *f, int leg, double x);
 void fw_f5_all(fw_t *f);
 void fw_set_target_all(fw_t *f);                  /* target = N (q - c), the setter: the playout restarts */
