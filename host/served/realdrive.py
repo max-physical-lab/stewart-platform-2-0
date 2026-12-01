@@ -102,6 +102,8 @@ class Drive:
             from . import realmodes
             loop = s.runner.since(mark)
             overrun = loop["overruns"] / max(1, loop["ticks"])
+            # Trade-off: finish() runs on the watchdog thread after the Hold is set above, outside the runner lock, so the stop is not delayed; its
+            # Ladder.add F_FULLFSYNC (up to ~260 ms measured) only lags this thread's next watch tick, never the stop or the tick.
             ev = realmodes.finish(tr, mt, ended, self.trial_sig, self.spec.kind, realmodes.store_path(self.spec.kind), overrun)
             self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
             done = trial_done

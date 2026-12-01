@@ -66,8 +66,6 @@ def test_write_then_read_round_trips(tmp_path):
 
 
 def test_the_last_pose_is_written_through_the_durable_writer(tmp_path, monkeypatch):
-    from core import durable
-
     seen = []
     real = durable.replace_file
     monkeypatch.setattr(durable, "replace_file", lambda path, data, **kw: (seen.append(str(path)), real(path, data, **kw)))
