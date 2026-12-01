@@ -27,7 +27,7 @@ import math
 import sys
 import time
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -154,6 +154,15 @@ def _undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict
     store.abort(op_id, ACTOR, why, rolled_back=True, origin=rolling)
 
 
+@dataclass
+class _Operation:
+    """One rezero call across its rounds: the journal entry it opened, whether the G474 may hold the new frame, and (set when a
+    commit's outcome is not known) why the operation is held rather than undone."""
+    op_id: str | None = None
+    moved: bool = False
+    unknown: str | None = None
+
+
 def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0,
            origin: dict | None = None) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
@@ -167,8 +176,40 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
         raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")
     truth = np.asarray(truth, float)
     m = session.machine
-    state = m.status().state
-    if state == "on":
+    _settle_for_zero(session)
+    base = m.calib
+    store = CalStore(path if path is not None else session.calib_path, geom=session.geom,
+                     lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
+    q0 = _still(session)
+    floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
+    op = _Operation()
+    misses: list[np.ndarray] = []
+    try:
+        for r in range(3):
+            q = q0 if r == 0 else _still(session)
+            result, miss = _zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0)
+            if result is not None:
+                return result
+            misses.append(miss)
+        raise ValueError(f"rezero: legs read {np.degrees(misses[-1]).round(2).tolist()}° off after three tries: not saved")
+    except BaseException as e:
+        if op.unknown is not None and op.op_id is not None:  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
+            _hold(m, store, op.op_id, op.unknown, ACTOR, origin)
+            raise
+        try:
+            _undo(session, store, op.op_id, base, floor0, op.moved, f"{type(e).__name__}: {e}", origin)
+        except Exception as undo_err:  # noqa: BLE001 (the rollback or its journal entry failed: the outcome is unknown until reconcile)
+            if op.moved and op.op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
+                _hold(m, store, op.op_id, f"rollback failed ({undo_err})", ACTOR, origin)
+            else:
+                print(f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open", file=sys.stderr, flush=True)
+        raise
+
+
+def _settle_for_zero(session) -> None:
+    """A machine that is on is stopped first (braked and holding, the same hold as a stop); a zero is taken only off or stopped."""
+    m = session.machine
+    if m.status().state == "on":
         try:
             m.power("stop")
         except ValueError:  # (somebody stopped it a moment ago: the status read here was older)
@@ -180,66 +221,60 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     state = m.status().state
     if state not in ("off", "stopped"):
         raise ValueError(f"rezero: not while {state} (off or stopped)")
-    base = m.calib
-    store = CalStore(path if path is not None else session.calib_path, geom=session.geom,
-                     lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
-    q0 = _still(session)
-    floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
-    op_id, moved = None, False  # (moved: an ORIGIN the G474 may have applied, in this operation)
-    unknown = None  # (set when the commit's outcome is not known: the operation is held, not undone)
+
+
+def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict,
+                base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
+    """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
+    how far each leg read from its truth)."""
+    m = session.machine
+    want = truth
+    if keep_fraction:  # the nearest whole turn from the truth, the leg's own calibrated fraction kept (a truth good to a few degrees is no better than the zero)
+        have = q + m.calib.zero_error
+        want = have + np.round((truth - have) / TURN) * TURN
+    k_of, new = plan(m.calib, q, want, legs)
+    doc = store.begin("rezero", ACTOR, _payload(legs, k_of, want, new, floor0), expect_rev=base.rev, op_id=op.op_id,
+                      seed=None if store.path.exists() else base.to_json(), origin=origin)  # (the file's first version: the base, as it was)
+    op_id = doc["pending"]["id"]
+    op.op_id = op_id
     try:
-        for r in range(3):
-            q = q0 if r == 0 else _still(session)
-            want = truth
-            if keep_fraction:  # the nearest whole turn from the truth, the leg's own calibrated fraction kept (a truth good to a few degrees is no better than the zero)
-                have = q + m.calib.zero_error
-                want = have + np.round((truth - have) / TURN) * TURN
-            k_of, new = plan(m.calib, q, want, legs)
-            doc = store.begin("rezero", ACTOR, _payload(legs, k_of, want, new, floor0), expect_rev=base.rev, op_id=op_id,
-                              seed=None if store.path.exists() else base.to_json(), origin=origin)  # (the file's first version: the base, as it was)
-            op_id = doc["pending"]["id"]
-            try:
-                m.origin(k_of, origin=origin)
-            except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)
-                raise
-            except BaseException:  # no answer: the G474 may hold the new frame
-                moved = True
-                raise
-            moved = True
-            mark = m.status().now  # the reply to ORIGIN is in: a STATUS sent after this one carries the relabelled q
-            read = _read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
-            miss = np.abs(read - want)[legs]
-            if np.all(miss < TOLERANCE):
-                try:
-                    doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}", origin=origin)
-                except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
-                    state, landed = _landed(store, op_id)
-                    if state == "unknown":  # the file may hold the new frame: hold, never ORIGIN back or abort (the outer handler)
-                        unknown = f"commit outcome unknown ({type(commit_err).__name__}: {commit_err})"
-                    if state != "landed" or landed is None:
-                        raise
-                    doc = landed
-                session.calib = m.calib = replace(new, rev=doc["rev"])
-                m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/calrun/zerocheck.py)
-                if session.keeper is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
-                    session.keeper.seed(session.calib, doc["rev"])
-                with session.runner.lock:
-                    session.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
-                return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs],
-                        "rev": doc["rev"]}
-        raise ValueError(f"rezero: legs read {np.degrees(miss).round(2).tolist()}° off after three tries: not saved")
-    except BaseException as e:
-        if unknown is not None and op_id is not None:  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
-            _hold(m, store, op_id, unknown, ACTOR, origin)
-            raise
-        try:
-            _undo(session, store, op_id, base, floor0, moved, f"{type(e).__name__}: {e}", origin)
-        except Exception as undo_err:  # noqa: BLE001 (the rollback or its journal entry failed: the outcome is unknown until reconcile)
-            if moved and op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
-                _hold(m, store, op_id, f"rollback failed ({undo_err})", ACTOR, origin)
-            else:
-                print(f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open", file=sys.stderr, flush=True)
+        m.origin(k_of, origin=origin)
+    except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)
         raise
+    except BaseException:  # no answer: the G474 may hold the new frame
+        op.moved = True
+        raise
+    op.moved = True
+    mark = m.status().now  # the reply to ORIGIN is in: a STATUS sent after this one carries the relabelled q
+    read = _read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
+    miss = np.abs(read - want)[legs]
+    if not np.all(miss < TOLERANCE):
+        return None, miss
+    doc = _commit_zero(session, store, op, op_id, legs, new, origin)
+    return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs],
+            "rev": doc["rev"]}, miss
+
+
+def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, origin: dict) -> dict:
+    """Commit the operation to the file, then the session and the G474 take the new calibration. A commit that raised is settled by
+    what the file holds (_landed): done when it landed, held when unknown, raised when it did not."""
+    m = session.machine
+    try:
+        doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}", origin=origin)
+    except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
+        state, landed = _landed(store, op_id)
+        if state == "unknown":  # the file may hold the new frame: hold, never ORIGIN back or abort (the caller's handler)
+            op.unknown = f"commit outcome unknown ({type(commit_err).__name__}: {commit_err})"
+        if state != "landed" or landed is None:
+            raise
+        doc = landed
+    session.calib = m.calib = replace(new, rev=doc["rev"])
+    m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/calrun/zerocheck.py)
+    if session.keeper is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
+        session.keeper.seed(session.calib, doc["rev"])
+    with session.runner.lock:
+        session.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
+    return doc
 
 
 def _valid(machine) -> bool:
