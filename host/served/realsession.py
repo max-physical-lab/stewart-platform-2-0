@@ -38,7 +38,7 @@ from ..link.linkio import LinkError
 from ..ready import await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/preflight.py)
-from .realtwin import home_plan, twin_of  # (host/served/realtwin.py; reallive, certify and realrecord import home_plan from here)
+from .realtwin import home_plan, twin_of  # (host/served/realtwin.py; host/safety/certify.py and host/simulate.py import home_plan there)
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/preflight.py)
 
 if TYPE_CHECKING:

@@ -260,6 +260,7 @@ def stale_lines(lines: list[str]) -> list[str]:
     """report()'s lines that say a product is stale (the others say `fresh`): the one reading of the report's format."""
     return [ln for ln in lines if " stale: " in ln]
 
+
 if __name__ == "__main__":  # uv run python -m source.provenance [--upgrade] [provenance.json]
     args = sys.argv[1:]
     if args[:1] == ["--upgrade"]:

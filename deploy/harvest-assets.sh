@@ -26,7 +26,7 @@ fi
 # the freshness judgement is source/assetsfresh.py's alone (the deploy asks the same). Exit 1 there is a stale product (exit 4 here: rebuild);
 # any other failure is the judge crashing, which is not a reason to rebuild for an hour (exit 1)
 rc=0
-fresh=$(cd "$dest" && uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?
+fresh=$(cd "$dest" || { echo "no staged checkout: $dest"; exit 2; }; uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?  # a failed cd is a crash (2), not a stale verdict
 case $rc in
   0) ;;
   1)

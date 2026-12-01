@@ -1,4 +1,4 @@
-"""The twin's facts a real session plans on (host/served/realsession.py drives; this is what it plans with): the rig, the Plant and Safety Balance
+"""The twin's facts a real session plans on (host/served/realsession.py drives; this is what it plans with): the Plant and Safety Balance
 needs (nothing simulated), and the certified, planned way home."""
 
 from __future__ import annotations

@@ -98,7 +98,6 @@ class Walks:
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
         from core.rig import rig_of
-
         from ..served.realtwin import home_plan  # the certified, planned way home (host/served/realtwin.py), a small picklable plan
         return home_plan(self.safety, rig_of(), rate, start, home, speed, call.cancelled, call.progress)
 

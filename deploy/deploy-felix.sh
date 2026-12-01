@@ -138,7 +138,7 @@ else
   fi
 fi
 rc=0
-fresh=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?  # the one freshness judgement (harvest-assets.sh asks the same)
+fresh=$(cd "$staging" || { echo "no staged checkout: $staging"; exit 2; }; uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?  # a failed cd is a crash (2), not a stale verdict  # the one freshness judgement (harvest-assets.sh asks the same)
 case $rc in
   0) stale= ;;
   1) stale=${fresh:-"source.assetsfresh exited 1 without output"} ;;  # a stale verdict with no words still refuses
