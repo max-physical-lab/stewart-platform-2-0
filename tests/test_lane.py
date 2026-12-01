@@ -4,15 +4,17 @@ held, GB per process defaults by the caller's checkout, and the job's exit statu
 comes back. The slots are the RAM less the reserve; a
 job waits while the available memory would fall under the floor."""
 
-import os
 import subprocess
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 from tests.waiting import wait_until
-from tests.lane_harness import stderr
+from tests.lane_harness import env as lane_env, stderr
+
+env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
 from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
@@ -20,19 +22,10 @@ ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 
 
-def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_PLAT", "SP2_LOCAL"))}
-    e["SP2_LANE_MAIN"] = "1"  # run THIS lane.sh, not the main checkout's copy it would hand over to
-    e |= {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
-          "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),
-          "SP2_PLAT_AVAIL_GB": "1000", "SP2_PLAT_SWAPPING": "0",  # the real memory gate has its own tests: here the machine's memory is not the question
-          "SP2_LANE_GUARD_TICK": "0.1", "SP2_LANE_RAMP_S": "0"}  # the guard's look every 0.1 s (1 s): tests count its passes
-    return e | ({"SP2_LANE_GB": gb} if gb else {})
-
 
 def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen[str]:
     """n processes of half a GB: n slots."""
-    return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env(tmp, slots),
+    return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env(tmp, slots, SP2_LANE_GB="0.5"),
                             stderr=subprocess.PIPE, text=True, **kw)
 
 
@@ -137,7 +130,7 @@ def test_the_guard_leaves_the_old_lane_room_this_one_has(tmp_path):
     (["-m", "1.5", "1"], 3, "1 × 1.5 GB"), (["-m", "0.75", "1"], 2, "1 × 0.75 GB"),  # rounded up
     (["-m", "2", "3"], 12, "3 × 2 GB")])
 def test_gb_per_process_sets_the_slots(tmp_path, args, slots, label):
-    r = subprocess.run(["sh", str(LANE), *args, "sh", "-c", "echo $SP2_WORKERS"], env=env(tmp_path, 20, None),
+    r = subprocess.run(["sh", str(LANE), *args, "sh", "-c", "echo $SP2_WORKERS"], env=env(tmp_path, 20),
                        capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.strip() == args[2], r.stderr
     assert f"lane: {slots} of 20 slots ({label})" in r.stderr
@@ -157,7 +150,7 @@ def test_the_callers_checkout_sets_the_default(tmp_path):
     bare.mkdir()
     has = subprocess.run(["git", "cat-file", "-e", "HEAD:plant/visual.py"], cwd=ROOT).returncode == 0
     for cwd, gb in ((ROOT, 1 if has else 3), (old, 3), (bare, 3)):
-        r = subprocess.run(["sh", str(LANE), "2", "true"], env=env(tmp_path, 20, None), cwd=cwd,
+        r = subprocess.run(["sh", str(LANE), "2", "true"], env=env(tmp_path, 20), cwd=cwd,
                            capture_output=True, text=True)
         assert r.returncode == 0 and f"lane: {4 * gb} of 20 slots (2 × {gb} GB)" in r.stderr, (cwd, r.stderr)
 
@@ -172,7 +165,7 @@ def test_memory_less_the_reserve_sets_the_slots(tmp_path, reserve):
     """2·(RAM − SP2_LANE_RESERVE GB) half-GB slots (reserve 4 unless set), at least 2, no cap (oscar's own cap, SP2_OSCAR_SLOTS, is lifted)."""
     ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) // 2**30
     want = max(2 * (ram - int(reserve or 4)), 2)
-    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"} | {"SP2_OSCAR_UNCAPPED": "1"} | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
+    e = {k: v for k, v in env(tmp_path, 0, SP2_LANE_GB="0.5").items() if k != "SP2_LANE_SLOTS"} | {"SP2_OSCAR_UNCAPPED": "1"} | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
     r = subprocess.run(["sh", str(LANE), "99", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
     assert r.returncode == 0 and f"lane: {want} of {want} slots" in r.stderr and r.stdout.strip() == str(want), r.stderr
 
@@ -180,7 +173,7 @@ def test_memory_less_the_reserve_sets_the_slots(tmp_path, reserve):
 def test_a_job_wider_than_the_lane_runs_with_the_processes_that_fit(tmp_path):
     """Not an exit 2: p is clamped (SP2_WORKERS follows it), at least 1 and never more slots than the lane."""
     for args, slots, workers, taken in ((["3"], 4, 2, 4), (["-m", "1", "9"], 8, 4, 8), (["-m", "5", "1"], 8, 1, 8)):
-        e = env(tmp_path, slots, "1" if args[0] == "3" else None)
+        e = env(tmp_path, slots, **({"SP2_LANE_GB": "1"} if args[0] == "3" else {}))
         r = subprocess.run(["sh", str(LANE), *args, "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
         assert r.returncode == 0 and r.stdout.strip() == str(workers), (args, r.stderr)
         assert f"lane: {taken} of {slots} slots" in r.stderr and "do not fit the lane" in r.stderr
@@ -190,7 +183,7 @@ def test_a_lane_inside_a_lane_job_runs_in_its_grant_with_no_second_admission(tmp
     """11-30: test:changed under a lane job asked the lane for 12 slots while its parent held 8 and waited for that parent for good. Inside
     a job (SP2_LANE_HELD) lane.sh runs at once, clamped to the parent's slots: here the lane is full (the parent holds all 4)."""
     inner = f"sh {LANE} -m 2.9 2 sh -c 'echo inner $SP2_WORKERS $SP2_LANE_HELD'"
-    e = env(tmp_path, 4, None)
+    e = env(tmp_path, 4)
     r = subprocess.run(["sh", str(LANE), "-m", "1", "2", "sh", "-c", f"echo outer $SP2_LANE_HELD; {inner}"], env=e, capture_output=True,
                        text=True, timeout=60)
     assert r.returncode == 0 and r.stdout.split("\n")[:2] == ["outer 4", "inner 1 4"], (r.stdout, r.stderr)
@@ -200,7 +193,7 @@ def test_a_lane_inside_a_lane_job_runs_in_its_grant_with_no_second_admission(tmp
 @pytest.mark.parametrize(("cap", "want"), [(None, "40"), ("6", "6")])
 def test_the_slot_cap_applies_only_when_set(tmp_path, cap, want):
     """No 8-slot cap any more: SP2_LANE_SLOTS=40 stays 40; SP2_LANE_CAP, when set, holds it."""
-    e = env(tmp_path, 40, "0.5") | ({"SP2_LANE_CAP": cap} if cap else {})
+    e = env(tmp_path, 40, SP2_LANE_GB="0.5") | ({"SP2_LANE_CAP": cap} if cap else {})
     r = subprocess.run(["sh", str(LANE), "40", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.strip() == want and f"lane: {want} of {want} slots" in r.stderr, r.stderr
 
@@ -210,7 +203,7 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     the available memory rises (a training run ended) and it runs. A job that fits runs at once."""
     avail = tmp_path / "avail"
     avail.write_text("2.5\n")
-    e = env(tmp_path, 8, "0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail),
+    e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail),
                                    "SP2_LANE_MEMHINT_S": "1"}  # the long-wait hint after 1 s (300)
     job = lambda n: subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", f"touch {tmp_path}/ran{n}"], env=e,
                                      stderr=subprocess.PIPE, text=True)
@@ -232,7 +225,7 @@ def test_a_job_waits_while_the_machine_pages_whatever_is_available(tmp_path):
     Paging (plat_swapping) holds a job however much is available, says why once, and the job runs when it stops."""
     swapping = tmp_path / "swapping"
     swapping.write_text("1\n")
-    e = env(tmp_path, 8, "0.5") | {"SP2_PLAT_SWAPPING": "", "SP2_PLAT_SWAPPING_FILE": str(swapping)}
+    e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {"SP2_PLAT_SWAPPING": "", "SP2_PLAT_SWAPPING_FILE": str(swapping)}
     job = subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", f"touch {tmp_path}/ran"], env=e, stderr=subprocess.PIPE, text=True)
     time.sleep(3)
     assert job.poll() is None and not (tmp_path / "ran").exists(), "admitted while the machine pages"
@@ -246,13 +239,13 @@ def test_a_job_waits_while_the_machine_pages_whatever_is_available(tmp_path):
                                   ["-m", "1"], ["-m", "x", "1", "true"], ["-m", "0", "1", "true"]])
 def test_usage(tmp_path, args):
     """Bad arguments."""
-    r = subprocess.run(["sh", str(LANE), *args], env=env(tmp_path, 2, "1"), capture_output=True)
+    r = subprocess.run(["sh", str(LANE), *args], env=env(tmp_path, 2, SP2_LANE_GB="1"), capture_output=True)
     assert r.returncode == 2, r.stderr
 
 
 def test_oscar_the_laptop_in_use_has_a_small_lane(tmp_path):
     """Heavy work lives on felix (tools/run.sh): on oscar the lane is SP2_OSCAR_SLOTS (4) at most; felix keeps all of its slots."""
-    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"}
+    e = {k: v for k, v in env(tmp_path, 0, SP2_LANE_GB="0.5").items() if k != "SP2_LANE_SLOTS"}
     for machine, want in (("oscar", 4), ("felix", None)):
         r = subprocess.run(["sh", str(LANE), "1", "sh", "-c", "echo $SP2_WORKERS"], env=e | {"SP2_PLAT_MACHINE": machine}, capture_output=True, text=True)
         assert r.returncode == 0, r.stderr

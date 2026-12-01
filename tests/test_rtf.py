@@ -2,10 +2,10 @@
 (a fake load) ends in a warning and still runs, the job sees SP2_LOCAL/SP2_WORKERS and the recorded
 conditions, its exit status comes back; tools/lane.sh hints at rtf.sh for a timing command."""
 
-import os
 import subprocess
 import time
 from pathlib import Path
+from tests.lane_harness import inherited_env
 from tests.waiting import path_appears
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,7 +14,7 @@ LANE = ROOT / "tools" / "lane.sh"
 
 
 def env(tmp: Path, **kw) -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_RTF", "SP2_LANE"))}
+    e = inherited_env()
     return e | {"SP2_RTF_LOCK": str(tmp / "rtf.lock"), "SP2_RTF_LOAD": "0.1", "SP2_RTF_PCORES": "4",
                 "SP2_RTF_POLL": "0.1"} | kw
 

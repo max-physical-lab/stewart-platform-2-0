@@ -4,22 +4,20 @@ and its phys_footprint (`ps rss` leaves out the compressed pages: posecheck work
 import os
 import subprocess
 import time
+from functools import partial
 from pathlib import Path
 
+from tests.lane_harness import env as lane_env
 from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
+
+env = partial(lane_env, slots=8, SP2_PLAT_AVAIL_GB="100", SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_WATCH_IDLE_S="2")
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 PLAT = ROOT / "tools" / "plat.sh"
 KB_GB = 1048576
 
-
-def env(tmp: Path, **extra: str) -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")}
-    return e | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
-                "SP2_LANE_SLOTS": "8", "SP2_LANE_RAMP_S": "0", "SP2_LANE_GUARD_TICK": "0.1", "SP2_PLAT_AVAIL_GB": "100", "SP2_PLAT_SWAPPING": "0",
-                "SP2_PLAT_SWAPUSED_MB": "0", "SP2_LANE_WATCH_IDLE_S": "2"} | extra
 
 
 def room(e: dict, n: int = 2, gb: str = "0.5") -> dict[str, float]:

@@ -3,25 +3,24 @@
 job ended (available + what the running jobs are charged < n/2 + floor) for SP2_LANE_NEVER_S s running -> exit 76 with the numbers and the largest
 request that fits; a shortfall that clears meanwhile (memory outside the lane) is just a wait. tools/run.sh sends "never here" to the other Mac."""
 
-import os
 import subprocess
 import time
 from pathlib import Path
 
-from tests.lane_harness import stderr
+from tests.lane_harness import env as lane_env, stderr
 from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
+
+
+def env(tmp: Path, slots: str = "8", **extra: str) -> dict:
+    """The lane base, with this test's availability file (read at each look: the test writes the free memory into it)."""
+    return lane_env(tmp, slots, SP2_PLAT_AVAIL_FILE=str(tmp / "avail"), SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_WATCH_IDLE_S="2",
+                    SP2_LANE_NEVER_S="0") | extra
 from tests.test_lane_place import FITS, Box, place
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 
-
-def env(tmp: Path, slots: str = "8", **extra: str) -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")}
-    return e | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
-                "SP2_LANE_SLOTS": slots, "SP2_LANE_RAMP_S": "0", "SP2_LANE_GUARD_TICK": "0.1", "SP2_PLAT_AVAIL_FILE": str(tmp / "avail"),
-                "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0", "SP2_LANE_WATCH_IDLE_S": "2", "SP2_LANE_NEVER_S": "0"} | extra
 
 
 def avail(tmp: Path, gb: str) -> None:

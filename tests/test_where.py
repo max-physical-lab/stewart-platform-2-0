@@ -4,20 +4,17 @@ machine over ssh, once, "unreachable" when ssh fails."""
 import os
 import shutil
 import subprocess
+from functools import partial
 from pathlib import Path
 
+from tests.lane_harness import env as lane_env
 from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
 ROOT = Path(__file__).resolve().parent.parent
 WHERE = ROOT / "tools" / "where.sh"
 LANE = ROOT / "tools" / "lane.sh"
-
-
-def env(tmp: Path, **extra: str) -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_PLAT", "SP2_LOCAL"))}
-    return e | {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
-                "SP2_LANE_MAIN": "1", "SP2_LANE_GB": "0.5", "SP2_PLAT_AVAIL_GB": "5.5", "SP2_PLAT_SWAPPING": "0"} | extra
+env = partial(lane_env, SP2_LANE_GB="0.5", SP2_PLAT_AVAIL_GB="5.5")  # a 0.5 GB lane on a machine with 5.5 GB free
 
 
 def total() -> int:

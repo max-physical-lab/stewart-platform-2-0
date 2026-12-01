@@ -6,25 +6,22 @@ on "available" and took oscar to load 128 and 8.9 GB of swap. The machine's memo
 import os
 import subprocess
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 from tests.waiting import wait_until
-from tests.lane_harness import stderr
+from tests.lane_harness import env as lane_env, stderr
 from tests.waiting import path_appears
+
+env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000", SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_GB="0.5", SP2_LANE_WATCH_TICK="0.2",
+                 SP2_LANE_SETTLE_S="3", SP2_LANE_WATCH_IDLE_S="2")  # the watchdog's look every 0.2 s, settle 3 s, idle 2 s: its tests count those
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 WHERE = ROOT / "tools" / "where.sh"
 
-
-def env(tmp: Path, slots: int, **extra: str) -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_PLAT", "SP2_LOCAL"))}
-    return e | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
-                "SP2_LANE_SLOTS": str(slots), "SP2_LANE_GB": "0.5", "SP2_LANE_GUARD_TICK": "0.1", "SP2_LANE_RAMP_S": "0",
-                "SP2_PLAT_AVAIL_GB": "1000", "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0",
-                "SP2_LANE_WATCH_TICK": "0.2", "SP2_LANE_SETTLE_S": "3", "SP2_LANE_WATCH_IDLE_S": "2"} | extra
 
 
 def hold(tmp: Path, name: str) -> str:
