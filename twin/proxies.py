@@ -209,42 +209,58 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     MJCF body's frame (twin/mjcf.layout), mm. A slab is hulls named `<name>.<k>`."""
     names = {pid: e["name"] for pid, e in catalog["parts"].items()}
     where = {p.id: (body, p, rel) for body, b in bodies.items() for p, _, rel in b["solids"]}
-    jobs = [(name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts])
-            for g in rig["legs"] for role, rule in RULES.items()]
-    for role, rule in FRAME.items():
-        each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
-        jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
+    jobs = _jobs(rig, names)
     out, flagged = {}, []
     dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape in ("decomp", "planes")}
     pieces = dict(zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()]), strict=True))  # pass 1: one batch
     pieces |= cut_planes({nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"}, pieces, PAD)
     for nm, g, rule, wanted in jobs:
         body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
-        px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
-        if rule.shape in ("decomp", "planes"):  # one geom per convex piece (a planes part's: its cut pieces, twin/planes.py)
-            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in pieces[nm]]
-            flag_fat(nm, rule, pieces[nm], grown, pts, faces, flagged)
-            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
-            continue
-        if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
-            if rule.shape == "slab":
-                cut = prisms(pts, faces)
-            elif rule.split > 1:
-                cut = split(pts, faces, rule.split)
-            else:
-                assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
-                cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
-            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in cut]
-            flag_fat(nm, rule, cut, grown, pts, faces, flagged)
-            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
-            continue
-        grown = outer(pts, PAD + rule.tol, rule.tol)
-        flag_fat(nm, rule, [pts], [grown], pts, faces, flagged)
-        px["verts"] = grown
-        out[nm] = px
+        out |= _job_geoms(nm, g, rule, bodies, body, ids, pts, faces, pieces, flagged)
     if flagged:  # listed, not refused: the contact probe (evals/contacts.py) decides which overhang a neighbour reaches
         warnings.warn(fat_report(flagged), stacklevel=2)
     return out
+
+
+def _jobs(rig: dict, names: dict) -> list:
+    """(geom name, its leg or None, rule, the catalog names of its parts): every leg's rules, then the frame's (a wildcard rule
+    covers each matching part on its own)."""
+    jobs = [(name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts])
+            for g in rig["legs"] for role, rule in RULES.items()]
+    for role, rule in FRAME.items():
+        each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
+        jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
+    return jobs
+
+
+def _job_geoms(nm: str, g: dict | None, rule, bodies: dict, body: str, ids: list, pts, faces, pieces: dict, flagged: list) -> dict:
+    """The geoms of one job: one per convex piece (`<nm>.<k>`) for a decomposed or cut part, a slab, or a split or stepped hull;
+    otherwise the job's single hull."""
+    px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
+    if rule.shape in ("decomp", "planes"):  # one geom per convex piece (a planes part's: its cut pieces, twin/planes.py)
+        return _piece_geoms(nm, px, rule, pieces[nm], pts, faces, flagged)
+    if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
+        cut = _cut(g, rule, bodies, body, pts, faces)
+        return _piece_geoms(nm, px, rule, cut, pts, faces, flagged)
+    grown = outer(pts, PAD + rule.tol, rule.tol)
+    flag_fat(nm, rule, [pts], [grown], pts, faces, flagged)
+    return {nm: {**px, "verts": grown}}
+
+
+def _piece_geoms(nm: str, px: dict, rule, pieces: list, pts, faces, flagged: list) -> dict:
+    grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in pieces]
+    flag_fat(nm, rule, pieces, grown, pts, faces, flagged)
+    return {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
+
+
+def _cut(g: dict | None, rule, bodies: dict, body: str, pts, faces) -> list:
+    """The convex pieces of a slab (prisms), a part split into `rule.split` pieces, or a hull cut at its steps on a leg joint."""
+    if rule.shape == "slab":
+        return prisms(pts, faces)
+    if rule.split > 1:
+        return split(pts, faces, rule.split)
+    assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
+    return steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
 
 
 def fmt_vec(v, k: float = MM) -> str:
