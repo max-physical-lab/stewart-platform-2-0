@@ -386,3 +386,23 @@ def test_the_rulers_gap_is_the_plates_underside_over_the_top_plate(rig_json):
     assert g.residual(h, {}, GapObs(157.0, 1.0))[0] == pytest.approx(g.predict(h) - 157.0)
     with pytest.raises(ValueError, match="no home stills"):
         GF.ruler_still(rig_json, CrankIK(rig_json).center, {"gap_mm": 157.0, "rev": 5}, [{"tag": "home", "q": [0] * 6, "rev": 1}], {1: 0, None: 0})
+
+
+@pytest.mark.slow
+def test_a_tight_ruler_is_not_outvoted_as_an_outlier(rig_json):
+    """The ruler is a reference, fitted quadratically (host/cal/geomsolve.py loss): read 5 mm off what the stills say, at 0.1 mm, it
+    pulls the fitted gap to itself; under the robust loss the hundreds of stills' side would have won (12-01: 0.2 mm changed nothing)."""
+    from core.paths import ASSETS
+    from host.sense.ruler import PlateGap
+
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    rng = np.random.default_rng(3)
+    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [.5, .5, .5, .2, .2, .2])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
+    doc = json.loads(json.dumps({"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}))
+    rows = [{**r, "rev": 1} for r in _record(vb, ik0, truth, 36, 6, seed=5, reversed_min=6)]
+    rows[0] = {**rows[0], "tag": "home"}
+    gap_true = PlateGap.of_assets(ASSETS, ik0.center).predict(np.asarray(rows[0]["pose"], float))
+    want = gap_true + 5.0
+    res = GF.fit(doc, rig_json, rows, max_nfev=60, log=lambda s: None, refs=[{"gap_mm": want, "sd_mm": 0.1, "rev": 1}])
+    got = res["gaps"][0]["fit"]
+    assert got - gap_true > 3.5, (got, want, gap_true)  # (most of the 5 mm: the stills still push back; the robust loss left it at the truth)

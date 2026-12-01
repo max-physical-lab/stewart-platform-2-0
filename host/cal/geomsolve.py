@@ -8,7 +8,9 @@ mechanism takes part) to what the encoders read, by robust nonlinear least squar
     factors   a source's residuals at the still's pose (its own sigma); the crank factor IK(pose) - q_encoder (sd_q) per leg (the identified
               IK reads encoder angles: kin/mech.py ik_of, kin/lash.py LashIK);
               a prior per free entry (its block's sd) that also settles the frames the data cannot see
-    loss      soft_l1 at f_scale sigmas: a leg that misreads in one still is an outlier on its own crank factor only
+    loss      soft_l1 at f_scale sigmas: a leg that misreads in one still is an outlier on its own crank factor only. A source with
+              `robust = False` (a manual reference: host/sense/ruler.py) is quadratic: it is a deliberate measurement, not one of many
+              noisy ones, and an outlier loss would let hundreds of stills outvote it when it is the one thing the camera cannot see
 
 Which blocks are free is the caller's: the vision-only fit (lens, map: poses free, no mechanism), the first full fit (camera,
 mechanism, lens, map), a refit of the mechanism with the camera held (the camera does not move: it anchors the base), a new
@@ -18,6 +20,7 @@ placement (place only, a few stills). Blocks not free are held at `values`.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any, cast
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -146,6 +149,7 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
 
     # the Jacobian's sparsity: a block moves the rows its source says (a corner's map entry: that corner's two rows), a pose its still's
     blocks: list[tuple[np.ndarray, np.ndarray]] = []  # (row indices, col indices) pairs
+    exact: list[np.ndarray] = []  # the rows of the sources that are not robust
     r = 0
     for k, s in enumerate(stills):
         pc = nfree + 6 * k + np.arange(6)
@@ -154,6 +158,8 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
             n = len(prob.sources[name].residual(poses0[k], prob.values[name], o))
             rows = r + np.arange(n)
             blocks.append((rows, pc))
+            if not getattr(prob.sources[name], "robust", True):
+                exact.append(rows)
             for (ow, b), a in zip(free, offs[:-1], strict=True):
                 if ow == name:
                     t = prob.sources[name].touch(b, o)
@@ -180,7 +186,16 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
     for j in range(nfree):
         A[r + j, j] = 1
     scale = np.r_[prior_sd, np.tile([1.0, 1.0, 1.0, 0.1, 0.1, 0.1], N)]
-    sol = least_squares(resid, x0, jac_sparsity=A.tocsr(), method="trf", loss="soft_l1", f_scale=prob.f_scale, x_scale=scale,
+    quad = np.zeros(r + nfree, bool)
+    quad[np.concatenate(exact) if exact else np.zeros(0, int)] = True
+
+    def loss(z: np.ndarray) -> np.ndarray:  # (scipy: rho(z) with z = (f / f_scale)^2; soft_l1, and rho(z) = z on the rows that are not robust)
+        u = np.sqrt(1.0 + z)
+        out = np.stack([2.0 * (u - 1.0), 1.0 / u, -0.5 / u ** 3])
+        out[:, quad] = np.stack([z[quad], np.ones(int(quad.sum())), np.zeros(int(quad.sum()))])
+        return out
+
+    sol = least_squares(resid, x0, jac_sparsity=A.tocsr(), method="trf", loss=cast(Any, loss if exact else "soft_l1"), f_scale=prob.f_scale, x_scale=scale,
                         bounds=(lb, np.inf), ftol=ftol, xtol=1e-10, max_nfev=max_nfev, verbose=0)
     vals, P = unpack(sol.x)
     fit = Fit(vals, P.copy(), float(sol.cost), int(sol.nfev), int(sol.status))

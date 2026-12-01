@@ -35,6 +35,7 @@ class GapObs:
 
 class PlateGap:
     name = "ruler"
+    robust = False  # a reference, not one of many noisy observations: the core fits it quadratically (host/cal/geomsolve.py loss)
 
     def __init__(self, rig: dict, catalog: dict, center: np.ndarray):
         """rig: rig.json; catalog: catalog.json; center: the IK's plate centre at pose 0 (CrankIK.center)."""
