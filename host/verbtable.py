@@ -39,7 +39,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="which modes may run now, and why not (08 §4.3; also hello.readiness)"),
     # ---- power (12 §3.2) ----
     _power("enable", summary="the drives on, holding where they stand"),
-    _power("release", urgent=True, paused_ok=True, args=args("force?:bool hand_on_plate?:bool"), gui_only=("force", "hand_on_plate"), summary="the drives off: the platform is let go (guarded: level, known, at pose 0)"),
+    _power("release", urgent=True, paused_ok=True, summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"),
     _power("stop", lease="free", urgent=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
     Verb("power", "recover", rigs=frozenset({CRANK}), drives=True, cli="power recover",

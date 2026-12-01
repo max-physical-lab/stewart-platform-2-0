@@ -8,7 +8,6 @@ import pytest
 from host.cal.calib import IDENTITY
 from host.link.linkio import Clock, EventLog
 from host.machine import Status
-from host.safety.powerrules import RELEASE_TILT
 from host.served.realsession import Session
 
 
@@ -43,39 +42,26 @@ def _read(s, pose, t=0.0, age=0.0):
     h.t = t
 
 
-def test_release_is_refused_when_the_pose_is_unknown_stale_or_tilted_and_force_overrides(session):
+def test_release_is_taken_whatever_the_pose(session):
+    """2.0's 16:1 gearbox holds a released plate by its friction or lets it sink a little (user, 12-01): no reads, old reads, tilted,
+    the link lost, legs folded: the release goes to the machine (only the state and the firmware's at-rest rule refuse it)."""
     s, m = session, session.machine
     s.host.enc = None
-    with pytest.raises(ValueError, match="encoders give no pose"):
-        s.drive_power("release")  # no reads: measured() would say ZERO, which is level: a lie
+    s.drive_power("release")
     _read(s, [0, 0, 0, 0, 0, 0], age=1.0)
-    with pytest.raises(ValueError, match="ms old"):
-        s.drive_power("release")
-    _read(s, [0, 0, 0, RELEASE_TILT + 4, 0, 0])
-    with pytest.raises(ValueError, match="tilted"):
-        s.drive_power("release")
-    m.lost = "no status for 80 ms"  # the link is down: the last pose is not now
-    _read(s, [0, 0, 0, 0, 0, 0])
-    with pytest.raises(ValueError, match="pose is unknown.*no status for 80 ms"):
-        s.drive_power("release")
-    m.lost = None
-    s.host.lost = "legs 1 are folded"
-    with pytest.raises(ValueError, match="pose is unknown.*folded"):
-        s.drive_power("release")
-    assert m.powered == []
-    s.drive_power("release", force=True)  # an operator with a hand on the plate
-    assert m.powered == ["release"]
-    s.host.lost = None
-    _read(s, [0, 0, 0, 0, 0, 0])
-    s.drive_power("release")  # level, known, fresh: released
-    assert m.powered == ["release", "release"]
+    s.drive_power("release")
+    _read(s, [0, 0, 0, 20.0, 0, 0])
+    s.drive_power("release")
+    m.lost = "no status for 80 ms"
+    s.drive_power("release")
+    m.lost, s.host.lost = None, "legs 1 are folded"
+    s.drive_power("release")
+    assert m.powered == ["release"] * 5
 
 
-def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session):
+def test_a_leg_reaches_the_machine(session):
     s, m = session, session.machine
     m.powered.clear()
-    with pytest.raises(ValueError, match="force overrides the release guard only"):
-        s.drive_power("enable", force=True)  # (it used to be silently ignored)
     m.state = "fault"  # a reboot is for a fault or off machine (host/safety/powerrules.py STATES)
     s.drive_power("reboot", leg=3)
     assert m.powered == [("reboot", 3)]

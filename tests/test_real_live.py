@@ -101,15 +101,3 @@ def test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes
     assert "no script" in _wait(out, lambda m: m.get("type") == "refused" and m.get("re") == "stopScript", since=n)["message"]
     assert live.thread.is_alive() and live.session.runner.ticks > 0
     lease.leave(7)
-
-
-def test_force_needs_hand_on_plate(session):
-    live, out, lease = session
-    lease.take(7, {"type": "claim"})
-    assert live.command({"type": "power", "action": "release", "force": True}, 7) is False
-    assert _wait(out, lambda m: m.get("to") == 7 and m.get("code") == "needs_force_confirm")
-    assert live.command({"type": "power", "action": "release", "force": True, "hand_on_plate": True}, 7) is False  # an agent's
-    assert _wait(out, lambda m: m.get("to") == 7 and m.get("code") == "force_human_only")
-    lease.leave(7)
-
-

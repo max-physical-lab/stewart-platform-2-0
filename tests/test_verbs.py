@@ -87,7 +87,7 @@ def test_hello_verbs_filtered_by_kind_and_rig():
     crank = verbs.hello_verbs("real", "crank-level")
     assert [v for v in crank if v["type"] == "move"] and not [v for v in crank if v["type"] == "mode"]  # move is on both rigs (12 §3.3)
     rel = next(v for v in verbs.hello_verbs("real") if v["action"] == "release")
-    assert rel["args"] == {"force?": "bool", "hand_on_plate?": "bool"} and rel["guiOnly"] == ["force", "hand_on_plate"]
+    assert not rel.get("args") and "guiOnly" not in rel  # (no forced release: a release has no pose guard to force, 12-01)
 
 
 def test_verbs_imports_nothing_heavy():

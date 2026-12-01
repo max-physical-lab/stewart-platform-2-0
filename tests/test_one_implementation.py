@@ -82,7 +82,7 @@ OWNERS: dict[str, str | None] = {
     "TH_MAX": "host/cranklevel/rigdata.py", "MOVE_PEAK_MAX": "host/cranklevel/rigdata.py", "RUN_PEAK": "host/cranklevel/rigdata.py",
     "TRIM_PEAK": "host/cranklevel/rigdata.py", "TRAJ_TH_MAX": "host/cranklevel/rigdata.py",
     "EASE": "host/cranklevel/rigdata.py", "READ_HZ": None,
-    "RELEASE_TILT": "host/safety/powerrules.py", "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/policy.py",
+    "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": None,  # a way out was the sim session's (retired with the sim kind)
     "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapes/tapestat.py", "FINE_STEP": "host/tapes/tapestat.py",
     "ENABLE_TIMEOUT": "host/cranklevel/rigdata.py", "TRAJ_START_TOL": "host/cranklevel/rigdata.py", "TRAJ_DT": "host/cranklevel/rigdata.py", "TRAJ_MIN_N": "host/cranklevel/rigdata.py",

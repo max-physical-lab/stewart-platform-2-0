@@ -21,15 +21,15 @@ def power(live, msg: dict) -> None:
         with live.crank.lock:
             live.crank.note = rigverbs.run(live.crank, "recover", msg)
         return
-    force, leg = msg.get("force") is True, msg.get("leg")
+    leg = msg.get("leg")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == powerrules.CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
         with live.crank.lock:
-            rigverbs.crank_power(live.crank, action, leg, force=force)
+            rigverbs.crank_power(live.crank, action, leg)
         return
     try:
-        live.session.drive_power(action, force=force, leg=leg)
+        live.session.drive_power(action, leg=leg)
     finally:
         if action != "enable":
             live.hold()

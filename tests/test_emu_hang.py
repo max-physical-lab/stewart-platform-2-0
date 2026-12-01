@@ -61,7 +61,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
         emu.command(f"fault {LEG} frozen_f5 off")
         for _ in range(10):  # a drive refuses F3 0 while its shaft still runs (the firmware says "release: legs [...] refused" and faults): asked again once it has slowed
             try:
-                s.drive_power("release", force=True)
+                s.drive_power("release")
             except ValueError:
                 pass
             s.clock.sleep(0.5)

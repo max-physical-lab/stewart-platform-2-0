@@ -146,7 +146,7 @@ canvas[data-cur=hands] { cursor: grab; }
 .lword.cool, .mpill.cool { color: var(--soft-ink); } .mpill.alarm { color: var(--bad-ink); }
 .machine-edge { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 1000; pointer-events: none; background: var(--sky); }
 .machine-edge[data-kind="emu"] { background: var(--amber, var(--warn-ink)); } .machine-edge[data-kind="real"] { background: var(--red); }
-.card .force { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .card .reboot { display: flex; gap: 6px; flex-wrap: wrap; }
+.card .reboot { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* a host job's live progress (ui.js progressRow: Move's planning, the vision calibration) */
 .progress-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }

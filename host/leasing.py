@@ -53,17 +53,13 @@ def who(live, page) -> str | None:
 
 
 def gui_refusal(live, msg: dict, page) -> str | None:
-    """Why a non-GUI connection may not send this (12 §1 gui_only; U2, U3), or None. Also: force needs the hand on the plate."""
+    """Why a non-GUI connection may not send this (12 §1 gui_only; U2), or None."""
     v = verbs.find(msg)
     if v is None:
         return None
     gui = role(live, page) == "gui"
     if "*" in v.gui_only and not gui:
         return f"{v.action or v.type}_gui_only: {v.name} is a person's, from the playground (not an agent's)"
-    if msg.get("force") is True and msg.get("hand_on_plate") is not True:
-        return "needs_force_confirm: a forced release needs hand_on_plate: true (the playground's checkbox)"
-    if not gui and any(k in msg for k in v.gui_only):
-        return "force_human_only: only the user, from the playground, may force a release (an agent's release is guarded)"
     return None
 
 

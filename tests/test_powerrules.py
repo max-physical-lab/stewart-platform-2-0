@@ -10,7 +10,7 @@ from host.safety.powerrules import Ctx, View
 from host.link.wiremsg import ACTIONS, QOK_ALL, STATES
 
 KINDS, RIGS = ("emu", "real"), (R.PLATFORM, R.CRANK)
-GOOD = View("on", ("on",) * 6, False, QOK_ALL, None, None, 0.01, 0.0, True, None)
+GOOD = View("on", ("on",) * 6, False, QOK_ALL)
 
 
 def v(**kw) -> View:
@@ -25,25 +25,20 @@ def code(action, view, kind="real", rig=R.PLATFORM, **kw) -> str:
 
 def test_stop_is_never_refused_here():
     for kind, rig, st in itertools.product(KINDS, RIGS, (*STATES, "unknown")):
-        bad = v(state=st, link_lost="x", pose_lost="y", qok=0, reads_age=None, host_dead="z", cranks_known=False)
+        bad = v(state=st, link_lost="x", pose_lost="y", qok=0, host_dead="z")
         assert R.verdict("stop", bad, Ctx(kind, rig)).ok
         assert R.can_all(bad, Ctx(kind, rig))["stop"]["ok"]
 
 
 def test_each_rule_has_its_code():
     assert code("jump", GOOD) == "unknown_action"
-    assert code("enable", v(state="off"), force=True) == "force_release_only"
     assert code("enable", v(state="off", host_dead="boom")) == "host_dead"
     assert code("enable", GOOD) == "state_not_allowed"
     assert code("enable", v(state="off", drives=("tripped",) + ("off",) * 5)) == "tripped"
     assert code("enable", v(state="off", pose_lost="folded")) == "pose_unknown"
     assert code("enable", v(state="off", qok=0x3E)) == "qok_bad"
-    assert code("release", v(link_lost="no status")) == "pose_unknown"
-    assert code("release", v(qok=0x1F)) == "qok_bad"
-    assert code("release", v(reads_age=None)) == "reads_none"
-    assert code("release", v(reads_age=0.3)) == "reads_stale"
-    assert code("release", v(tilt=7.0)) == "tilted"
     assert code("release", GOOD) == "ok"
+    assert code("release", v(state="off")) == "state_not_allowed"
     assert code("clear", v(state="fault")) == "not_clearable"
     assert code("clear", v(state="fault", clearable=True)) == "ok"
     assert code("reboot", v(state="off")) == "needs_leg"
@@ -51,40 +46,33 @@ def test_each_rule_has_its_code():
     assert code("reboot", v(state="off"), leg=2) == "ok"
 
 
-def test_force_overrides_the_release_guard_only():
-    bad = v(link_lost="x", qok=0, reads_age=None, tilt=30.0)
-    assert R.verdict("release", bad, Ctx("real", force=True)).ok
-    assert code("release", v(state="off"), force=True) == "state_not_allowed"  # (not the state rule)
+def test_release_is_not_guarded_on_the_pose():
+    """2.0's 16:1 gearbox holds a released plate by its friction (user, 12-01): a release is taken whatever the pose, known or not, tilted
+    or not, on either rig; only the state (and the firmware's at-rest rule, `moving`) refuses it."""
+    for kind, rig in itertools.product(KINDS, RIGS):
+        for bad in (v(link_lost="x"), v(pose_lost="folded"), v(qok=0x1F), v(state="fault", qok=0)):
+            assert code("release", bad, kind, rig) == "ok", (kind, rig, bad)
+        assert code("release", v(crank_speed=1.0), kind, rig) == "moving"
 
 
-def test_legs_rig_skips_pose_and_tilt_only():
+def test_legs_rig_skips_pose_only():
     for kind in ("emu", "real"):
         assert code("enable", v(state="off", pose_lost="no pose"), kind, R.CRANK) == "ok"
-        assert code("release", v(pose_lost="no pose", tilt=30.0), kind, R.CRANK) == "ok"
-        assert code("release", v(cranks_known=False), kind, R.CRANK) == "pose_unknown"
-        assert code("release", v(link_lost="x"), kind, R.CRANK) == "pose_unknown"
         assert code("enable", v(state="off", qok=0x3E), kind, R.CRANK) == "qok_bad"
-        assert code("release", v(reads_age=0.5), kind, R.CRANK) == "reads_stale"
         assert code("enable", v(state="off", host_dead="x"), kind, R.CRANK) == "host_dead"
 
 
 def test_messages_keep_the_substrings_the_old_tests_match():
     def msg(a, view, **kw):
         return R.verdict(a, view, Ctx("real", **kw)).message
-    assert "encoders give no pose" in msg("release", v(reads_age=None))
-    assert "ms old" in msg("release", v(reads_age=1.0))
-    assert "tilted" in msg("release", v(tilt=9.0))
-    lost = msg("release", v(link_lost="no status for 80 ms"))
-    assert "pose is unknown" in lost and "no status for 80 ms" in lost
     assert "not while the pose is unknown" in msg("enable", v(state="off", pose_lost="folded"))
-    assert "force overrides the release guard only" in msg("stop", GOOD, force=True)
     assert "not while" in msg("enable", GOOD)
     assert "needs a leg 0-5" in msg("reboot", v(state="off"))
-    with pytest.raises(ValueError, match="tilted") as e:
-        R.check("release", v(tilt=9.0), Ctx("real"))
-    assert e.value.code == "tilted"  # pyright: ignore[reportAttributeAccessIssue]  (Refused carries it)
+    with pytest.raises(ValueError, match="not while") as e:
+        R.check("release", v(state="off"), Ctx("real"))
+    assert e.value.code == "state_not_allowed"  # pyright: ignore[reportAttributeAccessIssue]  (Refused carries it)
     assert set(R.WORDS) >= {c for c in (code(a, w, k, leg=0) for a in ("enable", "release", "clear", "reboot") for k in KINDS
-                                        for w in (v(state="off"), v(tilt=9.0), GOOD)) if c != "ok"}
+                                        for w in (v(state="off"), v(crank_speed=1.0), GOOD)) if c != "ok"}
 
 
 def test_reboot_legs_follow_the_c_rule():
@@ -121,8 +109,7 @@ def test_power_can_matches_check():
     for _ in range(200):
         v = R.View(rng.choice(["off", "on", "stopped", "fault", "booting", "unknown"]),
                     tuple(rng.choice(["on", "off", "stopped"]) for _ in range(6)), rng.random() < 0.3, rng.choice([0x3F, 0x3E, 0x1F]),
-                    rng.choice([None, "lost"]), rng.choice([None, "pose lost"]), rng.choice([None, 0.01, 0.4]), rng.choice([None, 1.0, 7.0]),
-                    rng.random() < 0.8, None)
+                    rng.choice([None, "lost"]), rng.choice([None, "pose lost"]), crank_speed=rng.choice([None, 0.0, 1.0]))
         c = R.Ctx(rng.choice(["emu", "real"]), rng.choice(["platform", "crank-level"]))
         enc = hostframe.power_can(R.can_all(v, c))
         for a in ("enable", "release", "clear"):
@@ -131,24 +118,6 @@ def test_power_can_matches_check():
         assert enc["stop"] is None and (enc["reboot"] is None or isinstance(enc["reboot"], (dict, str)))
         if isinstance(enc["reboot"], dict):
             assert enc["reboot"]["legs"] == R.reboot_legs(v) != []
-
-
-def test_release_guard_is_the_forceable_set():
-    """RELEASE_GUARD (hello.powerForceable: the page's Force… reads it) is exactly the release refusals `force` overrides, each with HINT;
-    reads_none among them (the page once copied the set by hand and lost it)."""
-    seen = set()
-    for kind, rig, link, pose, qok, age, tilt in itertools.product(KINDS, RIGS, (None, "x"), (None, "y"), (QOK_ALL, 0x1F),
-                                                                   (None, 0.01, 0.3), (None, 0.0, 7.0)):
-        view, c = v(link_lost=link, pose_lost=pose, qok=qok, reads_age=age, tilt=tilt), Ctx(kind, rig)
-        r = R.verdict("release", view, c)
-        if r.ok:
-            continue
-        assert (r.code in R.RELEASE_GUARD) == (r.hint == R.HINT) == R.forceable(r), r
-        assert R.can_all(view, c)["release"]["forceable"] is R.forceable(r)
-        assert R.verdict("release", view, Ctx(kind, rig, force=True)).ok, r  # forceable: force takes it
-        seen.add(r.code)
-    assert seen == R.RELEASE_GUARD and "reads_none" in seen
-    assert not R.forceable(R.verdict("release", v(state="off"), Ctx("real"))) and R.can_all(GOOD, Ctx("real"))["release"]["forceable"] is False
 
 
 def test_a_continuity_hold_is_drawn_before_enable_is_pressed():

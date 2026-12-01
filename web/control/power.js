@@ -2,11 +2,10 @@
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
-// E-stop is never disabled (DV8). Release takes two presses within ARM_MS; while the host's guard holds it (a code of
-// hello.powerForceable, host/safety/powerrules.py RELEASE_GUARD: the platform may be tilted or its pose unknown) "Force…" offers a
-// forced release: a person's only (U3), behind "my hand is on the plate" and two presses again. While the machine is not on, no mode drives it: the mode pills wait.
+// E-stop is never disabled (DV8). Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
+// friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { words } from './hostwords.js';
-import { ARM_MS, arming, button, checkbox, el, note, tag } from './ui.js';
+import { ARM_MS, arming, button, el, note, tag } from './ui.js';
 import { has } from './status.js';
 
 export { ARM_MS };
@@ -46,13 +45,6 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const stop = tag(button('E-stop', () => cmd('stop')), 'power.stop', 'power.stop');
   stop.title = 'brake and hold: every drive brakes to rest (F7) and holds';
   stop.classList.add('danger');
-  // the forced release (U3): a person's, behind the hand on the plate; its row shows only while the guard holds Release
-  const hand = checkbox('my hand is on the plate', false, () => paint());
-  const forceBtn = button('Force release', () => twice('force', () => cmd('release', { force: true, hand_on_plate: true })));
-  forceBtn.classList.add('danger');
-  const forceRow = el('div', { class: 'force', hidden: '' }, hand.root, forceBtn);
-  const forceLink = el('button', { class: 'x', title: 'release although the host guards it (your hand on the plate)',
-    onclick: () => { forceRow.hidden = !forceRow.hidden; paint(); } }, 'Force…');
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
@@ -62,9 +54,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), forceLink, forceRow, reboot, landRow, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false;
-  let forceable = new Set(); // the release codes a person may force (hello.powerForceable: the host's release guard)
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
     if (arm.press(what)) { go(); paint(); return; }
@@ -86,12 +77,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     clear.title = why ?? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`;
     release.disabled = no('release') !== null || !!held;
     release.textContent = live('release') ? 'Confirm release' : 'Release';
-    release.title = held ?? sayNo(no('release')) ?? 'disable the drives at rest: the platform falls onto its stops';
-    const guarded = forceable.has(no('release')) && !held;
-    forceLink.hidden = !guarded;
-    if (!guarded) forceRow.hidden = true;
-    forceBtn.disabled = !hand.get();
-    forceBtn.textContent = live('force') ? 'Confirm force' : 'Force release';
+    release.title = held ?? sayNo(no('release')) ?? 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)';
     landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
     landBtn.disabled = !!why;
     const r = can?.reboot;
@@ -112,7 +98,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       if (why) status.set(why, 'warn');
       paint();
     },
-    hello(m) { wordsOf = m.powerWords ?? {}; forceable = new Set(m.powerForceable ?? []); legs = !!has(m, 'power', 'reboot'); paint(); },
+    hello(m) { wordsOf = m.powerWords ?? {}; legs = !!has(m, 'power', 'reboot'); paint(); },
     // host.power {state, drives, fault} | undefined (a host without power); can: frame.power_can
     frame(p, can_) {
       can = can_ ?? null;

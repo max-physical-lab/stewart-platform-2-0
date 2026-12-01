@@ -1,7 +1,6 @@
 // The Power card from the host's rules (web/control/power.js; frame.power_can, host/powerrules.py): what may run is the
-// host's code, its words hello.powerWords; Release takes two presses within ARM_MS; Force… shows only for a code of
-// hello.powerForceable (the host's release guard, host/powerrules.py RELEASE_GUARD) and
-// sends force with hand_on_plate behind the checkbox and two presses; E-stop is never disabled; Reboot a leg per can.reboot.
+// host's code, its words hello.powerWords; Release takes two presses within ARM_MS (no forced release: no pose guard, 12-01);
+// E-stop is never disabled; Reboot a leg per can.reboot.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
@@ -12,10 +11,8 @@ const desk = { add: (o) => { const root = document.createElement('section'); roo
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
 const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
 const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
-// powerForceable as host/hostframe.py identity sends it (tests/test_page_contract.py pins it to RELEASE_GUARD)
-const FORCEABLE = ['pose_unknown', 'qok_bad', 'reads_none', 'reads_stale', 'tilted'];
-const HELLO = { powerWords: { already_on: 'the drives are on', tilted: 'the platform is tilted past 3°: it would fall' },
-  powerForceable: FORCEABLE, verbs: [{ type: 'power', action: 'reboot' }] };
+const HELLO = { powerWords: { already_on: 'the drives are on', moving: 'the platform is moving (stop, let it come to rest)' },
+  verbs: [{ type: 'power', action: 'reboot' }] };
 
 function card() {
   let t = 0;
@@ -52,38 +49,11 @@ test('Release: the first press arms, a second within ARM_MS sends once; a late s
   assert.equal(rel.textContent, 'Release');
 });
 
-test('Force… follows the host\'s hello.powerForceable: reads_none offers it; a code the hello does not list does not', () => {
+test('no Force… on the card: a release has no pose guard to force', () => {
   const { c } = card();
-  const force = byLabel(c.root, 'Force…');
-  c.frame(P('on'), { ...ON, release: 'reads_none' });
-  assert.equal(force.hidden, false, 'the encoders give no pose yet: the host says force it with a hand on the plate');
-  c.hello({ ...HELLO, powerForceable: ['tilted'] });
-  c.frame(P('on'), { ...ON, release: 'reads_stale' });
-  assert.equal(force.hidden, true, 'no page-side list: only the host\'s codes');
-  c.frame(P('on'), { ...ON, release: 'tilted' });
-  assert.equal(force.hidden, false);
-  c.hello({ powerWords: {} }); // an older host without the key: nothing is forceable
-  c.frame(P('on'), { ...ON, release: 'reads_none' });
-  assert.equal(force.hidden, true);
-});
-
-test('Force… only for a guard code; it needs the hand checkbox and two presses, and sends force with hand_on_plate', () => {
-  const { c, sent } = card();
-  const force = byLabel(c.root, 'Force…');
-  for (const code of ['off', 'not_on', null]) { c.frame(P('on'), { ...ON, release: code }); assert.equal(force.hidden, true, String(code)); }
-  for (const code of FORCEABLE) { c.frame(P('on'), { ...ON, release: code }); assert.equal(force.hidden, false, code); }
-  c.frame(P('on'), { ...ON, release: 'tilted' });
-  assert.equal(byLabel(c.root, 'Release').title, 'the platform is tilted past 3°: it would fall');
-  force.dispatch('click');
-  const go = byLabel(c.root, 'Force release'), box = c.root.querySelectorAll('input').find((i) => i.attrs.type === 'checkbox');
-  assert.equal(go.disabled, true, 'not before the hand is on the plate');
-  box.checked = true;
-  box.dispatch('change');
-  assert.equal(go.disabled, false);
-  go.dispatch('click');
-  assert.deepEqual(sent, []);
-  byLabel(c.root, 'Confirm force').dispatch('click');
-  assert.deepEqual(sent, [{ type: 'power', action: 'release', force: true, hand_on_plate: true }]);
+  c.frame(P('on'), { ...ON, release: 'moving' });
+  assert.equal(byLabel(c.root, 'Force…'), undefined);
+  assert.equal(byLabel(c.root, 'Force release'), undefined);
 });
 
 test('E-stop is never disabled: no frame, any state, any code, any gate', () => {

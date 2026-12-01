@@ -132,8 +132,7 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
     return {"kind": kind, "machine": spec,
             "machineInfo": {"spec": spec, "kind": kind, "rig": rig, "device": device, "build": build,
                             "calibration": calibration_info(kind, calib_path)},
-            "verbs": verbs.hello_verbs(kind, rig), "leaseRenewS": LEASE_RENEW_S, "powerWords": dict(powerrules.WORDS),
-            "powerForceable": sorted(powerrules.RELEASE_GUARD)}
+            "verbs": verbs.hello_verbs(kind, rig), "leaseRenewS": LEASE_RENEW_S, "powerWords": dict(powerrules.WORDS)}
 
 
 def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:

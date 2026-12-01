@@ -40,12 +40,12 @@ def platform(machine, h) -> Any:
     return s
 
 
-def test_platform_refuses_a_release_it_cannot_judge_before_the_machine_is_told():
-    m = Machine(state="on")
-    s = platform(m, host(reads=None))  # no encoder pose yet: the tilt is unknown
+def test_platform_refuses_a_release_before_the_machine_is_told():
+    m = Machine(state="off")
+    s = platform(m, host(reads=None))  # (no encoder pose: not a reason, 12-01; the state is)
     with pytest.raises(Refused) as e:
         s.drive_power("release")
-    assert e.value.code == "reads_none" and m.calls == []
+    assert e.value.code == "state_not_allowed" and m.calls == []
 
 
 def test_platform_releases_once_the_rules_pass_and_holds_after():
@@ -114,7 +114,7 @@ def test_crank_reboot_needs_a_leg_by_the_rule_set_and_reaches_the_machine_when_i
 
 
 def test_crank_release_is_judged_by_the_crank_rule_set():
-    eng, m = engine(state="on")
+    eng, m = engine(state="off")
     with pytest.raises(Refused) as e:
         rigverbs.crank_power(eng, "release")
-    assert e.value.code == "reads_none" and eng.calls == []
+    assert e.value.code == "state_not_allowed" and eng.calls == []

@@ -1,5 +1,5 @@
 """STATUS.qok: after an unsafe reset the G474 may not know where some legs are. The host shows those legs' angles as unknown, writes no
-TARGET, refuses Enable and Release (unforced) until every leg is valid; `reboot` carries its leg."""
+TARGET, refuses Enable until every leg is valid; `reboot` carries its leg."""
 
 import time
 
@@ -70,15 +70,12 @@ def test_enable_is_refused_until_every_leg_is_valid_and_reboot_carries_its_leg()
         m.close()
 
 
-def test_the_release_guard_treats_an_invalid_leg_as_pose_unknown():
+def test_an_invalid_leg_does_not_hold_a_release():
+    """No pose guard on a release (2.0's gearbox holds the plate, 12-01): a leg with no valid position does not hold it (the G474 confirms
+    a release over unknown legs itself, FW_RELEASE_CONFIRM)."""
     s = Session(StubMachine(), IDENTITY, Clock(), EventLog())
-    _read(s, [0, 0, 0, 0, 0, 0])  # level, fresh, known to the host
+    _read(s, [0, 0, 0, 0, 0, 0])
     s.machine.qok = 0x2F  # type: ignore[attr-defined]
-    with pytest.raises(ValueError, match=r"legs \[4\] have no valid position"):
-        s.drive_power("release")
-    assert s.machine.powered == []  # type: ignore[attr-defined]
-    s.drive_power("release", force=True)
-    s.machine.qok = 0x3F  # type: ignore[attr-defined]
     s.drive_power("release")
-    assert s.machine.powered == ["release", "release"]  # type: ignore[attr-defined]
+    assert s.machine.powered == ["release"]  # type: ignore[attr-defined]
     time.sleep(0)

@@ -6,10 +6,7 @@ calibration refused if absent: host/machsel.py), power (enable, release, stop, c
 Balance, a status report, the event log. The real machine
 has no ball or camera here (the camera pipeline is its own), so Balance levels the plate about home.
 
-Safety: the host never releases a platform that is tilted, or whose pose it does not know (`release` is refused beyond
-RELEASE_TILT deg of roll or pitch off level, and when the link is lost, the encoders have no pose or their reads are old:
-lessons-from-1.0 D; `force` overrides, for the operator who has a hand on the plate). There is no "landing pose" to check
-the height against yet (the blocks the plate rests on are the user's open call: docs/bringup.md §1.1): z is not guarded. Enable is
+Safety: a release is not guarded on the pose (host/safety/powerrules.py: 2.0's gearbox holds a released plate by its friction). Enable is
 refused while the pose is unknown; a way to home is certified in the motion space
 (host/safety/guard.py) before it is driven; a crashed tick loop stops the drives (host/served/realrun.py).
 The bring-up console is retired (P1.8): the served machine's commands are host/served/realcmd.py's, and the session closes through `close()`:
@@ -154,16 +151,16 @@ class Session:
             self.clock.sleep(0.01)
         return False
 
-    def drive_power(self, action: str, force: bool = False, leg: int | None = None) -> None:
+    def drive_power(self, action: str, leg: int | None = None) -> None:
         """The power verb on the platform: the one rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py), then the
-        machine's action. `force` overrides the release guard only (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
+        machine's action (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
         powerrules.check(action, powerview.view(self.host, self.machine, failed=getattr(self.runner, "failed", None), lock=self.runner.lock),
-                         powerrules.Ctx("real", force=force, leg=leg))
+                         powerrules.Ctx("real", leg=leg))
         self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
 
-    def release_retry(self, tries: int = 6, wait: float = 0.2, force: bool = True) -> bool:
+    def release_retry(self, tries: int = 6, wait: float = 0.2) -> bool:
         """Hold at the setpoint, then release: a release is refused (ValueError) for ~0.1 s while a leg's last read is old, so it is asked
         again `wait` link s apart, `tries` times (the last refusal is raised). `release: not while off` is success. True once they are off or faulted (10 s)."""
         with self.runner.lock:
@@ -171,7 +168,7 @@ class Session:
         self.mode = "hold"
         for n in range(1, tries + 1):
             try:
-                self.drive_power("release", force=force)
+                self.drive_power("release")
                 break
             except ValueError as e:
                 if "not while off" in str(e):  # (the G474's word for: nothing to release)

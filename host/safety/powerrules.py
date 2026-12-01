@@ -20,12 +20,10 @@ REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, 
 
 STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
           "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
-READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
-RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
 PLATFORM, CRANK = "platform", "crank-level"
-HINT = "Go home first, or force it with a hand on the plate"
-# the release refusals `force` overrides (a person's, hand on the plate: U3): each says HINT; hello.powerForceable (web/control/power.js Force…)
-RELEASE_GUARD = frozenset({"pose_unknown", "qok_bad", "reads_none", "reads_stale", "tilted"})
+# No release guard on the pose (user, 12-01): released at any pose the machine reaches, 2.0's 16:1 gearbox holds the plate by its own
+# friction or lets it sink a little; the 5° tilt guard was 1.0's (no gearbox: it fell 65 mm from 23°), carried over by mistake. The
+# firmware still refuses a release while a crank moves (`moving`) and confirms one over unknown legs itself (FW_RELEASE_CONFIRM).
 
 
 @dataclass(frozen=True)
@@ -37,9 +35,6 @@ class View:
     qok: int = QOK_ALL
     link_lost: str | None = None  # the link's loss (RealMachine.lost)
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
-    reads_age: float | None = None  # s, the oldest leg's read; None: the reads give no pose
-    tilt: float | None = None  # deg, max(|roll|, |pitch|) of the pose the reads give
-    cranks_known: bool = True  # every leg's read angle finite (the crank-level rig's pose)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
     held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable: a continuity or journal hold, `cal_pending: …`)
@@ -49,7 +44,6 @@ class View:
 class Ctx:
     kind: str  # "emu" | "real"
     rig: str = PLATFORM
-    force: bool = False
     leg: int | None = None
 
 
@@ -64,13 +58,11 @@ class Verdict:
 
 
 WORDS = {  # code -> the static text the pages show for a refusal drawn from the frame (hello.powerWords)
-    "unknown_action": "not a power action", "force_release_only": "force overrides the release guard only",
+    "unknown_action": "not a power action",
     "host_dead": "the host's tick died: restart the server",
     "state_not_allowed": "not in this state", "tripped": "legs are tripped (0x3E): Clear first",
     "pose_unknown": "the platform's pose is unknown", "cal_pending": "a leg's whole turn is in doubt: re-zero before Enable",
     "qok_bad": "legs have no valid position (STATUS.qok)",
-    "reads_none": "the encoders give no pose yet", "reads_stale": "the encoder reads are old",
-    "tilted": f"the platform is tilted past {RELEASE_TILT:g}°: it would fall",
     "moving": "the platform is moving (stop, let it come to rest)",
     "not_clearable": "no drive is tripped",
     "needs_leg": "power reboot needs a leg 0-5", "nothing_to_reboot": "no leg is disabled with an unknown crank angle",
@@ -89,8 +81,6 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
     platform = c.rig == PLATFORM
     if action not in ACTIONS:
         return _no("unknown_action", f"power {action!r}: one of {', '.join(ACTIONS)}")
-    if c.force and action != "release":
-        return _no("force_release_only", f"power {action} force: force overrides the release guard only")
     if action == "stop":
         return Verdict(True, "ok")
     if action == "enable" and v.host_dead:
@@ -111,19 +101,6 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         if v.qok != QOK_ALL:
             return _no("qok_bad", f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "
                                   "platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs")
-    if action == "release" and not c.force:
-        if (why := v.link_lost or (v.pose_lost if platform else None)) or not (platform or v.cranks_known):
-            return _no("pose_unknown", f"release: the platform's pose is unknown ({why or 'a leg has no crank angle'}): it may be "
-                                       f"tilted and would fall. {HINT}", HINT)
-        if v.qok != QOK_ALL:
-            return _no("qok_bad", f"release: legs {_bad_legs(v.qok)} have no valid position (STATUS.qok {v.qok:#04x}), so the platform's "
-                                  f"pose is unknown and it may be tilted. {HINT}", HINT)
-        if v.reads_age is None:
-            return _no("reads_none", f"release: the encoders give no pose yet, so the tilt is unknown. {HINT}", HINT)
-        if v.reads_age > READS_MAX_AGE:
-            return _no("reads_stale", f"release: the encoder reads are {v.reads_age * 1e3:.0f} ms old, the tilt is unknown. {HINT}", HINT)
-        if platform and v.tilt is not None and v.tilt > RELEASE_TILT:
-            return _no("tilted", f"release: the platform is tilted {v.tilt:.1f}° (> {RELEASE_TILT}°): it would fall. {HINT}", HINT)
     if action == "clear" and not v.clearable:
         return _no("not_clearable", "clear: no drive is tripped: Release, then Enable")
     if action == "reboot" and (c.leg is None or not 0 <= c.leg < N):
@@ -135,11 +112,6 @@ def check(action: str, v: View, c: Ctx) -> None:
     """Raise Refused (a ValueError with `.code`) unless the rules let `action` go."""
     if not (r := verdict(action, v, c)).ok:
         raise Refused(r.message, code=r.code)
-
-
-def forceable(r: Verdict) -> bool:
-    """Whether a release refused with `r` may be forced (its code is the release guard's, RELEASE_GUARD)."""
-    return not r.ok and r.code in RELEASE_GUARD
 
 
 def reboot_legs(v: View) -> list[int]:
@@ -154,7 +126,7 @@ def can_all(v: View, c: Ctx) -> dict[str, dict]:
     out = {}
     for a in ("enable", "release", "clear"):
         r = verdict(a, v, Ctx(c.kind, c.rig))
-        out[a] = {"ok": r.ok, "code": r.code, "message": r.message, **({"forceable": forceable(r)} if a == "release" else {})}
+        out[a] = {"ok": r.ok, "code": r.code, "message": r.message}
     r = verdict("reboot", v, Ctx(c.kind, c.rig, leg=0))
     legs = reboot_legs(v) if r.ok or r.code == "needs_leg" else []
     if r.ok and not legs:

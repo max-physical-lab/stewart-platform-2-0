@@ -64,18 +64,6 @@ def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
     assert admit(live, mode, 9) is True
 
 
-def test_force_needs_hand_on_plate_and_a_person():
-    for kind in ("emu", "real"):
-        live, out = _live(kind)
-        admit = _admit(kind)
-        rel = {"type": "power", "action": "release", "force": True}
-        assert admit(live, rel, 7) is False and out[-1].get("code") == "needs_force_confirm"
-        assert admit(live, {**rel, "hand_on_plate": True}, 7) is False and out[-1].get("code") == "force_human_only"
-        leasing.on_page(live.lease)(7, _req("gui"))
-        assert leasing.role(live, 7) == "gui" and admit(live, {**rel, "hand_on_plate": True}, 7) is True
-        assert admit(live, {"type": "power", "action": "release"}, 9) is True  # a plain release: the guard's (powerrules), not this
-
-
 def test_gui_role_needs_its_own_origin():
     lease = Lease(policy_for("real"))
     seen, live = leasing.on_page(lease), SimpleNamespace(lease=lease)
