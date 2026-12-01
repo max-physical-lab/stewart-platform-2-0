@@ -278,16 +278,19 @@ class LinkCore:
         """The G474 counts the TARGETs it applies (STATUS.tgt, any state): while we write TARGETs and the count stands still it is
         deaf (its USB receive hung), whatever else its STATUS says. Only a stall is looked at, so a frame the wire lost costs nothing.
         The stall is timed on the G474's own clock (STATUS.now), not by when its STATUS reached us: an emulator a loaded computer held
-        for 150 ms sends its STATUS late, each with the count as it was then, and read by our clock that was a deaf G474 (11-30)."""
-        if m.tgt != self.tgt_last or self.clock.held():  # (held: the emulator's world is behind the cap, so its TARGET labels are not yet due: the
-            # stall is timed from the release. A deaf emulator still advances its world, so it is not held and is caught as before.)
+        for 150 ms sends its STATUS late, each with the count as it was then, and read by our clock that was a deaf G474 (11-30).
+        Only the TARGETs due are counted: those at or before the emulator's published world. A TARGET past the world is not yet owed
+        (an emulator held behind the cap has not reached it), so it cannot make a G474 look deaf; a live emulator under load still applies
+        every due TARGET as its world passes it, and a deaf one does not, whether or not it is held."""
+        if m.tgt != self.tgt_last:
             self.tgt_last, self.tgt_changed, self.tgt_changed_g = m.tgt, now, m.status.now
             return
         stood = m.status.now - self.tgt_changed_g
         if self.deaf or (stood if math.isfinite(stood) else now - self.tgt_changed) < DEAF_STALL:
             return
         lo, hi = self.tgt_changed, now - DEAF_WINDOW
-        n = sum(1 for ts in tuple(self.sent_times) if lo < ts < hi)
+        due = self.clock.world_link()  # None: a real machine, every TARGET is owed
+        n = sum(1 for ts in tuple(self.sent_times) if lo < ts < hi and (due is None or ts <= due))
         if n >= DEAF_FRAMES:
             self.deaf = True
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"

@@ -198,6 +198,11 @@ class Clock:
         with self._lock:
             self._write(4, (world, self._mono()))
 
+    def world_link(self) -> float | None:
+        """The emulator's published world in link time (None: it has not published, the real machine). The TARGETs at or before it are due."""
+        w = self._world()
+        return None if w is None else w[0]
+
     def world_wall(self) -> float | None:
         """The monotonic instant of the emulator's last publish (None: it has not published). The hub's liveness check (I4)."""
         w = self._world()
