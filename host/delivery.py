@@ -49,7 +49,7 @@ from core import procpool
 from core import durable
 from plant.plant import Plant
 from hw.servo import load
-from plant.terms import MACRO_DEFAULT
+from source.terms import MACRO_DEFAULT
 from source import assetsfresh, provenance
 from space.cores import workers
 

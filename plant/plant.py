@@ -65,7 +65,7 @@ from plant.macro import Macro
 from plant.stepper import BIG, Q0, Stepper
 from plant.visual import Visual, split, world_lowest
 from plant.whatif import set_j0
-from plant.terms import MACRO_DEFAULT
+from source.terms import MACRO_DEFAULT
 
 MM = 1e-3
 def macro_steps() -> int:

@@ -103,13 +103,15 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "9322524a8f85ec5b3b52fb1d34da1fe6ae830a6f" }
 
 [tool.importlinter]
+include_external_packages = true
 # The package layers (npm run lint: `lint-imports`). Low to high: core, kin -> twin -> hw -> space -> plant -> control -> vision ->
 # host -> ident -> evals. hw owns the physical machine's facts (the SERVO42D model, its CAN link and drive, the camera's pinhole, the
 # ball's specs, the flight law), so the simulation and the real path both import it and neither imports the other. The contracts below
 # forbid, each with allow_indirect_imports = false (a chain counts too): twin importing space..mech; hw importing space..mech; space
 # importing plant..mech; plant importing control..mech; control importing vision, host, ident, evals or mech; vision importing host,
-# ident or evals; host importing ident or evals; and the real path importing plant, mujoco or coal. Nothing else is checked: core, kin,
-# mech, source and bench appear in no contract as a source, and ident may import evals.
+# ident or evals; host importing ident or evals. The real machine's modules may not import plant, mujoco or coal directly (the one
+# contract with allow_indirect_imports = true). Nothing else is checked: core, kin, mech, source and bench appear in no contract as a
+# source, and ident may import evals.
 root_packages = ["core", "kin", "twin", "hw", "space", "plant", "control", "vision", "host", "ident", "evals", "mech", "source", "bench"]
 
 [[tool.importlinter.contracts]]
@@ -158,6 +160,53 @@ source_modules = ["vision"]
 forbidden_modules = ["host", "ident", "evals"]
 ignore_imports = ["source.assetsfresh -> source.assetspair"]  # the lazy pair mode, see the note above
 allow_indirect_imports = false
+
+[[tool.importlinter.contracts]]
+name = "the real machine's modules do not import the simulator"
+type = "forbidden"
+source_modules = [
+    "host.served.realrun",
+    "host.served.realmachine",
+    "host.host",
+    "host.deployinfo",
+    "core.paths",
+    "host.cal.calstore",
+    "host.cal.calhist",
+    "host.cal.calib",
+    "host.cal.rezero",
+    "host.served.realrecord",
+    "host.cranklevel.rigengine",
+    "host.cranklevel.rigverbs",
+    "host.cal.calwrites",
+    "host.cal.calreads",
+    "host.cal.calhandlers",
+    "host.rangeverb",
+    "host.served.realdiag",
+    "host.absent",
+    "host.link.relink",
+    "host.cal.boardrec",
+    "host.cal.boardrun",
+    "host.served.realmove",
+    "host.served.realscripts",
+    "host.streamverb",
+    "host.served.realstream",
+    "host.served.realcmd",
+    "host.served.realsession",
+    "host.tapes.tape",
+    "host.tapes.tapeout",
+    "host.tapes.tapestat",
+    "host.cal.skipmonitor",
+    "host.cal.skipapply",
+    "host.camera.visionwork",
+    "host.cal.skiprule",
+    "host.cal.stills",
+    "source.provenance",
+    "source.assetsfresh",
+    "host.timing",
+    "host.shadow.wiretap",
+]
+forbidden_modules = ["plant", "mujoco", "coal"]
+allow_indirect_imports = true  # direct imports only: the transitive closure (lazy imports included) is tests/test_real_no_sim_imports.py
 
 [[tool.importlinter.contracts]]
 name = "host is below ident and evals"

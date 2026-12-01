@@ -14,7 +14,7 @@ from host.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import TICK as DRIVE_TICK
 from hw.servo import MACHINE_VDC, load
-from plant.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
+from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from source import provenance
 from twin import materials
 

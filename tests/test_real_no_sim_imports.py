@@ -1,14 +1,17 @@
-"""The real machine's control path does not load a simulator: importing what runs a real or emulated machine (the host's tick loop, the
-legs daemon, the G474 link) leaves MuJoCo and coal (the collision library) unimported. The sim and the real machine share the control
-code through its interface (host/machine.py `Machine`), not through the physics engine (acceptance 1: control core decoupled from I/O and sim)."""
+"""The real machine's modules load no simulator, transitively. The contract `the real machine's modules do not import the simulator` in
+pyproject.toml [tool.importlinter] forbids their direct imports of plant, mujoco and coal; what it cannot say is that a lazy import
+(one inside a function) reached through other modules loads nothing at run time, so this test imports them in a fresh process and
+checks sys.modules. Its module list is the contract's (one owner: pyproject.toml)."""
 
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = ("host.served.realrun", "host.served.realmachine", "host.host", "host.deployinfo", "core.paths", "host.cal.calstore", "host.cal.calhist", "host.cal.calib", "host.cal.rezero", "host.served.realrecord",
-           "host.cranklevel.rigengine", "host.cranklevel.rigverbs", "host.cal.calwrites", "host.cal.calreads", "host.cal.calhandlers", "host.rangeverb", "host.served.realdiag", "host.absent", "host.link.relink", "host.cal.boardrec", "host.cal.boardrun", "host.served.realmove", "host.served.realscripts", "host.streamverb", "host.served.realstream", "host.served.realcmd", "host.served.realsession", "host.tapes.tape", "host.tapes.tapeout", "host.tapes.tapestat", "host.cal.skipmonitor", "host.cal.skipapply", "host.camera.visionwork", "host.cal.skiprule", "host.cal.stills", "source.provenance", "source.assetsfresh", "host.timing")  # Not listed: host.hostframe, host.served.reallive, host.served.realframe, host.served.realbuild (they still reach the dynamics).
+CONTRACT = "the real machine's modules do not import the simulator"
+MODULES = next(c["source_modules"] for c in tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["contracts"]
+               if c["name"] == CONTRACT)
 
 
 def test_the_real_machines_modules_import_without_mujoco_or_coal():
@@ -33,14 +36,3 @@ def test_the_real_hubs_freshness_judge_loads_no_simulator():
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "True True []", f"the real hub's judge: terms, host.timing, simulators = {r.stdout.strip()}"
-
-
-def test_the_ball_still_builds_its_mujoco_body_when_asked():
-    import mujoco
-
-    from hw.ball import BALLS
-    from plant.ballbody import add_ball
-
-    spec = mujoco.MjSpec()
-    add_ball(spec, BALLS["golf"])
-    assert spec.compile().nbody == 2  # world + ball

@@ -45,7 +45,7 @@ from source.jitcache import fresh
 
 from plant import external, gate, hit, impact
 from plant.mjlib import LIBMUJOCO
-from plant.terms import MULTIRATE_DEFAULTS
+from source.terms import MULTIRATE_DEFAULTS
 
 fresh(__file__)
 
@@ -69,7 +69,7 @@ NV = 6
 WMOV, WON, XNOW, XREF = 9, 10, 11, 17
 NW = 23
 NAMES = {REST_V: "rest_v", REST_S: "rest_slip", REST_W: "rest_wh", REST_T: "rest_t", A_EVERY: "a_every", DELTA: "fd_delta"}
-DEFAULTS = {k: MULTIRATE_DEFAULTS[n] for k, n in NAMES.items()}  # (plant/terms.py: the values the delivery was measured on)
+DEFAULTS = {k: MULTIRATE_DEFAULTS[n] for k, n in NAMES.items()}  # (source/terms.py: the values the delivery was measured on)
 
 
 def arrays(n: int, macro: int, gear: float) -> tuple:

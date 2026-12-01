@@ -22,6 +22,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 相機：camd（vision/camd.py，felix 常駐）─ host/camera/camproxy.py ─ /api/camera/*
 ```
 
+- **分層**（`pyproject.toml` `[tool.importlinter]`，`npm run lint` 強制）：`core`、`kin` → `twin` → `hw` → `space` → `plant` → `control` → `vision` → `host` → `ident` → `evals`，低層不 import 高層。`hw/` 擁有實體機器的事實：SERVO42D 模型與驅動（`hw/servo.py`、`hw/drive.py`、`hw/motor_dq.py`、`hw/can.py`、`hw/params.py`）、相機針孔（`hw/camera.py`、`hw/camkernel.py`）、球的規格（`hw/ball.py`）、飛行律（`hw/flight.py`）、落球判定（`hw/drop.py`）、鋼製砝碼（`hw/puck.py`）。`plant/` 只留 MuJoCo 世界（球的剛體 `plant/ballbody.py`、視線遮擋 `plant/sightline.py`）；積分器數值與新鮮度依據在 `source/terms.py`。實機路徑的模組不直接 import `plant`、`mujoco`、`coal`（契約）；經惰性 import 的間接載入由 `tests/test_real_no_sim_imports.py` 在行程中檢查。
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
   - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
