@@ -273,7 +273,7 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
             try:
                 _go(c, r["pre"])
                 _go(c, r["target"])
-            except Exception as e:  # a pose the space does not certify is skipped; anything else ends the record
+            except Exception as e:  # noqa: BLE001 a pose the space does not certify is skipped; anything else ends the record
                 if _space_refusal(e) and not r["home"]:
                     log(json.dumps({"k": k, "skip": f"{type(e).__name__}: {e}"[:200]}))
                     continue
@@ -358,7 +358,7 @@ def main() -> None:
         if ended.startswith("stopped"):
             try:
                 c.power("stop", timeout=10)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 a stop that fails is written into the record's end
                 ended += f"; the stop not confirmed: {type(e).__name__}: {e}"
         (d / "link.json").write_text(json.dumps({"ended": ended, **header}, indent=1))
         print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)

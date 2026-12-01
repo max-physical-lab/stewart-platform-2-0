@@ -69,7 +69,7 @@ class Job:
                 f.flush()
                 if (m := PROGRESS.match(line)) is not None:
                     self.stage, self.fraction = m.group(1), float(m.group(2))
-        except Exception as e:  # a reader that dies must not leave the job "running": its session goes, the state says why
+        except Exception as e:  # noqa: BLE001 a reader that dies must not leave the job "running": its session goes, the state says why
             error = e
             kill_group(self.proc.pid, self.proc)
         finally:

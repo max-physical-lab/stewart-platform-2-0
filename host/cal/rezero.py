@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+import sys
 import time
 from collections.abc import Iterable
 from dataclasses import replace
@@ -31,7 +32,7 @@ from dataclasses import replace
 import numpy as np
 
 from . import calib as _calib
-from .calib import TURN, Calib  # (one crank turn, the motor's through the 1:16 belt: host/cal/calib.py has the one definition)
+from .calib import TURN, Calib, CalibrationError  # (one crank turn, the motor's through the 1:16 belt: host/cal/calib.py has the one definition)
 from . import zerocheck
 from .calstore import CalStore, origin_of
 from ..link.wire import N, QOK_ALL
@@ -90,7 +91,7 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
     The file is written before its history index: an index failure after the write has moved the operation to the file."""
     try:
         doc = store.read()
-    except Exception:  # (the file is the only witness: without it the outcome is not known)
+    except CalibrationError:  # (the file is the only witness: without it the outcome is not known; CalStore.read raises nothing else)
         return "unknown", None
     if "pending" not in doc and doc.get("last_abort", {}).get("id") != op_id:
         return "landed", doc
@@ -192,7 +193,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
             if np.all(miss < TOLERANCE):
                 try:
                     doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}", origin=origin)
-                except BaseException as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
+                except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
                     state, landed = _landed(store, op_id)
                     if state == "unknown":  # the file may hold the new frame: hold, never ORIGIN back or abort (the outer handler)
                         unknown = f"commit outcome unknown ({type(commit_err).__name__}: {commit_err})"
@@ -214,9 +215,11 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
             raise
         try:
             _undo(session, store, op_id, base, floor0, moved, f"{type(e).__name__}: {e}", origin)
-        except BaseException as undo_err:  # (the rollback or its journal entry failed: the outcome is unknown until reconcile)
+        except Exception as undo_err:  # noqa: BLE001 (the rollback or its journal entry failed: the outcome is unknown until reconcile)
             if moved and op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
                 _hold(m, store, op_id, f"rollback failed ({undo_err})", ACTOR, origin)
+            else:
+                print(f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open", file=sys.stderr, flush=True)
         raise
 
 
@@ -272,7 +275,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
                 return out
             try:  # the legs do not read what the operation wanted: put the G474 back to the whole turns it read before (the journal's floor0)
                 machine.origin({int(i): int(k) for i, k in pend["floor0"].items()}, origin={**ro, "verb": "rollback"})
-            except BaseException as e:
+            except Exception as e:  # noqa: BLE001 a failed undo is held (the outcome is unknown until reconcile)
                 _hold(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE, ro)
                 _note(log, op=pend.get("op"), id=oid, branch="unknown")
                 return new

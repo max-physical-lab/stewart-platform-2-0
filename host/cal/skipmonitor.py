@@ -171,7 +171,7 @@ class SkipMonitor:
                     self._last = (st.state, theta)
                     self.check(st.state)
                 self.error = None
-            except Exception as e:  # a failed poll is reported; the watcher lives
+            except Exception as e:  # noqa: BLE001 a failed poll is reported; the watcher lives
                 self.error = f"{type(e).__name__}: {e}"
             self._stop.wait(POLL)
 
@@ -195,7 +195,7 @@ class SkipMonitor:
             j1 = self._judge(state, self.acquire())
             j2 = self._judge(state, self.acquire())
             d = decide(j1, j2)
-        except Exception as e:  # not judged, never a crash: the FK did not converge, camd is down, the child failed
+        except Exception as e:  # noqa: BLE001 not judged, never a crash: the FK did not converge, camd is down, the child failed
             d, j1, j2 = Decision("not_judged", f"{type(e).__name__}: {e}"), None, None
         pending, action = None, d.action
         if d.action == "apply" and self.apply and j1 is not None and j2 is not None:

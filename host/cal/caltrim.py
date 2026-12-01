@@ -16,6 +16,7 @@ session ran (11-30, real machine: leg 1's −18° knock written twice, −44.5°
 from __future__ import annotations
 
 import queue
+import sys
 import threading
 import time
 
@@ -62,10 +63,12 @@ def _drain() -> None:
         s, reason, origin = _jobs.get()
         try:
             _save(s, reason, origin)
-        except Exception as e:  # a write that failed for good is said in the log; the host's trim stays (it is the machine's)
+        except Exception as e:  # noqa: BLE001 a write that failed for good is said in the log; the host's trim stays (it is the machine's)
             log = getattr(s, "log", None)
             if log is not None:
                 log("trim not saved", reason, repr(e))
+            else:
+                print(f"trim not saved ({reason}): {e!r}", file=sys.stderr, flush=True)
         finally:
             _jobs.task_done()
 

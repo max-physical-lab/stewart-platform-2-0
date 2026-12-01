@@ -154,7 +154,7 @@ class Record:
                 else:
                     self.eng.do_stop("board record: not at pose 0")
                     self.ended = "away"
-        except Exception as e:  # the record's own end: the drives are stopped, the reason is in link.json
+        except Exception as e:  # noqa: BLE001 the record's own end: the drives are stopped, the reason is in link.json
             self.ended = f"error: {type(e).__name__}: {e}"
             with self.lock:
                 if self.eng.c_deg is not None:
