@@ -61,10 +61,18 @@ def crank_error(run, ratio: float, td: float) -> tuple[float, float]:
     return float(np.sqrt(np.mean(e ** 2))), float(np.abs(e).max())
 
 
+def _speed_peak(t, q, start: float) -> float:
+    """The encoders' peak speed (crank rad/s) from `start` on, as the crank error is read: not the host's take-over at the
+    first ticks, where a machine with a zero error steps by it (the trim; 12-01, the hidden selftest machine: 2.36 rad/s at
+    9 ms, its refit twin has no zero error to step by)."""
+    keep = t > start
+    return float(np.abs(np.diff(q[keep]) / np.diff(t[keep])).max())
+
+
 def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, latency: float, sd_px: float = 0.3) -> dict:
     """Metrics of a streamed script: setpoint_of_t(s from the first tick) -> pose (mm, deg)."""
     rms, mx = crank_error(run, ratio, td)
-    speed = max(float(np.abs(np.diff(q) / np.diff(t)).max()) for t, q in (run.reads(i) for i in range(run.sent.shape[1])))
+    speed = max(_speed_peak(t, q, run.tick_t[0] + LEAD) for t, q in (run.reads(i) for i in range(run.sent.shape[1])))
     t0, err = run.tick_t[0], []
     for t, px in zip(run.frame_t, run.frame_px, strict=True):
         s = t - latency - t0

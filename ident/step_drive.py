@@ -93,13 +93,13 @@ def analyse_servo(ctx: Ctx) -> Outcome:
     for name, v in (("kp / fitted drive", kp_r), ("kv / fitted drive", kv_r), ("J0 / nominal", j0_r)):
         ok = KP_J0_RANGE[0] <= v <= KP_J0_RANGE[1]
         o.check(name, v, f"in {KP_J0_RANGE}", ok, warn=ok and not 0.7 <= v <= 1.4, note="outside what the mode sweeps tested: stop and report")
-    o.under("td, leg mean (ms)", 1e3 * a["td"], 4.0, warn_at=1e3 * TD_MAX, note="Balance tolerates 2-4 ms extra")
+    o.under("td, leg mean (ms)", 1e3 * a["td_fit"], 4.0, warn_at=1e3 * TD_MAX, note="Balance tolerates 2-4 ms extra")
     o.under("fit residual (rad of motor)", a["rms_motor_rad"], RMS_MOTOR)
     o.under("peak motor speed, full stream (RPM)", rpm, RPM_FULL)
     mis = _tap_misfit(d, a)
     o.under("centre tap vs the fitted drive's own waveform (misfit)", mis, MISFIT)
     o.values = {**{k: v for k, v in a.items() if not isinstance(v, list)}, "tap_misfit": mis, "peak_rpm": rpm}
-    o.sections = {"servo": {"kp": a["kp"], "kv": a["kv"], "td": a["td"], "td_legs": a["td_legs"], "j0": a["j0"], "j0_nominal": a["j0_nominal"],
+    o.sections = {"servo": {"kp": a["kp"], "kv": a["kv"], "td": a["td"], "td_fit": a["td_fit"], "td_legs": a["td_legs"], "j0": a["j0"], "j0_nominal": a["j0_nominal"],
                             "c_acc": a["c_acc"], "c_brk": a["c_brk"], "rms_motor_rad": a["rms_motor_rad"], "tap_misfit": mis,
                             "kp_nominal": a["kp_nominal"], "kv_nominal": a["kv_nominal"], "ratios": {"kp": kp_r, "kv": kv_r, "j0": j0_r}}}
     o.next = ["Back-drive friction, belt compliance and the supply's sag are in this log but NOT extracted: they stay placeholders (bringup §3 'Real machine').",

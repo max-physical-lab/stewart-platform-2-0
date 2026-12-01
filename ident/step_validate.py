@@ -60,7 +60,7 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     if sv is None or lat is None:
         from host.cal.calfile import NeedsData
         raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
-    est = {"kp": sv["kp"], "kv": sv["kv"], "td": sv["td"], "j0": sv["j0"], "tau": lat["tau"]}
+    est = {"kp": sv["kp"], "kv": sv["kv"], "td_fit": sv["td_fit"], "j0": sv["j0"], "tau": lat["tau"]}
     cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))
     d.put_cal(cal)  # (the dossier's cal.json: what the host trimmed by)
     from .sim import tap_trace, world_of
@@ -73,7 +73,7 @@ def analyse_validate(ctx: Ctx) -> Outcome:
         else:
             sim.put_run(name if kind == "tap2" else f"script_{name}", res)
     trace = tap_trace(w, **HOLDOUT)
-    rep, ok = V.report(V.measure(sim, est["td"], est["tau"], trace), V.measure(d, est["td"], est["tau"], trace))
+    rep, ok = V.report(V.measure(sim, est["td_fit"], est["tau"], trace), V.measure(d, est["td_fit"], est["tau"], trace))
     n = sum(len(r) for r in rep.values())
     bad = [(c, m, v) for c, r in rep.items() for m, v in sorted(r.items()) if not v["ok"]]
     o.check("metrics inside suite.TOL", n - len(bad), f"== {n}", not bad)

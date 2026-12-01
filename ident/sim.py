@@ -11,6 +11,7 @@ Both take the calibration the host would be given (`cal`: Host.cal, the zero err
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 
 import numpy as np
 
@@ -96,7 +97,7 @@ def stream(w: World, pose_of_t, seconds: float, cal=None, taps=()):
 def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
     """As `stream`, a marker camera (`marks`: plate-frame mm, host/cal/marker.py) watching too: (run, markers k × 3 mm,
     camera model)."""
-    run, local, cam = _stream(w, pose_of_t, seconds, marks, cal)
+    run, local, cam, _ = _stream(w, pose_of_t, seconds, marks, cal)
     assert local is not None and cam is not None
     return run, local, cam
 
@@ -127,7 +128,32 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     events = [(t0 + t, fn) for t, fn in taps]
     Runner(host, machine, sensor, events).advance(t0 + seconds)
     run = rec.run(latency=w.camera.latency)
-    return (run, None, None) if sensor is None else (run, sensor.local, sensor.cam)
+    return (run, None, None, machine) if sensor is None else (run, sensor.local, sensor.cam, machine)
+
+
+@lru_cache
+def chain_delay(seed: int = 1, seconds: float = 3.0) -> float:
+    """s from a host tick to its target acting at a drive, the legs' mean: what the G474 and the buses add before the drive's own
+    delay (the plant's servo td) — the wait for the leg's F5 slot and the F5 held until the next one. ident/servo.py's td is the
+    whole (host tick → the shaft starts), so the drive's own td is the fit's less this. Measured on the simulated machine (its C
+    firmware): each leg's F5 targets, held between F5s, least-squares matched to the host's sent crank targets delayed."""
+    from host import excite
+
+    run, _, _, machine = _stream(World(seed=seed), excite.excite, seconds, None)
+    out = []
+    for leg in range(run.sent.shape[1]):
+        f5 = np.array([(e[0], e[3]) for e in machine.log if e[2] == "f5" and e[1] == leg])
+        g = np.arange(run.tick_t[0] + 0.5, min(run.tick_t[-1], f5[-1, 0]) - 0.02, 1e-4)  # (past the stream's fade-in)
+        held, sent = f5[np.searchsorted(f5[:, 0], g, side="right") - 1, 1], (run.tick_t, run.sent[:, leg])
+        coarse = min(np.arange(0.0, 10e-3, 1e-4), key=lambda d: _misfit(d, g, held, sent))
+        out.append(min(np.arange(coarse - 1e-4, coarse + 1e-4, 5e-6), key=lambda d: _misfit(d, g, held, sent)))
+    return float(np.mean(out))
+
+
+def _misfit(d: float, g, held, sent) -> float:
+    """The held F5 targets at times g against the sent crank targets delayed d (motor rad = gain · crank rad + offset, solved out)."""
+    a = np.c_[np.interp(g - d, *sent), np.ones_like(g)]
+    return float(np.linalg.norm(a @ np.linalg.lstsq(a, held, rcond=None)[0] - held))
 
 
 def shake(w: World, seconds: float = 5.0, marks=None, cal=None):

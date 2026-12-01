@@ -42,12 +42,14 @@ def _env():
 
 
 def analyse_servo(d: Dossier) -> dict:
-    """Step 3 from its dossier files (servo.npz, tap.npz): the fitted drive and J0 (and the legs' td, the ceilings' scales)."""
+    """Step 3 from its dossier files (servo.npz, tap.npz): the fitted drive and J0 (and the legs' td, the ceilings' scales). `td_fit`
+    (and `td_legs`): the fit's, host tick → the shaft starts; `td`: the drive's own, the plant's (the fit's less sim.chain_delay, what
+    the simulated machine's G474 and buses add themselves)."""
     rig, _, _, ratio, j0n = _env()
     run = d.run("servo")
     from plant.servo import load
 
-    from .sim import World, tap_trace
+    from .sim import World, chain_delay, tap_trace
     p, fixed = load()
 
     def model(kp, kv, j0):
@@ -56,7 +58,8 @@ def analyse_servo(d: Dossier) -> dict:
     f = servo.fit_joint(run, ratio, d.run("tap"), model, rig)
     jr = servo.effective(rig, run)
     j0 = f.j0(j0n, jr)
-    return {"kp": f.kp, "kv": f.kv * (j0 + jr) / j0, "td": float(f.td.mean()), "j0": float(j0), "j0_nominal": j0n,
+    return {"kp": f.kp, "kv": f.kv * (j0 + jr) / j0, "td": float(f.td.mean()) - chain_delay(), "td_fit": float(f.td.mean()),
+            "j0": float(j0), "j0_nominal": j0n,
             "rms_motor_rad": float(f.rms.mean()), "td_legs": f.td.tolist(), "c_acc": f.c_acc, "c_brk": f.c_brk, "jr": float(jr),
             "kp_nominal": p["kp"], "kv_nominal": p["kv"]}
 
@@ -72,11 +75,11 @@ def analyse_latency(d: Dossier) -> dict:
 def analyse(d: Dossier) -> dict:
     """The machine's steps 3–4 from its dossier: the fitted drive, J0, the camera latency."""
     a = analyse_servo(d)
-    return {k: a[k] for k in ("kp", "kv", "td", "j0", "j0_nominal")} | {"tau": analyse_latency(d)["tau"], "rms_motor_rad": a["rms_motor_rad"]}
+    return {k: a[k] for k in ("kp", "kv", "td", "td_fit", "j0", "j0_nominal")} | {"tau": analyse_latency(d)["tau"], "rms_motor_rad": a["rms_motor_rad"]}
 
 
 def measure(d: Dossier, td: float, tau: float, trace: tuple) -> dict[str, dict]:
-    """{case: metrics} of a dossier, td and tau as the machine's own fit gave them (the same for both sides); `trace`: the
+    """{case: metrics} of a dossier, td (host tick → the shaft starts: the fit's `td_fit`) and tau as the machine's own fit gave them (the same for both sides); `trace`: the
     refit sim's own crank trace of the hold-out tap (sim.tap_trace), what the hold-out tap's reads are matched against."""
     _, _, cam, ratio, _ = _env()
     local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
@@ -156,7 +159,7 @@ def main() -> None:
         sim = record(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
     from .sim import tap_trace
     trace = tap_trace(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), **HOLDOUT)
-    rep, ok = report(measure(sim, est["td"], est["tau"], trace), measure(real, est["td"], est["tau"], trace))
+    rep, ok = report(measure(sim, est["td_fit"], est["tau"], trace), measure(real, est["td_fit"], est["tau"], trace))
     (a.out / "report.json").write_text(json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1))
     print(show(rep))
     if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
