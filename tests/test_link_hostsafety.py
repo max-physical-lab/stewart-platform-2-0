@@ -69,7 +69,7 @@ def test_the_logs_never_raise_count_what_they_lost_and_say_it_once(tmp_path, cap
 def test_a_loss_still_writes_the_stop_and_lets_the_pipe_go_when_the_log_is_full(tmp_path):
     m, pipe = primed("on", log=full_log(tmp_path, raw=True))
     m.log.raw.file = Full()  # type: ignore[union-attr]
-    m._lose("no status for 80 ms")
+    m.supervisor._lose("no status for 80 ms")
     assert len(stops(pipe)) == 1 and pipe.closed and m.tp is None
 
 
@@ -79,7 +79,7 @@ def test_a_log_that_raises_whatever_the_contract_still_costs_neither_the_stop_no
             raise OSError(errno.EIO, "gone")
     m, pipe = primed("on", log=Boom())
     with pytest.raises(OSError):
-        m._lose("x")
+        m.supervisor._lose("x")
     assert len(stops(pipe)) == 1 and pipe.closed and m.tp is None  # (written first, dropped in a finally)
 
 
@@ -94,14 +94,14 @@ def test_the_reader_survives_a_reader_error_with_a_dead_log():
     pipe = Bad()
     m, _ = primed("on", pipe=pipe, log=Boom())
     m.connect = lambda: (_ for _ in ()).throw(LinkError("down"))  # (reconnects fail: the loop just keeps going)
-    t = threading.Thread(target=m._run, daemon=True)
+    t = threading.Thread(target=m.supervisor._run, daemon=True)
     t.start()
     try:
         assert holds_within(lambda: pipe.closed) and t.is_alive()
         time.sleep(0.3)
         assert t.is_alive()  # (it did not die of the logging error)
     finally:
-        m.closing = True
+        m.supervisor.closing = True
         t.join(3)
     assert len(stops(pipe)) == 1
 
@@ -156,10 +156,10 @@ def test_the_c_decoder_reads_the_stop_after_a_cut_frame():
 # ---- M-3: booting with a drive on ----
 def test_booting_with_a_drive_on_is_stopped_on_a_loss_and_a_close_and_without_one_it_is_idle():
     m, pipe = primed("booting", drives=("on", *("off",) * 5))
-    m._lose("x")
+    m.supervisor._lose("x")
     assert len(stops(pipe)) == 1
     m, pipe = primed("booting", drives=("off",) * 6)
-    m._lose("x")
+    m.supervisor._lose("x")
     assert stops(pipe) == []
     m, pipe = primed("booting", drives=("off", "on", *("off",) * 4))
     m.close()
@@ -239,13 +239,13 @@ def test_a_loss_after_an_enable_without_a_reply_stops_though_the_last_status_sai
 def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_after_the_ack_it_does_not():
     m, pipe = primed("off", drives=("off",) * 6)
     m.enable_seq = 7  # (written; the newest STATUS is older than it)
-    m._lose("no status for 80 ms")
+    m.supervisor._lose("no status for 80 ms")
     assert len(stops(pipe)) == 1
     m, pipe = primed("off", drives=("off",) * 6)
     m.enable_seq = 7
     m._on(wire.StatusMsg(2, m.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]
     assert m.enable_seq is None
-    m._lose("no status for 80 ms")
+    m.supervisor._lose("no status for 80 ms")
     assert stops(pipe) == []  # off, and the enable is accounted for
 
 
@@ -255,7 +255,7 @@ def test_close_writes_its_stop_before_it_sets_closing():
 
     class Watch(StubPipe):
         def write(self, data):
-            flags.append(m.closing)
+            flags.append(m.supervisor.closing)
             super().write(data)
     m, pipe = primed("on", pipe=Watch())
     m.close()

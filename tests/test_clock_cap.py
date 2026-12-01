@@ -4,6 +4,7 @@ depends on the wall clock."""
 import fcntl
 import os
 import random
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -201,8 +202,8 @@ class _Log:
 def test_the_hold_start_and_end_reach_the_event_log():
     m = Mono()
     c = Clock(mono=m)
-    s: Any = object.__new__(Supervisor)  # the watch's hold logging alone
-    s.clock, s.log = c, _Log()
+    link: Any = SimpleNamespace(clock=c, log=_Log())  # the watch's hold logging alone: the clock and the event log
+    s = Supervisor(link)
     c.publish(0.0)
     m.t = 1.0
     s._note_hold(c.now())  # held: the world is AHEAD behind
@@ -211,4 +212,4 @@ def test_the_hold_start_and_end_reach_the_event_log():
     s._note_hold(c.now())  # still held: no new edge
     m.t = EMU_HANG + 2.0  # silent past EMU_HANG: the cap is released
     s._note_hold(c.now())
-    assert s.log.events == ["hold_start", "hold_end"]
+    assert link.log.events == ["hold_start", "hold_end"]

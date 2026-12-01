@@ -70,7 +70,6 @@ class LinkCore:
         self._turn_q: tuple | None = None  # the last STATUS's q with every leg known (what the next one is judged against)
         self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
-        self.closing = False
         self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
         self.seq = 0  # the next command's
         self.waiting: set[int] = set()  # seqs whose REPLY somebody waits for; any other REPLY is logged and dropped

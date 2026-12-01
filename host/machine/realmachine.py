@@ -27,7 +27,7 @@ from host.link import wire
 from host.machine import realdiag
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
-from host.link.linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT
+from host.link.linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT, LinkCore
 from host.link.linkio import Clock, EventLog, LinkClosed, LinkError, Transport
 from host.link.linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
 from host.link.wiremsg import Status
@@ -41,10 +41,12 @@ class DiagRefused(ValueError):
         self.code = code
 
 
-class RealMachine(Supervisor):
+class RealMachine(LinkCore):
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None,
                  log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         super().__init__(connect, calib, clock, log, link_timeout)
+        self.supervisor = Supervisor(self)
+        self.thread: threading.Thread | None = None
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
         self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
         self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
@@ -60,14 +62,14 @@ class RealMachine(Supervisor):
         if self.thread is not None:
             raise LinkError("already open")
         try:
-            self._connect()
+            self.supervisor._connect()
         except BaseException as e:
-            self.closing = True
+            self.supervisor.closing = True
             self._drop_pipe()
             self.log.add("open_failed", why=str(e))
             self.log.close()
             raise
-        self.thread = threading.Thread(target=self._run, name="real-link", daemon=True)
+        self.thread = threading.Thread(target=self.supervisor._run, name="real-link", daemon=True)
         self.thread.start()
         return self
 
@@ -81,7 +83,7 @@ class RealMachine(Supervisor):
                 self.log.add("stop", why="close")
             except LinkClosed as e:
                 self.log.add("stop_failed", why=str(e))
-        self.closing = True
+        self.supervisor.closing = True
         if self.thread is not None:
             self.thread.join(2.0)
         self._drop_pipe()
@@ -116,7 +118,7 @@ class RealMachine(Supervisor):
             self._write(wire.Target(now if t is None else t, q))
             self._target_sent(now)
         except LinkClosed as e:
-            self._lose(f"write: {e}")
+            self.supervisor._lose(f"write: {e}")
 
     def status(self) -> Status:
         with self.lock:
@@ -200,11 +202,11 @@ class RealMachine(Supervisor):
                 raise ValueError(rep.text or "origin refused")
         except LinkClosed as e:
             self._unmark_waiting(seq)
-            self._lose(f"write: {e}")
+            self.supervisor._lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
         except LinkError as e:
             if self.lost is None:
-                self._lose(f"no reply to origin: {self._ack_note(seq)}")
+                self.supervisor._lose(f"no reply to origin: {self._ack_note(seq)}")
             raise LinkError(f"origin: {e}") from e
         finally:
             self._end_origin(old, applied=ok)
@@ -230,7 +232,7 @@ class RealMachine(Supervisor):
         except LinkClosed as e:
             self._unmark_waiting(seq)
             self.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
-            self._lose(f"write: {e}")
+            self.supervisor._lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
         self.log.add("power", action=action, seq=seq, leg=leg)
         try:
@@ -239,7 +241,7 @@ class RealMachine(Supervisor):
             if self.lost is None:  # the link looks alive (STATUS flows) and the command was not answered: the G474 does not hear us
                 note = self._ack_note(seq)
                 self.log.add("no_reply", action=action, seq=seq, note=note)
-                self._lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                self.supervisor._lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
             raise LinkError(f"power {action}: {e}") from e
         self.log.add("reply", action=action, seq=seq, ok=rep.ok, text=rep.text)
         if not rep.ok:
