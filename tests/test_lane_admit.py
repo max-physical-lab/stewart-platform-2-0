@@ -2,6 +2,7 @@
 that each fit must not both be admitted; where.sh lists several stopped jobs; a stale copy of any of the three files hands over to main."""
 
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -71,15 +72,21 @@ def test_where_lists_every_stopped_job(tmp_path):
         subprocess.run(["pkill", "-f", "sleep 20.5"], check=False)
 
 
-@pytest.mark.parametrize("stale", ["lane.sh", "lane-mem.sh", "plat.sh", None])
-def test_a_stale_copy_of_any_of_the_three_files_hands_over_to_main(tmp_path, stale):
-    """A branch's tools/ beside main's: each file marks which lane.sh ran. Any of lane.sh, lane-mem.sh, plat.sh differing from main's hands
-    the job over to main's lane.sh; identical copies run where they are."""
+# lane.sh and the files it sources: tools/lane.sh's own hand-over list, read from it (a file it starts sourcing is covered here at once)
+_HANDOVER = re.search(r"for _f in ([^;]+); do", (TOOLS / "lane.sh").read_text())
+assert _HANDOVER, "tools/lane.sh's hand-over loop (for _f in ...; do) not found"
+SOURCED = tuple(_HANDOVER.group(1).split())
+
+
+@pytest.mark.parametrize("stale", [*SOURCED, None])
+def test_a_stale_copy_of_any_file_the_lane_runs_hands_over_to_main(tmp_path, stale):
+    """A branch's tools/ beside main's: each file marks which lane.sh ran. Any of lane.sh and the files it sources differing from main's
+    hands the job over to main's lane.sh; identical copies run where they are."""
     mark = tmp_path / "mark"
     main, branch = tmp_path / "project" / "max-physical-lab" / "stewart-platform-2-0" / "tools", tmp_path / "branch"
     for d in (main, branch):
         d.mkdir(parents=True)
-        for f in ("lane.sh", "lane-mem.sh", "plat.sh"):
+        for f in SOURCED:
             shutil.copy(TOOLS / f, d / f)
         text = (d / "lane.sh").read_text().replace("set -u\n", f'set -u\necho "$0" >> {mark}\n', 1)
         (d / "lane.sh").write_text(text)

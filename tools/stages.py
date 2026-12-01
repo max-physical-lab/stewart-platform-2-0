@@ -1,8 +1,8 @@
 """A long job as named stages with a log each, a status file, a heartbeat, and a stall watchdog.
 
 `run NAME [--from N] [--stall MIN] [--tick S]` runs PIPELINES[NAME]'s stages in order and stops at the first failure; `exec [NAME] --
-cmd …` runs any one command the same way (tools/lane.sh does, for every job). Nothing goes to /dev/null: a stage's output is
-`design/out/stages/NAME/NN-stage.log` and `status.json` beside it (atomically rewritten every tick) says which stage runs, since when, its
+cmd …` runs any one command the same way (tools/lane.sh does, for every job). Nothing goes to /dev/null: a stage's output (its stdout
+to ours, its stderr to ours, both in the log) is `design/out/stages/NAME/NN-stage.log` and `status.json` beside it (atomically rewritten every tick) says which stage runs, since when, its
 log bytes, the CPU seconds of its whole process tree, how long it has been idle, exit codes, the commit and whether the tree was dirty.
 
 Stall: a stage whose log has not grown AND whose tree used no CPU for `--stall` minutes (default 30) is hung, not busy (a silent stage
@@ -124,15 +124,17 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
     with open(log, "wb") as fh:
-        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
                                 env={**os.environ, "PYTHONUNBUFFERED": "1", "SP2_STAGED": "1"})
         # The group is the stage's own session (pgid == its leader's pid). Recorded now, so a runner killed before the next tick still
         # leaves reap_orphans what it needs: the group, and the leader's start time (a pid is reused, the start time is not).
         s.update(pid=proc.pid, pgid=proc.pid, leader_started=leader_start(proc.pid))
         st.save()
-        counted = [0]  # bytes through the pump: the log's size and what the caller sees are the same stream
-        pump = threading.Thread(target=_pump, args=(proc.stdout, fh, counted), daemon=True)
-        pump.start()
+        counted = [0]  # bytes through the pumps: the log's size and what the caller sees are the same bytes
+        lock = threading.Lock()  # (the two pumps share the log and the count)
+        pumps = [threading.Thread(target=_pump, args=(src, fd, fh, counted, lock), daemon=True) for src, fd in ((proc.stdout, 1), (proc.stderr, 2))]
+        for pump in pumps:
+            pump.start()
 
         def stop(sig, _frame):
             interrupted.append(sig)
@@ -163,14 +165,16 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                     s["state"] = "stalled"
                     _kill(proc)
                     proc.wait()
-                    pump.join(5)
+                    for pump in pumps:
+                        pump.join(5)
                     say(f"[{st.data['name']}] STALLED: {s['cmd']} wrote nothing and used no CPU for {silent:.0f}s: killed")
                     return STALLED_RC
         finally:
             for sg, h in old.items():
                 signal.signal(sg, h)
             kill_group(proc.pid, proc)  # (this runner never leaves its stage's group behind: nor a grandchild it started)
-    pump.join(5)
+    for pump in pumps:
+        pump.join(5)
     if interrupted:
         s["state"] = "interrupted"
         return 128 + interrupted[0]
@@ -182,14 +186,15 @@ def say(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
-def _pump(src, fh, counted: list) -> None:
-    """The job's output to its log and to our stdout as it comes."""
+def _pump(src, fd: int, fh, counted: list, lock: threading.Lock) -> None:
+    """One of the job's streams to the log (both streams, as they come) and to our own same stream (fd 1 or 2): its stderr stays stderr."""
     while chunk := src.read1(65536):
-        fh.write(chunk)
-        fh.flush()
-        counted[0] += len(chunk)
+        with lock:
+            fh.write(chunk)
+            fh.flush()
+            counted[0] += len(chunk)
         try:
-            os.write(1, chunk)
+            os.write(fd, chunk)
         except OSError:  # (the reader of our stdout went away: the log still has it all)
             pass
 

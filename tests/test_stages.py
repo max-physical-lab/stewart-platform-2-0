@@ -112,8 +112,9 @@ def test_a_stopped_tree_is_seen_as_paused_and_is_not_killed_as_stalled(tmp_path)
 def test_the_job_s_output_reaches_the_caller_as_it_is_and_its_exit_code_too(tmp_path, capfd):
     rc = stages.run("t", ["echo hello; echo oops >&2; exit 7"], tmp_path, tick=0.2, ident="x")
     cap = capfd.readouterr()
-    assert rc == 7 and cap.out == "hello\noops\n" and "failed rc=7" in cap.err  # (the heartbeat and summaries are stderr: stdout is the job's)
-    assert (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text() == "hello\noops\n"
+    assert rc == 7 and cap.out == "hello\n" and "oops\n" in cap.err and "failed rc=7" in cap.err  # stdout is the job's, its stderr stays stderr
+    log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()  # the log has both streams (their order between them is the pumps')
+    assert sorted(log.splitlines()) == ["hello", "oops"]
 
 
 def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):
