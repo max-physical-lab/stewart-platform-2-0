@@ -34,6 +34,11 @@ class GeomModel:
         """(e deg (6,): the camera-implied crank less the encoders', rms px of the residual at the camera's pose, in the model camera)."""
         from host.sense.board import BoardObs
 
+        from host.cal.stills import MIN_IDS
+        from host.sense import NotPlaceable
+
+        if len(ids) < MIN_IDS:  # (a still's minimum: 3 corners place a pose from a guess exactly, and their rms is then 0, never a check)
+            raise NotPlaceable(f"{len(ids)} corners: a still is judged on {MIN_IDS} or more")
         q = np.asarray(q, float)
         obs = BoardObs(np.asarray(ids, int), np.asarray(px_raw, float).reshape(-1, 2))
         guess = self.ik.forward(q, guess=self.home, chord=False)  # (the identified IK reads encoder angles: kin/mech.py ik_of)

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import cv2
 import numpy as np
 
 from host.cal.boardfit import lens as slabs_seen
@@ -92,15 +93,15 @@ class VisionBoard:
     def estimate(self, obs: BoardObs, p: dict, guess=None) -> tuple[np.ndarray, np.ndarray]:
         """The plate's pose from one observation (mm, deg) and its covariance. NotPlaceable: too few corners (MIN_PNP from nothing,
         MIN_GUESSED from a guess), or no PnP start from these."""
-        need = MIN_PNP if guess is None else MIN_GUESSED
-        if len(obs.ids) < need:
-            raise NotPlaceable(f"{len(obs.ids)} corners: a pose needs {need}")
+        need, seen = MIN_PNP if guess is None else MIN_GUESSED, int(np.isfinite(np.asarray(obs.raw, float)).all(1).sum())
+        if seen < need:
+            raise NotPlaceable(f"{seen} corners seen: a pose needs {need}")
         px = self.lens(p).to_model(obs.raw, self.cam0)
         cam, L = self.camera(p), self.corners(p)[obs.ids]
         if guess is None:
             try:
                 g = pnp_pose(cam, L, px)
-            except ValueError as e:  # (host/cal/boardfit.py: a degenerate set)
+            except (ValueError, cv2.error) as e:  # (host/cal/boardfit.py: a degenerate set; OpenCV's own assertion)
                 raise NotPlaceable(f"no PnP start: {e}") from e
         else:
             g = np.asarray(guess, float)
