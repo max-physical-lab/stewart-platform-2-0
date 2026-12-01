@@ -1,4 +1,4 @@
-"""host/hostfk.py: the host's forward kinematics mixin, on the real rig (kin.crank.CrankIK over web/assets/rig.json).
+"""host/host.py: the host's forward kinematics (Host.fk, nearest_pose), on the real rig (kin.crank.CrankIK over web/assets/rig.json).
 
 The rig tests read the built rig (a missing one fails them, with `npm run assets`); the code paths that need no rig
 (the fixed-seed contract of nearest_pose, fk(None)) run on any checkout.
@@ -7,16 +7,16 @@ The rig tests read the built rig (a missing one fails them, with `npm run assets
 import numpy as np
 
 from kin.crank import ZERO, CrankIK
-from host.hostfk import FAR_SEEDS, NEAR_STEP, FkMixin
+from host.host import FAR_SEEDS, NEAR_STEP, Host
 from tests.built import _built
 
 
-class _Fk(FkMixin):
-    """The attributes Host.__init__ sets for the mixin, and nothing else."""
-
-    def __init__(self, ik):
-        self.ik, self.enc, self._fk = ik, None, ZERO.copy()
-        self.folded, self._unsolved, self._near = None, 0, None
+def _Fk(ik) -> Host:
+    """A Host with the attributes its FK reads and writes, as Host.__init__ sets them (the rest is not built)."""
+    h = Host.__new__(Host)
+    h.ik, h.enc, h._fk = ik, None, ZERO.copy()
+    h.folded, h._unsolved, h._near = None, 0, None
+    return h
 
 
 def _rig_ik():
