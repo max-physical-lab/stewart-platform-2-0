@@ -7,7 +7,7 @@
 #define BOARD_NAME "DRG ST-10 STM32G474VET6 V1.1"
 
 /* ---- clocks ---- */
-#define HSE_VALUE 8000000UL       /* the crystal (X2, 8 MHz: the vendor's page); FDCAN runs straight from it (§4) */
+#define HSE_VALUE 8000000UL       /* the crystal (X2, 8 MHz: the vendor's page); FDCAN runs straight from it (controller-g474 §4) */
 #define BOARD_PLL_M 2U            /* HSE / M = 4 MHz into the PLL */
 #define BOARD_PLL_N 85U           /* x85 = 340 MHz VCO */
 #define BOARD_PLL_R 2U            /* / 2 = 170 MHz system clock (range 1 boost) */

@@ -132,7 +132,7 @@ static void a_drive_that_stops_following_f5_is_a_fault(void) {
     CHECK(w.now - t_hang < 0.6); /* found within the window (0.3 s) and the 2 deg of travel, not after the sweep */
 }
 
-static void a_drive_that_hangs_under_a_slow_small_move_is_a_fault(void) { /* X80: 1 deg in 3 s, under the old 2 deg span */
+static void a_drive_that_hangs_under_a_slow_small_move_is_a_fault(void) { /* 1 deg in 3 s, under the old 2 deg span */
     int k = 0;
     on_and_streaming(&k);
     for (int i = 0; i < FW_N; i++) b.d[i].frozen = false;

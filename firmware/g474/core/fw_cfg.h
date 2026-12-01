@@ -109,13 +109,13 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_FOLLOW_WIN 0.3 /* s: a drive whose read has not moved (FW_FOLLOW_MOVE) for this long while the F5s sent to it moved FW_FOLLOW_SPAN is not following them: a fault (bench 2026-11-25: a drive silently stops following F5 once in ~100 Enables, reports on and untripped, and only F3 0 then F3 1 brings it back) */
 #define FW_FOLLOW_MOVE 0.25 /* crank deg: the read moved less than this = not moving */
 #define FW_FOLLOW_SPAN 0.5 /* crank deg (= 2 × FW_FOLLOW_MOVE; a plain number: ident/reads.py fw_const reads it) of F5 travel in the window that a drive must answer with a move: two read steps
- * unanswered. Was 2.0: a hang under a slow, small move went unseen (X80, 11-30: leg 1 held still 5.7 s under 2.1 deg, the plate pulled
+ * unanswered. Was 2.0: a hang under a slow, small move went unseen (11-30: leg 1 held still 5.7 s under 2.1 deg, the plate pulled
  * 2 mm / 1.1 deg off). Bounds, measured on the real machine's link log (11-30, ~1700 still-read windows, 11 moves and holds): a healthy
  * drive left at most 0.215 deg unanswered (the floor: no false fault); 2.0 deg crank cost 2 mm of pose there, so the most a hang may
  * pull unseen stays under the certified operating error E 1.5 mm (space/error.py) for spans up to ~1.4 deg (the ceiling) */
 #define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (cfg.hardened: nothing is zeroed, resumed or judged at rest on it) */
-#define FW_JUMP_TOL 0.0087 /* crank rad (0.5 deg): a read's jump is no restart while within the physical bound plus this. A guess pending the bench's measured read noise (before P1.10) */
-#define FW_JUMP_MARGIN 2.0 /* x FW_SLEW: the ceiling for a driven crank's overshoot (the drive's lag and its transients are not measured; a guess pending the bench, before P1.10) */
+#define FW_JUMP_TOL 0.0087 /* crank rad (0.5 deg): a read's jump is no restart while within the physical bound plus this. A guess pending the bench's measured read noise. */
+#define FW_JUMP_MARGIN 2.0 /* x FW_SLEW: the ceiling for a driven crank's overshoot (the drive's lag and its transients are not measured; a guess pending the bench) */
 #define FW_RELEASE_CONFIRM 10.0 /* s a refused Release (a leg with no crank angle) stays open for its confirmation */
 /* the boot's provisioning, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
  * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
@@ -139,7 +139,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of web/assets/motion_space.json
  * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
  * Copied here by hand, rounded outward at 1e-5 rad, whenever `npm run space` changes that range (tests/test_g474c_admit.py
- * compares; 12-01: the space of the 108.6 mm crank, X64). The slew is the host's own certified motor
+ * compares; 12-01: the space of the 108.6 mm crank). The slew is the host's own certified motor
  * ceiling (plant/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
 #define FW_Q_LO_EVEN (-2.36990)  /* legs 0 2 4: [-135.785, 115.138] deg */
 #define FW_Q_HI_EVEN (2.00954)
