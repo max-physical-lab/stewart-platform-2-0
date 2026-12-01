@@ -19,7 +19,7 @@ class Judge:
     def __init__(self, e=(0.1, -0.2, 0.0, 0.3, 0.0, -0.1), rms_px=0.6):
         self.e, self.rms_px, self.calls = e, rms_px, 0
 
-    def call(self, name, store, still):
+    def call(self, name, store, still, geom=None):
         self.calls += 1
         return SimpleNamespace(result=lambda: {"e_deg": list(self.e), "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [],
                                                "q_rad": still["q"], "mono": still["mono"]})

@@ -156,7 +156,7 @@ class SinJudge(FakeWorker):
         super().__init__()
         self.tau_true = tau_true
 
-    def call(self, name, store, still):
+    def call(self, name, store, still, geom=None):
         q = np.asarray(still["q"], float)
         e = np.degrees(sin_truth(still["mono"] - self.tau_true) - q)
         f = Future()
