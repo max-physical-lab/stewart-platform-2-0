@@ -190,8 +190,8 @@ static void the_playout_never_extrapolates_past_the_certified_range(void) {
     q[0] = 1.0;
     for (; k < 60; k++) send(q, k); /* leg 0 walks to 1.0 */
     /* then rises to the very edge of its range, at a constant rate of at most 12 rad/s (about 11.9 with equal steps), under the
-     * certified FW_SLEW: no cut, no fault. The steps are equal: a short last step would make the quadratic playout decelerate
-     * and reverse once the host goes quiet (fw_play_at). */
+     * certified FW_SLEW: no cut, no fault. The steps are equal, so the edge is reached at full rate (fw_play_at never
+     * extrapolates backwards; test/ut_playout.c pins that). */
     int n = (int)ceil((hi - 1.0) / (12.0 * 1.25e-3));
     double st = (hi - 1.0) / n;
     CHECK(st < FW_SLEW * 1.25e-3);
