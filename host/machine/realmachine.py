@@ -1,4 +1,4 @@
-"""The real G474 behind host/machine/machine.py's `Machine`: the same three calls the simulator answers, over a byte pipe.
+"""The real G474 behind host/machine/machine.py's `MachineView`: the same three calls the simulator answers, over a byte pipe.
 
     send(q, t)     one TARGET frame (host/link/wire.py): six crank angles and the host's tick time t, written at once (not while
                    the link is down or its status stale: the host then extrapolates the last reads, which is not a pose to hold;

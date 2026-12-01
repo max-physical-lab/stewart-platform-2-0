@@ -19,25 +19,21 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Protocol
 
+from host.machine.machine import MachineView
 from host.session.host import Host
 
 if TYPE_CHECKING:
     from plant.plant import Plant
 
-    from host.link.wiremsg import Status
 
-
-class Stepped(Protocol):
-    """The machine a Runner steps (host/emu/cmachine.py CMachine, host/shadow/machine.py's): the host's side and the plant's."""
+class Stepped(MachineView, Protocol):
+    """The machine a Runner steps (host/emu/cmachine.py CMachine, host/shadow/machine.py's): the machine's view (host/machine/machine.py)
+    plus the plant's side."""
 
     plant: Plant
 
     @property
     def t(self) -> float: ...
-
-    def send(self, q, t: float | None = None) -> None: ...
-
-    def status(self) -> Status: ...
 
     def pre_step(self) -> None: ...
 

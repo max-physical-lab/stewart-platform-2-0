@@ -18,7 +18,7 @@ import math
 import os
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Protocol
 
 import numpy as np
@@ -28,7 +28,7 @@ from . import continuity as c
 from ..link import wire
 from ..link.calmodel import TURN, Calib
 from ..link.linkio import LinkError
-from ..link.wiremsg import Status
+from ..machine.realmachine import RealMachine
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 NO_REFERENCE = "cal_pending: no last_q — confirm landing"
@@ -40,34 +40,6 @@ class Clock(Protocol):
 
 class Log(Protocol):  # host/log's EventLog: add(kind, **fields)
     def add(self, kind: str, **fields: object) -> object: ...
-
-
-class KeeperMachine(Protocol):
-    """The machine the keeper reads and sets (host/machine/realmachine.py RealMachine, the link's facts): its clock, the calibration the
-    frame is counted in, qok, lost, rx and jumps (read: properties), the hold on Enable and the Enable check it installs (set)."""
-
-    @property
-    def clock(self) -> Clock: ...
-
-    @property
-    def calib(self) -> Calib: ...
-
-    @property
-    def qok(self) -> int: ...
-
-    @property
-    def lost(self) -> str | None: ...
-
-    @property
-    def rx(self) -> float: ...
-
-    @property
-    def jumps(self) -> int: ...
-
-    hold_enable: str | None
-    enable_check: Callable[[], None] | None
-
-    def status(self) -> Status: ...
 
 
 def _legs(q: NDArray[np.float64]) -> list[float]:
@@ -101,8 +73,8 @@ class Pacer:
 
 
 class Keeper:
-    def __init__(self, machine: KeeperMachine, path: str, log: Log | None = None) -> None:
-        self.machine: KeeperMachine = machine
+    def __init__(self, machine: RealMachine, path: str, log: Log | None = None) -> None:
+        self.machine: RealMachine = machine
         self.path: str = path
         self.log: Log | None = log
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)  # (the state dir may be new on a host: the reference's tmp file lives beside it)

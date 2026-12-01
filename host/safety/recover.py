@@ -19,6 +19,7 @@ import numpy as np
 
 from host.link import wire
 from host.link.wiremsg import Status
+from host.machine.machine import MachineView
 
 from host.base.refused import Refused
 
@@ -29,21 +30,11 @@ class _Clock(Protocol):
     def now(self) -> float: ...
 
 
-class _Machine(Protocol):
-    """The machine the ladder drives: its status, and power actions (`reboot` takes a leg)."""
-
-    qok: int
-
-    def status(self) -> Status: ...
-
-    def power(self, action: str, leg: int | None = None) -> None: ...
-
-
 class RecoverEngine(Protocol):
     """The parts of the crank-level engine (host/cranklevel/rigengine.py Engine) the ladder reads and writes: its machine, clock,
     the recovery's (since, last rung), its task and note, and its log."""
 
-    m: _Machine
+    m: MachineView
     clock: _Clock
     recovering: tuple[float, float] | None
     task: str

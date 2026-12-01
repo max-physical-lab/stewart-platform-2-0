@@ -38,6 +38,7 @@ BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.
 
 class CMachine:
     has_firmware = False  # (its HEALTH frames are not served yet: health() is empty)
+    hold_enable: str | None = None  # (no calibration journal in the simulation: nothing holds Enable)
 
     def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=B.JITTER, plant=None, tim=None,
                  usb: bool = False, **plant_kw):
@@ -150,7 +151,7 @@ class CMachine:
     def t(self) -> float:
         return self.plant.t
 
-    # ---- the host's side (host/machine/machine.py Machine) ----
+    # ---- the host's side (host/machine/machine.py MachineView) ----
     def send(self, q, t: float | None = None) -> None:
         """Crank angles for host time t (the TARGET's tag): a USB frame into the firmware now (`usb`: when the pipe brings it)."""
         self._up()
@@ -163,12 +164,22 @@ class CMachine:
             assert self.jitter is not None
             self.down.put(self.plant.t + self.jitter.normal(0.0, usb_m.TICK_JITTER), frame)
 
-    def power(self, action: str) -> None:
-        """A POWER frame; its REPLY refused -> ValueError with the firmware's words."""
+    @property
+    def qok(self) -> int:
+        """The firmware's STATUS.qok now: bit i set = leg i's angle is valid."""
+        self._up()
+        return int(self.app.status(self.plant.t)["qok"])
+
+    @property
+    def lost(self) -> str | None:
+        return None  # (the simulation declares no link loss: its status is always there)
+
+    def power(self, action: str, leg: int | None = None) -> None:
+        """A POWER frame (`leg`: the drive a leg action takes); its REPLY refused -> ValueError with the firmware's words."""
         self._up()
         self.app.up_bytes()  # (what was there is no answer to this)
         seq = self._seq()
-        self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, None)))
+        self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, leg)))
         self.world._emit()
         for m in self.app.messages():
             if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:

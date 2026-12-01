@@ -19,7 +19,8 @@ class AbsentMachine:
 
     msg = None
     qok = 0
-    hold_enable = None
+    hold_enable: str | None = None
+    has_firmware = False  # (no G474 answers: there are no HEALTH frames)
     zeros_unverified: str | None = None  # (set by the session once the machine is up: RealMachine)
     clock = None  # (RealMachine's link clock: none while no device is there)
     adoptable: frozenset = frozenset()
@@ -41,6 +42,9 @@ class AbsentMachine:
 
     def send(self, q, t: float | None = None) -> None:
         return None  # (nothing to send to: the frames say no device)
+
+    def health(self) -> list:
+        return []  # (no G474: no diagnostic frames)
 
     def power(self, action: str, leg: int | None = None) -> None:
         raise ValueError(f"no_device: {self.why}")

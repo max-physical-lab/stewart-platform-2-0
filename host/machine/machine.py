@@ -36,14 +36,32 @@ FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
 
 
-class Machine(Protocol):
+class MachineView(Protocol):
+    """The machine as the host and its consumers see it: the three calls, and the facts read on it (read-only).
+
+    RealMachine (host/machine/realmachine.py) answers over the G474's pipe, AbsentMachine (host/machine/absent.py) while no device is
+    plugged in, CMachine (host/emu/cmachine.py) is the simulated G474. host/safety/powerview.py, recover.py and host/tapes/runlog.py
+    type their machine as this. Only `power` is a command the consumers give; the link facts the keeper needs (host/safety/lastpose.py)
+    exist on the real link alone, so the keeper takes RealMachine.
+    """
+
     def send(self, q: np.ndarray, t: float | None = None) -> None: ...
 
     def status(self) -> Status: ...
 
-    def power(self, action: str) -> None: ...
+    def power(self, action: str, leg: int | None = None) -> None: ...
 
-    has_firmware: bool  # True: a G474 answers (its health() frames are the machine's); the simulation has none
+    @property
+    def qok(self) -> int: ...  # STATUS.qok: bit i set = leg i's angle is valid
+
+    @property
+    def lost(self) -> str | None: ...  # why the link is down; None while it is up
+
+    @property
+    def hold_enable(self) -> str | None: ...  # why Enable is held (the calibration journal, the whole-turn check); None when nothing holds it
+
+    @property
+    def has_firmware(self) -> bool: ...  # True: a G474 answers (its health() frames are the machine's); the simulation has none
 
     def health(self) -> list: ...  # [(host s, wire.HealthMsg)] the G474's diagnostic frames, oldest first
 

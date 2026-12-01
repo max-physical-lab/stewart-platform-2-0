@@ -13,7 +13,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ..link.wiremsg import Status
+from ..machine.machine import MachineView
 from .powerrules import View
 
 
@@ -37,22 +37,11 @@ class HostLike(Protocol):
     def enc(self) -> EncoderReads | None: ...
 
 
-class MachineLike(Protocol):
-    """The served machine's status and link facts (host/machine/realmachine.py RealMachine; host/machine/absent.py AbsentMachine has the same
-    four, for a device that is not plugged in)."""
-
-    qok: int
-    lost: str | None
-    hold_enable: str | None
-
-    def status(self) -> Status: ...
-
-
 class CrankEngine(Protocol):
     """The crank-level rig's engine (host/cranklevel/rigengine.py Engine): its machine and its runner."""
 
     @property
-    def m(self) -> MachineLike: ...
+    def m(self) -> MachineView: ...
 
     @property
     def runner(self) -> RunnerFailed: ...
@@ -64,7 +53,7 @@ class RunnerFailed(Protocol):
     failed: str | None
 
 
-def view(host: HostLike, machine: MachineLike, *, failed: str | None = None,
+def view(host: HostLike, machine: MachineView, *, failed: str | None = None,
          lock: contextlib.AbstractContextManager[object] | None = None) -> View:
     """The platform's View: the pose the encoders give (host.reads) and the link's facts."""
     try:

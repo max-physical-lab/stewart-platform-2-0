@@ -66,7 +66,7 @@ def test_a_recorders_run_carries_the_machines_health_and_its_camera_truth_apart(
             return [_frame(-1.0, 1), _frame(0.002, 2)]
 
     rec = Recorder()
-    rec.machine = Fw()
+    rec.machine = Fw()  # pyright: ignore[reportAttributeAccessIssue]  # a stand-in with only has_firmware and health(), the run's HEALTH source
     z = np.zeros(6)
     rec.tick = [(t, z, z, z, 0.0, z) for t in (0.0, 0.004)]
     rec.frames = [(0.001, None, 0.5)]

@@ -42,6 +42,26 @@ class ShadowMachine:
     def t(self) -> float:
         return self.m.t
 
+    # (the machine's facts, the C machine's: host/machine/machine.py MachineView)
+    @property
+    def has_firmware(self) -> bool:
+        return self.m.has_firmware
+
+    def health(self) -> list:
+        return self.m.health()
+
+    @property
+    def qok(self) -> int:
+        return self.m.qok
+
+    @property
+    def lost(self) -> str | None:
+        return self.m.lost
+
+    @property
+    def hold_enable(self) -> str | None:
+        return self.m.hold_enable
+
 
 def build(rng: np.random.Generator, *, cal=None, servo: dict | None = None, j0: float | None = None) -> tuple[Plant, ShadowMachine]:
     """A booted shadow at pose 0 on clocks drawn from rng; `cal` (crank rad, 6): the real host's encoder zero error.

@@ -19,6 +19,7 @@ import numpy as np
 
 from core import durable
 from host.link import reads as rd
+from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
 
@@ -161,7 +162,7 @@ class Recorder:
         self.tick: list = []
         self.frames: list = []
 
-    def attach(self, host, machine) -> Recorder:
+    def attach(self, host, machine: MachineView) -> Recorder:
         tick, frame = host.tick, host.frame
         self.machine = machine  # its health() is the run's HEALTH frames
 
