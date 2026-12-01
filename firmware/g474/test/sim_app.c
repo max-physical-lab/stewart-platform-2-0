@@ -21,6 +21,44 @@ size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double
 
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
 
+/* HEALTH: the firmware's own encoder. c = f5_deferred, f5_clipped, stray, bad_crc, tx_refused, then asks, misses, skips, slips,
+ * giveups (FW_N each); ec = tec[2], rec[2]. */
+size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, int reset, uint32_t up_ms, const int16_t *turns, uint32_t turns_crc) {
+    fw_health_t h;
+    memset(&h, 0, sizeof h);
+    h.f5_deferred = c[0]; h.f5_clipped = c[1]; h.stray = c[2]; h.bad_crc = c[3]; h.tx_refused = c[4];
+    for (int i = 0; i < FW_N; i++) {
+        h.asks[i] = c[5 + i]; h.misses[i] = c[5 + FW_N + i]; h.skips[i] = c[5 + 2 * FW_N + i];
+        h.slips[i] = c[5 + 3 * FW_N + i]; h.giveups[i] = c[5 + 4 * FW_N + i];
+    }
+    h.tec[0] = ec[0]; h.tec[1] = ec[1]; h.rec[0] = ec[2]; h.rec[1] = ec[3];
+    h.reset = (uint8_t)reset; h.up_ms = up_ms;
+    for (int i = 0; i < FW_N; i++) h.turns[i] = turns[i];
+    h.turns_crc = turns_crc;
+    return fw_wire_health(out, (uint16_t)seq, &h);
+}
+
+/* ORIGIN is a G474 down frame: the firmware only reads it, so its bytes are framed here (type, seq, six turns, the CRC of
+ * those, COBS, 0x00) from the layout in fw_wire.h, with the firmware's own CRC and COBS. */
+size_t sw_origin(uint8_t *out, int seq, const int16_t *turns) {
+    uint8_t body[1 + 2 + 2 * FW_N + 2];
+    const size_t n = 1 + 2 + 2 * FW_N;
+    body[0] = WT_ORIGIN;
+    body[1] = (uint8_t)(seq & 0xFF);
+    body[2] = (uint8_t)((seq >> 8) & 0xFF);
+    for (int i = 0; i < FW_N; i++) {
+        uint16_t u = (uint16_t)turns[i];
+        body[3 + 2 * i] = (uint8_t)(u & 0xFF);
+        body[4 + 2 * i] = (uint8_t)(u >> 8);
+    }
+    uint16_t crc = fw_crc16(body, n);
+    body[n] = (uint8_t)(crc & 0xFF);
+    body[n + 1] = (uint8_t)(crc >> 8);
+    size_t k = fw_cobs_encode(body, n + 2, out);
+    out[k++] = 0;
+    return k;
+}
+
 typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */

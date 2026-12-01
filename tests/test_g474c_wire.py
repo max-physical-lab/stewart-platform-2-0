@@ -161,6 +161,12 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
         assert A.status_bytes(f["seq"], cast(wire.StatusMsg, _msg(f)).status, f["fw"], f["cfg"], f["tgt"], f["ack"], f["qok"]) == raw
     elif f["type"] == "reply":
         assert A.reply_bytes(f["seq"], f["ok"], f["text"]) == raw
+    elif f["type"] == "health":  # the C encoder (fw_wire_health) makes these bytes from the fields
+        assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) == raw
+    elif f["type"] == "origin":  # the G474 only reads ORIGIN: the C deframer takes the golden bytes to the same fields
+        (m,) = A.decode(raw).msgs
+        assert (m.type, m.seq, tuple(m.turns)) == (wire.T_ORIGIN, f["seq"], tuple(f["turns"]))
+        assert A.origin_bytes(f["seq"], f["turns"]) == raw
     else:
         got = A.decode(raw)
         assert got.frames == 1 and got.bad == 0

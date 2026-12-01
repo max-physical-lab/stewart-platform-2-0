@@ -68,8 +68,23 @@ import numpy as np
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
     ACTIONS, CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, DRIVES, LEG_ACTIONS, MAX_TEXT, N, NO_TURN, NONE_US, QOK_ALL, QREF_MAX, RESETS, STATES, T_CONFIG,
-    T_HEALTH, T_ORIGIN, T_POWER, T_REPLY, T_STATUS, T_TARGET, ConfigCmd, HealthMsg, OriginCmd, PowerCmd, Reply, StatusMsg, Target, config_crc,
+    T_HEALTH, T_ORIGIN, T_POWER, T_REPLY, T_STATUS, T_TARGET, CONFIG_WIRING, ConfigCmd, HealthMsg, OriginCmd, PowerCmd, Reply, StatusMsg, Target,
+    config_crc,
 )
+
+# One Struct per layout: encode and decode take every size and offset from these, so no byte count is written twice.
+_SEQ = struct.Struct("<H")
+_TARGET = struct.Struct("<q6f")  # tag µs, q
+_POWER = struct.Struct("<HB")  # seq, action code
+_POWER_LEG = struct.Struct("<HBB")  # seq, action code, leg (reboot)
+_CONFIG_REF = struct.Struct("<B6f")  # the CONFIG tail (wire rev 2): mask, q_ref
+_ORIGIN = struct.Struct("<H6h")  # seq, turns
+_STATUS_HEAD = struct.Struct("<HBBIIqq")  # seq, state, flags, fw, cfg, now, off
+_STATUS_BODY = struct.Struct("<6q6f6BHHB")  # t, q, drives, tgt, ack, qok
+_HEALTH = struct.Struct("<H5I30I4B")  # seq, the core's five counts, asks/misses/skips/slips/giveups (6 each), tec (2), rec (2)
+_HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
+_HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
+_REPLY = struct.Struct("<HB")  # seq, ok
 
 
 def _us(t: float) -> int:
@@ -104,18 +119,18 @@ def encode(msg) -> bytes:
 
 def _encode(msg) -> bytes:
     if isinstance(msg, HealthMsg):
-        body = struct.pack("<H5I30I4B", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
-                           *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
+        body = _HEALTH.pack(msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
+                            *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
         if msg.reset is not None and msg.up_ms is not None:
-            body += struct.pack("<BI", msg.reset, msg.up_ms)
+            body += _HEALTH_RESET.pack(msg.reset, msg.up_ms)
             if msg.turns is not None and msg.turns_crc is not None:
-                body += struct.pack("<6hI", *msg.turns, msg.turns_crc)
+                body += _HEALTH_TURNS.pack(*msg.turns, msg.turns_crc)
         return frame(T_HEALTH, body)
     if isinstance(msg, Target):
         q = np.asarray(msg.q, float)
         if q.shape != (N,) or not np.isfinite(q).all():
             raise WireError(f"target: six finite crank angles, not {q.tolist()}")  # (a NaN or inf never goes down to a drive)
-        return frame(T_TARGET, struct.pack("<q6f", _us(msg.tag), *q))
+        return frame(T_TARGET, _TARGET.pack(_us(msg.tag), *q))
     if isinstance(msg, PowerCmd):
         if msg.action not in ACTIONS:
             raise WireError(f"power {msg.action!r}: one of {ACTIONS}")
@@ -123,30 +138,30 @@ def _encode(msg) -> bytes:
         if msg.action in LEG_ACTIONS:
             if msg.leg is None or not 0 <= msg.leg < N:
                 raise WireError(f"power {msg.action}: needs a leg 0-{N - 1}, not {msg.leg!r}")
-            return frame(T_POWER, struct.pack("<HBB", msg.seq, code, msg.leg))
+            return frame(T_POWER, _POWER_LEG.pack(msg.seq, code, msg.leg))
         if msg.leg is not None:
             raise WireError(f"power {msg.action} takes no leg")
-        return frame(T_POWER, struct.pack("<HB", msg.seq, code))
+        return frame(T_POWER, _POWER.pack(msg.seq, code))
     if isinstance(msg, ConfigCmd):
-        body = struct.pack("<H6B6b6h6H", msg.seq, *msg.addr, *msg.sign, *msg.turns, *msg.current)
+        body = _SEQ.pack(msg.seq) + CONFIG_WIRING.pack(*msg.addr, *msg.sign, *msg.turns, *msg.current)
         if msg.q_ref is not None:  # wire rev 2's tail: mask u8, q_ref 6 x f32 (0 where the mask is clear)
             if len(msg.q_ref) != N or any(x is not None and not (math.isfinite(x) and abs(x) <= QREF_MAX) for x in msg.q_ref):
                 raise WireError(f"config q_ref: {N} entries, each None or finite within +-{QREF_MAX:.3g} rad")
-            body += struct.pack("<B6f", sum(1 << i for i, x in enumerate(msg.q_ref) if x is not None), *(0.0 if x is None else x for x in msg.q_ref))
+            body += _CONFIG_REF.pack(sum(1 << i for i, x in enumerate(msg.q_ref) if x is not None), *(0.0 if x is None else x for x in msg.q_ref))
         return frame(T_CONFIG, body)
     if isinstance(msg, OriginCmd):
-        return frame(T_ORIGIN, struct.pack("<H6h", msg.seq, *msg.turns))
+        return frame(T_ORIGIN, _ORIGIN.pack(msg.seq, *msg.turns))
     if isinstance(msg, StatusMsg):
         st = msg.status
         flags = 1 if st.clearable else 0
         if st.state not in STATES or len(st.drives) not in (0, N) or any(d not in DRIVES for d in st.drives):
             raise WireError(f"status: state {st.state!r} / drives {st.drives!r} not on the wire")
         drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * N
-        head = struct.pack("<HBBIIqq", msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, _us(st.now), _us(st.off))
-        body = struct.pack("<6q6f6BHHB", *(_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack, msg.qok)
+        head = _STATUS_HEAD.pack(msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, _us(st.now), _us(st.off))
+        body = _STATUS_BODY.pack(*(_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack, msg.qok)
         return frame(T_STATUS, head + body + _text(st.fault))
     if isinstance(msg, Reply):
-        return frame(T_REPLY, struct.pack("<HB", msg.seq, 1 if msg.ok else 0) + _text(msg.text))
+        return frame(T_REPLY, _REPLY.pack(msg.seq, 1 if msg.ok else 0) + _text(msg.text))
     raise WireError(f"cannot encode {type(msg).__name__}")
 
 
@@ -167,39 +182,41 @@ def decode(raw: bytes):
 
 def _decode(kind: int, p: bytes):
     if kind == T_TARGET:
-        tag, *q = struct.unpack("<q6f", p)
+        tag, *q = _TARGET.unpack(p)
         return Target(_s(tag), np.array(q, float))
     if kind == T_POWER:
-        seq, code = struct.unpack("<HB", p[:3])
+        seq, code = _POWER.unpack(p[:_POWER.size])
         if not 1 <= code <= len(ACTIONS):
             raise WireError(f"power action code {code}")
         action = ACTIONS[code - 1]
         if action in LEG_ACTIONS:
-            if len(p) != 4 or p[3] >= N:
+            if len(p) != _POWER_LEG.size or p[_POWER.size] >= N:
                 raise WireError(f"power {action}: want one leg index 0-{N - 1}")
-            return PowerCmd(seq, action, p[3])
-        if len(p) != 3:
+            return PowerCmd(seq, action, p[_POWER.size])
+        if len(p) != _POWER.size:
             raise WireError(f"power {action}: trailing bytes")
         return PowerCmd(seq, action)
     if kind == T_CONFIG:
-        n0 = struct.calcsize("<H6B6b6h6H")
-        if len(p) not in (n0, n0 + struct.calcsize("<B6f")):
+        n0 = _SEQ.size + CONFIG_WIRING.size
+        if len(p) not in (n0, n0 + _CONFIG_REF.size):
             raise WireError(f"config: {len(p)} bytes of payload")
-        seq, *rest = struct.unpack("<H6B6b6h6H", p[:n0])
+        (seq,) = _SEQ.unpack(p[:_SEQ.size])
+        rest = CONFIG_WIRING.unpack(p[_SEQ.size:n0])
         ref = None
         if len(p) > n0:
-            mask, *qs = struct.unpack("<B6f", p[n0:])
+            mask, *qs = _CONFIG_REF.unpack(p[n0:])
             if mask >> N:
                 raise WireError(f"config q_ref mask 0x{mask:02x}")
             ref = tuple(q if mask >> i & 1 else None for i, q in enumerate(qs))
         return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:18]), tuple(rest[18:]), ref)
     if kind == T_ORIGIN:
-        seq, *turns = struct.unpack("<H6h", p)
+        seq, *turns = _ORIGIN.unpack(p)
         return OriginCmd(seq, tuple(turns))
     if kind == T_STATUS:
-        seq, state, flags, fw, cfg, now, off = struct.unpack("<HBBIIqq", p[:28])
-        vals = struct.unpack("<6q6f6BHHB", p[28:28 + 83])
-        text, end = _read_text(p, 28 + 83)
+        h, b = _STATUS_HEAD.size, _STATUS_HEAD.size + _STATUS_BODY.size
+        seq, state, flags, fw, cfg, now, off = _STATUS_HEAD.unpack(p[:h])
+        vals = _STATUS_BODY.unpack(p[h:b])
+        text, end = _read_text(p, b)
         if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
             raise WireError("status fields out of range")
         from ..machine import Status  # the host's Status (the simulator's modules load with it): only a decoder of STATUS needs it
@@ -208,18 +225,20 @@ def _decode(kind: int, p: bytes):
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
         return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
     if kind == T_HEALTH:
-        base = 2 + 5 * 4 + 5 * 6 * 4 + 4
-        if len(p) not in (base, base + 5, base + 21): raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms; each read with None for what it lacks)
-        v = struct.unpack("<H5I30I4B", p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
-        reset, up_ms = struct.unpack("<BI", p[base:base + 5]) if len(p) > base else (None, None)
-        tail = struct.unpack("<6hI", p[base + 5:]) if len(p) > base + 5 else None
+        base = _HEALTH.size
+        tail_reset = base + _HEALTH_RESET.size
+        if len(p) not in (base, tail_reset, tail_reset + _HEALTH_TURNS.size):
+            raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms; each read with None for what it lacks)
+        v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
+        reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
+        tail = _HEALTH_TURNS.unpack(p[tail_reset:]) if len(p) > tail_reset else None
         if reset is not None and reset >= len(RESETS): raise WireError("health: reset cause out of range")
         f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[1:6]
         return HealthMsg(v[0], f5_deferred, f5_clipped, stray, bad_crc, tx_refused, v[36:38], v[38:40], v[6:12], v[12:18], v[18:24], v[24:30], v[30:36],
                          reset, up_ms, None if tail is None else tail[:6], None if tail is None else tail[6])
     if kind == T_REPLY:
-        seq, ok = struct.unpack("<HB", p[:3])
-        text, end = _read_text(p, 3)
+        seq, ok = _REPLY.unpack(p[:_REPLY.size])
+        text, end = _read_text(p, _REPLY.size)
         if end != len(p):
             raise WireError("reply: trailing bytes")
         return Reply(seq, bool(ok), text)

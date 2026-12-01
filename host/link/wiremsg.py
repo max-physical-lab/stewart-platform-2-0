@@ -116,5 +116,8 @@ class Reply:
 
 
 
+CONFIG_WIRING = struct.Struct("<6B6b6h6H")  # CONFIG's wiring: addr, sign, turns, current (the frame's body after seq, and the CRC's input)
+
+
 def config_crc(addr, sign, turns, current=(CURRENT_DEFAULT,) * 6) -> int:
-    return zlib.crc32(struct.pack("<6B6b6h6H", *addr, *sign, *turns, *current)) & 0xFFFFFFFF
+    return zlib.crc32(CONFIG_WIRING.pack(*addr, *sign, *turns, *current)) & 0xFFFFFFFF

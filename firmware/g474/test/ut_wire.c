@@ -44,6 +44,27 @@ static void status_booting_nothing_read(void) {
     CHECK(n == sizeof V_STATUS_BOOTING_NOTHING_READ && memcmp(out, V_STATUS_BOOTING_NOTHING_READ, n) == 0);
 }
 
+static void health_golden(void) {
+    /* the golden HEALTH frame: the same counts and turns the fixture's "health" entry was framed from */
+    static const uint32_t c[] = {1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35,
+                                 40, 41, 42, 43, 44, 45, 50, 51, 52, 53, 54, 55};
+    static const uint8_t ec[] = {37, 200, 5, 127};
+    static const int16_t turns[] = {0, -1, -1, 0, 40, -40};
+    fw_health_t h;
+    memset(&h, 0, sizeof h);
+    h.f5_deferred = c[0]; h.f5_clipped = c[1]; h.stray = c[2]; h.bad_crc = c[3]; h.tx_refused = c[4];
+    for (int i = 0; i < FW_N; i++) {
+        h.asks[i] = c[5 + i]; h.misses[i] = c[11 + i]; h.skips[i] = c[17 + i]; h.slips[i] = c[23 + i]; h.giveups[i] = c[29 + i];
+    }
+    h.tec[0] = ec[0]; h.tec[1] = ec[1]; h.rec[0] = ec[2]; h.rec[1] = ec[3];
+    h.reset = 3; h.up_ms = 123456;
+    for (int i = 0; i < FW_N; i++) h.turns[i] = turns[i];
+    h.turns_crc = 0xDEADBEEF;
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_health(out, 9, &h);
+    CHECK(n == sizeof V_HEALTH && memcmp(out, V_HEALTH, n) == 0);
+}
+
 static void replies(void) {
     uint8_t out[FW_WIRE_OUT];
     size_t n = fw_wire_reply(out, 3, true, "");
@@ -76,7 +97,9 @@ static void what_we_receive(void) {
     CHECK(feed(&d, V_CONFIG_REF_ALL, sizeof V_CONFIG_REF_ALL, &m) == WT_CONFIG && m.seq == 12 && m.ref_mask == 0x3F && memcmp(m.q_ref, all, sizeof all) == 0);
     CHECK(memcmp(m.addr, addr, 6) == 0 && memcmp(m.turns, turns, sizeof turns) == 0 && memcmp(m.current, current, sizeof current) == 0); /* the wiring is the same frame's */
     CHECK(feed(&d, V_CONFIG_REF_SOME, sizeof V_CONFIG_REF_SOME, &m) == WT_CONFIG && m.ref_mask == 0x22 && memcmp(m.q_ref, some, sizeof some) == 0);
-    CHECK(d.frames == 10 && d.bad == 0);
+    CHECK(feed(&d, V_ORIGIN, sizeof V_ORIGIN, &m) == WT_ORIGIN && m.seq == 5 && m.turns[0] == 2 && m.turns[1] == FW_NO_TURN);
+    CHECK(m.turns[2] == -7 && m.turns[3] == 40 && m.turns[4] == FW_NO_TURN && m.turns[5] == 0);
+    CHECK(d.frames == 11 && d.bad == 0);
     CHECK(feed(&d, V_REPLY_OK, sizeof V_REPLY_OK, &m) == WT_NONE && d.bad == 1); /* an uplink frame is not ours to take */
 }
 
@@ -136,6 +159,7 @@ static void the_longest_status_fits_the_output_buffer(void) {
 void ut_wire(void) {
     status_full();
     status_booting_nothing_read();
+    health_golden();
     replies();
     what_we_receive();
     a_damaged_stream();

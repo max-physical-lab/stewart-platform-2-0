@@ -11,8 +11,9 @@ from host.shadow import events as ev
 from host.shadow.wiretap import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
-KIND = {"target": ev.Target, "power": ev.Power, "config": ev.Config, "reply": ev.Reply, "status": ev.Status}
-UPWARD = {"reply", "status"}
+KIND = {"target": ev.Target, "power": ev.Power, "config": ev.Config, "origin": ev.Origin, "reply": ev.Reply, "status": ev.Status}
+UPWARD = {"reply", "status", "health"}
+EVENTFUL = [f for f in FRAMES if f["fields"]["type"] != "health"]  # HEALTH is not an event
 
 
 def records(frames, t0=1.0):
@@ -21,8 +22,8 @@ def records(frames, t0=1.0):
 
 def test_golden_frames_decode_to_typed_events():
     got = ev.Events().feed(records(FRAMES))
-    assert [type(e) for e in got] == [KIND[f["fields"]["type"]] for f in FRAMES]
-    for e, f in zip(got, FRAMES, strict=True):
+    assert [type(e) for e in got] == [KIND[f["fields"]["type"]] for f in EVENTFUL]
+    for e, f in zip(got, EVENTFUL, strict=True):
         fields = f["fields"]
         if isinstance(e, ev.Target):
             assert np.allclose(e.q, fields["q"])

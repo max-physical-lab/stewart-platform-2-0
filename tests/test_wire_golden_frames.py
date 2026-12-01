@@ -60,6 +60,12 @@ def _msg(f: dict):
                               tuple(f["q_ref"]) if "q_ref" in f else None)
     if kind == "reply":
         return wire.Reply(f["seq"], f["ok"], f["text"])
+    if kind == "origin":
+        return wire.OriginCmd(f["seq"], tuple(f["turns"]))
+    if kind == "health":
+        return wire.HealthMsg(f["seq"], f["f5_deferred"], f["f5_clipped"], f["stray"], f["bad_crc"], f["tx_refused"], tuple(f["tec"]), tuple(f["rec"]),
+                              tuple(f["asks"]), tuple(f["misses"]), tuple(f["skips"]), tuple(f["slips"]), tuple(f["giveups"]), f["reset"], f["up_ms"],
+                              tuple(f["turns"]), f["turns_crc"])
     st = Status(np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]), np.array([_nan(x) for x in f["q"]]), f["state"],
                 tuple(f["drives"]), f["fault"], f["clearable"], _nan(None if f["now_us"] is None else f["now_us"] * 1e-6),
                 _nan(None if f["off_us"] is None else f["off_us"] * 1e-6))
@@ -78,7 +84,7 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
     if case["fields"]["type"] == "status":
         assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
         assert (got.tgt, got.ack, got.qok) == (case["fields"]["tgt"], case["fields"]["ack"], case["fields"]["qok"])
-    assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "reply", "status"}
+    assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "origin", "reply", "status", "health"}
 
 
 def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():

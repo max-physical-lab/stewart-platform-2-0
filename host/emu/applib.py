@@ -36,6 +36,8 @@ _SIG = {
     "sw_status": (C.c_size_t, [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int,
                                u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int]),
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
+    "sw_health": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32]),
+    "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
     "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
     "sa_new": (vp, [dp, C.c_double, C.c_int]), "sa_free": (None, [vp]), "sa_set_cal": (None, [vp, dp, dp]),
     "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]), "sa_run": (None, [vp, C.c_double]),
@@ -94,6 +96,22 @@ def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0,
     fault = (st.fault or "").encode()
     n = L.sw_status(out, seq, (C.c_double * N)(*st.t), (C.c_double * N)(*st.q), st.now, st.off, state,
                     (C.c_int * N)(*dr), int(st.clearable), int(bool(st.fault)), fault, fw_id, cfg, tgt, ack, qok)
+    return out.raw[:n]
+
+
+def health_bytes(m) -> bytes:
+    """What the C encoder (fw_wire_health) makes of host/link/wiremsg.py HealthMsg `m`, a layout with its tail."""
+    counts = [m.f5_deferred, m.f5_clipped, m.stray, m.bad_crc, m.tx_refused, *m.asks, *m.misses, *m.skips, *m.slips, *m.giveups]
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    n = L.sw_health(out, m.seq, (C.c_uint32 * len(counts))(*counts), bytes([*m.tec, *m.rec]), m.reset or 0, m.up_ms or 0,
+                    (C.c_int16 * N)(*m.turns), m.turns_crc or 0)
+    return out.raw[:n]
+
+
+def origin_bytes(seq: int, turns) -> bytes:
+    """ORIGIN's frame as the C side frames it (sw_origin, from the layout of fw_wire.h)."""
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    n = L.sw_origin(out, seq, (C.c_int16 * N)(*turns))
     return out.raw[:n]
 
 

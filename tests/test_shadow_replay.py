@@ -11,7 +11,7 @@ from host.shadow import replay
 from host.shadow.wiretap import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
-UPWARD = {"reply", "status"}
+UPWARD = {"reply", "status", "health"}
 
 
 def records(frames, t0=1.0, step=1e-3):
