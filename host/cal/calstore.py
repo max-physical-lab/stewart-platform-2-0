@@ -37,8 +37,9 @@ _CREATED = {*HOST_KEYS, "meta", "version"}  # (what a first version of the file 
 # actor prefix -> the top-level keys that actor may change (longest prefix wins; None = all but _DENY)
 ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "host:save": frozenset({*HOST_KEYS, "meta", "version"}),  # the calib.save shim (tests, tools)
-    "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending"}),
-    "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending"}),  # (trim_pending: commit folds it, as rezero does)
+    "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),
+    "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),  # (trim_pending: commit folds it, as rezero does)
+    "host:zerocheck": frozenset({"zeros"}),  # the still that verifies a re-zero (host/cal/zerocheck.py): its own key, no other
     "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,

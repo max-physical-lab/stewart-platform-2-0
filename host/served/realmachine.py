@@ -45,6 +45,7 @@ class RealMachine(Supervisor):
                  log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         super().__init__(connect, calib, clock, log, link_timeout)
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/cal/rezero.py)
+        self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/cal/zerocheck.py): Enable and driving are refused
         self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
 
     def adopt(self, calib: Calib) -> bool:
@@ -162,6 +163,8 @@ class RealMachine(Supervisor):
             self.enable_check()  # (a G474 reset since the last Enable may have relabelled a leg: judged again here, not once at open)
         if action == "enable" and self.hold_enable:  # (the message starts `cal_pending:`, which becomes the verdict code)
             raise ValueError(f"enable: {self.hold_enable}")
+        if action == "enable" and self.zeros_unverified:  # (the hub's own check clears it; the page's gate asks for it first)
+            raise ValueError(f"enable: {self.zeros_unverified}")
         self._require_live(f"power {action}")
         msg = self.msg
         assert msg is not None

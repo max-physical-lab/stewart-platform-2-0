@@ -27,6 +27,7 @@ import numpy as np
 from core import paths
 from host.cal.calstore import CalStore
 from host.camera import visionzero
+from host.cal import zerocheck
 from host.cal import calib
 from host.cal.skipmonitor import FRAMES, acquire
 from host.link.readhist import machine_feed
@@ -159,6 +160,10 @@ class VisionCal:
         st = acquire(self.live, frames=frames, tau=self.tau[0])
         return st if "q" in st else {**st, "why": no_still(st)}
 
+    def check_zeros(self) -> None:
+        """The zeros check (host/cal/zerocheck.py) on the thread; ValueError while it is busy."""
+        self._ask("zerocheck")
+
     def calibrate(self, who: str | None = None, client: str | None = None) -> None:
         """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy.
         `who`/`client`: the page that asked (the write records it)."""
@@ -195,6 +200,9 @@ class VisionCal:
             try:
                 if job == "calibrate":
                     self.result = {"at": time.time(), **visionzero.calibrate(self, getattr(self, "issuer", (None, None)))}
+                    self.zeros_result = {"at": time.time(), **zerocheck.run(self)}  # (the re-zero's zeros, checked by a still taken after it)
+                elif job == "zerocheck":
+                    self.zeros_result = {"at": time.time(), **zerocheck.run(self)}
                 else:
                     self.record(self.one())
             finally:

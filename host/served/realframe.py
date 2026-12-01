@@ -13,6 +13,7 @@ import numpy as np
 
 from control.balancer import ControlSpec
 
+from host.cal import zerocheck
 from .. import emutime, emuworld, leasing, modereg, robotjson
 from ..safety import modegate
 from ..shadow import plantver
@@ -100,7 +101,7 @@ def frame(live) -> dict:
         machine=machine(live.spec, lost, absent=live.absent), shadow=_shadow_block(live),
         host={"t": t, "mode": mode, **blk, "target": blk["setpoint"], "targetJoints": tj,
               **hostframe.no_mode(script=script, move=move, certifying=_planning(live), **_walk(live)), "link": json_safe(link), "tick": run.jitter(), "failed": failed,
-              "late_frames": live.late_frames},
+              "late_frames": live.late_frames, "zeros": zerocheck.frame_block(live)},
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
         **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}))

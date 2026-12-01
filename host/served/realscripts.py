@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 
+from host.cal import zerocheck
 from host.excite import home as stream_home
 
 from .. import scriptgen
@@ -131,6 +132,8 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
     s.require_on()
+    if (why := zerocheck.gate(live)) is not None:  # a script drives: its zeros are checked first (host/cal/zerocheck.py)
+        raise ValueError(f"script: {why}")
     pr = params_for(name, msg)
     script = build(name, pr)
     # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space

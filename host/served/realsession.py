@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..cal import calgeom, geomsim, rezero
+from ..cal import calgeom, geomsim, rezero, zerocheck
 from .. import machsel
 from core import paths
 from ..safety import powerrules, powerview
@@ -109,6 +109,10 @@ class Session:
                 if emulator is not None:
                     emulator.close()
                 raise
+            try:  # a re-zero whose zeros no still has checked yet (a restart does not forget it: host/cal/zerocheck.py)
+                machine.zeros_unverified = zerocheck.pending_reason(CalStore(calib_path, geom=geom))
+            except Exception as e:  # (an unreadable file: the zeros are not known to be checked)
+                machine.zeros_unverified = f"zeros unknown: the calibration file cannot be read ({e})"
             if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                 machine.adoptable = frozenset()
         s = cls(machine, calib, clock, log, emulator, rate, ball)

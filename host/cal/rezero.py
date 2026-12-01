@@ -32,6 +32,7 @@ import numpy as np
 
 from . import calib as _calib
 from .calib import TURN, Calib  # (one crank turn, the motor's through the 1:16 belt: host/cal/calib.py has the one definition)
+from . import zerocheck
 from .calstore import CalStore, origin_of
 from ..link.wire import N, QOK_ALL
 
@@ -97,12 +98,14 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
 
 
 def _set_legs(legs, new: Calib):
-    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched."""
+    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. The zeros it makes
+    are unverified until a still checks them (`zeros`: the rev this write will be, host/cal/zerocheck.py)."""
     def apply(doc: dict) -> None:
         turns, zero = list(doc["turns"]), list(doc["zero"])
         for i in legs:
             turns[i], zero[i] = int(new.turns[i]), float(new.zero[i])
         doc["turns"], doc["zero"] = turns, zero
+        doc["zeros"] = {"rev": int(doc.get("rev", 0)) + 1, "checked": False}
     return apply
 
 
@@ -196,6 +199,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
                         raise
                     doc = landed
                 session.calib = m.calib = replace(new, rev=doc["rev"])
+                m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/cal/zerocheck.py)
                 if getattr(session, "keeper", None) is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
                     session.keeper.seed(session.calib, doc["rev"])
                 with session.runner.lock:
@@ -262,6 +266,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
                 doc = store.commit(oid, RECONCILE, _set_legs(legs, new), "reconcile rezero", origin=ro)
                 out = replace(new, rev=doc["rev"])
                 machine.calib = out
+                machine.zeros_unverified = zerocheck.reason(doc["zeros"])
                 _note(log, op=pend.get("op"), id=oid, branch="committed", rev=doc["rev"])
                 return out
             try:  # the legs do not read what the operation wanted: put the G474 back to the whole turns it read before (the journal's floor0)

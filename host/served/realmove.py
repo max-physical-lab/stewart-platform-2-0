@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from host.cal import zerocheck
 from ..safety import certify
 from ..poseio import as_pose
 from ..cranklevel.rigdata import MOVE_SPEED
@@ -57,6 +58,8 @@ def start(live, page, msg: dict) -> None:
     if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
     s.require_on(planning=dry)  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
+    if not dry and (why := zerocheck.gate(live)) is not None:  # driving on zeros the camera has not checked (host/cal/zerocheck.py)
+        raise ValueError(f"move: {why}")
     p = s.ready()[0]
     epoch = live._stop_epoch  # (a Stop from now on voids this Go, even after an Enable: `drive`)
     with s.runner.lock:
