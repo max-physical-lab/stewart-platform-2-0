@@ -36,7 +36,7 @@ import numpy as np
 
 from plant.camera import Camera
 from kin.crank import CrankIK
-from plant.plant import ASSETS
+from core.rig import rig_bytes
 from host.cal.calib import TURN  # one crank turn of the motor (host/cal/calib.py has the one definition)
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, detect
@@ -120,12 +120,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Read each crank's true angle from one frame of the board (host/cal/boardhome.py).")
     ap.add_argument("image", help="a still frame of the board (the machine at rest)")
     ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's): board.selfcal and the lens")
-    ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
+    ap.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
     ap.add_argument("--cal", type=Path, default=None, help="offline: a BoardCal json (boardfit's to_json) instead of the store's board")
     ap.add_argument("--intrinsics", type=Path, default=None, help="offline: a lens json (Intrinsics.to_json) instead of the store's lens")
     ap.add_argument("--q", required=True, help="the six crank readings, deg, comma separated")
     a = ap.parse_args()
-    rig = json.loads(a.rig.read_text())
+    rig = json.loads(rig_bytes(a.rig))
     cam0, ik = Camera(rig), CrankIK(rig)
     if a.cal or a.intrinsics:
         if not (a.cal and a.intrinsics):

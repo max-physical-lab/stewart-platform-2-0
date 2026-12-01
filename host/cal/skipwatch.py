@@ -28,7 +28,7 @@ import numpy as np
 
 from plant.camera import Camera
 from kin.crank import CrankIK
-from plant.plant import ASSETS
+from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, nominal, placed
 
@@ -142,10 +142,11 @@ def main() -> None:
     b = sub.add_parser("baseline")
     b.add_argument("recs", type=Path, nargs="+")
     b.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)")
-    b.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
+    b.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
     b.add_argument("--square", type=float, default=Target.square, help="mm: the printed square (the board the fit assumes)")
     a = ap.parse_args()
-    rig = json.loads(a.rig.read_text())
+    rig_raw = rig_bytes(a.rig)
+    rig = json.loads(rig_raw)
     if a.step == "baseline":
         import hashlib
         import time
@@ -164,7 +165,7 @@ def main() -> None:
         bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], Target(square=a.square))
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
         model = {"cam": bl.cam, "board": bl.board, "rod_mm": bl.rod_mm, "rms_px": bl.rms_px, "stills": bl.stills,
-                 "recs": [d.name for d in a.recs], "lens_sha": BS.lens_sha(intr), "rig_sha": hashlib.sha256(a.rig.read_bytes()).hexdigest(),
+                 "recs": [d.name for d in a.recs], "lens_sha": BS.lens_sha(intr), "rig_sha": hashlib.sha256(rig_raw).hexdigest(),
                  "basis": basis, "target": bl.target, "twin_suspect": BS.twin_suspect(bl.board[2]), "stale": None, "at": now}
         try:
             store.update(BS.ACTOR["model"], f"baseline over {len(a.recs)} recording(s)",

@@ -26,6 +26,7 @@ import numpy as np
 from kin.crank import CrankIK
 from host.cranklevel.rigmap import to_target
 from core.profile import min_jerk_u
+from core.rig import rig_bytes
 
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
 ZMID = 3.0
@@ -83,10 +84,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("plan",))
     ap.add_argument("--scale", type=float, default=0.5)
-    from plant.plant import ASSETS  # the simulator's assets: main only; the poses and segments are pure, for the hub too
-    ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
+    ap.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
     a = ap.parse_args()
-    ik = CrankIK(json.loads(a.rig.read_text()))
+    ik = CrankIK(json.loads(rig_bytes(a.rig)))
     th = thetas(ik, design(a.scale))
     if th.min() < TH_OK[0] or th.max() > TH_OK[1]:
         raise SystemExit(f"theta {th.min():.1f}..{th.max():.1f} outside {TH_OK}: a smaller --scale")

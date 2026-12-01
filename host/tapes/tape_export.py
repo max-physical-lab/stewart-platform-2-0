@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import sys
 from pathlib import Path
 
@@ -25,6 +24,7 @@ import numpy as np
 from hwc import run as hwcrun
 
 from core import paths
+from core.rig import rig_of
 from host import robotjson
 from host.cranklevel.rigmap import to_target
 from host.tapes import tape, tapestat
@@ -72,7 +72,7 @@ def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
     """<out>/<name>.json, checked against the robot document of `rig` (default: the built assets' rig.json; hwc.run.write: a NaN or
     inf in q, base or extra, which is a run that diverged, and a mismatch are refused with a ConfigError), and <out>/index.json made
     again. The one writer of the replay page's runs."""
-    robot = robotjson.robot_of(json.loads(paths.rig_json().read_text()) if rig is None else rig)
+    robot = robotjson.robot_of(rig_of() if rig is None else rig)
     path = hwcrun.write(out / f"{doc['name']}.json", doc, robot)
     hwcrun.write_index(out)
     return path
@@ -187,7 +187,6 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:
     """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, problems}."""
-    from core.rig import rig_of
 
     p = Path(path)
     rec = tape.read(str(p))

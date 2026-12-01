@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 from core import paths
+from core.rig import rig_bytes
 from host.cal import calstore
 from source import provenance as code
 
@@ -210,11 +211,13 @@ def static_provenance() -> dict:
     Read once: the control thread never runs a subprocess (Engine.__init__ calls this)."""
     from host import robotjson  # lazy: the header builder is light; robotjson pulls the hwc robot model
 
-    rig = paths.rig_json()
-    rig_bytes = rig.read_bytes() if rig.exists() else None
+    try:
+        raw = rig_bytes()
+    except FileNotFoundError:  # a tree never built: the header says so (None), it does not fail
+        raw = None
     hw = json.loads((paths.ROOT / "cad" / "hardware.json").read_text())
-    return {"git": code.commit(), "host_role": _role(), "rig_sha": hashlib.sha256(rig_bytes).hexdigest() if rig_bytes else None,
-            "robot_hash": robotjson.robot_hash(json.loads(rig_bytes)) if rig_bytes else None, "crank_mm": hw["crank_len"]}
+    return {"git": code.commit(), "host_role": _role(), "rig_sha": hashlib.sha256(raw).hexdigest() if raw else None,
+            "robot_hash": robotjson.robot_hash(json.loads(raw)) if raw else None, "crank_mm": hw["crank_len"]}
 
 
 def calibration_identity() -> dict:

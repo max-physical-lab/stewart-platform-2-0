@@ -33,7 +33,7 @@ import numpy as np
 
 from plant.camera import Camera
 from kin.crank import CrankIK
-from plant.plant import ASSETS
+from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, calibrate, to_model
 from vision.target import Target, nominal, placed
 
@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("step", choices=("lens", "turns", "selfcal"))
     ap.add_argument("recs", type=Path, nargs="+", help="camd recording directories (selfcal: all of them are one fit)")
     ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)")
-    ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
+    ap.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
     ap.add_argument("--square", type=float, default=Target.square)
     ap.add_argument("--runs", type=Path, nargs="*", default=[], help="run files: the legs' theta at each frame's time")
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> None:
         if len(a.recs) != 1:
             ap.error("lens takes one recording")
         rec = a.recs[0]
-        cam = Camera(json.loads(a.rig.read_text())) if a.fix_f else None
+        cam = Camera(json.loads(rig_bytes(a.rig))) if a.fix_f else None
         basis_rev = store.rev()  # the fit takes minutes: the write is conditioned on the rev it started from
         intr = lens_cal(rec, target, cam=cam)
         sec = BS.lens_section(intr, rec.name, now)
@@ -187,7 +187,8 @@ def main(argv: list[str] | None = None) -> None:
         intr = BS.lens_of(doc)
     except ValueError as e:
         raise SystemExit(f"boardcal: {e}") from None
-    rig = json.loads(a.rig.read_text())
+    rig_raw = rig_bytes(a.rig)
+    rig = json.loads(rig_raw)
     cam0, ik = Camera(rig), CrankIK(rig)
     sts: list = []
     for rec in a.recs:
@@ -212,7 +213,7 @@ def main(argv: list[str] | None = None) -> None:
     for i in range(6):
         print(f"leg {i}: zero error {np.degrees(p[10 + i]):+.3f} ± {np.degrees(z_sd[i]):.3f} deg")
     basis = BS.basis_of(doc)
-    rig_sha = hashlib.sha256(a.rig.read_bytes()).hexdigest()
+    rig_sha = hashlib.sha256(rig_raw).hexdigest()
     selfcal_sec, proposal = BS.selfcal_sections(p, np.sqrt(np.diag(cov)[:10]), rms, per, len(sts),
                                                 [r.name for r in a.recs], p[10:], z_sd, BS.lens_sha(intr), rig_sha, basis,
                                                 float(np.median(per)), now)

@@ -11,6 +11,12 @@ from typing import Any
 from core import paths
 
 
+def rig_bytes(path: Path | None = None) -> bytes:
+    """The raw bytes of the served rig, or of the rig.json at `path`: the one read; a caller that also needs the file's sha
+    takes both the document and the hash from these bytes (json.loads of the same read)."""
+    return (paths.rig_json() if path is None else path).read_bytes()
+
+
 def rig_of(assets: Path | None = None) -> dict[str, Any]:
     """The served rig, or the rig.json of the assets directory `assets` (a build being checked)."""
-    return json.loads(((assets / "rig.json") if assets is not None else paths.rig_json()).read_text())
+    return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
