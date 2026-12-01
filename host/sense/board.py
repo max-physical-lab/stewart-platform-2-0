@@ -20,9 +20,9 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from host.cal.boardfit import lens as slabs_seen
-from host.cal.boardfit import pnp_pose
-from host.cal.extrinsics import moved
+from host.sense.geometry import lens as slabs_seen
+from host.sense.geometry import pnp_pose
+from host.sense.geometry import moved
 from host.sense.marker import pixels, pose_from_pixels
 from hw.camera import Camera
 from vision.target import Target, nominal, placed

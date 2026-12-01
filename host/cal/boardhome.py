@@ -41,7 +41,8 @@ from host.link.calmodel import TURN  # one crank turn of the motor (host/link/ca
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, detect
 
-from host.cal.boardfit import BoardCal, pnp_pose
+from host.cal.boardfit import BoardCal
+from host.sense.geometry import pnp_pose
 from host.sense.marker import pixels, pose_from_pixels
 
 FRAC_OK = math.radians(1.0)  # a branch within this of a whole turn from the reading explains it: the calibrated fraction

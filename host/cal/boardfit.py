@@ -16,31 +16,20 @@ z ± 19 mm) is the default plan; `cov` and the rms say whether it did.
 
 from __future__ import annotations
 
-import copy
 from dataclasses import asdict, dataclass
 
-import cv2
 import numpy as np
 
 from hw.camera import Camera
-from kin.crank import pose_of, pose_rotation
+from kin.crank import pose_rotation
 from vision.target import Target, nominal, placed
 
-from .extrinsics import moved
+from ..sense.geometry import lens, moved, pnp_pose
 from ..sense.marker import pixels
 
 STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 0.01, 0.01, 1e-3, 1e-5])  # mm, deg, mm, deg, relative
 NAMES = ("eye_x", "eye_y", "eye_z", "turn_x", "turn_y", "turn_z", "place_x", "place_y", "place_yaw", "scale")
 
-
-def lens(cam: Camera, target: Target, through_cover: bool) -> Camera:
-    """The rig's camera with the slabs the board's light actually crosses (and the lens's calibration has not absorbed)."""
-    c = copy.copy(cam)
-    if through_cover:
-        c.cover_t = 0.0
-    if target.surface == "under":
-        c.plate_t = 0.0
-    return c
 
 
 @dataclass
@@ -79,17 +68,6 @@ class BoardCal:
         return BoardCal(np.array([j["params"][k] for k in NAMES]), np.array([j["sd"][k] for k in NAMES]), float(j["rms_px"]),
                         int(j["views"]), Target(**t), bool(j["through_cover"]))
 
-
-def pnp_pose(cam: Camera, local: np.ndarray, px: np.ndarray) -> np.ndarray:
-    """The plate pose (mm, deg) whose points `local` (plate frame) show at the ideal pixels px, by OpenCV's PnP on the pinhole
-    alone (no slabs: within ~2 mm and a few tenths of a degree): the start of a refracting fit, from no guess at all."""
-    K = cam.K
-    ok, rvec, tvec = cv2.solvePnP(np.asarray(local, float), np.asarray(px, float), K, None, flags=cv2.SOLVEPNP_SQPNP)
-    if not ok:
-        raise ValueError("PnP failed: too few or degenerate corners")
-    Rwc = np.column_stack([cam.right, -cam.up, cam.dir])  # the optical frame (x right, y down, z forward) in the world
-    R = Rwc @ cv2.Rodrigues(rvec)[0]
-    return pose_of(R, cam.eye + Rwc @ tvec.ravel() - cam.center)
 
 
 def initial_place(cam: Camera, base: np.ndarray, pose, ids, px) -> np.ndarray:

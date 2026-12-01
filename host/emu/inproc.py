@@ -61,7 +61,7 @@ def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = No
     if zero is not None:  # after the host's calibration: the hidden zero error is not in it (CMachine.set_zero: before the boot)
         machine.set_zero(zero)
     if sensor is not None and cam_off is not None:
-        from ..cal.extrinsics import moved
+        from ..sense.geometry import moved
         sensor.cam = moved(sensor.cam, cam_off)
     if host_cal is not None:
         host.cal = np.asarray(host_cal, float)

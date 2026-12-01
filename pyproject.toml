@@ -239,7 +239,6 @@ ignore_imports = [
     "host.cal.geomsim -> host.cal.geomstore",
     "host.cal.skiprule -> host.cal.rezero",
     "host.disturb -> host.safety.nominal",
-    "host.emu.inproc -> host.cal.extrinsics",
     "host.emu.inproc -> host.host",
     "host.emu.inproc -> host.runner",
     "host.emu.inproc -> host.shadow.plantver",
@@ -255,8 +254,6 @@ ignore_imports = [
     "host.safety.certify -> host.served.realrecord",
     "host.safety.certify -> host.served.realscripts",
     "host.safety.certify -> host.served.realtwin",
-    "host.sense.board -> host.cal.boardfit",
-    "host.sense.board -> host.cal.extrinsics",
     "host.simulate -> host.inspect",
     "host.world -> host.verbtable",
     # outside host: the lazy pair check (source.assetspair, MuJoCo behind it) reads host.dynamics. The plant chain reaches it, so

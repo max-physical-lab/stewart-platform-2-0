@@ -39,8 +39,9 @@ from vision.target import Target, nominal, placed
 
 from . import boardhome as BH
 from host.cal.boardfit import STEP as FIT_STEP
-from host.cal.boardfit import BoardCal, initial_place, lens, pnp_pose
-from host.cal.extrinsics import moved
+from host.cal.boardfit import BoardCal, initial_place
+from host.sense.geometry import lens, pnp_pose
+from host.sense.geometry import moved
 from host.sense.marker import pixels
 from host.cal.stills import MIN_IDS, STILL_DEG, STILL_PX, STILL_S, Still, rows_q, stills  # noqa: F401 (the still helpers' home: host/cal/stills.py)
 

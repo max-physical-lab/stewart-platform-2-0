@@ -13,7 +13,6 @@ the true camera sees (mm), and `ray_error` for a rim camera (mm at a distance).
 
 from __future__ import annotations
 
-import copy
 
 import numpy as np
 
@@ -21,22 +20,11 @@ from hw.camera import Camera
 from plant.extcam import ExtCam
 
 from ..sense.marker import pixels
+from ..sense.geometry import moved
 from core.rot import rotvec
 
 STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5, 0.01, 0.01])  # mm, deg, relative, px: the finite-difference steps
 
-
-def moved(cam: Camera, d) -> Camera:
-    """`cam` with its eye shifted by d[:3] mm, its axes turned by the rotation vector d[3:6] deg (about the eye, in the
-    world frame), its focal length scaled by 1 + d[6], its principal point moved by d[7:9] px (if d has 9 entries: Camera.shifted)."""
-    d = np.asarray(d, float)
-    if len(d) not in (7, 9):
-        raise ValueError(f"moved: 7 (eye, turn, f) or 9 (and the principal point) numbers, not {len(d)}")
-    c, R = copy.copy(cam), rotvec(np.radians(d[3:6]))
-    c.eye = cam.eye + d[:3]
-    c.dir, c.up, c.right = R @ cam.dir, R @ cam.up, R @ cam.right
-    c.f = cam.f * (1 + d[6])
-    return c if len(d) == 7 else c.shifted(d[7:9])
 
 
 def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8, principal_point: bool = True) -> tuple[np.ndarray, np.ndarray, float]:

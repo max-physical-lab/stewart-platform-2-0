@@ -127,7 +127,7 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
 def record_homing(ctx: Ctx) -> None:
     from hw.camera import CameraSpec
 
-    from host.cal.extrinsics import moved
+    from host.sense.geometry import moved
     from host.tapes.runlog import Recorder
     from host.sense.marker import MarkerSensor, mean_seen
     from .step_can import cold

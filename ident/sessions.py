@@ -15,7 +15,7 @@ def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: flo
     """Balance about `base` (home) with the ball let go at xy: the log of ident/sim.py balance_at, the host calibrated by `ap` or not
     (its trim, its camera, the latency it stamps frames with)."""
     from host.cal.calibrate import HOME
-    from host.cal.extrinsics import moved
+    from host.sense.geometry import moved
     known = TAU_NOMINAL if ap is None or ap.tau is None else ap.tau
     w = replace(world, camera=replace(world.camera, stamp=world.camera.latency - known))
     base = HOME if base is None else base

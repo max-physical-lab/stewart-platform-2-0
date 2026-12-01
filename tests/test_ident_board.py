@@ -12,7 +12,7 @@ from kin.crank import CrankIK
 from host.cal import boardfit as BF
 from host.cal import boardhome as BH
 from host.cal.calibrate import CAM_POSES
-from host.cal.extrinsics import moved
+from host.sense.geometry import moved
 from host.sense.marker import pixels
 from vision.backing import hidden
 from vision.target import Target, nominal, placed

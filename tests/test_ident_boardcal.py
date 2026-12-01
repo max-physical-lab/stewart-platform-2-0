@@ -12,8 +12,8 @@ from hw.camera import Camera
 from kin.crank import CrankIK
 from host.cal import boardcal as BC
 from host.cal import boardhome as BH
-from host.cal.boardfit import lens
-from host.cal.extrinsics import moved
+from host.sense.geometry import lens
+from host.sense.geometry import moved
 from host.cranklevel.rigmap import to_crank, to_target
 from host.sense.marker import pixels
 from vision.backing import hidden
