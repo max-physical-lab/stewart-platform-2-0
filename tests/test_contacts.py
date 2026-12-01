@@ -167,10 +167,11 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                         <= TOL_MM * MM, (i, names[pid])
 
 
-X90 = "X90 (14-deviations): same-leg rod_yoke/clamp_a x mount/plate_lower proxies, grown PAD+TOL each, meet where the meshes are 0.365 mm apart"
+SAME_LEG_PROXY_REASON = ("same-leg rod_yoke/clamp_a x mount/plate_lower proxies, each grown by PAD+TOL, "
+                           "meet where the meshes are 0.365 mm apart")
 
 
-@pytest.mark.xfail(strict=True, reason=X90)
+@pytest.mark.xfail(strict=True, reason=SAME_LEG_PROXY_REASON)
 def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion_space_json):
     """Zero, home and every pose the motion space certified (the extents among
     them): no declared pair is in contact (a pair acts within its margin), so
@@ -246,7 +247,7 @@ def test_released_at_zero_it_lies_on_the_r1_vertex(released, joint_limits_json):
     assert limited == {f"R1{i}" for i in range(6)}
 
 
-@pytest.mark.xfail(strict=True, reason=X90)
+@pytest.mark.xfail(strict=True, reason=SAME_LEG_PROXY_REASON)
 @pytest.mark.parametrize("case", ["0, 1, 2", "yaw"])
 def test_released_anyhow_it_rests_on_its_stops(released, case):
     _rests_on_its_stops(*released[case])

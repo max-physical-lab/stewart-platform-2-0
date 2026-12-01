@@ -1,7 +1,7 @@
-"""One implementation per concept: the guard of docs/unify-plan/19-one-implementation.md §13 (B constants, and the roles of
-§§1–8 that have a single owner). AST scans of the production packages (tests excluded); no line numbers, so edits do not
-drift it. Each case asserts exactly one definition, at its owner. A copy whose removal lands in a later plan row is a
-strict xfail citing that row: when the row merges the copy is gone, the case XPASSes, and its marker comes off here."""
+"""One implementation per concept: each shared constant and each role has exactly one defining module.
+AST scans of the production packages (tests excluded); no line numbers, so edits do not drift it. Each case asserts
+exactly one definition, at its owner. A name that still has a second copy is a strict xfail stating that copy: once the
+copy is removed the case XPASSes, and its marker comes off here."""
 
 from __future__ import annotations
 
@@ -82,12 +82,12 @@ def _opened_serial() -> set[str]:
 
 
 def _range_tables() -> set[str]:
-    """Files of the control page that define a throw/aim range table (D3: one spec, owned by the host)."""
+    """Files of the control page that define a throw/aim range table (one spec, owned by the host)."""
     return {p.relative_to(ROOT).as_posix() for p in (ROOT / "web" / "control").rglob("*.js")
             if "RANGE = {" in p.read_text() or "ENVELOPES = {" in p.read_text()}
 
 
-# §13-B constants: name -> the one module that defines it (None: the name must not be defined in production at all).
+# Constants: name -> the one module that defines it (None: the name must not be defined in production at all).
 OWNERS: dict[str, str | None] = {
     "ASSETS": "core/paths.py", "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "plant/can.py",
     "TICK": None, "DRIVE_TICK": "plant/drive.py", "CLOCK_CHUNK_S": None,
@@ -105,13 +105,13 @@ OWNERS: dict[str, str | None] = {
     "ENABLE_TIMEOUT": "host/cranklevel/rigdata.py", "TRAJ_START_TOL": "host/cranklevel/rigdata.py", "TRAJ_DT": "host/cranklevel/rigdata.py", "TRAJ_MIN_N": "host/cranklevel/rigdata.py",
     "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",
 }
-# a copy that a later row of the unify plan removes: the name's strict xfail, citing the row (the strict xfail fails once the copy is gone).
+# names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
 LATER: dict[str, str] = {
-    "RATE": "X71: host/delivery.py RATE and plant/can.py RATE are two meanings of one name",
-    "RATE_INT": "X71: host/delivery.py RATE → RATE_INT (with its importers)",
-    "CAN_BIT_RATE": "X71: plant/can.py RATE → CAN_BIT_RATE",
-    "TICK": "X71: plant/drive.py TICK → DRIVE_TICK (the firmware's tick is fw_cfg.h FW_TICK, read by host/machine.py)",
-    "DRIVE_TICK": "X71: plant/drive.py TICK → DRIVE_TICK",
+    "RATE": "host/delivery.py RATE and plant/can.py RATE are two meanings of one name",
+    "RATE_INT": "host/delivery.py defines RATE; the owner's name is RATE_INT, importers included",
+    "CAN_BIT_RATE": "plant/can.py defines RATE; the owner's name is CAN_BIT_RATE",
+    "TICK": "plant/drive.py defines TICK; the owner's name is DRIVE_TICK (the firmware tick is fw_cfg.h FW_TICK, read by host/machine.py)",
+    "DRIVE_TICK": "plant/drive.py defines TICK; the owner's name is DRIVE_TICK",
 }
 
 
@@ -127,39 +127,43 @@ def test_constant_has_one_definition(name: str, owner: str | None) -> None:
     assert got == ({owner} if owner else set()), f"{name}: defined in {sorted(got)}"
 
 
-# §§1–8 roles: (concept, defining files, the one owner, the row that removes the rest: None when it already holds)
-ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
+# Roles: (concept, defining files, the one owner); the case fails when a second module defines the concept.
+# Roles whose second copy still exists: the strict xfail states that copy (it fails once the copy is gone).
+ROLE_XFAIL: dict[str, str] = {
+    "calib-writer": "host/cal/calib.py still defines save(); calstore.update is the one writer",
+}
+ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/cal/calib.py"}, set(),
-     "P0.1–P0.3 (calstore and the rezero journal)", "calib-writer"),
-    ("serial port: one opener (host/link/linkio.py)", _opened_serial(), {"host/link/linkio.py"}, None, "serial-opener"),
-    ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, None, "min-jerk"),
-    ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, None, "smoothstep"),
-    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", "space/ik.py"}, None,
+     "calib-writer"),
+    ("serial port: one opener (host/link/linkio.py)", _opened_serial(), {"host/link/linkio.py"}, "serial-opener"),
+    ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, "min-jerk"),
+    ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, "smoothstep"),
+    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", "space/ik.py"},
      "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "kin/crankkernel.py"},
-     None, "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
+     "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
     ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py",
-     "vision/camd_http.py"}, None, "is-number"),  # (the _num of profiles and camd_http read a field with its range or default)
-    ("refusal: one class", _defs("Refused"), {"host/refused.py"}, None, "refused"),
-    ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, None, "stream-filter"),
-    ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, None, "move-planner"),
-    ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, None, "script-runner"),
-    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/cranklevel/rigmap.py"}, None, "rig-map"),
+     "vision/camd_http.py"}, "is-number"),  # (the _num of profiles and camd_http read a field with its range or default)
+    ("refusal: one class", _defs("Refused"), {"host/refused.py"}, "refused"),
+    ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, "stream-filter"),
+    ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, "move-planner"),
+    ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, "script-runner"),
+    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/cranklevel/rigmap.py"}, "rig-map"),
     ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate", _defs("Host", "Engine"),
-     {"host/host.py", "host/cranklevel/rigengine.py"}, None, "one-engine"),
-    ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, None, "tape-format"),
-    ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, None, "run-format"),
-    ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, None, "crankik"),
-    ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, None, "pose-rotation"),
-    ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"}, None,
+     {"host/host.py", "host/cranklevel/rigengine.py"}, "one-engine"),
+    ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, "tape-format"),
+    ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, "run-format"),
+    ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, "crankik"),
+    ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, "pose-rotation"),
+    ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"},
      "rpy-convention"),
-    ("page: the throw range table is host-owned", _range_tables(), set(), None, "page-ranges"),
+    ("page: the throw range table is host-owned", _range_tables(), set(), "page-ranges"),
 ]
 
 
 def _role_cases():
-    for concept, got, owner, row, pid in ROLES:
-        marks = [pytest.mark.xfail(strict=True, reason=row)] if row else []
+    for concept, got, owner, pid in ROLES:
+        marks = [pytest.mark.xfail(strict=True, reason=ROLE_XFAIL[pid])] if pid in ROLE_XFAIL else []
         yield pytest.param(concept, got, owner, marks=marks, id=pid)
 
 
@@ -205,7 +209,7 @@ def test_the_recorded_run_classes_name_what_they_hold():
 
 
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
-    """P1.14b2 step 5: host/crankrig is gone; its parts are the one stack's modules."""
+    """host/crankrig is gone; its parts are the one stack's modules."""
     assert not (ROOT / "host" / "crankrig").exists()
     for f in ("cranklevel/rigengine", "cranklevel/admit", "scriptrun", "safety/recover", "cranklevel/rigverbs", "refused", "cranklevel/rigmap", "cranklevel/rigdata"):
         assert (ROOT / "host" / f"{f}.py").exists(), f
