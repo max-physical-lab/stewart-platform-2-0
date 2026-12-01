@@ -39,7 +39,7 @@ geometry is certified before execution and timing only chooses when:
   improve: inside the error band, a deeper error-ball violation is not
   ratcheted. From there on it is routed to the target as any move, on the
   meshes (host/safety/escape.py route), its waypoints driven at rest at each
-  (host/plan.py plan_path). A way out costs seconds (10–16 s on felix from its
+  (host/rules/plan.py plan_path). A way out costs seconds (10–16 s on felix from its
   deploy's collapse), so the live session walks it off its thread while the
   host holds (host/safety/certify.py; `outside` tells it is one; `cancelled` stops it
   between samples, `progress` hears each stage).

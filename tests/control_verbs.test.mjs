@@ -1,6 +1,6 @@
 // The GUI half of the verb parity: every verb-table row with a widget has a control in web/control/ (calibrate included) tagged
 // data-verb="type.action" with data-widget equal to the row's widget, and every tag names a row. The fixture holds every row
-// (tests/fixtures/verbs.json, kept equal to host/verbtable.py by tests/test_verbs_parity.py). A row whose widget is a pattern (<leg>,
+// (tests/fixtures/verbs.json, kept equal to host/contract/verbtable.py by tests/test_verbs_parity.py). A row whose widget is a pattern (<leg>,
 // <source>, ±) may carry several tags, each matching it; any other row has exactly one. A row with no widget has no tag. The tags are
 // read from the sources (control_tags.mjs), and data-verb / data-widget are written only by the tag helper (ui.js).
 import assert from 'node:assert/strict';

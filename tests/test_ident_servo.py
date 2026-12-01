@@ -9,7 +9,7 @@ from core import procpool
 from hw.params import drive
 from plant.plant import ASSETS
 from hw.servo import load
-from host import excite as stream
+from host.rules import excite as stream
 from ident import servo, sim
 from space.cores import workers
 

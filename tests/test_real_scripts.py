@@ -12,7 +12,7 @@ from host import client as hc
 from host import scripts
 from host.served import realrecord, realscripts
 from host.tapes import tape_export
-from host import robotjson
+from host.rules import robotjson
 from host.cal.calibrate import HOME
 from host.tapes.runlog import RunLog
 from host.host import Follow, Hold

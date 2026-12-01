@@ -28,9 +28,9 @@ from host.calrun import rezero, zerocheck
 from .. import machsel
 from core import paths
 from ..safety import powerrules, powerview
-from ..opening import Opening
+from host.rules.opening import Opening
 from host.machine.absent import AbsentMachine
-from ..applied import Applied
+from host.rules.applied import Applied
 from ..link.calmodel import IDENTITY
 from ..cal.calstore import CalStore
 from ..host import Hold, Host
@@ -61,7 +61,7 @@ class Session:
         self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
-        self.mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
+        self.mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
         self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
@@ -148,7 +148,7 @@ class Session:
 
     @classmethod
     def opened(cls, spec: machsel.MachineSpec, o: Opening) -> Session:
-        """Session.open for `spec` as the hub's opening says (host/opening.py; MachineRefused / LinkError: why not)."""
+        """Session.open for `spec` as the hub's opening says (host/rules/opening.py; MachineRefused / LinkError: why not)."""
         emu = spec.kind == "emu"
         return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera,
                         emu={"ball": o.ball, "booted": o.booted} if emu else None)

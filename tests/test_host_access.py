@@ -11,9 +11,9 @@ from hwc.serve.app import ALLOW
 from hwc.serve.inbox import CAP, Inbox
 from hwc.serve.lease import LEASE, Lease
 
-from host import verbs
+from host.contract import verbs
 from host.policy import admit_common
-from host.verbs import refusal
+from host.contract.verbs import refusal
 from host.server import make_app
 
 POLICY = verbs.policy_for("emu")  # the simulated hub's table (the real one's: the same rows less the simulated world)

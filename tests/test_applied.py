@@ -1,4 +1,4 @@
-"""host/applied.py: the host applies only what a step fitted, and the board's model as skipwatch.Model has it."""
+"""host/rules/applied.py: the host applies only what a step fitted, and the board's model as skipwatch.Model has it."""
 
 import json
 import subprocess
@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from hw.camera import Camera
-from host.applied import Applied
+from host.rules.applied import Applied
 from host.calrun import skipwatch as SW
 from host.cal.calfile import STEPS, CalFile, Outcome
 from vision.intrinsics import Intrinsics, to_model
@@ -114,7 +114,7 @@ def test_stale_or_twin_model_falls_back_to_nominal_with_placeholder(tmp_path, ri
 
 
 def test_module_imports_without_mujoco():
-    code = "import sys; sys.path.insert(0, %r)\nimport host.applied\nprint(sorted(m for m in ('mujoco', 'coal') if m in sys.modules))" % str(ROOT)
+    code = "import sys; sys.path.insert(0, %r)\nimport host.rules.applied\nprint(sorted(m for m in ('mujoco', 'coal') if m in sys.modules))" % str(ROOT)
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[]", r.stdout

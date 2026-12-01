@@ -164,10 +164,10 @@ def h5(live, page, msg: dict) -> dict:
 
 
 def servo(live, page, msg: dict) -> dict:
-    """The excite stream of host/excite.py (scale `scale`, the whole T_END) through the script path, recorded as the tape `servo_dry_<s>`
+    """The excite stream of host/rules/excite.py (scale `scale`, the whole T_END) through the script path, recorded as the tape `servo_dry_<s>`
     (scale < 1) or `servo` (scale 1). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
     from host.served import realcmd  # the script path (the same as a page's `script` with `record`)
-    from host import excite
+    from host.rules import excite
 
     scale = float(msg.get("scale", 1.0))
     name = "servo" if scale == 1.0 else f"servo_dry_{scale:g}"

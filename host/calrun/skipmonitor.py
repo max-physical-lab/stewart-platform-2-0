@@ -26,7 +26,7 @@ from host.camera import camdfeed
 from core import paths
 from host.cal import calib
 from host.link.readhist import machine_feed
-from host.cranklevel.rigmap import to_target
+from host.rules.rigmap import to_target
 from host.base.stopthread import join as join_thread
 from host.base.worker import Worker
 from host.camera.visionwork import applied_geom

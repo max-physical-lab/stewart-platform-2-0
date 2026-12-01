@@ -25,7 +25,7 @@ from .link import calmodel
 from host.link import calgeom
 from .link.calmodel import Calib, CalibrationError
 from .link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
-from .opening import Opening
+from host.rules.opening import Opening
 from host.machine.realmachine import RealMachine
 
 EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
@@ -113,7 +113,7 @@ def add_real_arguments(ap) -> None:
 
 def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
     """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--camera C] ->
-    (port, addr, spec, how its session is opened: host/opening.py); SystemExit with usage on a bad one. --ball and --booted are the
+    (port, addr, spec, how its session is opened: host/rules/opening.py); SystemExit with usage on a bad one. --ball and --booted are the
     emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
     ap.add_argument("port", nargs="?", type=int, default=paths.port("dev"))

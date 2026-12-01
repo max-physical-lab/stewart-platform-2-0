@@ -214,7 +214,7 @@ def _role() -> str | None:
 def static_provenance() -> dict:
     """What a process does not change: the code (git describe), the host, the rig's identity, the crank length (cad/hardware.json).
     Read once: the control thread never runs a subprocess (Engine.__init__ calls this)."""
-    from host import robotjson  # lazy: the header builder is light; robotjson pulls the hwc robot model
+    from host.rules import robotjson  # lazy: the header builder is light; robotjson pulls the hwc robot model
 
     try:
         raw = rig_bytes()

@@ -6,14 +6,14 @@ The served side is pinned by what it answers (its refusal's time, its k), not by
 import numpy as np
 import pytest
 
-from host.excite import home as stream_home
+from host.rules.excite import home as stream_home
 from host.base.rate import HOST_HZ
 from host.base.refused import Refused
 from host.safety import accel, admission
 from host.safety.admission import in_process
 from host.safety.guard import Safety
 from host.served import certjobs, realscripts
-from host.scriptmath import speed
+from host.rules.scriptmath import speed
 from core.rig import rig_of
 
 
@@ -108,7 +108,7 @@ def test_the_walk_answers_before_a_malformed_vmax_is_read(safety, home):
 
 
 class _Move:
-    """A min-jerk move of `T` s from `a` to `b` (host/plan.py's profile): the poses a plan commands, read by accel.ticks."""
+    """A min-jerk move of `T` s from `a` to `b` (host/rules/plan.py's profile): the poses a plan commands, read by accel.ticks."""
 
     def __init__(self, a, b, T: float):
         self.a, self.b, self.T = np.asarray(a, float), np.asarray(b, float), T

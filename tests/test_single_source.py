@@ -31,12 +31,12 @@ class Rule:
 PY = ("*.py",)
 RULES: dict[str, Rule] = {
     "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; the test copy counts too
-    "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/modereg.py",)),
-    "mode sets": Rule(r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0),  # derived from MODES' flags (host/modereg.py), never re-listed
+    "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/contract/modereg.py",)),
+    "mode sets": Rule(r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0),  # derived from MODES' flags (host/contract/modereg.py), never re-listed
     "ACTIONS": Rule(r'^ACTIONS = ', PY, only=("host/link/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
-    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/cranklevel/rigmap.py",)),  # the one rig map (host/cranklevel/rigmap.py)
+    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)),  # the one rig map (host/rules/rigmap.py)
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
@@ -117,7 +117,7 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
     return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
 
 
-RENAMED = {"host/legs/safety.py": "host/cranklevel/admit.py"}  # a file that moved: the same duplicate under its new name, not a new one
+RENAMED = {"host/legs/safety.py": "host/rules/admit.py"}  # a file that moved: the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

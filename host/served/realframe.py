@@ -15,7 +15,9 @@ from control.balancer import ControlSpec
 
 from host.calrun import zerocheck
 from host.emu import emutime, emuworld
-from host import leasing, modereg, robotjson
+from host import leasing
+from host.contract import modereg
+from host.rules import robotjson
 from ..safety import modegate
 from ..shadow import plantver
 from ..host import Hold

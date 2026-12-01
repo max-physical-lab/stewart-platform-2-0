@@ -3,7 +3,7 @@
 A Plant refuses, in this order (plant/plant.py Plant.__init__, which asks constrained() and build_check() below):
   1. the motion space: constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
   2. the build: build_check(xml) — content hashes of its inputs (`npm run assets`);
-and a session (the planner's chatter budget) by host/plan.py through delivery_check():
+and a session (the planner's chatter budget) by host/rules/plan.py through delivery_check():
   3. the delivery: delivery.json measured on this timing model (host/machine/timing.py; `npm run delivery`);
 plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.

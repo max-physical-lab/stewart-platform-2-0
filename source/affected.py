@@ -56,7 +56,7 @@ from .repoindex import PKG, Index
 GLOBAL = ("tests/conftest.py",)  # pyproject.toml and uv.lock: source/depchange.py
 PRODUCTS = ("web/assets", "cad/out")
 DEPTH = 1  # the changed test files and the ones that import or name a changed file
-HEAVY = {"plant/plant.py", "host/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes
+HEAVY = {"plant/plant.py", "host/rules/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes
 C_UNITS = "firmware/g474/"  # the G474 core's C unit tests (make -C firmware/g474 test): every file under it
 STAMP = ROOT / ".pytest_cache" / "sp2-products.json"
 JS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}/[^'"]+)['"]""")

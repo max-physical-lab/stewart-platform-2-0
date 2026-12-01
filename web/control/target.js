@@ -1,7 +1,7 @@
 // The Target's decisions (control/pose.js), the one owner of them: what the
 // target is, what the ghost shows, which pose the host is asked about. No
 // IK in the browser (CLAUDE.md rule 6): whether a pose closes is the host's
-// answer (POST /api/place, host/place.py), unless the pose is sure (wall.js:
+// answer (POST /api/place, host/rules/place.py), unless the pose is sure (wall.js:
 // one axis off the walls' target, inside its fresh interval: certified).
 //
 // State: the latest input P (the sliders' pose) and its verdict; the target

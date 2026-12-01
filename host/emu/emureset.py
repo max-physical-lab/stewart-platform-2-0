@@ -1,6 +1,6 @@
 """sim.reset and sim.kind on the emulated machine: a new emulator. The
 emulator's ball is compiled into its MuJoCo model and its firmware is a process of its own, so here the session is opened again as the
-hub's opening says (host/opening.py), the ball and the power changed: the old session is closed as an unplugged device's is (its drives
+hub's opening says (host/rules/opening.py), the ball and the power changed: the old session is closed as an unplugged device's is (its drives
 told stop), the hub absent while the new emulator comes up (its frames say why), then the new session is adopted held (host/served/reallive.py
 demote, adopt: nothing moves until a page releases and enables).
 

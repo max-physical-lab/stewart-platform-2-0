@@ -1,5 +1,5 @@
 // The host's refusals of this page's commands, put where the operator who sent one sees them. The host answers each with its verb row's
-// `widget` (host/verbs.py refusal) and the command's type (and action, for sim): the place comes from the widget's prefix first (power.* →
+// `widget` (host/contract/verbs.py refusal) and the command's type (and action, for sim): the place comes from the widget's prefix first (power.* →
 // the Power card, move.* → the Move card …), else from ROUTE, keyed by the type or type.action. The words are the host's, as sent (it
 // strips the command's own prefix). A refused mode is followed (the page takes the host's mode again). A refused stream is moot when this
 // page is no longer in Stream (another page left it: its frame says so) or a mode was just refused (the first target after it): it is

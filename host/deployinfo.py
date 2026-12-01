@@ -57,7 +57,7 @@ def calibration(spec) -> dict | None:
 def assets() -> dict:
     from source import assetsfresh  # the one freshness judgement (the deploy's and the harvest's)
 
-    from . import robotjson
+    from host.rules import robotjson
     try:
         robot_hash = robotjson.robot_hash(rig_of())
     except (OSError, ValueError):

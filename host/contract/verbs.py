@@ -1,4 +1,4 @@
-"""One verb table: the catalog is host/verbtable.py (its rows, VERBS); this module derives from them what used to be
+"""One verb table: the catalog is host/contract/verbtable.py (its rows, VERBS); this module derives from them what used to be
 written out several times — hwc's Policy per kind (host/policy.py POLICY / REAL_POLICY), the session's message types (KINDS), what is
 taken while the simulation is paused (TAKEN), hello.verbs, and whether a verb exists on this kind and rig (`allowed`).
 
@@ -47,7 +47,7 @@ class Arg:
 
 
 def args(spec: str) -> tuple[Arg, ...]:
-    """'mode:enum(host.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source.
+    """'mode:enum(host.contract.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source.
     A numeric bound and default follow the type: 'deg:num[-2,2]', 'ma:ma6[100,3000]=1000' (a bound is inclusive; `[`…`]` only)."""
     out = []
     for tok in spec.split():
@@ -94,8 +94,8 @@ class Verb:
 
 @functools.cache
 def rows() -> tuple[Verb, ...]:
-    """host/verbtable.py's VERBS, checked once: one row per (type, action), drives / coalesced uniform within a type."""
-    from .verbtable import VERBS  # the table imports Verb and args from here
+    """host/contract/verbtable.py's VERBS, checked once: one row per (type, action), drives / coalesced uniform within a type."""
+    from host.contract.verbtable import VERBS  # the table imports Verb and args from here
 
     assert len({v.key for v in VERBS}) == len(VERBS), "a (type, action) row twice"
     for t in {v.type for v in VERBS}:

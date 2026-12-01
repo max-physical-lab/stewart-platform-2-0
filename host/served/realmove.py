@@ -1,8 +1,8 @@
-"""Go on the served machine (host/served/reallive.py): {type: move, target, speed}, the minimum-jerk move of host/plan.py.
+"""Go on the served machine (host/served/reallive.py): {type: move, target, speed}, the minimum-jerk move of host/rules/plan.py.
 
 The certified way from the setpoint to `target` in the motion space (a rest
 outside it is left by its way out: host/safety/guard.py move), planned at `speed` (0 < speed <= 1: the share of the fastest move the drives allow,
-host/plan.py: T = Tmin / speed) and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
+host/rules/plan.py: T = Tmin / speed) and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
 process (host/safety/certify.py: on this process's GIL the tick would be made late by seconds), under what host/served/realscripts.py asks of a start: the
 machine on and its pose known, nothing already running, the lease the page's. The move ends in a Hold at its target the moment its time
 is up (`RealLive._watch`), or when its page is gone, a Stop comes, or the machine leaves `on`. While it is certified and planned the frames
@@ -22,7 +22,7 @@ from ..scriptrun import ScriptRun
 
 
 class Go:
-    """Host mode: `plan` (host/plan.py Plan or Path) from its first tick (t0), then the watchdog holds where it ends.
+    """Host mode: `plan` (host/rules/plan.py Plan or Path) from its first tick (t0), then the watchdog holds where it ends.
 
     The clock starts at the first tick that runs it, not when the Go is made: between the two the certification's handover waits for the
     tick's lock, and on a loaded host that took ~20 ms (12-01, felix under the lanes' load): a 0.1 s approach move then began 8 % along

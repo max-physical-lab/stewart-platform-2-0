@@ -14,7 +14,7 @@ WAY_STEP per sample), slightly toward the target among equals; every sample
 is fed to the same rule as the straight line's, the direction taken anew
 every CHUNK samples, until a sample is in the space with the error ball (then
 the rest is a move: host/safety/guard.py). The waypoints (each chunk's end) are
-what the host drives through (host/plan.py plan_path), at rest at each.
+what the host drives through (host/rules/plan.py plan_path), at rest at each.
 Refused when no direction shrinks every deficit (a local minimum: the reason
 names the deficits that bind), when the rule refuses a sample, or past
 MAX_SAMPLES.

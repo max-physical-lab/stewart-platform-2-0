@@ -1,4 +1,4 @@
-"""Steps 6-7: the drives' response (kp, kv, td, ceilings, J0 from the `host.excite` stream and the hammer tap) and the camera's
+"""Steps 6-7: the drives' response (kp, kv, td, ceilings, J0 from the `host.rules.excite` stream and the hammer tap) and the camera's
 latency (the markers against the encoders, three shakes), with the H7 stop (docs/bringup.md §3, §4, §9 H7; ident/servo.py,
 ident/tapfit.py, ident/latency.py).
 """
@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from host import excite as stream
+from host.rules import excite as stream
 
 from . import latency, servo
 from host.cal.calfile import Outcome
@@ -26,7 +26,7 @@ TD_MAX = 6e-3  # s: tolerated 2-4 ms extra (Balance), more is a different machin
 H7 = 0.030  # s: Return needs the camera's exposure -> host latency under this
 SPREAD_PASS, SPREAD_EARLY = 0.5e-3, 3e-3  # s: the repeats' sd the real camera shows (+-0.5 ms); above 3 ms use the early end
 REPEATS = 3
-RECIPE_DRY = ("Plate level (after level), hand on the supply, 0x9D at 129 deg motor: stream host.excite.excite(t, {s}) from home for\n"
+RECIPE_DRY = ("Plate level (after level), hand on the supply, 0x9D at 129 deg motor: stream host.rules.excite.excite(t, {s}) from home for\n"
               "{T:.1f} s with the host's Recorder on and save the Run to <dir>/runs/servo_dry_{s}.npz. Then `servo --scale {s}`.")
 RECIPE_SERVO = ("After both dry runs passed: the full stream (scale 1) -> <dir>/runs/servo.npz; then the hammer tap straight down at the centre\n"
                 "(soft mallet / fingertip, ~0.1-0.2 N.s, one hit, no follow-through; hold still >= 0.8 s before, record >= 1 s after) -> tap.npz\n"

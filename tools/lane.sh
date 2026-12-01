@@ -21,7 +21,7 @@
 # allowance, and `--memguard`, a watchdog started like `--guard`, SIGSTOPs the newest job's tree when the machine
 # runs out of memory or pages and SIGCONTs it when there is room (docs/compute.md). A sim process held
 # 2.1–2.6 GB until the plant and the host's dynamics dropped the visual
-# meshes (plant/visual.py, host/dynamics.py: Plant('golf') 941 → 108 MB);
+# meshes (plant/visual.py, host/rules/dynamics.py: Plant('golf') 941 → 108 MB);
 # a live session with the camera now peaks at 0.66–0.73 GB (1.5–1.6 GB with the
 # meshes; `footprint`). A branch cut before that (3d3dc1f) still holds 2.5 GB
 # a process: the default reads which one the caller runs.

@@ -1,6 +1,6 @@
-"""The rows of the one verb table (host/verbs.py derives everything from them; `uv run python -m host.client verbs` prints what the hub takes).
+"""The rows of the one verb table (host/contract/verbs.py derives everything from them; `uv run python -m host.client verbs` prints what the hub takes).
 
-A new verb is a row here; a row's name never changes (a new row replaces it). Import through host.verbs
+A new verb is a row here; a row's name never changes (a new row replaces it). Import through host.contract.verbs
 (`verbs.rows()`): this module imports its types from there."""
 
 from __future__ import annotations
@@ -8,11 +8,11 @@ from __future__ import annotations
 from dataclasses import replace
 
 from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
-from .verbs import BOTH, CRANK, EMU, Verb, args
+from host.contract.verbs import BOTH, CRANK, EMU, Verb, args
 from host.world.world import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
-MODE_ENUM = "enum(host.modereg:MODES)"
+MODE_ENUM = "enum(host.contract.modereg:MODES)"
 LENS_SECONDS = (1, 600)  # s: a hand-held lens recording's length (calrun.lens.record; the page and the host read it from hello.verbs)
 LENS_SECONDS_DEFAULT = 120
 GESTURE = "a continuous gesture of the page's; an agent uses move or run"

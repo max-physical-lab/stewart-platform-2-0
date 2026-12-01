@@ -2,7 +2,7 @@
 plant is named by its version (a sha of the fitted drive and inertia), which the hello carries and a floor records: a floor measured
 on one plant is stale on another.
 
-Pure except `fit_from_calibration`, which reads the calibration file (host/applied.py) and refuses when the servo was not fitted."""
+Pure except `fit_from_calibration`, which reads the calibration file (host/rules/applied.py) and refuses when the servo was not fitted."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def fit_from_calibration(choice: str, path=None) -> dict | None:
     if choice != CALIBRATED:
         raise ValueError(f"plant {choice!r}: one of {NOMINAL}, {CALIBRATED}")
     from core import paths  # the calibration file's place
-    from host.applied import Applied
+    from host.rules.applied import Applied
     from host.cal.calstore import CalStore
 
     path = Path(paths.calibration_path() if path is None else path)

@@ -10,7 +10,7 @@ from host import machsel
 from host.host import Follow, Hold
 from host.served.realscripts import DEFAULTS
 from host.served.realsession import Session
-from host.excite import excite
+from host.rules.excite import excite
 from host.cal.calibrate import HOME
 from tests.realws import enable_at_rest
 

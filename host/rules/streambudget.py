@@ -1,4 +1,4 @@
-"""The streaming setpoint filter's budget (host/setpoint.py): host/plan.py's
+"""The streaming setpoint filter's budget (host/rules/setpoint.py): host/rules/plan.py's
 budget in joint space at a pose, held on the actual motion. Its
 acceleration steps (a new target, the speed cap), where a min-jerk plan's
 does not: its room holds the peak of the servo's catch-up (catch_up).
@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from .dynamics import SI, Dynamics, ReachBoundary, model_for
-from .streamparts import CrankBudget, GravityLimit, Local  # noqa: F401 (the stream filter's parts: streamparts.py, re-exported)
+from host.rules.dynamics import SI, Dynamics, ReachBoundary, model_for
+from host.rules.streamparts import CrankBudget, GravityLimit, Local  # noqa: F401 (the stream filter's parts: streamparts.py, re-exported)
 from host.machine.machine import ACC
-from .plan import budget
+from host.rules.plan import budget
 
 
 def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,
@@ -94,14 +94,14 @@ class StreamBudget:
 
 
 def stream_filter(rig: dict, rate: float, start=None):
-    """The platform's one stream filter (host/setpoint.py): StreamBudget at the setpoint's own pose (a dynamics model each REFRESH, as the
+    """The platform's one stream filter (host/rules/setpoint.py): StreamBudget at the setpoint's own pose (a dynamics model each REFRESH, as the
     simulation's), and the refused stream's own model for `holds`, built when first asked. The simulation's Motion and the real machine's
     Stream both take it from here (the earlier 6-D table held unreachable corners in every cell). Its
     steps are held to the crank's cap as the runtime guard reads it, on the platform's IK (host/safety/accel.py)."""
     from kin.crank import CrankIK
 
-    from .safety.accel import CrankCap
-    from .setpoint import StreamFilter
+    from host.safety.accel import CrankCap
+    from host.rules.setpoint import StreamFilter
 
     budget, check = StreamBudget(model_for(rig), rate), []
 

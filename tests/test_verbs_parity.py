@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from host import verbs
+from host.contract import verbs
 
 
 def test_cli_none_has_reason():
@@ -128,7 +128,7 @@ def _arg(a) -> dict:
 
 def fixture() -> list[dict]:
     """Every row of the table: its widget (null: none), and its arguments, which the page's widget placeholders read."""
-    from host import verbs
+    from host.contract import verbs
 
     return [{"verb": v.name, "widget": v.widget, "args": {a.name: _arg(a) for a in v.args}} for v in verbs.rows()]
 

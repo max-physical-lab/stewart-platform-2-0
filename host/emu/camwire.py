@@ -10,7 +10,7 @@ after it; `pump` then writes each frame that is in (its ready time passed) as on
     ROW  "<5d": t, ready (plant s), u, v (px; NaN: not seen), d (px; NaN: none)
     TRUTH "<7d" (--camera-truth, tests only): the row and the ball's true x, y on the plate (mm)
 
-The ball: `ball <act> [json]`, act one of host/verbtable.py BALL_ACTIONS (host/world/world.py ball, the page's own actions). A push ends
+The ball: `ball <act> [json]`, act one of host/contract/verbtable.py BALL_ACTIONS (host/world/world.py ball, the page's own actions). A push ends
 on a schedule: this wire is world.ball's runner (`at`), its due actions run on the plant when the world reaches them (the serving
 loop advances no further than `next_event`). The plant is the inner Plant, unpowered as the emulator's is: world.ball's paths
 (pitch.release, _let_go: flush, release_ball, placed, park_ball, kick, push) read only Plant state.

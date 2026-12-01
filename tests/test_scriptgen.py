@@ -7,7 +7,7 @@ import pytest
 
 from host.served import realscripts
 from host import scriptgen
-from host import scriptmath
+from host.rules import scriptmath
 from host.cal.calibrate import HOME
 
 AMP = np.array([5, 5, 10, 3, 3, 4.0])
@@ -38,7 +38,7 @@ def test_a_stretched_script_is_the_same_path_in_more_time():
 
 
 def test_a_stretched_script_keeps_its_push_in_the_same_window_scaled_by_k():
-    from host.scriptmath import Script
+    from host.rules.scriptmath import Script
 
     push = ((10, 0, 0, 0, 0, 0), 0.1, 0.6)
     s = Script("push", lambda t: np.zeros(6), 1.0, push)
@@ -67,7 +67,7 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
 
 def test_a_non_finite_crank_motion_is_refused_not_slowed_by_one():
     """A NaN peak would make max(1.0, peak/cap, …) read as k = 1 (no slow-down): the speed rule refuses it instead."""
-    from host.scriptmath import Script
+    from host.rules.scriptmath import Script
 
     nanpeak = Script("nan", lambda t: np.full(6, np.nan), 1.0)
     with pytest.raises(ValueError, match="non-finite"):
@@ -88,7 +88,7 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
     """2026-11-30: a script is certified at the acceleration cap too, on its continuous peak (scriptmath.FINE), so the runtime guard
     (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
     from host.safety import accel
-    from host.dynamics import Dynamics
+    from host.rules.dynamics import Dynamics
     from host.base.rate import HOST_HZ
     from core.rig import rig_of
 

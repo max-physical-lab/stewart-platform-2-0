@@ -22,7 +22,7 @@ class Walks:
     def __init__(self, signature: str):
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
-        from ..dynamics import model_for
+        from host.rules.dynamics import model_for
         from core.rig import rig_of
         try:
             model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go

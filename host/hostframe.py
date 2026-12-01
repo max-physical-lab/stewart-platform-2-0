@@ -27,11 +27,11 @@ from space.platform import Platform
 
 from .link.fwcfg import const
 from .cal import calib
-from . import verbs
+from host.contract import verbs
 from .safety import powerrules, powerview
 from .leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
-from .plan import TORQUE_SHARE
+from host.rules.plan import TORQUE_SHARE
 from host.base.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
 from .scripts import SCRIPTS
 

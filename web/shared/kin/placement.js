@@ -1,5 +1,5 @@
 // Where every part is, for this machine: part id -> {R,t} at a pose and a joint vector the host solved (frames,
-// /api/place, recorded runs: host/served/realframe.py, host/place.py). The pages compose the forward chain (no IK in the
+// /api/place, recorded runs: host/served/realframe.py, host/rules/place.py). The pages compose the forward chain (no IK in the
 // browser, CLAUDE.md rule 6) with hwc's tree FK (hwc/shared/kin/fk.js) over rig.json read as a robot by hwc's v1
 // adapter (kin/rigv1.js): the plate (the base, euler6 about rig.platform.center), each leg a chain of 6 bodies,
 // gearbox pulleys (rig.legs[i].drive) turning at gain × the crank. What is Stewart's stays here: the plate with its

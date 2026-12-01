@@ -25,8 +25,8 @@ from hwc import run as hwcrun
 
 from core import paths
 from core.rig import rig_of
-from host import robotjson
-from host.cranklevel.rigmap import to_target
+from host.rules import robotjson
+from host.rules.rigmap import to_target
 from host.tapes import tape, tapestat
 from host.tapes.tape import TapeFile, json_safe, run_meta
 from plant import joints
@@ -86,7 +86,7 @@ def crank_check(rec: TapeFile) -> float | None:
         return None
     x = np.array([p["r_deg"] for p in T], float) + z
     th = np.array([p["theta_read"] for p in T], float)
-    return float(np.abs(th - to_target("crank", x)).max())  # the one map (host/cranklevel/rigmap.py)
+    return float(np.abs(th - to_target("crank", x)).max())  # the one map (host/rules/rigmap.py)
 
 
 def _tape_meta(rec: TapeFile, path: Path) -> dict:
@@ -95,7 +95,7 @@ def _tape_meta(rec: TapeFile, path: Path) -> dict:
 
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
-    from host.hostframe import Aim  # MuJoCo: host/hostframe.py -> host/plan.py; this is an offline tool
+    from host.hostframe import Aim  # MuJoCo: host/hostframe.py -> host/rules/plan.py; this is an offline tool
     from host.host import ZERO
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]

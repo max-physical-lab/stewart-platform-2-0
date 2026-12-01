@@ -6,10 +6,10 @@ import json
 import numpy as np
 import pytest
 
-from host.dynamics import Dynamics
+from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
-from host.plan import plan_move
+from host.rules.plan import plan_move
 from host.runner import Runner
 from space.scene import ASSETS
 

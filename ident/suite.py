@@ -14,7 +14,7 @@ import numpy as np
 
 from host.cal.calibrate import HOME
 from host.sense.marker import pose_from_pixels
-from host.excite import square
+from host.rules.excite import square
 from core.profile import smoothstep
 
 # metric -> (relative tolerance, absolute floor): sim and real agree when |a − b| ≤ max(rel·|b|, floor)

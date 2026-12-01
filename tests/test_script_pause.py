@@ -33,7 +33,7 @@ def test_the_clock_holds_on_a_pause_and_carries_on_on_a_resume():
 
 
 def test_a_platform_script_pauses_on_its_clock_and_is_still_on_its_home_first():
-    class Home:  # the way home: a time-based move (host/plan.py's planned move has T, end and a call)
+    class Home:  # the way home: a time-based move (host/rules/plan.py's planned move has T, end and a call)
         T, end = 0.2, np.zeros(6)
 
         def __call__(self, tau):

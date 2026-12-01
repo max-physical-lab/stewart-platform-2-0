@@ -5,7 +5,8 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
-from host import hostframe, verbs
+from host import hostframe
+from host.contract import verbs
 from host.world import launch, pitch
 from hw.drop import judge_table
 

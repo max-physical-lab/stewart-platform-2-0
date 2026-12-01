@@ -13,7 +13,7 @@ from .sim import World
 
 def job(a):
     kind, name, w, cal = a
-    from host import excite as stream
+    from host.rules import excite as stream
 
     from host.cal import levelhold as level
     from . import sim, suite

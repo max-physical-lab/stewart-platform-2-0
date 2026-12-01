@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from kin.crank import CrankIK
-from host.cranklevel.rigmap import to_target
+from host.rules.rigmap import to_target
 from core.profile import min_jerk_u
 from core.rig import rig_bytes
 

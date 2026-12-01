@@ -34,12 +34,12 @@ def twin_of(ball: str):
 def home_plan(safety: Safety, rig: dict[str, Any], rate: float, start: ArrayLike, home: ArrayLike, speed: float = 0.5,
               cancelled: Callable[[], bool] = lambda: False, progress: Callable[[str, float], None] | None = None):
     """The way from `start` to `home` certified in the motion space (host/safety/guard.py move: ValueError if it leaves it) and planned
-    (host/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own); its crank acceleration at the tick
+    (host/rules/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own); its crank acceleration at the tick
     is held to the cap here (host/safety/accel.py: ValueError, refused before it runs; the runtime guard in realrun is the detector).
     `progress(stage, fraction)` hears each stage (a way out's walk its own: host/safety/guard.py), `cancelled()` stops a way out between samples."""
     from ..safety import admission
-    from ..dynamics import model_for
-    from ..plan import plan_path
+    from host.rules.dynamics import model_for
+    from host.rules.plan import plan_path
 
     say = progress or (lambda stage, fraction: None)
     say("certifying the way", 0.0)

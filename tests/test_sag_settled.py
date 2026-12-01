@@ -1,6 +1,6 @@
 """docs/simulation.md sag row: a machine held at a commanded pose rests where gravity puts it. The fitted drives
 are proportional only (no integral action, docs/simulation.md), so the settled plate sits off the pose by the
-model's static sag (host/dynamics.py Dynamics.sag: each crank off by g/K through Jq). Measured on the live
+model's static sag (host/rules/dynamics.py Dynamics.sag: each crank off by g/K through Jq). Measured on the live
 machine (host/emu/cmachine.py), settled 0.5 s after the move."""
 
 import json
@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pytest
 
-from host.dynamics import Dynamics
+from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
 from core.profile import along

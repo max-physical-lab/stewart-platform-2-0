@@ -1,5 +1,5 @@
 """The verb registry (#1, #3, #6): a handler per verb row on each machine, one check order for admission (host/policy.py admit_common), the
-refusal's one shape (host/verbs.py refusal: code, widget, the message without the command's own prefix), the bounds a row declares
+refusal's one shape (host/contract/verbs.py refusal: code, widget, the message without the command's own prefix), the bounds a row declares
 (verbs.check, the CLI's and the page's), and the real machine's order (lease re-checked before any handler; a device check before the lease).
 The hello rows the playground builds its messages from are pinned to tests/verb_rows.json (the JS fixture)."""
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from host.calrun import calreads
-from host import verbs
+from host.contract import verbs
 from host.served import realcmd
 from host.policy import REAL_POLICY, admit_common
 

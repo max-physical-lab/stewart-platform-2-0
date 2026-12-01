@@ -119,7 +119,7 @@ class CrankIK:
         between calls: the cache changes the cost, and the result within tol),
         Newton if that stalls or leaves the workspace; raises if neither converges.
         chord=False: Newton alone, the result a function of (q, guess) only, not of
-        the calls before (host/level.py: the tick's and the planner worker's copies agree)."""
+        the calls before (host/rules/level.py: the tick's and the planner worker's copies agree)."""
         q = np.asarray(q, float)
         x = None if self._fk_J is None or not chord else self._newton(q, guess, tol, iters, self._fk_J)
         x = self._newton(q, guess, tol, iters, None) if x is None else x

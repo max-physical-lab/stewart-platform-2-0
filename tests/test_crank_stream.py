@@ -1,5 +1,5 @@
-"""The crank-level rig's stream: the legs follow a streamed target theta through the one stream filter (host/setpoint.py) on the rig's
-budget (host/streamparts.py CrankBudget: the speed ceiling is MOVE_PEAK_MAX, the room is accel.A_LIM): no leg's commanded speed is above
+"""The crank-level rig's stream: the legs follow a streamed target theta through the one stream filter (host/rules/setpoint.py) on the rig's
+budget (host/rules/streamparts.py CrankBudget: the speed ceiling is MOVE_PEAK_MAX, the room is accel.A_LIM): no leg's commanded speed is above
 the ceiling, no acceleration above the cap, and a re-target replaces the last one. A move or a run takes the legs: a stream is refused then."""
 
 import numpy as np
@@ -9,7 +9,7 @@ from host.safety import accel
 from host.cranklevel import rigverbs as crank
 from host.base.refused import Refused
 from host.base.rigdata import MOVE_PEAK_MAX
-from host.cranklevel.rigmap import to_crank
+from host.rules.rigmap import to_crank
 from tests.test_crankrig_engine import Machine, engine, tick
 
 

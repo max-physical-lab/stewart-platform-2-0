@@ -1,4 +1,4 @@
-"""The chatter budget (host/plan.py) against the drives' α_cmd ripple on the
+"""The chatter budget (host/rules/plan.py) against the drives' α_cmd ripple on the
 machine model (host/delivery.py: the C firmware on host/emu/cmachine.py): the live timing's is measured over
 the G474's phases into web/assets/delivery.json, which must reproduce from the model and which the budget must
 carry. Locked to each drive's tick (firmware/g474/core fw_send.c) the worst is the pattern's gap: the reference
@@ -11,9 +11,9 @@ import pytest
 
 from hw.drive import DRIVE_TICK
 from host.delivery import OUT, PHASES, RATE_INT, SEEDS, _run
-from host.dynamics import Dynamics
+from host.rules.dynamics import Dynamics
 from host.link.fwcfg import const
-from host.plan import budget
+from host.rules.plan import budget
 
 
 def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):

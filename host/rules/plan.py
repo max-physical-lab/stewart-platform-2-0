@@ -1,4 +1,4 @@
-"""Host motion planning from the platform's dynamics (host/dynamics.py) and
+"""Host motion planning from the platform's dynamics (host/rules/dynamics.py) and
 the fitted servo (servo.json).
 
 plan_move: point-to-point move as a straight line in pose space timed by the
@@ -25,7 +25,7 @@ Bounding |g + c/T²| by |g| + |c|/T² makes the torque bound a quadratic in
 One knob: speed s ∈ (0, 1] -> T = T_min / s.
 
 The same budget in joint space at a pose, for the streaming setpoint
-filter: host/streambudget.py.
+filter: host/rules/streambudget.py.
 """
 
 from __future__ import annotations
@@ -36,9 +36,9 @@ import numpy as np
 
 from hw.servo import RPM
 
-from .safety.accel import A_PLAN
-from .planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/planning.py, pure; re-exported here for the platform's callers)
-from .dynamics import Dynamics
+from host.safety.accel import A_PLAN
+from host.rules.planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/rules/planning.py, pure; re-exported here for the platform's callers)
+from host.rules.dynamics import Dynamics
 from host.machine.timing import check_rate, spread
 
 # Share of the fitted acceleration ceiling a plan may use; the rest is the

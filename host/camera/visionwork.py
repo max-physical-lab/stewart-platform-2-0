@@ -1,5 +1,5 @@
 """The skip monitor's judge, in a child process of its own: one still's crank errors against the legs the host drives: the
-geometric identification the session applies (host/applied.py geom, passed with each still: host/cal/geomjudge.py GeomModel, 12-01), else
+geometric identification the session applies (host/rules/applied.py geom, passed with each still: host/cal/geomjudge.py GeomModel, 12-01), else
 the board model the baseline fit wrote in the store (host/calrun/skipwatch.py Model). The judge never takes an identification the host does not
 drive (one accepted after the session opened is the next session's): its errors are in the host's frame. `model_kind` says what a store holds.
 
@@ -40,7 +40,7 @@ def model_kind(doc: dict) -> str | None:
 
 
 def applied_geom(live) -> dict | None:
-    """The identification the live session's host drives (host/applied.py geom), None: CAD's (or no session)."""
+    """The identification the live session's host drives (host/rules/applied.py geom), None: CAD's (or no session)."""
     return live.session.applied.geom
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.level import RAMP_ACC, ramp
+from host.rules.level import RAMP_ACC, ramp
 from host.safety.accel import A_CLEAN_OBS, A_LIM, A_MOTOR_BOUND, A_PLAN, A_SLIP_OBS, A_TRIM, AccelGuard, plannable, within
 
 

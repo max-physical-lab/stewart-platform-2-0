@@ -5,7 +5,7 @@ above both and runs as its own command after the leaf judge (source/assetsfresh.
 
 felix-run asks it before shipping a checkout's assets; the deploy and the harvest ask only the leaf judge. Built from different builds
 (a mixed pair: felix's rig with this checkout's stewart.xml) each closes alone, but not together. At the zero pose, with the cranks from
-the IK and every passive joint at its layout (host/dynamics.py: every loop closes at pose 0), a matched pair's mounts meet their sockets
+the IK and every passive joint at its layout (host/rules/dynamics.py: every loop closes at pose 0), a matched pair's mounts meet their sockets
 to ~0; the check allows TOL_MM. Nothing is closed by a solver: a solver would absorb a few mm and hide the mismatch.
 """
 
@@ -24,11 +24,11 @@ TOL_MM = 0.01  # a mount misses its socket at the zero pose by more than this: t
 
 def pair_gap(assets: Path) -> float:
     """The largest mount-to-socket gap (mm) of any leg at the zero pose, the cranks from the IK and each passive joint at its
-    layout (host/dynamics.py's own model of the loops): a Dynamics built on rig.json and stewart.xml, read, not closed."""
+    layout (host/rules/dynamics.py's own model of the loops): a Dynamics built on rig.json and stewart.xml, read, not closed."""
     import mujoco  # the model's own libraries, loaded only for the pair check
     import numpy as np
 
-    from host.dynamics import Dynamics
+    from host.rules.dynamics import Dynamics
     from kin.crank import pose_rotation
 
     rig = rig_of(assets)
@@ -44,7 +44,7 @@ def pair_gap(assets: Path) -> float:
     mujoco.mju_mat2Quat(quat, pose_rotation(*pose[3:]).ravel())
     d.qpos[dyn.plate_q:dyn.plate_q + 7] = [*(dyn.center + pose[:3] * 1e-3), *quat]
     d.qpos[dyn.passive_adr] = dyn.home
-    r, _ = dyn._loops()  # the model's own loop residual (host/dynamics.py _loops), read here, not closed
+    r, _ = dyn._loops()  # the model's own loop residual (host/rules/dynamics.py _loops), read here, not closed
     return float(np.linalg.norm(r.reshape(-1, 6)[:, :3], axis=1).max() * 1e3)
 
 

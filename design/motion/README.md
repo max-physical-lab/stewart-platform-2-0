@@ -2,8 +2,8 @@
 
 > The study's scripts and outputs (`b1*.py`, `b2_streams.py`, `topp*.py`, `scurve.py`, `smooth.py`, `sequence.py`, `relaxed.py`, `validate_grid.py`, `common.py`, `grid.py`, `out/*.json`) were removed after the verdict; they are at `fc0db695` (`git show fc0db695:design/motion/<file>`).
 
-Verdict (2026-11-29): **no time-optimal planner or Ruckig smoothing is adopted.** The host keeps min-jerk (`host/plan.py`) for
-moves and the second-order `StreamFilter` (`host/setpoint.py`, kernel `host/setpoint_kernel.py`) for streams. Nothing here is
+Verdict (2026-11-29): **no time-optimal planner or Ruckig smoothing is adopted.** The host keeps min-jerk (`host/rules/plan.py`) for
+moves and the second-order `StreamFilter` (`host/rules/setpoint.py`, kernel `host/rules/setpoint_kernel.py`) for streams. Nothing here is
 imported by the host. The time bar (median time gain ≥ 20 % over min-jerk) is not met by any candidate that passes the
 gearbox and torque-share criteria.
 
@@ -19,7 +19,7 @@ gearbox and torque-share criteria.
 
 ## 2. Setup
 
-- Model: `host/dynamics.py` `Dynamics` on the built `stewart.xml`; budget `host/plan.py` `budget(dyn, 800 Hz)`: per-leg motor
+- Model: `host/rules/dynamics.py` `Dynamics` on the built `stewart.xml`; budget `host/rules/plan.py` `budget(dyn, 800 Hz)`: per-leg motor
   acceleration `per_torque·|τ| + chatter·|q̇| ≤ min(a_max, p_max/(N|q̇|))`; crank speed cap `w_max` = 16.36 rad/s (2500 RPM / 16).
 - Spread: `common.py` reads the stored delivery spread (0.00263 s, `host/delivery.py`) without re-measuring; every result carries
   `stale_spread: true`.

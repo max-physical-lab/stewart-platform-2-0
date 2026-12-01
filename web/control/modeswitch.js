@@ -1,4 +1,4 @@
-// The mode switch at the top of Pose control (posecontrol.js): the host's modes (hello.modes, host/modereg.py) as one
+// The mode switch at the top of Pose control (posecontrol.js): the host's modes (hello.modes, host/contract/modereg.py) as one
 // segmented control, a group each (Hold | Streaming | Position | Auto: the host's `group`, never the page's). A pill
 // whose mode may not run now is disabled, its title the host's words for why (modebar.js lockModes). It was the console's
 // MODE row; it lives with the controls it switches (user 11-30).

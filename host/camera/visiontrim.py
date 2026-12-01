@@ -9,7 +9,7 @@ Computes what the judge does not: a per-leg median and MAD spread over trusted r
               `cal`), so a row exposed before an increment says what that increment already took
     estimate  after N such rows, per leg the median of e and its spread (1.4826 · MAD)
     apply     each leg whose |median| clears DEAD = 3 · max(spread, FLOOR) / √N: trim by −median (the leg moves by it: the host ramps its
-              trim at host/level.py RAMP under whatever the mode sends). No size limit of its own: the bound is the rows' (trusted, and
+              trim at host/rules/level.py RAMP under whatever the mode sends). No size limit of its own: the bound is the rows' (trusted, and
               agreeing within the deadband); beyond MAX_ZERO the file holds it in trim_pending (host/calrun/caltrim.py) until a Calibrate
               (host/camera/visionzero.py) folds it into whole turns
 

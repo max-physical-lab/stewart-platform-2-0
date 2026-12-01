@@ -45,7 +45,7 @@ export function makeBallDash(desk, feed) {
       const rows = [ball && [...ball.pos, Math.hypot(...ball.pos), ball.speed],
         est && [...est.pos, Math.hypot(...est.pos), Math.hypot(...est.vel)]];
       rows.forEach((v, i) => cells[i].forEach((c, k) => put(c, num(v ? v[k] : null, k === 3 ? 0 : 1))));
-      const deg = Math.hypot(host.setpoint[3], host.setpoint[4]); // small angles: the plate's tilt
+      const deg = Math.hypot(host.rules.setpoint[3], host.rules.setpoint[4]); // small angles: the plate's tilt
       const ww = tiltMax ? `${Math.min(100, (100 * deg) / tiltMax).toFixed(1)}%` : '0%';
       if (ww !== width) fill.style.width = width = ww;
       const cls = `fill${tiltMax && deg >= tiltMax - 0.05 ? ' alarm' : ''}`;

@@ -1,5 +1,5 @@
 // This machine's handle on the drawn robot (hwc's attachRobot over rig.json read by the v1 adapter): a pose with its
-// joint vector (frames, recorded runs), or a pose the host solves for (setPose: POST /api/place, host/place.py).
+// joint vector (frames, recorded runs), or a pose the host solves for (setPose: POST /api/place, host/rules/place.py).
 // No IK in the browser (CLAUDE.md rule 6): the forward chain is composed from the joints (hwc's tree FK).
 import { ask } from './inspect.js';
 import { DEG_PER_RAD } from './units.js';
@@ -16,7 +16,7 @@ export function attachRig(drawn) {
   const place = (pose, joints) => { asked++; draw(pose, joints); };
   const show = (state) => { asked++; drawn.show(state); }; // a state the host placed (a joint turned alone)
 
-  // Pose -> the host's IK from the last drawn (its branch: host/place.py
+  // Pose -> the host's IK from the last drawn (its branch: host/rules/place.py
   // `from`; if the way from there fails, from pose 0, as the host's report
   // solves it), drawn if it closes. Resolves { ok, crankDeg (the answer's; if
   // none closes, those drawn when it was asked: null before anything was), failed, why (the

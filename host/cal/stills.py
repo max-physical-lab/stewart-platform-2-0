@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host.cranklevel.rigmap import to_crank  # the one definition of the crank map
+from host.rules.rigmap import to_crank  # the one definition of the crank map
 
 # a still: this long (s), every leg within STILL_DEG of its first frame (0.05° of crank ≈ 0.1 mm of plate: the real gate), the
 # corners' median shift within STILL_PX (a median: one frame's 0.1–0.2 px noise peaks past 0.5 px over 140 coordinates)

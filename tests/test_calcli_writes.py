@@ -20,7 +20,7 @@ from host.cal import calcli, calhist
 from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
 from host.served import relink as relink_mod
-from host.opening import Opening
+from host.rules.opening import Opening
 from host.served import realbuild
 from host.served.reallive import RealLive
 from host.served.realsession import Session

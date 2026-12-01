@@ -16,7 +16,7 @@ from hwc.project import ConfigError
 
 from plant.plant import ASSETS
 from evals import record as record_mod
-from host import robotjson
+from host.rules import robotjson
 from host.tapes.tape_export import run_doc, write_doc
 from host.server import make_app
 

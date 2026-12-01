@@ -1,4 +1,4 @@
-"""The stream filter's numba step (host/setpoint_kernel.py) against the numpy it replaced, bit for bit:
+"""The stream filter's numba step (host/rules/setpoint_kernel.py) against the numpy it replaced, bit for bit:
 the filter's x and v after every tick on real budgets (a sway, a jumping slider, a takeover past W that
 brakes, a held target settling to still, a clock going back, a long gap), and the two reductions it writes
 out by hand (numpy's BLAS: A·u and (y∘c)·Vᵀ) on random data of wide dynamic range. Class (b), tests/floatcmp.py:
@@ -15,11 +15,11 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host import setpoint_kernel as kern
-from host.dynamics import Dynamics
-from host.streambudget import Local, StreamBudget
+from host.rules import setpoint_kernel as kern
+from host.rules.dynamics import Dynamics
+from host.rules.streambudget import Local, StreamBudget
 from host.scripts import SCRIPTS
-from host.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
+from host.rules.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
 from source.platform import mirrors_accelerate
 from tests.floatcmp import EPS, same
 
@@ -37,7 +37,7 @@ def _fit(M, u, cap, s_max=1.0):
 
 
 class Numpy(StreamFilter):
-    """host/setpoint.py as it was before the kernel (numpy: `Local.peak`, `@`), its tick verbatim."""
+    """host/rules/setpoint.py as it was before the kernel (numpy: `Local.peak`, `@`), its tick verbatim."""
     braked = 0
 
     def _refresh(self, t):

@@ -10,7 +10,7 @@ import pytest
 from host.cal import bringup_steps
 from ident import bringup, latency, steps
 from host.cal import calibrate as C
-from host.applied import Applied
+from host.rules.applied import Applied
 from ident.sim import world_of
 from host.cal.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from ident.ctx import Ctx

@@ -6,7 +6,7 @@ crank-level rig's door (its lock, its own checks; the skip source is host/calrun
 to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
 
 A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
-The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/verbs.py `check`), not repeated here."""
+The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/contract/verbs.py `check`), not repeated here."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from core.profile import min_jerk
 from host.base.refused import Refused
 from host.base.rigdata import TRIM_PEAK
-from host.cranklevel.rigmap import to_crank
+from host.rules.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`

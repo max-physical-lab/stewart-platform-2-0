@@ -39,7 +39,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     """`name` on a new simulated machine; `spaces`: the motion spaces (host/safety/guard.py Safety) kept between runs, by signature."""
     from plant import joints
 
-    from .dynamics import model_for
+    from host.rules.dynamics import model_for
     from .served.siminproc import assemble
     from .hostframe import block, drawn
     from host.base.rate import HOST_HZ

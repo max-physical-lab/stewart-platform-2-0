@@ -217,11 +217,11 @@ type = "layers"
 containers = ["host"]
 layers = [
     "analysis : assetspair : busload : cal.calcli : client : deploygate : deployinfo : hubs : inspect : preflight : routetable : server",
-    "automodes : backends : calrun : camera : cranklevel.rigengine : cranklevel.rigfold : cranklevel.rigverbs : delivery : host : hostframe : kernwarm : leasing : machsel : modectx : modes : policy : posehold : powerverb : rangeverb : ready : runner : safety.modegate : scriptgen : scriptrun : scripts : scriptverb : served : shadow : simtrial : simulate : streamverb : tapes.holdtap : tapes.tape_export",
-    "applied : cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : cranklevel.admit : cranklevel.rigmap : dynamics : excite : level : modereg : opening : place : plan : planning : robotjson : safety.accel : safety.admission : safety.certify : safety.continuity : safety.crankway : safety.escape : safety.guard : safety.ladder : safety.lastpose : safety.powerrules : safety.powerview : safety.recover : safety.trialmeter : safety.wallgate : safety.wayout : scriptmath : setpoint : setpoint_kernel : streambudget : streamparts : tapes.runlog : tapes.tape : tapes.tapeout : tapes.tapestat : verbs : verbtable",
+    "automodes : backends : calrun : camera : cranklevel : delivery : host : hostframe : kernwarm : leasing : machsel : modectx : modes : policy : posehold : powerverb : rangeverb : ready : runner : safety.modegate : scriptgen : scriptrun : scripts : scriptverb : served : shadow : simtrial : simulate : streamverb : tapes.holdtap : tapes.tape_export",
+    "cal.boardfit : cal.boardhome : cal.boardstore : cal.bringup_steps : cal.calfile : cal.calhist : cal.calib : cal.calibrate : cal.calstore : cal.camnoise : cal.extrinsics : cal.geomanchor : cal.geomfit : cal.geomjudge : cal.geomsolve : cal.geomstore : cal.homing : cal.legmap_pose : cal.levelhold : cal.skiprule : cal.stills : contract : rules : safety.accel : safety.admission : safety.certify : safety.continuity : safety.crankway : safety.escape : safety.guard : safety.ladder : safety.lastpose : safety.powerrules : safety.powerview : safety.recover : safety.trialmeter : safety.wallgate : safety.wayout : tapes.runlog : tapes.tape : tapes.tapeout : tapes.tapestat",
     "emu : machine : sense : world",
     "link",
     "base",
 ]
-exhaustive_ignores = ["cal", "cranklevel", "safety", "tapes"]
+exhaustive_ignores = ["cal", "safety", "tapes"]
 exhaustive = true

@@ -1,4 +1,4 @@
-"""host/dynamics.py (MuJoCo's tree reduced through the welds) against mech/dynamics.py (the rigid model's own
+"""host/rules/dynamics.py (MuJoCo's tree reduced through the welds) against mech/dynamics.py (the rigid model's own
 derivation: body Jacobians by finite differences through the IK). Both move every body, the gimbal's yoke and
 fork on their own joints. The lumped MJCF (yoke on the rod, fork on the plate: no spin) was 12 % off in h at
 yaw −30°, which is why the spin is in the MJCF."""
@@ -6,7 +6,7 @@ yaw −30°, which is why the spin is in the MJCF."""
 import numpy as np
 import pytest
 
-from host.dynamics import Dynamics
+from host.rules.dynamics import Dynamics
 from mech.dynamics import Dynamics as RigidDynamics
 from space.platform import Platform
 from space.scene import load_scene

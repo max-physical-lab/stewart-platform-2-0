@@ -14,8 +14,8 @@ import numpy as np
 
 import pytest
 
-from host.setpoint import StreamFilter
-from host.streambudget import Local, catch_up
+from host.rules.setpoint import StreamFilter
+from host.rules.streambudget import Local, catch_up
 
 DT = 1 / 800.0
 ROOM = 20.0  # per leg, pose units/s² (A = I: the command is the acceleration)

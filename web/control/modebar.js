@@ -1,5 +1,5 @@
 // The MODE section's pills from the host: which modes there are (hello.modes: the host's registry,
-// host/modereg.py) and which may run now (hello.readiness, and a {type: 'readiness'} message when it changes). A mode
+// host/contract/modereg.py) and which may run now (hello.readiness, and a {type: 'readiness'} message when it changes). A mode
 // that may not is disabled, its title the host's words for what it misses, verbatim; the page decides none of it.
 
 // hello -> [[name, label, summary, group]] (console.js makeConsole's modes), in the host's order

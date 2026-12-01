@@ -4,7 +4,7 @@
 //   Streaming  stream: the six-axis template (pose.js: sliders on the motion space's live walls), streamed as it moves
 //   Position   move: the same six-axis template, then speed and Go (move.js); script: the menu template (scriptcard.js)
 //   Auto       balance: no manual control; what the control model needs and whether it may run (the host's readiness words)
-// The groups and the modes are the host's (hello.modes, host/modereg.py): one table on every kind (MIL, SIL, HIL).
+// The groups and the modes are the host's (hello.modes, host/contract/modereg.py): one table on every kind (MIL, SIL, HIL).
 import { gate } from './modebar.js';
 import { el } from './ui.js';
 

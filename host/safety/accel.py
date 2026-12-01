@@ -24,7 +24,7 @@ A_SLIP_OBS = 6000.0  # deg/s²: the lowest observed slip (stochastic). Camera-ju
 # bound (86,650) lies above it.
 A_LIM = min(A_MOTOR_BOUND, A_CLEAN_OBS)  # deg/s²: the user's cap, at the clean level, under the lowest slip
 A_LIM_NOTE = "transmission slips from 6,000 deg/s² (camera, 2026-11-29); clean at 5,000; user cap 5,000"
-A_TRIM = math.degrees(1.0)  # deg/s² (1 rad/s²): the cap's share the host's trim ramp holds (host/level.py RAMP_ACC); the guard reads plan + trim
+A_TRIM = math.degrees(1.0)  # deg/s² (1 rad/s²): the cap's share the host's trim ramp holds (host/rules/level.py RAMP_ACC); the guard reads plan + trim
 A_PLAN = A_LIM - A_TRIM  # deg/s²: the room every plan, admission and certification is held to (4,943); a plan at it under a ramping trim stays
 # 11-30: a move planned at the full A_LIM under a Vision Follow trim read 5,057 deg/s² and the host stopped; hence this split.
 # within A_LIM (the trim adds to the plan's own acceleration at the guard, so the plan keeps this much room)
@@ -46,7 +46,7 @@ class Reacher(Protocol):
 
 
 class Plan(Protocol):
-    """A plan the host commands (host/plan.py): its duration T (s) and its pose at time t (s)."""
+    """A plan the host commands (host/rules/plan.py): its duration T (s) and its pose at time t (s)."""
 
     @property
     def T(self) -> float: ...
@@ -65,7 +65,7 @@ def plannable(acc: float) -> bool:
 
 
 def move_peak_accel(dq_max: float, T: float) -> float:
-    """The peak acceleration (deg/s²) of a min-jerk move of `dq_max` deg over T s (host/plan.py's profile)."""
+    """The peak acceleration (deg/s²) of a min-jerk move of `dq_max` deg over T s (host/rules/plan.py's profile)."""
     return MIN_JERK_PEAK * dq_max / (T * T)
 
 

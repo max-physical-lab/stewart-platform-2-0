@@ -3,8 +3,8 @@
 21a0827d): the first target check 5.80 s (later ones 0.015 s), the first Go 4.98 s (0.10 s), the first stream 2.87 s (0.28 s). Each was
 a process or a model built on first use; each is built here instead:
 
-    drive models    host/dynamics.py model_for: the one compiled model every planner, stream filter and mode copies (1.4 s)
-    stream filter   host/streambudget.py stream_filter, stepped once: its budget and its kernels (a stream start then builds its own
+    drive models    host/rules/dynamics.py model_for: the one compiled model every planner, stream filter and mode copies (1.4 s)
+    stream filter   host/rules/streambudget.py stream_filter, stepped once: its budget and its kernels (a stream start then builds its own
                     in milliseconds)
     planner         host/served/certjobs.py Walks: its own process (collider, kernels, drive model: 11.65 s cold), and one plan_home through it
 
@@ -27,8 +27,8 @@ PLAN_S = 120.0  # s the build waits for the planner's first plan (felix loaded: 
 
 def models(rig: dict, rate: float) -> None:
     """The in-process models, before the link opens."""
-    from ..dynamics import model_for
-    from ..streambudget import stream_filter
+    from host.rules.dynamics import model_for
+    from host.rules.streambudget import stream_filter
 
     progress.step(progress.DRIVE_MODELS)
     _try("drive models", lambda: model_for(rig))

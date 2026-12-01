@@ -4,7 +4,7 @@ its own tick (800 Hz) before IK. Per axis a critically damped second-order
 filter pulls toward the target,
     a = ωn²(r − x) − 2ωn·v,
 and the step is held to what the drives can follow, in joint space on the
-actual motion (host/streambudget.py StreamBudget, at the setpoint's own pose,
+actual motion (host/rules/streambudget.py StreamBudget, at the setpoint's own pose,
 refreshed every REFRESH s while it moves): the whole acceleration vector is
 scaled so no leg's motor acceleration exceeds its room, at the peak of the
 drives' answer to a step to it (Local.peak: the servo's catch-up overshoots
@@ -27,7 +27,7 @@ A step too large for the room to follow linearly is approached at the speed
 the room can stop, √(2A·|e|) (setpoint_kernel.shape_accel, ArduPilot's
 sqrt_controller), so a raised ωn never runs past a large step.
 
-The step's arithmetic is host/setpoint_kernel.py (numba, bit for bit what numpy
+The step's arithmetic is host/rules/setpoint_kernel.py (numba, bit for bit what numpy
 computed there: 55 → 6 µs a tick at 800 Hz, 44 → 5 ms of every sim second); this
 file keeps the clock, the budget refresh (StreamBudget.at, ~315 µs every REFRESH:
 now most of the filter's cost) and the state.
@@ -37,11 +37,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import setpoint_kernel as kern
-from .safety.accel import CrankCap
-from .streamparts import Budget, GravityLimit, Local
+from host.rules import setpoint_kernel as kern
+from host.safety.accel import CrankCap
+from host.rules.streamparts import Budget, GravityLimit, Local
 
-from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
+from host.rules.setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
 # rad/s: the setpoint's bandwidth, bounded by what it reconstructs: the page's targets, a 60 Hz staircase (the drives' loop is 250-330
 # rad/s, ζ 0.3: not binding). (50/377)² = 1.8 % of the stair's fundamental passes. Measured on the filter (11-30, a ±8 mm sine sent at

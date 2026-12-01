@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .served import realscripts
 from .cranklevel import rigverbs
-from . import verbs
+from host.contract import verbs
 from .backends import rig_kind_of
 from .scriptrun import ScriptRun
 

@@ -14,7 +14,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   (host/served/realframe.py). This process owns its link, never parks; every page sees the same machine, watches, and commands only
   after `claim` (host/served/realcmd.py; the lease: host/leasing.py); scripts are clients of it too;
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
-  answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
+  answered by space/; the joints at a pose (host/rules/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/tapes/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index.json; core/paths.py).
 Every request, these and the pages' files, is let in by hwc.serve.access first: this computer's, a name it is reached by (not a
@@ -41,10 +41,12 @@ from hwc.serve.app import HUB, Config, make_app as hwc_app, run_app
 
 
 from .camera import camproxy
-from . import deployinfo, hubs, inspect, leasing, machsel, place, robotjson, routetable, simulate, verbs
+from host import deployinfo, hubs, inspect, leasing, machsel, routetable, simulate
+from host.rules import place, robotjson
+from host.contract import verbs
 from core import paths
 from .served import reallive
-from .opening import Opening
+from host.rules.opening import Opening
 from core.rig import rig_of
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -93,7 +95,7 @@ async def index(_request: web.Request) -> web.FileResponse:
 
 
 async def robot(_request: web.Request) -> web.Response:
-    """The robot's id and hash as the host reads rig.json (host/robotjson.py): what its hello and its runs carry, and what the
+    """The robot's id and hash as the host reads rig.json (host/rules/robotjson.py): what its hello and its runs carry, and what the
     pages compare with (web/shared/boot.js: the replay page warns on a run recorded against another build)."""
     return web.json_response({"id": robotjson.ID, "robot_hash": robotjson.robot_hash(rig_of())})
 
@@ -126,7 +128,7 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
     "deploy": lambda c: deployinfo.add_routes(c.app, c.machine, lambda: c.app[HUB].live, c.rig_kind),  # /api/deploy: what this server is
     "hubs": lambda c: hubs.add_routes(c.app),  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
     "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/inspect.py)
-    "place": _place,  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
+    "place": _place,  # /api/place: the joints at a pose (host/rules/place.py: the pages run no IK)
     # /api/simulate: the agent page's runs (host/simulate.py: in a child process); the simulated hubs serve it, never the real one
     "simulate": _simulate,
     "runs": lambda c: c.app.router.add_static("/runs/", c.runs),
@@ -139,7 +141,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None =
     """prewarm: build the session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
-    machine: `emu` (default) or `real:<dev>`: the session is that machine's, opened as `opening` says (host/opening.py)."""
+    machine: `emu` (default) or `real:<dev>`: the session is that machine's, opened as `opening` says (host/rules/opening.py)."""
     machine = machine or machsel.MachineSpec()
     app = hwc_app(config(machine, opening), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
     app.on_startup.append(_hangup)

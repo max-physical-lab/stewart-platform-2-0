@@ -114,7 +114,7 @@ def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():
 def test_a_script_runs_about_where_its_move_home_ends():
     """ScriptRun plays the script as offsets from its home plan's end, so the
     host's home (motion_space.json) moves every script with it."""
-    from host.plan import Plan
+    from host.rules.plan import Plan
     from host.scripts import SCRIPTS
     from host.scriptrun import ScriptRun
 

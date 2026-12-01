@@ -7,7 +7,7 @@
 // every joint in range, every pair at its clearance), and consecutive
 // samples' balls overlap on the segment. So a pose that differs from that
 // target along k alone, within [lo, hi], is feasible on the home branch (the
-// host's /api/place closes it: walked from the drag's last answer, host/place.py
+// host's /api/place closes it: walked from the drag's last answer, host/rules/place.py
 // `from`, or, if that way jumps, from pose 0); a refusal anyway (an
 // implementation that disagrees) is still the host's word: target.js reverts.
 // Any other pose (two axes off the target the walls are for: a

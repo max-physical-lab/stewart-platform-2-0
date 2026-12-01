@@ -23,10 +23,10 @@ from typing import Callable
 
 import numpy as np
 
-from host import excite as stream
+from host.rules import excite as stream
 from host.base.rigdata import EASE
 from core.profile import smoothstep
-from host.scriptmath import Script
+from host.rules.scriptmath import Script
 
 
 def _move(to, T: float):
@@ -78,7 +78,7 @@ MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude i
 
 
 def excite(scale: float, secs: float, taper: float) -> Script:
-    """host/excite.py's stream about home, `scale` of it, `secs` long, faded out over the last `taper` s (ValueError: out of range)."""
+    """host/rules/excite.py's stream about home, `scale` of it, `secs` long, faded out over the last `taper` s (ValueError: out of range)."""
     if not 0 < scale <= 1:
         raise ValueError(f"excite scale {scale!r}: want 0 < scale ≤ 1")
     if not 0 < secs <= stream.T_END:

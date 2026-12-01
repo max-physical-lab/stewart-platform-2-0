@@ -1,6 +1,6 @@
 """The host -> page /ws contract: the simulated machine's hello and frame (the emulator served as the hub serves it:
 host/served/reallive.py) pass hwc's contract (hwc.wire.check: hwc/1's required keys, against the robot.json the rig reads as:
-host/robotjson.py); the consumer keys beside them (hello's extensions, frame's host and sim blocks) match host/schema/page.schema.json,
+host/rules/robotjson.py); the consumer keys beside them (hello's extensions, frame's host and sim blocks) match host/schema/page.schema.json,
 which is the one list of what the page reads; and every read path in web/ exists in that schema or in hwc/1's core. The page swallows
 a missing field (`?? null`), so a rename here would otherwise pass every test and break the screen. Loads the simulator twice (the
 twin, the emulator's plant): in the lane with n = 2."""
@@ -19,9 +19,10 @@ from hwc.serve.lease import Lease
 from jsonschema import Draft202012Validator
 
 from host.world import launch
-from host import machsel, robotjson
-from host.modereg import MODES
-from host.opening import Opening
+from host import machsel
+from host.rules import robotjson
+from host.contract.modereg import MODES
+from host.rules.opening import Opening
 from host.policy import REAL_POLICY
 from host.served import reallive
 
@@ -60,7 +61,7 @@ def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
     hello, frame = session[:2]
     robot = robotjson.robot_of(rig_json)
     assert wire.check(hello, frame, robot) == []
-    assert not validate_robot(robot), "host/robotjson.py must read the rig as a valid hwc.robot/1"
+    assert not validate_robot(robot), "host/rules/robotjson.py must read the rig as a valid hwc.robot/1"
     assert hello["proto"] == "hwc/1" and hello["scene"] == "default" and len(hello["joints"]) == len(frame["q"]) == 36
     assert [m["name"] for m in hello["modes"]] == list(MODES) and hello["mode"] in MODES and frame["mode"] == hello["mode"]
     assert len(frame["base"]["pose"]) == 6 and frame["paused"] is False and frame["k"] == hello["k"]

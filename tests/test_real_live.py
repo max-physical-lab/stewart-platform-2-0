@@ -11,11 +11,13 @@ import pytest
 from hwc import wire
 from hwc.serve.lease import Lease
 
-from host import leasing, machsel, modereg, robotjson
+from host import leasing, machsel
+from host.contract import modereg
+from host.rules import robotjson
 from hw.drop import judge_table
 from host.served import reallive, realscripts
 from host.safety import modegate
-from host.opening import Opening
+from host.rules.opening import Opening
 from host.policy import REAL_POLICY
 from tests.waiting import first_value
 

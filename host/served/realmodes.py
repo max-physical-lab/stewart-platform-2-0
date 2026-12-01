@@ -15,7 +15,7 @@ from core import paths
 
 from ..safety import modegate
 from ..safety.ladder import FIRST_SCALE, Evidence, max_scale, scale_ok
-from ..modereg import MODES, TRIAL_MODES
+from host.contract.modereg import MODES, TRIAL_MODES
 from .realrecord import NAME
 from ..safety.trialmeter import TRIAL_MAX_S
 

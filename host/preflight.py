@@ -38,7 +38,7 @@ def check(spec, camera: str = "none") -> dict:
         problems.append(str(e))
     rig = None
     try:
-        from . import robotjson
+        from host.rules import robotjson
         rig = rig_of()  # the same read the hub gates with (host/served/realsession.py open)
         facts["robot_hash"] = robotjson.robot_hash(rig)
     except (OSError, ValueError) as e:

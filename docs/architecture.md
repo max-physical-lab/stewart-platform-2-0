@@ -31,8 +31,8 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
   - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.lease`）決定誰能下指令。指令分類見 `host/policy.py`。
-  - 動詞：`host/verbtable.py` 是唯一的表（一列一動詞）；`host/verbs.py` 由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
-  - 模式：`host/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/host.py`（Hold／Follow、`Host`）、`host/modes.py`（Balance）、`host/plan.py`（Move 規劃）、`host/scripts.py`。
+  - 動詞：`host/contract/verbtable.py` 是唯一的表（一列一動詞）；`host/contract/verbs.py` 由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
+  - 模式：`host/contract/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/host.py`（Hold／Follow、`Host`）、`host/modes.py`（Balance）、`host/rules/plan.py`（Move 規劃）、`host/scripts.py`。
   - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）、`host/safety/admission.py`（一個運動請求的判定：腳本的運動空間與 k、move 的加速度；served 與行程內模擬共用，見〈行程內的同一台機器〉）。
   - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/served/realbuild.py` 掛上。
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
@@ -95,12 +95,12 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 |---|---|---|
 | 即時 frame（`q`，hwc/1 頂層，36 個 leg-major） | MuJoCo qpos 直讀（`twin/mjcf.py` 的 `ref` 讓 qpos 就是 rig 的 q）；迴路柔性與塌陷照實畫 | `plant/joints.py`、`host/served/realframe.py` |
 | ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支 | `host/served/realframe.py` |
-| agent 頁 `twin.setPose` | `POST /api/place` | `host/place.py` |
+| agent 頁 `twin.setPose` | `POST /api/place` | `host/rules/place.py` |
 | agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/simulate.py` |
 | 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/tapes/tape_export.py`、`host/served/realrecord.py` |
 
 - `/api/place` 的分支追蹤無狀態：請求帶 `from`（頁面上一個答案），主機 `Platform.restore` 到那裡再走；沒有 `from` 就從零位。主機不存每頁狀態，重啟不丟。每個答案都驗閉合。
-- ws 契約是 hw-console 的 `hwc/schema/wire.schema.json`：hello 必備 `proto robot robot_hash rate joints q_home scene mode modes …`；frame 必備 `t w q base.pose mode paused k rt`。本機的 `host{}`／`sim{}` 原樣在旁邊。`host/robotjson.py` 把 rig.json 讀成 hwc.robot/1。
+- ws 契約是 hw-console 的 `hwc/schema/wire.schema.json`：hello 必備 `proto robot robot_hash rate joints q_home scene mode modes …`；frame 必備 `t w q base.pose mode paused k rt`。本機的 `host{}`／`sim{}` 原樣在旁邊。`host/rules/robotjson.py` 把 rig.json 讀成 hwc.robot/1。
 - **控制頁的 ghost**（`web/control/target.js`）：拖 Target 滑桿時，頂板與頂座由姿態直接擺（`placement.js` `bolted`，不需 IK），在輸入的同一個 animation frame 畫出；腿等主機的 `/api/place`。目標與判定狀態的完整規則寫在 `target.js` 檔頭，由 `tests/control_target.test.mjs`（3000 個隨機事件序列）守住。
 - **牆是可達性的充分保證**（`web/control/wall.js`）：主機的 ranges（`space/project.py` FAST 牆）認證每軸的整段區間，所以只差一軸、落在新鮮區間內的姿態一定可行。不涵蓋的情形（兩軸以上離牆、沒牆、adopted 的目標、Home）交給主機回答。
 
@@ -114,8 +114,8 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 | `POST /api/report {pose}` | 自己的 IK → `{ok, minClearance, collisions, near, contacts, place}` 或 `{ok: false, unreachable}` | `Inspector.report` |
 | `POST /api/joint {leg, joint, qDeg}` | 從 CAD 擺位單獨轉一個關節，只查它的兩個剛體（關節表掃的就是這個） | `Inspector.joint` |
 | `POST /api/heat {pose}` | 報告 + `heat {parts, facets, fade, ms}` | `space/heat.py` |
-| `POST /api/place {pose, from?}` | 主機 IK → `{ok, joints, failed, why}` | `host/place.py` |
-| `GET /api/robot` | `{id, robot_hash}`：rig 的 hwc.robot/1 id 與雜湊（錄製檔與 hello 帶同一個） | `host/robotjson.py`、`host/server.py` |
+| `POST /api/place {pose, from?}` | 主機 IK → `{ok, joints, failed, why}` | `host/rules/place.py` |
+| `GET /api/robot` | `{id, robot_hash}`：rig 的 hwc.robot/1 id 與雜湊（錄製檔與 hello 帶同一個） | `host/rules/robotjson.py`、`host/server.py` |
 | `GET`／`POST /api/simulate {scenario}` | 腳本清單；在模擬機器上跑腳本，回 60 fps 取樣 `{name, label, T, fps, frames:[{t, pose, joints, setpoint, q, qTarget, qd, load}]}` | `host/simulate.py` |
 
 ## 動作空間的 Python 實作（`space/`）
@@ -192,9 +192,9 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 - **電源**（`power.js`，Power 視窗）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/safety/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
 - **模式**（頂部列 MODE；Auto = Balance ┆ Manual = Script、Move、Stream）。只有一個 home（`hello.home`）。**換模式本身不動機器**：Balance、Script 先由主機認證並規劃回 home；Stream／Move 不送目標，滑桿採用主機的 `host.target`（`sync.js`）。
   - **Script**：選主機的腳本，Run 後主機 min-jerk 回 home 再照軌跡串流；Stop 停在原處。
-  - **Stream**：滑桿即時串流目標（`{type: stream, pose}`）；主機在運動空間裡從上一個認證點走向它，被牆擋時沿牆滑（`space/project.py` `slide`）；每段是認證點；走不動就停在可達處，frame `host.limit` 說原因，狀態顯示 at the limit。`host/setpoint.py` 臨界阻尼濾波，`StreamBudget` 約束關節空間加速度與速度；800 Hz 曲柄角送給機器。
+  - **Stream**：滑桿即時串流目標（`{type: stream, pose}`）；主機在運動空間裡從上一個認證點走向它，被牆擋時沿牆滑（`space/project.py` `slide`）；每段是認證點；走不動就停在可達處，frame `host.limit` 說原因，狀態顯示 at the limit。`host/rules/setpoint.py` 臨界阻尼濾波，`StreamBudget` 約束關節空間加速度與速度；800 Hz 曲柄角送給機器。
   - **拖曳頂板**（`web/control/drag.js`、`dragmath.js`，Stream 與 Move）：水平面上滑，Shift 升降，Alt 繞中心轉 yaw；指標下的姿態成為目標。Stream 裡即時串流，放開後等主機走完（`host.walking` false）再接手主機停的那一點。Move 裡放開是 `set`（設目標、檢查碰撞、問牆）。
-  - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `{type: move, target, speed}`，主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min / T；T_min 由轉速 `hw/servo.py` `RPM_MAX` 2500 與轉矩求得）。
+  - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `{type: move, target, speed}`，主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/rules/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min / T；T_min 由轉速 `hw/servo.py` `RPM_MAX` 2500 與轉矩求得）。
   - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`catch/track.js`，與 `evals/scenarios.py` 同門檻；主機不判定接球）。
 - **球**（`catch/pitcher.js`、`catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/world/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
 - **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/world/disturb.py`）：Tap、Push、Step、Weight、Sine、Chirp、Wind、Twist、Shake 等預設，3D 內畫力箭頭與底座加速度，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在下方。

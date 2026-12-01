@@ -1,4 +1,4 @@
-"""host/level.py: the trim ramp — RAMP fast, RAMP_ACC quick, by the time that passed; under the host's ticks, jittered as the real
+"""host/rules/level.py: the trim ramp — RAMP fast, RAMP_ACC quick, by the time that passed; under the host's ticks, jittered as the real
 machine's are, the commanded crank stays far under the acceleration cap (11-30: a trim stepped per tick read 8,015 deg/s² and the host
 stopped)."""
 
@@ -7,7 +7,7 @@ import pytest
 
 from host.safety.accel import AccelGuard
 from host.host import Hold, Host
-from host.level import RAMP, RAMP_ACC, ramp
+from host.rules.level import RAMP, RAMP_ACC, ramp
 from host.link.wiremsg import Status
 
 

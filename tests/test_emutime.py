@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from host.emu import emutime
-from host import machsel, verbs
+from host import machsel
+from host.contract import verbs
 from host.served import emuadmit
 from host.link.linkio import MAX_K, Clock
 from host.policy import ACTED

@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from host.safety.accel import A_PLAN
-from host.planning import Budget
+from host.rules.planning import Budget
 from host.base.rigdata import MAP_OFFSET, MAP_SIGN, MOVE_PEAK_MAX
 
 _SIGN = np.asarray(MAP_SIGN, float)
@@ -20,9 +20,9 @@ _OFFSET = np.asarray(MAP_OFFSET, float)
 
 
 class CrankRig:
-    """The crank-level rig as the one planner's rig (host/plan.py PlanRig): its pose is the crank angles themselves (rad; the affine map of
+    """The crank-level rig as the one planner's rig (host/rules/plan.py PlanRig): its pose is the crank angles themselves (rad; the affine map of
     to_crank is a sign and an offset, so a straight line in theta is a straight line in crank angles and the planner's magnitudes are the
-    same), one inertia (M = I), no gravity or coupling terms, and the budget of host/streamparts.py CrankBudget: the speed W (MOVE_PEAK_MAX,
+    same), one inertia (M = I), no gravity or coupling terms, and the budget of host/rules/streamparts.py CrankBudget: the speed W (MOVE_PEAK_MAX,
     deg/s → rad/s) and the room A_PLAN (deg/s² → rad/s²), with no chatter and no power ceiling (p_max inf)."""
 
     def place(self, pose) -> None:

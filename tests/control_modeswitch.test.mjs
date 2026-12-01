@@ -1,5 +1,5 @@
 // The mode switch (web/control/modeswitch.js, at the top of Pose control): the host's groups (Hold | Streaming | Position | Auto,
-// host/modereg.py), a locked pill says why and gets its own title back when unlocked, a retitle while locked keeps the reason,
+// host/contract/modereg.py), a locked pill says why and gets its own title back when unlocked, a retitle while locked keeps the reason,
 // and Pose control (posecontrol.js) shows one template a mode: six axes for Stream and Move, the menu for Script, Auto's words.
 import assert from 'node:assert/strict';
 import test from 'node:test';

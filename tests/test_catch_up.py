@@ -1,16 +1,16 @@
-"""host/streambudget.py catch_up: the drives' catch-up H(t) against six fitted servos (hw/servo.py), and the
+"""host/rules/streambudget.py catch_up: the drives' catch-up H(t) against six fitted servos (hw/servo.py), and the
 overshoot of the normalized step response over the workspace (the peak the stream budget must room for)."""
 
 import numpy as np
 
-from host.dynamics import Dynamics
+from host.rules.dynamics import Dynamics
 from host.machine.machine import ACC
-from host.streambudget import catch_up
+from host.rules.streambudget import catch_up
 from hw.servo import Servo, load
 
 
 def _jr(dyn: Dynamics, pose) -> np.ndarray:
-    """The motor-side inertia of the legs' coupled loop, per_torque·M/N as host/plan.py budget() forms it (its chatter
+    """The motor-side inertia of the legs' coupled loop, per_torque·M/N as host/rules/plan.py budget() forms it (its chatter
     term needs the delivery asset, which this test does not read)."""
     N, eta, j0 = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0
     return dyn.model(pose)["M"] / (eta * N * j0) / N

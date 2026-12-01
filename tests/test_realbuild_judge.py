@@ -9,7 +9,7 @@ from typing import Any, cast
 import pytest
 
 from host.base import stopthread
-from host import verbs
+from host.contract import verbs
 from host.cal import calib
 from host.camera import visionzero
 from host.served import realbuild, reallive

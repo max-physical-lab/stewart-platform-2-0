@@ -5,9 +5,9 @@ ValueError in the host tick (it restarted the live session)."""
 import numpy as np
 import pytest
 
-from host.dynamics import Dynamics
-from host.setpoint import StreamFilter
-from host.streambudget import GravityLimit, StreamBudget
+from host.rules.dynamics import Dynamics
+from host.rules.setpoint import StreamFilter
+from host.rules.streambudget import GravityLimit, StreamBudget
 
 RATE = 800
 HOME = np.array([0, 0, 30, 0, 0, 0], float)
@@ -37,7 +37,7 @@ def test_the_stream_stops_short_and_says_why(parts):
     budget, check, other = parts
     f = StreamFilter(budget, HOME, holds=lambda p: budget.holds(p, check))
     f.set(NEAR)
-    x, t = _run(f, 0.0, 3.0)  # raised before (host/streambudget.py at, in the tick)
+    x, t = _run(f, 0.0, 3.0)  # raised before (host/rules/streambudget.py at, in the tick)
     why = f.take_refusal()
     assert why is not None and "gravity" in why and f.take_refusal() is None
     assert f.blocked and np.array_equal(f.target, f.good)  # good stands while blocked (the brake can overrun the limit)

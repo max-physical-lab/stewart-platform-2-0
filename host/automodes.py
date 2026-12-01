@@ -1,6 +1,6 @@
-"""The session's control-model modes (host/served/realmodes.py): today one, Balance, about home, the way there planned (host/plan.py
+"""The session's control-model modes (host/served/realmodes.py): today one, Balance, about home, the way there planned (host/rules/plan.py
 plan_path) from the waypoints `home` and run first. Everything is read off a ModeContext (host/modectx.py from_real). A new control
-model is one more branch here and one entry in host/modereg.py MODES."""
+model is one more branch here and one entry in host/contract/modereg.py MODES."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from .modes import Balance
 
 
 def build(ctx: ModeContext, mode: str, plan):
-    """The host mode `mode`, its way home `plan` (host/plan.py plan_path from the waypoints) run first from the next tick."""
+    """The host mode `mode`, its way home `plan` (host/rules/plan.py plan_path from the waypoints) run first from the next tick."""
     if mode != "balance":
-        raise ValueError(f"{mode!r} is not a control-model mode (host/modereg.py MODES)")
+        raise ValueError(f"{mode!r} is not a control-model mode (host/contract/modereg.py MODES)")
     if ctx.warm is not None:  # the camera's sightline model (plant/visual.py), compiled now, not on the first sighting
         ctx.warm()
     b = ctx.ball

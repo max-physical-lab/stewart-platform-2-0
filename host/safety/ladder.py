@@ -18,7 +18,7 @@ from typing import TypedDict
 
 from core import durable
 from host.cal.calfile import Check
-from host.modereg import MODES
+from host.contract.modereg import MODES
 
 FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
 RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end
@@ -107,7 +107,7 @@ STAGES = {
 
 
 def stage_of(mode: str, camera: bool) -> str | None:
-    """The stage a real machine's mode runs under: its modereg stage (host/modereg.py), S2 instead of S1 with a camera; None: no stage."""
+    """The stage a real machine's mode runs under: its modereg stage (host/contract/modereg.py), S2 instead of S1 with a camera; None: no stage."""
     stage = MODES[mode].stage if mode in MODES else None
     return "S2" if stage == "S1" and camera else stage
 

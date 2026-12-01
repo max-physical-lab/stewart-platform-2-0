@@ -13,7 +13,7 @@ the one the real one is given. What a real run is held to, at its start (`start`
 - it is the lease holder's (host/served/realcmd.py), and ends in a Hold at home the moment it is over (`RealLive._watch`), or when its page is
   gone, a Stop comes, or the machine leaves `on`.
 
-Excite(scale, secs, taper) is host/excite.py's stream (the multisine, then big squares, then small ones: docs/bringup.md §3) about
+Excite(scale, secs, taper) is host/rules/excite.py's stream (the multisine, then big squares, then small ones: docs/bringup.md §3) about
 home, shrunk by `scale` (the dry-run ladder: 0.25, 0.4, then 1), cut at `secs` and faded out over the last `taper` s so that it ends at
 home. `{type: script, name: excite, scale, secs, taper}` runs it, `{type: record, script: excite, name, …}` runs it and records it."""
 
@@ -27,15 +27,15 @@ from typing import Any
 import numpy as np
 
 from host.calrun import zerocheck
-from host.excite import home as stream_home
+from host.rules.excite import home as stream_home
 
-from .. import scriptmath
+from host.rules import scriptmath
 from ..safety import admission, certify
 from ..safety.ladder import FIRST_SCALE, RUNG, max_scale, scale_ok  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from ..policy import CERTIFY_S
 from ..posehold import pose_hold
 from ..scriptrun import ScriptRun
-from ..scriptmath import Script
+from host.rules.scriptmath import Script
 from ..scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
@@ -142,7 +142,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
                      name, f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
     p = s.ready()[0]
     if not np.allclose(p.home, stream_home()):
-        raise ValueError("the twin's home is not the stream's (host/excite.py home): not run")
+        raise ValueError("the twin's home is not the stream's (host/rules/excite.py home): not run")
     epoch = live._stop_epoch  # (a Stop from now on voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)

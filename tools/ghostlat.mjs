@@ -1,5 +1,5 @@
 // A study, not part of any page: the ghost's drag → answer latency if it
-// asked the host for every slider pose (host/place.py over the network),
+// asked the host for every slider pose (host/rules/place.py over the network),
 // paced as a drag would be (tools/pace.js: ≤ 30 Hz, the latest wins,
 // each from the last answer). Node, against a host that serves the pages
 // (npm run serve; another computer over the network):

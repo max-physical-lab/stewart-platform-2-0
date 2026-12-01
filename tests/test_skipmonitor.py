@@ -13,7 +13,7 @@ import numpy as np
 
 from host.base import stopthread
 from host.calrun import skipmonitor as sm
-from host.cranklevel.rigmap import to_target
+from host.rules.rigmap import to_target
 from host.calrun.skipmonitor import SkipMonitor, due
 
 HOME_TH = np.array([16.0] * 6)  # θ of pose 0

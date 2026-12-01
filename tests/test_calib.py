@@ -11,7 +11,7 @@ import pytest
 from host.cal import calib, calstore
 from host.link import calmodel
 from host import machsel
-from host.opening import Opening
+from host.rules.opening import Opening
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
 

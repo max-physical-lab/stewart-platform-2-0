@@ -1,7 +1,7 @@
 """The drives' response (docs/bringup.md §3): td, kp, kv and the ceilings' scale (→ J0) of the legs, fitted to the crank
 angles the host sent and the encoders read back.
 
-The stream is host/excite.py's `excite` (pose about home).
+The stream is host/rules/excite.py's `excite` (pose about home).
 `fit` runs the cascade (ident/cascade.py) over the sent targets from the first read and least-squares the end-to-end
 response of all six legs at once: kp, kv_eff = kv·J0/(J0 + Jr), the accelerating and braking ceilings' scales on the
 nominal 24 V tables (hw/servo.py with_vdc) shared; td (host tick → the shaft starts: the F5's delay, the
@@ -22,7 +22,7 @@ from scipy.optimize import least_squares
 
 from plant.kernel import AMAX, KP, KV, NDQ, NP, pack
 from hw.servo import MACHINE_VDC, RPM, load, with_vdc
-from host.excite import T_MULTI
+from host.rules.excite import T_MULTI
 
 from host.cal.calibrate import HOME
 from .cascade import simulate
@@ -68,7 +68,7 @@ def effective(rig: dict, run, pose=HOME) -> float:
     the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. What the ceilings
     meet is this, not a leg's own diagonal: six legs moving together share the plate."""
     from hw.params import drive
-    from host.dynamics import Dynamics
+    from host.rules.dynamics import Dynamics
     d = drive(rig, load()[1]["j0"])
     M = Dynamics(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)
     dq = np.diff(run.sent, axis=0)

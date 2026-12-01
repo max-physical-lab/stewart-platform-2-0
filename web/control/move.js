@@ -1,6 +1,6 @@
 // Move (Move mode, on the Target window's last row: pose.js tail): set the
 // target with the sliders (the ghost moves, the machine does not), then Go — the host plans a minimum-jerk move from
-// its current setpoint, at rest (host/plan.py), and runs it. One knob, speed: the
+// its current setpoint, at rest (host/rules/plan.py), and runs it. One knob, speed: the
 // fraction of the fastest move the drives allow (100 % = the plan's T_min).
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing. Go while the sliders' latest pose is still the

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.calrun import calreads, calwrites
-from host import verbs
+from host.contract import verbs
 from host.served import realcmd
 from host.cal.calstore import CalStore
 from tests import calfixtures

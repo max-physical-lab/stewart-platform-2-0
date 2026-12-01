@@ -21,9 +21,9 @@ import time
 import numpy as np
 
 from host.tapes import tape
-from host.cranklevel.admit import ACTIVE, LIVE, Start
+from host.rules.admit import ACTIVE, LIVE, Start
 from host.base.rigdata import EASE
-from .scriptmath import Script
+from host.rules.scriptmath import Script
 from host.scripts import SCRIPTS, Progress
 from host.tapes.tapeout import LEGS_CHANNELS
 
@@ -44,7 +44,7 @@ class ScriptRun:
 
     @classmethod
     def for_start(cls, start: Start, dur: float, n: int = 0) -> "ScriptRun":
-        """The crank-level rig's run: `start` (host/cranklevel/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
+        """The crank-level rig's run: `start` (host/rules/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
         run = cls.__new__(cls)
         run.name, run.script, run.home, run.t0, run.scale = None, None, None, 0.0, 0.0
         run.progress = Progress(dur)

@@ -1,4 +1,4 @@
-"""The stream filter's per-tick arithmetic (host/setpoint.py) as numba kernels,
+"""The stream filter's per-tick arithmetic (host/rules/setpoint.py) as numba kernels,
 bit for bit what the numpy version computed (800 Hz: the numpy one cost 55 µs a
 tick, 44 ms of every sim second, on the session thread; this one 6 µs).
 
@@ -14,7 +14,7 @@ BLAS (Accelerate on the Mac), whose order is written out below as it was measure
 uses take |·|.) Not `@`, and no array made inside a loop (space/ik.py's rule:
 BLAS's call costs ~0.5 µs on a 3×3, a small array ~50 ns).
 
-The pose-space budget at the setpoint (host/plan.py Local) comes as one flat pack:
+The pose-space budget at the setpoint (host/rules/plan.py Local) comes as one flat pack:
 J, A, VA = Vᵀ·A, Vᵀ in memory (so a row of products runs over the legs: SIMD) and
 room, at the offsets below."""
 
@@ -73,7 +73,7 @@ def _gemv(P, o, u, out):
 
 @numba.njit(cache=True, error_model="numpy")
 def _cap(d, cap, s_max):
-    """The largest s ≤ s_max with d_i·s ≤ cap_i (host/setpoint.py `_cap`): `cap` an array."""
+    """The largest s ≤ s_max with d_i·s ≤ cap_i (host/rules/setpoint.py `_cap`): `cap` an array."""
     m = np.inf
     for i in range(N):
         if d[i] > 0:
@@ -161,7 +161,7 @@ def shape_accel(x, v, target, P, y, AC, w2, tw, a, pk, c, u):
 
 @numba.njit(cache=True, error_model="numpy")
 def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
-    """One filter step (host/setpoint.py `StreamFilter.at`): x, v -> nx, nv. S: scratch. braking: a target flipped behind the stream
+    """One filter step (host/rules/setpoint.py `StreamFilter.at`): x, v -> nx, nv. S: scratch. braking: a target flipped behind the stream
     while it moved (StreamFilter.set): the step brakes v to a stop at the room, never through zero, instead of the spring.
     AC: the crank's own acceleration cap (rad/s², the transmission's cap): every step's |J·a| is held to it besides the drives' room."""
     if is_still(x, v, target):  # a = 0 and v = 0: the step below ends in the snap to the target, without the work

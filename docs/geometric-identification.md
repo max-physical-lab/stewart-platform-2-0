@@ -286,7 +286,7 @@ d、f、h、i 四筆的標頭相同（store rev 88、同一組零點、圈數 [�
 ## 6. 補償放在主機的哪一層
 
 - 擬合出的機構由 `kin/mech.py` `identified`（唯一的建構者）產生：零點加進曲柄基準，背隙包成 `kin/lash.py` `LashIK`（讀編碼器角的 IK／FK）。相機判官、錄製器、擬合都用它。
-- **主機不經 LashIK 驅動**。背隙是 trim 目標的一部分（`host/host.py` `_trim_target`：校準的零點誤差 + β/2·tanh(load/2)，在設定點上算），以 `host/level.py` 的速率在 trim 的加速度份額內爬升。
+- **主機不經 LashIK 驅動**。背隙是 trim 目標的一部分（`host/host.py` `_trim_target`：校準的零點誤差 + β/2·tanh(load/2)，在設定點上算），以 `host/rules/level.py` 的速率在 trim 的加速度份額內爬升。
   - 若改走 IK：快速移動時以移動的速度穿過換邊帶，要用掉約 2500 deg/s²（上限 5000）；而且移動中靜態負載並不是驅動器實際承受的。
   - 所以補償在靜止時精確、快速運動時落後，剩下的由 Vision Follow 從相機修正。
 - 防雙重計算：靜照的 q 是讀數加主機的校準零點（不含背隙），錄製標頭記下 rev 與零點。

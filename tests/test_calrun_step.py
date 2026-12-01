@@ -5,7 +5,7 @@ import pytest
 
 from host.calrun import caljobs
 from host.link import calmodel
-from host import verbs
+from host.contract import verbs
 from host.cal.calstore import ACTOR_KEYS, CalStore
 from tests.test_calstore import GOOD
 from tests.calfixtures import seed_cal

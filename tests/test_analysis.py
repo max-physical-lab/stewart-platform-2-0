@@ -15,8 +15,8 @@ from host.analysis import gap
 from host.scriptrun import EASE, ScriptRun
 from host.base.refused import Refused
 from host.base.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK
-from host.cranklevel.admit import err_limit, parse_start, size_run
-from host.cranklevel.rigmap import to_crank, to_target
+from host.rules.admit import err_limit, parse_start, size_run
+from host.rules.rigmap import to_crank, to_target
 
 REAL = str(Path(__file__).parent / "fixtures" / "legs_realrun.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)
 TH0 = np.full(6, 16.0)

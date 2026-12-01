@@ -1,4 +1,4 @@
-// The ⌘K command palette: the host's verbs, read from hello.verbs (the verb table, host/verbtable.py; no list
+// The ⌘K command palette: the host's verbs, read from hello.verbs (the verb table, host/contract/verbtable.py; no list
 // of the page's own). Type to filter; Enter or a click on a verb with a control on this page moves to that control (scrolled to, focused,
 // flashed). A verb with no control here shows its summary and its CLI line. The palette never sends a verb: the controls send theirs.
 import { ESC, onEscape } from './pointer.js';

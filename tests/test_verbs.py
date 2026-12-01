@@ -1,10 +1,10 @@
-"""host/verbs.py + host/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs."""
+"""host/contract/verbs.py + host/contract/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs."""
 
 import subprocess
 import sys
 from pathlib import Path
 
-from host import verbs
+from host.contract import verbs
 
 ROOT = Path(__file__).resolve().parents[1]
 STOP, REL, SS = ("power", "stop"), ("power", "release"), ("stopScript", None)
@@ -91,7 +91,7 @@ def test_hello_verbs_filtered_by_kind_and_rig():
 
 
 def test_verbs_imports_nothing_heavy():
-    code = ("import sys; sys.path.insert(0, %r)\nimport host.verbs, host.verbtable\nhost.verbs.rows()\n"
+    code = ("import sys; sys.path.insert(0, %r)\nimport host.contract.verbs, host.contract.verbtable\nhost.verbs.rows()\n"
             "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.safety.powerrules\n"
             "print(a, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))") % str(ROOT)
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
@@ -104,7 +104,7 @@ def test_real_dispatch_has_no_shadowed_branch():
     old `calrun` branch and function were, behind `cal or calrun`). Every calrun action resolves to host/calrun/calhandlers.py's own handler."""
     from host.calrun import calhandlers
     from host.served import realcmd
-    from host import verbs
+    from host.contract import verbs
 
     assert not hasattr(realcmd, "calrun")
     for action in ("trim", "current", "zero.apply", "restore"):

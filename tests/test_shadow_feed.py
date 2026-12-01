@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.served import realcmd, realframe
-from host import verbs
+from host.contract import verbs
 from host.shadow import attach, feed
 
 

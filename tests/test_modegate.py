@@ -7,7 +7,7 @@ import pytest
 
 from host.safety import modegate
 from host.safety.ladder import Ladder
-from host.modereg import MODES
+from host.contract.modereg import MODES
 
 
 def _live(kind=None, rig="platform") -> Any:  # a duck-typed live: the readiness reads only these attributes

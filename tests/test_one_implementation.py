@@ -137,10 +137,10 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("message: one JSON-number check", _defs("is_number", "_num"), {"host/base/refused.py", "host/world/profiles.py",
      "vision/camd_http.py"}, "is-number"),  # (the _num of profiles and camd_http read a field with its range or default)
     ("refusal: one class", _defs("Refused"), {"host/base/refused.py"}, "refused"),
-    ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, "stream-filter"),
-    ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, "move-planner"),
+    ("stream: one filter", _defs("StreamFilter"), {"host/rules/setpoint.py"}, "stream-filter"),
+    ("move: one planner", _defs("plan_move", "start_ramp"), {"host/rules/planning.py"}, "move-planner"),
     ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, "script-runner"),
-    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/cranklevel/rigmap.py"}, "rig-map"),
+    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rules/rigmap.py"}, "rig-map"),
     ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate", _defs("Host", "Engine"),
      {"host/host.py", "host/cranklevel/rigengine.py"}, "one-engine"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, "tape-format"),

@@ -6,7 +6,7 @@ clock (host/runner.py); the camera (plant/sensor.py) watches the plant.
 The policy sees only the host's estimate, never the plant. `level` (deg,
 roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
 `base`: the pose it balances about; the machine boots at pose 0, so it moves
-there first as the live machine does (host/plan.py plan_move at half speed,
+there first as the live machine does (host/rules/plan.py plan_move at half speed,
 the camera and filter running), done at `t_base`.
 
 fit_lag: the platform's tilt lag on the emulated machine (host/served/siminproc.py: drawn
@@ -31,11 +31,11 @@ import numpy as np
 
 from host.machine.timing import check_rate
 from host.safety import admission
-from host.dynamics import Dynamics, model_for
+from host.rules.dynamics import Dynamics, model_for
 from host.host import Follow
 from host.served.siminproc import assemble
 from host.modes import Balance, Policy
-from host.plan import plan_move
+from host.rules.plan import plan_move
 from host.base.rate import HOST_HZ
 
 from plant import joints
@@ -117,7 +117,7 @@ class Trial:
 
 
 def _planner(rig: dict) -> Dynamics:
-    """The host's move planner for this rig (host/dynamics.py model_for: compiled once a process)."""
+    """The host's move planner for this rig (host/rules/dynamics.py model_for: compiled once a process)."""
     return model_for(rig)
 
 

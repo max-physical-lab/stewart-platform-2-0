@@ -43,7 +43,7 @@ from kin.crank import ZERO, CrankIK, pose_rotation
 from kin.lash import crank_ik
 
 from .link.clocksync import ClockSync
-from .level import ramp
+from host.rules.level import ramp
 from .link.wiremsg import Status
 from host.base.rate import HOST_HZ
 from .sense.campose import CameraPose
@@ -141,7 +141,7 @@ class Host:
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
-        self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/level.py ramp
+        self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
         self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
@@ -152,7 +152,7 @@ class Host:
         self._seen: dict | None = None  # _solve_seen's record of the last lost solve, taken by tick at once
 
     def use_ik(self, ik) -> None:
-        """Drive the legs `ik` describes (host/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
+        """Drive the legs `ik` describes (host/rules/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
         runs (ValueError after its first tick: the reads, the trim and the pose it holds are the old legs'): the host's IK and FK both.
         A backlash (kin/lash.py LashIK) is not driven through the IK: its offset at the setpoint is part of the trim's target, so it
         moves at the trim's ramp, within the trim's share of the acceleration cap (`_retrim`)."""
@@ -239,7 +239,7 @@ class Host:
 
     def _retrim(self, t: float) -> None:
         """The trim toward its target (`_trim_target`: the calibrated zero error, the backlash at the setpoint) ramped by
-        host/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
+        host/rules/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
         dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
         self._trim_t = t
         want = self._target = self._trim_target()

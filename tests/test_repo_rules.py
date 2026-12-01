@@ -190,7 +190,7 @@ def test_import_detector_sees_imports() -> None:
 def test_no_page_runs_ik() -> None:
     """The JS IK is gone: kin/platform.js does not exist and no page names it. Pages draw the host's joint
     vectors (the frame's q, host.targetJoints, POST /api/place); a ghost's plate is placed from the pose."""
-    assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/place.py answers)"
+    assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/rules/place.py answers)"
     users = set()
     for f in tracked(".js", ".mjs", ".html"):
         if f.startswith("web/") and any(imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())):

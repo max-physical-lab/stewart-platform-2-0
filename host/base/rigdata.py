@@ -23,7 +23,7 @@ MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 # The crank's default reproduces the old PEAK of 7 deg/s: the move's peak is speed · W (host/cranklevel/rigverbs.py move), W = MOVE_PEAK_MAX = 15 deg/s,
 # so the share is 7 / 15 and 7/15 · 15 = 7 deg/s.
 MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}
-RUN_PEAK = 600.0  # deg/s: chosen, no derivation (the physical candidate is the drive's rpm_max x RPM / N, host/plan.py; not applied)
+RUN_PEAK = 600.0  # deg/s: chosen, no derivation (the physical candidate is the drive's rpm_max x RPM / N, host/rules/plan.py; not applied)
 TRIM_PEAK = 60.0
 TRAJ_TH_MAX = 100.0
 TRAJ_START_TOL = 0.5
@@ -35,7 +35,7 @@ EASE = 0.8  # s: chosen, not derived (the ramp time v_peak / a_max, with a_max f
 # 6.0 is 100 x the measured max and has no written source; 0.5 s is the proposed value and is not applied.
 ENABLE_TIMEOUT = 6.0
 
-# The crank-level rig's map (the one definition, host/cranklevel/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
+# The crank-level rig's map (the one definition, host/rules/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
 # (90 = vertical up). Even legs are mirrored (16 − θ), odd legs are not (θ − 16); the map is its own inverse per leg.
 MAP_SIGN = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0)
 MAP_OFFSET = (16.0, -16.0, 16.0, -16.0, 16.0, -16.0)

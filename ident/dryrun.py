@@ -69,7 +69,7 @@ def recovered(cal: CalFile, truth) -> dict:
 
 
 def _arm(truth_json, cal_path):
-    from host.applied import Applied
+    from host.rules.applied import Applied
     from .truth import Truth
     return Truth.from_json(truth_json), (Applied.load(cal_path) if cal_path else None)
 

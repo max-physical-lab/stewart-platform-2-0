@@ -16,7 +16,7 @@ import numpy as np
 from scipy import signal
 
 
-from .scriptmath import Script
+from host.rules.scriptmath import Script
 from core.profile import smoothstep
 
 PHI = (1 + 5**0.5) / 2

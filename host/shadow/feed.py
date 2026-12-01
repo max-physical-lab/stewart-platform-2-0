@@ -12,7 +12,7 @@ import time
 
 import numpy as np
 
-from host.verbs import PLATFORM
+from host.contract.verbs import PLATFORM
 from host.base.worker import Worker
 
 from host.link.wiretap import WireTap

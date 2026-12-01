@@ -2,7 +2,7 @@
 live host, host/tapes/runlog.py) and from the simulated one (ident/record.py). Nothing here touches the sim stack.
 
   cal.json            Cal (host/cal/calibrate.py): the zero error the host trims by (absent: none)
-  servo.npz           Run of the `host.excite` stream (docs/bringup.md §3)
+  servo.npz           Run of the `host.rules.excite` stream (docs/bringup.md §3)
   latency.npz         Run of the `latency.excite` stream with the markers on (§4)
   script_<name>.npz   Run of a host script (host/scripts.py), `suite.scripted`, markers on (§6)
   tap.npz             Run of a hammer tap straight down on the plate centre, held at home (ident/tap.py): in the servo fit

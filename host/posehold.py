@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .scriptmath import Script
+from host.rules.scriptmath import Script
 from core.profile import smoothstep
 
 MIN_MOVE = 0.5  # s: a move this short is a step to the drives

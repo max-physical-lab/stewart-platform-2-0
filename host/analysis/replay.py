@@ -6,7 +6,7 @@
 The command is theta_cmd(prog) of RUNFILE (the executed path, ease not included: the loop eases its own start), resampled every
 tape.REPLAY_DT: the same input for every machine; it is labelled with the hash of the bytes sent (`cmd_sha1`) and with the original's
 root (`replay_of`): host/analysis/gap.py groups runs by root. The legs must be enabled and at the path's start (a traj starts where
-the legs are, host/cranklevel/admit.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
+the legs are, host/rules/admit.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
 
 from __future__ import annotations
 

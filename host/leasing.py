@@ -18,7 +18,7 @@ from typing import Any
 
 from hwc.serve.lease import LEASE, Lease
 
-from . import verbs
+from host.contract import verbs
 
 LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRenewS)
 STRICT_TAKEOVER = True  # a lapsed lease is taken by a claim only (the playground claims)

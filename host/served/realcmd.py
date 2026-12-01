@@ -13,12 +13,13 @@ from __future__ import annotations
 
 from host.calrun import calhandlers
 from host.emu import emureset, emutime, emuworld
-from host import leasing, powerverb, rangeverb, scriptverb, streamverb, verbs
+from host import leasing, powerverb, rangeverb, scriptverb, streamverb
+from host.contract import verbs
 from . import emuadmit
 from host.machine import realmachine
 from host.served import realmodes, realmove, realrecord, realscripts
 from ..safety import modegate
-from ..modereg import TRIAL_MODES, RUNS
+from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
 from ..policy import admit_common
 from host.world.world import BALL_ACTIONS, DISTURB_ACTIONS

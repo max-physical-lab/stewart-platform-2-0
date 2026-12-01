@@ -13,7 +13,7 @@ import pytest
 
 from host.tapes import tape, tape_export
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
-from host.cranklevel.rigmap import to_crank
+from host.rules.rigmap import to_crank
 
 # a script tape written before the header's `meta` (its run keys at the top level, as the tape writer had them)
 LEGACY_HEADER = {"schema": tape.SCHEMA, "run_kind": "script", "channels": SCRIPT_CHANNELS, "machine": "emu", "scale": None, "hz": 200.0,
@@ -81,7 +81,7 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     from hwc import run as hwcrun
 
     from host.served import realrecord
-    from host import robotjson
+    from host.rules import robotjson
     from core.rig import rig_of
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))

@@ -1,5 +1,5 @@
 """The real platform's stream (the verb is host/streamverb.py): a host mode that follows a stream of poses through the one
-stream filter (host/setpoint.py StreamFilter), the simulation's own: host/streambudget.py stream_filter, StreamBudget at the setpoint's pose.
+stream filter (host/rules/setpoint.py StreamFilter), the simulation's own: host/rules/streambudget.py stream_filter, StreamBudget at the setpoint's pose.
 This module loads no simulator (the filter is built by the verb, whose dynamics model is loaded then, never at import).
 
 Installed by `live.drive` like a move (host/served/realmove.py): the host's tick asks it for the pose each tick (`pose(t, host)`), a re-target while
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..setpoint import StreamFilter
+from host.rules.setpoint import StreamFilter
 
 
 class Stream:

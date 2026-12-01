@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.cranklevel.admit import parse_start, size_run
+from host.rules.admit import parse_start, size_run
 from host.scriptrun import ScriptRun
 
 TH0 = np.full(6, 16.0)

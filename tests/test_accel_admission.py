@@ -6,13 +6,13 @@ import pytest
 
 from host.safety import accel
 from host.base.refused import Refused
-from host.cranklevel.admit import parse_start, size_run
+from host.rules.admit import parse_start, size_run
 
 
 def test_the_formulas_are_the_profiles_peaks():
     assert accel.MIN_JERK_PEAK == pytest.approx(5.7735, abs=1e-4)
     t = np.linspace(0, 1, 200001)
-    u2 = np.abs(60 * t * (1 - t) * (1 - 2 * t))  # host/plan.py's u'' over τ
+    u2 = np.abs(60 * t * (1 - t) * (1 - 2 * t))  # host/rules/plan.py's u'' over τ
     assert accel.MIN_JERK_PEAK == pytest.approx(u2.max(), rel=1e-5)
     assert accel.move_peak_accel(10.0, 1.0) == pytest.approx(accel.MIN_JERK_PEAK * 10.0)
     # a cosine arrive of 90 deg at 600 deg/s: its duration is far·π/(2·peak) (crankmap.size_run), its peak acceleration 2·peak²/far

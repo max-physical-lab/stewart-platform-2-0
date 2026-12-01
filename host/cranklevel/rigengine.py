@@ -1,5 +1,5 @@
 """The crank-level rig's control state machine: one `Session`'s machine (the real G474 or the emulator), commanded one raw crank angle
-per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/cranklevel/rigmap.py to_crank), so the rig needs no platform.
+per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/rules/rigmap.py to_crank), so the rig needs no platform.
 
 A verb
 (host/cranklevel/rigverbs.py, host/calrun/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
@@ -22,14 +22,14 @@ from host.safety import accel
 from core.profile import min_jerk
 from host.base.rate import HOST_HZ
 from host.base.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
-from host.setpoint import StreamFilter
-from host.streamparts import CrankBudget
+from host.rules.setpoint import StreamFilter
+from host.rules.streamparts import CrankBudget
 
-from host.cranklevel.rigmap import CrankRig, to_crank, to_target
-from host.planning import plan_move
+from host.rules.rigmap import CrankRig, to_crank, to_target
+from host.rules.planning import plan_move
 
 from host.safety import recover
-from host.cranklevel.admit import err_limit, parse_start, size_run
+from host.rules.admit import err_limit, parse_start, size_run
 from host.tapes import tape
 from host.base.refused import Refused
 
@@ -43,7 +43,7 @@ HZ = HOST_HZ  # the one tick (host/base/rate.py): the crank rig runs on the plat
 
 class Engine:
     _last_t: float | None = None  # the previous tick's link time (tick's period); class default: a partial engine has none yet
-    stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/setpoint.py) on the crank rig's budget (host/streamparts.py)
+    stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
 
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = ""):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
@@ -147,8 +147,8 @@ class Engine:
         self.m.power("release")
 
     def stream_target(self, th) -> None:
-        """A stream of target thetas (deg: one for every leg, or six): the one stream filter follows it (host/setpoint.py: the velocity and the
-        acceleration limited by the rig's budget, host/streamparts.py CrankBudget), a re-target at any time. Refused while a move or a run is
+        """A stream of target thetas (deg: one for every leg, or six): the one stream filter follows it (host/rules/setpoint.py: the velocity and the
+        acceleration limited by the rig's budget, host/rules/streamparts.py CrankBudget), a re-target at any time. Refused while a move or a run is
         under way (the stream is the page's gesture: it takes the legs when they are free)."""
         if self.ramp_deg is not None or self.run_live():
             raise Refused("a move or a run is under way: stop it first")
@@ -178,7 +178,7 @@ class Engine:
 
     # ---- moves (verb legs.move, calrun.trim) ----
     def move_plan(self, legs: list[int], th, speed: float) -> tuple[np.ndarray, np.ndarray, float]:
-        """The one planner's move (host/planning.py plan_move on CrankRig, the crank rig's budget) of `legs` to their thetas `th` (six, deg:
+        """The one planner's move (host/rules/planning.py plan_move on CrankRig, the crank rig's budget) of `legs` to their thetas `th` (six, deg:
         each leg its own; the others hold) at `speed` of the budget: (c0, dq, T), deg and s, T at least 0.5 s. Nothing is started."""
         if self.c_deg is None:
             raise Refused("the machine is not on: enable it first")

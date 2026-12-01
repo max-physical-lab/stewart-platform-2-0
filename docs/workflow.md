@@ -74,7 +74,7 @@
 
 ## 校準模組 CLI（`host/cal/`）
 
-動詞表（`host/verbtable.py`）之外的 `python -m` 入口，逐一分類。「碰機器」＝開序列埠或驅動馬達；「寫校準」＝經 `CalStore` 寫 `calibration.json`。`calrun.*` 動詞在 hub 內執行，寫入前要求租約與 `expect_rev`。
+動詞表（`host/contract/verbtable.py`）之外的 `python -m` 入口，逐一分類。「碰機器」＝開序列埠或驅動馬達；「寫校準」＝經 `CalStore` 寫 `calibration.json`。`calrun.*` 動詞在 hub 內執行，寫入前要求租約與 `expect_rev`。
 
 | 模組 | 做什麼 | 碰機器？ | 寫校準？ | 由哪個動詞涵蓋 |
 |---|---|---|---|---|

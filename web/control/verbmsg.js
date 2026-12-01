@@ -1,6 +1,6 @@
 // The one builder of the host's command messages (a verb's row in hello.verbs). A message is built from its row: the
 // args the row declares, each checked against the bounds the row publishes (hello.verbs[].bounds) and filled from its defaults
-// (hello.verbs[].defaults). The page keeps no copy of the host's ranges, so a change to host/verbtable.py reaches every card.
+// (hello.verbs[].defaults). The page keeps no copy of the host's ranges, so a change to host/contract/verbtable.py reaches every card.
 // Pure: no DOM. `setVerbs` takes the hello's rows (main.js, on every hello); the builders take the row they are given (tests pass one).
 
 let rows = [];

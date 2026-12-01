@@ -5,7 +5,7 @@ of this (host/emu/emutime.py)."""
 
 from __future__ import annotations
 
-from .. import verbs
+from host.contract import verbs
 from ..policy import ACTED
 
 

@@ -10,7 +10,7 @@ Live: the camera's rows stream (host/camera/visionstream.py: every detection pai
 the page draws the rows as a timeline. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
 Off: a measure() asks for one; a calibrate() runs host/camera/visionzero.py's job (two stills, the re-zero, a check) on the same thread. What the
 thread is doing now is `progress` ({job, step, k, n}: a still's frame k of n, the judge, the re-zero), the last job's outcome `result`. Rows are kept in memory for the page (ROWS) and appended to visionlog.jsonl (the board's dir) for good. Reading
-the camera never drives a motor: the verbs are free (host/verbtable.py cal.vision*).
+the camera never drives a motor: the verbs are free (host/contract/verbtable.py cal.vision*).
 """
 
 from __future__ import annotations

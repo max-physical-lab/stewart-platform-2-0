@@ -6,7 +6,7 @@ nothing else decides a backend.
 
 from __future__ import annotations
 
-from . import verbs
+from host.contract import verbs
 
 
 def rig_kind_of(live) -> str:

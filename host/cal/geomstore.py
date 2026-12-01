@@ -64,7 +64,7 @@ def board(doc: dict, rig: dict):
 
 
 def ik(doc: dict, rig: dict):
-    """The legs a store's identification describes, encoder angles in and out (kin/mech.py identified): the host's (host/applied.py
+    """The legs a store's identification describes, encoder angles in and out (kin/mech.py identified): the host's (host/rules/applied.py
     legs_ik) and the judge's (host/cal/geomjudge.py)."""
     from kin import mech as MK
     from kin.crank import CrankIK

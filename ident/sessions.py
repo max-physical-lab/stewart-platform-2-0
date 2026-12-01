@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from host.applied import TAU_NOMINAL, Applied
+from host.rules.applied import TAU_NOMINAL, Applied
 from .sim import World, balance_at
 from core.rig import rig_of
 

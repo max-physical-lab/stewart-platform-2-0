@@ -28,7 +28,7 @@ class ModeContext:
     kf: KFSpec
     lag: float  # s, the drives' lag Balance leads by
     spec: Any  # control.balancer.ControlSpec (tilt_max under the certified cap)
-    planner: Any  # host/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
+    planner: Any  # host/rules/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
     warm: Callable[[], None] | None  # what to compile before the mode runs (the sightline model), or None
 
@@ -36,7 +36,7 @@ class ModeContext:
 
 def from_real(live, scale: float) -> ModeContext:
     """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, camera and lag are the
-    calibration's where it has fitted them (host/applied.py), the nominal model where not; the tilt cap is scale × the certified one
+    calibration's where it has fitted them (host/rules/applied.py), the nominal model where not; the tilt cap is scale × the certified one
     (`tilt_cap`, the readiness gate's own reading). ValueError when the cap cannot be read: nothing is built. Starting the mode is
     host/served/realmodes.py's; the pieces are automodes.build's, read off this context."""
     from dataclasses import replace
@@ -47,7 +47,7 @@ def from_real(live, scale: float) -> ModeContext:
     from plant.ballbody import pivot
     from host.simtrial import lag
 
-    from .dynamics import model_for
+    from host.rules.dynamics import model_for
 
     s = live.session
     plant, _ = s.ready()
@@ -67,9 +67,9 @@ def from_real(live, scale: float) -> ModeContext:
 
 
 def _applied():
-    """The calibration's fitted parameters (host/applied.py), or None when there is no calibration file to apply."""
+    """The calibration's fitted parameters (host/rules/applied.py), or None when there is no calibration file to apply."""
     from core import paths
-    from .applied import Applied
+    from host.rules.applied import Applied
 
     path = paths.calibration_path()
     return Applied.load(path) if path.exists() else None

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 from ..cal.calstore import CalStore
 from .ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
 from ..link.wiremsg import Status
-from ..modereg import MODES, RUNS, TILT_MODES
+from host.contract.modereg import MODES, RUNS, TILT_MODES
 
 # code -> what it means (the `why` a missing entry carries unless it says more).
 CODES = {

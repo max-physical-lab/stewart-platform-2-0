@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import verbs
+from host.contract import verbs
 from host.calrun.calwrites import ZERO_SOURCES, current, zero_apply
 from host.cranklevel import rigverbs as crank
 from host.base.refused import Refused

@@ -78,7 +78,7 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
     from hwc import run as hwcrun
 
     from host.served import realrecord
-    from host import robotjson
+    from host.rules import robotjson
     from host.tapes import tape_export
     from core.rig import rig_of
 

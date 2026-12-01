@@ -23,7 +23,7 @@ from plant.plant import Plant
 from evals.scenarios import WARMUP, lag
 from hw.camera import CameraSpec
 from host.shadow.plantver import plant as make_plant
-from host.applied import TAU_NOMINAL
+from host.rules.applied import TAU_NOMINAL
 from host.host import Follow
 from core.profile import smoothstep
 
@@ -118,7 +118,7 @@ def chain_delay(seed: int = 1, seconds: float = 3.0) -> float:
     delay (the plant's servo td) — the wait for the leg's F5 slot and the F5 held until the next one. ident/servo.py's td is the
     whole (host tick → the shaft starts), so the drive's own td is the fit's less this. Measured on the simulated machine (its C
     firmware): each leg's F5 targets, held between F5s, least-squares matched to the host's sent crank targets delayed."""
-    from host import excite
+    from host.rules import excite
 
     run, _, _, machine = _stream(World(seed=seed), excite.excite, seconds, None)
     out = []
@@ -215,7 +215,7 @@ def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at
 
 
 def world_of(ap, ball: str = "golf", seed: int = 1) -> World:
-    """The refit simulated machine of an Applied (host/applied.py): the drive, the late camera at its place; no zero error (the host
+    """The refit simulated machine of an Applied (host/rules/applied.py): the drive, the late camera at its place; no zero error (the host
     trims it away: validate.refit_world). Was Applied.world."""
     lat = ap.tau or TAU_NOMINAL
     cam = CameraSpec(latency=lat) if ap.noise_px is None else CameraSpec(latency=lat, noise_px=ap.noise_px, noise_d_px=ap.noise_px * 5 / 3)

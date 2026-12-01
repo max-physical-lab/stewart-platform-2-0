@@ -1,11 +1,11 @@
-"""host/dynamics.py model_for: a copy on the process's one compiled model is the model a new Dynamics is (M, g, h, Jq bit for bit), with
+"""host/rules/dynamics.py model_for: a copy on the process's one compiled model is the model a new Dynamics is (M, g, h, Jq bit for bit), with
 a branch of its own (its MjData), and costs a copy, not a compile (the stream filter takes one at every stream start)."""
 
 import time
 
 import numpy as np
 
-from host.dynamics import Dynamics, model_for
+from host.rules.dynamics import Dynamics, model_for
 from core.rig import rig_of
 
 POSES = ([0, 0, 0, 0, 0, 0], [12, -8, 10, 4, -3, 9], [-15, 10, -5, -6, 5, -12])

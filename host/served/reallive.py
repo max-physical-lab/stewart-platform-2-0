@@ -30,14 +30,15 @@ import numpy as np
 
 from hwc.serve.inbox import Inbox
 
-from .. import machsel, verbs
+from host import machsel
+from host.contract import verbs
 from core import paths
 from . import realcmd, realframe, realmove, realrecord, realscripts
 from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
-from ..opening import Opening
+from host.rules.opening import Opening
 from .realsession import Session
 from ..scriptrun import ScriptRun
 from ..host import Hold
@@ -56,7 +57,7 @@ class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
-        self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/opening.py): a relink's, a reset's
+        self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.ServedRecording | None = None  # the tap on the host while a recorded script runs (under runner.lock)

@@ -1,7 +1,7 @@
 # G474 的 F5 送達：每顆驅動器鎖相（韌體規格）
 
 > 2026-10-19。使用者：STM32 的目的是把平順度推到最高（低振動、低噪音）。本檔是 G474 把主機的曲柄角變成 F5 幀的方式，精確到可以照著寫韌體。
-> 實作：韌體核心 `firmware/g474/core/`（`fw_send.c` 送達、`fw_slots.c` 時槽與匯流排派送、`fw_play.c` 軌跡重建、`fw_tick.c` tick 估計；模擬機器 `host/emu/cmachine.py` 跑同一份）；預算量測 `host/delivery.py`（→ `web/assets/delivery.json` → `host/plan.py`）。
+> 實作：韌體核心 `firmware/g474/core/`（`fw_send.c` 送達、`fw_slots.c` 時槽與匯流排派送、`fw_play.c` 軌跡重建、`fw_tick.c` tick 估計；模擬機器 `host/emu/cmachine.py` 跑同一份）；預算量測 `host/delivery.py`（→ `web/assets/delivery.json` → `host/rules/plan.py`）。
 > 未在實機驗證的假設標 ⚠️，彙整在 §7。
 
 ## 0. 結論

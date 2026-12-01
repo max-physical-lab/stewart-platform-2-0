@@ -1,4 +1,4 @@
-"""The F5 delivery chatter, measured on the machine model (host/plan.py's
+"""The F5 delivery chatter, measured on the machine model (host/rules/plan.py's
 chatter budget reads it): `uv run python -m host.delivery` -> web/assets/delivery.json.
 
 With F5 acc = 0 every frame steps a drive's reference, and the cascade

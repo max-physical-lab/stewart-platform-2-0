@@ -41,7 +41,7 @@ class Balance:
     def __init__(self, policy: Policy, k: float, radius_mm: float, camera: Camera,
                  kf: KFSpec = KF, lag: float = 0.0, log: bool = True, base=None, approach=None):
         """`base`: the pose it balances about (the live machine: home); `approach`
-        (plan, t0): a planned move there first (host/plan.py), from host time t0."""
+        (plan, t0): a planned move there first (host/rules/plan.py), from host time t0."""
         self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log
         self.base = np.zeros(6) if base is None else np.asarray(base, float)
         self.approach = approach

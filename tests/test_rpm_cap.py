@@ -9,10 +9,10 @@ import pytest
 
 from hw.motor_dq import kt_bench, torque
 from hw.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, STALL_MARGIN, load, rpm_cap, smooth_rpm, stall_err, with_vdc
-from host.dynamics import Dynamics
+from host.rules.dynamics import Dynamics
 from host.link.fwcfg import const
 from hw.servo import RPM_MAX
-from host.plan import budget
+from host.rules.plan import budget
 
 
 def test_the_cap_is_k8_scaled_to_24_v_less_5_percent():

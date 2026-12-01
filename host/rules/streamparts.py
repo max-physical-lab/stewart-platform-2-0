@@ -1,6 +1,6 @@
 """The stream filter's pure parts (one stream filter for both rigs; the real path imports it, so no simulator here): the budget's
 answer at one pose (Local), the gravity limit (GravityLimit), and the crank rig's budget (CrankBudget: host/safety/accel.A_PLAN is the room).
-The platform's StreamBudget (dynamics, mujoco) stays in host/streambudget.py and imports these."""
+The platform's StreamBudget (dynamics, mujoco) stays in host/rules/streambudget.py and imports these."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class Budget(Protocol):
 
 class GravityLimit(ValueError):
     """A pose where gravity alone takes a drive's whole stream room (half its ceiling at W): the stream
-    cannot be shaped there. The filter stops short of it (host/setpoint.py), never in a host tick."""
+    cannot be shaped there. The filter stops short of it (host/rules/setpoint.py), never in a host tick."""
 
     def __init__(self, pose, legs):
         self.pose, self.legs = [float(x) for x in pose], [int(i) for i in legs]

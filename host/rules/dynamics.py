@@ -2,7 +2,7 @@
 
     M(q)·q̈ + h(q, q̇) + g(q) = τ     (crank torques; SI: kg·m², N·m, rad)
 
-The host plans motion within what the drives can do (host/plan.py) and
+The host plans motion within what the drives can do (host/rules/plan.py) and
 needs these where the platform is. It reads them off its own copy of the
 MuJoCo model (web/assets/stewart.xml, the drive inertia as the cranks'
 armature as plant/plant.py builds it; no ball): the tree's mass matrix
@@ -43,7 +43,7 @@ import numpy as np
 
 from core.angle import wrap
 from kin.crank import CrankIK, euler_rates, pose_rotation
-from .planning import ReachBoundary  # (the one definition: host/planning.py, the planner's and the platform model's)
+from host.rules.planning import ReachBoundary  # (the one definition: host/rules/planning.py, the planner's and the platform model's)
 from hw.params import drive
 from plant.plant import ASSETS
 from hw.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
@@ -91,9 +91,9 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
 class Dynamics:
     def __init__(self, rig: dict, xml: Path = ASSETS / "stewart.xml", rpm_max: float | None = None):
         """rpm_max: the host's motor-speed cap (RPM; default hw/servo.py rpm_cap
-        at the machine's supply), what its plans keep every motor under (host/plan.py)."""
+        at the machine's supply), what its plans keep every motor under (host/rules/plan.py)."""
         spec = mujoco.MjSpec.from_file(str(xml))
-        servo, fixed = load()  # the fitted drive at the machine's supply (its budget: host/plan.py)
+        servo, fixed = load()  # the fitted drive at the machine's supply (its budget: host/rules/plan.py)
         self.servo = with_vdc(servo, fixed, MACHINE_VDC)
         self.rpm_max = rpm_cap(self.servo, fixed) if rpm_max is None else float(rpm_max)
         if not 0 < self.rpm_max <= F5_RPM_MAX:
@@ -154,8 +154,8 @@ class Dynamics:
         return other
 
     def budget(self, rate: float):
-        """The platform's budget for the one planner (host/plan.py PlanRig): the drives' ceilings at the host's `rate`."""
-        from .plan import budget as _budget  # plan.py imports this module
+        """The platform's budget for the one planner (host/rules/plan.py PlanRig): the drives' ceilings at the host's `rate`."""
+        from host.rules.plan import budget as _budget  # plan.py imports this module
 
         return _budget(self, rate)
 

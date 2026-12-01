@@ -12,7 +12,7 @@ from typing import Callable
 import numpy as np
 from numpy.typing import ArrayLike
 
-from .safety.accel import A_PLAN, peak_accel
+from host.safety.accel import A_PLAN, peak_accel
 
 
 @dataclass(frozen=True)
@@ -46,12 +46,12 @@ FINE = 8  # samples per host tick for a script's continuous peaks: the central s
 
 def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> dict[str, float]:
     """{peak: `script`'s fastest crank (deg/s), cap: min(vmax, the host's ceiling) (vmax 0 or None: the ceiling), k: the slow-down to it (≥ 1)}.
-    The ceiling is the planner's (host/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
+    The ceiling is the planner's (host/rules/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
     if vmax is not None and not 0 <= vmax < math.inf:  # 0: the ceiling; a negative or non-finite cap would certify with no limit
         raise ValueError(f"speed: vmax must be a finite number >= 0 deg/s (0: the host's ceiling), got {vmax!r}")
     from hw.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
-    from .dynamics import model_for
+    from host.rules.dynamics import model_for
     from core.rig import rig_of
 
     dyn = model_for(rig_of())

@@ -79,7 +79,7 @@ def load_or_refuse(rig: dict, path: Path | None = None) -> dict | None:
 
 
 def sections(ident: dict) -> dict:
-    """The identification as the store's sections (host/emu/geomread.py `legs`, `names`) for a host to apply (host/applied.py `geom`)."""
+    """The identification as the store's sections (host/emu/geomread.py `legs`, `names`) for a host to apply (host/rules/applied.py `geom`)."""
     mech = {"legs": np.asarray(ident["legs"], float).tolist(), "names": list(MK.NAMES)}
     if ident.get("lash") is not None:
         mech |= {"lash": np.asarray(ident["lash"], float).tolist(), "lash_band": LA.BAND}
