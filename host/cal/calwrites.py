@@ -72,7 +72,7 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
     target = (eng.ramp["c0"] + eng.ramp["dq"]) if eng.ramp else eng.c.copy()
     target[leg] += dq
     eng.ramp = {"c0": eng.c.copy(), "dq": target - eng.c, "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c).max()) / TRIM_PEAK),
-                "t0": eng.clock.now(), "legs": [j for j in range(6) if abs(target[j] - eng.c[j]) > 1e-9], "th": None, "trim": True}
+                "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c[j]) > 1e-9], "th": None, "trim": True}
     eng.task = f"trim id{leg + 1} {deg:+g}"
     eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
     return f"id{leg + 1} {deg:+g}°"

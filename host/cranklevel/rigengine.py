@@ -199,7 +199,7 @@ class Engine:
             raise Refused("a run is under way")
         c0, dq, T = self.move_plan(legs, th6, speed)
         self.stream = None  # a move takes the legs: the stream is over
-        self.ramp = {"c0": c0, "dq": dq, "T": T, "t0": self.clock.now(), "legs": legs, "th": th6.tolist(), "trim": False}
+        self.ramp = {"c0": c0, "dq": dq, "T": T, "t0": None, "legs": legs, "th": th6.tolist(), "trim": False}  # t0: its first tick
         self.task = f"move {legs} -> {fmt(th6)}"
         self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
 
@@ -237,7 +237,9 @@ class Engine:
         if self.stream is not None and self.ramp is None and not (run and run.live) and self.c is not None:
             self.c = c = np.degrees(self.stream.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
         if self.ramp:
-            u = min(1.0, (clock.now() - self.ramp["t0"]) / self.ramp["T"])
+            if self.ramp["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
+                self.ramp["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration (12-01, X68)
+            u = min(1.0, max(t - self.ramp["t0"], 0.0) / self.ramp["T"])
             c = self.c = self.ramp["c0"] + self.ramp["dq"] * min_jerk(u)[0]
             if u >= 1.0:
                 self.note = f"at {fmt(self.ramp['th'])}: theta " + fmt(self.theta(r))
