@@ -232,3 +232,12 @@ test('a legbars label is painted in the panel muted ink, the meter value and tra
   assert.equal(winner('color', q('.legbars .meter > span:first-child')), 'var(--panel-muted)');
   assert.notEqual(winner('color', q('.legbars .meter > .val')), 'var(--panel-muted)');
 });
+
+// the drives meters' labels (τ L0..L5) keep the muted ink too: the Drives panel's meters carry the class (panels/drives.js)
+test('a drives meter label is painted in the panel muted ink, the meter value is not', () => {
+  mount('<div class="drives-meters"><div class="meter"><span>τ L0</span><div class="track"></div><span class="val">–</span></div></div>');
+  assert.equal(winner('color', q('.drives-meters .meter > span:first-child')), 'var(--panel-muted)');
+  assert.notEqual(winner('color', q('.drives-meters .meter > .val')), 'var(--panel-muted)');
+  // the class is on the panel's meters (a CSS rule for a class no element carries would pass the test above alone)
+  assert.match(read(join(HERE, '..', 'web', 'control', 'panels'), 'drives.js'), /class: 'meters drives-meters'/);
+});

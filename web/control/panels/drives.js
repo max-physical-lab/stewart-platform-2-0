@@ -32,7 +32,7 @@ export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '–');
   desk.add({ id: 'drives', kind: 'panel', title: 'Drives', sizes: ['s', 'm'], widths: { s: 250, m: 286 },
     end: [mini, el('span', { class: 'keys', 'data-min': 'm' }, key('--amber', 'load'), omega)],
-    body: [el('div', { class: 'meters' }, ...meters.map((m) => m.root)), load.box] });
+    body: [el('div', { class: 'meters drives-meters' }, ...meters.map((m) => m.root)), load.box] });
   function configure(h) {
     ({ rpmMax, torqueShare } = h);
     omega.lastChild.textContent = `ω of ${rpmMax}`;
