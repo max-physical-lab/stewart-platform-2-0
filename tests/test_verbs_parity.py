@@ -113,13 +113,24 @@ def test_every_route_is_listed():
         assert not [p for p in paths if p and p not in api and not p.startswith(static)], (kind, paths - api)  # ("": the web/ catch-all)
 
 
-FIXTURE = "tests/fixtures/verbs.json"  # the rows with a widget, for tests/control_verbs.test.mjs (node reads no Python)
+FIXTURE = "tests/fixtures/verbs.json"  # the table, for tests/control_verbs.test.mjs (node reads no Python)
+
+
+def _arg(a) -> dict:
+    """An argument as the page reads it: its type, its enum's values (the table's own list) or its integer bounds."""
+    out = {"type": a.type}
+    if a.source is not None:
+        out["choices"] = list(a.choices())
+    if a.lo is not None:
+        out["lo"], out["hi"] = a.lo, a.hi
+    return out
 
 
 def fixture() -> list[dict]:
+    """Every row of the table: its widget (null: none), and its arguments, which the page's widget placeholders read."""
     from host import verbs
 
-    return [{"verb": v.name, "widget": v.widget} for v in verbs.rows() if v.widget]
+    return [{"verb": v.name, "widget": v.widget, "args": {a.name: _arg(a) for a in v.args}} for v in verbs.rows()]
 
 
 def test_the_page_fixture_is_the_verb_table():

@@ -1,158 +1,574 @@
 [
  {
   "verb": "claim",
-  "widget": "lease.chip"
+  "widget": "lease.chip",
+  "args": {
+   "who": {
+    "type": "str"
+   }
+  }
  },
  {
   "verb": "claim.take",
-  "widget": "lease.take"
+  "widget": "lease.take",
+  "args": {
+   "who": {
+    "type": "str"
+   }
+  }
+ },
+ {
+  "verb": "readiness.get",
+  "widget": null,
+  "args": {
+   "mode": {
+    "type": "enum",
+    "choices": [
+     "idle",
+     "stream",
+     "move",
+     "script",
+     "balance"
+    ]
+   }
+  }
  },
  {
   "verb": "power.enable",
-  "widget": "power.enable"
+  "widget": "power.enable",
+  "args": {}
  },
  {
   "verb": "power.release",
-  "widget": "power.release"
+  "widget": "power.release",
+  "args": {
+   "force": {
+    "type": "bool"
+   },
+   "hand_on_plate": {
+    "type": "bool"
+   }
+  }
  },
  {
   "verb": "power.stop",
-  "widget": "power.stop"
+  "widget": "power.stop",
+  "args": {}
  },
  {
   "verb": "power.clear",
-  "widget": "power.clear"
+  "widget": "power.clear",
+  "args": {}
+ },
+ {
+  "verb": "power.recover",
+  "widget": null,
+  "args": {}
  },
  {
   "verb": "power.reboot",
-  "widget": "power.reboot"
+  "widget": "power.reboot",
+  "args": {
+   "leg": {
+    "type": "leg"
+   }
+  }
  },
  {
   "verb": "mode",
-  "widget": "bar.modes"
+  "widget": "bar.modes",
+  "args": {
+   "mode": {
+    "type": "enum",
+    "choices": [
+     "idle",
+     "stream",
+     "move",
+     "script",
+     "balance"
+    ]
+   },
+   "secs": {
+    "type": "num"
+   },
+   "scale": {
+    "type": "num"
+   },
+   "record": {
+    "type": "slug"
+   },
+   "base": {
+    "type": "str"
+   }
+  }
+ },
+ {
+  "verb": "ladder.status",
+  "widget": null,
+  "args": {}
  },
  {
   "verb": "stream",
-  "widget": "target.sliders"
+  "widget": "target.sliders",
+  "args": {
+   "target": {
+    "type": "pose|deg6|num"
+   }
+  }
  },
  {
   "verb": "move",
-  "widget": "move.go"
+  "widget": "move.go",
+  "args": {
+   "target": {
+    "type": "pose|deg6|num"
+   },
+   "legs": {
+    "type": "legs"
+   },
+   "speed": {
+    "type": "num",
+    "lo": 0.0,
+    "hi": 1.0
+   },
+   "dry": {
+    "type": "bool"
+   }
+  }
  },
  {
   "verb": "script",
-  "widget": "script.run"
+  "widget": "script.run",
+  "args": {
+   "name": {
+    "type": "str"
+   },
+   "traj": {
+    "type": "traj"
+   },
+   "dt": {
+    "type": "num"
+   },
+   "to": {
+    "type": "num"
+   },
+   "peak": {
+    "type": "num"
+   },
+   "gate": {
+    "type": "num"
+   },
+   "cmd_sha1": {
+    "type": "str"
+   },
+   "params": {
+    "type": "params"
+   },
+   "record": {
+    "type": "slug"
+   }
+  }
+ },
+ {
+  "verb": "script.pause",
+  "widget": null,
+  "args": {}
+ },
+ {
+  "verb": "script.resume",
+  "widget": null,
+  "args": {}
  },
  {
   "verb": "stopScript",
-  "widget": "script.stop"
+  "widget": "script.stop",
+  "args": {}
+ },
+ {
+  "verb": "ranges",
+  "widget": null,
+  "args": {
+   "pose": {
+    "type": "pose"
+   },
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.pause",
-  "widget": "bar.pause"
+  "widget": "bar.pause",
+  "args": {
+   "on": {
+    "type": "bool"
+   }
+  }
  },
  {
   "verb": "sim.timescale",
-  "widget": "bar.rate"
+  "widget": "bar.rate",
+  "args": {
+   "k": {
+    "type": "num"
+   }
+  }
  },
  {
   "verb": "sim.preview",
-  "widget": "pitcher.preview"
+  "widget": "pitcher.preview",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.undisturb",
-  "widget": "disturb.off"
+  "widget": "disturb.off",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.place",
-  "widget": "pitcher.place"
+  "widget": "pitcher.place",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.drop",
-  "widget": "pitcher.drop"
+  "widget": "pitcher.drop",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.throw",
-  "widget": "pitcher.throw"
+  "widget": "pitcher.throw",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.flick",
-  "widget": "pitcher.flick"
+  "widget": "pitcher.flick",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.push",
-  "widget": "pitcher.push"
+  "widget": "pitcher.push",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.remove",
-  "widget": "pitcher.remove"
+  "widget": "pitcher.remove",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
+ },
+ {
+  "verb": "sim.reset",
+  "widget": null,
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.kind",
-  "widget": "pitcher.kind"
+  "widget": "pitcher.kind",
+  "args": {
+   "kind": {
+    "type": "str"
+   }
+  }
  },
  {
   "verb": "sim.disturb",
-  "widget": "disturb.add"
+  "widget": "disturb.add",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
  },
  {
   "verb": "sim.stream",
-  "widget": "disturb.stream"
+  "widget": "disturb.stream",
+  "args": {
+   "params": {
+    "type": "params"
+   }
+  }
+ },
+ {
+  "verb": "fw.log",
+  "widget": null,
+  "args": {
+   "wait": {
+    "type": "num"
+   }
+  }
  },
  {
   "verb": "cal.status",
-  "widget": "cal-header"
+  "widget": "cal-header",
+  "args": {}
  },
  {
   "verb": "cal.history",
-  "widget": "cal-history"
+  "widget": "cal-history",
+  "args": {
+   "limit": {
+    "type": "int"
+   }
+  }
  },
  {
   "verb": "cal.diff",
-  "widget": "cal-history"
+  "widget": "cal-history",
+  "args": {
+   "a": {
+    "type": "int"
+   },
+   "b": {
+    "type": "int"
+   }
+  }
+ },
+ {
+  "verb": "cal.job",
+  "widget": null,
+  "args": {}
+ },
+ {
+  "verb": "cal.next",
+  "widget": null,
+  "args": {
+   "all": {
+    "type": "bool"
+   }
+  }
+ },
+ {
+  "verb": "cal.vision",
+  "widget": null,
+  "args": {
+   "since": {
+    "type": "num"
+   }
+  }
  },
  {
   "verb": "cal.vision.live",
-  "widget": "cal-vision-live"
+  "widget": "cal-vision-live",
+  "args": {
+   "on": {
+    "type": "bool"
+   }
+  }
  },
  {
   "verb": "cal.vision.measure",
-  "widget": "cal-vision-measure"
+  "widget": "cal-vision-measure",
+  "args": {}
  },
  {
   "verb": "cal.vision.tau",
-  "widget": "cal-vision-tau"
+  "widget": "cal-vision-tau",
+  "args": {}
  },
  {
   "verb": "calrun.vision.apply",
-  "widget": "cal-vision-apply"
+  "widget": "cal-vision-apply",
+  "args": {}
  },
  {
   "verb": "calrun.vision.follow",
-  "widget": "cal-vision-follow"
+  "widget": "cal-vision-follow",
+  "args": {
+   "on": {
+    "type": "bool"
+   }
+  }
+ },
+ {
+  "verb": "calrun.step.run",
+  "widget": null,
+  "args": {
+   "step": {
+    "type": "enum",
+    "choices": [
+     "validate"
+    ]
+   },
+   "name": {
+    "type": "slug"
+   }
+  }
  },
  {
   "verb": "calrun.fit",
-  "widget": "cal-fit-<step>"
+  "widget": "cal-fit-<step>",
+  "args": {
+   "step": {
+    "type": "enum",
+    "choices": [
+     "lens",
+     "selfcal",
+     "baseline"
+    ]
+   },
+   "recs": {
+    "type": "str"
+   }
+  }
  },
  {
   "verb": "calrun.lens.record",
-  "widget": "cal-lens-record"
+  "widget": "cal-lens-record",
+  "args": {
+   "name": {
+    "type": "slug"
+   },
+   "seconds": {
+    "type": "int"
+   }
+  }
  },
  {
   "verb": "calrun.restore",
-  "widget": "cal-restore"
+  "widget": "cal-restore",
+  "args": {
+   "rev": {
+    "type": "int"
+   },
+   "expect_rev": {
+    "type": "int"
+   }
+  }
+ },
+ {
+  "verb": "calrun.board.record",
+  "widget": null,
+  "args": {
+   "name": {
+    "type": "slug"
+   },
+   "scale": {
+    "type": "num"
+   }
+  }
+ },
+ {
+  "verb": "calrun.record",
+  "widget": null,
+  "args": {
+   "step": {
+    "type": "str"
+   },
+   "scale": {
+    "type": "num"
+   },
+   "collect": {
+    "type": "bool"
+   }
+  }
  },
  {
   "verb": "calrun.trim",
-  "widget": "cal-trim-<leg>\u00b1"
+  "widget": "cal-trim-<leg>\u00b1",
+  "args": {
+   "leg": {
+    "type": "leg",
+    "lo": 0.0,
+    "hi": 5.0
+   },
+   "deg": {
+    "type": "num",
+    "lo": -2.0,
+    "hi": 2.0
+   }
+  }
  },
  {
   "verb": "calrun.current",
-  "widget": "cal-current"
+  "widget": "cal-current",
+  "args": {
+   "ma": {
+    "type": "ma6",
+    "lo": 100.0,
+    "hi": 3000.0
+   }
+  }
  },
  {
   "verb": "calrun.zero.apply",
-  "widget": "cal-zero-apply-<source>"
+  "widget": "cal-zero-apply-<source>",
+  "args": {
+   "source": {
+    "type": "enum",
+    "choices": [
+     "manual",
+     "skip",
+     "landing"
+    ]
+   },
+   "legs": {
+    "type": "legs"
+   },
+   "truth_deg": {
+    "type": "deg6"
+   },
+   "expect_rev": {
+    "type": "int"
+   },
+   "keep_fraction": {
+    "type": "bool"
+   }
+  }
+ },
+ {
+  "verb": "calrun.skip.watch",
+  "widget": null,
+  "args": {
+   "on": {
+    "type": "bool"
+   },
+   "apply": {
+    "type": "bool"
+   }
+  }
+ },
+ {
+  "verb": "shadow.on",
+  "widget": null,
+  "args": {}
+ },
+ {
+  "verb": "shadow.off",
+  "widget": null,
+  "args": {}
  }
 ]
