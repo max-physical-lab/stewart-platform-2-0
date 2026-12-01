@@ -9,7 +9,7 @@
     the group's pin is accept.pin_max (1.5 x q99 of the per-run values);
   lag (ms, gated): accept.lag_ms on the run's per-tick command and readback: host/tapes/tapestat.py's delay, over the legs that travel;
   step (ms, reported): the first command to the first 0.5° readback step (the move's ease-in, not a lag);
-  legsd_delay_ms: legsd's own per-tick delay (stat.delay_ms), kept beside the lag.
+  run_delay_ms: the run's own per-tick delay (stat.delay_ms), kept beside the lag.
 
 Without --force the tool refuses to replace a stored baseline or sequence that it does not reproduce: it prints the differences and exits 1
 without writing. Replacing a pin is a decision, so it needs --force.
@@ -35,7 +35,7 @@ from host.tapes.tapestat import stat as tape_stat
 
 STEP_DEG = accept.STEP_DEG  # the reported first-step time: the same threshold as the hub's run
 CMD_DEG = 1e-3  # the command has moved this far from its first value: the command has started
-PINNED = ("max_err_deg", "worst_run", "delay_ms", "step_ms", "legsd_delay_ms", "n_runs", "delay_runs", "provenance")
+PINNED = ("max_err_deg", "worst_run", "delay_ms", "step_ms", "run_delay_ms", "n_runs", "delay_runs", "provenance")
 
 
 def load_run(path: str) -> dict:
@@ -90,7 +90,7 @@ def pose_of(ik: CrankIK, theta) -> tuple[list[float], list[float]]:
 def block(rs: list[dict]) -> dict:
     lags = [(lag, r) for r in rs if (lag := run_lag(r["ticks"])) is not None]
     steps = [s for r in rs if (s := step_ms(r["ticks"])) is not None]
-    legsd = [float(r["stat"]["delay_ms"]) for r in rs]
+    run_delays = [float(r["stat"]["delay_ms"]) for r in rs]
     errs = [run_max_err(r["ticks"]) for r in rs]
     worst = rs[int(np.argmax(errs))]
     return {
@@ -98,13 +98,13 @@ def block(rs: list[dict]) -> dict:
         "worst_run": worst["name"],
         "delay_ms": round(statistics.median(lg for lg, _ in lags), 2),
         "step_ms": round(statistics.median(steps), 2),
-        "legsd_delay_ms": round(statistics.median(legsd), 2),
+        "run_delay_ms": round(statistics.median(run_delays), 2),
         "delay_runs": len(lags),
         "n_runs": len(rs),
         "provenance": [r["name"] for r in rs],
         "note": "max_err_deg: accept.pin_max (1.5 x q99) of the per-run max error (tapestat delay, six legs). delay_ms (GATED): the median over "
                 "runs of host/tapes/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median "
-                "first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
+                "first command to first 0.5 deg step (the move's ease-in). run_delay_ms (reported): median of the run's own per-tick delay.",
     }
 
 

@@ -175,8 +175,8 @@ def hub_url(hub: str) -> str:
 
 
 def kind_of(hello: dict) -> tuple[str, str]:
-    """(kind, device) from a hello: `machine` is "emu" or "real:<dev>" (the simulated hub's has none)."""
-    kind, _, dev = str(hello.get("machine") or "sim").partition(":")
+    """(kind, device) from a hello: `machine` is "emu" or "real:<dev>" (hostframe.identity sets it on every hub)."""
+    kind, _, dev = str(hello["machine"]).partition(":")
     return kind, dev or "-"
 
 

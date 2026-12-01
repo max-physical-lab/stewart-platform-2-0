@@ -14,7 +14,7 @@ Steps (each prints what it found; `--rig` the build the machine runs, felix's ~/
     turns   <recs…>                  each still read with the camera at its CAD place: the whole turns only (±2–6°); report only
     selfcal <recs…>                  all stills of every recording: z, the camera, the board -> `board.selfcal` and
                                      `board.zero_proposal` in the store (actor boardcal:selfcal; nothing moves a leg)
-    --calib PATH                     the store (default: the host's calibration file); --runs for an old recording's legsd runs
+    --calib PATH                     the store (default: the host's calibration file); --runs for an old recording's run files
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def load(rec: Path) -> list[dict]:
 
 
 def ticks(files) -> tuple[np.ndarray, np.ndarray]:
-    """legsd's run files (~/tmp/sp2/runs/run-*.jsonl) -> (wall s, theta_read deg (n, 6)), every 5 ms tick, in time order."""
+    """The arrive run files (~/tmp/sp2/runs/run-*.jsonl) -> (wall s, theta_read deg (n, 6)), every 5 ms tick, in time order."""
     w, th = [], []
     for f in files:
         for ln in Path(f).read_text().splitlines():
@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)")
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
     ap.add_argument("--square", type=float, default=Target.square)
-    ap.add_argument("--runs", type=Path, nargs="*", default=[], help="legsd run files: the legs' theta at each frame's time")
+    ap.add_argument("--runs", type=Path, nargs="*", default=[], help="run files: the legs' theta at each frame's time")
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
     a = ap.parse_args(argv)
     target = Target(square=a.square)  # the target's default marker (the same as the tests' Target(); 0.75 moved the fit by a turn)

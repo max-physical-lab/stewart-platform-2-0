@@ -146,7 +146,7 @@ class CalFile:
     """The bring-up's view of calibration.json: read once, written ONLY through host/cal/calstore.py (one writer; a rev and a snapshot per write).
     `seen` holds, per host key, the host_writes rev this object last saw: a host writer that changed a key a step is about to write since then is a Conflict."""
 
-    def __init__(self, path, kind: str = "sim", geom: dict | None = None) -> None:
+    def __init__(self, path, kind: str, geom: dict | None = None) -> None:
         self.path = Path(path)
         self.store = CalStore(self.path, geom)
         self.data: dict = self.store.read() or {"version": VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind},

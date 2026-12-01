@@ -65,7 +65,7 @@ class Judgement:
     """One still judged: the state of the machine and the crank errors (true − read, host deg), the still's rms, and the legs past LIMIT."""
 
     state: str
-    theta: list[float]  # legsd's, the still's mean
+    theta: list[float]  # θ (the crank angles the legs stood at), the still's mean
     e_deg: list[float]  # each crank's error (true − read), host degrees
     rms_px: float
     corners: int

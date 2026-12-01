@@ -71,14 +71,14 @@ def test_the_flow_does_not_get_around_the_hosts_gate_for_the_real_machine(tmp_pa
     from ident.live import calibration_so_far
     real = machsel.parse("real:/dev/cu.nonexistent")
     f = tmp_path / "calibration.json"
-    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None, {})
+    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None)
     with pytest.raises(Refused, match="no calibration|missing|incomplete|legmap"):  # no valid file: no link, no identity fallback
         calibration_so_far(ctx, real)
     f.write_text(json.dumps({**json.loads(f.read_text() if f.exists() else "{}"), **PLACEHOLDER, "kind": "real", "steps": {}, "seq": 0}))
-    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None, {})
+    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None)
     with pytest.raises(SystemExit):  # no link of its own any more (13 §A3): `can` is the hub's to record, or the human's
         bringup.main(["can", "--real", "--dir", str(tmp_path), "--machine", "real:/dev/cu.nonexistent"])
-    c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None, {}), real)  # a valid file passes the gate (no sign-off)
+    c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None), real)  # a valid file passes the gate (no sign-off)
     assert c.is_identity
 
 

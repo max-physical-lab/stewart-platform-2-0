@@ -12,7 +12,7 @@ import json
 import multiprocessing as mp
 import os
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +27,6 @@ class Ctx:
     mode: str  # "sim" | "real"
     cal: CalFile
     truth: Truth | None = None
-    opts: dict = field(default_factory=dict)  # per-step command-line options (--confirm, --wall-distance, ...)
     _rig: dict | None = None
     _pool: ProcessPoolExecutor | None = None
 

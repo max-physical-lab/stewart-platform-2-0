@@ -76,10 +76,10 @@ class Progress:
         return self.prog
 
 
-# ---- the one registry (P1.14b2 verb series step 3): every script by name, with the kinds it runs on and the numbers it takes. The sim's
-# fixed scripts above are the sim's; excite (the real machine's, the multisine about home) is built from its numbers, certified by the real
-# path (host/served/realscripts.py). SCRIPTS is the sim's view of the table (the parameterless ones); REGISTRY is the table.
-SIM, REAL = frozenset({"sim"}), frozenset({"real"})
+# ---- the one registry: every script by name, with the kinds it runs on and the numbers it takes. The fixed scripts
+# above run in-process (host/simulate.py); excite (the real machine's, the multisine about home) is built from its numbers, certified by the real
+# path (host/served/realscripts.py). SCRIPTS is the in-process view of the table (the parameterless ones); REGISTRY is the table.
+INPROC, REAL = frozenset({"inproc"}), frozenset({"real"})
 EXCITE_DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}  # the real machine's excite, when a command leaves a number out
 MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude is a step the drives would take as one)
 
@@ -129,7 +129,7 @@ GEN_DEFAULTS = {
     "brown": {"amp": 5.0, "fc": 0.5, "secs": 30.0, "seed": 0, "ramp": 2.0},
     "chirp": {"amp": 5.0, "f0": 0.1, "f1": 2.0, "secs": 30.0, "ramp": 2.0},
 }
-REGISTRY: dict[str, Entry] = {**{n: Entry(n, SIM, functools.partial(_fixed, s)) for n, s in _FIXED.items()},
+REGISTRY: dict[str, Entry] = {**{n: Entry(n, INPROC, functools.partial(_fixed, s)) for n, s in _FIXED.items()},
                               "excite": Entry("excite", REAL, excite, EXCITE_DEFAULTS),
                               **{n: Entry(n, REAL, _gen(n), d) for n, d in GEN_DEFAULTS.items()}}
-SCRIPTS: dict[str, Script] = {n: e.make() for n, e in REGISTRY.items() if SIM <= e.kinds and not e.defaults}  # the sim's view
+SCRIPTS: dict[str, Script] = {n: e.make() for n, e in REGISTRY.items() if INPROC <= e.kinds and not e.defaults}  # host/simulate.py's view

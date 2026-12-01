@@ -22,7 +22,7 @@
 #   sh tools/lanewatch.sh --print-url   (the status URL it would read, and nothing else)
 #
 # The source of the status: the real hub (GET /api/deploy: its `power` block, state and drives; the hub has no run phase over HTTP, so a
-# run shows only through the drives; a top-level state, the retired legs daemon's shape, reads alike). An answer with no state is
+# run shows only through the drives; a top-level state is read the same way). An answer with no state is
 # unknown, so unsafe. Override: SP2_LEGS_STATUS_URL (any URL answering either shape).
 # A demotion leaves $dir/lanewatch.demoted: a watchdog that starts with one (the previous instance, or a retired ad hoc one) releases the
 # jobs at its first safe tick.

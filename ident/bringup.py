@@ -1,10 +1,10 @@
-"""The bring-up orchestrator: first power-on to Rally / Catch, one step at a time (docs/bringup.md "Runbook").
+"""The bring-up orchestrator: first power-on to a calibrated host, one step at a time (docs/bringup.md "Runbook").
 
     uv run python -m ident.bringup <step> [--sim | --real] [--json] [--dir D]
     uv run python -m ident.bringup status | next | runbook | apply [--sim | --real]
     sh tools/run.sh -m 2 4 uv run python -m ident.bringup all --sim          # every step, on a machine with a hidden truth
 
-steps (in order): can h5 legmap homing level servo latency camera level-final ball rally validate. A step reads recorded runs (`runs/`:
+steps (in order): can h5 legmap homing level servo latency camera level-final validate. A step reads recorded runs (`runs/`:
 the files a `Recorder` leaves on the host, host/tapes/runlog.py) with the existing estimator, checks its gate, and writes its result with its
 provenance into calibration.json (host/cal/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
 simulated machine whose hidden truth (`truth.json`) the steps are not told; `--real` analyses what the human recorded and says what
@@ -227,8 +227,6 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
     ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")
-    ap.add_argument("--wall-distance", type=float, default=None, help="rally: tape, plate centre to the wall face, m")
-    ap.add_argument("--wall-azimuth", type=float, default=None, help="rally: the wall's azimuth from the camera +x, deg")
     ap.add_argument("--plan", action="store_true", help="level, level-final, camera: list the poses and stop")
     ap.add_argument("--upto", choices=ORDER, default=ORDER[-1], help="all: stop after this step")
     ap.add_argument("--redo", action="store_true", help="all: run the steps that are done already again")
@@ -255,7 +253,7 @@ def main(argv=None) -> int:
         truth = Truth.load(tf) if tf.exists() else draw(a.seed, a.case)
         d.mkdir(parents=True, exist_ok=True)
         truth.save(tf)
-    ctx = Ctx(d, mode, f, truth, {"wall_distance": a.wall_distance, "wall_azimuth": a.wall_azimuth})
+    ctx = Ctx(d, mode, f, truth)
     try:
         if a.step == "all":
             if mode != "sim":

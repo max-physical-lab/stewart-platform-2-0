@@ -126,7 +126,7 @@ def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], targe
 
 
 def recording(d: Path) -> list[BC.Still]:
-    """A camd recording's stills: <d>/rows.jsonl, with legsd's run files (<d>/runs/*.jsonl) when there are any. The lens is the
+    """A camd recording's stills: <d>/rows.jsonl, with the run files (<d>/runs/*.jsonl) when there are any. The lens is the
     calibration store's, not the recording's."""
     rows = BC.load(d)
     runs = sorted(glob.glob(str(d / "runs" / "*.jsonl")))

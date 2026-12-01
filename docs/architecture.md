@@ -16,7 +16,6 @@ web/assets/（生成物）：model.glb · rig.json · stewart.xml · catalog.jso
 host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* · /runs/
    │ verbs → modes → safety（運動空間認證）→ Host（IK、分支、曲柄角 800 Hz）
    │ --machine（host/machsel.py）
-   ├─ sim    Live + CMachine ─── firmware/g474 C 核心（行程內）＋ plant/plant.py（MuJoCo + 擬合伺服）
    ├─ emu    RealLive + RealMachine ─── host/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RealMachine ─── serial/CDC ─── 實機 G474（firmware/g474/）
 介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· host.client（腳本、代理）

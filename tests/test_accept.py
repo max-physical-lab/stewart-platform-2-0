@@ -1,4 +1,4 @@
-"""The motion acceptance (host/accept.py, 16 M7): the 26 motions as data, the pinned sequence and its provenance, the legsd baseline pins
+"""The motion acceptance (host/accept.py, 16 M7): the 26 motions as data, the pinned sequence and its provenance, the baseline pins
 (both delay columns), the pin's like-for-like delay on ticks, the metrics on frames, and the run loop against a fake hub (stamp-free)."""
 
 import importlib.util
@@ -40,7 +40,7 @@ def test_the_roundtrip_targets_are_the_85_percent_edges():
                                            "yaw+57", "yaw-57")}
 
 
-def test_the_sequence_is_the_14_pinned_legsd_poses_in_time_order():
+def test_the_sequence_is_the_14_pinned_arrive_poses_in_time_order():
     seq = accept.load()["sequence"]
     assert len(seq["poses"]) == 14 and len(seq["theta_deg"]) == 14 and len(seq["provenance"]) == 14
     assert seq["provenance"] == sorted(seq["provenance"])
@@ -66,7 +66,7 @@ def test_the_baseline_pins_both_delay_columns_and_the_worst_runs():
     assert b["roundtrip"]["x61"]["previous"]["max_err_deg"] == 2.497 and b["sequence"]["x61"]["previous"]["max_err_deg"] == 0.651
     assert b["sequence"]["x47"]["old"] == {"max_err_deg": 1.637, "delay_ms": 12.73, "worst_run": "run-20261129-120000"}
     for kind in ("roundtrip", "sequence"):
-        assert b[kind]["delay_ms"] > 0 and 10 < b[kind]["legsd_delay_ms"] < 20  # like-for-like (gated) and legsd's own (kept)
+        assert b[kind]["delay_ms"] > 0 and 10 < b[kind]["run_delay_ms"] < 20  # like-for-like (gated) and legsd's own (kept)
 
 
 def test_the_pin_is_1_5_q99_and_leave_one_out_fires_nowhere():

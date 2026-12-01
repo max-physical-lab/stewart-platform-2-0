@@ -1,4 +1,4 @@
-"""The skip monitor, owned by the served machine (06 P3.7; the landing checker of the retired legs daemon, removed in P3.7b).
+"""The skip monitor, owned by the served machine.
 
 At rest the monitor takes two stills from camd, judges each in the VisionWork child (host/camera/visionwork.py) and decides with ident/skiprule.decide:
 a skip is `apply` only when two trusted stills agree on the same whole teeth. At rest means (the old trigger, main 30834c4c): released (off) with
@@ -157,7 +157,7 @@ class SkipMonitor:
                     continue
                 st = self.live.session.machine.status()
                 q_cal = np.asarray(st.q, float) + np.asarray(self.live.session.calib.zero_error, float)
-                theta = to_target("crank", np.degrees(q_cal))  # legsd's θ: the crank map's inverse
+                theta = to_target("crank", np.degrees(q_cal))  # θ: the crank map's inverse
                 if due(st.state, theta, _busy(self.live, st), self._last):
                     self._last = (st.state, theta)
                     self.check(st.state)

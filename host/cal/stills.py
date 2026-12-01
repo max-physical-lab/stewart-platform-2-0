@@ -1,8 +1,8 @@
-"""Still frames of the board, pure numpy (06 P3.7a): what the calibration fit and the skip monitor both read a still from.
+"""Still frames of the board, pure numpy: what the calibration fit and the skip monitor both read a still from.
 
 Its own module so that the skip monitor (host/cal/skipmonitor.py) can take a still without importing plant.camera, and with
 it mujoco. A still is a run of camd frames where the cranks and the board hold still; `stills()` finds them, `rows_q()` gives each frame its
-crank angle (q, rad) from legsd's theta or the hub's q.
+crank angle (q, rad) from a row's theta (deg) or the hub's q.
 """
 
 from __future__ import annotations
@@ -22,14 +22,14 @@ MIN_IDS = 12
 @dataclass
 class Still:
     t: tuple[float, float]
-    q: np.ndarray  # (6,) rad: the host's crank angle (host/cranklevel/rigmap.to_crank of legsd's theta)
+    q: np.ndarray  # (6,) rad: the host's crank angle (host/cranklevel/rigmap.to_crank of the row's theta)
     ids: np.ndarray
     px: np.ndarray  # (k, 2) raw OpenCV pixels, the median over the still
     frames: int
 
 
 def rows_q(rows: list[dict]) -> list[dict]:
-    """Each row's crank angle q (rad): a row carrying legsd's theta (deg) is converted with to_crank; one carrying q (the hub) keeps it;
+    """Each row's crank angle q (rad): a row carrying theta (deg) is converted with to_crank; one carrying q (the hub) keeps it;
     a row with neither is not a still (stills() skips it)."""
     out = []
     for r in rows:

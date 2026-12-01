@@ -5,8 +5,8 @@
 1. every step of `ident.bringup` in order, `--sim`, on a machine whose zero errors, drive, camera (where, how late), wiring, balls
    and wall the steps are not told (ident/truth.py) -> calibration.json;
 2. how close each recovered number came to the hidden truth;
-3. Balance, Catch and Rally on that machine, the host calibrated by calibration.json (`Applied`) against the same host uncalibrated,
-   and against the sim as the benches draw it (Catch: the frontier's bring-up-calibrated level, σ ×0.0577; Rally: rally.bench).
+3. Balance on that machine, the host calibrated by calibration.json (`Applied`) against the same host uncalibrated,
+   and against the sim as the benches draw it.
 Exit status 0 if the steps passed and the calibrated host does what the criteria below say.
 """
 
