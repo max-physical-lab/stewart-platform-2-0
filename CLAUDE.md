@@ -88,7 +88,7 @@
 
 **[MuJoCo 與 plant](docs/pitfalls.md#mujoco)**
 - 物理模型不含 visual meshes：group 2 幾何從 `plant.visual` 拿，別加回。
-- 模型要能批次（RL、MJX）就不准有逐步 Python。現行模型 rollout 可批次、MJX 不行（全動態接觸 31 248 對，MJX 沒有 broadphase）：已知的第 3 階段項目（可證明的修剪＋靜態 pair 清單），不是沒注意到的衝突。
+- 模型要能批次（RL、MJX）就不准有逐步 Python。模型可批次（批次 API 與現況見 `docs/simulation.md`〈拓撲〉），MJX 不行（全動態接觸 31 248 對，MJX 沒有 broadphase）：已知的第 3 階段項目（可證明的修剪＋靜態 pair 清單），不是沒注意到的衝突。
 - 接觸代理自己長大 PAD、geom margin 0（`twin/proxies.py` `CONTACT`；沒有 `<pair>`），tol 用 Hausdorff 判。
 - 接觸一律動態（代理位元 DYN）；排除要有證明（剛性同體或單一關節的掃描表，`plant/through.py` `apart`），不宣告「見過才配對」的 pair（[#](docs/pitfalls.md#contact-proxy-dynamic)）。
 - 一個胖凸包當代理會在網格相距的姿態互穿：先量凸包／零件體積比，> 2 要切（`Rule.split`／`Rule.axis`）或以認證姿態的最小間隙驗後標 `fat_ok`，否則 build 拒絕（[#](docs/pitfalls.md#contact-proxy)）。

@@ -86,7 +86,7 @@ def trial(args) -> dict:
 
 
 def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "lagged", opts: dict | None = None) -> dict:
-    """The run's report from its trials (all of them, or a merge's): the settling per kind, printed."""
+    """The run's report from its trials (all of them): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
     for kind in KINDS:

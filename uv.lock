@@ -2589,7 +2589,6 @@ source = { virtual = "." }
 dependencies = [
     { name = "aiohttp" },
     { name = "build123d" },
-    { name = "cloudpickle" },
     { name = "coacd" },
     { name = "coal" },
     { name = "hwc" },
@@ -2630,7 +2629,6 @@ dev = [
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.5" },
     { name = "build123d", specifier = ">=0.13.0" },
-    { name = "cloudpickle", specifier = ">=3.1.2" },
     { name = "coacd", specifier = "==1.0.14" },
     { name = "coal", specifier = ">=3.0.3" },
     { name = "hwc", git = "https://github.com/max-physical-lab/hw-console?rev=29292e0b64f3ee604cd586f818e685ea705649a6" },
