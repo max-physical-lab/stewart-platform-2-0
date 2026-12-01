@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from .machine import Status
+from .link.wiremsg import Status
 from .served.realmachine import DiagRefused
 
 

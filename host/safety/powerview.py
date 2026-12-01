@@ -13,7 +13,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ..machine import Status
+from ..link.wiremsg import Status
 from .powerrules import View
 
 

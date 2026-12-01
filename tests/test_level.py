@@ -8,7 +8,7 @@ import pytest
 from host.safety.accel import AccelGuard
 from host.host import Hold, Host
 from host.level import RAMP, RAMP_ACC, ramp
-from host.machine import Status
+from host.link.wiremsg import Status
 
 
 def test_the_ramp_is_speed_and_acceleration_limited_and_stops_on_the_target():

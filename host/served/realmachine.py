@@ -29,7 +29,7 @@ from ..cal.calib import MAX_TURNS, Calib
 from ..link.linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT
 from ..link.linkio import Clock, EventLog, LinkClosed, LinkError, Transport
 from ..link.linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
-from ..machine import Status
+from ..link.wiremsg import Status
 
 
 class DiagRefused(ValueError):

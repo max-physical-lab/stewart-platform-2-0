@@ -90,7 +90,7 @@ def bittime(clk: int, rate: int = 500_000, sample: float = 0.8) -> BitTime | Non
 
 
 def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, qok: int = 0x3F, drives_c=None, state_c=None) -> bytes:
-    """What the C encoder makes of host/machine.py Status `st` (its drives and state in the firmware's own enums)."""
+    """What the C encoder makes of host/link/wiremsg.py Status `st` (its drives and state in the firmware's own enums)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)

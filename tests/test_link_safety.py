@@ -10,7 +10,7 @@ import pytest
 from host.link import wire
 from host.cal.calib import IDENTITY, Calib
 from host.link.linkio import Clock, EventLog, LinkError
-from host.machine import Status
+from host.link.wiremsg import Status
 from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, StubPipe, machine

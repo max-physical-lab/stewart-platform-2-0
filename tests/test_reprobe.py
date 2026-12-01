@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host.link.linkio import LinkError
-from host.machine import Status
+from host.link.wiremsg import Status
 from host.served.realsession import Session
 
 NAN = float("nan")

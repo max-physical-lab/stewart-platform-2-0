@@ -7,14 +7,23 @@ import math
 import struct
 import zlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.typing import NDArray
 
 from .fwcfg import const, enum
 
-if TYPE_CHECKING:
-    from ..machine import Status
+
+@dataclass(frozen=True)
+class Status:
+    t: NDArray[np.float64]  # s, when each drive's encoder was read: G474 time (its TIM's; host/link/clocksync.py maps it)
+    q: NDArray[np.float64]  # crank angles, rad (what the encoders say)
+    state: str = "on"  # the firmware's (host/link/wire.py STATES)
+    drives: tuple[str, ...] = ()  # each drive's: on, off, tripped, clearing
+    fault: str | None = None
+    clearable: bool = False  # a clear would take (stall trips only, or legs left tripped while off)
+    now: float = math.nan  # G474 s when it went out
+    off: float = math.nan  # G474 s − host tag: its least offset of the host's frames (fw_play.c; NaN: none yet)
 
 
 N = 6

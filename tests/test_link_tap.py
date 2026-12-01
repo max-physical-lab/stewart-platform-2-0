@@ -8,7 +8,7 @@ import numpy as np
 from host.link import wire
 from host.cal.calib import IDENTITY
 from host.link.linkio import Clock, EventLog
-from host.machine import Status
+from host.link.wiremsg import Status
 from host.served.realmachine import RealMachine
 from host.shadow.wiretap import DOWN, UP, WireTap
 from tests.fake_g474 import FakeG474

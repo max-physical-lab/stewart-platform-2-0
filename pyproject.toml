@@ -255,8 +255,6 @@ ignore_imports = [
     "host.link.relink -> host.cal.calstore",
     "host.link.relink -> host.machsel",
     "host.link.relink -> host.served.realsession",
-    "host.link.wire -> host.machine",
-    "host.link.wiremsg -> host.machine",
     "host.place -> host.inspect",
     "host.plan -> host.delivery",
     "host.safety.admission -> host.scriptgen",

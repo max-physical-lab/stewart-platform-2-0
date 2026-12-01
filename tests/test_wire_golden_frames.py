@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.machine import Status
+from host.link.wiremsg import Status
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
 

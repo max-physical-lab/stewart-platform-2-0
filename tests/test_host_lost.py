@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 
 from host.host import Hold, Host
-from host.machine import Status
+from host.link.wiremsg import Status
 from host.rate import HOST_HZ
 from core.rig import rig_of
 

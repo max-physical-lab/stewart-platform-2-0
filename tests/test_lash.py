@@ -52,7 +52,7 @@ def test_the_host_takes_the_backlash_into_its_trim_at_its_ramp(rig_json):
     host/level.py's rate (a step in it would be the acceleration a ramp exists to avoid), so the angles sent at rest are the encoders'
     the LashIK gives for the pose."""
     from host.host import Hold, Host
-    from host.machine import Status
+    from host.link.wiremsg import Status
 
     ik0 = CrankIK(rig_json)
     beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])

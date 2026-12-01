@@ -1,7 +1,7 @@
 """The PC <-> G474 USB wire (docs/hardware/controller-g474.md §5): the one codec both ends use.
 
 host/link/usb.py's simulated link carries Python objects (a crank-angle row and its host tag down, a
-host/machine.py Status up) with its latency, losses and jitter; this module is those same two payloads
+host/link/wiremsg.py Status up) with its latency, losses and jitter; this module is those same two payloads
 as bytes, for a real byte stream (a CDC serial port, or the pty of host/emulator.py). The host side
 (host/served/realmachine.py), the emulated G474 (host/emulator.py, which runs the C firmware) and the C firmware (`firmware/g474/`, on main since
 e709d925) are the users; the format is only here. tests/fixtures/wire_frames.json
@@ -41,7 +41,7 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable),
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
-               (host/machine.py Status.now, .off: the G474's clock and its least offset of the host's tags),
+               (host/link/wiremsg.py Status.now, .off: the G474's clock and its least offset of the host's tags),
                t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
                (DRIVES), tgt u16, ack u16, qok u8, fault: u8 length + UTF-8 (≤ 200 bytes)
                qok: bit i set = leg i's `q` (and `t`) is a valid crank angle. After an unsafe reset (watchdog, lockup) the
@@ -69,7 +69,7 @@ from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, fr
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
     ACTIONS, CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, DRIVES, LEG_ACTIONS, MAX_TEXT, N, NO_TURN, NONE_US, QOK_ALL, QREF_MAX, RESETS, STATES, T_CONFIG,
     T_HEALTH, T_ORIGIN, T_POWER, T_REPLY, T_STATUS, T_TARGET, CONFIG_WIRING, ConfigCmd, HealthMsg, OriginCmd, PowerCmd, Reply, StatusMsg, Target,
-    config_crc,
+    Status, config_crc,
 )
 
 # One Struct per layout: encode and decode take every size and offset from these, so no byte count is written twice.
@@ -220,7 +220,6 @@ def _decode(kind: int, p: bytes):
         text, end = _read_text(p, b)
         if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
             raise WireError("status fields out of range")
-        from ..machine import Status  # the host's Status (the simulator's modules load with it): only a decoder of STATUS needs it
 
         st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state],
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))

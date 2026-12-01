@@ -7,7 +7,7 @@ import pytest
 
 from host.cal.calib import IDENTITY
 from host.link.linkio import Clock, EventLog
-from host.machine import Status
+from host.link.wiremsg import Status
 from host.served.realsession import Session
 
 

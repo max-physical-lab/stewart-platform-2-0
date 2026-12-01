@@ -24,7 +24,7 @@ from .host import Host
 if TYPE_CHECKING:
     from plant.plant import Plant
 
-    from .machine import Status
+    from .link.wiremsg import Status
 
 
 class Stepped(Protocol):

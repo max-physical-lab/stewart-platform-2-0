@@ -24,7 +24,8 @@ from host.link import usb as usb_m
 from host.link.usb import Link
 from host.link import wire
 from host.cal.calib import IDENTITY, Calib
-from host.machine import Status, machine_clocks
+from host.link.wiremsg import Status
+from host.machine import machine_clocks
 
 from . import applib as A
 from . import board as B

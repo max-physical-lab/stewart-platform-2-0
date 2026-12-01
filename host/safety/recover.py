@@ -18,7 +18,7 @@ from numpy.typing import NDArray
 import numpy as np
 
 from host.link import wire
-from host.machine import Status
+from host.link.wiremsg import Status
 
 from host.refused import Refused
 

@@ -44,7 +44,7 @@ from kin.lash import crank_ik
 
 from .link.clocksync import ClockSync
 from .level import ramp
-from .machine import Status
+from .link.wiremsg import Status
 from .rate import HOST_HZ
 from .sense.campose import CameraPose
 

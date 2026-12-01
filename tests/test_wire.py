@@ -10,7 +10,7 @@ import pytest
 
 from host.link import fwcfg, wire
 from host.cal.calib import IDENTITY
-from host.machine import Status
+from host.link.wiremsg import Status
 
 
 def _status(**kw):

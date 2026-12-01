@@ -85,7 +85,7 @@ def test_the_lagged_belief_is_the_default_and_reads_the_setpoint_the_platform_fo
 
 def test_rates_come_from_each_drives_own_reads():
     from host.host import Reading
-    from host.machine import Status
+    from host.link.wiremsg import Status
     r = Reading(np.zeros(2), np.zeros(2), np.zeros(2))
     r = r.update(Status(np.array([0.01, 0.0]), np.array([0.1, 0.0])))  # drive 0 read again, drive 1 not
     assert r.qd == pytest.approx([10.0, 0.0])

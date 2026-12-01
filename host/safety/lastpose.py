@@ -28,7 +28,7 @@ from . import continuity as c
 from ..link import wire
 from ..cal.calib import TURN, Calib
 from ..link.linkio import LinkError
-from ..machine import Status
+from ..link.wiremsg import Status
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 NO_REFERENCE = "cal_pending: no last_q — confirm landing"

@@ -5,7 +5,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from host.machine import Status
+from host.link.wiremsg import Status
 from host.served.realrun import RealRunner
 
 
