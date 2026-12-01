@@ -23,15 +23,12 @@ def test_host_legs_is_retired():
 
 
 RETIRED_DAEMON = re.compile(r"legsd|legs daemon", re.IGNORECASE)
-# The acceptance baseline is the retired daemon's frozen real-machine measurement: naming its source there is provenance, not a dependency.
-PROVENANCE = {"host/accept.py", "tools/accept_pin.py"}
 
 
 def test_no_code_names_the_retired_daemon():
     """Non-test code never names the retired daemon: a comment that names it reads as a live dependency (its history is in git)."""
     hits = [str(f.relative_to(ROOT)) for f in _code_files({".py", ".js", ".mjs", ".sh"})
-            if f.relative_to(ROOT).parts[0] != "tests" and str(f.relative_to(ROOT)) not in PROVENANCE
-            and RETIRED_DAEMON.search(f.read_text(errors="ignore"))]
+            if f.relative_to(ROOT).parts[0] != "tests" and RETIRED_DAEMON.search(f.read_text(errors="ignore"))]
     assert not hits, hits
 
 

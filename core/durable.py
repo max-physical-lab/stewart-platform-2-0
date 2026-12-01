@@ -1,6 +1,6 @@
 """The one atomic writer for a WHOLE document: a file written to a hidden temporary file in its directory, flushed to the platter, then
 renamed over the target (a reader sees the old file or the new one, never half). Whole-document evidence and calibration files go through
-AtomicWriter, write_file or replace_file: the calibration file and its history, the stage ladder, the last-pose reference, board and accept
+AtomicWriter, write_file or replace_file: the calibration file and its history, the stage ladder, the last-pose reference, board
 records, the bench's npz and json, the owner note. Regenerable build products go through them too, with fullsync=False.
 
 STREAMING writers are the deliberate exceptions: they append as they go, so a crash keeps every record written before it (a rename at the
