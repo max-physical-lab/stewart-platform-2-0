@@ -146,7 +146,7 @@ class RealLive:
             try:
                 if c.stop() is False:
                     pending.append(type(c).__name__)
-            except Exception as e:  # (one companion's failure is said, and the others still stop)
+            except Exception as e:  # noqa: BLE001 (one companion's failure is said, and the others still stop)
                 pending.append(f"{type(c).__name__} ({type(e).__name__}: {e})")
         return pending
 
@@ -234,6 +234,7 @@ class RealLive:
                 fn()
             except BaseException as e:  # (a thread that ends silently is a safety function gone)
                 self._die(f"the {name} thread died: {type(e).__name__}: {e}")
+                raise
         return run
 
     def _die(self, message: str) -> None:
@@ -290,7 +291,7 @@ class RealLive:
             try:
                 self._out(realframe.frame(self))
                 fails = 0
-            except Exception as e:  # a frame that cannot be made is not the machine's trouble: told, and given up if it stays so
+            except Exception as e:  # noqa: BLE001 a frame that cannot be made is not the machine's trouble: told, and given up if it stays so
                 fails += 1
                 if fails == 1:
                     self._out({"type": "error", "message": f"frame: {type(e).__name__}: {e}"})
@@ -310,7 +311,7 @@ class RealLive:
             return None
         except (ValueError, LinkError) as e:
             why = str(e)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told
             why = f"{type(e).__name__}: {e}"
         if page is not None:
             self._out(realcmd.refused(msg, why, page))
@@ -439,7 +440,7 @@ class RealLive:
                 elif over:  # a script that has run its length: held at home, the recording (if any) written
                     self._finishing = None
                     self.hold(keep_label=True)
-            except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on
+            except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
                 self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
                 self.hold(f"the watchdog failed ({type(e).__name__}): holding")
 

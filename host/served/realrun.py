@@ -137,7 +137,7 @@ class RealRunner:
             try:
                 with self.lock:
                     self._tick(now)
-            except Exception as e:  # the host died
+            except Exception as e:  # noqa: BLE001 the host died
                 self._die(e)
                 return
             self.late[self.ticks % KEEP] = now - self.next

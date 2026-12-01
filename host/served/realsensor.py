@@ -47,7 +47,7 @@ class RealSensor:
             return []
         try:
             frames = self.sensor.update()
-        except Exception as e:  # the camera's fault, not the host's: surfaced as `fault`, the tick goes on
+        except Exception as e:  # noqa: BLE001 the camera's fault, not the host's: surfaced as `fault`, the tick goes on
             self.fault = f"{type(e).__name__}: {e}"
             return []
         if frames:

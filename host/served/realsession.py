@@ -112,7 +112,7 @@ class Session:
                 raise
             try:  # a re-zero whose zeros no still has checked yet (a restart does not forget it: host/cal/zerocheck.py)
                 machine.zeros_unverified = zerocheck.pending_reason(CalStore(calib_path, geom=geom))
-            except Exception as e:  # (an unreadable file: the zeros are not known to be checked)
+            except Exception as e:  # noqa: BLE001 (an unreadable file: the zeros are not known to be checked)
                 machine.zeros_unverified = f"zeros unknown: the calibration file cannot be read ({e})"
             if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                 machine.adoptable = frozenset()

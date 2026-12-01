@@ -61,6 +61,6 @@ def planner(session):
 def _try(what: str, fn) -> None:
     try:
         fn()
-    except Exception as e:  # a warm-up only: the first use builds it (and says why it cannot)
+    except Exception as e:  # noqa: BLE001 a warm-up only: the first use builds it (and says why it cannot)
         print(f"warm-up: {what} not built ({type(e).__name__}: {e}); its first use builds it", flush=True)
         traceback.print_exc()

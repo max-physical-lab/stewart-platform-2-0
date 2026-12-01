@@ -114,11 +114,11 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
     def told(f) -> None:
         try:
             live._out({"type": "recorded", **f.result(), "ended": ended})
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 told on the page with the record's name
             live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
     try:
         walks = certify.worker(live.session.ready()[0].signature)
         walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent,
                    str(paths.tapes_dir())).add_done_callback(told)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
