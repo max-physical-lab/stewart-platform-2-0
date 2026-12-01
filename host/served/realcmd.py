@@ -11,7 +11,7 @@ REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are ho
 
 from __future__ import annotations
 
-from host.calrun import calhandlers
+from host.calrun import calhandlers, calrecord
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
@@ -135,6 +135,9 @@ def record(live, page, msg: dict) -> None:
     realscripts.start(live, page, name, msg, rec)
 
 
+# calrun.record's served entries (host/calrun/calrecord.py Hub): the script path above, the balance trial and the recording's tape path
+RECORD_HUB = calrecord.Hub(script=record, mode=realmodes.start, tape_path=realrecord.tape_path)
+
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
 # a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one
 REAL_HANDLERS = {
@@ -156,6 +159,7 @@ REAL_HANDLERS = {
     **{f"sim.{a}": emuworld.disturb for a in DISTURB_ACTIONS},  # the world's disturbances, on the emulator's plant
     "shadow": lambda live, page, msg: shadow(live, msg),
     **calhandlers.REAL,
+    "calrun.record": calhandlers.record(RECORD_HUB),
 }
 
 

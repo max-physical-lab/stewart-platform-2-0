@@ -50,9 +50,8 @@ def _session():
 def _verify_zeros(s, monkeypatch) -> None:
     """A still taken after the re-zero that reads every leg on the camera (zero error): the hub's own check clears the hold."""
     from types import SimpleNamespace
-    from host.camera import visionzero
     from host.calrun import zerocheck
-    monkeypatch.setattr(visionzero, "_still", lambda vc, label: {"e_deg": [0.0] * 6, "ok": True, "trusted": True})
+    monkeypatch.setattr(zerocheck, "trusted_still", lambda vc, label: {"e_deg": [0.0] * 6, "ok": True, "trusted": True})
     out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
     assert out["ok"] and s.machine.zeros_unverified is None
 

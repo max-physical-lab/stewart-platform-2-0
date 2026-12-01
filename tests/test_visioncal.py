@@ -260,7 +260,7 @@ def test_live_stays_on_while_its_stream_has_not_stopped(store, tmp_path):
 
 def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch):
     still = {"e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0], "read_deg": [0.0] * 6, "ok": True, "trusted": True}
-    monkeypatch.setattr(visionzero, "_still", lambda vc, label: dict(still))
+    monkeypatch.setattr(visionzero, "trusted_still", lambda vc, label: dict(still))
     zeros = []
     monkeypatch.setattr(visionzero.calwrites, "_zero", lambda *a, **k: zeros.append(a))
     live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)))

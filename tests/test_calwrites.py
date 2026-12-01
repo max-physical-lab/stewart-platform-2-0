@@ -88,6 +88,7 @@ def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock(), attach=lambda host: None, period=LoopStats(800.0)), host=SimpleNamespace(cal=None),
                           log=SimpleNamespace(add=lambda *a, **k: None))
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
+    e.persist_zero = calwrites.fold_zero_apply  # (Engine.__init__: the hub's zero writer for a whole-turn fold)
     e.lock = e.s.runner.lock  # (Engine.__init__: the runner's lock, which the verbs take between the ticks)
     m.calib = c
     e.zero_deg = np.degrees(c.zero_error)
@@ -148,6 +149,16 @@ def test_trim_back_within_limit_removes_the_pending_leg(tmp_path, cal_file):
     assert trim_deg(e, 0, -20.0)  # back to zero for leg 0
     doc = file_of(cal_file)
     assert "trim_pending" not in doc and doc["zero"][0] == pytest.approx(GOOD["zero"][0])  # back where it was, and written
+
+
+def test_a_fold_with_no_zero_writer_stops_and_says_why(tmp_path, cal_file):
+    """The engine writes no calibration itself: a whole-turn fold with no writer wired fails safe (stopped, the task says why)."""
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+    e.persist_zero = None
+    before = file_of(cal_file)
+    fold_zero(e, [0])
+    assert e.task.startswith("fold failed (stopped): no zero writer")
+    assert file_of(cal_file) == before
 
 
 def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):

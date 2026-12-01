@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.calrun import trusted
 from host.camera import visionzero
 from host.cal.skiprule import LIMIT
 
@@ -48,7 +49,7 @@ def test_disagreeing_stills_or_none_trusted_apply_nothing(monkeypatch):
     r = visionzero.calibrate(Fake([_row((0, 0, 0, 0, -21.7, 0)), _row((0, 0, 0, 0, -20.0, 0))]))
     assert not r["ok"] and "disagree" in r["msg"]
     bad = _row((0,) * 6, ok=False)
-    r = visionzero.calibrate(Fake([bad] * visionzero.TRIES))
+    r = visionzero.calibrate(Fake([bad] * trusted.TRIES))
     assert not r["ok"] and "no trusted still" in r["msg"]
     r = visionzero.calibrate(Fake([_row((0.1,) * 6), _row((0.1,) * 6)]))
     assert r["ok"] and r["legs"] == [] and str(LIMIT) in r["msg"]

@@ -14,6 +14,7 @@ import math
 import numpy as np
 
 from host.cal.calstore import CalStore, Conflict, origin_of
+from host.calrun.trusted import trusted_still
 
 ACTOR = "host:zerocheck"
 # The store camera's residual: the largest |camera − read| a correctly zeroed leg shows on a verification still, measured at rev 92 with the
@@ -77,14 +78,13 @@ def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now, its camera-minus-read per leg against the threshold. Verified: the file's
     zeros are checked (for the rev they name) and the machine is free. Never raises."""
     from host.calrun import calreads  # (the session's store: the writes' own file)
-    from host.camera import visionzero  # (imported here: visionzero reaches the re-zero through the writes)
     s = vc.live.session
     store = calreads.store(s)
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
     try:
-        row = visionzero._still(vc, "zero check")
+        row = trusted_still(vc, "zero check")
     except ValueError as e:
         return {"ok": False, "rev": z["rev"], "msg": f"zero check: {e}"}
     e = np.asarray(row["e_deg"], float)

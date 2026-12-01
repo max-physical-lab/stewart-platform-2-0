@@ -6,7 +6,7 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 from __future__ import annotations
 
 from host.session import leasing
-from host.calrun import calreads, calwrites, zerocheck
+from host.calrun import calreads, calwrites, skipapply, zerocheck
 
 
 def read(live, page, msg: dict) -> None:
@@ -27,7 +27,7 @@ def write(action: str):
     """calrun.trim / current / zero.apply: the crank-level writes (host/cal/calwrites.crank_write), one handler per action."""
     def handler(live, page, msg: dict) -> None:
         who, client = issuer(live, page)
-        out = calwrites.crank_write(live, action, msg, who=who, client=client)
+        out = calwrites.crank_write(live, action, msg, who=who, client=client, skip=skipapply.apply)
         zerocheck.kick(live)  # a zero the page set is checked by a still once camd is up (host/calrun/zerocheck.py)
         calreads.answer(live, page, msg, out)
     return handler
@@ -81,9 +81,12 @@ def board_record(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, boardrec.start(live, msg))
 
 
-def record(live, page, msg: dict) -> None:
-    from host.calrun import calrecord  # the bring-up's recordings: loaded when one is asked for
-    calreads.answer(live, page, msg, calrecord.start(live, page, msg))
+def record(hub):
+    """calrun.record: the bring-up's recordings (host/calrun/calrecord.py), with the served machine's entries the registry passes in (`hub`)."""
+    def handler(live, page, msg: dict) -> None:
+        from host.calrun import calrecord  # the bring-up's recordings: loaded when one is asked for
+        calreads.answer(live, page, msg, calrecord.start(live, page, msg, hub))
+    return handler
 
 
 def skip_watch(live, page, msg: dict) -> None:
@@ -104,7 +107,6 @@ REAL = {
     "calrun.fit": fit,
     "calrun.step.run": step_run,
     "calrun.board.record": board_record,
-    "calrun.record": record,
     "calrun.skip.watch": skip_watch,
     "cal.vision": read,
     "cal.vision.live": read,

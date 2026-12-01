@@ -3,6 +3,8 @@ fake session (the can poll and the h5 repeat write what ident's analysers read; 
 
 from types import SimpleNamespace
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -15,6 +17,10 @@ from ident.step_can import analyse_h5, analyse_can
 
 
 @pytest.fixture
+
+def _unused(*_a):
+    raise AssertionError("the served hub is not used by this recording")
+
 def cal(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "calibration_path", lambda: tmp_path / "calibration.json")
     return tmp_path / "runs"
@@ -130,8 +136,15 @@ def test_h5_refuses_an_unknown_pose(cal):
 
 
 def test_servo_collect_refuses_a_recording_that_is_not_there(cal):
+    hub = calrecord.Hub(script=_unused, mode=_unused, tape_path=lambda name: Path(f"/nonexistent/{name}.tape.jsonl.gz"))
     with pytest.raises(ValueError, match="no recording of that name"):
-        calrecord.start(live_of(FakeSession()), None, {"step": "servo", "scale": 0.25, "collect": True})
+        calrecord.start(live_of(FakeSession()), None, {"step": "servo", "scale": 0.25, "collect": True}, hub)
+
+
+def test_a_served_recording_without_the_served_hub_is_refused(cal):
+    """The served recorders (a script, a trial) need the served machine's hub; without one they refuse before anything starts."""
+    with pytest.raises(ValueError, match="no served hub is wired"):
+        calrecord.start(live_of(FakeSession()), None, {"step": "servo", "scale": 1.0})
 
 
 def test_collect_is_only_for_servo(cal):

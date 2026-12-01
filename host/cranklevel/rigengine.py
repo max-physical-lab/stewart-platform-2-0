@@ -43,10 +43,13 @@ class Engine:
     _last_t: float | None = None  # the previous tick's link time (tick's period); class default: a partial engine has none yet
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
 
-    def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = ""):
-        """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
+    def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None):
+        """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
+        `persist_zero(eng, legs, theta_deg)`: the one writer of a whole-turn fold's zero (host/calrun/calwrites.py fold_zero_apply); the
+        engine does not write calibration itself, and a fold without one fails safe (host/cranklevel/rigfold.py)."""
         self.s, self.m, self.clock = session, session.machine, session.clock
         self.runs_dir, self.link_log, self.machine = runs_dir, link_log, machine
+        self.persist_zero = persist_zero
         self.runner = session.runner  # the one tick and its timing (host/served/realrun.py: period)
         self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
         self.mode = None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick

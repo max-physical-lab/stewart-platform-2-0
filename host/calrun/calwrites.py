@@ -133,6 +133,12 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     return f"zeroed {legs}: turns {out['turns']}"
 
 
+def fold_zero_apply(eng: Engine, legs: list[int], theta_deg: list[float]) -> str:
+    """The crank rig's whole-turn fold (host/cranklevel/rigfold.py, through the engine's persist_zero): the zero of `legs` made from the rig's
+    own theta, through zero_apply, so the fold is the same re-zero as a page's."""
+    return zero_apply(eng, legs, theta_deg, eng.s.calib.rev, source="fold")
+
+
 def platform_zero(live, msg: dict, origin: dict | None = None) -> str:
     """calrun.zero.apply on the platform rig (the same checks and the same rezero as the crank-level rig's zero_apply): its truth is the
     model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there."""
@@ -191,9 +197,10 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     return {"rev": doc.get("rev")}
 
 
-def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None) -> str:
-    """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine (the skip source is
-    host/calrun/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
+def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None, skip=None) -> str:
+    """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine. `manual` is the page's measured
+    truth, `landing` the reads the operator confirmed; source `skip` is `skip(live, eng, msg, origin=)` (host/calrun/skipapply.apply, passed
+    by the handler), run under the same lock."""
     from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
 
     org = origin_of(str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client)  # (the page's ask, for every write it makes)
@@ -214,9 +221,9 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     # The tick stalls for that write (the known stall: see calwrites.zero_apply)
     with eng.lock:
         if msg.get("source") == "skip":
-            from host.calrun import skipapply  # the skip's zero, from the monitor's pending decision
-
-            return skipapply.apply(live, eng, msg, origin=org)
+            if skip is None:
+                raise ValueError("zero.apply source skip: no skip writer on this path")
+            return skip(live, eng, msg, origin=org)
         if msg.get("source") not in ("manual", "landing"):
             raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual, landing or skip")
         rev = msg.get("expect_rev")

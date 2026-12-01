@@ -22,13 +22,13 @@ import math
 import numpy as np
 
 from host.calrun import calwrites
+from host.calrun.trusted import trusted_still
 from host.cal.calstore import origin_of
 from host.cal.skiprule import LIMIT, SIGMA_STILL
 
 from ..cal.camnoise import STILL
 
 AGREE = 4 * math.sqrt(2) * SIGMA_STILL  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved
-TRIES = 3  # stills tried for each one taken (a still the plate's motion spoiled: "the plate moved: no still")
 
 
 def calibrate(vc, issuer: tuple = (None, None)) -> dict:
@@ -43,8 +43,8 @@ def calibrate(vc, issuer: tuple = (None, None)) -> dict:
 def _run(vc, issuer: tuple) -> dict:
     s = vc.live.session
     rev = s.calib.rev
-    a = _still(vc, "still 1 of 2")
-    b = _still(vc, "still 2 of 2")
+    a = trusted_still(vc, "still 1 of 2")
+    b = trusted_still(vc, "still 2 of 2")
     ea, eb = np.asarray(a["e_deg"]), np.asarray(b["e_deg"])
     if (d := np.abs(ea - eb)).max() > AGREE:
         return {"ok": False, "msg": f"the two stills disagree by {d.max():.2f}° (> {AGREE:.2f}°): the plate or the board moved; measure again"}
@@ -61,7 +61,7 @@ def _run(vc, issuer: tuple) -> dict:
     vc.step("apply", 0, 1)
     out = calwrites._zero(s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0],
                                                                                        client=issuer[1], model=camera_model(s)))
-    after = _still(vc, "verify")
+    after = trusted_still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
     return {"ok": not off, "legs": legs, "before": before, "after": [round(float(x), 3) for x in after["e_deg"]], "rev": out["rev"],
@@ -76,18 +76,3 @@ def camera_model(session=None) -> dict:
     doc = store(session).read()
     sections = {k: doc.get(k) for k in ("lens", "board", "camera")}
     return {"rev": doc.get("rev"), "key": calhist.digest(calhist.canonical(sections))[:16]}
-
-
-def _still(vc, label: str) -> dict:
-    """A trusted judged still (its row recorded), or ValueError saying why none was taken."""
-    why = None
-    for k in range(TRIES):
-        if vc.stopping():  # (each still waits up to ACQUIRE_S: a stop does not wait out the rest)
-            raise ValueError(f"{label}: stopped")
-        vc.step(label if k == 0 else f"{label} (again: {why})", 0, 1)
-        row = vc.one()
-        vc.record(row)
-        if row["ok"] and row["trusted"]:
-            return row
-        why = row["why"] or f"rms {row['rms_px']} px past the trust limit"
-    raise ValueError(f"{label}: no trusted still in {TRIES} tries ({why})")

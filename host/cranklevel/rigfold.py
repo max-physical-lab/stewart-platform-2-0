@@ -1,5 +1,5 @@
-"""The crank-level rig's whole-turn fold of a zero (host/cranklevel/rigengine.py _tick_on calls it): Stop, relabel the whole turn through the one
-rezero route (calwrites.zero_apply), Enable again in place; and the frame's legs block (snapshot)."""
+"""The crank-level rig's whole-turn fold of a zero (host/cranklevel/rigengine.py _tick_on calls it): Stop, relabel the whole turn through the
+writer the engine was given (its persist_zero), Enable again in place; and the frame's legs block (snapshot)."""
 
 from __future__ import annotations
 
@@ -13,15 +13,15 @@ if TYPE_CHECKING:
 
 def fold_zero(eng: Engine, legs: list[int]) -> None:
     """A zero beyond half a turn is a whole turn plus a fraction: Stop (braked, holding), relabel the whole turn (ORIGIN: nothing moves,
-    host/calrun/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. The one route to rezero is
-    calwrites.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
-    machine is stopped, and then the fold fails safe and says why."""
-    from host.calrun import calwrites
-
+    host/calrun/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. The write is the engine's
+    injected `persist_zero` (the hub passes host/calrun/calwrites.py fold_zero_apply, the one route to rezero), given the rig's own theta
+    as the truth; it refuses unless the machine is stopped, and then the fold fails safe and says why."""
     eng.log("fold zero of legs", legs, "zero", eng.zero_deg[legs].round(2).tolist())
     eng.do_stop("whole turn of the zero")
     try:
-        calwrites.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
+        if eng.persist_zero is None:
+            raise RuntimeError("no zero writer wired to this rig")
+        eng.persist_zero(eng, legs, [float(x) for x in eng.th_now()])
     except Exception as e:  # noqa: BLE001 logged, and the task says the fold failed
         eng.log("fold failed:", e)
         eng.task = f"fold failed (stopped): {e}"

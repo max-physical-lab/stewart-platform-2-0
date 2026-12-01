@@ -70,9 +70,8 @@ def _vc(s, e_deg):
 def test_a_still_within_the_threshold_verifies_the_zeros(tmp_path, monkeypatch):
     s, path = _rezero_once(tmp_path, monkeypatch)
     try:
-        from host.camera import visionzero
         vc, row = _vc(s, [0.05, -0.1, 0.0, 0.02, 0.0, -0.08])
-        monkeypatch.setattr(visionzero, "_still", lambda vc_, label: row)
+        monkeypatch.setattr(zerocheck, "trusted_still", lambda vc_, label: row)
         out = zerocheck.run(vc)
         assert out["ok"] and s.machine.zeros_unverified is None
         z = CalStore(path).read()["zeros"]
@@ -85,9 +84,8 @@ def test_a_still_within_the_threshold_verifies_the_zeros(tmp_path, monkeypatch):
 def test_a_leg_past_the_threshold_keeps_the_zeros_unverified(tmp_path, monkeypatch):
     s, path = _rezero_once(tmp_path, monkeypatch)
     try:
-        from host.camera import visionzero
         vc, row = _vc(s, [0.05, zerocheck.threshold() + 0.1, 0.0, 0.0, 0.0, 0.0])
-        monkeypatch.setattr(visionzero, "_still", lambda vc_, label: row)
+        monkeypatch.setattr(zerocheck, "trusted_still", lambda vc_, label: row)
         out = zerocheck.run(vc)
         assert not out["ok"] and out["legs"] == [1]
         assert s.machine.zeros_unverified is not None
@@ -110,9 +108,8 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
         rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])  # writes the session's file, not the environment's
         assert not env_path.exists()
         assert CalStore(own).read()["zeros"]["checked"] is False
-        from host.camera import visionzero
         vc, row = _vc(s, [0.0] * 6)
-        monkeypatch.setattr(visionzero, "_still", lambda vc_, label: row)
+        monkeypatch.setattr(zerocheck, "trusted_still", lambda vc_, label: row)
         assert zerocheck.run(vc)["ok"] is True
         assert CalStore(own).read()["zeros"]["checked"] is True and not env_path.exists()
     finally:

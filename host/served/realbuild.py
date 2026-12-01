@@ -67,8 +67,9 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
             live.companions.append(live.wall)
         else:
             from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)
+            from host.calrun import calwrites  # the crank rig's zero writer (its whole-turn fold)
 
-            live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
+            live.crank = Engine(live.session, runs_dir, machine=str(live.spec), persist_zero=calwrites.fold_zero_apply)
             live.companions.append(live.crank)
             from host.calrun.skipmonitor import SkipMonitor  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it
 

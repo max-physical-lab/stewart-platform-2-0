@@ -14,14 +14,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, NamedTuple
 
-from core import durable, paths
 from host.cal.bringup_steps import H5_REPEATS
-from host.calrun.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
 from host.calrun.calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
+from host.calrun.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
+from host.calrun.runfiles import need_camera, runs_dir, session_of, write_run
 
-RUNS = "runs"  # the folder under the calibration file's directory (ident/ctx.py Ctx.runs)
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
 REST_S = 1.0  # s the plate must hold still before a landing is read
 AT_HOME_DEG = 0.5  # deg: a pose this close to home (every leg) starts a round
@@ -50,9 +49,18 @@ RECORDABLE: dict[str, Step] = {
 }
 
 
-def runs_dir() -> Path:
-    """<calibration dir>/runs: where ident's analysers look (ident/ctx.py)."""
-    return paths.calibration_path().parent / RUNS
+class Hub(NamedTuple):
+    """What the served recorders drive on the served machine, passed in by its registry (host/served/realcmd.py): a script with `record`
+    (its name, params and the tape it writes), a balance trial (host/served/realmodes.py start), and a recording's tape path."""
+    script: Callable[[Any, Any, dict], Any]
+    mode: Callable[[Any, Any, dict], Any]
+    tape_path: Callable[[str], Path]
+
+
+def _hub(hub: Hub | None) -> Hub:
+    if hub is None:
+        raise ValueError("calrun.record: this recording runs on the served machine, and no served hub is wired here")
+    return hub
 
 
 def refusals(live, step: str, msg: dict) -> list[str]:
@@ -70,8 +78,9 @@ def refusals(live, step: str, msg: dict) -> list[str]:
     return out
 
 
-def start(live, page, msg: dict) -> dict:
-    """calrun.record{step, ...}: refused (ValueError, the reasons) or started; the result names the files it writes."""
+def start(live, page, msg: dict, hub: Hub | None = None) -> dict:
+    """calrun.record{step, ...}: refused (ValueError, the reasons) or started; the result names the files it writes. `hub`: the served
+    machine's entries (Hub) the served recorders drive; the recordings that need none run without it."""
     step = msg.get("step")
     if not isinstance(step, str) or step not in RECORDABLE:
         raise ValueError(f"calrun.record: step {step!r}: one of {tuple(RECORDABLE)}")
@@ -79,30 +88,16 @@ def start(live, page, msg: dict) -> dict:
         raise ValueError(f"calrun.record {step}: " + "; ".join(why))
     recorder = RECORDABLE[step].recorder
     assert recorder is not None  # (refusals: a step with no recorder is "not recordable yet")
-    return RECORDERS[recorder](live, page, msg)
-
-
-def _session(live):
-    return live.session
-
-
-def _write(name: str, doc: dict) -> Path:
-    import json
-
-    d = runs_dir()
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / name
-    durable.replace_file(p, json.dumps(doc).encode())  # a run the identification reads back: evidence, written whole through the one writer
-    return p
+    return RECORDERS[recorder](live, page, msg, hub)
 
 
 def can(live, page, msg: dict) -> dict:
     """The CAN poll (host/calrun/canpoll.py poll_can, the hub's machine): six reads over half a second. TEC and REC are not read off the G474
     yet (None: analyse_can says so, a warning)."""
 
-    s = _session(live)
+    s = session_of(live)
     doc = poll_can(s.machine, s.clock.sleep, tec=None, rec=None, addresses=list(CAN_ADDRESSES), firmware=None)
-    return {"file": str(_write("can.json", doc))}
+    return {"file": str(write_run("can.json", doc))}
 
 
 def _at_home(s) -> bool:
@@ -134,7 +129,7 @@ def h5(live, page, msg: dict) -> dict:
     it rests. Each call is one repeat and appends to runs/h5.json; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
     import numpy as np
 
-    s = _session(live)
+    s = session_of(live)
     if s.status().state not in ("on", "off"):
         raise ValueError(f"h5: the machine is {s.status().state}: it must be on or off")
     if s.host.lost:
@@ -159,35 +154,29 @@ def h5(live, page, msg: dict) -> dict:
         doc |= json.loads(p.read_text())
     doc["home_deg"].append(home.tolist())
     doc["landing_deg"].append(landed.tolist())
-    _write("h5.json", doc)
+    write_run("h5.json", doc)
     return {"file": str(p), "repeats": len(doc["landing_deg"]), "of": H5_REPEATS}
 
 
-def servo(live, page, msg: dict) -> dict:
+def servo(live, page, msg: dict, hub: Hub | None) -> dict:
     """The excite stream of host/rules/excite.py (scale `scale`, the whole T_END) through the script path, recorded as the tape `servo_dry_<s>`
     (scale < 1) or `servo` (scale 1). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
-    from host.served import realcmd  # the script path (the same as a page's `script` with `record`)
     from host.rules import excite
 
+    hub = _hub(hub)
     scale = float(msg.get("scale", 1.0))
     name = "servo" if scale == 1.0 else f"servo_dry_{scale:g}"
     if msg.get("collect") is True:
-        return {"file": str(collect(name, runs_dir() / f"{name}.npz"))}
-    realcmd.record(live, page, {"type": "script", "name": "excite", "scale": scale, "secs": excite.T_END, "taper": 1.0, "record": name})
-    return {"record": name, "tape": str(_tape(name))}
+        return {"file": str(collect(hub, name, runs_dir() / f"{name}.npz"))}
+    hub.script(live, page, {"type": "script", "name": "excite", "scale": scale, "secs": excite.T_END, "taper": 1.0, "record": name})
+    return {"record": name, "tape": str(hub.tape_path(name))}
 
 
-def _tape(name: str) -> Path:
-    from host.served import realrecord
-
-    return realrecord.tape_path(name)
-
-
-def collect(name: str, dest: Path) -> Path:
+def collect(hub: Hub, name: str, dest: Path) -> Path:
     """A finished recording's tape as the Run file (host/tapes/runlog.py RunLog.save) the analyser loads. ValueError: not recorded (or not finished)."""
     from host.tapes.runlog import RunLog
 
-    t = _tape(name)
+    t = hub.tape_path(name)
     if not t.exists():
         raise ValueError(f"collect {name}: no recording of that name ({t})")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -195,11 +184,10 @@ def collect(name: str, dest: Path) -> Path:
     return dest
 
 
-def level(live, page, msg: dict) -> dict:
+def level(live, page, msg: dict, hub: Hub | None) -> dict:
     """One level hold (ident/step_level.py RECIPE): a balance trial of START + WINDOW + 0.2 s with its record `hold_<tag>_<k>`
     (tag: level | final). The ball is put at the centre and released by hand when the trial starts; the hold's file is written when it
     ends (host/served/reallive.py hold -> host/session/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
-    from host.served import realmodes
     from host.cal.levelhold import START, WINDOW  # numpy only (host/cal/calibrate.py's HOLD_S is START + WINDOW)
 
     k = int(msg.get("k", 0))
@@ -207,7 +195,7 @@ def level(live, page, msg: dict) -> dict:
         raise ValueError(f"calrun.record {msg['step']}: base {k}: only home (k 0) is offered on the real machine (a plan base is not yet)")
     tag = "final" if msg["step"] == "level-final" else "level"
     name = f"hold_{tag}_{k}"
-    realmodes.start(live, page, {"mode": "balance", "secs": START + WINDOW + 0.2, "record": name})
+    _hub(hub).mode(live, page, {"mode": "balance", "secs": START + WINDOW + 0.2, "record": name})
     return {"record": name, "file": str(runs_dir() / f"{name}.npz")}
 
 
@@ -216,13 +204,7 @@ STILL_DWELL = 3.0  # s: the plate held at home for the camera's pixel noise
 LAT_SECS = 6.0  # s: a latency excite (ident/latency.py: the multisine's first seconds are the track's own)
 
 
-def _need_camera(live) -> None:
-    """A marker recording needs the session's camera: refused (ValueError) when the session has none."""
-    if live.session is None or live.session.runner is None or live.session.runner.sensor is None:
-        raise ValueError("no camera on the session: a marker recording needs the marker camera (the emulator's: camera emu-marks)")
-
-
-def camera(live, page, msg: dict) -> dict:
+def camera(live, page, msg: dict, hub: Hub | None) -> dict:
     """The camera stage: part "holds" (default), the plate taken through the camera poses (host/cal/calibrate.py CAM_POSES, each a
     measured dwell) as a pose-hold recording `camera_holds`; part "still", the plate held at home for STILL_DWELL s as `camera_still`.
     With `collect`, the finished tape is written as the analyser's file (ident/step_camera.py)."""
@@ -231,6 +213,7 @@ def camera(live, page, msg: dict) -> dict:
     from host.calrun import calmarks
     from host.cal.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)
 
+    hub = _hub(hub)
     part = msg.get("part", "holds")
     if part not in ("holds", "still"):
         raise ValueError(f"calrun.record camera: part {part!r}: holds or still")
@@ -238,56 +221,59 @@ def camera(live, page, msg: dict) -> dict:
     if msg.get("collect") is True:
         dest = runs_dir() / f"{name}.npz"
         if part == "holds":
-            return {"file": calmarks.collect_holds(str(_tape(name)), dest)}
-        return {"file": str(collect(name, dest))}
-    _need_camera(live)
+            return {"file": calmarks.collect_holds(str(hub.tape_path(name)), dest)}
+        return {"file": str(collect(hub, name, dest))}
+    need_camera(live)
     offsets = (np.asarray(CAM_POSES, float) - HOME).tolist() if part == "holds" else [[0.0] * 6]
     dwell = CAM_DWELL if part == "holds" else STILL_DWELL
-    from host.served import realcmd  # the script path (the same as a page's `script` with `record`)
-
-    realcmd.record(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": dwell, "move": CAM_MOVE, "record": name})
-    return {"record": name, "tape": str(_tape(name))}
+    hub.script(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": dwell, "move": CAM_MOVE, "record": name})
+    return {"record": name, "tape": str(hub.tape_path(name))}
 
 
-def latency(live, page, msg: dict) -> dict:
+def latency(live, page, msg: dict, hub: Hub | None) -> dict:
     """One latency excite (the servo stream's first seconds, ident/latency.py's `excite`) recorded as `latency` (k 1) or `latency_<k>`;
     with `collect`, its tape is written as the analyser's Run file."""
-    from host.served import realcmd
-
+    hub = _hub(hub)
     k = int(msg.get("k", 1))
     if k not in (1, 2, 3):
         raise ValueError(f"calrun.record latency: k {k}: 1, 2 or 3 (the repeats the analyser reads)")
     name = "latency" if k == 1 else f"latency_{k}"
     if msg.get("collect") is True:
-        return {"file": str(collect(name, runs_dir() / f"{name}.npz"))}
-    _need_camera(live)
-    realcmd.record(live, page, {"type": "script", "name": "excite", "scale": float(msg.get("scale", 1.0)), "secs": LAT_SECS,
-                                "taper": 1.0, "record": name})
-    return {"record": name, "tape": str(_tape(name))}
+        return {"file": str(collect(hub, name, runs_dir() / f"{name}.npz"))}
+    need_camera(live)
+    hub.script(live, page, {"type": "script", "name": "excite", "scale": float(msg.get("scale", 1.0)), "secs": LAT_SECS,
+                            "taper": 1.0, "record": name})
+    return {"record": name, "tape": str(hub.tape_path(name))}
 
 
-def legmap(live, page, msg: dict) -> dict:
+def legmap(live, page, msg: dict, hub: Hub | None) -> dict:
     """The platform rig's leg mapping (host/cal/legmap_pose.py): the plate at home, then the pinned probe pose, each dwelt on and seen by the
     camera, as the pose-hold recording `legmap_probe`. With `collect`, its tape is written as legmap_probe.npz (ident/step_homing.py)."""
     import numpy as np
 
     from kin.crank import CrankIK  # numpy and the IK: the real hub's process loads no simulator
     from host.calrun import calmarks
-    from host.served import realcmd
     from core.rig import rig_of  # the served rig (the real hub's own read of rig.json)
     from host.cal import legmap_pose
     from host.cal.calibrate import HOME
 
+    hub = _hub(hub)
     name = "legmap_probe"
     if msg.get("collect") is True:
-        return {"file": calmarks.collect_holds(str(_tape(name)), runs_dir() / f"{name}.npz")}
-    _need_camera(live)
+        return {"file": calmarks.collect_holds(str(hub.tape_path(name)), runs_dir() / f"{name}.npz")}
+    need_camera(live)
     ik = CrankIK(rig_of())
     probe = legmap_pose.probe_pose(ik, HOME, legmap_pose.SIGMA_RAD)
     offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
-    realcmd.record(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": CAM_DWELL, "move": CAM_MOVE, "record": name})
-    return {"record": name, "tape": str(_tape(name))}
+    hub.script(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": CAM_DWELL, "move": CAM_MOVE, "record": name})
+    return {"record": name, "tape": str(hub.tape_path(name))}
 
 
-RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo, "level": level, "camera": camera, "latency": latency,
-                             "legmap": legmap, "homing": homing}
+def _plain(recorder: Callable[[Any, Any, dict], dict]):
+    """A recorder that drives nothing on the served machine: the hub is not passed on to it."""
+    return lambda live, page, msg, hub: recorder(live, page, msg)
+
+
+RECORDERS: dict[str, Callable[[Any, Any, dict, Hub | None], dict]] = {
+    "can": _plain(can), "h5": _plain(h5), "homing": _plain(homing), "servo": servo, "level": level, "camera": camera,
+    "latency": latency, "legmap": legmap}
