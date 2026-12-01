@@ -57,7 +57,9 @@ export function mountDock(ctx) {
       hovered = SURFACE[g];
       ctx.hover(hovered);
     });
-    c.addEventListener('pointerleave', () => { if (!ctx.busy()) { hovered = null; ctx.hover(null); } });
+    // `hovered` always drops (a left tile owns no hover); only the hud's hover(null) waits for a press. Unlocking while the pointer
+    // rests on a tile does not re-light it until the pointer re-enters (accepted).
+    c.addEventListener('pointerleave', () => { hovered = null; if (!ctx.busy()) ctx.hover(null); });
   }
   tiles.append(grid.root);
   root.append(tiles);

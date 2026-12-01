@@ -263,3 +263,22 @@ test('a live tile lights its surface on pointerenter; a locked tile does not, an
   live[2].dispatch('pointerenter');
   assert.deepEqual(calls, [], 'locked (paused): pointerenter calls no hover');
 });
+
+// a tile left during a press must not keep its hover: the press owns the hud channel, so pointerleave clears `hovered` even while busy
+// (only the ctx.hover(null) call waits for the press). A later lock then has nothing to clear and calls no hover(null), so it cannot
+// wipe the hud the press lit.
+test('a tile left during a press drops its hover; a later lock then calls no hover(null)', () => {
+  const calls = [];
+  let busy = false;
+  const { body, tool } = dock({ hover: (k) => calls.push(k), busy: () => busy });
+  const live = buttons(body).filter((b) => kindOf(b) === 'gesture');
+  live[0].dispatch('pointerenter');
+  assert.equal(calls.length, 1, 'live: the tile lit its surface');
+  calls.length = 0;
+  busy = true;
+  live[0].dispatch('pointerleave');
+  assert.deepEqual(calls, [], 'busy: pointerleave calls no hover (the press holds the surface)');
+  busy = false;
+  tool('move');
+  assert.deepEqual(calls, [], 'the lock after a press-time leave calls no hover(null): the dock lit nothing');
+});
