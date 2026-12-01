@@ -100,6 +100,10 @@
 **[跨平台](docs/pitfalls.md#cross-platform-group)**
 - 專案不依賴 macOS，平台差只在浮點最後一位（OCC 網格化例外：跨機頂點數會不同，見 `docs/pitfalls.md#tessellation-platform`）：測試只用容差／同機 A/B／per-platform golden（缺 golden 與缺建置產物的規則見 `docs/pitfalls.md#missing-product`）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
 
+**[實機主機](docs/pitfalls.md#real-host-group)**
+- 跳變守衛以經過的 tick 計（tick 被餓死時同一條軌跡的下一點不是跳變）（[#](docs/pitfalls.md#jump-per-elapsed-tick)）。
+- 靠近奇異點的坍塌先原地解扭（塌的一側推高、另一側拉低）再回家；姿態出路都被拒時走曲柄直線（[#](docs/pitfalls.md#collapse-near-singular)）。
+
 **[運算](docs/pitfalls.md#compute-group)**
 - `lane.sh -m` 要用量到的 RSS（`/usr/bin/time -l`）不要猜：lane 收 max(宣告, 實測 RSS)，看門狗會 SIGSTOP 最新工作；放行時的「可用記憶體」看不到事後成長（[#](docs/pitfalls.md#lane-underdeclared)）。
 

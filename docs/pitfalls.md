@@ -150,3 +150,12 @@
 
 <a id="lane-underdeclared"></a>
 - **`-m` 少報會讓 lane 的記憶體閘失靈**：4 個各宣告 5 槽（2.5 GB）的 Monte Carlo 工作實際約 3.3 GB，再加一個 `evals.montecarlo`，每次放行都過閘（`plat_availgb` 3.6 GB、`kern.memorystatus_vm_pressure_level` 1、換出率沒過 256 頁/s）——工作是放行**之後**才長大的，放行時刻的任何讀數都看不到——機器最後 load 115–128、swap 8.9 GB、壓縮區 5.7 GB、0 % idle（10-23 同型）。「可用記憶體」含 inactive，會高估；放行時的快照擋不住事後成長。修法在 `tools/lane-mem.sh`：記帳收 max(宣告, 量到的 RSS)、新工作收宣告＋ramp 餘裕、可用再扣「尚未長到宣告」的 GB；看門狗每 10 s 看可用／換出率／swap 成長，不夠就 SIGSTOP 最新工作的行程樹、有空間再 SIGCONT。新工作的 `-m` 仍要量（`/usr/bin/time -l`），少報的代價現在是排隊更久，不是機器爆掉。
+
+<a id="real-host-group"></a>
+## 實機主機（tick、卡死的回收）
+
+<a id="jump-per-elapsed-tick"></a>
+- **跳變守衛要以「經過的 tick」計，不是「跑過的 tick」**：2026-12-01 REAL 在 felix（load 22–31）上主機今天死了四次，每次都在動作中把機器停住。從 raw link log 解出來：計畫中的 move 內兩個 tick 相隔 22 ms（另一次 47 ms），下一個點就是同一條軌跡上 3.5°（9.3°）之後，被當成「一個 tick 跳 3.5°」（上限 2°）殺掉主機。TARGET 帶時間標籤，G474 依序播，餓死的 tick 送出的是同一條軌跡，不是跳變。`host/served/realrun.py` 改為每經過一個 tick 允許 `JUMP`；同樣的步距只隔一個 tick 仍拒絕（`tests/test_real_jump_guard.py`）。tick 執行緒被餓死本身沒有解決：REAL hub 約 1.2 核、SIM hub＋模擬器約 2.2 核長駐、lane 降級後仍 load 22，tick overruns 3,751／25 分鐘。
+
+<a id="collapse-near-singular"></a>
+- **靠近 type-2 奇異點的坍塌，先原地解扭，再回家**：同日板子在 z 135 mm 被 release，落在 [-15.2, 4.1, 65.6, 8.4°, 29.0°, -43.7°]，σ_min 0.306（空間要 0.33）。姿態空間的出路時有時無，取決於 FK 姿態的雜訊（18:36 dry-run 拒絕、18:52 規劃成功並開回家，`docs/process/447`、`448`）：帶 1.5 mm 誤差球的空間在這裡被切斷（L2 × L3 rod yoke 在曲柄直線的 s 0.25–0.36 需要 3–4 mm，名義只需 1.6 mm）。量測：原地解扭（三個角度歸零、x y z 不動，即把塌下的一側推高、另一側拉低）頭 10 % 把 σ_min 拉到 0.548、6 % 處進入空間，通過出路規則；只把 roll、pitch 放平而 yaw 不動，L0 × L1 rod yoke 立刻靠近被拒；曲柄直線與姿態直線約到 0.45、10 % 進入。所以 `host/safety/guard.py` 的出路對 ill-conditioned 的靜止點先瞄準原地解扭；姿態空間的出路都被拒時，改走曲柄直線（`host/safety/crankway.py`：六個曲柄一起轉向目標角度，實際驅動的姿態折線逐樣本過出路規則，直到從所在處到目標的空間內路徑被認證）。證據全數保存在 felix `~/sp2-state/stuck-20261201-183441/`（frame、hello、stack sample、raw link log、相機快照、離線分析腳本與輸出）。
