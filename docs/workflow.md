@@ -29,7 +29,7 @@
 
 ## 球平衡與錄製
 
-報告與錄製的預設輸出在 `<state>` 下：`<state>` = `core/paths.py` 的 `state_dir()`，未設 `SP2_STATE_DIR` 時為 `design/out/`（`-o` 可覆寫）。常駐服務（launchd）設 `SP2_STATE_DIR=~/sp2-state`，寫進 state；felix 的 lane 作業不設它，寫在 worktree 的 `design/out/`，`-o` 由 `tools/run.sh` 拷回 `design/out/<機器>/<短 ref>/`。
+報告與錄製的預設輸出在 `<state>` 下：`<state>` = `core/paths.py` 的 `state_dir()`，未設 `SP2_STATE_DIR` 時為 `design/out/`（`-o` 可覆寫）。**校準檔唯一位置 = `<state>/calibration.json`**（`core/paths.py` `calibration_path()`；`SP2_CALIBRATION=<path>` 可整檔覆寫）；其他文件只引用此條，不重述路徑。常駐服務（launchd）設 `SP2_STATE_DIR=~/sp2-state`，寫進 state；felix 的 lane 作業不設它，寫在 worktree 的 `design/out/`，`-o` 由 `tools/run.sh` 拷回 `design/out/<機器>/<短 ref>/`。
 
 - `uv run python -m evals.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → `<state>/balance/`（數據與圖）。
 - `uv run python -m evals.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → `<state>/balance/`（sensing.json、png）。

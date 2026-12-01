@@ -16,7 +16,7 @@ STM32G474 ──┤                  └─ ID3 (leg_2)
  (HSE 晶振) │
             └ FDCAN1 ─ VP230* ─┬─ ID4 (leg_3) [120Ω]   ← 核心的 bus 1
                                ├─ ID5 (leg_4)    （桌上 5、6 以 0x8B 互換：legmap = [1,2,3,4,6,5]，
-                               └─ ID6 (leg_5)      `design/out/calibration.json`，placeholder 未簽核）
+                               └─ ID6 (leg_5)      `<state>/calibration.json`，placeholder 未簽核）
             FDCAN3 不接（BUS_OFF 是正常的）
 ```
 
@@ -129,7 +129,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 **開機（每顆依序做；馬達保持失能，坐在降落位）**：
 1. 掃描：對 ID 1–6 各送 `0x40`（版本），確認每顆在預期的匯流排上（C2 規則下逐顆送）。
    （實機 2026-11-24：版本回覆是 6 位元組 `40 12 01 00 09 crc`；韌體曾照模擬器的 5 位元組等，真驅動器的回覆被當成不相干而重問三次、整機 fault `no reply`，只有關閉狀態的腿會走到這步。已改成 6，`ut_drive.h` 的模擬驅動器同步。）
-2. `8C 00 00` → `0x82` 確認 SR_vFOC → `0x83` 電流（**每腿自己的值，來自 CONFIG 的 `current_ma`**，100–3000 mA，校準檔 `design/out/calibration.json` 缺省 3000；改法：改檔案 → Release 到 off → 重連，主機把新 CONFIG 送給 off 的 G474，它重啟開機流程、對每顆讀回 0x83 不同才寫〔RAM，不存 flash〕。CONFIG 帶電流，所以電流是 CRC 的一部分、不必重燒韌體）→ `0x96` PID（每次開機都要下，lesson B）→ `0x95` → `0x9D` → `0x98`（300 ms）→ `0x4A 00`、`0x01 31 00 00`（確保關閉）。4A/9D 依 C4 先讀後寫。**真機韌體一律完整跑這一串**（`fw_cfg_t.hardened`，target 預設開；只有跟 Python 模型逐位元比對的測試才關，因為 Python 的虛擬驅動器本來就在這個狀態）：每個寫入的回覆都檢查（0x83 回 2＝只存在 RAM 也算成功；`0x01` 回 `[01, 31, 1]`），被拒或答錯就 fault（`leg n: setting 0xXX refused (status s)`），機器不會在沒有這些設定的狀況下進入 off。出廠預設是 ack 模式（`8C 01 01`）：每個 F5 之後驅動器自己多送「開始／完成」幀，跟輪詢撞（C2）——所以 `8C 00 00` 排在第一個，在任何會動它的指令（`F3`／`F5`／`0x92`／`0x3D`／`F7`）之前。
+2. `8C 00 00` → `0x82` 確認 SR_vFOC → `0x83` 電流（**每腿自己的值，來自 CONFIG 的 `current_ma`**，100–3000 mA，校準檔 `<state>/calibration.json`（規則見 `workflow.md`）缺省 3000；改法：改檔案 → Release 到 off → 重連，主機把新 CONFIG 送給 off 的 G474，它重啟開機流程、對每顆讀回 0x83 不同才寫〔RAM，不存 flash〕。CONFIG 帶電流，所以電流是 CRC 的一部分、不必重燒韌體）→ `0x96` PID（每次開機都要下，lesson B）→ `0x95` → `0x9D` → `0x98`（300 ms）→ `0x4A 00`、`0x01 31 00 00`（確保關閉）。4A/9D 依 C4 先讀後寫。**真機韌體一律完整跑這一串**（`fw_cfg_t.hardened`，target 預設開；只有跟 Python 模型逐位元比對的測試才關，因為 Python 的虛擬驅動器本來就在這個狀態）：每個寫入的回覆都檢查（0x83 回 2＝只存在 RAM 也算成功；`0x01` 回 `[01, 31, 1]`），被拒或答錯就 fault（`leg n: setting 0xXX refused (status s)`），機器不會在沒有這些設定的狀況下進入 off。出廠預設是 ack 模式（`8C 01 01`）：每個 F5 之後驅動器自己多送「開始／完成」幀，跟輪詢撞（C2）——所以 `8C 00 00` 排在第一個，在任何會動它的指令（`F3`／`F5`／`0x92`／`0x3D`／`F7`）之前。
 3. 讀 `0x35` mod 16384 → 由降落位的已知曲柄窗推出圈數 → 主機原點。
 4. `F3 1`（先清落後）→ 等 50 ms 確認 `0x3A` → `0x92` → F5 = 現位（在現位使能，不會跳）→ min-jerk 回 home。
 

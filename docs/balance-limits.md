@@ -2,9 +2,9 @@
 
 Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機器的時脈偏斜、USB、相機相位，`host/emu/inproc.py` `assemble` 的種子）下，把球穩在目標上，能扛多大的擾動、多快回來。控制器本體見 [`simulation.md`〈平衡器〉](simulation.md)；手勢上限的承諾見最後一節。
 
-數字全部量自**重新定基後的 plant**（main 簽名 `6bcf659f`、plant hash `184d222f`）；每個表標出它的 commit，數據檔不進 git（`design/out/`）；各節的指令可重新產生。
+數字全部量自**重新定基後的 plant**（main 簽名 `6bcf659f`、plant hash `184d222f`）；每個表標出它的 commit，數據檔不進 git（`design/out/`）；能重現的只有腳本進了 git 的部分；腳本從未進 git 的段落標 **not reproducible: the script was never committed**（`git log --all -S` 查無），其數字只能以出處 commit 內的文件為準（見各節標題）。
 
-## Phase 2 結論（`claude/balance-next`，2026-10-25；硬體固定，只動控制、估測、主機）
+## Phase 2 結論（分支 `claude/balance-next` 已不存在；數字出處 b87ee8e0，2026-10-25；硬體固定，只動控制、估測、主機）
 
 | 目標 | 結果 | 依據 |
 |---|---|---|
@@ -43,9 +43,9 @@ uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py     
 板水平加速度 a_p 給滾球相對加速度 −a_p/(1+k)。板必須停下（行程有限），所以一整趟的 Δv_rel = 0、Δx_rel = −L/(1+k)：平移換到的是**距離**（25 mm → 18 mm），不是速度，而且要慢慢還回 home。
 - **LP 時間最佳**（單軸，slew 100°/s、cap 11.27°、無延遲、板加速度 5 或 20 m/s² 結果相同）：60 mm 沉降（進 5 mm 並留住）**0.392 s**（實測 0.464，差 0.07 s 是相機延遲與估測）；行程 L = 1.2／3／5／10／25 mm → 0.383／0.376／0.364／0.343／0.296 s。彈（煞車距離 112 mm 對到滾速 480 mm/s）：+0.6／+1.1／+2.0／+3.7／+8.8 %。
 - **認證行程**（FAST 牆＋誤差球；從 home 走到 golf 樞點傾斜 θ、推向 φ，再水平平移，上限 30 mm；192 條走 47 s）：多數方向 ≥ 30 mm；ψ = 90／270° ≥ 15 mm；**與推向相反的平移**在 clamp_a 的三個方位（推向 90／210／330°）於 θ = 6° 剩 17 mm、10° 剩 4–5 mm、11.27° 剩 0–1 mm。
-- **決定不做**：梯子取最差方向，而最差方向正是傾斜上限被綁住的地方，收益 ≈ 0；其他方向的平均收益 ≤ 0.1 s（沉降）／≤ 9 %（彈），卻要新的 4 維（θ, φ, Δx, Δy）認證區域、SHRINK 判準改寫（`rl.md`〈機構與安全餘量〉）、KF 輸入模型加入板加速度與分配 tilt／平移的控制器。腳本：`/private/tmp/claude-501/-Users-chenliangyu-project-stewart-platform-2-0/0e5c6513-8073-488a-a40f-5a99beaa85cf/scratchpad/{settle_lp,kick_lp,transroom}.py`。
+- **決定不做**：梯子取最差方向，而最差方向正是傾斜上限被綁住的地方，收益 ≈ 0；其他方向的平均收益 ≤ 0.1 s（沉降）／≤ 9 %（彈），卻要新的 4 維（θ, φ, Δx, Δy）認證區域、SHRINK 判準改寫（`rl.md` 已於 802723a6 退役）、KF 輸入模型加入板加速度與分配 tilt／平移的控制器。腳本（**not reproducible: the script was never committed**）：`/private/tmp/claude-501/-Users-chenliangyu-project-stewart-platform-2-0/0e5c6513-8073-488a-a40f-5a99beaa85cf/scratchpad/{settle_lp,kick_lp,transroom}.py`。
 
-## Phase 3 篩查（`claude/balance-next2`，2026-10-26）：五個候選都沒有值得實作的餘裕
+## Phase 3 篩查（分支 `claude/balance-next2` 已不存在；數字出處 7e9df475，2026-10-26）：五個候選都沒有值得實作的餘裕
 
 先量上界再決定實作；沒有任何一項過關，所以**沒有改控制器、估測器或預設**。篩查用真值估測（平衡器讀 plant 的真球狀態與真負載，無延遲、無雜訊、無濾波落後；其餘不變，所以 truth 與 kf 的差 = 估測器能買到的全部）。
 
