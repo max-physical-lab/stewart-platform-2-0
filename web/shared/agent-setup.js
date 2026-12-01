@@ -8,6 +8,7 @@ export function agentSetup(status) {
     // the last), the model is drawn there: await twin.setPose(pose).
     let asked = 0; // bumped by every setPose: an answer for an older pose does not write the status
     async function setPose(pose) {
+      // the literal 6 stays: this agent page reads no control module (rule 6), so it cannot import POSE_DOF; the pose has six DoF
       if (!Array.isArray(pose) || pose.length !== 6 || !pose.every(Number.isFinite)) {
         throw new Error(`pose must be 6 finite numbers [x,y,z,roll,pitch,yaw], got ${pose}`);
       }

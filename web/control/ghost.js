@@ -23,6 +23,7 @@ import { token } from 'hwc/shared/tokens.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { simplifyGeometry } from 'hwc/shared/simplify.js';
 import { bolted, chain, jointState } from '../shared/kin/placement.js';
+import { JOINTS_PER_LEG, POSE_DOF } from './common.js';
 
 const OPACITY = 0.28;
 const COARSE = 0.012; // a faint copy needs no detail: each body's merged geometry simplified within this bound (of the body's extent)
@@ -45,7 +46,7 @@ export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY
     return v.simplifier ? simplifyGeometry(v.simplifier, THREE, g, { error: COARSE }) : g; // no library (offline): as built
   };
   // a body drawn as one mesh must move as one: every part on its first part's placement
-  const { place: home } = jointState(rig, new Array(6).fill(0), rig.legs.map(() => new Array(6).fill(0)));
+  const { place: home } = jointState(rig, new Array(POSE_DOF).fill(0), rig.legs.map(() => new Array(JOINTS_PER_LEG).fill(0)));
   for (const { ids } of bodies) {
     const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
     if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);

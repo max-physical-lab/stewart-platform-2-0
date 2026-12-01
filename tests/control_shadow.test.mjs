@@ -8,6 +8,7 @@ import { install } from './fake_dom.mjs';
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };  // (the time chart sizes itself with one)
 const { byLeg, shadowTwin, LAG_FADE } = await import('../web/control/compare/shadow.js');
+const { JOINTS_PER_LEG, POSE_DOF, LEGS } = await import('../web/control/common.js');
 const { stateWords, summary, compareWindow } = await import('../web/control/compare/window.js');
 
 const q36 = Array.from({ length: 36 }, (_, k) => k / 100);
@@ -61,6 +62,11 @@ test('the ghost fades while the shadow lags past LAG_FADE, and goes when it is o
     twin.frame({ shadow: block({ state }) });
     assert.ok(f.log.some((x) => x[0] === 'visible' && x[1] === false), state);
   }
+});
+
+test('the joint and pose counts: six legs of six joints, a six-DoF pose', () => {
+  assert.equal(JOINTS_PER_LEG * LEGS.length, 36);
+  assert.equal(POSE_DOF, 6);
 });
 
 test('byLeg splits 36 joints into six legs of six', () => {

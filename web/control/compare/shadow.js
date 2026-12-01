@@ -5,7 +5,7 @@
 // and goes when the shadow is off, paused or lost (the Both twin: below). shadowTwin(app, desk, { send, feed }) is the page's one object: hello, frame, sample.
 // The Both view (?view=both, user 11-30) passes `twin` (compare/twin.js): the shadow is then a solid machine beside the real one, never
 // faded, and a hello whose shadow is off turns it on (the `shadow` verb, free): the view is the two machines side by side.
-import { LEGS } from '../common.js';
+import { JOINTS_PER_LEG, LEGS } from '../common.js';
 import { makeGhost } from '../ghost.js';
 import { compareWindow } from './window.js';
 
@@ -14,7 +14,7 @@ export const OPACITY = 0.22, FADED = 0.08; // the ghost's opacity at rest, and w
 const GONE = new Set(['off', 'paused', 'lost']); // states that draw no ghost
 
 // 36 flat numbers, leg-major, as six legs of six joints (the ghost's joints)
-export const byLeg = (q) => Array.from({ length: LEGS.length }, (_, i) => q.slice(6 * i, 6 * i + 6));
+export const byLeg = (q) => Array.from({ length: LEGS.length }, (_, i) => q.slice(JOINTS_PER_LEG * i, JOINTS_PER_LEG * (i + 1)));
 
 /** @param {object} app the page's app (its v, rig, parts: makeGhost) @param {object} desk
  *  @param {{ send: Function, feed: object, build?: Function, win?: Function, twin?: {ghost: object} | null }} o
