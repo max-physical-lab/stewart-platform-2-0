@@ -7,11 +7,11 @@
 ## 重現
 
 ```bash
-sh tools/run.sh 4 uv run python -m ident.geomstudy main variants load rep pilot
+sh tools/run.sh 4 uv run python -m ident.geomstudy main anchor variants load rep pilot
 uv run python -m ident.geomstudy plots doc
 ```
 
-第一行重跑擬合（約 200 張靜照、11 個變體，在 felix）；第二行由 JSON 畫圖並把表格寫回研究本文的標記區塊。各步驟的內容見 `ident/geomstudy/__init__.py`；只重跑某些變體用 `variants --only A,B`。
+第一行重跑擬合（約 200 張靜照、12 個變體，在 felix）；第二行由 JSON 畫圖並把表格寫回研究本文的標記區塊。各步驟的內容見 `ident/geomstudy/__init__.py`；只重跑某些變體用 `variants --only A,B`。
 
 | 檔案 | 內容 |
 |---|---|
@@ -22,7 +22,8 @@ uv run python -m ident.geomstudy plots doc
 | `records/rep-1201/` | 重複性錄製（rev 86，5 個姿態各約 20 次隨機造訪）：`rep.jsonl`、`rep_tags.json`、`rep_poses.json`、`calibration.json`，格式同試行 |
 | `start-calibration.json` | 錄製時的 store（rev 88）：擬合的起點 |
 | `study/main.json` | 模型 B 在 d、f、h、i 上：每張靜照與掃描步的相機位姿、離 home 的距離、各腿負載、曲柄誤差（有／無背隙項）、視覺雜訊、尖端位移；區域評分卡；擬合的零點與背隙；共模診斷（`gauge`） |
-| `study/variants/<模型>@<資料>.json` | 比較的模型與可觀性對照（`ident/geomstudy/experiments.py` `VARIANTS`）：各自的自由區塊、先驗、評分卡、`gauge` |
+| `study/anchor.json` | 相機錨點：store 模型下每張靜照「相機的位姿 − 編碼器 FK」、舊桿長造成的份、重新錨定的相機與前後的評分卡 |
+| `study/variants/<模型>@<資料>.json` | 比較的模型與可觀性對照（`ident/geomstudy/experiments.py` `VARIANTS`）：各自的起點（store 或重新錨定的相機）、自由區塊、先驗、結束狀態、評分卡、`gauge` |
 | `study/load.json` | 靜力負載（`kin/lash.py`）對完整重力模型的換邊一致性 |
 | `study/rep.json` | 重複性：同一姿態多次造訪的誤差分散 |
 | `study/pilot.json` | 試行只擬合視覺（鏡頭、板圖）前後的留出像素誤差 |

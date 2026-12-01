@@ -139,10 +139,22 @@ def anchor(a: dict) -> str:
     return "\n".join(out)
 
 
+JUMP_LOAD = 6.0  # a scan step counts to a side when its leg's |load| is at least this (geomfit REGION_LOAD: clear of the change)
+
+
 def scan(m: dict) -> str:
+    rows = [r for r in m["rows"] if r["tag"] == "scan" and "pose" in r]
     out = ["| 掃描 | 腿 | s | 負載 | 誤差（無背隙項）° |", "|---|---|---|---|---|"]
-    for r in [r for r in m["rows"] if r["tag"] == "scan" and "pose" in r]:
+    for r in rows:
         out.append(f"| {r['scan']} | {r['leg']} | {r['s']:.3f} | {r['load'][r['leg']]:+.1f} | {r['e_geo_deg'][r['leg']]:+.2f} |")
+    out += ["", f"每條掃描的跳變（與零點、相機的常數偏移無關）：負載 ≥ +{JUMP_LOAD:g} 那側的平均誤差減去 ≤ −{JUMP_LOAD:g} 那側的（°，括號是各側的 n 與 sd）。", "",
+            "| 掃描 | 腿 | 正側 | 負側 | 跳變 ° | 主擬合的 β ° |", "|---|---|---|---|---|---|"]
+    for sc, leg in sorted({(r["scan"], r["leg"]) for r in rows}):
+        sel = [r for r in rows if r["scan"] == sc and r["leg"] == leg]
+        side = {k: np.array([r["e_geo_deg"][leg] for r in sel if k * r["load"][leg] >= JUMP_LOAD]) for k in (1, -1)}
+        txt = {k: f"{v.mean():+.2f}（{len(v)}、{v.std():.2f}）" if len(v) else "—" for k, v in side.items()}
+        jump = f"{side[1].mean() - side[-1].mean():.2f}" if len(side[1]) and len(side[-1]) else "—"
+        out.append(f"| {sc} | {leg} | {txt[1]} | {txt[-1]} | {jump} | {m['lash_deg'][leg]:.2f} |")
     return "\n".join(out)
 
 
