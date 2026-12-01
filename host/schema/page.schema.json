@@ -515,7 +515,10 @@
           ]
         },
         "folded": {
-          "type": "boolean"
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "move": {
           "type": [
