@@ -1,12 +1,15 @@
 """The link clock's cap on the emulator's world (host/link/linkio.py Clock): unit tests on an injected monotonic time, so nothing here
 depends on the wall clock."""
 
+import fcntl
 import os
 import random
+from typing import Any
 
 import pytest
 
-from host.link.linkio import AHEAD, EMU_HANG, Clock
+from host.link.linkio import AHEAD, EMU_HANG, HOLD_MAX, Clock
+from host.link.linksup import Supervisor
 
 
 class Mono:
@@ -87,27 +90,42 @@ def test_only_the_owner_rebases_the_segment(tmp_path):
     assert owner.owner and not other.owner
     owner.publish(0.0)
     m.t = 1.0
-    seq = other._s[0]
+    version = other._recs.read(0)[0]
     assert other.now() == pytest.approx(AHEAD)
-    assert other._s[0] == seq  # a non-owner never writes the segment
+    assert other._recs.read(0)[0] == version  # a non-owner never writes the segment
     owner.now()
-    assert other._s[0] != seq  # the owner restarts the segment at the held time
+    assert other._recs.read(0)[0] != version  # the owner restarts the segment at the held time
 
 
-def test_a_writer_stopped_mid_record_leaves_the_last_consistent_value_standing():
+def test_a_writer_stopped_mid_record_leaves_the_last_consistent_value_standing(tmp_path):
     m = Mono()
-    c = Clock(mono=m)
+    path = str(tmp_path / "clock")
+    c = Clock(path=path, mono=m)
     c.publish(0.0)
-    assert c.world_wall() == 0.0  # a consistent read: kept as the fallback
-    c._s[4] = 3.0  # an odd seqlock count: a writer stopped between its two increments
-    assert c.world_wall() == 0.0  # the last consistent publish stands: the reader does not die of it
-    m.t = 1.0
-    assert c.now() == pytest.approx(AHEAD)
-    m.t = 1.0
-    fresh = Clock(mono=m)  # made at 1: its line is 0 there
-    fresh._s[4] = 1.0  # torn before any consistent value: no world yet, no cap
-    m.t = 2.0
-    assert fresh.world_wall() is None and fresh.now() == pytest.approx(1.0)
+    assert c.world_wall() == 0.0
+    holder = os.open(path, os.O_RDWR)  # a writer stopped inside its record: it holds the file's lock (another open file description)
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    try:
+        assert c.world_wall() == 0.0  # the last value this reader read stands: it does not wait on the stopped writer
+        m.t = 1.0
+        assert c.now() == pytest.approx(AHEAD)
+    finally:
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        os.close(holder)
+
+
+def test_a_record_never_read_while_its_writer_is_stopped_raises_rather_than_reading_zeros(tmp_path):
+    m = Mono()
+    path = str(tmp_path / "clock")
+    Clock(path=path, mono=m).publish(0.0)
+    holder = os.open(path, os.O_RDWR)
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    try:
+        with pytest.raises(OSError, match="never read"):
+            Clock(path=path, mono=m)  # its first read of the segment: locked past the bound, nothing read before: no zero scale
+    finally:
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        os.close(holder)
 
 
 def test_a_wrong_size_file_is_recreated_by_its_owner(tmp_path):
@@ -125,3 +143,72 @@ def test_world_silence_counts_wall_seconds_since_the_publish():
     c.publish(0.0)
     m.t = 2.5
     assert c.world_silence() == pytest.approx(2.5)
+
+
+def test_a_publish_of_an_unmoved_world_does_not_move_its_advance_instant():
+    m = Mono()
+    c = Clock(mono=m)
+    c.publish(0.0)
+    t = 0.0
+    while t < EMU_HANG - 1.0:  # the emulator publishes every pass; its world does not move (a stall with its passes still running)
+        t += 0.1
+        m.t = t
+        c.publish(0.0)
+    assert c.world_silence() == pytest.approx(t)  # the silence counts from the last advance, not the last publish
+
+
+def test_a_stalled_world_releases_the_cap_after_emu_hang_and_the_link_time_goes_on():
+    m = Mono()
+    c = Clock(mono=m)
+    c.publish(0.0)
+    m.t = 1.0
+    held = c.now()
+    assert c.held() and held == pytest.approx(AHEAD)
+    for k in range(1, 120):  # publishes with no advance, past EMU_HANG
+        m.t = 1.0 + 0.1 * k
+        c.publish(0.0)
+    silent = c.world_silence()
+    assert silent is not None and silent > EMU_HANG and not c.held()
+    m.t = 1.0 + 0.1 * 120
+    assert c.now() == pytest.approx(held)  # the release restarts the segment at the held time: no jump
+    m.t += 0.5
+    assert c.now() == pytest.approx(held + 0.5)
+
+
+def test_a_world_that_creeps_without_catching_up_is_released_at_hold_max():
+    m = Mono()
+    c = Clock(mono=m)
+    c.publish(0.0)
+    world, t = 0.0, 0.0
+    while t < HOLD_MAX + 1.0:  # it advances a little every pass, but stays AHEAD behind the line (the scale is 1: the line is t)
+        t += 0.1
+        m.t = t
+        world += 0.001
+        c.publish(world)
+    silent, behind = c.world_silence(), c.world_behind()
+    assert silent is not None and silent < 0.2  # it moves
+    assert behind is not None and behind > HOLD_MAX and not c.held()  # not caught up for HOLD_MAX: the cap is released, the watch judges the link
+
+
+class _Log:
+    def __init__(self):
+        self.events = []
+
+    def add(self, kind, **kw):
+        self.events.append(kind)
+
+
+def test_the_hold_start_and_end_reach_the_event_log():
+    m = Mono()
+    c = Clock(mono=m)
+    s: Any = object.__new__(Supervisor)  # the watch's hold logging alone
+    s.clock, s.log = c, _Log()
+    c.publish(0.0)
+    m.t = 1.0
+    s._note_hold(c.now())  # held: the world is AHEAD behind
+    m.t = 1.5
+    c.publish(0.0)
+    s._note_hold(c.now())  # still held: no new edge
+    m.t = EMU_HANG + 2.0  # silent past EMU_HANG: the cap is released
+    s._note_hold(c.now())
+    assert s.log.events == ["hold_start", "hold_end"]

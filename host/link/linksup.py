@@ -22,7 +22,7 @@ import traceback
 
 from . import wire
 from .linkcore import CONFIG_STATES, REPLY_TIMEOUT, LinkCore
-from .linkio import EMU_HANG, LinkClosed, LinkError
+from .linkio import EMU_HANG, HOLD_MAX, LinkClosed, LinkError
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
@@ -42,6 +42,8 @@ def running(msg: wire.StatusMsg | None) -> bool:
 
 class Supervisor(LinkCore):
     thread: threading.Thread | None = None
+    _held_on = False  # the link clock's hold as the watch last saw it (_note_hold logs its edges)
+    _held_at = 0.0  # link s the current hold began
 
     def stop_due(self, msg: wire.StatusMsg | None, force: bool = False) -> bool:
         """Whether a loss or a close must say `stop`: the machine may be driving by its last STATUS, or an `enable` went out that no
@@ -171,15 +173,31 @@ class Supervisor(LinkCore):
             self._lose(f"read: {e}")
             return
         now = self.clock.now()  # after the drain: a stall of this host's own is a backlog just read, not a silent G474
-        silent = self.clock.world_silence()  # the emulator's last publish (None: the real machine, nothing to watch)
+        self._note_hold(now)
+        silent = self.clock.world_silence()  # since its world last advanced (None: the real machine, nothing to watch)
+        behind = self.clock.world_behind()  # since it was last caught up with the link (the hold's hard bound)
         if silent is not None and silent > EMU_HANG:  # its world has stopped: a dead or stopped child, the link is lost (reconnect goes on)
             self._lose("the emulator stopped running")
+        elif behind is not None and behind > HOLD_MAX:  # it creeps, never catching up: as good as stopped for the link's budgets
+            self._lose(f"the emulator stayed behind the link for {behind:.1f} s (HOLD_MAX {HOLD_MAX:g} s)")
         elif self.trouble:
             self._lose(self.trouble)
         elif self.dec.bad > self.conn_status + 50 and self.conn_status < 10:  # noise only: not our G474
             self._lose(f"the stream does not parse ({self.dec.last_error})")
         elif not got and now - self.rx > self.link_timeout:
             self._lose(f"no status for {(now - self.rx) * 1e3:.0f} ms")
+
+    def _note_hold(self, now: float) -> None:
+        """The link clock's hold (the emulator's world behind the cap) in the event log: its start, and its end with its length in link s."""
+        held = self.clock.held()
+        if held == self._held_on:
+            return
+        self._held_on = held
+        if held:
+            self._held_at = now
+            self.log.add("hold_start", world=self.clock.world_link(), behind=self.clock.world_behind())
+        else:
+            self.log.add("hold_end", held=round(now - self._held_at, 6), silent=self.clock.world_silence())
 
     def _lose(self, why: str, force_stop: bool = False) -> None:
         """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go. The stop is written before

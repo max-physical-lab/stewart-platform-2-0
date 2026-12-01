@@ -23,6 +23,7 @@ from typing import Callable, Protocol
 
 from core import owner
 from .fwcfg import const
+from .clockfile import Records
 from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write
@@ -59,6 +60,12 @@ EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link 
 # that, rounded up. A SIGSTOP shorter than this is latency, not a loss. Same caveat: re-derive under a stated load.
 
 
+HOLD_MAX = EMU_HANG  # wall s the emulator's world may stay AHEAD behind the link without catching up before the link is judged lost. A stopped world
+# is judged at EMU_HANG since its last advance; a world that creeps forward under load without catching up is judged at the same bound since it was
+# last caught up. One bound, not a second measurement: a creeping world is no better for the link's budgets than a stopped one, and a stop shorter than
+# EMU_HANG is latency either way (test_emu_stall: 2 s stops). The caught-up instant comes after the advance instant in a stop, so the stop bound fires first.
+
+
 REBASE_LAG = AHEAD  # link s: the hub restarts its segment at the capped time once the cap has held its link time this far behind the segment (a
 # stall's time is not repaid when the emulator runs again: the next segment starts from the held time)
 EMU_WRITE_TIMEOUT = EMU_HANG  # s a write to the emulator's pty may wait (machsel.py gives it to the transport). A stopped emulator's pty fills; the
@@ -67,9 +74,7 @@ EMU_LOCK_WAIT = EMU_WRITE_TIMEOUT  # s a command waits for another thread's writ
 # it waits for (the holder waits up to EMU_WRITE_TIMEOUT), so the two share one bound
 HELD_POLL = 0.001  # wall s a waiter looks again while the link is held: a resume is seen within it. 1 kHz, a poll on the clock: a hold is bounded by
 # HOLD_MAX, so the cost is bounded too (~1000 wake-ups/s on the waiting thread for at most that long)
-_N = 8  # float64s in the shared file: the hub's segment [0:4] (seq, link0, wall0, scale) and the emulator's progress [4:8] (seq, world, wall, spare)
-_BYTES = 8 * _N
-READ_TRIES = 10_000  # reads of a seqlock record before it is a dead writer's (raise, never spin)
+_N = 8  # float64s in the shared file: the hub's segment [0:4] (version, link0, wall0, scale) and the emulator's progress [4:8] (version, world, advanced, caught)
 
 
 def shared_clock() -> str:
@@ -82,88 +87,68 @@ def shared_clock() -> str:
 
 
 class Clock:
-    """Link time. Two records in one small mapped file (`path`), each with exactly one writer:
+    """Link time. Two records in one small mapped file (`path`), each with exactly one writer; each record is read and written under the file's
+    lock (host/link/clockfile.py):
 
-    - the hub's segment [seq, link0, wall0, scale]: link time is link0 + (monotonic − wall0)·scale. Written only by the owner (the process that
-      made the file, or path None); `set_scale` rebases it at the capped `now()`, and a cap held too long rebases it too.
-    - the emulator's progress [seq, world, world_wall]: the emulator's world in link time, and the monotonic instant it was published. Written
-      only by the emulator (`publish`). Until it is published there is no cap (the real machine never publishes).
+    - the hub's segment [version, link0, wall0, scale]: link time is link0 + (monotonic − wall0)·scale. Written only by the owner (the process
+      that made the file, or path None); `set_scale` rebases it at the capped `now()`, and a cap held too long rebases it too.
+    - the emulator's progress [version, world, advanced, caught]: the emulator's world in link time; the monotonic instant the world last
+      advanced (a publish of an unmoved world leaves it, so a stalled world is a silence); and the instant the world was last within AHEAD of
+      the segment's line (caught up). Written only by the emulator (`publish`). Until it is published there is no cap (the real machine never
+      publishes).
 
-    `now()` = min(segment, world + AHEAD): the emulated machine holds link time once it is AHEAD behind, so a starved emulator slows the
-    emulated system instead of expiring its budgets. Monotone per process. Without a progress record, `now()` is the segment itself (the real
-    machine, I2). Reads are seqlocks: a record caught mid-write (its writer stopped there) keeps its last consistent value."""
+    `now()` = min(segment, world + AHEAD) while the world is AHEAD behind: the emulated machine holds link time, so a starved emulator slows the
+    emulated system instead of expiring its budgets. The cap is released when the world has been silent for EMU_HANG or behind for HOLD_MAX
+    (the link is then judged lost by host/link/linksup.py). Monotone per process. Without a progress record, `now()` is the segment itself
+    (the real machine, I2)."""
 
     def __init__(self, scale: float = 1.0, path: str | None = None, mono: Callable[[], float] = time.monotonic):
-        import numpy as np
-
         if not scale > 0:
             raise ValueError(f"clock scale {scale}: need > 0")
         self.path, self.k, self._mono = path, float(scale), mono
         self._lock = threading.Lock()  # this process's writers (set_scale, a rebase); each record still has one writer across processes
+        self._recs = Records(path, _N)
+        self.owner = self._recs.owner
         self._last = -math.inf  # the last link time this process returned: now() never goes back
         self._held = False  # the last now() was capped (the owner's release restarts the segment at it)
-        self._good: dict[int, tuple] = {}  # the last consistent value read of each record (_read's fallback)
-        if path is None:
-            self._s = np.zeros(_N)
-            self.owner = True
-        else:
-            fresh = not os.path.exists(path) or os.path.getsize(path) != _BYTES
-            self._s = np.memmap(path, np.float64, "w+" if fresh else "r+", shape=(_N,))
-            self.owner = fresh
-            if not fresh:
-                self.k = self.scale or self.k  # (another process made it: read its link time)
-                return
-        with self._lock:
-            self._write(0, (0.0, self._mono(), scale))
-
-    def _write(self, at: int, vals: tuple) -> None:
-        s = self._s
-        s[at] += 1
-        s[at + 1:at + 1 + len(vals)] = vals
-        s[at] += 1
-
-    def _read(self, at: int) -> tuple:
-        """(seq, a, b, c) of the record at `at`, consistent (a seqlock). A writer caught between its two increments (descheduled, or stopped
-        by a signal) keeps the record odd for as long as it is stopped: then the last consistent value stands, so a reader never dies of another
-        process's stop. The emulator's world is judged by its publish's wall instant, which is the last consistent value's too."""
-        s = self._s
-        for _ in range(READ_TRIES):
-            q = s[at]
-            vals = (float(q), float(s[at + 1]), float(s[at + 2]), float(s[at + 3]))
-            if q == s[at] and q % 2 == 0:
-                self._good[at] = vals
-                return vals
-        return self._good.get(at, (0.0, 0.0, 0.0, 0.0))  # (seq 0: no record yet, the world's "none")
-
-    def _world(self) -> tuple[float, float] | None:
-        """(world link time, its wall instant) of the emulator's last publish; None: none yet (no cap)."""
-        q, world, wall, _ = self._read(4)
-        return None if q == 0 else (world, wall)
+        if not self.owner:
+            self.k = self.scale or self.k  # (another process made it: read its link time)
+            return
+        if not self._recs.write(0, (0.0, self._mono(), scale)):  # (a fresh file: nobody else holds it yet)
+            raise OSError(f"clock file {path}: its segment is locked at creation")
 
     def detach(self) -> None:
         """Let go of the shared file (its owner closing: the other process is gone): the state from now on is this process's own copy."""
-        import numpy as np
-
-        if self.path is not None:
-            self._s = np.array(self._s)
+        self._recs.detach()
 
     @property
     def scale(self) -> float:
-        return self._read(0)[3]
+        return self._recs.read(0)[3]
+
+    def _segment(self) -> tuple[float, float, float]:
+        _, link0, wall0, scale = self._recs.read(0)
+        return link0, wall0, scale
 
     def linear(self) -> float:
         """The segment's line alone, uncapped: what the emulator paces on (its world follows this, never the capped now())."""
-        _, link0, wall0, scale = self._read(0)
+        link0, wall0, scale = self._segment()
         return link0 + (self._mono() - wall0) * scale
 
+    def _progress(self) -> tuple[float, float, float] | None:
+        """(world link time, instant it last advanced, instant it was last caught up) of the emulator's last publish; None: none yet."""
+        v, world, advanced, caught = self._recs.read(4)
+        return None if v == 0 else (world, advanced, caught)
+
     def _cap(self, m: float) -> float | None:
-        """The cap on link time at monotonic m: the emulator's world + AHEAD while it published within EMU_HANG, else None. A silent emulator
-        holds nothing: link time runs on, so the hub can lose the link and reconnect (a dead emulator never holds the hub's clock)."""
-        w = self._world()
-        return None if w is None or m - w[1] > EMU_HANG else w[0] + AHEAD
+        """The cap on link time at monotonic m: the emulator's world + AHEAD while it advanced within EMU_HANG and was caught up within HOLD_MAX,
+        else None. A silent or never-catching emulator holds nothing: link time runs on, so the hub can lose the link and reconnect."""
+        p = self._progress()
+        if p is None or m - p[1] > EMU_HANG or m - p[2] > HOLD_MAX:
+            return None
+        return p[0] + AHEAD
 
     def _capped(self, m: float) -> float:
-        _, link0, wall0, scale = self._read(0)
+        link0, wall0, scale = self._segment()
         lin = link0 + (m - wall0) * scale
         cap = self._cap(m)
         return lin if cap is None else min(lin, cap)
@@ -172,55 +157,67 @@ class Clock:
         """Link seconds since the clock was made, held while the emulator's world is behind (see the class docstring)."""
         with self._lock:  # (a rebase in another thread of this process must not interleave)
             m = self._mono()
-            _, link0, wall0, scale = self._read(0)
+            link0, wall0, scale = self._segment()
             lin = link0 + (m - wall0) * scale
             cap = self._cap(m)
             t = lin if cap is None else min(lin, cap)
-            if self.owner and cap is None and self._held:  # the emulator went silent: the segment restarts at the held time, so the release does not jump
+            holding = cap is not None and lin > cap
+            if self.owner and cap is None and self._held:  # released: the segment restarts at the held time, so the release does not jump
                 t = self._last
-                self._write(0, (t, m, scale))
-            elif self.owner and cap is not None and lin - t > REBASE_LAG:  # the hub: the cap held the time, so the segment restarts at it
-                self._write(0, (t, m, scale))  # (a stall's time is not repaid when the emulator runs again)
+                holding = not self._recs.write(0, (t, m, scale))  # (a restart the lock kept out is retried on the next call)
+            elif self.owner and cap is not None and lin - t > REBASE_LAG:
+                self._recs.write(0, (t, m, scale))  # the hub: the cap held the time, so the segment restarts at it (a stall's time is not repaid)
             t = max(t, self._last)
-            self._held = cap is not None and lin > cap
+            self._held = holding
             self._last = t
             return t
 
     def held(self) -> bool:
         """The emulator's world holds link time (the segment is ahead of the cap): time stands still while the machine catches up."""
         m = self._mono()
-        _, link0, wall0, scale = self._read(0)
+        link0, wall0, scale = self._segment()
         cap = self._cap(m)
         return cap is not None and link0 + (m - wall0) * scale > cap
 
-    def publish(self, world: float) -> None:
-        """The emulator's world in link time (its plant time mapped by base and c0) and the instant it was published. Emulator only."""
+    def publish(self, world: float) -> bool:
+        """The emulator's world in link time (its plant time mapped by base and c0). Emulator only. The advance instant moves only when the world
+        moved; the caught-up instant moves while the world is within AHEAD of the line. False if the record stayed locked past its wait: the last
+        published record stands, which the watch reads as a stall."""
         with self._lock:
-            self._write(4, (world, self._mono()))
+            m = self._mono()
+            p = self._progress()
+            advanced = m if p is None or world != p[0] else p[1]
+            caught = m if p is None or self.linear() - world <= AHEAD else p[2]
+            return self._recs.write(4, (world, advanced, caught))
 
     def world_link(self) -> float | None:
         """The emulator's published world in link time (None: it has not published, the real machine). The TARGETs at or before it are due."""
-        w = self._world()
-        return None if w is None else w[0]
+        p = self._progress()
+        return None if p is None else p[0]
 
     def world_wall(self) -> float | None:
-        """The monotonic instant of the emulator's last publish (None: it has not published). The hub's liveness check (I4)."""
-        w = self._world()
-        return None if w is None else w[1]
+        """The monotonic instant the emulator's world last advanced (None: it has not published). The hub's liveness check (I4)."""
+        p = self._progress()
+        return None if p is None else p[1]
 
     def world_silence(self) -> float | None:
-        """Wall s since the emulator last published (None: it has not). The hub's liveness check (I4): the real machine never publishes."""
+        """Wall s since the emulator's world last advanced (None: it has not published). The hub's liveness check (I4): the real machine never publishes."""
         w = self.world_wall()
         return None if w is None else self._mono() - w
+
+    def world_behind(self) -> float | None:
+        """Wall s since the emulator's world was last caught up with the link (None: it has not published). Its hard bound is HOLD_MAX."""
+        p = self._progress()
+        return None if p is None else self._mono() - p[2]
 
     def at_monotonic(self, mono):
         """Link time at a time.monotonic() instant (another process's stamp: camd's frames), on the current segment (since the last scale change:
         an instant before it maps as if the scale had held), clamped to now() while the emulator's world caps the time. Takes a number or an array."""
         import numpy as np
 
-        _, link0, wall0, scale = self._read(0)
+        link0, wall0, scale = self._segment()
         v = link0 + (mono - wall0) * scale
-        return v if self._world() is None else np.minimum(v, self.now())
+        return v if self._progress() is None else np.minimum(v, self.now())
 
     def set_scale(self, scale: float) -> None:
         """Link seconds per wall second from now on (0: paused); link time goes on from where it is (the capped time: a held time stays held)."""
@@ -228,7 +225,8 @@ class Clock:
             raise ValueError(f"clock scale {scale}: need >= 0")
         with self._lock:
             m = self._mono()
-            self._write(0, (self._capped(m), m, scale))
+            if not self._recs.write(0, (self._capped(m), m, scale)):
+                raise OSError("clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set")
         if scale > 0:
             self.k = scale
 
@@ -259,7 +257,6 @@ class Clock:
         end = self.now() + dt
         while (left := end - self.now()) > 0:
             time.sleep(self.wall(left))
-
 
 class Transport(Protocol):
     def read(self, timeout: float) -> bytes: ...  # wall s; b"" on timeout; LinkClosed if the pipe is gone

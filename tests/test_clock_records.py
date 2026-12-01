@@ -1,0 +1,87 @@
+"""The clock's shared records (host/link/clockfile.py): a reader never sees a record torn, and no read waits unbounded on a stopped writer.
+
+Two `Records` objects on one file are two open file descriptions, so the file's flock excludes them as it excludes two processes: the
+test drives a writer and a reader through it from two threads, each with its own object, the way the hub and the emulator do.
+"""
+
+import fcntl
+import os
+import threading
+import time
+
+import pytest
+
+from host.link import clockfile
+from host.link.clockfile import Records
+
+
+def _file(tmp_path, n: int = 8) -> str:
+    path = str(tmp_path / "records")
+    Records(path, n)  # (made fresh, zeroed)
+    return path
+
+
+def test_a_reader_never_sees_a_writers_record_torn(tmp_path):
+    """The writer's values satisfy b = 2a, c = 3a at every write; a torn read breaks that. Reads and writes interleave for a while."""
+    path = _file(tmp_path)
+    writer, reader = Records(path, 8), Records(path, 8)
+    stop = threading.Event()
+    failures: list = []
+
+    def write() -> None:
+        k = 0
+        while not stop.is_set():
+            k += 1
+            if not writer.write(4, (float(k), 2.0 * k, 3.0 * k)):
+                failures.append("write refused")
+
+    def read() -> None:
+        while not stop.is_set():
+            _, a, b, c = reader.read(4)  # (a = k, b = 2k, c = 3k for the k of one write)
+            if a and (b != 2.0 * a or c != 3.0 * a):
+                failures.append((a, b, c))
+
+    threads = [threading.Thread(target=write), threading.Thread(target=read)]
+    for t in threads:
+        t.start()
+    time.sleep(1.0)
+    stop.set()
+    for t in threads:
+        t.join()
+    assert not failures, failures[:5]
+
+
+def test_a_read_past_the_bound_returns_the_last_value_read_not_zeros(tmp_path):
+    path = _file(tmp_path)
+    writer, reader = Records(path, 8), Records(path, 8)
+    writer.write(4, (7.0, 8.0, 9.0))
+    assert reader.read(4) == (1.0, 7.0, 8.0, 9.0)  # (version 1)
+    holder = os.open(path, os.O_RDWR)  # a writer stopped holding the file
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    try:
+        t0 = time.monotonic()
+        assert reader.read(4) == (1.0, 7.0, 8.0, 9.0)
+        assert time.monotonic() - t0 < 0.5  # (waited RECORD_LOCK_WAIT, not unbounded)
+        assert writer.write(4, (0.0, 0.0, 0.0), wait=0.0) is False  # a write the lock keeps out says so
+    finally:
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        os.close(holder)
+
+
+def test_a_record_never_read_raises_past_the_first_wait_and_is_not_zeros(tmp_path, monkeypatch):
+    path = _file(tmp_path)
+    monkeypatch.setattr(clockfile, "RECORD_FIRST_WAIT", 0.05)  # (the bound, shortened for the test)
+    holder = os.open(path, os.O_RDWR)
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    try:
+        with pytest.raises(OSError, match="never read"):
+            Records(path, 8).read(0)
+    finally:
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        os.close(holder)
+
+
+def test_a_record_is_read_once_the_lock_is_free_again(tmp_path):
+    path = _file(tmp_path)
+    Records(path, 8).write(0, (1.0, 2.0, 3.0))
+    assert Records(path, 8).read(0) == (1.0, 1.0, 2.0, 3.0)  # (version 1: the first write)
