@@ -1,24 +1,23 @@
 // The agent page's reach rule (CLAUDE.md rule 6). Read-only: web/index.html's module entry (web/main.js) and every module under
-// web/shared and web/look must not reach hwc's ui kit (hwc/web/ui/, served at /hwc/ui/) nor web/control/ui.js (which re-exports it).
+// web/shared and web/look must not reach hwc's ui kit (hwc/web/ui/) nor web/control/ui.js (which re-exports it).
 //
-// Threat model: a developer's accidental import, static or literal dynamic, written directly, through a relative path, through a
-// symlink (.hwc-web, or any other link: dependency-cruiser resolves symlinks to real paths, preserveSymlinks stays off) or through the
-// bare `hwc/` prefix (aliased to the .hwc-web directory, or HWC_WEB when node-test.sh sets it). Not an adversarial emulation of the
-// browser loader: computed import() specifiers and the page's HTML loading surface are not followed here; tests/web_reach.test.mjs
-// pins the HTML surface as a snapshot and scans the reached modules for computed imports, Worker and serviceWorker, and loadSimplifier calls.
-//
-// `three` and `three/addons/` come from the importmap's CDN, so they are not walked: node_modules is never followed.
-// Out of scope: a type-only `@typedef {import(...)}` in a comment (no runtime load); .css is not walked (hwc/ui has no CSS, and CSS runs no JS).
-// Used by tests/web_reach.test.mjs (the rule, against the real repo and against temporary trees that break it).
+// Threat model: a developer's ACCIDENTAL import, static or literal dynamic, written directly, through a relative path, through a link
+// (.hwc-web or any other: dependency-cruiser resolves symlinks to real paths) or through the bare `hwc/` prefix (aliased to the kit's
+// directory, or HWC_WEB when tools/node-test.sh sets it). Not an adversarial loader emulation: tests/web_reach.test.mjs also scans each
+// reached module's AST (computed import(), Worker, SharedWorker, serviceWorker) and pins the HTML loading surface.
+// node_modules is never followed: the importmap's three and three/addons/ come from the CDN, checked there as bare names.
+// Out of scope: a type-only `@typedef {import(...)}` in a comment (no runtime load); .css (no JS).
 const { existsSync, realpathSync } = require('node:fs');
 const { join, relative } = require('node:path');
 
+/** The kit's real directory. A missing link fails with the one fix (npm run lint creates the link). */
+function kitDir(path) {
+  if (!existsSync(path)) throw new Error('.hwc-web missing: run npm run lint');
+  return realpathSync(path);
+}
 const ROOT = realpathSync(__dirname);
-const HWC_PATH = process.env.HWC_WEB ?? join(ROOT, '.hwc-web');
-if (!existsSync(HWC_PATH)) throw new Error('.hwc-web missing: run npm run lint');
-const HWC_WEB = realpathSync(HWC_PATH);
-// dependency-cruiser names a module relative to the cruise's baseDir and follows links to the real path, so the kit's real directory
-// (wherever the .hwc-web link or the alias points) is matched by its path from the repo, escaped; a leading (^|/) takes any relative prefix.
+const HWC_WEB = kitDir(process.env.HWC_WEB ?? join(ROOT, '.hwc-web'));
+// dependency-cruiser names a module relative to the cruise's baseDir, so the kit's real path is matched from the repo, escaped.
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const KIT_UI = `(^|/)${esc(relative(ROOT, HWC_WEB))}/ui/`;
 
@@ -44,4 +43,6 @@ module.exports = {
       mainFields: ['module', 'main'],
     },
   },
+  HWC_WEB,
+  kitDir,
 };

@@ -25,8 +25,8 @@
   },
   "devDependencies": {
     "@types/three": "0.160.0",
+    "acorn": "8.19.0",
     "dependency-cruiser": "18.8.0",
-    "es-module-lexer": "3.0.5",
     "parse5": "8.1.1",
     "three": "0.160.0",
     "typescript": "5.6.3"
