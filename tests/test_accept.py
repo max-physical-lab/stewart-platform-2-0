@@ -166,6 +166,13 @@ def test_the_period_is_the_status_rate_on_the_real_machine_and_measured_elsewher
     assert per == pytest.approx(10.0) and src == "measured frame interval"
 
 
+def test_the_hub_must_name_its_machine():
+    assert accept.hub_machine({"machine": "emu"}) == "emu"
+    assert accept.hub_machine({"machine": "real:/dev/cu.usbmodem101"}) == "real:/dev/cu.usbmodem101"
+    with pytest.raises(RuntimeError, match="names no machine"):
+        accept.hub_machine({"verbs": []})
+
+
 def test_a_hub_takes_vmax_only_when_its_move_verb_says_so():
     assert accept.supports_vmax({"verbs": [{"type": "move", "args": "target:pose speed?:num vmax?:num"}]})
     assert not accept.supports_vmax({"verbs": [{"type": "move", "args": "target:pose speed?:num dry?:bool"}]})

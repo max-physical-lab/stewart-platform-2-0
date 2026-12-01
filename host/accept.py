@@ -115,6 +115,15 @@ def supports_vmax(hello: dict) -> bool:
     return any(v.get("type") == "move" and "vmax" in str(v.get("args", "")) for v in hello.get("verbs", []))
 
 
+def hub_machine(hello: dict) -> str:
+    """The hub's machine spec, "emu" or "real:<dev>": every hello names it (hostframe.identity), and the lag's sample period depends on it,
+    so a hello without one is refused rather than read as a default machine."""
+    machine = hello.get("machine")
+    if not isinstance(machine, str) or not machine:
+        raise RuntimeError(f"the hub's hello names no machine (keys: {sorted(hello)}): the lag's sample period cannot be chosen")
+    return machine
+
+
 def emulated_ratio(c, pose, vmax: float) -> float:
     """The `speed` that holds this waypoint's peak crank speed at vmax (deg/s) on a hub that takes no vmax: the dry run from where the hub
     stands gives the planned peak on its worst leg at speed 1, and the plan's T = Tmin / speed scales every leg's rate by speed."""
@@ -194,7 +203,7 @@ def run_all(url: str, ids: list[str] | None, data: dict) -> list[dict]:
     try:
         c.claim()
         hello = c.hello()
-        machine = str(hello.get("machine") or "sim")  # "real:<dev>" or "emu"; the simulated hub's hello names none
+        machine = hub_machine(hello)
         for m in data["motions"]:
             if ids and m["id"] not in ids:
                 continue
