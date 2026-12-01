@@ -77,11 +77,15 @@ def warm() -> None:
 
 
 def ensure() -> None:
-    """warm() unless compiled(): under a lock, so N processes starting cold compile once."""
+    """warm() unless compiled(), and never on stale or missing built assets (source/assetsfresh.py stale()): warm() builds a Plant, which
+    refuses them, and that refusal would end the whole test session from pytest_configure. The tests that need a Plant refuse on their
+    own, each with the command to run. Under a lock, so N processes starting cold compile once."""
+    from source.assetsfresh import stale
+
     s = _stamp()
     s.parent.mkdir(parents=True, exist_ok=True)
     with open(s.parent / "plant.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not compiled():
+        if not compiled() and stale() is None:
             warm()
 

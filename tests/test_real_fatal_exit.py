@@ -7,11 +7,16 @@ import asyncio
 import json
 import subprocess
 import sys
+import time
 
+import pytest
 from aiohttp import ClientSession, WSMsgType
 
 from host.server import FATAL_CODE
 from tests.test_real_signals import ROOT, _port
+
+pytestmark = pytest.mark.slow  # 997 s in CI run 46650451303 (the file's one test): the push gate's -m 'not slow' leaves it out
+WATCH_S = 180  # s: the whole wait for the fatal, connection retries included
 
 CHILD = """import sys
 from host.served import realframe
@@ -25,15 +30,17 @@ server.main()
 
 
 async def _watch(port: int, proc) -> list[dict]:
-    """A page's messages from its hello to the `fatal` (the connection is retried until the session is built)."""
+    """A page's messages from its hello to the `fatal` (the connection is retried until the session is built). AssertionError when no
+    fatal comes within WATCH_S in all: the retries and every read count against that one deadline."""
+    end = time.monotonic() + WATCH_S
     async with ClientSession() as c:
-        for _ in range(600):
+        while time.monotonic() < end:
             assert proc.poll() is None, "the server exited before it was up"
             try:
                 async with c.ws_connect(f"http://127.0.0.1:{port}/ws") as ws:
                     got: list[dict] = []
                     while True:
-                        m = await asyncio.wait_for(ws.receive(), 180)
+                        m = await asyncio.wait_for(ws.receive(), max(0.0, end - time.monotonic()))
                         if m.type != WSMsgType.TEXT:  # closed by the hub (the fatal error closes every page's socket)
                             break
                         got.append(json.loads(m.data))
@@ -41,8 +48,8 @@ async def _watch(port: int, proc) -> list[dict]:
                         return got
             except (OSError, asyncio.TimeoutError, TypeError, ValueError):
                 pass
-            await asyncio.sleep(0.5)
-    raise AssertionError("no fatal")
+            await asyncio.sleep(min(0.5, max(0.0, end - time.monotonic())))
+    raise AssertionError(f"no fatal within {WATCH_S} s")
 
 
 def test_a_fatal_session_tells_the_pages_and_exits_75(tmp_path):

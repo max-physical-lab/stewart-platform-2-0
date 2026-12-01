@@ -117,6 +117,7 @@ def solids():
     return {n: by_id[names[n]].solid.wrapped for n in PARTS if names.get(n) in by_id}
 
 
+@pytest.mark.slow  # 496 s in CI run 46650451303 (the finer tessellation of the sampled parts)
 def test_every_true_point_lies_within_its_triangles_slack(solids):
     from twin.deflection import _faces, _nodes, collision_mesh, meshed
     assert len(solids) >= 6, sorted(solids)

@@ -4,6 +4,7 @@ analyse_legmap_probe) finds the emulator's wiring, which is the identity (machse
 The emulator loads the simulator (Plant: the stale-assets gate, run after the stamp)."""
 
 import numpy as np
+import pytest
 
 from kin.crank import CrankIK
 from host.calrun import calmarks
@@ -16,6 +17,8 @@ from ident.step_homing import analyse_legmap_probe
 from tests.realws import emu_server, run
 from tests.test_real_client import _url, off_loop
 from core.rig import rig_of
+
+pytestmark = pytest.mark.slow  # 1914 s in CI run 46650451303 (the file's one test): the push gate's -m 'not slow' leaves it out
 
 
 def _tape(name):

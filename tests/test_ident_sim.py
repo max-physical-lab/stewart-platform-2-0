@@ -40,6 +40,7 @@ def pool():
         yield ex
 
 
+@pytest.mark.slow  # 200 s in CI run 46650451303
 def test_balance_holds_calibrate_the_machine(pool, rig_json):
     """Seven Balance holds (≈ 2 s each after the release) → the zero error → the plate stands where it is told."""
     ik = CrankIK(rig_json)
@@ -80,6 +81,7 @@ def plan_holds(seed):
     return [job(("hold", k, replace(w, seed=w.seed + 1000 * (k + 1)), None)) for k in range(len(C.PLAN))]
 
 
+@pytest.mark.slow  # 353 s in CI run 46650451303
 def test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_half_the_catch_tolerance(pool, rig_json):
     """ident/record.py's holds (a seed per hold) over the 14 distinct bases of `PLAN`, 4 hidden zero errors: per-crank rms
     (measured over 12 worlds: 14 holds 0.060°, 7 holds 0.072°, 5 holds 0.115°; Catch's pingpong tolerance 0.25°)."""
