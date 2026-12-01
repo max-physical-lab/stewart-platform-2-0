@@ -83,6 +83,7 @@ class RealLive(Stops, Drive):
         # `pending_release`: claims whose release could not take the store lock in RELEASE_WAIT (release_claim); retried before each try and at
         # the shutdown, never raised (a Conflict there would end the Unplug thread, and the hub would stay absent).
         self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
+        self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
         self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
@@ -130,6 +131,18 @@ class RealLive(Stops, Drive):
                 relink.start()
         for c in done:
             c.stop()  # the tries end, joined outside `swap` (a try past its last halt check finishes under `swap`: closed there, not adopted)
+
+    def _stop_companions(self) -> list[str]:
+        """Every companion's stop, even when an earlier one raised; the names of those that did not stop (stop() returned False, or raised).
+        Companions whose stop() returns nothing are stopped and counted as stopped."""
+        pending: list[str] = []
+        for c in list(self.companions):
+            try:
+                if c.stop() is False:
+                    pending.append(type(c).__name__)
+            except Exception as e:  # (one companion's failure is said, and the others still stop)
+                pending.append(f"{type(c).__name__} ({type(e).__name__}: {e})")
+        return pending
 
     def _let_go_port(self) -> None:
         """The session's port claim goes (its marker and note). Never raises (see release_claim)."""
@@ -234,13 +247,16 @@ class RealLive(Stops, Drive):
                 tries = [c for c in self.companions if isinstance(c, Relink)]
                 for c in tries:
                     c.request_stop()
-            for c in list(self.companions):
-                c.stop()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
+            self.pending_stop = self._stop_companions()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
             with self.swap:
                 try:
                     self.session.close(stop=True)
                 finally:
-                    self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
+                    if self.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
+                        print(f"shutdown: still running after stop: {', '.join(self.pending_stop)}; the port claim is kept", file=sys.stderr,
+                              flush=True)
+                    else:
+                        self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
             self.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()

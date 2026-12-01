@@ -5,11 +5,13 @@ never writes it itself."""
 from __future__ import annotations
 
 import json
+import threading
 import time
 from types import SimpleNamespace
 
 import numpy as np
 
+from host import stopthread
 from host.cal import skipmonitor as sm
 from host.cranklevel.rigmap import to_target
 from host.cal.skipmonitor import SkipMonitor, due
@@ -231,24 +233,63 @@ def test_a_common_mode_is_logged_as_global_error_and_never_proposed(tmp_path, mo
     assert mon.pending is None and mon.last is not None and mon.last["action"] == "global_error"
 
 
-class _CountingJudge:
-    """A judge child that counts its closes (stop() must close only an own one)."""
 
-    closed = 0
+class _CountingJudge:
+    """A judge child that counts its closes (stop() closes only an own one)."""
+
+    def __init__(self):
+        self.closed = 0
 
     def close(self):
         self.closed += 1
 
 
+def _blocking_monitor(tmp_path, entered, hold, worker):
+    """A monitor on, whose thread blocks inside the machine's status() until `hold` is set (`entered` says it is there)."""
+
+    def status():
+        entered.set()
+        hold.wait(5)
+        return None  # (the check then fails on it: the watcher lives)
+
+    live = SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(status=status)))
+    mon = SkipMonitor(live, {}, store_path="calib.json", log_dir=tmp_path, worker=worker)
+    mon.set(on=True)
+    return mon
+
+
 def test_stop_joins_the_thread_before_its_own_judge_closes(tmp_path):
-    seen = []
-    mon = SkipMonitor(SimpleNamespace(), {}, store_path="calib.json", log_dir=tmp_path)  # no worker: the monitor's own
-    own = _CountingJudge()
-    own.close = lambda: seen.append(mon._thread.is_alive())  # at close time, the thread must have ended
+    entered, hold, seen = threading.Event(), threading.Event(), []
+    mon = _blocking_monitor(tmp_path, entered, hold, None)  # no worker given: the monitor's own
+    class _Own(_CountingJudge):
+        def close(self):
+            seen.append(mon._thread.is_alive())
+            super().close()
+
+    own = _Own()
     mon._worker = own
     mon.start()
-    mon.stop()
-    assert seen == [False]
+    assert entered.wait(5)
+    threading.Timer(0.2, hold.set).start()  # the thread leaves status() shortly after the stop asks
+    assert mon.stop() is True
+    assert seen == [False] and own.closed == 1
+
+
+def test_a_stop_that_times_out_keeps_its_own_judge_open(tmp_path, monkeypatch):
+    monkeypatch.setattr(stopthread, "STOP_S", 0.05)
+    entered, hold = threading.Event(), threading.Event()
+    own = _CountingJudge()
+    mon = _blocking_monitor(tmp_path, entered, hold, None)
+    mon._worker = own
+    mon.start()
+    assert entered.wait(5)
+    try:
+        assert mon.stop() is False  # the thread is still inside status()
+        assert own.closed == 0 and not mon.ended()
+    finally:
+        hold.set()
+        mon._thread.join(5)
+    assert mon.stop() is True and own.closed == 1
 
 
 def test_an_injected_judge_is_not_closed_by_stop(tmp_path):

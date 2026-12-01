@@ -1,21 +1,31 @@
-"""host/served/realbuild.attach: one judge child for Measure, Live and the skip monitor (both rigs' vision users); it is closed once, by the
-session's last companion, after the users have stopped. The child is a recorder here: no camera, no process."""
+"""host/served/realbuild.attach: one judge child (host/camera/visionwork.py) for Measure, Live and the skip monitor, closed by the session's
+own shutdown (reallive.RealLive._shutdown) after its users stopped. It closes only when no user's thread runs: a user that did not stop keeps
+the judge and the port claim. The child is a recorder here: no camera, no process."""
 
+import threading
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
-from host import verbs
+from host import stopthread, verbs
 from host.cal import calib
-from host.served import realbuild
+from host.camera import visionzero
+from host.served import realbuild, reallive
 
 
-class _Recorder:
-    def __init__(self, factory, rig, qos=None):
-        self.factory, self.closed = factory, 0
+class _Child:
+    """The judge child stand-in: records its close (and what the shutdown saw at that moment)."""
+
+    def __init__(self):
+        self.closed, self.on_close = 0, lambda: None
+
+    def call(self, name, *args, **kwargs):
+        return SimpleNamespace(result=lambda: None)  # (VisionCal.start's warm-up)
 
     def close(self):
         self.closed += 1
+        self.on_close()
 
 
 class _Stub:
@@ -29,25 +39,101 @@ class _Stub:
         pass
 
 
-@pytest.mark.parametrize("rig_kind", [verbs.PLATFORM, verbs.CRANK])
-def test_one_judge_is_shared_and_closed_last(monkeypatch, tmp_path, rig_kind):
+class _Session:
+    def __init__(self):
+        self.closes = []
+
+    def close(self, stop):
+        self.closes.append(stop)
+
+
+def _patch(monkeypatch, tmp_path):
     made = []
-    monkeypatch.setattr(realbuild, "Worker", lambda factory, rig, qos=None: made.append(_Recorder(factory, rig)) or made[-1])
+
+    def make(factory, rig, qos=None):
+        made.append(_Child())
+        return made[-1]
+
+    monkeypatch.setattr(realbuild, "Worker", make)
     monkeypatch.setattr(realbuild, "rig_of", lambda: {})
     monkeypatch.setattr(calib, "default_path", lambda: tmp_path / "calibration.json")
     monkeypatch.setattr("host.served.realwall.RealWall", _Stub)
     monkeypatch.setattr("host.cranklevel.rigengine.Engine", _Stub)
-    live = SimpleNamespace(companions=[], session=None, spec=None)
+    return made
+
+
+def _live() -> Any:
+    return reallive.RealLive(cast(Any, _Session()), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
+
+
+def _attached(monkeypatch, tmp_path, rig_kind) -> tuple[Any, _Child]:
+    made = _patch(monkeypatch, tmp_path)
+    live = _live()
     realbuild.attach(live, rig_kind, str(tmp_path))
-    assert len(made) == 1 and made[0].factory == "host.camera.visionwork:VisionWork"
-    judge = made[0]
-    assert live.vision._worker is judge and not live.vision._own_worker
-    if rig_kind == verbs.CRANK:
-        assert live.skip._worker is judge and not live.skip._own_worker
-    owner = live.companions[-1]
-    assert isinstance(owner, realbuild._Judge)
-    for c in live.companions[:-1]:
-        c.stop()
-    assert judge.closed == 0  # the users stopped; the judge is not closed by them
-    owner.stop()
+    return live, made[0]
+
+
+@pytest.mark.parametrize("rig_kind", [verbs.PLATFORM, verbs.CRANK])
+def test_shutdown_closes_the_shared_judge_last_and_once(monkeypatch, tmp_path, rig_kind):
+    live, judge = _attached(monkeypatch, tmp_path, rig_kind)
+    users = [live.vision] + ([live.skip] if rig_kind == verbs.CRANK else [])
+    for u in users:
+        u.start()  # (their threads run: the shutdown must end them before the judge closes)
+    alive_at_close = []
+    judge.on_close = lambda: alive_at_close.append([u._thread.is_alive() for u in users])
+    live._shutdown()
+    assert judge.closed == 1 and alive_at_close == [[False] * len(users)]
+    assert live.pending_stop == []
+
+
+def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatch, tmp_path):
+    monkeypatch.setattr(stopthread, "STOP_S", 0.05)
+    entered, hold = threading.Event(), threading.Event()
+
+    def calibrate(vc):  # the vision thread is inside a job (a re-zero's stills take seconds) until the test lets it go
+        entered.set()
+        hold.wait(5)
+        return {"ok": True, "msg": "held"}
+
+    monkeypatch.setattr(visionzero, "calibrate", calibrate)
+    live, judge = _attached(monkeypatch, tmp_path, verbs.PLATFORM)
+    released = []
+    monkeypatch.setattr(live, "release_claim", lambda token: released.append(token))
+    live.serial_token = "tok"
+    live.vision.start()
+    live.vision.calibrate()
+    assert entered.wait(5)
+    try:
+        live._shutdown()
+        assert live.pending_stop == ["VisionCal", "_Judge"]
+        assert judge.closed == 0 and released == [] and live.serial_token == "tok"
+    finally:
+        hold.set()
+        live.vision._thread.join(5)
+    assert live.companions[-1].stop() is True and judge.closed == 1  # the user has ended: now the judge closes
+
+
+def test_a_companion_that_raises_does_not_skip_the_others(monkeypatch, tmp_path):
+    live, judge = _attached(monkeypatch, tmp_path, verbs.PLATFORM)
+
+    class _Boom(_Stub):
+        def stop(self):
+            raise RuntimeError("boom")
+
+    live.companions.insert(0, _Boom())
+    live._shutdown()
     assert judge.closed == 1
+    assert live.pending_stop == ["_Boom (RuntimeError: boom)"]
+
+
+def test_a_failed_attach_closes_the_judge_it_made(monkeypatch, tmp_path):
+    made = _patch(monkeypatch, tmp_path)
+
+    class _NoEngine:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError("no engine")
+
+    monkeypatch.setattr("host.cranklevel.rigengine.Engine", _NoEngine)
+    with pytest.raises(RuntimeError, match="no engine"):
+        realbuild.attach(_live(), verbs.CRANK, str(tmp_path))
+    assert len(made) == 1 and made[0].closed == 1

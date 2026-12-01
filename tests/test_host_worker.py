@@ -192,3 +192,24 @@ def test_the_gate_never_waits_on_a_dead_child(worker):
     with pytest.raises(RuntimeError, match="stopped"):
         f.result(10)
     assert worker.call("add", 2).result(30) == 12  # the next call respawns it: base 10 + 2
+
+
+def test_a_closed_worker_refuses_a_call_and_starts_no_child(monkeypatch):
+    w = Worker("test_host_worker:Echo", 10)
+    proc = w.proc
+    w.close()
+    starts = []
+    monkeypatch.setattr(w, "_start", lambda: starts.append(1))
+    with pytest.raises(RuntimeError, match="closed"):
+        w.call("add", 1).result(timeout=5)
+    assert starts == [] and w.proc is proc  # no child spawned, none replaced
+
+
+def test_a_closed_worker_does_not_restart(monkeypatch):
+    w = Worker("test_host_worker:Echo", 10)
+    w.close()
+    starts = []
+    monkeypatch.setattr(w, "_start", lambda: starts.append(1))
+    with pytest.raises(RuntimeError, match="closed"):
+        w.restart()
+    assert starts == []

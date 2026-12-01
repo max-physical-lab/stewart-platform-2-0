@@ -9,7 +9,7 @@ from __future__ import annotations
 import sys
 import threading
 
-STOP_S = 2.0  # s: a stop waits this long for its thread (a camd poll or a judge call ends well inside it)
+STOP_S = 5.0  # s: a stop waits this long for its thread: a camd call waits its poll plus up to 2 s (camdfeed), a cold judge build takes seconds
 
 
 def join(thread: threading.Thread, name: str) -> bool:

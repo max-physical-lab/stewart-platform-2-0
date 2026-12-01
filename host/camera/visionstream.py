@@ -69,10 +69,16 @@ class VisionStream:
         if not self._thread.is_alive():
             self._thread.start()
 
-    def stop(self) -> None:
+    def stop(self) -> bool:
+        """True when the thread has ended (and its reads are stopped); False: it still runs and reads and judges, so the reads stay open."""
         self._stop.set()
-        join_thread(self._thread, "vision stream")
+        if not join_thread(self._thread, "vision stream"):
+            return False
         self.reads.stop()
+        return True
+
+    def ended(self) -> bool:
+        return not self._thread.is_alive()
 
     # ---- the thread ----
     def _run(self) -> None:

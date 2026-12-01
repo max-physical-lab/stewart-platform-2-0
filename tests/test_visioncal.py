@@ -4,13 +4,15 @@ the snapshot (the rows after `since`). camd and the judge child are faked (no ca
 
 import json
 import threading
+from typing import Any, cast
 import time
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from host.camera import visioncal, visiondelay
+from host import stopthread
+from host.camera import visioncal, visiondelay, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
 
@@ -179,25 +181,64 @@ def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_pat
     assert VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0412, 0.0008)
 
 
+
 class _CountingJudge(Judge):
-    closed = 0
+    def __init__(self):
+        super().__init__()
+        self.closed = 0
 
     def close(self):
         self.closed += 1
 
 
-def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path):
-    seen = []
+def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monkeypatch):
+    entered, hold, seen = threading.Event(), threading.Event(), []
 
-    class _Own(Judge):
+    def calibrate(vc):  # the thread is inside a job until the test lets it go
+        entered.set()
+        hold.wait(5)
+        return {"ok": True, "msg": "held"}
+
+    monkeypatch.setattr(visionzero, "calibrate", calibrate)
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path)  # no worker given: its own
+    class _Own(_CountingJudge):
         def close(self):
-            seen.append(vc._thread.is_alive())  # at close time, the thread must have ended
+            seen.append(vc._thread.is_alive())
+            super().close()
 
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path)  # no worker: the monitor's own
-    vc._worker = _Own()
-    vc.start()  # (its warm-up goes to the stand-in judge)
-    vc.stop()
-    assert seen == [False]
+    own = _Own()
+    vc._worker = own
+    vc.start()
+    vc.calibrate()
+    assert entered.wait(5)
+    threading.Timer(0.2, hold.set).start()
+    assert vc.stop() is True
+    assert seen == [False] and own.closed == 1
+
+
+def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_path, monkeypatch):
+    monkeypatch.setattr(stopthread, "STOP_S", 0.05)
+    entered, hold = threading.Event(), threading.Event()
+
+    def calibrate(vc):
+        entered.set()
+        hold.wait(5)
+        return {"ok": True, "msg": "held"}
+
+    monkeypatch.setattr(visionzero, "calibrate", calibrate)
+    own = _CountingJudge()
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path)
+    vc._worker = own
+    vc.start()
+    vc.calibrate()
+    assert entered.wait(5)
+    try:
+        assert vc.stop() is False
+        assert own.closed == 0 and not vc.ended()
+    finally:
+        hold.set()
+        vc._thread.join(5)
+    assert vc.stop() is True and own.closed == 1
 
 
 def test_an_injected_judge_is_not_closed_by_stop(store, tmp_path):
@@ -206,3 +247,24 @@ def test_an_injected_judge_is_not_closed_by_stop(store, tmp_path):
     vc.start()
     vc.stop()
     assert judge.closed == 0
+
+
+def test_live_stays_on_while_its_stream_has_not_stopped(store, tmp_path):
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc.on = True
+    vc.stream = cast(Any, SimpleNamespace(stop=lambda: False, ended=lambda: False))
+    with pytest.raises(ValueError, match="stays on"):
+        vc.set_live(False)
+    assert vc.on and vc.stream is not None
+
+
+def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch):
+    still = {"e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0], "read_deg": [0.0] * 6, "ok": True, "trusted": True}
+    monkeypatch.setattr(visionzero, "_still", lambda vc, label: dict(still))
+    zeros = []
+    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda *a, **k: zeros.append(a))
+    live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)))
+    vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    assert vc.stop() is True  # (the thread never ran: the stop flag is set)
+    out = visionzero._run(vc)
+    assert out["ok"] is False and "nothing was written" in out["msg"] and zeros == []

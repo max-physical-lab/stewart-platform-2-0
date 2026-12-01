@@ -76,13 +76,24 @@ class VisionCal:
             self._worker = Worker("host.camera.visionwork:VisionWork", self._rig)
         return self._worker
 
-    def stop(self) -> None:
+    def stop(self) -> bool:
+        """True when the thread and its stream have ended and the own judge is closed. False: one still runs (said on stderr): it keeps the
+        stream and the judge it uses open, so nothing under a running thread is closed."""
         self._stop.set()
         self._asked.set()
-        join_thread(self._thread, "vision calibration")  # before its stream and judge close: a measure or Live may be using them
-        self._end_stream()
+        if not join_thread(self._thread, "vision calibration") or not self._end_stream():
+            return False
         if self._own_worker and self._worker is not None:
             self._worker.close()
+        return True
+
+    def ended(self) -> bool:
+        """No thread of this session's vision calibration is running (the thread, the stream's): the judge may close."""
+        return not self._thread.is_alive() and (self.stream is None or self.stream.ended())
+
+    def stopping(self) -> bool:
+        """Set by stop(): a job checks it before it writes (host/camera/visionzero.py), so a stop that comes mid-job writes nothing more."""
+        return self._stop.is_set()
 
     def set_live(self, on: bool) -> None:
         """Live: the camera's rows stream (host/camera/visionstream.py: each detection paired with the crank at its exposure) until it is off."""
@@ -92,8 +103,9 @@ class VisionCal:
                                        tau_sd_s=self.tau[1], worker=self._judge(), geom=lambda: applied_geom(self.live))
             self.stream.start()
         elif not on:
+            if not self._end_stream():
+                raise ValueError("vision.live: the stream has not stopped yet (it is still reading): it stays on; turn it off again")
             self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
-            self._end_stream()
         self.on = bool(on)
 
     def set_follow(self, on: bool) -> None:
@@ -116,10 +128,14 @@ class VisionCal:
         self.lag = lag
         return lag.as_dict()
 
-    def _end_stream(self) -> None:
-        if self.stream is not None:
-            self.stream.stop()
-            self.stream = None
+    def _end_stream(self) -> bool:
+        """The stream stopped (and forgotten); False: it still runs, and it stays (its stop is said again by the next call)."""
+        if self.stream is None:
+            return True
+        if not self.stream.stop():
+            return False
+        self.stream = None
+        return True
 
     def measure(self) -> None:
         """One measurement, taken on the thread (the page reads it with snapshot: busy and progress, then the row)."""

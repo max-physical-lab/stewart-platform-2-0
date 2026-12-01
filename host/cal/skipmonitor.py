@@ -133,11 +133,17 @@ class SkipMonitor:
     def start(self) -> None:
         self._thread.start()
 
-    def stop(self) -> None:
+    def stop(self) -> bool:
+        """True when the thread has ended and an own judge is closed; False: the thread still runs (said on stderr) and its judge stays open."""
         self._stop.set()
-        join_thread(self._thread, "skip monitor")  # the check in flight ends first: a closed worker answers its late call with an error, spawns nothing
+        if not join_thread(self._thread, "skip monitor"):
+            return False
         if self._own_worker and self._worker is not None:
             self._worker.close()
+        return True
+
+    def ended(self) -> bool:
+        return not self._thread.is_alive()
 
     def set(self, on: bool | None = None, apply: bool | None = None) -> None:
         if on is not None:

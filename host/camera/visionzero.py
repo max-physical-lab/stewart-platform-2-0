@@ -54,6 +54,8 @@ def _run(vc) -> dict:
     if not legs:
         return {"ok": True, "msg": f"every leg within {LIMIT}°: nothing to calibrate", "legs": [], "before": before}
     truth = (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e  # (model crank deg: the calibrated read plus its error)
+    if vc.stopping():  # a stop that came during the stills: the re-zero is not written
+        return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
     out = calwrites._zero(s, legs, truth.tolist(), rev, False, "vision", 10.0)
     after = _still(vc, "verify")
@@ -67,6 +69,8 @@ def _still(vc, label: str) -> dict:
     """A trusted judged still (its row recorded), or ValueError saying why none was taken."""
     why = None
     for k in range(TRIES):
+        if vc.stopping():  # (each still waits up to ACQUIRE_S: a stop does not wait out the rest)
+            raise ValueError(f"{label}: stopped")
         vc.step(label if k == 0 else f"{label} (again: {why})", 0, 1)
         row = vc.one()
         vc.record(row)

@@ -191,6 +191,8 @@ class Worker:
         """End a child stuck in a call (that call fails: "the worker stopped"); the calls queued
         behind it go to a new child, in order."""
         with self.lock:
+            if self.closed:  # (a closed worker starts no child: nobody would close it)
+                raise RuntimeError("the worker is closed")
             proc, stuck = self.proc, self.running
             if proc.is_alive():
                 proc.terminate()
