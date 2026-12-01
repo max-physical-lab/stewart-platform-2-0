@@ -30,7 +30,8 @@ page), a newer request of that key replacing its one under way. `gen` tells a re
 start since, or a refused one) from the current one's. The child is spawned
 with the gate (its engine warm before the first Stream) on the plant's
 signature (a mismatch refuses every start); if it dies, the next poll says
-so ("error", "gate", …) and the next start or ranges request spawns it anew
+so ("error", "gate", …) and the next start or ranges request spawns it anew. A child alive but silent for SILENT_MAX_S while it owes an
+answer (an unread message, a walk or a ranges request unanswered) is hung: killed and said the same way
 (a stream target with no start since is dropped, answered: no walk comes).
 """
 
@@ -55,6 +56,14 @@ if TYPE_CHECKING:
 
 Reply = tuple[object, ...]  # a wall message, its tag first (the forms listed in the docstring above)
 Walk = Generator[object, None, Reply]  # a ranges walk: yields between samples, returns its reply
+
+# The longest a live child may stay silent while it owes an answer (its read of a message in the pipe, a streamed pose, a ranges
+# reply): the sum of the two longest legitimate silences. The child builds its kernels at its start (host/safety/guard.py
+# Safety._warm: a fresh checkout's compile, 7.9 s + ~13 s on felix), and one walk is the slowest measured (space/project.py
+# slide: 0.2–3.7 s a blocked target under load on oscar). Past it the child is hung: killed, and the session is told.
+COLD_ENGINE_S = 7.9 + 13.0  # s: the kernels' compile on a fresh checkout
+WALK_UNIT_S = 3.7  # s: the slowest measured stream target
+SILENT_MAX_S = COLD_ENGINE_S + WALK_UNIT_S
 
 
 class Work:
@@ -177,6 +186,9 @@ class WallGate:
         self.work: Work | None = None
         self.outbox: list[Reply] = []  # messages not written yet (background): one in the pipe at most
         self.credit = True  # the child has read the last message written
+        self.ranges_out: dict[str, None] = {}  # the ranges requests written and not answered, by page
+        self.quiet: float | None = None  # monotonic: the child's last message, or when it began to owe one (None: owes nothing)
+        self.silent_max = SILENT_MAX_S  # s: the child may be silent this long while it owes an answer (_watch)
         self.inline: deque[Reply] = deque()
         if background:
             self._spawn()  # its engine and JIT warm before the first Stream
@@ -188,13 +200,34 @@ class WallGate:
                                                     daemon=True)
         self.proc.start()
 
-    def _dead(self, e: Exception) -> None:
-        """The child is gone (crashed, killed): said once; the next start spawns it anew."""
+    def _dead(self, why: str, kill: bool = False) -> None:
+        """The child is gone (crashed, or hung: `kill`): said once; the next start spawns it anew. No walk of it comes back."""
         if self.proc is not None and self.proc.is_alive():
-            self.proc.terminate()
+            if kill:
+                self.proc.kill()  # a stopped child takes no SIGTERM until continued
+            else:
+                self.proc.terminate()
+            self.proc.join(timeout=5)  # reaped, not left "started" for the next active_children()
         self.conn = self.proc = None
-        self.outbox, self.credit = [], True
-        self.inline.append(("error", "gate", f"the wall's process ended ({type(e).__name__}): a new one at the next start"))
+        self.outbox, self.credit, self.ranges_out, self.quiet = [], True, {}, None
+        self.answered = self.sent
+        self.inline.append(("error", "gate", f"the wall's process {why}: a new one at the next start"))
+
+    def _owing(self) -> bool:
+        """The child owes an answer: a message in its pipe it has not read, a stream target not walked, a ranges request not answered."""
+        return not self.credit or self.walking or bool(self.ranges_out)
+
+    def _watch(self, heard: bool) -> None:
+        """A background child owing an answer and silent past `silent_max` (since its last message) is hung: killed and said."""
+        if not self.background or self.proc is None:
+            return
+        now = time.monotonic()
+        if not self._owing():
+            self.quiet = None
+        elif heard or self.quiet is None:
+            self.quiet = now
+        elif now - self.quiet > self.silent_max:
+            self._dead(f"did not answer for {now - self.quiet:.1f} s (its bound {self.silent_max:.1f} s): killed", kill=True)
 
     def _send(self, msg: Reply) -> None:
         if not self.background:
@@ -228,11 +261,14 @@ class WallGate:
         """The next message written, if the child has read the last."""
         if not (self.credit and self.outbox and self.conn is not None):
             return
+        msg = self.outbox.pop(0)
         try:
-            self.conn.send(self.outbox.pop(0))
+            self.conn.send(msg)
             self.credit = False
+            if msg[0] == "ranges":
+                self.ranges_out[str(msg[1])] = None  # the page
         except (OSError, EOFError) as e:
-            self._dead(e)
+            self._dead(f"ended ({type(e).__name__})")
 
     def start(self, pose: ArrayLike) -> int:
         """The stream's platform at `pose` (certified on the fast wall by the caller): a new stream."""
@@ -263,18 +299,26 @@ class WallGate:
         """The replies that came in (streamed ones of an earlier stream dropped)."""
         out: list[Reply] = list(self.inline)
         self.inline.clear()
+        heard = False
         try:
             while self.conn is not None and self.conn.poll():
                 out.append(self.conn.recv())
+                heard = True
         except (OSError, EOFError) as e:
-            self._dead(e)
+            self._dead(f"ended ({type(e).__name__})")
             out.append(self.inline.pop())
-            self.answered = self.sent  # no walk comes back from a dead child
+        self._watch(heard)
+        out.extend(self.inline)  # a hung child's error, said now
+        self.inline.clear()
         mine: list[Reply] = []
         for m in out:
             if _is_read(m):
                 self.credit = True
                 continue
+            if m[0] == "ranges":
+                self.ranges_out.pop(str(m[1]), None)
+            elif m[0] == "error" and str(m[1]).startswith("ranges "):  # the wall's error for a page's walk: "ranges <page>"
+                self.ranges_out.pop(str(m[1])[len("ranges "):], None)
             walk = _is_walk(m)
             if walk and m[1 if m[0] == "streamed" else 3] != self.gen:
                 continue  # an earlier stream's
