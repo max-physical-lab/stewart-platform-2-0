@@ -6,7 +6,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.lane_harness import track, until
+from tests.lane_harness import track
+from tests.waiting import path_appears
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("run.sh", "felix-lib.sh", "lane-pin.sh", "lane.sh", "lane-mem.sh", "plat.sh")
@@ -82,7 +83,7 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; esac
             hold = f"touch {self.t}/held; while [ ! -e {self.t}/release ]; do sleep 0.05; done"
             self.holder = subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "6", "sh", "-c", hold], env=self.env,
                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            until(self.t / "held", 20)
+            path_appears(self.t / "held", 20)
             (pid,) = (f.name for f in (self.t / "lane" / "jobs").iterdir())
             (self.t / "rss").write_text(f"{pid} {3 * 1048576}\n")
         self.set_avail(avail)

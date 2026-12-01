@@ -1,7 +1,6 @@
 """The helpers the tests/test_lane*.py share: a lane's stderr, a poll for a file a job made, and the reaper of what a test's lane left."""
 
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
@@ -28,13 +27,6 @@ def reaped(tmp_path):
 def stderr(p: subprocess.Popen[str]) -> str:
     assert p.stderr is not None
     return p.stderr.read()
-
-
-def until(p: Path, timeout: float) -> None:
-    end = time.monotonic() + timeout
-    while not p.exists():
-        assert time.monotonic() < end, f"{p.name} never appeared"
-        time.sleep(0.05)
 
 
 def reap(tmp: Path) -> list[int]:

@@ -5,27 +5,18 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 
 import pytest
 
 from core.proc import group_alive
 from host.cal import caljobs
-
-
-def wait_for(job, state_ok, timeout=10.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        if state_ok(job.state):
-            return True
-        time.sleep(0.02)
-    return False
+from tests.waiting import holds_within
 
 
 def test_a_job_reports_its_progress_and_ends_done(tmp_path):
     jobs = caljobs.Jobs()
     job = jobs.start([sys.executable, "-c", "print('PROGRESS fit 0.5'); print('PROGRESS fit 1.0'); print('ok')"], tmp_path)
-    assert wait_for(job, lambda s: s == "done")
+    assert holds_within(lambda: job.state == "done")
     assert job.stage == "fit" and job.fraction == 1.0
     assert "ok" in (tmp_path / "cal-1.log").read_text()
 
@@ -35,14 +26,14 @@ def test_one_job_at_a_time(tmp_path):
     slow = jobs.start([sys.executable, "-c", "import time; time.sleep(2)"], tmp_path)
     with pytest.raises(ValueError, match="under way"):
         jobs.start([sys.executable, "-c", "print(1)"], tmp_path)
-    assert wait_for(slow, lambda s: s == "done", 15.0)
+    assert holds_within(lambda: slow.state == "done", 15.0)
     jobs.start([sys.executable, "-c", "print(1)"], tmp_path)  # after it ends, the next one may start
 
 
 def test_a_failing_job_says_so(tmp_path):
     jobs = caljobs.Jobs()
     job = jobs.start([sys.executable, "-c", "import sys; sys.exit(3)"], tmp_path)
-    assert wait_for(job, lambda s: s.startswith("failed"))
+    assert holds_within(lambda: job.state.startswith("failed"))
     assert job.state == "failed (3)"
 
 
@@ -57,7 +48,7 @@ def test_a_non_utf8_byte_in_the_output_does_not_wedge_the_job(tmp_path):
     """The output is decoded with errors='replace': a \\xff byte is one U+FFFD, the job ends done and its slot is free again."""
     jobs = caljobs.Jobs()
     job = jobs.start([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xff\\n'); sys.stdout.flush()"], tmp_path)
-    assert wait_for(job, lambda s: s != "running")
+    assert holds_within(lambda: job.state != "running")
     assert job.state == "done" and "\ufffd" in (tmp_path / "cal-1.log").read_text(encoding="utf-8")
     jobs.start([sys.executable, "-c", "print(1)"], tmp_path)
 
@@ -71,7 +62,7 @@ def test_a_reader_that_dies_ends_the_job_failed_kills_its_child_and_frees_the_sl
     monkeypatch.setattr(caljobs, "PROGRESS", _Boom())  # the reader raises on the first line; the child is still sleeping
     jobs = caljobs.Jobs()
     job = jobs.start([sys.executable, "-c", "print('x', flush=True); import time; time.sleep(60)"], tmp_path)
-    assert wait_for(job, lambda s: s != "running")
+    assert holds_within(lambda: job.state != "running")
     assert job.state.startswith("failed (reader: RuntimeError: reader broke)")
     assert job.proc is not None and job.proc.poll() is not None  # (the child was killed, not left to run)
     jobs.start([sys.executable, "-c", "print(1)"], tmp_path)  # (monkeypatch restores PROGRESS at teardown)
@@ -84,10 +75,10 @@ def test_stop_kills_the_job_s_session_grandchildren_included(tmp_path):
             "print('grandchild', g.pid, flush=True)\n"
             "time.sleep(60)\n")
     job = jobs.start([sys.executable, "-c", code], tmp_path)
-    assert wait_for(job, lambda s: "grandchild" in (tmp_path / "cal-1.log").read_text())
+    assert holds_within(lambda: "grandchild" in (tmp_path / "cal-1.log").read_text())
     grandchild = int((tmp_path / "cal-1.log").read_text().split()[1])
     jobs.stop()
-    assert wait_for(job, lambda s: s == "stopped")
+    assert holds_within(lambda: job.state == "stopped")
     assert job.proc is not None
     with pytest.raises(ProcessLookupError):
         os.killpg(job.proc.pid, 0)  # the group is gone

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from host.worker import Worker
-from tests.helpers import wait_for
+from tests.waiting import holds_within
 
 
 class Echo:  # the child's state: built there, from this module
@@ -86,7 +86,7 @@ def test_cancel_reaches_its_call_only(worker):
 def test_a_closed_gate_holds_a_call_between_samples(worker):
     samples = []
     f = worker.call("spin", 5.0, progress=lambda stage, n: samples.append(n))
-    assert wait_for(lambda: samples)  # spinning (the child may still be building: no sleep guesses when)
+    assert holds_within(lambda: samples)  # spinning (the child may still be building: no sleep guesses when)
     worker.gate.clear()
     try:
         time.sleep(0.1)  # the sample in flight lands, then it is held at its next check
@@ -95,7 +95,7 @@ def test_a_closed_gate_holds_a_call_between_samples(worker):
         assert not f.done() and len(samples) == held  # no sample taken while held
     finally:
         worker.gate.set()
-    assert wait_for(lambda: len(samples) != held)  # it goes on when opened
+    assert holds_within(lambda: len(samples) != held)  # it goes on when opened
     worker.cancel(f)
     with pytest.raises(ValueError, match="cancelled"):
         f.result(10)
@@ -112,7 +112,7 @@ def test_a_dead_child_fails_its_call_and_the_next_starts_another(worker):
 def test_a_stuck_call_is_ended_by_restart_and_the_next_call_gets_a_new_child(worker):
     pid = worker.call("where").result(30)
     f = worker.call("spin", 600)  # never checks in time: stuck as far as the caller can tell
-    assert wait_for(lambda: worker.running == f.id)
+    assert holds_within(lambda: worker.running == f.id)
     assert worker.waiting(f) is None  # under way: no wait to name
     worker.restart()
     with pytest.raises(RuntimeError, match="stopped"):
@@ -126,7 +126,7 @@ def test_restart_hands_the_calls_queued_behind_the_stuck_one_to_the_new_child(wo
     pid = worker.call("where").result(30)
     f = worker.call("spin", 600)
     g, h = worker.call("add", 1), worker.call("where")  # queued behind it: not failed with it
-    assert wait_for(lambda: worker.running == f.id)
+    assert holds_within(lambda: worker.running == f.id)
     worker.restart()
     with pytest.raises(RuntimeError, match="stopped"):
         f.result(10)
@@ -169,7 +169,7 @@ os._exit(0)  # killed: no cleanup, no close
             return True
         return False
 
-    if wait_for(gone, 10):
+    if holds_within(gone, 10):
         return
     os.kill(pid, 9)
     raise AssertionError("the orphaned child is still running")

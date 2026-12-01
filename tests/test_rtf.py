@@ -6,6 +6,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from tests.waiting import path_appears
 
 ROOT = Path(__file__).resolve().parent.parent
 RTF = ROOT / "tools" / "rtf.sh"
@@ -28,17 +29,10 @@ def stderr(p: subprocess.Popen[str]) -> str:
     return p.stderr.read()
 
 
-def until(p: Path, timeout: float = 10) -> None:
-    end = time.monotonic() + timeout
-    while not p.exists():
-        assert time.monotonic() < end, f"{p.name} never appeared"
-        time.sleep(0.05)
-
-
 def test_exclusive_second_job_waits_and_names_the_holder(tmp_path):
     go = tmp_path / "go"
     first = rtf(tmp_path, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
-    until(tmp_path / "a")
+    path_appears(tmp_path / "a")
     second = rtf(tmp_path, f"touch {tmp_path}/b")
     time.sleep(1)
     assert not (tmp_path / "b").exists(), "two RTF jobs ran at once"

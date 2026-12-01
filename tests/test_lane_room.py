@@ -6,7 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from tests.lane_harness import until
+from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,7 +32,7 @@ def room(e: dict, n: int = 2, gb: str = "0.5") -> dict[str, float]:
 def job(tmp: Path, e: dict, n: int = 1, gb: str = "0.25") -> subprocess.Popen[str]:
     p = subprocess.Popen(["sh", str(LANE), "-m", gb, str(n), "sh", "-c", f"touch {tmp}/up{n}; while [ ! -e {tmp}/go ]; do sleep 0.05; done"], env=e,
                          stderr=subprocess.PIPE, text=True)
-    until(tmp / f"up{n}", 20)
+    path_appears(tmp / f"up{n}", 20)
     return p
 
 
@@ -63,7 +63,7 @@ def test_a_full_lane_with_a_waiter_scores_the_slots_it_lacks_and_starts_nothing(
     e = env(tmp_path)
     running = job(tmp_path, e, 8, "0.5")  # 8 processes × 0.5 GB = 8 slots: all of them
     waiter = subprocess.Popen(["sh", str(LANE), "-m", "0.5", "2", "true"], env=e, stderr=subprocess.DEVNULL)
-    until(tmp_path / "lane" / "queue", 5)
+    path_appears(tmp_path / "lane" / "queue", 5)
     for _ in range(100):
         if any((tmp_path / "lane" / "queue").iterdir()):
             break
@@ -109,7 +109,7 @@ def test_the_lane_reads_the_footprint_once_for_all_its_scans_within_the_ttl(tmp_
     """macOS path with a fake top: the job's footprint (2.9 GB, its RSS tiny) is charged; several readings within SP2_LANE_FOOT_TTL_S cost one top."""
     e = env(tmp_path, SP2_LANE_WATCH_TICK="600", SP2_LANE_GUARD_TICK="600", SP2_LANE_FOOT_TTL_S="600") | fake_top(tmp_path, "PID    MEM\n")  # (the watchdog and the guard read at their start, then rest)
     a = job(tmp_path, e)
-    until(tmp_path / "lane" / "memguard.log", 10)
+    path_appears(tmp_path / "lane" / "memguard.log", 10)
     time.sleep(1)
     (pid,) = (f.name for f in (tmp_path / "lane" / "jobs").iterdir())
     (tmp_path / "top-out").write_text(f"PID    MEM\n{pid}  2.9G\n")

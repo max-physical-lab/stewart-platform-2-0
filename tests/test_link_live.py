@@ -16,7 +16,8 @@ from host.link.linkio import Clock, EventLog, FdTransport, LinkError
 from host.link.linklog import DOWN, UP, replay
 from host.served.realmachine import LINK_TIMEOUT, RealMachine
 from tests.fake_g474 import FakeG474
-from tests.linkkit import Sender, machine, until
+from tests.linkkit import Sender, machine
+from tests.waiting import holds_within
 
 
 @pytest.fixture
@@ -50,12 +51,12 @@ def test_a_silent_g474_is_a_loss_within_a_few_timeouts(make):
     m = machine(g, link_timeout=LINK_TIMEOUT).open()
     try:
         m.power("enable")
-        assert until(lambda: m.status().state == "on")
+        assert holds_within(lambda: m.status().state == "on")
         t0 = time.monotonic()
         g.mute = True
-        assert until(lambda: m.lost is not None, 2)
+        assert holds_within(lambda: m.lost is not None, 2)
         assert time.monotonic() - t0 < 0.25  # (the 50 ms, the reader's period, this computer's threads)
-        assert until(lambda: "stop" in g.powers and g.state == "stopped")
+        assert holds_within(lambda: "stop" in g.powers and g.state == "stopped")
     finally:
         m.close()
 
@@ -92,7 +93,7 @@ def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g4
     burners = [threading.Thread(target=burn, daemon=True) for _ in range(2)]
     try:
         m.power("enable")
-        assert until(lambda: m.status().state == "on")
+        assert holds_within(lambda: m.status().state == "on")
         with Sender(m) as snd:
             for b in burners:
                 b.start()
@@ -116,15 +117,15 @@ def test_a_g474_that_stops_applying_targets_is_caught_in_any_state_before_its_ow
     try:
         if enabled:
             m.power("enable")
-            assert until(lambda: g.state == "on")
+            assert holds_within(lambda: g.state == "on")
         with Sender(m):
-            assert until(lambda: g.tgt > 100)
+            assert holds_within(lambda: g.tgt > 100)
             t0 = time.monotonic()
             g.deaf = True  # its USB receive hung: STATUS goes on
-            assert until(lambda: m.log.events("deaf"), 1.0)
+            assert holds_within(lambda: m.log.events("deaf"), 1.0)
             assert time.monotonic() - t0 < 0.2
         ev = m.log.events("deaf")[0]
-        assert ev["sent"] >= 16 and until(lambda: m.lost is not None)
+        assert ev["sent"] >= 16 and holds_within(lambda: m.lost is not None)
         st = m.status()
         assert st.state == "fault" and "hears nothing" in (st.fault or "")
         with pytest.raises(LinkError):

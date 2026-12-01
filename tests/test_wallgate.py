@@ -10,18 +10,17 @@ import pytest
 
 from host.safety.wallgate import WallGate
 from tests.built import home
+from tests.waiting import first_value
 
 
-def _until(gate, kind, timeout=120):
-    t0 = time.time()
-    while time.time() - t0 < timeout:
-        for m in gate.poll():
-            if m[0] == kind:
-                return m
-            if m[0] == "error":
-                raise AssertionError(m)
-        time.sleep(0.02)
-    raise AssertionError(f"no {kind} reply in {timeout} s")
+def reply(gate, kind):
+    """The first `kind` reply the gate has now (None if none yet); a reply of kind error fails the test."""
+    for m in gate.poll():
+        if m[0] == kind:
+            return m
+        if m[0] == "error":
+            raise AssertionError(m)
+    return None
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +34,7 @@ def gate():
 def test_a_stream_target_comes_back_certified(gate):
     gate.start(home().tolist())
     gate.stream([5, -3, 34, 2, -1, 3])
-    m = _until(gate, "streamed")
+    m = first_value(lambda: reply(gate, "streamed"), 120, "a streamed reply")
     assert np.allclose(m[2], [5, -3, 34, 2, -1, 3]) and m[3] is None
 
 
@@ -48,7 +47,7 @@ def test_a_dead_child_is_said_and_a_new_one_starts_with_the_next_stream(gate):
     assert gate.proc is None and gate.poll() == [] and not gate.walking  # answered: no walk comes back
     gate.start(home().tolist())
     gate.stream([0, 0, 32, 0, 0, 0])
-    assert np.allclose(_until(gate, "streamed")[2], [0, 0, 32, 0, 0, 0])
+    assert np.allclose(first_value(lambda: reply(gate, "streamed"), 120, "a streamed reply")[2], [0, 0, 32, 0, 0, 0])
 
 
 def test_a_ranges_request_after_a_dead_child_starts_a_new_one(gate):
@@ -58,12 +57,12 @@ def test_a_ranges_request_after_a_dead_child_starts_a_new_one(gate):
     assert [m[:2] for m in gate.poll()] == [("error", "gate")]
     gate.ranges("b", home().tolist())
     assert gate.proc is not None
-    assert _until(gate, "ranges", timeout=300)[1] == "b"
+    assert first_value(lambda: reply(gate, "ranges"), 300, "a ranges reply")[1] == "b"
 
 
 def test_ranges_hold_the_pose_and_stop_at_the_wall(gate):
     gate.ranges("a", home().tolist())
-    _, key, r = _until(gate, "ranges", timeout=300)
+    _, key, r = first_value(lambda: reply(gate, "ranges"), 300, "a ranges reply")
     assert key == "a" and "refused" not in r
     lo, hi = np.array(r["lo"]), np.array(r["hi"])
     assert (lo < np.array(home().tolist())).all() and (np.array(home().tolist()) < hi).all()

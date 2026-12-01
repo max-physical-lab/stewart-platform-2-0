@@ -16,6 +16,7 @@ from host import machsel
 from host.cal import rezero
 from host.served.realsession import Session
 from host.cal.rezero import TURN
+from tests.waiting import holds_within
 
 ALL = 0x3F  # == host.link.wire.QOK_ALL
 SEED_TRUTH_LEG3 = math.radians(1.4)  # the leg the bench read at +1.4 deg, the case the MCU reset flipped on the bench
@@ -45,15 +46,6 @@ def _last(s) -> c.LastPose:
     lp = c.read_last_pose(_path(s), s.keeper.frame())
     assert lp is not None, "no last_pose.json in the frame"
     return lp
-
-
-def _wait_qok(s, want: int, timeout: float = 20.0) -> bool:
-    end = s.clock.now() + timeout
-    while s.clock.now() < end:
-        if s.machine.qok == want:
-            return True
-        s.clock.sleep(0.02)
-    return False
 
 
 def test_no_last_q_fails_closed_then_seeds(emu):
@@ -106,7 +98,7 @@ def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
     assert _last(s).seq == seq0 and os.stat(_path(s)).st_mtime_ns == mtime0  # nothing written off a silence
     for leg in range(6):  # each drive's power-up reads its own turn back
         s.drive_power("reboot", leg=leg)
-    assert _wait_qok(s, ALL)
+    assert holds_within(lambda: s.machine.qok == ALL, 20.0, clock=s.clock, interval=0.02)
     s.clock.sleep(0.3)
     assert np.abs(s.machine.status().q - before).max() < math.radians(0.05)
     assert s.keeper.held is None

@@ -13,7 +13,8 @@ from host.machine import Status
 from host.served.realmachine import RealMachine
 from host.served.realsession import Session
 from tests.fake_g474 import FakeG474
-from tests.linkkit import IDENTITY_CRC, StubPipe, machine, until
+from tests.linkkit import IDENTITY_CRC, StubPipe, machine
+from tests.waiting import holds_within
 from tests.test_realsession_safety import StubMachine, _read
 
 
@@ -59,11 +60,11 @@ def test_enable_is_refused_until_every_leg_is_valid_and_reboot_carries_its_leg()
             with pytest.raises(ValueError):
                 m.power(action, leg)
         m.power("reboot", 4)
-        assert g.reboots == [4] and until(lambda: g.powers == ["reboot"])
+        assert g.reboots == [4] and holds_within(lambda: g.powers == ["reboot"])
         g.qok = 0x3F
-        assert until(lambda: m.qok == 0x3F)
+        assert holds_within(lambda: m.qok == 0x3F)
         m.power("enable")
-        assert until(lambda: m.status().state == "on")
+        assert holds_within(lambda: m.status().state == "on")
         with pytest.raises(ValueError, match="reboot: not while on"):
             m.power("reboot", 1)
     finally:

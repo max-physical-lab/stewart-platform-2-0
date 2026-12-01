@@ -15,7 +15,8 @@ from host.link.linkio import Clock, EventLog, LinkError, RawLog
 from host.machine import Status
 from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
-from tests.linkkit import IDENTITY_CRC, StubPipe, machine, until
+from tests.linkkit import IDENTITY_CRC, StubPipe, machine
+from tests.waiting import holds_within
 
 
 class Full:
@@ -96,7 +97,7 @@ def test_the_reader_survives_a_reader_error_with_a_dead_log():
     t = threading.Thread(target=m._run, daemon=True)
     t.start()
     try:
-        assert until(lambda: pipe.closed) and t.is_alive()
+        assert holds_within(lambda: pipe.closed) and t.is_alive()
         time.sleep(0.3)
         assert t.is_alive()  # (it did not die of the logging error)
     finally:

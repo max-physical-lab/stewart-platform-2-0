@@ -11,7 +11,8 @@ import time
 
 import pytest
 
-from tests.test_camd import FakeSrc, frame, wait_for
+from tests.test_camd import FakeSrc, frame
+from tests.waiting import holds_within
 from vision import camd, camd_uds
 from vision.target import Target
 
@@ -37,7 +38,7 @@ def sock(tmp_path, monkeypatch):
     d = camd.Camd(lambda p: Endless(), Target())
     path = os.path.join(tempfile.mkdtemp(), "camd.sock")  # short: AF_UNIX paths are capped near 104 bytes
     threading.Thread(target=camd_uds.UdsServer(d, path).serve, daemon=True).start()
-    assert wait_for(lambda: os.path.exists(path))
+    assert holds_within(lambda: os.path.exists(path))
     yield d, path
     d.src.close()
 
@@ -77,7 +78,7 @@ def test_last_unsubscribe_returns_to_board_profile(sock):
     assert d.profile == "ball"
     rd.close()
     s.close()  # both: the makefile holds the descriptor open
-    assert wait_for(lambda: d.profile == "board", 3.0)
+    assert holds_within(lambda: d.profile == "board", 3.0)
 
 
 def test_a_subscription_is_refused_while_recording(sock, tmp_path):

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.lane_harness import until
+from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,7 +40,7 @@ def test_the_probe_counts_slots_reads_memory_and_lists_the_lane_jobs(tmp_path):
     e = env(tmp_path) | ps_of(tmp_path) | {"SP2_OSCAR_UNCAPPED": "1"}  # the slots are 2·(RAM−4) here, not the laptop's cap (total() says so too)
     job = subprocess.Popen(["sh", str(LANE), "2", "sh", "-c", f"touch {tmp_path}/up; while [ ! -e {go} ]; do sleep 0.05; done"],
                            env=e, stderr=subprocess.DEVNULL)
-    until(tmp_path / "up", 20)
+    path_appears(tmp_path / "up", 20)
     try:
         out = subprocess.run(["sh", str(WHERE), "--probe"], env=e, capture_output=True, text=True, check=True).stdout.splitlines()
     finally:

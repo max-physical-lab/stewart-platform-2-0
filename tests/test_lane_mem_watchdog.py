@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.lane_harness import stderr, until
+from tests.waiting import wait_until
+from tests.lane_harness import stderr
+from tests.waiting import path_appears
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
@@ -32,20 +34,13 @@ def hold(tmp: Path, name: str) -> str:
 
 def start(tmp: Path, name: str, e: dict, n: int = 1) -> subprocess.Popen[str]:
     p = subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", hold(tmp, name)], env=e, stderr=subprocess.PIPE, text=True)
-    until(tmp / f"hb_{name}", 20)
+    path_appears(tmp / f"hb_{name}", 20)
     return p
 
 
 def job_pids(tmp: Path) -> set[str]:
     d = tmp / "lane" / "jobs"
     return {f.name for f in d.iterdir() if not f.name.startswith(".")} if d.exists() else set()
-
-
-def wait_for(cond, timeout: float, what: str) -> None:
-    end = time.monotonic() + timeout
-    while not cond():
-        assert time.monotonic() < end, what
-        time.sleep(0.1)
 
 
 def states(tmp: Path, name: str) -> list[str]:
@@ -100,7 +95,7 @@ def test_a_young_job_is_charged_its_declared_size_plus_a_ramp_allowance(tmp_path
     a lane whose ramp is over (0) charges it 4 and the 3-slot job runs."""
     e = env(tmp_path, 8, SP2_LANE_RAMP_S="3600", SP2_LANE_GB="1")
     a = start(tmp_path, "a", e, 2)  # 2 × 1 GB = 4 slots
-    wait_for(lambda: job_pids(tmp_path), 10, "a never registered")
+    wait_until(lambda: job_pids(tmp_path), 10, "a never registered")
     half = {"SP2_LANE_GB": "0.5"}
     assert waiter(tmp_path, e | half, 2).wait(15) == 0  # 4 free less the allowance's 2: room for 2 slots
     three = waiter(tmp_path, e | half, 3)
@@ -152,9 +147,9 @@ def test_the_watchdog_pauses_the_newest_job_resumes_it_and_touches_nothing_else(
     pid_b = pids[1]  # admitted last
     (jobs / str(outsider.pid)).write_text("1 0 Mon_Jan__1_00:00:00_2001\n")  # a lane job that is not (a recycled pid)
     rss.write_text(f"{pid_b} 1048576\n")
-    until(tmp_path / "hb_out", 10)
+    path_appears(tmp_path / "hb_out", 10)
     avail.write_text("1.0\n")
-    wait_for(lambda: stopped(tmp_path, "b"), 90, "the newest job was never stopped")
+    wait_until(lambda: stopped(tmp_path, "b"), 90, "the newest job was never stopped")
     avail.write_text("2.5\n")  # over the floor: no second stop (the settle is 3 s, the machine already recovered)
     assert running(tmp_path, "a") and running(tmp_path, "out"), "the older job or the outsider was stopped"
     probe = subprocess.run(["sh", str(WHERE), "--probe"], env=e, capture_output=True, text=True).stdout
@@ -163,8 +158,8 @@ def test_the_watchdog_pauses_the_newest_job_resumes_it_and_touches_nothing_else(
     time.sleep(4.5)  # past the settle: 2.5 < 2 + 0.75, still stopped
     assert stopped(tmp_path, "b"), "resumed with less than the floor plus what must be faulted back available"
     avail.write_text("2.8\n")
-    wait_for(lambda: running(tmp_path, "b"), 90, "never resumed")
-    wait_for(lambda: f"RESUME job={pid_b}" in log(tmp_path), 90, "the resume was never logged")
+    wait_until(lambda: running(tmp_path, "b"), 90, "never resumed")
+    wait_until(lambda: f"RESUME job={pid_b}" in log(tmp_path), 90, "the resume was never logged")
     assert f"PAUSE job={pid_b}" in log(tmp_path) and "PAUSE job=" + pids[0] not in log(tmp_path), log(tmp_path)
     assert not (jobs / str(outsider.pid)).exists() and outsider.poll() is None
     (tmp_path / "go").touch()
@@ -184,10 +179,10 @@ def test_the_watchdog_pauses_on_paging_and_on_swap_growth(tmp_path, name, extra,
     time.sleep(2.5)  # samples at 100 MB spanning over half the window
     assert running(tmp_path, "a")
     swapping.write_text("1\n") if name == "pages" else used.write_text("1500\n")
-    wait_for(lambda: stopped(tmp_path, "a"), 90, f"not stopped on {name}")
-    wait_for(lambda: why in log(tmp_path), 90, f"the stop on {name} was never logged")
+    wait_until(lambda: stopped(tmp_path, "a"), 90, f"not stopped on {name}")
+    wait_until(lambda: why in log(tmp_path), 90, f"the stop on {name} was never logged")
     swapping.write_text("0\n")
-    wait_for(lambda: running(tmp_path, "a"), 90, "never resumed once the machine was quiet")  # (the window slides past the jump)
+    wait_until(lambda: running(tmp_path, "a"), 90, "never resumed once the machine was quiet")  # (the window slides past the jump)
     (tmp_path / "go").touch()
     assert a.wait(15) == 0
 
@@ -201,15 +196,15 @@ def test_a_stopped_job_is_released_when_its_lane_is_gone_or_the_watchdog_ends(tm
     a = start(tmp_path, "a", e)
     b = start(tmp_path, "b", e)
     avail.write_text("1.0\n")
-    wait_for(lambda: stopped(tmp_path, "b"), 90, "the newest job was never stopped")
+    wait_until(lambda: stopped(tmp_path, "b"), 90, "the newest job was never stopped")
     avail.write_text("10\n")
     b.kill()  # SIGKILL: no trap runs, the job's tree is orphaned, stopped
-    wait_for(lambda: running(tmp_path, "b"), 90, "an orphaned stopped job stayed stopped")
-    wait_for(lambda: "its lane.sh is gone" in log(tmp_path), 90, "the release was never logged")
+    wait_until(lambda: running(tmp_path, "b"), 90, "an orphaned stopped job stayed stopped")
+    wait_until(lambda: "its lane.sh is gone" in log(tmp_path), 90, "the release was never logged")
     avail.write_text("1.0\n")
-    wait_for(lambda: stopped(tmp_path, "a"), 90, "the remaining job was never stopped")
+    wait_until(lambda: stopped(tmp_path, "a"), 90, "the remaining job was never stopped")
     os.kill(int((tmp_path / "lane" / "memguard.pid").read_text()), 15)
-    wait_for(lambda: running(tmp_path, "a"), 90, "the watchdog ended with a job stopped")
+    wait_until(lambda: running(tmp_path, "a"), 90, "the watchdog ended with a job stopped")
     (tmp_path / "go").touch()
     assert a.wait(15) == 0
 
@@ -222,7 +217,7 @@ def stop_b(tmp: Path, e: dict, avail: Path, rss: Path, rss_now: int) -> tuple[su
     pid_b = sorted(job_pids(tmp), key=lambda p: float((jobs / p).read_text().split()[1]))[1]
     rss.write_text(f"{pid_b} 1048576\n")
     avail.write_text("1.0\n")
-    wait_for(lambda: stopped(tmp, "b"), 90, "the newest job was never stopped")
+    wait_until(lambda: stopped(tmp, "b"), 90, "the newest job was never stopped")
     rss.write_text(f"{pid_b} {rss_now}\n")
     return a, b, pid_b
 
@@ -236,8 +231,8 @@ def test_a_resident_stopped_job_resumes_at_the_floor(tmp_path):
     e = env(tmp_path, 8, SP2_PLAT_AVAIL_GB="", SP2_PLAT_AVAIL_FILE=str(avail), SP2_PLAT_RSS_FILE=str(rss), SP2_LANE_FLOOR_GB="2")
     a, b, pid_b = stop_b(tmp_path, e, avail, rss, 1048576)
     avail.write_text("2.1\n")
-    wait_for(lambda: running(tmp_path, "b"), 90, "a resident stopped job stayed stopped with the floor available")
-    wait_for(lambda: f"RESUME job={pid_b}" in log(tmp_path), 90, "the resume was never logged")
+    wait_until(lambda: running(tmp_path, "b"), 90, "a resident stopped job stayed stopped with the floor available")
+    wait_until(lambda: f"RESUME job={pid_b}" in log(tmp_path), 90, "the resume was never logged")
     (tmp_path / "go").touch()
     assert a.wait(15) == b.wait(15) == 0
 
@@ -254,8 +249,8 @@ def test_a_stopped_job_resumes_after_the_maximum_pause_once_the_floor_is_there(t
     avail.write_text("2.5\n")
     time.sleep(4.5)  # past the settle, before the maximum
     assert stopped(tmp_path, "b"), "resumed before the maximum pause with 1 GB to fault back and under floor + 1"
-    wait_for(lambda: running(tmp_path, "b"), 90, "still stopped past the maximum pause")
+    wait_until(lambda: running(tmp_path, "b"), 90, "still stopped past the maximum pause")
     assert time.monotonic() - t0 >= 3, "resumed before the maximum pause"
-    wait_for(lambda: f"RESUME job={pid_b}" in log(tmp_path) and "maximum" in log(tmp_path), 90, "the resume was never logged")
+    wait_until(lambda: f"RESUME job={pid_b}" in log(tmp_path) and "maximum" in log(tmp_path), 90, "the resume was never logged")
     (tmp_path / "go").touch()
     assert a.wait(15) == b.wait(15) == 0

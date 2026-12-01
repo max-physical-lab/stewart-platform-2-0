@@ -12,7 +12,8 @@ from host.link.linkio import Clock
 from host.link.linklog import EventLog, read_raw, replay, segments
 from host.link.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
 from tests.fake_g474 import FakeG474
-from tests.linkkit import machine, until
+from tests.linkkit import machine
+from tests.waiting import holds_within
 
 
 class Clk(Clock):
@@ -196,9 +197,9 @@ def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the
             g._put(health(k + 1, tec=(0, k * 3), reset=3, up_ms=1000 + k * 100))
             time.sleep(0.01)
         m.power("enable")
-        assert until(lambda: g.state == "on")
-        assert until(lambda: g.state == "fault", 5.0)  # (no TARGET came: the G474's own 300 ms)
-        assert until(lambda: log.events("fault_snapshot"), 5.0)
+        assert holds_within(lambda: g.state == "on")
+        assert holds_within(lambda: g.state == "fault", 5.0)  # (no TARGET came: the G474's own 300 ms)
+        assert holds_within(lambda: log.events("fault_snapshot"), 5.0)
         ev = log.events("fault_snapshot")[0]
         assert ev["cause"] == "fault" and "host silent" in ev["fault"] and ev["was"] == "on"
         assert ev["health_tail"] and ev["health_tail"][-1]["tec"][1] == 87 and ev["health_tail"][-1]["reset"] == "watchdog"

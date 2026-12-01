@@ -17,6 +17,7 @@ from host.served import reallive, realscripts
 from host.safety import modegate
 from host.opening import Opening
 from host.policy import REAL_POLICY
+from tests.waiting import first_value
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 
@@ -33,13 +34,9 @@ def session():
 
 def _wait(out, pred, timeout=30.0, since=0):
     """The first message from `since` on that `pred` takes (by position: two refusals may be equal dicts)."""
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        for m in list(out)[since:]:
-            if pred(m):
-                return m
-        time.sleep(0.05)
-    raise AssertionError(f"nothing in {timeout:.0f} s: {[m.get('type') for m in out][-5:]}")
+    def find():
+        return next((m for m in list(out)[since:] if pred(m)), None)
+    return first_value(find, timeout, "a matching message")
 
 
 def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):

@@ -11,7 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.lane_harness import stderr, until
+from tests.waiting import wait_until
+from tests.lane_harness import stderr
+from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,7 +39,7 @@ def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen[str]
 def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     go = tmp_path / "go"
     wide = lane(tmp_path, 3, 2, f'echo $SP2_WORKERS > {tmp_path}/w1; while [ ! -e {go} ]; do sleep 0.05; done')
-    until(tmp_path / "w1", 10)
+    path_appears(tmp_path / "w1", 10)
     narrow = lane(tmp_path, 3, 1, f"echo $SP2_WORKERS > {tmp_path}/n1")
     assert narrow.wait(10) == 0, stderr(narrow)  # the third slot: no wait behind the wide job
     other = lane(tmp_path, 3, 2, f"touch {tmp_path}/w2")
@@ -55,8 +57,8 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     go1, go2 = tmp_path / "go1", tmp_path / "go2"
     held = [lane(tmp_path, 3, 2, f"touch {tmp_path}/a; while [ ! -e {go1} ]; do sleep 0.05; done"),
             lane(tmp_path, 3, 1, f"touch {tmp_path}/b; while [ ! -e {go2} ]; do sleep 0.05; done")]
-    until(tmp_path / "a", 10)
-    until(tmp_path / "b", 10)
+    path_appears(tmp_path / "a", 10)
+    path_appears(tmp_path / "b", 10)
     wide = lane(tmp_path, 3, 2, f"date +%s.%N > {tmp_path}/w; sleep 1")
     time.sleep(1.5)  # queued first
     narrow = lane(tmp_path, 3, 1, f"touch {tmp_path}/x")
@@ -76,7 +78,7 @@ def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
     path.parent.mkdir(exist_ok=True)
     old = subprocess.Popen(["lockf", "-k", str(path), "sh", "-c",
                             f"touch {tmp_path}/held; while [ ! -e {go} ]; do sleep 0.05; done"])
-    until(tmp_path / "held", 10)
+    path_appears(tmp_path / "held", 10)
     assert lane(tmp_path, weight + 1, 1, "true").wait(10) == 0  # one spare
     two = lane(tmp_path, weight + 1, 2, f"touch {tmp_path}/two")
     time.sleep(3)
@@ -91,13 +93,6 @@ def free(lock: Path) -> bool:
     return probe() or (time.sleep(0.2) or probe())
 
 
-def wait_for(cond, timeout: float, what: str) -> None:
-    end = time.monotonic() + timeout
-    while not cond():
-        assert time.monotonic() < end, what
-        time.sleep(0.2)
-
-
 def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
     """8 slots, a 4-slot job: no room for an old job (6), so the guard holds the old lane's slot files (the
     old copies find their lane full); a 2-slot job still starts (the guard's holds do not count); the lane
@@ -105,14 +100,14 @@ def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
     go, old = tmp_path / "go", tmp_path / "old"
     old.mkdir()
     job = lane(tmp_path, 8, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
-    until(tmp_path / "a", 60)
+    path_appears(tmp_path / "a", 60)
     marks = tmp_path / "lane" / "guard"
-    wait_for(lambda: all((marks / str(o)).exists() for o in range(10)), 60, "the guard left an old slot free")
+    wait_until(lambda: all((marks / str(o)).exists() for o in range(10)), 60, "the guard left an old slot free")
     assert not any(free(old / f"{o}.lock") for o in range(10))
     assert lane(tmp_path, 8, 2, "true").wait(10) == 0
     go.touch()
     assert job.wait(10) == 0
-    wait_for(lambda: free(old / "0.lock") and free(tmp_path / "lane" / "guard.lock"), 15, "the guard stayed")
+    wait_until(lambda: free(old / "0.lock") and free(tmp_path / "lane" / "guard.lock"), 15, "the guard stayed")
 
 
 def guard_passes(tmp: Path) -> int:
@@ -128,8 +123,8 @@ def test_the_guard_leaves_the_old_lane_room_this_one_has(tmp_path):
     go, old = tmp_path / "go", tmp_path / "old"
     old.mkdir()
     job = lane(tmp_path, 20, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
-    until(tmp_path / "a", 60)
-    wait_for(lambda: not free(tmp_path / "lane" / "guard.lock"), 60, "no guard")
+    path_appears(tmp_path / "a", 60)
+    wait_until(lambda: not free(tmp_path / "lane" / "guard.lock"), 60, "no guard")
     seen = guard_passes(tmp_path)
     while guard_passes(tmp_path) < seen + 10:  # 16 spare: room for an old job beside it, ten looks later still
         assert free(old / "0.lock") and not list((tmp_path / "lane" / "guard").iterdir())

@@ -8,7 +8,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from tests.lane_harness import stderr, until
+from tests.lane_harness import stderr
+from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 from tests.test_lane_place import FITS, Box, place
 
@@ -58,7 +59,7 @@ def test_a_request_that_fits_once_a_running_job_ends_waits_as_before(tmp_path):
     e = env(tmp_path)
     go = tmp_path / "go"
     held = lane(tmp_path, e, "0.5", 4, "sh", "-c", f"touch {tmp_path}/up; while [ ! -e {go} ]; do sleep 0.05; done")
-    until(tmp_path / "up", 20)
+    path_appears(tmp_path / "up", 20)
     avail(tmp_path, "2.5")
     waiter = lane(tmp_path, e, "0.5", 4, "touch", str(tmp_path / "ran"))
     time.sleep(4)

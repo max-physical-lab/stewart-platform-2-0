@@ -15,6 +15,7 @@ from vision import camd, camd_http
 from vision.source import CameraError, Grab, Source
 from vision.tap import TapSource
 from vision.target import Target
+from tests.waiting import holds_within
 
 
 class FakeSrc(Source):
@@ -53,15 +54,6 @@ def frame(i: int = 0) -> Grab:
     return Grab(np.zeros((960, 1280), np.uint8), time.monotonic(), None, i)
 
 
-def wait_for(pred, s: float = 2.0) -> bool:
-    end = time.monotonic() + s
-    while time.monotonic() < end:
-        if pred():
-            return True
-        time.sleep(0.01)
-    return False
-
-
 @pytest.fixture
 def out(tmp_path, monkeypatch):
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
@@ -70,13 +62,13 @@ def out(tmp_path, monkeypatch):
 
 def test_grab_failure_reports_dead_and_exits():
     d = camd.Camd(lambda p: FakeSrc([CameraError("unplugged")]), Target())
-    assert wait_for(lambda: d.health()["camera"] == "dead", 1.0)
+    assert holds_within(lambda: d.health()["camera"] == "dead", 1.0)
     assert d.exit == camd.EXIT_DEAD and "unplugged" in d.health()["error"]
 
 
 def test_five_empty_reads_end_the_stream_as_dead():
     d = camd.Camd(lambda p: FakeSrc([None] * 5), Target())
-    assert wait_for(lambda: d.health()["camera"] == "dead", 1.0) and d.exit == camd.EXIT_DEAD
+    assert holds_within(lambda: d.health()["camera"] == "dead", 1.0) and d.exit == camd.EXIT_DEAD
 
 
 def test_board_head_survives_a_detector_exception(monkeypatch):
@@ -91,7 +83,7 @@ def test_board_head_survives_a_detector_exception(monkeypatch):
     monkeypatch.setattr(camd, "detect", flaky)
     d = camd.Camd(lambda p: FakeSrc([frame(0), frame(1), frame(2)], pace=0.25), Target())
     d.watched = time.monotonic() + 3.0  # watched: detection at max_fps, so each 0.25 s frame is detected
-    assert wait_for(lambda: len(seen) >= 2 and d.health()["errors"] == 1, 2.0)
+    assert holds_within(lambda: len(seen) >= 2 and d.health()["errors"] == 1, 2.0)
     assert d.health()["camera"] == "ok" and len(seen) >= 2
 
 
@@ -144,7 +136,7 @@ def call_on(server, path: str, method: str = "GET") -> int:
 def test_http_status_codes(out):
     live = camd.Camd(lambda p: FakeSrc(), Target())
     dead = camd.Camd(lambda p: FakeSrc([CameraError("gone")]), Target())
-    assert wait_for(lambda: dead.health()["camera"] == "dead", 1.0)
+    assert holds_within(lambda: dead.health()["camera"] == "dead", 1.0)
     server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(live, threading.Semaphore(2)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
@@ -179,7 +171,7 @@ def test_http_status_codes(out):
 def test_asked_detection_is_the_next_frame_not_a_stale_one(out):
     """After idle (detection at 1 Hz) an ask is answered by the next frame the camera makes: no 1 s wait, no frame from before."""
     d = camd.Camd(lambda p: LiveSrc(), Target())
-    assert wait_for(lambda: d.seq >= 1, 2.0)
+    assert holds_within(lambda: d.seq >= 1, 2.0)
     time.sleep(1.2)  # idle: the next detection is due up to 1 s away
     head = d.detections(None)["head"]
     t0 = time.monotonic()
@@ -193,7 +185,7 @@ def test_detections_since_head_gap_and_bounds(out, monkeypatch):
     monkeypatch.setattr(camd, "DET_KEEP", 5)
     d = camd.Camd(lambda p: FakeSrc([frame(i) for i in range(400)], pace=0.01), Target())
     d.watched = time.monotonic() + 3.0
-    assert wait_for(lambda: d.seq >= 12, 3.0)
+    assert holds_within(lambda: d.seq >= 12, 3.0)
     got = d.detections(0)
     assert len(got["dets"]) == 5 and got["gap"] == d.seq - 5 and got["dets"][-1]["seq"] == got["head"]
     assert d.detections(None) == {"head": d.seq, "gap": 0, "dets": []}
@@ -206,7 +198,7 @@ def test_detections_since_head_gap_and_bounds(out, monkeypatch):
 
 def test_http_detections_route(out):
     d = camd.Camd(lambda p: FakeSrc([frame(i) for i in range(50)], pace=0.02), Target())
-    assert wait_for(lambda: d.seq >= 1, 2.0)
+    assert holds_within(lambda: d.seq >= 1, 2.0)
     server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(d, threading.Semaphore(2)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:

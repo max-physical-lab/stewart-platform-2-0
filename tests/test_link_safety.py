@@ -13,7 +13,8 @@ from host.link.linkio import Clock, EventLog, LinkError
 from host.machine import Status
 from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
-from tests.linkkit import IDENTITY_CRC, StubPipe, machine, until
+from tests.linkkit import IDENTITY_CRC, StubPipe, machine
+from tests.waiting import holds_within
 
 
 @pytest.fixture
@@ -97,7 +98,7 @@ def test_a_machine_found_on_at_connect_is_stopped_and_never_resumed(make):
     g = make(state="on", cfg=IDENTITY_CRC)
     m = machine(g).open()
     try:
-        assert until(lambda: g.state == "stopped")
+        assert holds_within(lambda: g.state == "stopped")
         time.sleep(0.3)
         assert g.powers == ["stop"] and m.status().state == "stopped" and m.log.events("stop")[0]["why"].startswith("found on")
     finally:
@@ -109,12 +110,12 @@ def test_reconnecting_to_a_machine_still_on_after_a_short_loss_stops_it(make):
     m = machine(g, link_timeout=0.3).open()
     try:
         m.power("enable")
-        assert until(lambda: g.state == "on")
+        assert holds_within(lambda: g.state == "on")
         g.deaf = True  # the stop that the loss sends is not heard: the machine stays on
         m._lose("test: a short loss")
         time.sleep(0.05)
         g.deaf = False
-        assert until(lambda: m.stats["reconnects"] == 1 and m.lost is None, 10)
+        assert holds_within(lambda: m.stats["reconnects"] == 1 and m.lost is None, 10)
         assert g.state == "stopped" and g.powers == ["enable", "stop"]  # the stop is the handshake's; nothing enabled it again
     finally:
         m.close()
@@ -126,7 +127,7 @@ def test_replies_nobody_waits_for_do_not_pile_up(make):
     try:
         for i in range(3):
             g.cfg = 0  # it reset: the runtime resend, whose REPLY nobody collects
-            assert until(lambda i=i: len(m.log.events("config_reply")) == i + 1 and m.msg is not None and m.msg.cfg == m.expect)
+            assert holds_within(lambda i=i: len(m.log.events("config_reply")) == i + 1 and m.msg is not None and m.msg.cfg == m.expect)
         m.power("enable")
         m.power("stop")
         time.sleep(0.1)
@@ -250,9 +251,9 @@ def test_an_exception_in_the_reader_is_a_loss_with_a_traceback_then_a_reconnect(
                 raise RuntimeError("boom")
             return real(timeout)
         m._pump = bad
-        assert until(lambda: m.log.events("reader_error"))
+        assert holds_within(lambda: m.log.events("reader_error"))
         assert "boom" in m.log.events("reader_error")[0]["tb"] and m.log.events("lost")
-        assert until(lambda: m.stats["reconnects"] == 1 and m.lost is None, 10)  # the reader thread lived
+        assert holds_within(lambda: m.stats["reconnects"] == 1 and m.lost is None, 10)  # the reader thread lived
     finally:
         m.close()
 

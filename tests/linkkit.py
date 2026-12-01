@@ -18,15 +18,6 @@ def machine(fake, calib=IDENTITY, link_timeout=0.5, log=None, **kw):
     return RealMachine(fake.connect, calib, clock, log or EventLog(clock=clock), link_timeout=link_timeout, **kw)
 
 
-def until(pred, timeout=5.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        if pred():
-            return True
-        time.sleep(0.002)
-    return False
-
-
 class Sender:
     """The host's tick: `machine.send(q)` every `period` s on its own thread, as realrun does."""
 

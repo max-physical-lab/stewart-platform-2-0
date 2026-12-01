@@ -13,6 +13,7 @@ from host import machsel
 from host.served import realmodes
 from host.host import Hold
 from host.served.realsession import Session
+from tests.waiting import holds_within
 from tests.realws import on_again
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
@@ -26,22 +27,13 @@ def cam():
     s.close()
 
 
-def _until(s, pred, timeout=20.0):
-    end = s.clock.now() + timeout
-    while not pred():
-        if s.clock.now() > end:
-            return False
-        s.clock.sleep(0.02)
-    return True
-
-
 def _pose(s):
     with s.runner.lock:
         return s.host.measured().copy()
 
 
 def test_frames_arrive_on_the_tick_from_the_emulators_camera(cam):
-    assert _until(cam, lambda: cam.runner.sensor is not None and cam.runner.sensor.report()["frames"] > 0), cam.report()
+    assert holds_within(lambda: cam.runner.sensor is not None and cam.runner.sensor.report()["frames"] > 0, clock=cam.clock, interval=0.02), cam.report()
     rep = cam.report()["camera"]
     assert rep["source"] == "emu" and rep["state"] == "live" and rep["fault"] is None
 
@@ -53,7 +45,7 @@ def _unplug(s) -> None:
         raise OSError("camera unplugged")
 
     s.runner.sensor.sensor.update = unplugged
-    assert _until(s, lambda: s.runner.sensor_fault is not None), "no fault reached the tick"
+    assert holds_within(lambda: s.runner.sensor_fault is not None, clock=s.clock, interval=0.02), "no fault reached the tick"
 
 
 def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):

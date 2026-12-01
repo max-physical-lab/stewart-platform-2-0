@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from tests.lane_harness import stderr
-from tests.test_lane_mem_watchdog import LANE, ROOT, WHERE, env, hold, job_pids, wait_for
+from tests.test_lane_mem_watchdog import LANE, ROOT, WHERE, env, hold, job_pids
+from tests.waiting import wait_until
 
 TOOLS = ROOT / "tools"
 
@@ -33,7 +34,7 @@ def test_two_waiters_that_each_fit_are_not_both_admitted(tmp_path):
     scanned, both slept in plat_swapping, both passed."""
     e = env(tmp_path, 8, SP2_PLAT_AVAIL_GB="2.7", SP2_PLAT_SWAPPING="", SP2_PLAT_OS="darwin", SP2_LANE_FLOOR_GB="2", PATH=shims(tmp_path))
     ps = [subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", hold(tmp_path, n)], env=e, stderr=subprocess.PIPE, text=True) for n in "ab"]
-    wait_for(lambda: any((tmp_path / f"hb_{n}").exists() for n in "ab"), 30, "no job was admitted")
+    wait_until(lambda: any((tmp_path / f"hb_{n}").exists() for n in "ab"), 30, "no job was admitted")
     time.sleep(5)
     assert len(job_pids(tmp_path)) == 1 and sum((tmp_path / f"hb_{n}").exists() for n in "ab") == 1, "both waiters were admitted"
     (tmp_path / "go").touch()

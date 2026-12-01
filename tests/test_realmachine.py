@@ -11,6 +11,7 @@ from host.link import wire
 from host.cal.calib import IDENTITY, Calib
 from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
 from host.served.realmachine import RealMachine
+from tests.waiting import holds_within
 from tests.fake_g474 import FakeG474
 
 TIMEOUT = 0.5  # s of silence that is a loss: generous, a loaded computer's threads wait
@@ -26,15 +27,6 @@ def fake():
 def _machine(fake, calib=IDENTITY, **kw):
     clock = Clock()
     return RealMachine(fake.connect, calib, clock, EventLog(clock=clock), link_timeout=kw.pop("link_timeout", TIMEOUT), **kw)
-
-
-def _until(pred, timeout=5.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        if pred():
-            return True
-        time.sleep(0.005)
-    return False
 
 
 def test_open_sends_the_calibrations_config_and_waits_for_a_status_that_holds_it(fake):
@@ -66,10 +58,10 @@ def test_send_writes_a_target_with_the_hosts_tag_and_power_is_answered_or_refuse
     m = _machine(fake).open()
     try:
         m.power("enable")
-        assert _until(lambda: m.status().state == "on")
+        assert holds_within(lambda: m.status().state == "on")
         q = np.array([0.1, 0.2, -0.1, 0.0, 0.05, -0.3])
         m.send(q, 12.5)
-        assert _until(lambda: fake.targets and fake.targets[-1].tag == 12.5)
+        assert holds_within(lambda: fake.targets and fake.targets[-1].tag == 12.5)
         assert np.abs(fake.targets[-1].q - q).max() < 3e-8
         fake.refuse["release"] = "release: the platform is moving (stop, let it come to rest)"
         with pytest.raises(ValueError, match="platform is moving"):
@@ -79,7 +71,7 @@ def test_send_writes_a_target_with_the_hosts_tag_and_power_is_answered_or_refuse
         with pytest.raises(ValueError, match="not a pose"):
             m.send(np.array([np.nan] * 6))  # never NaN to a powered machine
         m.power("stop")
-        assert _until(lambda: m.status().state == "stopped")
+        assert holds_within(lambda: m.status().state == "stopped")
     finally:
         m.close()
 
@@ -88,12 +80,12 @@ def test_silence_is_a_loss_the_host_stops_the_drives_reports_a_fault_and_reconne
     m = _machine(fake, link_timeout=0.15).open()
     try:
         m.power("enable")
-        assert _until(lambda: m.status().state == "on")
+        assert holds_within(lambda: m.status().state == "on")
         fake.mute = True  # the G474's uplink goes quiet; the downlink still works
-        assert _until(lambda: m.status().state == "fault", 5)
+        assert holds_within(lambda: m.status().state == "fault", 5)
         st = m.status()
         assert st.fault and "link lost" in st.fault and "last said on" in st.fault and not st.clearable
-        assert _until(lambda: "stop" in fake.powers and fake.state == "stopped")  # the explicit stop got there: braked, holding
+        assert holds_within(lambda: "stop" in fake.powers and fake.state == "stopped")  # the explicit stop got there: braked, holding
         assert "release" not in fake.powers and "stop" in [e["kind"] for e in m.log.events()]
         sent = m.stats["sent"]
         m.send(np.zeros(6), 1.0)
@@ -101,7 +93,7 @@ def test_silence_is_a_loss_the_host_stops_the_drives_reports_a_fault_and_reconne
         with pytest.raises(LinkError, match="link is down"):
             m.power("enable")
         fake.mute = False  # it comes back
-        assert _until(lambda: m.status().fault is None, 10)
+        assert holds_within(lambda: m.status().fault is None, 10)
         assert m.status().state == "stopped" and m.stats["reconnects"] == 1 and m.stats["losses"] == 1  # not enabled again by itself
         assert [e["kind"] for e in m.log.events() if e["kind"] in ("lost", "up")][-2:] == ["lost", "up"]
     finally:
@@ -111,15 +103,15 @@ def test_silence_is_a_loss_the_host_stops_the_drives_reports_a_fault_and_reconne
 def test_a_g474_that_goes_away_leaves_a_fault_status_never_an_exception(fake):
     m = _machine(fake, link_timeout=0.15).open()
     m.power("enable")
-    assert _until(lambda: m.status().state == "on")
+    assert holds_within(lambda: m.status().state == "on")
     fake.close()  # the device vanishes
-    assert _until(lambda: m.status().state == "fault", 5)
+    assert holds_within(lambda: m.status().state == "fault", 5)
     for _ in range(50):  # the host keeps ticking against it
         st = m.status()
         m.send(np.zeros(6), 1.0)
         assert st.state == "fault" and st.fault and "link lost" in st.fault
         time.sleep(0.01)
-    assert _until(lambda: m.log.events("reconnect_failed"), 10)
+    assert holds_within(lambda: m.log.events("reconnect_failed"), 10)
     m.close()  # (closing a lost link does not raise)
 
 
@@ -128,7 +120,7 @@ def test_a_g474_that_reset_is_sent_the_config_again_and_held_fault_until_it_has_
     try:
         n = len(fake.configs)
         fake.cfg = 0  # it reset: forgot
-        assert _until(lambda: len(fake.configs) > n and m.status().fault is None)
+        assert holds_within(lambda: len(fake.configs) > n and m.status().fault is None)
         assert fake.cfg == m.expect and m.stats["dropped"] >= 0
     finally:
         m.close()
@@ -170,9 +162,9 @@ def test_the_same_link_over_pyserial(fake):
     m = RealMachine(lambda: SerialTransport(fake.device), IDENTITY, clock, EventLog(clock=clock), link_timeout=TIMEOUT).open()
     try:
         m.power("enable")
-        assert _until(lambda: m.status().state == "on")
+        assert holds_within(lambda: m.status().state == "on")
         m.send(np.full(6, 0.01), 3.0)
-        assert _until(lambda: fake.targets and abs(fake.targets[-1].tag - 3.0) < 1e-9)
+        assert holds_within(lambda: fake.targets and abs(fake.targets[-1].tag - 3.0) < 1e-9)
         assert wire.STATES.index(m.status().state) >= 0 and m.stats["bad"] == 0
     finally:
         m.close()
