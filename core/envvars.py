@@ -21,6 +21,7 @@ REGISTRY: dict[str, str] = {
     "SP2_FELIX_SYNC_S": "time bound in seconds for the felix venv's uv sync (default 900) (tools/felix-venv.sh)",
     "SP2_HEAVY_HERE": "1 lets heavy work run on oscar when felix is full (tools/run.sh)",
     "SP2_LANEWATCH_DIR": "lanewatch's state directory: pid file and log (default ~/tmp/sp2) (tools/lanewatch.sh)",
+    "SP2_LANEWATCH_MATCH": "the command-line mark that identifies lane jobs (default /tmp/sp2-run-) (tools/lanewatch.sh)",
     "SP2_LANEWATCH_PERIOD": "seconds between lanewatch ticks (default 1) (tools/lanewatch.sh)",
     "SP2_LANEWATCH_TASKPOLICY": "taskpolicy binary lanewatch uses to demote lane jobs (default /usr/sbin/taskpolicy)",
     "SP2_LANEWATCH_TICKS": "run this many ticks and exit (tests; default: forever) (tools/lanewatch.sh)",
