@@ -10,7 +10,6 @@ the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelle
 from __future__ import annotations
 
 import atexit
-import math
 import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
@@ -19,6 +18,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ..worker import DEFAULT, CallFuture, Worker
+from .admission import speed_ceiling  # the judge's (host/safety/admission.py); re-exported for the served path's callers
 
 if TYPE_CHECKING:
     from ..tapes.runlog import RunLog
@@ -32,16 +32,6 @@ class Call(Protocol):
     def cancelled(self) -> bool: ...
 
     def progress(self, stage: str, fraction: float) -> None: ...
-
-
-def speed_ceiling(params: dict[str, object]) -> float | None:
-    """The script's speed ceiling (deg/s) from the page's params: a finite number >= 0 (0: the host's ceiling), or absent (None). Anything else is a ValueError (an assert would vanish under -O)."""
-    v = params.get("vmax")
-    if v is None:
-        return None
-    if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v < math.inf:  # a negative cap would certify with no limit
-        raise ValueError(f"vmax must be a finite number >= 0 (deg/s; 0: the host's ceiling) or absent, got {v!r}")
-    return float(v)
 
 
 def at(stage: str, fraction: float) -> dict[str, object]:
@@ -82,19 +72,13 @@ class Walks:
             warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
     def script_check(self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float) -> dict[str, object]:
-        """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptgen.speed}."""
-        from space.space import FAST  # in the worker only
-
+        """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptgen.speed}
+        (the judgement: host/safety/admission.py script)."""
         from ..served import realscripts
-        from .. import scriptgen
+        from . import admission
+
         script = realscripts.build(name, params)
-        times, poses = realscripts.trajectory(script, home, rate)
-        m = self.safety.mover
-        m.reset()
-        for t, pose in zip(times, poses, strict=True):
-            if call.cancelled() or m.check(pose, FAST) is not None:
-                return {"bad": (t, pose.tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0}
-        return {"bad": None, **scriptgen.speed(script, home, rate, speed_ceiling(params))}
+        return dict(admission.script(self.safety.mover, script, home, rate, speed_ceiling(params), call.cancelled))
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
         from core.rig import rig_of

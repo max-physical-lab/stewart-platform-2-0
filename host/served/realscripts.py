@@ -25,12 +25,11 @@ from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
-from numpy.typing import ArrayLike, NDArray
 
 from host.excite import home as stream_home
 
 from .. import scriptgen
-from ..safety import certify
+from ..safety import admission, certify
 from ..safety.ladder import FIRST_SCALE, RUNG, max_scale, scale_ok  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from ..policy import CERTIFY_S
 from ..posehold import pose_hold
@@ -39,7 +38,6 @@ from ..scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, V
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
-QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
 
 
 REGISTRY = {n: e.make() for n, e in _REGISTRY.items() if REAL <= e.kinds}  # what hello's `scripts` lists (the label): the real machine's entries
@@ -93,18 +91,6 @@ def build(name: str, p: Mapping[str, Any]) -> Script:
     return _REGISTRY[name].make(**{k: v for k, v in p.items() if k != "vmax"})
 
 
-def trajectory(script: Script, home: ArrayLike, rate: float) -> tuple[list[float], list[NDArray[np.float64]]]:
-    """(times, poses) of `script` about `home` at the host's tick, the poses closer together than QUANT left out: what the motion space is asked."""
-    seen, times, poses = set(), [], []
-    for i in range(int(script.duration * rate) + 1):
-        pose = np.asarray(home, float) + script.trajectory(i / rate)
-        if (key := tuple(np.round(pose / QUANT).astype(int))) not in seen:
-            seen.add(key)
-            times.append(i / rate)
-            poses.append(pose)
-    return times, poses
-
-
 def _ask(walks, name: str, *args, watch: certify.Watch | None = None):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/safety/certify.py Certifier does the same): the next start does not queue behind it.
@@ -132,8 +118,8 @@ def certified(walks, name: str, params: dict, home, rate: float):
         got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate)
     except Exception as e:  # a worker that failed or is not there is a refusal, not a run
         raise ValueError(f"{name}: not certified ({type(e).__name__}: {e})") from e
-    if (bad := got["bad"]) is not None:
-        raise ValueError(f"{name} {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")
+    if (refused := admission.refusal(name, params, got)) is not None:
+        raise refused
     return (lambda start, target, r: _ask(walks, "plan_home", start, target, r)), got
 
 

@@ -32,7 +32,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.lease`）決定誰能下指令。指令分類見 `host/policy.py`。
   - 動詞：`host/verbtable.py` 是唯一的表（一列一動詞）；`host/verbs.py` 由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
   - 模式：`host/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/host.py`（Hold／Follow、`Host`）、`host/modes.py`（Balance）、`host/plan.py`（Move 規劃）、`host/scripts.py`。
-  - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）。
+  - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）、`host/safety/admission.py`（一個運動請求的判定：腳本的運動空間與 k、move 的加速度；served 與行程內模擬共用，見〈行程內的同一台機器〉）。
   - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/served/realbuild.py` 掛上。
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
   - 時鐘：`host/served/realrun.py`（牆鐘 800 Hz，`host/rate.py`）；emu 的暫停與倍速作用在連線時鐘（`host/emutime.py`，模擬器行程同讀）。
@@ -213,7 +213,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | `emu`（預設） | `RealMachine` 接 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | playground（felix SIM hub）、沒有硬體時把實機路徑從頭測到尾 |
 | `real:<device>` | `RealMachine`（`host/served/realmachine.py`）寫到真的串列／CDC（pyserial，`exclusive=True`），讀 G474 的 STATUS | 實機 |
 
-- **行程內的同一台機器**：研究與批次（`host/simulate.py`、`host/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/emu/inproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。
+- **行程內的同一台機器**：研究與批次（`host/simulate.py`、`host/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/emu/inproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。 運動請求的判定與 served 同一個函式（`host/safety/admission.py`）：腳本在 `simulate` 被拒或被 k 減速，與 served 的 `realscripts` 一致；`simtrial` 的底座移動過加速度界。不經判定的：`ident/sim.py` 與 `host/delivery.py` 的原始階躍／掃掠（量測本身即實驗，理由寫在各檔），`host/shadow/` 只重放真機已准入的位元組。Balance 的準入（`modegate`）需要真機的狀態與階梯證據，行程內沒有，不在此判定。
 - **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。行程內 `CMachine` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。
 - **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `RATE`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
 - **連線監督與安全停機**（`host/served/realmachine.py`、`host/link/linkcore.py` 幀層、`host/link/linksup.py` 握手與看門狗；對照 [`hardware/controller-g474.md`](hardware/controller-g474.md) §5–6）：

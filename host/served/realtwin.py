@@ -37,7 +37,7 @@ def home_plan(safety: Safety, rig: dict[str, Any], rate: float, start: ArrayLike
     (host/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own); its crank acceleration at the tick
     is held to the cap here (host/safety/accel.py: ValueError, refused before it runs; the runtime guard in realrun is the detector).
     `progress(stage, fraction)` hears each stage (a way out's walk its own: host/safety/guard.py), `cancelled()` stops a way out between samples."""
-    from ..safety.accel import check_poses, ticks
+    from ..safety import admission
     from ..dynamics import model_for
     from ..plan import plan_path
 
@@ -47,5 +47,5 @@ def home_plan(safety: Safety, rig: dict[str, Any], rate: float, start: ArrayLike
     say("timing the move", 0.0)
     plan = plan_path(model_for(rig), rate, [np.asarray(start, float), *pts[1:]], speed)
     say("checking the cranks' acceleration", 0.0)
-    check_poses(rig, ticks(plan, rate), rate, "the way there")
+    admission.move(rig, plan, rate, "the way there")  # the judge: host/safety/admission.py
     return plan

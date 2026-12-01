@@ -43,6 +43,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from .emu.inproc import assemble
     from .hostframe import block, drawn
     from .rate import HOST_HZ
+    from .safety import admission
     from .safety.guard import Safety
     from .scriptrun import ScriptRun
     from .served.realtwin import home_plan
@@ -59,7 +60,8 @@ def run(name: str, spaces: dict | None = None) -> dict:
         spaces.clear()
         safety = spaces[p.signature] = Safety(p.signature)
     home = home_plan(safety, p.rig, HOST_HZ, host.setpoint, p.home)
-    mode = host.mode = ScriptRun(name, home, runner.next)
+    script = admission.in_process(safety.mover, SCRIPTS[name], p.home, HOST_HZ)  # judged as served (host/safety/admission.py)
+    mode = host.mode = ScriptRun(name, home, runner.next, script=script)
     if mode.script.push:
         world.script_push(runner, mode, lambda: host.mode is mode)
     adr, start, T = drawn(p).adr, mode.t0 + home.T, mode.script.duration

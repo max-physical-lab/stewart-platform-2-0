@@ -30,6 +30,7 @@ from typing import Any
 import numpy as np
 
 from host.delivery import check_rate
+from host.safety import admission
 from host.dynamics import Dynamics, model_for
 from host.host import Follow, Host
 from host.emu.cmachine import CMachine
@@ -79,6 +80,7 @@ class Trial:
         base, approach = np.asarray(self.base, float), None
         if base.any():
             plan = plan_move(_planner(p.rig), self.rate, np.zeros(6), base, 0.5)
+            admission.move(p.rig, plan, self.rate, "the base move")  # judged as a served move is (host/safety/admission.py)
             approach = plan, p.t
         self.t_base = p.t + (approach[0].T if approach else 0.0)
         hb: Ball = self.host_ball or p.ball  # pyright: ignore[reportAssignmentType] — a Trial has a ball
