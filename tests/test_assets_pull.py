@@ -183,6 +183,13 @@ def test_two_lane_jobs_in_this_checkout_block_the_swap(tmp_path):
     assert "awk:" not in r.stderr and staged(b) == [], r.stderr
 
 
+def test_fresh_local_assets_place_the_job_as_before(tmp_path):
+    """Fresh here (assets-pull exit 0): run.sh goes on to its felix-first placement; nothing on the busy path (set -u) stops it."""
+    b = Box(tmp_path)
+    r = b.run("--dry", "-m", "0.5", "1", "true")
+    assert r.returncode == 0 and "place:" in r.stdout and "unbound" not in r.stderr, (r.stdout, r.stderr)
+
+
 def test_a_busy_checkout_sends_the_job_to_felix_in_run_and_in_the_dry_verdict(tmp_path):
     """The peer's copy is fresh but a job of this checkout runs here: run.sh places the job on felix (fits now, or queued there when it is
     full) and never runs it here on the stale products."""

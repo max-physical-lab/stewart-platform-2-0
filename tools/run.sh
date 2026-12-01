@@ -153,6 +153,7 @@ if [ $forced = 1 ]; then
   shippable || { echo "run: SP2_PLACE=$place: $why_not" >&2; exit 69; }
   go_remote "SP2_PLACE=$place"
 fi
+busy_peer=
 case $ap in
   0) ;;
   75) busy_peer=1 ;;
