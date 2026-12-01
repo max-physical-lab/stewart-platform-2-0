@@ -288,3 +288,74 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
         assert "pending" in CalStore(path).read()  # the journal is still open for reconcile
     finally:
         s.close()
+
+
+def _stale_until(s, monkeypatch, view, hold: float) -> list:
+    """Until `hold` link seconds after the first ORIGIN, status() answers `view` (a reading from before the ORIGIN), the way a reader that
+    stalled past the old 0.1 s sleep does. Returns the ORIGIN calls (the undo is a second one: it is not stalled)."""
+    m = s.machine
+    real_origin, real_status = m.origin, m.status
+    calls, until = [], []
+
+    def origin(turns, origin=None):
+        calls.append(dict(turns))
+        real_origin(turns, origin=origin)
+        if len(calls) == 1:
+            until.append(s.clock.now() + hold)
+
+    def status():
+        if len(calls) == 1 and until and s.clock.now() < until[0]:
+            return view
+        return real_status()
+
+    monkeypatch.setattr(m, "origin", origin)
+    monkeypatch.setattr(m, "status", status)
+    return calls
+
+
+def _stale_view(before, kind: str):
+    """A pre-ORIGIN reading as a stale status() gives it: plain (its old state and q), or the fault status() builds once the link is silent."""
+    if kind == "settled":
+        return before
+    return replace(before, state="fault", clearable=False, fault="link lost: no status for 80 ms (the G474 last said off)")
+
+
+@pytest.mark.parametrize("kind", ["settled", "fault"])
+def test_a_stale_reading_past_the_old_sleep_is_not_judged(tmp_path, monkeypatch, kind):
+    """The reading after ORIGIN is the pre-ORIGIN one for 0.2 s (past the old fixed 0.1 s sleep). It must not be judged (a wrong result would
+    be retried with a second ORIGIN, then undone); the first reading sent after the ORIGIN is the one that counts."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        before = s.machine.status()
+        truth = before.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
+        calls = _stale_until(s, monkeypatch, _stale_view(before, kind), hold=0.2)
+        out = rezero.rezero(s, truth, [0, 1, 4])
+        assert len(calls) == 1  # one ORIGIN: nothing was retried or undone
+        assert np.allclose(out["read"], truth[[0, 1, 4]], atol=1e-3)
+        assert "pending" not in CalStore(path).read() and CalStore(path).read()["turns"] == list(s.calib.turns)
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("kind", ["settled", "fault"])
+def test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_one(tmp_path, monkeypatch, kind):
+    """A reader that never catches up: the bounded wait ends, the stale reading is never the result, and the one ORIGIN is undone."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        before = s.machine.status()
+        truth = before.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
+        calls = _stale_until(s, monkeypatch, _stale_view(before, kind), hold=math.inf)
+        with pytest.raises(ValueError, match="fresh"):
+            rezero.rezero(s, truth, [0, 1, 4])
+        assert len(calls) == 2  # the ORIGIN and its undo, nothing else
+        doc = CalStore(path).read()
+        assert "pending" not in doc and doc["last_abort"]["rolled_back"] is True
+        assert np.allclose(s.machine.status().q, before.q, atol=1e-6)  # the G474 frame is back where it was
+    finally:
+        s.close()

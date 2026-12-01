@@ -41,6 +41,8 @@ from host.link.wire import N, QOK_ALL
 TOLERANCE = math.radians(1.0)  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
 ACTOR = "host:rezero"
 RECONCILE = "host:reconcile"
+FRESH_WAIT = 0.5  # link s for the first reading after an ORIGIN: a STATUS comes every tick (~1.25 ms), and a silence past LINK_TIMEOUT (50 ms) reads as a fault
+SETTLED = ("off", "stopped")  # the states an ORIGIN is taken in (firmware/g474/core/fw_config.c fw_origin: off or stopped only)
 
 
 def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
@@ -68,6 +70,22 @@ def _still(session, seconds: float = 0.3) -> np.ndarray:
     if not np.all(moved < STILL):  # (NaN: a leg with no angle: no)
         raise ValueError(f"legs {np.flatnonzero(~(moved < STILL)).tolist()} are moving or unknown: a zero is taken at rest")
     return b
+
+
+def _read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarray:
+    """The crank angles of the first STATUS the G474 sent after its clock read `sent_after` (the newest STATUS when ORIGIN's reply came, so
+    anything later was sent after the ORIGIN applied). A fault, or a state an ORIGIN is not taken in, is never returned. ValueError after
+    `wait` link s: no fresh reading, so nothing is judged from a stale one."""
+    m, clock = session.machine, session.clock
+    end = clock.now() + wait
+    while True:
+        st = m.status()
+        if st.state in SETTLED and st.now > sent_after:
+            return st.q.copy()
+        if clock.now() >= end:
+            raise ValueError(f"rezero: no fresh reading {wait:g} s after ORIGIN (the last status: {st.state}"
+                             + (f", {st.fault}" if st.fault else "") + ")")
+        clock.sleep(0.01)
 
 
 def _payload(legs: list[int], k_of: dict[int, int], want, new: Calib, floor0: dict[int, int]) -> dict:
@@ -139,7 +157,8 @@ def _undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict
 def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0,
            origin: dict | None = None) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
-    (a leg that reads wrong after ORIGIN is asked again, three times; then ORIGIN is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
+    (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
+    is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
     anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock)."""
     legs = sorted(set(int(i) for i in legs))
@@ -187,8 +206,8 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
                 moved = True
                 raise
             moved = True
-            session.clock.sleep(0.1)  # the next STATUS carries the relabelled q
-            read = m.status().q + new.zero_error
+            mark = m.status().now  # the reply to ORIGIN is in: a STATUS sent after this one carries the relabelled q
+            read = _read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
             miss = np.abs(read - want)[legs]
             if np.all(miss < TOLERANCE):
                 try:
