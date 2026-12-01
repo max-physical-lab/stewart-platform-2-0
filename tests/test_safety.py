@@ -6,6 +6,7 @@ import pytest
 from host.safety.guard import Safety
 from host.safety.wayout import SEPARATE, Exit, closing, deficits
 from space.collide import on_meshes
+from space.runtime import Report
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +59,7 @@ COLD = [0, 0, -30.25, 0, 0, 0]  # a cold machine on its R1 stops (R1 −25.7° a
 
 
 def test_closing_is_a_new_deficit_or_a_grown_one():
-    rep = {"pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}],
+    rep: Report = {"pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}],
            "joints": [{"leg": 1, "joint": "R1", "past": 0.004}]}
     before = deficits(rep, 1.5)
     assert before == {("pair", "x", "y"): pytest.approx(on_meshes(1.5) - 0.2), ("joint", 1, "R1"): 0.004}  # 2 mm is clear
@@ -69,7 +70,7 @@ def test_closing_is_a_new_deficit_or_a_grown_one():
     assert closing(before, {("pair", "x", "w"): 0.005}) is None  # at the margin's edge: the meshes' noise
 
 
-def _rep(d=None, past=None):
+def _rep(d=None, past=None) -> Report:
     return {"pairs": [] if d is None else [{"a": "legs/leg_0/p", "b": "legs/leg_1/q", "d": d}],
             "joints": [] if past is None else [{"leg": 1, "joint": "R1", "past": past}]}
 

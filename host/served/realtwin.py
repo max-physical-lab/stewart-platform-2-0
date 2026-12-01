@@ -4,11 +4,18 @@ needs (nothing simulated), and the certified, planned way home."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 
-def rig_of() -> dict:
+if TYPE_CHECKING:
+    from ..safety.guard import Safety
+
+
+def rig_of() -> dict[str, Any]:
     from space.scene import ASSETS
 
     return json.loads((ASSETS / "rig.json").read_text())
@@ -31,7 +38,8 @@ def twin_of(ball: str):
     return plant, safety
 
 
-def home_plan(safety, rig: dict, rate: float, start, home, speed: float = 0.5, cancelled=lambda: False, progress=None):
+def home_plan(safety: Safety, rig: dict[str, Any], rate: float, start: ArrayLike, home: ArrayLike, speed: float = 0.5,
+              cancelled: Callable[[], bool] = lambda: False, progress: Callable[[str, float], None] | None = None):
     """The way from `start` to `home` certified in the motion space (host/safety/guard.py move: ValueError if it leaves it) and planned
     (host/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own); its crank acceleration at the tick
     is held to the cap here (X68, host/safety/accel.py: ValueError, refused before it runs; the runtime guard in realrun is the detector).

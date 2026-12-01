@@ -1,6 +1,6 @@
 """`recover`: the way out of a fault that needs no one at the machine, when nothing is wrong that software cannot fix.
 
-The commonest fault is a drive supply that was cut and came back (2026-11-28: the supply restarted, every drive answered nothing for 3 x 150 ms,
+The commonest fault is a drive supply that was cut and came back (the supply restarted, every drive answered nothing for 3 x 150 ms,
 the G474 faulted; it never retries by itself). Then the drives are off or silent and hold no torque: the platform is at rest, so reading the
 legs again, releasing and rebooting cannot move it. The ladder, one rung per RETRY s on the loop, ends at state `off`, every leg's angle known
 (STATUS.qok all set; a drive that was silent takes its legs' angles away itself, and the reboot takes the whole turn nearest the last one):
@@ -12,23 +12,51 @@ release lets it fall; the operator supports the plate and releases. Not recovere
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Protocol
+
+from numpy.typing import NDArray
+import numpy as np
 
 from host.link import wire
+from host.machine import Status
 
 from host.refused import Refused
-
-if TYPE_CHECKING:
-    from host.cranklevel.rigengine import Engine
 
 RETRY, TIMEOUT = 2.0, 25.0  # s
 
 
-def _qok(eng: Engine) -> int:
+class _Clock(Protocol):
+    def now(self) -> float: ...
+
+
+class _Machine(Protocol):
+    """The machine the ladder drives: its status, and power actions (`reboot` takes a leg)."""
+
+    def status(self) -> Status: ...
+
+    def power(self, action: str, leg: int | None = None) -> None: ...
+
+
+class RecoverEngine(Protocol):
+    """The parts of the crank-level engine (host/cranklevel/rigengine.py Engine) the ladder reads and writes: its machine, clock,
+    the recovery's (since, last rung), its task and note, and its log."""
+
+    m: _Machine
+    clock: _Clock
+    recovering: tuple[float, float] | None
+    task: str
+    note: str
+
+    def th_now(self) -> NDArray[np.float64]: ...
+
+    def log(self, *a: object) -> None: ...
+
+
+def _qok(eng: RecoverEngine) -> int:
     return int(getattr(eng.m, "qok", wire.QOK_ALL))
 
 
-def begin(eng: Engine) -> None:
+def begin(eng: RecoverEngine) -> None:
     st = eng.m.status()
     if st.state not in ("fault", "off"):
         raise Refused(f"state {st.state} (recover is for fault or off)")
@@ -40,7 +68,7 @@ def begin(eng: Engine) -> None:
     eng.log("recover: from", st.state, f"qok {_qok(eng):#04x}", st.fault)
 
 
-def step(eng: Engine, st) -> None:
+def step(eng: RecoverEngine, st: Status) -> None:
     """One tick of the ladder while the machine is not on."""
     assert eng.recovering is not None
     t0, last = eng.recovering

@@ -63,7 +63,7 @@ def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
         corner = R @ [20, 10, 15]  # beside the prong, above the base: inside the L's hull
         assert Delaunay(pts).find_simplex(corner) >= 0
         assert all(Delaunay(p).find_simplex(corner) < 0 for p in cut)
-        assert max(np.ptp(p @ R[:, 2]) for p in cut) < 30 - 10.0004 + 2e-3  # the prong's piece: the prong
+        assert max(float(np.ptp(p @ R[:, 2])) for p in cut) < 30 - 10.0004 + 2e-3  # the prong's piece: the prong
 
 
 @pytest.mark.parametrize("name", ["legs/leg_0/rod_yoke/clamp_a", "legs/leg_0/rod_yoke/clamp_b",

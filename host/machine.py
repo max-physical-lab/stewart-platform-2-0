@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
+from numpy.typing import NDArray
 
 from plant.drive import TICK as DRIVE_TICK
 from plant.servo import RPM_MAX  # noqa: F401 — the host's default motor-speed cap (plant/servo.py), re-exported for host/
@@ -40,10 +41,10 @@ ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motio
 
 @dataclass(frozen=True)
 class Status:
-    t: np.ndarray  # s, when each drive's encoder was read: G474 time (its TIM's; host/link/clocksync.py maps it)
-    q: np.ndarray  # crank angles, rad (what the encoders say)
+    t: NDArray[np.float64]  # s, when each drive's encoder was read: G474 time (its TIM's; host/link/clocksync.py maps it)
+    q: NDArray[np.float64]  # crank angles, rad (what the encoders say)
     state: str = "on"  # the firmware's (host/link/wire.py STATES)
-    drives: tuple = ()  # each drive's: on, off, tripped, clearing
+    drives: tuple[str, ...] = ()  # each drive's: on, off, tripped, clearing
     fault: str | None = None
     clearable: bool = False  # a clear would take (stall trips only, or legs left tripped while off)
     now: float = math.nan  # G474 s when it went out

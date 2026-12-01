@@ -55,8 +55,8 @@ class CalibrationError(ValueError):
 @dataclass(frozen=True)
 class Calib:
     legmap: tuple
-    sign: tuple
-    turns: tuple
+    sign: tuple[int, ...]
+    turns: tuple[int, ...]
     zero: tuple
     meta: dict = field(default_factory=dict)
     current_ma: tuple = (CURRENT_DEFAULT,) * N

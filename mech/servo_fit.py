@@ -203,7 +203,7 @@ def main(argv: list[str]) -> None:
     streams = [stream(M.load(RESULTS / "raw" / f"{BLOCK}__{STREAM}.json.gz"))] + [
         stream(M.load(SB.RES / "raw" / f"{n}__{STREAM}.json.gz"), jr) for n in LOAD_FIT]
     x0 = np.log([0.002, 150.0, 800.0])
-    sol = least_squares(residuals, x0, args=(fit_segs, 0.0, 1.0, streams), x_scale=1.0, diff_step=1e-3)
+    sol = least_squares(residuals, x0, args=(fit_segs, 0.0, 1.0, streams), x_scale=1.0, diff_step=1e-3)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
     rms = lambda r: float(np.sqrt(np.mean(r ** 2)))  # steps: of the step; streams: of the sine amplitude
     # FF and ACC only act with acc > 0 (ṙ = 0 otherwise): the acc = 240 steps decide them
     grid = [(ff, a) for ff in (0.0, 1.0) for a in np.arange(1.0, 2.51, 0.05)]

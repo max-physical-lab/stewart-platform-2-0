@@ -116,9 +116,9 @@ def _solve(pr: Problem, x: np.ndarray, free: np.ndarray):
         y[free] = z
         return pr.res(y)
 
-    sol = least_squares(f, x[free], bounds=(pr.lo[free], pr.hi[free]), x_scale=pr.scale[free], diff_step=1e-4, max_nfev=80)
+    sol = least_squares(f, x[free], bounds=(pr.lo[free], pr.hi[free]), x_scale=pr.scale[free], diff_step=1e-4, max_nfev=80)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
     r = sol.fun
-    cov = np.linalg.pinv(sol.jac.T @ sol.jac) * float(r @ r) / max(len(r) - len(free), 1)
+    cov = np.linalg.pinv(sol.jac.T @ sol.jac) * float(r @ r) / max(len(r) - len(free), 1)  # pyright: ignore[reportCallIssue, reportOperatorIssue, reportArgumentType]  # the stub types jac as sparse|LinearOperator|dense; this solve takes the default dense jac
     out = x.copy()
     out[free] = sol.x
     return out, np.sqrt(np.diag(cov)), r
@@ -181,7 +181,7 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
                      np.log(j0 * j0n / j0_c) / SD_J0]
 
     x0 = np.log([f0.kp / p["kp"], f0.kv * (j0_c + jr) / j0_c / p["kv"], j0_c / j0n])  # (kv_eff = kv·J0/(J0 + Jr))
-    sol = least_squares(res, x0, x_scale=0.1, diff_step=0.02, max_nfev=12)
+    sol = least_squares(res, x0, x_scale=0.1, diff_step=0.02, max_nfev=12)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
     kp, kv, j0 = np.exp(sol.x) * np.array([p["kp"], p["kv"], j0n])
     kv_eff, c_acc = kv * j0 / (j0 + jr), j0n / (j0 + jr)
     pr = Problem(run, ratio, vdc, rpm)

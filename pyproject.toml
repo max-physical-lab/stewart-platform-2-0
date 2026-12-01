@@ -38,6 +38,7 @@ dev = [
     "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8.0",
     "ruff==0.17.1",
+    "scipy-stubs==1.18.1.1",
     "vulture>=2.16",
 ]
 
@@ -78,6 +79,8 @@ extend-immutable-calls = [
 
 [tool.basedpyright]
 typeCheckingMode = "basic"
+# host/safety is strict (basedpyright's per-path `strict`, same as a `# pyright: strict` header in each file).
+strict = ["host/safety"]
 pythonVersion = "3.13"
 venvPath = "."
 venv = ".venv"

@@ -18,15 +18,59 @@ import math
 import os
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import Protocol
+
+import numpy as np
+from numpy.typing import NDArray
 
 from . import continuity as c
 from ..link import wire
 from ..cal.calib import TURN, Calib
 from ..link.linkio import LinkError
+from ..machine import Status
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 NO_REFERENCE = "cal_pending: no last_q — confirm landing"
+
+
+class Clock(Protocol):
+    def now(self) -> float: ...
+
+
+class Log(Protocol):  # host/log's EventLog: add(kind, **fields)
+    def add(self, kind: str, **fields: object) -> object: ...
+
+
+class KeeperMachine(Protocol):
+    """The machine the keeper reads and sets (host/served/realmachine.py RealMachine, the link's facts): its clock, the calibration the
+    frame is counted in, qok, lost and rx (read: properties), the hold on Enable and the Enable check it installs (set). `jumps` is read
+    with getattr: the simulated machine has none."""
+
+    @property
+    def clock(self) -> Clock: ...
+
+    @property
+    def calib(self) -> Calib: ...
+
+    @property
+    def qok(self) -> int: ...
+
+    @property
+    def lost(self) -> str | None: ...
+
+    @property
+    def rx(self) -> float: ...
+
+    hold_enable: str | None
+    enable_check: Callable[[], None] | None
+
+    def status(self) -> Status: ...
+
+
+def _legs(q: NDArray[np.float64]) -> list[float]:
+    """The G474's angles as the continuity check and the file read them: a list of floats (the same values as the array's)."""
+    return [float(x) for x in q]
 
 
 class Pacer:
@@ -34,7 +78,10 @@ class Pacer:
     >= MIN_STEP since the last written (the clock is injected); `force` (stop/off, a rezero commit) skips both."""
 
     def __init__(self) -> None:
-        self.t, self.q, self.failures, self.failed_last = -math.inf, None, 0, False
+        self.t: float = -math.inf
+        self.q: tuple[float, ...] | None = None
+        self.failures: int = 0
+        self.failed_last: bool = False
 
     def due(self, now: float, q: Sequence[float], force: bool = False) -> bool:
         if force:
@@ -52,13 +99,15 @@ class Pacer:
 
 
 class Keeper:
-    def __init__(self, machine, path: str, log=None) -> None:
-        self.machine, self.path, self.log = machine, path, log
+    def __init__(self, machine: KeeperMachine, path: str, log: Log | None = None) -> None:
+        self.machine: KeeperMachine = machine
+        self.path: str = path
+        self.log: Log | None = log
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)  # (the state dir may be new on a host: the reference's tmp file lives beside it)
-        self.clock = machine.clock
+        self.clock: Clock = machine.clock
         self.pacer = Pacer()
         last = c.read_last_pose(path)  # (any frame: only the sequence number carries on from it)
-        self.seq = last.seq if last is not None else 0
+        self.seq: int = last.seq if last is not None else 0
         self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
         self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
         self._owed = False  # a clean stop's write is due and not yet made
@@ -69,7 +118,7 @@ class Keeper:
         self.thread: threading.Thread | None = None
         machine.enable_check = self.check  # (host/served/realmachine.py power: called before the hold check, at each Enable)
 
-    def frame(self, calib: Calib | None = None) -> dict:
+    def frame(self, calib: Calib | None = None) -> c.Frame:
         cal = self.machine.calib if calib is None else calib
         return {"sign": list(cal.sign), "turns": list(cal.turns), "cal_rev": cal.rev}
 
@@ -96,7 +145,7 @@ class Keeper:
         last = c.read_last_pose(self.path, self.frame())
         if last is None:
             return NO_REFERENCE
-        bad = [(i, v) for i, v in enumerate(c.classify(last.q, st.q, TURN)) if v.holds]
+        bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
         return "cal_pending: continuity " + "; ".join(_word(i, v) for i, v in bad)
@@ -121,10 +170,10 @@ class Keeper:
                 self._owed = True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
             self._prev = st.state
             force = self._owed
-            q, qok, now, frame = st.q, m.qok, self.clock.now(), self.frame()
+            q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
             if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
                 return  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
-            jumps = getattr(m, "jumps", 0)  # (after the sample: a relabel between the two is counted against it, never missed)
+            jumps: int = getattr(m, "jumps", 0)  # (after the sample: a relabel between the two is counted against it, never missed)
             ok = self._continuous(q, frame, jumps)
             if ok:
                 self._trail, self._jumps = tuple(q), jumps
@@ -135,7 +184,7 @@ class Keeper:
             if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
                 self._write(q, now, force, frame)
 
-    def _continuous(self, q, frame: dict, jumps: int) -> bool:
+    def _continuous(self, q: Sequence[float], frame: c.Frame, jumps: int) -> bool:
         """The reference may follow q: no hold pending, and no relabel since the last sample (before the first one, q as the file)."""
         if self.machine.hold_enable is not None:
             return False
@@ -143,7 +192,7 @@ class Keeper:
             return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)
         return jumps == self._jumps
 
-    def _write(self, q, now: float, force: bool, frame: dict) -> None:
+    def _write(self, q: Sequence[float], now: float, force: bool, frame: c.Frame) -> None:
         seq = self.seq + 1
         try:
             c.write_last_pose(self.path, q, frame, seq, time.time())
@@ -164,13 +213,15 @@ class Keeper:
         with self._lk:
             try:
                 st = m.status()
-                c.seed_last_pose(self.path, st.q, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
+                legs = _legs(st.q)
+                c.seed_last_pose(self.path, legs, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
             except Exception as e:  # (any failure: the commit stands, the hold is what is left to do)
                 self._hold(f"cal_pending: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
                 return
             self.seq += 1
-            self._trail, self._jumps = tuple(st.q), getattr(m, "jumps", 0)
-            self.pacer.wrote(self.clock.now(), st.q)
+            jumps: int = getattr(m, "jumps", 0)
+            self._trail, self._jumps = tuple(legs), jumps
+            self.pacer.wrote(self.clock.now(), legs)
             if self.held is not None:
                 if m.hold_enable == self.held:
                     m.hold_enable = None
@@ -194,7 +245,7 @@ class Keeper:
             except Exception as e:  # (a bad pass is logged; the session it keeps going)
                 self._note("housekeep_failed", why=repr(e))
 
-    def _note(self, kind: str, **kw) -> None:
+    def _note(self, kind: str, **kw: object) -> None:
         if self.log is not None:
             self.log.add("continuity", what=kind, **kw)  # (EventLog.add's first parameter is the kind: `what` is this keeper's own)
 

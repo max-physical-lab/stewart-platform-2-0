@@ -18,8 +18,8 @@ from host.refused import Refused  # the one refusal (host/refused.py)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
-STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
-          "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
+STATES: dict[str, tuple[str, ...]] = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
+                                     "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
 PLATFORM, CRANK = "platform", "crank-level"
 # No release guard on the pose (user, 12-01): released at any pose the machine reaches, 2.0's 16:1 gearbox holds the plate by its own
 # friction or lets it sink a little; the 5° tilt guard was 1.0's (no gearbox: it fell 65 mm from 23°), carried over by mistake. The
@@ -30,7 +30,7 @@ PLATFORM, CRANK = "platform", "crank-level"
 class View:
     """One instant of what the rules read (host/safety/powerview.py builds it)."""
     state: str
-    drives: tuple = ()
+    drives: tuple[str, ...] = ()
     clearable: bool = False
     qok: int = QOK_ALL
     link_lost: str | None = None  # the link's loss (RealMachine.lost)
@@ -121,9 +121,9 @@ def reboot_legs(v: View) -> list[int]:
     return [i for i in range(N) if not v.qok >> i & 1 and (i >= len(v.drives) or v.drives[i] == "off")]
 
 
-def can_all(v: View, c: Ctx) -> dict[str, dict]:
+def can_all(v: View, c: Ctx) -> dict[str, dict[str, object]]:
     """Every action's verdict now, for the pages (frame.power_can; host/hostframe.py encodes it as codes)."""
-    out = {}
+    out: dict[str, dict[str, object]] = {}
     for a in ("enable", "release", "clear"):
         r = verdict(a, v, Ctx(c.kind, c.rig))
         out[a] = {"ok": r.ok, "code": r.code, "message": r.message}

@@ -12,6 +12,12 @@ from host.cal.calibrate import HOME
 AMP = np.array([5, 5, 10, 3, 3, 4.0])
 
 
+def _closed(q):
+    """The crank of a pose that closes (the poses here do): the guard reads it."""
+    assert q is not None
+    return q
+
+
 def test_generated_motions_rest_on_home_at_both_ends_and_peak_at_amp():
     for s in (scriptgen.wave(AMP, 0.3, 10, mix=3, seed=1), scriptgen.brown(AMP, 0.5, 10, seed=2), scriptgen.chirp(AMP, 0.1, 2, 10)):
         x = np.array([s.trajectory(t) for t in np.arange(0, s.duration + 1e-9, 0.01)])
@@ -64,8 +70,8 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
     for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
         g, t = accel.AccelGuard(), 0.0
         for _ in range(3):  # at rest at home before
-            g.push(t, crank_q(np.asarray(HOME, float)))
+            g.push(t, _closed(crank_q(np.asarray(HOME, float))))
             t += 1 / RATE
         for i in range(int(slow.duration * RATE) + 2):
-            g.push(t, crank_q(HOME + slow.trajectory(min((i + phase) / RATE, slow.duration))))
+            g.push(t, _closed(crank_q(HOME + slow.trajectory(min((i + phase) / RATE, slow.duration)))))
             t += 1 / RATE

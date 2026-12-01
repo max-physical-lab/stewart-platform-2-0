@@ -20,8 +20,11 @@ home. `{type: script, name: excite, scale, secs, taper}` runs it, `{type: record
 from __future__ import annotations
 
 import threading
+from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from host.excite import home as stream_home
 
@@ -80,14 +83,14 @@ def params_for(name: str, msg: dict) -> dict:
     return {"poses": poses, "dwell": dwell, "move": move}
 
 
-def build(name: str, p: dict) -> Script:
+def build(name: str, p: Mapping[str, Any]) -> Script:
     """The script `name` with its run's numbers `p`, not yet held to the speed cap (the certify worker builds it from the same dict)."""
     if known(name) == POSE_HOLD:
         return pose_hold(p["poses"], p["dwell"], p["move"])
     return _REGISTRY[name].make(**{k: v for k, v in p.items() if k != "vmax"})
 
 
-def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
+def trajectory(script: Script, home: ArrayLike, rate: float) -> tuple[list[float], list[NDArray[np.float64]]]:
     """(times, poses) of `script` about `home` at the host's tick, the poses closer together than QUANT left out: what the motion space is asked."""
     seen, times, poses = set(), [], []
     for i in range(int(script.duration * rate) + 1):

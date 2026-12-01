@@ -5,7 +5,7 @@ measured: a boot takes it from CONFIG's per-leg window, right only near the pose
 reads 22.5 deg low), and the firmware's own continuity (fw_q_forget, a silent drive) does not survive a reset. So the host keeps the last angles it
 saw (`last_pose.json`, owner-written) and compares: a change of a whole number of turns, with no motion that small, is a relabelling.
 
-Pure: no I/O but `read_last_pose` / `write_last_pose`; stdlib only; `turn` is a parameter (the single TURN lives in host/cal/calib.py, P0.6).
+Pure: no I/O but `read_last_pose` / `write_last_pose`; stdlib only; `turn` is a parameter (the single TURN lives in host/cal/calib.py).
 """
 
 from __future__ import annotations
@@ -16,10 +16,18 @@ import os
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TypedDict
 
 AMBIGUOUS = 0.25  # of a turn: beyond it the two nearest whole turns are almost equally far and a wrong pick is a whole-turn error
 MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
 QOK_ALL = 0x3F  # == host.link.wiremsg.QOK_ALL (this module imports nothing of host)
+
+
+class Frame(TypedDict):
+    """What the whole turns of q were counted in: the calibration's sign and turns, and its rev (None: built in code)."""
+    sign: list[int]
+    turns: list[int]
+    cal_rev: int | None
 
 
 @dataclass(frozen=True)
@@ -36,7 +44,7 @@ class Verdict:
 
 def classify(last_q: Sequence[float], q: Sequence[float], turn: float) -> list[Verdict]:
     """Per leg: ok (same turn), flipped(k) (a whole number of turns away), ambiguous (between), no_data (a NaN/inf, or no last q)."""
-    out = []
+    out: list[Verdict] = []
     for a, b in zip(last_q, q, strict=True):
         if not (math.isfinite(a) and math.isfinite(b)):
             out.append(Verdict("no_data"))
@@ -55,7 +63,7 @@ def classify(last_q: Sequence[float], q: Sequence[float], turn: float) -> list[V
 @dataclass(frozen=True)
 class LastPose:
     q: tuple[float, ...]  # the G474's q (whole turns included), rad: not theta, not crank labels
-    frame: dict  # {"sign": [...], "turns": [...], "cal_rev": int | None}: what the whole turns of q were counted in
+    frame: Frame  # what the whole turns of q were counted in
     seq: int
     t: float  # utc
 
@@ -63,12 +71,12 @@ class LastPose:
 N_LEGS = 6  # the length a file read without a frame must have (with one: len(sign) == len(turns) == len(q))
 
 
-def read_last_pose(path: str, frame: dict | None = None) -> LastPose | None:
+def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
     """None (= unknown: fail closed) for a missing, unparseable or malformed file, and, given `frame`, for another sign/turns than it was written under."""
     try:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
-        q, fr = tuple(float(x) for x in d["q_rad"]), dict(d["frame"])
+        q, fr = tuple(float(x) for x in d["q_rad"]), d["frame"]
         if d["v"] != 1 or not q or not all(map(math.isfinite, q)) or not {"sign", "turns"} <= fr.keys():
             return None
         if not len(q) == len(fr["sign"]) == len(fr["turns"]) or (frame is None and len(q) != N_LEGS):
@@ -80,7 +88,7 @@ def read_last_pose(path: str, frame: dict | None = None) -> LastPose | None:
         return None
 
 
-def write_last_pose(path: str, q: Sequence[float], frame: dict, seq: int, t: float) -> None:
+def write_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float) -> None:
     """tmp -> fsync -> os.replace: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
     A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN."""
     body = json.dumps({"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q]}, separators=(",", ":"), allow_nan=False)
@@ -110,7 +118,7 @@ def may_write(*, linked: bool, state: str, qok: int, q: Sequence[float], age_s: 
     return reference_ok and linked and state != "fault" and qok == QOK_ALL and age_s <= MAX_AGE_S and all(math.isfinite(x) for x in q)
 
 
-def seed_last_pose(path: str, q: Sequence[float], frame: dict, seq: int, t: float, *, qok: int) -> None:
+def seed_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float, *, qok: int) -> None:
     """The only way a reference starts (or is replaced against a disagreeing one): at a rezero commit (`calrun.zero.apply`, an ORIGIN the
     operator confirmed), with every leg's angle known. Not from the periodic path (`may_write` needs `reference_ok`)."""
     if qok != QOK_ALL or not all(math.isfinite(x) for x in q):

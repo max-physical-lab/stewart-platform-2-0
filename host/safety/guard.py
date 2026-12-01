@@ -62,25 +62,55 @@ from __future__ import annotations
 import json
 import math
 from collections import deque
+from collections.abc import Callable
+from typing import TypedDict, TypeIs
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from space.scene import ASSETS
 from space.space import FAST
 from space.runtime import Space, SpaceState, server
 
 from .escape import descend, route
-from .wallgate import WallGate
+from .wallgate import Reply, WallGate
 from .wayout import WAY_STEP, Exit
 
+_WARM: set[str] = set()  # what this process has compiled of the space's queries (Safety._warm)
 
-_WARM: set = set()  # what this process has compiled of the space's queries (Safety._warm)
+
+class _Home(TypedDict):
+    pose: list[float]
 
 
-def wire_of(msg: tuple) -> dict:
+class _Band(TypedDict):  # an axis's or a crank's range (deg, mm)
+    min: float
+    max: float
+
+
+class _Motion(TypedDict):  # the keys of web/assets/motion_space.json the guard reads (space/ certifies the file)
+    home: _Home
+    extents: list[_Band]
+    crank: list[_Band]
+
+
+def _quiet(stage: str, fraction: float) -> None:
+    """A progress hearer that hears nothing."""
+
+
+def _is_ranges(reply: object) -> TypeIs[dict[str, object]]:
+    return isinstance(reply, dict)
+
+
+def _ranges_reply(reply: object) -> dict[str, object]:
+    assert _is_ranges(reply)  # the wall's ranges reply (wallgate.Work.ranges)
+    return reply
+
+
+def wire_of(msg: Reply) -> dict[str, object]:
     """One of the wall's replies (host/safety/wallgate.py: ("ranges", page, reply) | ("error", what, text, …)) as the wire says it."""
     if msg[0] == "ranges":
-        return {"type": "ranges", "to": msg[1], **msg[2]}
+        return {"type": "ranges", "to": msg[1], **_ranges_reply(msg[2])}
     if msg[0] == "error":
         return {"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"}
     raise ValueError(f"no wire form for the wall's {msg[0]!r} reply")
@@ -88,25 +118,25 @@ def wire_of(msg: tuple) -> dict:
 
 class Safety:
     def __init__(self, signature: str | None = None, srv: SpaceState | None = None, walks: bool = False,
-                 background: bool = False):
+                 background: bool = False) -> None:
         """`srv`: the engine (space/runtime.py; default this process's); `walks`: this one walks ways out
         (the certify worker's: host/safety/certify.py), warmed for them; `background`: the stream's walks and
         slider ranges in their own process (the server's). The stream's platform is the wall's
         (host/safety/wallgate.py), not one here."""
-        self.srv = srv or server()
+        self.srv: SpaceState = srv or server()
         if signature is not None and self.srv.signature != signature:
             raise RuntimeError(f"motion space {self.srv.signature} is not the plant's {signature}: npm run space")
         self.mover = Space(self.srv)  # moves are certified on this one
-        self.cursor = np.zeros(6)  # the last certified stream pose handed on
+        self.cursor: NDArray[np.float64] = np.zeros(6)  # the last certified stream pose handed on
         self.limit: str | None = None  # why the last stream target was cut short
         self.anchored = False  # a stream started (start) and not ended since: its targets walk on
-        self.chain: deque = deque()  # certified stream poses back from the gate, not yet handed on
+        self.chain: deque[Reply] = deque()  # certified stream poses back from the gate, not yet handed on
         self.wall = WallGate(background, signature)  # the stream's walks and the slider ranges (host/safety/wallgate.py)
-        self.replies: list = []  # the gate's other replies since the last poll (ranges, errors)
-        space = json.loads((ASSETS / "motion_space.json").read_text())
+        self.replies: list[Reply] = []  # the gate's other replies since the last poll (ranges, errors)
+        space: _Motion = json.loads((ASSETS / "motion_space.json").read_text())
         self.refuge = np.array(space["home"]["pose"], float)
-        self.crank = space.get("crank")  # each crank's range in deg (hello.crank: the timeline's bands), from the same file as the extent
-        self.extent = [[e["min"] for e in space["extents"]], [e["max"] for e in space["extents"]]]  # per axis, certified
+        self.crank: list[_Band] | None = space.get("crank")  # each crank's range in deg (hello.crank: the timeline's bands), from the same file as the extent
+        self.extent: list[list[float]] = [[e["min"] for e in space["extents"]], [e["max"] for e in space["extents"]]]  # per axis, certified
         self._warm(walks)
 
     def _warm(self, walks: bool) -> None:
@@ -139,7 +169,7 @@ class Safety:
         self.mover.close()
         self.wall.close()
 
-    def start(self, pose) -> None:
+    def start(self, pose: ArrayLike) -> None:
         """A stream starts where the host comes to rest (`pose`), which must be inside
         the wall its walks keep to (ValueError: outside, a move takes the way out;
         one fast check here, ~5 ms, once per stream)."""
@@ -158,19 +188,19 @@ class Safety:
         self.anchored, self.limit = False, None
         self.chain.clear()
 
-    def send(self, target) -> None:
+    def send(self, target: ArrayLike) -> None:
         """Walk toward `target` (host/safety/wallgate.py): its certified poses come back to `poll`, in order. ValueError: no start."""
         if not self.anchored:
             raise ValueError("the stream has no start: start it where the host rests")
         self.wall.stream(np.asarray(target, float))
 
-    def stream(self, target) -> np.ndarray | None:
+    def stream(self, target: ArrayLike) -> NDArray[np.float64] | None:
         """`send`, then `poll`: the next certified pose to hand on (the target if reachable, else where the walk stopped); None if
         none is back yet."""
         self.send(target)
         return self.poll()
 
-    def poll(self) -> np.ndarray | None:
+    def poll(self) -> NDArray[np.float64] | None:
         """The oldest certified stream pose back and not handed on (cursor and limit
         with it), None if none; the gate's other replies go to `replies`. A refused
         start or a dead gate ends the stream (unanchored: the next target restarts it)."""
@@ -184,10 +214,12 @@ class Safety:
         if not self.chain:
             return None
         got = self.chain.popleft()
-        self.cursor, self.limit = np.array(got[2], float), got[3]
+        limit = got[3]
+        self.cursor = np.array(got[2], float)
+        self.limit = limit if isinstance(limit, str) else None  # the walk's why: a str, or None (it reaches)
         return self.cursor.copy()
 
-    def drain(self) -> list[dict]:
+    def drain(self) -> list[dict[str, object]]:
         """The gate's replies since the last poll, as the wire says them (`ranges` to the page that asked, `error` to every page):
         the one decoding of the wall's tuples (host/served/realwall.py)."""
         out = [wire_of(m) for m in self.replies]
@@ -199,12 +231,13 @@ class Safety:
         """The stream's latest target not walked and handed on yet (the frame's `walking`)."""
         return self.wall.walking or bool(self.chain)
 
-    def outside(self, start) -> bool:
+    def outside(self, start: ArrayLike) -> bool:
         """Resting outside the space: a move from `start` is a way out (seconds: host/safety/certify.py)."""
         self.mover.reset()
         return self.mover.check(start, FAST) is not None
 
-    def move(self, start, target, cancelled=lambda: False, progress=None, enter: bool = False) -> list[np.ndarray]:
+    def move(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool] = lambda: False,
+             progress: Callable[[str, float], None] | None = None, enter: bool = False) -> list[NDArray[np.float64]]:
         """The certified waypoints [start, …, target] of a move (ValueError: refused): in the
         space, the straight line; from a rest outside it, its way out (`cancelled()` stops it
         between samples; `progress(stage, fraction)` hears how far each stage is; `enter`: only
@@ -212,7 +245,7 @@ class Safety:
         m = self.mover
         m.reset()  # its verdict is the pose's alone, whatever was asked before (space/runtime.py)
         if m.check(start, FAST) is not None:  # resting outside the space: on its stops, collapsed onto its parts
-            points = self._way_out(start, target, cancelled, progress or (lambda stage, f: None), enter)
+            points = self._way_out(start, target, cancelled, progress or _quiet, enter)
             self.limit = None
             return points
         w = m.segment(target, meshes=FAST)
@@ -223,7 +256,8 @@ class Safety:
         self.limit = None
         return [np.asarray(start, float), np.asarray(target, float)]
 
-    def _way_out(self, start, target, cancelled, progress, enter: bool = False) -> list[np.ndarray]:
+    def _way_out(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool],
+                 progress: Callable[[str, float], None], enter: bool = False) -> list[NDArray[np.float64]]:
         """A move from outside the space that only leaves what it rests on (ValueError if none):
         the straight line, else down the deficits first (host/safety/escape.py); from where it is in
         the space, routed to the target (`enter`: it ends there)."""
@@ -231,7 +265,7 @@ class Safety:
         stop = m.check(target, FAST)
         if stop is not None:
             raise ValueError(f"the target is outside the motion space ({stop['text']})")
-        tried = []
+        tried: list[str] = []
         for aim in [target] + ([self.refuge] if not np.allclose(target, self.refuge) else []):
             try:
                 points, c = self._out(start, aim, cancelled, progress)
@@ -247,7 +281,8 @@ class Safety:
         rest = route(m, c, target, progress, via=self.refuge, cancelled=cancelled)
         return points + ([] if len(rest) == 1 else [c, *rest[:-1]]) + [np.asarray(target, float)]
 
-    def _out(self, start, aim, cancelled, progress) -> tuple[list[np.ndarray], np.ndarray]:
+    def _out(self, start: ArrayLike, aim: ArrayLike, cancelled: Callable[[], bool],
+             progress: Callable[[str, float], None]) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
         """(waypoints from start, c in the space): the straight line toward `aim`, else down first."""
         try:
             return self._straight_out(start, aim, cancelled, progress)
@@ -259,7 +294,8 @@ class Safety:
             except ValueError as down:
                 raise ValueError(f"the straight line: {straight}; down what it rests on: {down}") from None
 
-    def _straight_out(self, start, target, cancelled, progress) -> tuple[list[np.ndarray], np.ndarray]:
+    def _straight_out(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool],
+                      progress: Callable[[str, float], None]) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
         """([start], c): the straight line's samples fed to the rule until c is in the space."""
         m = self.mover
         a = np.asarray(start, float)

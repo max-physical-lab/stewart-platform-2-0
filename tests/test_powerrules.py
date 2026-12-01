@@ -125,5 +125,5 @@ def test_a_continuity_hold_is_drawn_before_enable_is_pressed():
 
     v = View("off", ("off",) * 6, held="cal_pending: continuity leg 4 k=+1 Δ=22.5°")
     got = can_all(v, Ctx("real"))["enable"]
-    assert not got["ok"] and got["code"] == "cal_pending" and "leg 4" in got["message"]
+    assert not got["ok"] and got["code"] == "cal_pending" and "leg 4" in str(got["message"])
     assert can_all(View("off", ("off",) * 6), Ctx("real"))["enable"]["ok"]

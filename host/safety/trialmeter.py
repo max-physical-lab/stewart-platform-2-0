@@ -1,4 +1,4 @@
-"""A trial (08 §P5.4): one bounded run of a mode on a real or emulated machine, sampled while it runs and judged by its stage's
+"""A trial: one bounded run of a mode on a real or emulated machine, sampled while it runs and judged by its stage's
 checks (host/safety/ladder.py STAGES). The meter reads only what the caller hands it: a watchdog samples it at 20 Hz under the runner's
 lock, and nothing here plans. Pure: no I/O, no clock of its own.
 
@@ -10,13 +10,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from host.cal.calfile import Check
 
-from .ladder import STAGES, Evidence
+from .ladder import STAGES, CheckEntry, Evidence, Summary
 
 SAMPLE_HZ = 20.0  # the watchdog's sampling rate (not the tick's)
 TRIAL_MAX_S = 120.0
@@ -47,7 +47,7 @@ class Trial:
 class Meter:
     """Accumulates one trial's samples. `home` (mm, deg) and `radius_mm` (the plate's) are what the checks measure against."""
 
-    def __init__(self, trial: Trial, home, radius_mm: float):
+    def __init__(self, trial: Trial, home: ArrayLike, radius_mm: float):
         self.trial, self.home, self.radius = trial, np.asarray(home, float), radius_mm
         self.n = 0
         self.dev = 0.0  # max |xyz − home| (mm) over the second half
@@ -61,7 +61,7 @@ class Meter:
         self.est_margin = math.inf  # min (radius − |estimate|) (mm) over the estimates
         self.est_any = False
 
-    def sample(self, t: float, pose, *, lost: bool = False, seen: bool | None = None, est=None) -> None:
+    def sample(self, t: float, pose: ArrayLike, *, lost: bool = False, seen: bool | None = None, est: ArrayLike | None = None) -> None:
         """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `est`: the ball estimate (mm, plate frame)."""
         p = np.asarray(pose, float)
         self.n += 1
@@ -84,7 +84,7 @@ class Meter:
             self.est_any = True
             self.est_margin = min(self.est_margin, self.radius - float(np.hypot(*np.asarray(est, float)[:2])))
 
-    def summary(self, ended: str, overrun: float) -> dict[str, Any]:
+    def summary(self, ended: str, overrun: float) -> Summary:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
         seen_frac = self.seen / self.after if self.after else 0.0
         worst = math.inf if self.bad else self.dev
@@ -94,18 +94,18 @@ class Meter:
                 "est_margin_mm": self.est_margin if self.est_any else -math.inf}
 
 
-def verdict(stage: str, summary: dict[str, Any]) -> tuple[bool, list[Check]]:
+def verdict(stage: str, summary: Summary) -> tuple[bool, list[Check]]:
     """(passed, the checks): passed when every check of the stage holds."""
     checks = STAGES[stage].checks(summary)
     return all(c.ok for c in checks), checks
 
 
-def judge(trial: Trial, summary: dict[str, Any], *, machine: str, sig: str, run: str | None = None, rig_sha: str | None = None,
+def judge(trial: Trial, summary: Summary, *, machine: str, sig: str, run: str | None = None, rig_sha: str | None = None,
           git: str | None = None, at: datetime | None = None) -> Evidence:
     """The evidence of a finished trial: what the ladder keeps (host/safety/ladder.py Ladder.add), passed or not."""
     ok, checks = verdict(trial.stage, summary)
     when = (at or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    entries: list[CheckEntry] = [{"name": c.name, "value": c.value, "limit": c.limit, "ok": c.ok} for c in checks]
     return Evidence(stage=trial.stage, mode=trial.mode, machine=machine, scale=trial.scale, secs=trial.secs,
                     ended=summary["ended"], ok=ok and summary["ended"] == "done",
-                    checks=[{"name": c.name, "value": c.value, "limit": c.limit, "ok": c.ok} for c in checks],
-                    sig=sig, at=when, run=run, rig_sha=rig_sha, git=git)
+                    checks=entries, sig=sig, at=when, run=run, rig_sha=rig_sha, git=git)

@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import weakref
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -166,7 +167,7 @@ class HelloView:
     ctrl_hz: float
     mode: str
     modes: list
-    readiness: dict
+    readiness: Mapping[str, object]
     scene: str
     power: str
     paused: bool

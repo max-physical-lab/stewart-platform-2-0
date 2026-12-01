@@ -1,7 +1,7 @@
-"""The real machine's ladder (08 §4.4, §5): what each stage needs and what its trial must show, the scale each run may take, and
+"""The real machine's ladder: what each stage needs and what its trial must show, the scale each run may take, and
 the evidence of passed trials on disk (`ladder.json`, sp2.ladder/1). A stage opens on the real machine only from evidence of a
-real machine's trial; emulator evidence lives in its own file, and an emulator run never opens a real stage. The thresholds are a
-proposal (08 §5, U8 to confirm): this file is the one place the program reads them from.
+real machine's trial; emulator evidence lives in its own file, and an emulator run never opens a real stage. The thresholds are the
+bring-up proposal, not yet confirmed: this file is the one place the program reads them from.
 
 Graded stages run at a ladder of scales (FIRST_SCALE, then RUNG × the largest that passed, up to 1); the others run at FIRST_SCALE.
 """
@@ -13,9 +13,9 @@ import hashlib
 import json
 import os
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 from host.cal.calfile import Check
 
@@ -30,7 +30,7 @@ def max_scale(done: float) -> float:
     return min(1.0, max(FIRST_SCALE, RUNG * done) + 1e-9)
 
 
-def scale_ok(scale, allowed: float, what: str, why: str = "") -> float:
+def scale_ok(scale: object, allowed: float, what: str, why: str = "") -> float:
     """`scale` as a run's (a number in (0, allowed]): the one check every start makes (a mode, a script, a trial). ValueError says the
     allowance: `what` names the run, `why` follows the allowance (its stage, its rung)."""
     if not isinstance(scale, (int, float)) or isinstance(scale, bool) or not 0 < scale <= allowed + 1e-12:
@@ -38,11 +38,34 @@ def scale_ok(scale, allowed: float, what: str, why: str = "") -> float:
     return float(scale)
 
 
-def _c(name: str, value: Any, limit: str, ok: Any) -> Check:
+class Summary(TypedDict):
+    """What a stage's checks read: a trial's summary (host/safety/trialmeter.py Meter.summary)."""
+    ended: str
+    tier: str
+    secs: float
+    dev_mm: float
+    roll_deg: float
+    pitch_deg: float
+    overrun: float
+    lost: bool
+    seen_frac: float
+    lost_resets: int
+    est_margin_mm: float
+
+
+class CheckEntry(TypedDict):
+    """One check as the evidence keeps it (Check's fields)."""
+    name: str
+    value: float | str | bool | None
+    limit: str
+    ok: bool
+
+
+def _c(name: str, value: float | str | bool | None, limit: str, ok: object) -> Check:
     return Check(name, value, limit, bool(ok))
 
 
-def _balance_checks(s: dict[str, Any]) -> list[Check]:
+def _balance_checks(s: Summary) -> list[Check]:
     """S1's trial: ended done, at least 10 s, the second half inside 1.0 mm and 0.3° of home, no overrun, no lost reading."""
     tilt = max(s["roll_deg"], s["pitch_deg"])
     return [
@@ -55,11 +78,11 @@ def _balance_checks(s: dict[str, Any]) -> list[Check]:
     ]
 
 
-def s1_checks(s: dict[str, Any]) -> list[Check]:
+def s1_checks(s: Summary) -> list[Check]:
     return _balance_checks(s)
 
 
-def s2_checks(s: dict[str, Any]) -> list[Check]:
+def s2_checks(s: Summary) -> list[Check]:
     """S1's, plus: the ball seen in >= 80 % of the samples after the first sighting, no LOST reset after it, and the estimate
     at least 20 mm inside the plate."""
     return _balance_checks(s) + [
@@ -74,7 +97,7 @@ class Stage:
     name: str
     modes: frozenset[str]
     graded: bool  # runs at a ladder of scales (True) or at FIRST_SCALE (False)
-    checks: Callable[[dict[str, Any]], list[Check]]  # the trial's pass conditions, over Meter.summary()
+    checks: Callable[[Summary], list[Check]]  # the trial's pass conditions, over Meter.summary()
 
 
 STAGES = {
@@ -90,8 +113,8 @@ def stage_of(mode: str, camera: bool) -> str | None:
     return next((name for name, st in STAGES.items() if mode in st.modes), None)
 
 
-def signature(*parts: Any) -> str:
-    """D7: the sha256 (16 hex) of the canonical JSON of what the evidence depends on (calibration, applied, rig)."""
+def signature(*parts: object) -> str:
+    """The sha256 (16 hex) of the canonical JSON of what the evidence depends on (calibration, applied, rig)."""
     blob = json.dumps(parts, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
@@ -105,25 +128,50 @@ class Evidence:
     secs: float
     ended: str
     ok: bool
-    checks: list[dict[str, Any]]
+    checks: list[CheckEntry]
     sig: str
     at: str
     run: str | None = None
     rig_sha: str | None = None
     git: str | None = None
 
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+    def to_dict(self) -> Entry:
+        return {"stage": self.stage, "mode": self.mode, "machine": self.machine, "scale": self.scale, "secs": self.secs,
+                "ended": self.ended, "ok": self.ok, "checks": self.checks, "sig": self.sig, "at": self.at, "run": self.run,
+                "rig_sha": self.rig_sha, "git": self.git}
 
 
-def status(lad: Ladder, sig: str) -> dict[str, Any]:
-    """What `ladder.status` answers (08 §P5.5): each stage's done scale, its allowance, whether it has passed, and the signature."""
+class Entry(TypedDict):
+    """One line of the evidence file: an Evidence as its dict (Evidence.to_dict)."""
+    stage: str
+    mode: str
+    machine: str
+    scale: float
+    secs: float
+    ended: str
+    ok: bool
+    checks: list[CheckEntry]
+    sig: str
+    at: str
+    run: str | None
+    rig_sha: str | None
+    git: str | None
+
+
+class Store(TypedDict):
+    """The evidence file's document (sp2.ladder/1)."""
+    schema: str
+    entries: list[Entry]
+
+
+def status(lad: Ladder, sig: str) -> dict[str, object]:
+    """What `ladder.status` answers: each stage's done scale, its allowance, whether it has passed, and the signature."""
     return {"sig": sig, "machine": lad.machine,
             "stages": {n: {"graded": st.graded, "done": lad.done(n, sig), "allowed": lad.allowed(n, sig), "passed": lad.passed(n, sig)}
                        for n, st in STAGES.items()}}
 
 
-def _atomic(path: Path, doc: dict[str, Any]) -> None:
+def _atomic(path: Path, doc: Store) -> None:
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(doc, indent=1, sort_keys=True))
     os.replace(tmp, path)
@@ -135,7 +183,7 @@ class Ladder:
     def __init__(self, store: Path | None, machine: str):
         self.store, self.machine = store, machine
 
-    def _load(self) -> list[dict[str, Any]]:
+    def _load(self) -> list[Entry]:
         if self.store is None or not self.store.exists():
             return []
         doc = json.loads(self.store.read_text())
@@ -153,7 +201,7 @@ class Ladder:
             entries.append(ev.to_dict())
             _atomic(self.store, {"schema": SCHEMA, "entries": entries})
 
-    def _ok(self, stage: str, sig: str) -> list[dict[str, Any]]:
+    def _ok(self, stage: str, sig: str) -> list[Entry]:
         return [e for e in self._load() if e["stage"] == stage and e["sig"] == sig and e["machine"] == self.machine and e["ok"]]
 
     def done(self, stage: str, sig: str) -> float:

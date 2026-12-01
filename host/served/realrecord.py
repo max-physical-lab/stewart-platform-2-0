@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Mapping, Sequence
+from typing import Any
 from pathlib import Path
 
 from core import paths
@@ -78,7 +80,8 @@ class ServedRecording:
         return self._tap.run()
 
 
-def make(run: RunLog, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
+def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, Any], out: str,
+         sent: Sequence[object] | None = None, tapes: str | None = None) -> dict[str, object]:
     """The recording's files, made in the certify worker (host/safety/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/tapes/tape_export.py export; the run list, index.json,
     made again) -> {name, path, samples}. meta.git and meta.calibration_sha (the source's commit, the calibration file as it is now) come

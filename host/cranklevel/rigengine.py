@@ -44,6 +44,7 @@ HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 8
 class Engine:
     _last_t: float | None = None  # the previous tick's link time (tick's period); class default: a partial engine has none yet
     stream: StreamFilter | None = None  # the stream: the one stream filter (host/setpoint.py) on the crank rig's budget (host/streamparts.py)
+
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = ""):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
         self.s, self.m, self.clock = session, session.machine, session.clock

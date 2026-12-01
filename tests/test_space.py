@@ -11,7 +11,7 @@ from space.runtime import Space, SpaceError
 def test_a_walk_stops_at_the_first_violation_and_stays_there():
     s = Space()
     w = s.segment([0, -80, 0, 0, 0, 0])  # (the 108.6 mm crank: -60 is inside the space now)
-    assert w.stop and w.stop["type"] in ("clearance", "collision") and "rod_yoke" in w.stop["text"]
+    assert w.stop and w.stop["type"] in ("clearance", "collision") and "rod_yoke" in str(w.stop["text"])
     assert -80 < w.pose[1] < -62 and 0 < w.u < 1  # -71.2 with the meshes' slack (space/collide.py SLACK)
     assert np.allclose(s.pose(), w.pose)
     assert s.check(w.pose) is None
@@ -22,7 +22,7 @@ def test_check_moves_to_feasible_poses_only():
     assert s.check([0, 0, 10, 0, 0, 0]) is None
     stop = s.check([0, 0, 0, 30, 0, 0])  # past the R1 limit (roll 25.8 from home: the slice below)
     assert stop is not None
-    assert stop["type"] == "joint" and stop["joint"] == "R1" and "R1 limit" in stop["text"]
+    assert stop["type"] == "joint" and stop["joint"] == "R1" and "R1 limit" in str(stop["text"])
     assert np.allclose(s.pose(), [0, 0, 10, 0, 0, 0])
 
 
@@ -49,7 +49,8 @@ def test_a_path_stops_on_the_segment_that_leaves_the_space():
 def test_slice_from_home_matches_the_r1_limit():
     r = Space().slice(3, 1)
     assert r["kinematic"]["value"] >= r["scan"]["value"] >= r["certify"]["value"]
-    assert 22 < r["certify"]["value"] < 30 and r["certify"]["stop"]["type"] == "joint"  # 25.8 (the 108.6 mm crank)
+    stop = r["certify"]["stop"]
+    assert 22 < r["certify"]["value"] < 30 and stop is not None and stop["type"] == "joint"  # 25.8 (the 108.6 mm crank)
 
 
 def test_bad_requests_raise():

@@ -2,6 +2,7 @@
 missing item, or runs at the stage, tier and scale the ladder allows. And the ladder's status for the hub. Pure: snapshots, tmp files."""
 
 import pytest
+from typing import Any
 
 from host.served import realmodes
 from host.safety import modegate
@@ -81,7 +82,7 @@ def test_base_is_balance_s_only_and_only_home_is_offered():
 
 def test_the_ladder_status_the_hub_answers(tmp_path):
     passed_s1(tmp_path / "l.json", 0.25)
-    doc = status(Ladder(tmp_path / "l.json", "real"), SIG)
+    doc: dict[str, Any] = status(Ladder(tmp_path / "l.json", "real"), SIG)
     assert doc["sig"] == SIG and doc["machine"] == "real" and set(doc["stages"]) == {"S1", "S2"}  # (prune B: Balance only)
     assert doc["stages"]["S1"]["passed"] and not doc["stages"]["S2"]["passed"] and doc["stages"]["S2"]["allowed"] == pytest.approx(0.25)
 

@@ -68,7 +68,8 @@ def test_no_last_q_fails_closed_then_seeds(emu):
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
     lp = _last(s)
-    other = {**s.keeper.frame(), "turns": [t + 1 for t in s.keeper.frame()["turns"]]}
+    f = s.keeper.frame()
+    other = c.Frame(sign=f["sign"], turns=[t + 1 for t in f["turns"]], cal_rev=f["cal_rev"])
     c.write_last_pose(_path(s), list(lp.q), other, lp.seq + 1, lp.t)  # out of band: the file's turns are not the calibration's
     s.keeper.held, s.machine.hold_enable = None, None  # (the file was changed out of band: judged afresh, at the next Enable)
     with pytest.raises(ValueError, match="no last_q"):

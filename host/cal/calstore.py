@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 
 from . import calhist
 from .calhist import Entry, canonical
@@ -109,7 +110,7 @@ class CalStore:
             raise _error(f"{self.path}: a calibration is a JSON object, not {type(doc).__name__}")
         return doc
 
-    def read(self) -> dict:
+    def read(self) -> dict[str, Any]:  # a JSON object: its keys are the consumers' (the store checks only that it is an object)
         return self._parse(self._bytes())
 
     def rev(self) -> int:

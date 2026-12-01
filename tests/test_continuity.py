@@ -13,7 +13,7 @@ from host.safety import continuity as c
 from host.safety.lastpose import HOUSEKEEP, Keeper, Pacer
 
 from host.cal.rezero import TURN  # one crank turn (the single definition, host/cal/rezero.py)
-FRAME = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
+FRAME: c.Frame = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
 GOOD: dict[str, Any] = dict(linked=True, state="off", qok=0x3F, q=[0.1] * 6, age_s=0.05, reference_ok=True)
 
 
@@ -92,9 +92,9 @@ def test_no_last_q_is_unknown(tmp_path):
     assert c.read_last_pose(str(p), FRAME) is None  # not finite
     c.write_last_pose(str(p), [0.1] * 6, FRAME, 1, 1.0)
     assert c.read_last_pose(str(p), FRAME) is not None
-    assert c.read_last_pose(str(p), {**FRAME, "turns": [0, -1, -1, -1, 0, 0]}) is None  # turns edited out of band
-    assert c.read_last_pose(str(p), {**FRAME, "sign": [1, 1, 1, 1, 1, -1]}) is None
-    assert c.read_last_pose(str(p), {**FRAME, "cal_rev": 99}) is not None  # a new revision of the same sign/turns is still the same frame
+    assert c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=[0, -1, -1, -1, 0, 0], cal_rev=FRAME["cal_rev"])) is None  # turns edited out of band
+    assert c.read_last_pose(str(p), c.Frame(sign=[1, 1, 1, 1, 1, -1], turns=FRAME["turns"], cal_rev=FRAME["cal_rev"])) is None
+    assert c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=FRAME["turns"], cal_rev=99)) is not None  # a new revision of the same sign/turns is still the same frame
     assert c.read_last_pose(str(p)) is not None  # no frame given: parse only
 
 
@@ -142,7 +142,7 @@ def test_the_periodic_path_never_writes_over_a_bad_reference_nor_seeds_a_missing
     assert not c.reference_ok(last, flipped, TURN, hold_pending=True) and not c.reference_ok(last, flipped, TURN, hold_pending=False)
     assert not c.reference_ok(last, q, TURN, hold_pending=True)  # a hold not yet resolved: nothing written even where q agrees
     assert not c.reference_ok(last, [q[0], q[1], q[2], q[3] + 0.3 * TURN, q[4], q[5]], TURN, hold_pending=False)  # ambiguous
-    assert not c.reference_ok(c.read_last_pose(p, {**FRAME, "turns": [0] * 6}), q, TURN, hold_pending=False)  # another frame
+    assert not c.reference_ok(c.read_last_pose(p, c.Frame(sign=FRAME["sign"], turns=[0] * 6, cal_rev=FRAME["cal_rev"])), q, TURN, hold_pending=False)  # another frame
     again = c.read_last_pose(p, FRAME)
     assert again is not None and again.q == tuple(q)  # nothing replaced it
 
@@ -176,7 +176,7 @@ def test_a_malformed_file_is_unknown(tmp_path, body):
 
 
 def test_a_file_of_another_leg_count_reads_only_against_its_own_frame(tmp_path):
-    p, fr = tmp_path / "last_pose.json", {"sign": [1] * 3, "turns": [0] * 3}
+    p, fr = tmp_path / "last_pose.json", c.Frame(sign=[1] * 3, turns=[0] * 3, cal_rev=None)
     p.write_text(json.dumps({"v": 1, "t": 0, "seq": 0, "frame": fr, "q_rad": [0.0] * 3}))
     assert c.read_last_pose(str(p)) is None and c.read_last_pose(str(p), fr) is not None
 
@@ -229,7 +229,7 @@ def _stub(clock):
     m = SimpleNamespace(clock=clock, q=[0.0] * 6, state="on", qok=0x3F, lost=None, rx=0.0, hold_enable=None,
                         calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0))
     m.status = lambda: SimpleNamespace(state=m.state, q=list(m.q))
-    return m
+    return cast(Any, m)  # a test double: the Keeper's machine, duck-typed
 
 
 def test_a_steady_crank_keeps_its_reference_current(tmp_path):

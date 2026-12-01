@@ -2,14 +2,19 @@
 answer when the cone cannot be read, and the certified cap is scaled."""
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from host import modectx
 
 
+def _plant(**attrs: object) -> Any:  # a test double: duck-typed (the tilt cap's plant)
+    return SimpleNamespace(**attrs)
+
+
 def test_tilt_cap_swallows_runtimeerror_with_reason():
-    spec = SimpleNamespace(tilt_max=0.2)
+    spec: Any = SimpleNamespace(tilt_max=0.2)
 
     class NoCone:
         @property
@@ -17,9 +22,9 @@ def test_tilt_cap_swallows_runtimeerror_with_reason():
             raise RuntimeError("no certified cone for this plant")
 
     assert modectx.tilt_cap(NoCone(), spec) == (0.0, "no certified cone for this plant")
-    assert modectx.tilt_cap(SimpleNamespace(tilt_cap=None), spec) == (0.2, None)
-    assert modectx.tilt_cap(SimpleNamespace(tilt_cap=0.15), spec) == (0.15, None)
-    assert modectx.tilt_cap(SimpleNamespace(tilt_cap=0.3), spec) == (0.2, None)
+    assert modectx.tilt_cap(_plant(tilt_cap=None), spec) == (0.2, None)
+    assert modectx.tilt_cap(_plant(tilt_cap=0.15), spec) == (0.15, None)
+    assert modectx.tilt_cap(_plant(tilt_cap=0.3), spec) == (0.2, None)
 
 
 def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):

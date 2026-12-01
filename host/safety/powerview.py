@@ -1,25 +1,62 @@
 """The one builder of host/safety/powerrules.py's View: what the machine and the host say at one instant.
 
 Read by the real Session, the sim's commands, the frames (power_can) and the crank-level rig. `lock` is the tick's (the real
-runner's: Host.reads reads the tick's state, as host/served/realsession.py has always taken it); the sim's session thread needs none.
+runner's: the encoder reads are the tick's state, as host/served/realsession.py has always taken it); the sim's session thread needs none.
 A status the link cannot give (LinkError before the first STATUS) is a View in state "unknown": every action but Stop refused.
 """
 
 from __future__ import annotations
 
 import contextlib
-from typing import Any, Protocol
+from typing import Protocol
 
 import numpy as np
+from numpy.typing import NDArray
 
-from .powerrules import View
 from ..link.wiremsg import QOK_ALL
+from ..machine import Status
+from .powerrules import View
 
-class RealMachineLike(Protocol):  # (qok and lost are real-link facts the simulated machine lacks: read with getattr)
-    def status(self) -> Any: ...
+
+class EncoderReads(Protocol):
+    """The host's encoder reads (host/host.py Reading): each drive's crank angle (rad) and its rate (rad/s)."""
+
+    @property
+    def q(self) -> NDArray[np.float64]: ...
+
+    @property
+    def qd(self) -> NDArray[np.float64]: ...
 
 
-def view(host, machine: RealMachineLike, *, failed=None, lock=None) -> View:
+class HostLike(Protocol):
+    """What the view reads off the host: the reason its pose is lost (None: it has one) and its encoder reads."""
+
+    @property
+    def lost(self) -> str | None: ...
+
+    @property
+    def enc(self) -> EncoderReads | None: ...
+
+
+class MachineLike(Protocol):
+    """The machine's status (host/machine.py Machine). The real link's facts (qok, lost, hold_enable) and the simulated machine's lack
+    of them are read with getattr."""
+
+    def status(self) -> Status: ...
+
+
+class CrankEngine(Protocol):
+    """The crank-level rig's engine (host/cranklevel/rigengine.py Engine): its machine and its runner."""
+
+    @property
+    def m(self) -> MachineLike: ...
+
+    @property
+    def runner(self) -> object: ...
+
+
+def view(host: HostLike, machine: MachineLike, *, failed: str | None = None,
+         lock: contextlib.AbstractContextManager[object] | None = None) -> View:
     """The platform's View: the pose the encoders give (host.reads) and the link's facts."""
     try:
         st = machine.status()
@@ -31,7 +68,7 @@ def view(host, machine: RealMachineLike, *, failed=None, lock=None) -> View:
                 host.lost, host_dead=failed, crank_speed=speed, held=getattr(machine, "hold_enable", None))
 
 
-def crank(eng, now: float) -> View:
+def crank(eng: CrankEngine, now: float) -> View:
     """The crank-level rig's View (host/cranklevel/rigengine.py): no platform pose, so no pose_lost. The caller holds the engine's lock."""
     failed = getattr(eng.runner, "failed", None)
     try:

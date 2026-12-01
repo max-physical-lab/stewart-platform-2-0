@@ -33,8 +33,15 @@ the certified one) and no axis moves away from `to`.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Generator, Sequence
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
+if TYPE_CHECKING:
+    from .platform import Platform
+    from .space import Space as Engine
 
 COVER = 2 * (1 - 1e-9)  # consecutive samples at most this many e apart: their balls meet on the segment
 LADDER = 2  # ranges: balls up to e·2^LADDER (climb; 2 asks fewest: a larger ball rarely passes, space.climbaudit)
@@ -161,7 +168,8 @@ def project_many(sp, platforms, targets) -> dict:
             "reached": np.array([r["stop"] is None for r in out], bool), "stop": [r["stop"] for r in out]}
 
 
-def ranges(sp, P, pose, box=None):
+def ranges(sp: Engine, P: Platform, pose: NDArray[np.float64], box: Sequence[ArrayLike] | NDArray[np.float64] | None = None
+           ) -> Generator[object, None, dict[str, Any]]:
     """A generator (yields between samples) -> per axis the connected interval
     around `pose` the fast wall certifies (climb) with the other five fixed, within
     box ([lo, hi], 6 each: no walk past them; None: SPAN): {pose, lo, hi (6
@@ -199,7 +207,8 @@ SLIDE = 2  # rounds over the axes after the line stops (a corner, then the next 
 MOVED = 1e-6  # mm, deg: a walk that got no farther than this did not move
 
 
-def slide(segment, to, rho: float) -> list:
+def slide(segment: Callable[[ArrayLike], tuple[NDArray[np.float64], str | None]], to: ArrayLike,
+          rho: float) -> list[tuple[NDArray[np.float64], str | None]]:
     """segment(aim) -> (pose, stop text | None): a walk from the platform's pose, leaving it at
     the walk's end. The straight line to `to`; where it stops short, the rest one axis at a time,
     the largest first in the error ball's measure (mm, deg·rho·π/180), each from where the last

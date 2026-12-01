@@ -12,6 +12,8 @@
 #                           (npm run lint:all) checks everything: before a sweep, or after changing a
 #                           signature other files call. A fixed hit leaves the baseline when
 #                           `uv run basedpyright --writebaseline` rewrites it.
+#   basedpyright host/safety  strict (pyproject.toml [tool.basedpyright] strict), on every run: a signature
+#                           elsewhere that the safety code calls changes its types though host/safety is unchanged.
 #
 # Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -50,5 +52,7 @@ else
     step basedpyright uv run basedpyright $changed
   fi
 fi
+
+step basedpyright-strict uv run basedpyright host/safety
 
 [ -z "$failed" ] || { echo "lint: failed:$failed" >&2; exit 1; }

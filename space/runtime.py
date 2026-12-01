@@ -27,8 +27,11 @@ from __future__ import annotations
 import json
 import threading
 from dataclasses import dataclass
+from collections.abc import Iterable
+from typing import NotRequired, TypedDict
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from space.cleartables import require
 from space.collide import CLEAR, Collider
@@ -36,6 +39,7 @@ from space.error import ERR
 from space.kinematic import stop_text
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
+from space.platform import Platform
 from space.scene import clear as clear_scenes
 from space.signature import assets_signature
 from space.space import Meshes
@@ -47,6 +51,42 @@ INPUTS = ("model.glb", "catalog.json", "rig.json", "joint_limits.json", "clearan
 
 class SpaceError(RuntimeError):
     pass
+
+
+# A violation that ends a walk: the engine's stop dict (its `type` and fields, space/kinematic.py) plus its one-line `text`.
+Stop = dict[str, object]
+
+
+class Pair(TypedDict):
+    """A pair of parts closer than the margin (or in contact): d mm, the meshes' slack at the pair."""
+    a: str
+    b: str
+    d: float
+    slack: NotRequired[float | None]  # (the meshes' slack; absent where the pair came from the tables alone)
+
+
+class Joint(TypedDict):
+    """A joint past its swept range: deg past it (joint: its name, e.g. R1)."""
+    leg: int
+    joint: str
+    past: float
+
+
+class Report(TypedDict):
+    """The nominal geometry at a pose that closes (Space.report)."""
+    pairs: list[Pair]
+    joints: list[Joint]
+
+
+class Reach(TypedDict):
+    """A pose the legs do not close at (Space.report): the legs that cannot reach it."""
+    reach: list[int]
+
+
+class Bound(TypedDict):
+    """One end of a feasible interval along an axis (Space.slice): its value and what stops it."""
+    value: float
+    stop: Stop | None
 
 
 def _stamp() -> tuple:
@@ -95,17 +135,17 @@ def server() -> SpaceState:
 
 @dataclass
 class Walk:
-    pose: np.ndarray  # the last feasible pose on the line
+    pose: NDArray[np.float64]  # the last feasible pose on the line
     u: float  # how far along it, 0..1
-    stop: dict | None  # what ended it there (None: reached)
+    stop: Stop | None  # what ended it there (None: reached)
 
 
 @dataclass
 class PathWalk:
-    pose: np.ndarray  # the last feasible pose on the polyline
+    pose: NDArray[np.float64]  # the last feasible pose on the polyline
     index: int  # on the segment to poses[index]
     u: float  # how far along that segment, 0..1
-    stop: dict | None  # what ended it there (None: the whole polyline)
+    stop: Stop | None  # what ended it there (None: the whole polyline)
 
 
 def _pose(v) -> list[float]:
@@ -115,7 +155,7 @@ def _pose(v) -> list[float]:
     return v
 
 
-def _stop(s):
+def _stop(s: Stop | None) -> Stop | None:
     return s and {**s, "text": stop_text(s)}
 
 
@@ -125,14 +165,14 @@ class Space:
 
     def __init__(self, srv: SpaceState | None = None):
         self.srv = srv or server()
-        self.P = self.srv.space.platform()
+        self.P: Platform | None = self.srv.space.platform()
         self.signature, self.margin, self.err = self.srv.signature, self.srv.margin, self.srv.err
 
     def close(self) -> None:
         """End this platform (idempotent); any later query raises SpaceError."""
         self.P = None
 
-    def _platform(self):
+    def _platform(self) -> Platform:
         if self.P is None:
             raise SpaceError("this Space's session is closed")
         return self.P
@@ -142,7 +182,7 @@ class Space:
         with self.srv.lock:
             self._platform().reset()
 
-    def check(self, pose, meshes: Meshes = True) -> dict | None:
+    def check(self, pose: ArrayLike, meshes: Meshes = True) -> Stop | None:
         """The stop at `pose` (None: feasible, and the platform moves there).
         meshes: False = the kinematic constraints only; FAST = the meshes by
         their bounds alone (space/project.py: the Stream gate's wall)."""
@@ -150,7 +190,7 @@ class Space:
         with self.srv.lock:
             return _stop(self.srv.space.check(P, pose, meshes=meshes)["stop"])
 
-    def report(self, pose) -> dict:
+    def report(self, pose: ArrayLike) -> Report | Reach:
         """The nominal geometry at `pose`, feasible or not (no error ball):
         {'pairs': [{a, b, d mm[, slack mm]}] closer than the margin on the meshes (space/collide.py on_meshes at the
         pair's slack; d ≤ 0: in contact, −d
@@ -170,13 +210,15 @@ class Space:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
             rep = coll.check(st := coll.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
             joints = limits.violations(r.q, partners=False)
-            pairs = [{"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]}
-                     for c in rep["collisions"]]
-        pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"]), "slack": n["slack"]} for n in rep["near"]]
-        return {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
-                                           for j in joints]}
+            pairs: list[Pair] = [{"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]}
+                                 for c in rep["collisions"]]
+        near: list[Pair] = [{"a": n["a"], "b": n["b"], "d": float(n["d"]), "slack": n["slack"]} for n in rep["near"]]
+        pairs += near
+        out: Report = {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
+                                                  for j in joints]}
+        return out
 
-    def segment(self, to, meshes: Meshes = True) -> Walk:
+    def segment(self, to: ArrayLike, meshes: Meshes = True) -> Walk:
         """Walk the straight line to `to`; the platform ends at the walk's pose.
         meshes: False = the kinematic constraints only (IK, joint tables);
         FAST = the fast wall's walk (space/project.py)."""
@@ -197,7 +239,7 @@ class Space:
             r = self.srv.space.certify(P, rows, meshes)
         return PathWalk(np.array(r["pose"], float), int(r["index"]), float(r["u"]), _stop(r["stop"]))
 
-    def slice(self, axis: int, sign: int) -> dict:
+    def slice(self, axis: int, sign: int) -> dict[str, Bound]:
         """The feasible interval's end along one axis from the current pose:
         {'kinematic', 'scan', 'certify'} -> {'value', 'stop'} (certify: the
         walk's guarantee, to its resolution: space/space.py)."""
@@ -210,11 +252,26 @@ class Space:
                     out[y["pass"]] = {"value": y["value"], "stop": _stop(y["stop"])}
         return out
 
-    def pose(self) -> np.ndarray:
+    def pose(self) -> NDArray[np.float64]:
         with self.srv.lock:
             return self._platform().last()
 
-    def crank_deg(self) -> np.ndarray:
+    def nominal(self, pose: Iterable[float]) -> bool:
+        """`pose` inside the motion space as the machine is, from zero: it closes, every joint and partner range holds, and no two
+        parts come closer than the margin (the meshes). No operational error ball: that is `check`'s, for where a command may go."""
+        from space.kinematic import kinematic  # the engine's process only
+        sp = self.srv.space
+        assert sp.collider is not None  # SpaceState builds the full space
+        with self.srv.lock:
+            P = self._platform()
+            P.reset()
+            k = kinematic(P, [float(x) for x in pose], sp.limits, sp.partners, None)
+            if k["stop"] is not None:
+                return False
+            rep = sp.collider.check(sp.collider.placement.pose_state(k["r"]), margin=sp.margin)
+            return not rep["collisions"] and not rep["near"]
+
+    def crank_deg(self) -> NDArray[np.float64]:
         """Crank angles (space/kin.py q[0], deg) at the current pose."""
         with self.srv.lock:
             return np.degrees(self._platform().last_q()[:, 0])

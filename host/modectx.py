@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 
 from control.estimator import KFSpec
+
+if TYPE_CHECKING:
+    from control.balancer import ControlSpec
 
 KF = KFSpec()  # the Balance filter's, the one definition
 
@@ -73,7 +76,14 @@ def _applied():
 
 
 
-def tilt_cap(plant, spec) -> tuple[float, str | None]:
+class TiltPlant(Protocol):
+    """A plant the Balance tilt cap is read from: its certified cone (None: not set, the spec's limit stands)."""
+
+    @property
+    def tilt_cap(self) -> float | None: ...
+
+
+def tilt_cap(plant: TiltPlant, spec: ControlSpec) -> tuple[float, str | None]:
     """The balancer's tilt limit: min(spec.tilt_max, the plant's certified cap) and None, or (0.0, why) when the cap cannot be
     read (a RuntimeError: no certified cone for this plant). host/served/realframe.py swallowed it (0.0) and host/served/realsession.py
     raised it; one answer now: 0.0 with the reason, which readiness reports and a mode start refuses on."""

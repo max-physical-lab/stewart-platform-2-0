@@ -3,7 +3,7 @@
 - guard: a target is certified in the motion space before the host goes there; wallgate walks the stream's wall off the thread.
 - wayout, escape, certify: the way out of a rest outside the motion space (the rule, the search, its worker process).
 - nominal: is a pose inside the motion space as the machine is (no operational error ball).
-- accel: the crank acceleration cap (X68) and every reading of it (admission, certification, runtime guard, stream trim).
+- accel: the crank acceleration cap and every reading of it (admission, certification, runtime guard, stream trim).
 - powerrules, powerview: power on every kind and rig, as pure functions of one instant and the view they read.
 - continuity, lastpose: whole-turn continuity of each leg across a stop, and the owner's last-pose file and Enable hold.
 - recover: the way out of a fault that needs no one at the machine.

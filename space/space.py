@@ -25,6 +25,7 @@ kinematic side only).
 from __future__ import annotations
 
 import weakref
+from collections.abc import Generator
 from typing import Literal
 
 import numpy as np
@@ -60,7 +61,7 @@ def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) 
                           *tables.slacked(), SEARCH]))
 
 
-def run(g):
+def run[T](g: Generator[object, None, T]) -> T:
     """Drive a generator to its end -> its return value."""
     try:
         while True:

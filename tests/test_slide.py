@@ -100,6 +100,6 @@ def test_a_failed_stream_walk_ends_the_stream():
         s.wall.work.stream_space.segment = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("engine"))
         assert s.stream(home() + [1, 0, 0, 0, 0, 0]) is None
         assert not s.anchored and not s.walking  # the next target restarts it where the host rests
-        assert s.replies[-1][:2] == ("error", "stream") and "engine" in s.replies[-1][2]
+        assert s.replies[-1][:2] == ("error", "stream") and "engine" in str(s.replies[-1][2])
     finally:
         s.close()

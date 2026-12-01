@@ -174,7 +174,8 @@ class Disturber:
 
     def _check(self):
         """What a response asks of the space: its own Space's nominal check, or nothing (None: not checked)."""
-        return None if self.space is None else (lambda q: nominal(self.space, q))
+        space = self.space
+        return None if space is None else (lambda q: nominal(space, q))
 
     def sample(self, t: float, dev, load: float, fault, ball, pose=None) -> None:
         """One sample of the machine for every open response (host/response.py)."""

@@ -96,7 +96,8 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
             "loop": {"ticks": n}}
     out = realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     tp = tmp_path / "tapes" / "syn1.tape.jsonl.gz"
-    assert tp.exists() and out["samples"] > 0
+    samples = out["samples"]
+    assert tp.exists() and isinstance(samples, int) and samples > 0
     doc = hwcrun.read(tmp_path / "runs" / "syn1.json", robotjson.robot_of(rig))
     assert doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
     again = tape_export.script_document(rig, RunLog.from_tape(tp), None, "syn1", "synthetic", doc["meta"])

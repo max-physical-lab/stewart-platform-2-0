@@ -30,14 +30,14 @@ def test_a_reply_of_an_earlier_stream_is_dropped():
     g.start(home())  # a new stream before the old reply is polled
     g.stream(up())
     got = [m for m in g.poll() if m[0] == "streamed"]
-    assert len(got) == 1 and np.allclose(got[0][2], up())
+    assert len(got) == 1 and np.allclose(np.asarray(got[0][2], float), up())
 
 
 def test_a_wall_built_for_another_plant_refuses_every_start():
     g = WallGate(background=False, signature="00000000")
     gen = g.start(home())
     (m,) = g.poll()
-    assert m[:2] == ("error", "start") and "not the plant's" in m[2] and m[3] == gen
+    assert m[:2] == ("error", "start") and "not the plant's" in str(m[2]) and m[3] == gen
 
 
 def test_every_certified_pose_is_handed_on_in_order(safety):

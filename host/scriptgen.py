@@ -13,6 +13,7 @@ that holds both caps, `stretched` slows a script down to it (the same path, in m
 from __future__ import annotations
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy import signal
 
 
@@ -115,7 +116,7 @@ FINE = 8  # samples per host tick for a script's continuous peaks: the central s
 #   Excite ×0.25 (11-30): 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
 
 
-def speed(script: Script, home, rate: float, vmax: float | None) -> dict:
+def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> dict[str, float]:
     """{peak: `script`'s fastest crank (deg/s), cap: min(vmax, the host's ceiling) (vmax 0 or None: the ceiling), k: the slow-down to it (≥ 1)}.
     The ceiling is the planner's (host/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
     from plant.servo import RPM  # the worker's: the session never builds a Dynamics for this

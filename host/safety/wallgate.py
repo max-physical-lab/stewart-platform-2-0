@@ -39,69 +39,83 @@ from __future__ import annotations
 import multiprocessing as mp
 import time
 from collections import deque
+from collections.abc import Callable, Generator
+from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from space.space import FAST
+
+if TYPE_CHECKING:
+    from multiprocessing.connection import PipeConnection
+    from multiprocessing.process import BaseProcess
+
+    from space.platform import Platform
+
+Reply = tuple[object, ...]  # a wall message, its tag first (the forms listed in the docstring above)
+Walk = Generator[object, None, Reply]  # a ranges walk: yields between samples, returns its reply
 
 
 class Work:
     """The walks themselves, on a space.runtime engine (in the child, or inline)."""
 
-    def __init__(self, signature=None):
+    def __init__(self, signature: str | None = None) -> None:
         from space.runtime import Space
-        self.stream_space, self.range_space = Space(), None
-        self.gen = None  # the stream under way
+        self.stream_space: Space = Space()
+        self.range_space: Platform | None = None
+        self.gen: object = None  # the stream under way
         got = self.stream_space.srv.signature
-        self.wrong = None if signature in (None, got) else f"the wall's motion space {got} is not the plant's {signature}"
+        self.wrong: str | None = None if signature in (None, got) else f"the wall's motion space {got} is not the plant's {signature}"
 
-    def start(self, gen, pose):
+    def start(self, gen: object, pose: object) -> Reply | None:
         self.gen = None  # a refused start streams nothing: its targets are dropped
         if self.wrong:
             return "error", "start", self.wrong, gen
         s = self.stream_space
         s.reset()
-        stop = s.check(pose, meshes=FAST)
+        stop = s.check(np.asarray(pose, float), meshes=FAST)
         if stop is not None:
             return "error", "start", f"the stream's platform refused it: {stop['text']}", gen
         self.gen = gen
 
-    def stream(self, gen, target, seq=None):
+    def stream(self, gen: object, target: object, seq: object = None) -> list[Reply] | None:
         """-> [("streamed", gen, pose, limit, seq)]: the corners of the slide toward `target`."""
         if gen != self.gen:
             return None  # an earlier stream's target (a start since), or a refused one's
         from space.error import ERR
         from space.project import slide
 
-        def segment(aim):
+        def segment(aim: ArrayLike) -> tuple[NDArray[np.float64], str | None]:
             w = self.stream_space.segment(aim, meshes=FAST)
-            return w.pose, None if w.stop is None else w.stop["text"]
+            return w.pose, None if w.stop is None else str(w.stop["text"])
         try:
-            corners = slide(segment, target, ERR["rho"])
+            corners = slide(segment, np.asarray(target, float), ERR["rho"])
         except Exception as e:  # its platform may have moved part way: the stream ends (safety.poll)
             self.gen = None
             return [("error", "stream", f"{type(e).__name__}: {e}", gen, seq)]
         return [("streamed", gen, pose.tolist(), limit, seq) for pose, limit in corners]
 
-    def ranges(self, key, pose, box=None):
+    def ranges(self, key: object, pose: object, box: object = None) -> Walk:
         """A generator (yields between samples) -> ("ranges", key, reply)."""
         from space.project import ranges
         sp = self.stream_space.srv.space  # this process's engine, its own platform: no other thread here
         if self.range_space is None:
             self.range_space = sp.platform()
         t0 = time.perf_counter()
-        reply = yield from ranges(sp, self.range_space, pose, None if box is None else np.asarray(box, float))
+        reply = yield from ranges(sp, self.range_space, np.asarray(pose, float), None if box is None else np.asarray(box, float))
         reply["us"] = round((time.perf_counter() - t0) * 1e6)
         return "ranges", key, reply
 
 
-def _serve(conn, signature=None) -> None:
+def _serve(conn: PipeConnection[Reply, Reply], signature: str | None = None) -> None:
     try:
         work = Work(signature)
     except Exception as e:  # said, then the child ends (the session respawns it at the next start)
         conn.send(("error", "gate", f"the wall's engine failed: {type(e).__name__}: {e}"))
         return
-    stream, jobs = None, {}  # jobs: key -> its ranges walk, oldest first
+    stream: tuple[object, ...] | None = None
+    jobs: dict[object, Walk] = {}  # key -> its ranges walk, oldest first
     while True:
         while conn.poll(0 if jobs or stream is not None else None):
             msg = conn.recv()
@@ -117,8 +131,8 @@ def _serve(conn, signature=None) -> None:
                 jobs.pop(msg[1], None)  # a newer request of that page replaces the one under way
                 jobs[msg[1]] = work.ranges(*msg[1:])
         if stream is not None:
-            out, stream = _safely(lambda s=stream: work.stream(*s), "stream"), None
-            _out(conn.send, out)
+            pending, stream = stream, None
+            _out(conn.send, _safely(lambda p=pending: work.stream(*p), "stream"))
             continue
         if jobs:
             key = next(iter(jobs))
@@ -132,27 +146,38 @@ def _serve(conn, signature=None) -> None:
                 del jobs[key]
 
 
-def _out(send, out) -> None:
+def _out(send: Callable[[Reply], object], out: Reply | list[Reply] | None) -> None:
     """A reply, several (a slide's corners) or none."""
     for msg in out if isinstance(out, list) else [out] if out else []:
         send(msg)
 
 
-def _safely(fn, what):
+def _safely[T](fn: Callable[[], T], what: object) -> T | tuple[str, object, str]:
     try:
         return fn()
     except Exception as e:
         return "error", what, f"{type(e).__name__}: {e}"
 
 
+def _is_read(m: Reply) -> bool:
+    return len(m) == 1 and m[0] == "read"
+
+
+def _is_walk(m: Reply) -> bool:
+    """A walk's reply: a streamed pose, or a stream walk's failure (the one carrying its gen and seq)."""
+    return m[0] == "streamed" or m[:2] == ("error", "stream") and len(m) > 4
+
+
 class WallGate:
-    def __init__(self, background: bool, signature: str | None = None):
+    def __init__(self, background: bool, signature: str | None = None) -> None:
         self.background, self.signature, self.gen = background, signature, 0
         self.sent = self.answered = 0  # the stream targets' seq: the last sent, the last answered (this gen)
-        self.conn = self.proc = self.work = None
-        self.outbox: list = []  # messages not written yet (background): one in the pipe at most
+        self.conn: PipeConnection[Reply, Reply] | None = None
+        self.proc: BaseProcess | None = None
+        self.work: Work | None = None
+        self.outbox: list[Reply] = []  # messages not written yet (background): one in the pipe at most
         self.credit = True  # the child has read the last message written
-        self.inline: deque = deque()
+        self.inline: deque[Reply] = deque()
         if background:
             self._spawn()  # its engine and JIT warm before the first Stream
 
@@ -163,7 +188,7 @@ class WallGate:
                                                     daemon=True)
         self.proc.start()
 
-    def _dead(self, e) -> None:
+    def _dead(self, e: Exception) -> None:
         """The child is gone (crashed, killed): said once; the next start spawns it anew."""
         if self.proc is not None and self.proc.is_alive():
             self.proc.terminate()
@@ -171,7 +196,7 @@ class WallGate:
         self.outbox, self.credit = [], True
         self.inline.append(("error", "gate", f"the wall's process ended ({type(e).__name__}): a new one at the next start"))
 
-    def _send(self, msg) -> None:
+    def _send(self, msg: Reply) -> None:
         if not self.background:
             if self.work is None:
                 self.work = Work(self.signature)
@@ -179,8 +204,10 @@ class WallGate:
             if msg[0] == "ranges":
                 from space.space import run
                 out = _safely(lambda: run(work.ranges(*msg[1:])), f"ranges {msg[1]}")
+            elif msg[0] == "start":
+                out = _safely(lambda: work.start(*msg[1:]), "start")
             else:
-                out = _safely(lambda: getattr(work, msg[0])(*msg[1:]), msg[0])
+                out = _safely(lambda: work.stream(*msg[1:]), "stream")
             _out(self.inline.append, out)
             return
         if self.proc is None:
@@ -207,14 +234,14 @@ class WallGate:
         except (OSError, EOFError) as e:
             self._dead(e)
 
-    def start(self, pose) -> int:
+    def start(self, pose: ArrayLike) -> int:
         """The stream's platform at `pose` (certified on the fast wall by the caller): a new stream."""
         self.gen += 1
         self.answered = self.sent
         self._send(("start", self.gen, np.asarray(pose, float).tolist()))
         return self.gen
 
-    def stream(self, target) -> None:
+    def stream(self, target: ArrayLike) -> None:
         self.sent += 1
         self._send(("stream", self.gen, np.asarray(target, float).tolist(), self.sent))
 
@@ -228,13 +255,13 @@ class WallGate:
         self.gen += 1
         self.answered = self.sent
 
-    def ranges(self, key, pose, box=None) -> None:
+    def ranges(self, key: str, pose: ArrayLike, box: ArrayLike | None = None) -> None:
         """Per axis the interval around pose (space/project.py ranges, within box: [lo, hi]), to key later."""
         self._send(("ranges", key, np.asarray(pose, float).tolist(), None if box is None else np.asarray(box, float).tolist()))
 
-    def poll(self) -> list:
+    def poll(self) -> list[Reply]:
         """The replies that came in (streamed ones of an earlier stream dropped)."""
-        out = list(self.inline)
+        out: list[Reply] = list(self.inline)
         self.inline.clear()
         try:
             while self.conn is not None and self.conn.poll():
@@ -243,16 +270,18 @@ class WallGate:
             self._dead(e)
             out.append(self.inline.pop())
             self.answered = self.sent  # no walk comes back from a dead child
-        mine = []
+        mine: list[Reply] = []
         for m in out:
-            if m == ("read",):
+            if _is_read(m):
                 self.credit = True
                 continue
-            walk = m[0] == "streamed" or m[:2] == ("error", "stream") and len(m) > 4
+            walk = _is_walk(m)
             if walk and m[1 if m[0] == "streamed" else 3] != self.gen:
                 continue  # an earlier stream's
             if walk:
-                self.answered = max(self.answered, m[-1] or 0)
+                last = m[-1]  # the walk's seq (None: none, nothing answered)
+                if isinstance(last, int):
+                    self.answered = max(self.answered, last)
             mine.append(m)
         self._flush()
         return mine

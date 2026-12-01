@@ -32,8 +32,10 @@ every body moved through the IK, the yokes' and forks' own turns included).
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 import functools
 import json
+from typing import Any
 from pathlib import Path
 
 import mujoco
@@ -61,7 +63,7 @@ def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
         return np.linalg.lstsq(A, B, rcond=RCOND)[0]
 
 
-def model_for(rig: dict) -> Dynamics:
+def model_for(rig: Mapping[str, Any]) -> Dynamics:
     """A Dynamics of its own for `rig` (its own MjData: the passive joints' branch, the scratch) on this process's one compiled model of
     it: compiling is 1.4 s (felix), a copy ~ms. Every user that does not pass its own xml or rpm_max takes its model here (the planner, the
     stream filter at each stream start, a mode's, the scripts' speed rule): one owner, built once (the hub's warm-up: host/served/realbuild.py)."""
