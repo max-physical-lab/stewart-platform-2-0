@@ -10,7 +10,7 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
   for its reply never delays it; what was queued before a Stop is dropped by the inbox, as in the simulated session;
 - the drive and its watchdog (host/served/realdrive.py): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
   Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's close(stop=True) are behind it).
-- companions: objects with start() and stop() the session runs with its own (P2.4c, P3.7 add theirs; stopped before the drives are told stop).
+- companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
 
 Every thread is guarded: one that dies of anything unforeseen ends the session (`_die`: a fatal error to the pages, the others stopped,
 the drives told stop at once): a safety thread gone silently is the one failure this class must not have. The session never parks: the
@@ -80,9 +80,10 @@ class RealLive(Stops, Drive):
         self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop thread's (one at a time)
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
-        # `pending_release`: claims whose release could not take the store lock in RELEASE_WAIT (release_claim); retried before each try and at
-        # the shutdown, never raised (a Conflict there would end the Unplug thread, and the hub would stay absent).
+        # `pending_release`: claims whose release the store refused (release_claim); retried before each try and at the shutdown. A refusal never
+        # escapes those calls (a raise there would end the Unplug thread, and the hub would stay absent).
         self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
+        self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
         self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
         self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
@@ -151,24 +152,32 @@ class RealLive(Stops, Drive):
             self.release_claim(token)
 
     def release_claim(self, token: str) -> None:
-        """Lets one port claim go, without raising: a release that cannot take the store lock within RELEASE_WAIT, or fails on the marker, stays
-        in `pending_release` (logged), and retry_pending_release takes it up."""
+        """Lets one port claim go. A store refusal (Conflict: the lock stayed taken for RELEASE_WAIT) or an OSError on the marker keeps the
+        claim in `pending_release`, and retry_pending_release takes it up. Those two never escape; any other exception is a bug and propagates."""
         try:
             CalStore(lock_timeout=RELEASE_WAIT).release_serial(token)
         except (Conflict, OSError) as e:
+            self._keep_pending(token, e)
+
+    def _keep_pending(self, token: str, e: Exception) -> None:
+        """Keeps a refused release for the next retry. Each growth prints the count: a claim is made once per adoption, so a count that keeps
+        climbing means the store refuses for long, which is the thing to look at."""
+        with self._pending_lock:
             self.pending_release.append(token)
-            print(f"serial: the port's release is pending ({type(e).__name__}: {e}); the next try or the shutdown retries it", file=sys.stderr,
-                  flush=True)
+            n = len(self.pending_release)
+        print(f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them",
+              file=sys.stderr, flush=True)
 
     def retry_pending_release(self) -> None:
-        """Retries the releases that stayed pending (before each try's claim, and at the shutdown). Never raises."""
-        for token in list(self.pending_release):
-            try:
-                CalStore(lock_timeout=RELEASE_WAIT).release_serial(token)
-            except (Conflict, OSError) as e:
-                print(f"serial: the pending release is still pending ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
-                continue
-            self.pending_release.remove(token)
+        """Retries the pending releases, once each, one retry at a time (an old relink's retry, still running after its join timed out, can run
+        beside the shutdown's). A token leaves the list before its attempt, so none is released twice; a refused attempt puts it back. Store
+        refusals never escape (see release_claim)."""
+        with self._retry_lock:
+            with self._pending_lock:
+                tokens = list(self.pending_release)
+                self.pending_release.clear()
+            for token in tokens:
+                self.release_claim(token)
 
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
         """The device an absent hub waited for is here (host/link/relink.py): its session takes over, with the port claim `token` it was

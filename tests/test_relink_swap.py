@@ -126,7 +126,7 @@ def test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session
 
 
 def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatch):
-    """M1: a demote makes its relink under the swap lock; a shutdown that starts meanwhile cannot take the lock until the demote has finished,
+    """A demote makes its relink under the swap lock; a shutdown that starts meanwhile cannot take the lock until the demote has finished,
     and then halts every relink it finds, the demote's included. Nothing is adopted, no marker remains, and the relink never runs. The shutdown
     runs on its own thread, started from the constructor: joining it there would wait on the swap lock that the demote holds, so the join comes
     after the demote returns."""
@@ -231,7 +231,7 @@ def test_a_demote_whose_close_raises_still_lets_the_port_go():
 
 
 def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(monkeypatch):
-    """M2: the first release cannot take the calibration store's lock. The demote still starts its relink without raising, the claim is kept
+    """The first release cannot take the calibration store's lock. The demote still starts its relink without raising, the claim is kept
     pending (not lost, not raised), and a retry clears the marker and the note."""
     live = make_live()
     live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))
@@ -255,3 +255,42 @@ def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(mon
     live.retry_pending_release()
     assert live.pending_release == [] and port_is_unmarked()
     relinks[0].stop()
+
+
+def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
+    """An old relink's retry (still running after its join timed out) can run beside the shutdown's retry. The second waits at the retry lock
+    for the first, finds nothing left to release, and raises nothing: each pending claim is released once."""
+    live = make_live()
+    token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.pending_release.append(token)
+    real_release = CalStore.release_serial
+    calls: list = []
+    entered, proceed, reached = threading.Event(), threading.Event(), threading.Event()
+    errors: list = []
+
+    def gated(self, tok):
+        calls.append(tok)
+        if len(calls) == 1:  # the first retry is held inside its release
+            entered.set()
+            assert proceed.wait(WAIT)
+        return real_release(self, tok)
+
+    def second() -> None:
+        try:
+            live.retry_pending_release()
+        except BaseException as e:  # (a raise here is the failure this test is for)
+            errors.append(e)
+
+    monkeypatch.setattr(CalStore, "release_serial", gated)
+    live._retry_lock = cast(Any, SignalLock(reached, "retry-second"))  # (the second retry signals that it is at the lock)
+    first = threading.Thread(target=live.retry_pending_release, name="retry-first")
+    first.start()
+    assert entered.wait(WAIT)
+    b = threading.Thread(target=second, name="retry-second")
+    b.start()
+    assert reached.wait(WAIT)  # the second retry is at the lock, waiting for the first
+    proceed.set()
+    first.join(WAIT)
+    b.join(WAIT)
+    assert not first.is_alive() and not b.is_alive() and errors == []
+    assert len(calls) == 1 and live.pending_release == [] and port_is_unmarked()

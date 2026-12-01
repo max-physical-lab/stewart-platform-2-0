@@ -1,6 +1,6 @@
 """Who holds a single-owner device: `<state>/run/<name>.owner`, a JSON note {pid, label, device, since, started, token, git}.
 
-Two devices have one: the G474's serial port (`SERIAL`, 04 P1.9, 13 §A3; the lock itself is the port's, pyserial `exclusive=True` in
+Two devices have one: the G474's serial port (`SERIAL`; the lock itself is the port's, pyserial `exclusive=True` in
 host/link/linkio.py SerialTransport, the note only names the holder so the loser says who won) and the board camera (vision/camowner.py,
 13 §A9, written by camd). A second opener refuses before it opens the device. A note whose process is dead (or unreadable) is no owner: a
 crash leaves nothing held. A pid reused by another process is dead too: the note records the holder's start time (`started`), and a
@@ -63,6 +63,10 @@ def _git() -> str | None:
         return None
 
 
+class Unreadable(RuntimeError):
+    """The note file exists but cannot be read or parsed, so no owner can be judged from it (its message names the path)."""
+
+
 class Note:
     def __init__(self, name: str, thing: str):
         self.name, self.thing = name, thing  # thing: how a refusal names the device ("the serial port")
@@ -70,14 +74,28 @@ class Note:
     def path(self) -> Path:
         return paths.run_dir() / f"{self.name}.owner"
 
+    def read_strict(self) -> dict | None:
+        """The live owner's note: None when there is no note file, or its process is gone or reused. Unreadable when the file exists and cannot
+        be read or parsed: a truncated note may still name a live holder, so the caller decides, and never reads it as no owner."""
+        try:
+            text = self.path().read_text()
+        except FileNotFoundError:
+            return None
+        except (OSError, UnicodeDecodeError) as e:
+            raise Unreadable(f"the note {self.path()} cannot be read ({type(e).__name__})") from None
+        try:
+            note = json.loads(text)
+            int(note["pid"])
+        except (ValueError, KeyError, TypeError) as e:
+            raise Unreadable(f"the note {self.path()} is not a note ({type(e).__name__})") from None
+        return note if alive(note) else None
+
     def read(self) -> dict | None:
         """The live owner's note, or None (no file, unreadable, or its process is gone)."""
         try:
-            note = json.loads(self.path().read_text())
-            int(note["pid"])
-        except (OSError, ValueError, KeyError, TypeError):
+            return self.read_strict()
+        except Unreadable:
             return None
-        return note if alive(note) else None
 
     def describe(self, note: dict | None = None) -> str:
         n = self.read() if note is None else note

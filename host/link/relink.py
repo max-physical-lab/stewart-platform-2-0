@@ -42,7 +42,7 @@ class Relink:
 
     def _let_go(self, token: str | None) -> None:
         if token is not None:
-            self.live.release_claim(token)  # (never raises: a release the store cannot make now stays pending, and the next try takes it up)
+            self.live.release_claim(token)  # (a release the store refuses stays pending, and the next try takes it up)
 
     def _run(self) -> None:
         wait = BACKOFF[0] if self.first is None else self.first

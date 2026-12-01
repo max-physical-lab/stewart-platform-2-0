@@ -250,7 +250,8 @@ class CalStore:
         process is gone or reused (owner.alive: a crashed hub); the marker's pid is this process (the hub's own writes); the marker's pid is
         SP2_CAL_HUB (a job the hub started). A corrupt or unreadable marker is cleared when the serial note names no live holder (it is then
         stale: the note and the marker are written only under this lock, the note first on claim and last on release, both by tmp+replace),
-        and refuses, naming the path and the holder, when it does. Other files have no marker and are not the hub's."""
+        and refuses, naming the path and the holder, when it does. An unreadable serial note refuses too (it may name a live holder), naming
+        its path. Other files have no marker and are not the hub's."""
         p = self.held_path()
         try:
             raw = p.read_text(encoding="utf-8")
@@ -269,7 +270,11 @@ class CalStore:
                     return
                 raise Conflict(f"calibration write refused: the serial port is held by {n.get('label')} pid {pid}: the hub has this calibration "
                                "in memory; write through the hub's calrun verbs, or stop the hub first", "held", by=str(n.get("label")))
-        live = owner.SERIAL.read()  # (the serial note: None when there is none, or it is unreadable, or its process is gone or reused)
+        try:
+            live = owner.SERIAL.read_strict()  # (the serial note: None when there is none, or its process is gone or reused)
+        except owner.Unreadable as e:  # a note that cannot be read may name a live holder: refuse, and the marker stays
+            raise Conflict(f"calibration write refused: the hub marker {p} {why}, and {e}: remove the marker once the serial port's holder is "
+                           "known", "held") from None
         if live is not None:
             raise Conflict(f"calibration write refused: the hub marker {p} {why}, and the serial port is held by {live.get('label')} pid "
                            f"{live.get('pid')}: remove the marker once that hub is stopped", "held", by=str(live.get("label")))

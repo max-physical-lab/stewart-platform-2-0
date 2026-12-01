@@ -152,7 +152,7 @@ def test_owner_alive_judges_a_malformed_note_as_no_live_owner():
         assert owner.alive(bad) is False, bad
 
 
-# ---- a corrupt marker: cleared when no serial note names a live holder, refuses otherwise (M5) ----
+# ---- a corrupt marker: cleared when no serial note names a live holder, refuses otherwise ----
 
 def _corrupt_markers(pid: int):
     base = _note(pid, psutil.Process().create_time())
@@ -164,6 +164,32 @@ def _corrupt_markers(pid: int):
         "started NaN": json.dumps({**base, "started": math.nan}),  # (json writes NaN: not a finite number)
         "no token": json.dumps({k: v for k, v in base.items() if k != "token"}),
     }
+
+
+@pytest.mark.parametrize("note_state", ["truncated", "a directory"])
+def test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt(tmp_path, note_state):
+    """The fail-open case: the marker is corrupt and the serial note cannot be read. The note may name a live holder, so the write is refused,
+    the marker stays, and the refusal names the note's path (it is not read as no holder)."""
+    path = _cal(tmp_path)
+    marker = CalStore(path).held_path()
+    marker.write_text("{ not json")
+    note = owner.SERIAL.path()
+    note.parent.mkdir(parents=True, exist_ok=True)
+    if note_state == "truncated":
+        note.write_text('{"pid": 12')  # a note cut short mid-write
+    else:
+        note.mkdir()  # (a read fails: it is a directory)
+    try:
+        with pytest.raises(Conflict) as e:
+            _trim(path)
+        assert e.value.kind == "held" and str(note) in str(e.value)
+        assert marker.exists() and CalStore(path).rev() == 1
+    finally:
+        marker.unlink(missing_ok=True)
+        if note.is_dir():
+            note.rmdir()
+        else:
+            note.unlink(missing_ok=True)
 
 
 @pytest.mark.parametrize("name", ["not json", "pid -1", "pid as text", "started as text", "started NaN", "no token"])

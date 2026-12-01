@@ -239,7 +239,7 @@ class Engine:
             self.c_deg = c = np.degrees(self.stream_rad.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
         if self.ramp_deg:
             if self.ramp_deg["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
-                self.ramp_deg["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration (12-01, X68)
+                self.ramp_deg["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration
             u = min(1.0, max(t - self.ramp_deg["t0"], 0.0) / self.ramp_deg["T"])
             c = self.c_deg = self.ramp_deg["c0_deg"] + self.ramp_deg["dq_deg"] * min_jerk(u)[0]
             if u >= 1.0:
