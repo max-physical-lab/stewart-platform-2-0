@@ -30,8 +30,14 @@ merge is the backstop): a dependency no string spells (a computed path).
     uv run python -m source.affected --stamp     # the products as tested (tools/test-changed.sh)
     uv run python -m source.affected --heavy <test files>   # exit 0: one loads a machine model (lane)
     uv run python -m source.affected --c-units [base | a..b] [paths…]   # exit 0: make -C firmware/g474 test runs
+    uv run python -m source.affected --state-sha <state>     # the commit a push run's state covers (tests.yml)
+    uv run python -m source.affected --carry <state>         # the paths a push run adds to its changed set
+    uv run python -m source.affected --record <state> <junit|""> <c-units exit>   # what a push run leaves for the next
 The G474 core's C unit tests are not pytest: any change under firmware/g474/ (added, changed, deleted) selects them, and so
 does a named tests/conftest.py (the nightly whole suite).
+A push run's range starts at the commit its state covers, not at the last green run, so a red streak does not grow the
+range: the state carries the test files that failed (junit) and whether the C unit tests failed, and the next run selects
+those beside its new commits.
 """
 
 from __future__ import annotations
@@ -45,8 +51,9 @@ import posixpath
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from functools import cache
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from .closure import ROOT
 from .conftestdiff import changed as conftest_changed
@@ -262,6 +269,52 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     return sorted({*out, *smoke})
 
 
+def failed_files(junit: str) -> set[str] | None:
+    """The test files a junit report marks failed or errored. pytest's default junit family (xunit2) has no file attribute:
+    a testcase's classname is its dotted module (`tests.test_x.TestA`); a collection error has the file as its name
+    (`tests.test_x`). None: a failing testcase names no test module (an internal error), so its file is unknown."""
+    out: set[str] = set()
+    for case in ET.fromstring(junit).iter("testcase"):
+        if case.find("failure") is None and case.find("error") is None:
+            continue
+        parts = (case.get("classname") or case.get("name") or "").split(".")
+        mod = next((i for i, p in enumerate(parts) if p.startswith("test_")), None)
+        if mod is None:
+            return None
+        out.add("/".join(parts[: mod + 1]) + ".py")
+    return out
+
+
+def read_state(path: Path) -> dict:
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def record(path: Path, junit: Path | None, c_units_failed: bool) -> bool:
+    """Writes what a push run leaves for the next one: the commit it covered (HEAD), the test files that failed in it,
+    and whether its C unit tests failed. `junit` None: pytest selected no file, so none failed. A missing report or an
+    unmapped failure writes nothing (False): the state stays where it was, so the next run covers this range again."""
+    failed: set[str] = set()
+    if junit is not None:
+        if not junit.is_file() or (found := failed_files(junit.read_text())) is None:
+            return False
+        failed = found
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"sha": git("rev-parse", "HEAD").strip(), "failed": sorted(failed),
+                                "c_units": c_units_failed}, indent=1) + "\n")
+    return True
+
+
+def state_sha(path: Path) -> str:
+    return read_state(path).get("sha", "")
+
+
+def carried(path: Path) -> list[str]:
+    """Paths a push run counts as changed beside its range: the test files that failed in the last run (each selected at
+    distance 0, so it runs whatever the range holds), and C_UNITS when its C unit tests failed."""
+    state = read_state(path)
+    return sorted(state.get("failed", [])) + ([C_UNITS] if state.get("c_units") else [])
+
+
 def heavy(tests: list[str]) -> bool:
     """Whether any of these test files reaches a module that loads a machine model (HEAVY: GBs a process,
     tools/lane.sh) — else they run beside the lane, ~100 MB each. What the pytest process imports, its
@@ -293,6 +346,19 @@ def main(argv: list[str]) -> None:
         return stamp()
     if argv[:1] == ["--heavy"]:
         sys.exit(0 if heavy(argv[1:]) else 1)
+    if argv[:1] == ["--state-sha"]:
+        print(state_sha(Path(argv[1])))
+        return
+    if argv[:1] == ["--carry"]:
+        print("\n".join(carried(Path(argv[1]))))
+        return
+    if argv[:1] == ["--record"]:
+        path, junit, c = argv[1:4]
+        if not record(Path(path), Path(junit) if junit else None, int(c) != 0):
+            print(f"source.affected --record: no complete report at {junit!r} (or an unmapped failure): the state stays",
+                  file=sys.stderr)
+            sys.exit(1)
+        return
     p = argparse.ArgumentParser(prog="python -m source.affected")
     p.add_argument("base", nargs="?", help="a ref (diff to the working tree) or a..b; default: merge-base with origin/main")
     p.add_argument("paths", nargs="*", help="files to count as changed too (a rebuilt web/assets/rig.json)")

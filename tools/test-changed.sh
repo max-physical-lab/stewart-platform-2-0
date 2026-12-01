@@ -71,5 +71,11 @@ case ${sel:-0} in
   *) echo "test:changed: source.affected --c-units failed (exit ${sel}): the C unit tests cannot be selected: failed" >&2
      cu=$sel ;;
 esac
+# CI's push gate keeps its place between runs (SP2_TESTS_STATE, tests.yml): the commit covered, the test files that failed in it,
+# and the C unit result. Recorded on a red run too; no pytest report, no state (the next run covers this range again).
+if [ -n "${SP2_TESTS_STATE:-}" ]; then
+  rec=${SP2_JUNIT:?}; [ "$n" -gt 0 ] || rec=
+  uv run python -m source.affected --record "$SP2_TESTS_STATE" "$rec" "$cu" || { echo "test:changed: the push gate's state is not recorded: failed" >&2; exit 1; }
+fi
 [ $py -eq 0 ] && [ $nd -eq 0 ] && [ $cu -eq 0 ] || exit 1
 uv run python -m source.affected --stamp

@@ -195,3 +195,81 @@ def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
     assert run_c_units("c5c74051^..c5c74051") == 0
     assert run_c_units("HEAD..HEAD") == 1
     assert run_c_units("no-such-ref-d58..HEAD") == 2
+
+
+JUNIT = """<?xml version="1.0" encoding="utf-8"?>
+<testsuites><testsuite name="pytest" tests="5">
+<testcase classname="tests.test_a.TestX" name="test_b" time="0.1"><failure message="x"/></testcase>
+<testcase classname="tests.test_b" name="test_c[1.5]" time="0.1"><error message="x"/></testcase>
+<testcase classname="tests.test_b" name="test_ok" time="0.1"/>
+<testcase classname="tests.test_s" name="test_skip" time="0.1"><skipped message="x"/></testcase>
+<testcase classname="" name="tests.test_bad" time="0.0"><error message="collection"/></testcase>
+</testsuite></testsuites>"""
+PASSED = '<?xml version="1.0" encoding="utf-8"?>\n<testsuites><testsuite name="pytest" tests="1"><testcase classname="tests.test_a" name="test_x"/></testsuite></testsuites>'
+
+
+def test_junit_failures_map_to_their_test_files() -> None:
+    """xunit2 junit has no file attribute: a failure or error maps through its classname (or, for a collection error, its name);
+    passing and skipped testcases do not count; an internal error names no test module, so it maps to nothing (None)."""
+    assert affected.failed_files(JUNIT) == {"tests/test_a.py", "tests/test_b.py", "tests/test_bad.py"}
+    assert affected.failed_files(PASSED) == set()
+    assert affected.failed_files('<testsuites><testcase classname="pytest" name="internal"><error/></testcase></testsuites>') is None
+
+
+def head(repo) -> str:
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def commit(repo, msg: str) -> str:
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", msg], cwd=repo, check=True,
+                   capture_output=True)
+    affected.files.cache_clear()
+    return head(repo)
+
+
+def test_a_red_streak_selects_its_failed_files_beside_the_new_commits(repo, tmp_path):
+    """The push gate's state: run 1 (red) covers commit c1 and records test_a as failed; run 2 starts at c1, so the change
+    made in run 1 is no longer in its range, yet test_a still runs: the carried failure, plus what run 2's commit reaches."""
+    state, junit = tmp_path / "state" / "tests.json", tmp_path / "junit.xml"
+    (repo / "pkg/a.py").write_text("A = 2\n")
+    c1 = commit(repo, "a")
+    junit.write_text(JUNIT)
+    assert affected.record(state, junit, False)
+    assert affected.state_sha(state) == c1
+    assert affected.carried(state) == ["tests/test_a.py", "tests/test_b.py", "tests/test_bad.py"]
+
+    (repo / "pkg/c.py").write_text("C = 2\n")
+    c2 = commit(repo, "c")
+    span = f"{c1}..{c2}"
+    assert [t.removeprefix("tests/") for t in affected.select(span)] == ["test_fx.py"]
+    carried = affected.carried(state)  # tests/test_bad.py is named but absent from this repo: it selects nothing
+    assert [t.removeprefix("tests/") for t in affected.select(span, carried)] == ["test_a.py", "test_b.py", "test_fx.py"]
+
+    junit.write_text(PASSED)  # run 2 is green: the carried set empties, the state moves to c2
+    assert affected.record(state, junit, False)
+    assert affected.state_sha(state) == c2
+    assert affected.carried(state) == []
+
+
+def test_a_run_without_a_complete_report_leaves_the_state_as_it_was(repo, tmp_path):
+    state, junit = tmp_path / "tests.json", tmp_path / "junit.xml"
+    c1 = head(repo)
+    assert affected.record(state, None, False)  # no pytest file selected: nothing failed
+    assert (affected.state_sha(state), affected.carried(state)) == (c1, [])
+    (repo / "pkg/a.py").write_text("A = 3\n")
+    commit(repo, "a2")  # HEAD moves on, the state does not
+    assert not affected.record(state, junit, False)  # pytest ended before its report
+    assert affected.state_sha(state) == c1
+    junit.write_text('<testsuites><testcase classname="pytest" name="internal"><error/></testcase></testsuites>')
+    assert not affected.record(state, junit, False)  # a failure with no test file: unknown, so nothing is recorded
+    assert affected.state_sha(state) == c1
+
+
+def test_a_failed_c_unit_run_carries_the_firmware_path(repo, tmp_path):
+    """C unit tests are not pytest: a red run's C result rides along as the firmware/g474 path, which selects them."""
+    state = tmp_path / "tests.json"
+    assert affected.record(state, None, True)
+    assert affected.carried(state) == [affected.C_UNITS]
+    assert affected.c_units("HEAD..HEAD", affected.carried(state))
+    assert affected.carried(tmp_path / "absent.json") == [] and affected.state_sha(tmp_path / "absent.json") == ""

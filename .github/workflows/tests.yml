@@ -17,9 +17,10 @@ permissions:
   actions: read  # the last tested commit (gh run list)
 
 # Pushes come faster than a selection runs (sessions push every few minutes, a run takes 10-60 min): one push run at a time and one
-# waiting, a newer push replacing the waiting one. No commit goes untested: a push run takes the range from the last commit a push run
-# passed on, so it covers the ones whose own runs were replaced or failed (a run refused at the stale-assets check ran no test; a red
-# range stays selected until it is green). The nightly has its own group.
+# waiting, a newer push replacing the waiting one. No commit goes untested: a push run's range starts at the commit the state of the
+# last push run that finished covers, so it covers the commits of replaced runs and of runs that failed. A failed run leaves the test
+# files that failed in it in the state, and the next run selects them whatever its range (a red streak adds only its new commits).
+# A run refused at the stale-assets check writes no state and ran no test. The nightly has its own group.
 concurrency:
   group: tests-${{ github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: false
@@ -58,15 +59,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           junit="--junitxml=$PWD/test-results/junit.xml --durations=60 --durations-min=5"  # the time per test too: what to speed up first
+          rm -f test-results/junit.xml  # a report from an earlier run here would stand for this one
           if [ "$EVENT" = push ]; then
-            # from the last commit a push run passed on (replaced and failed runs' commits included), else this push's `before`; a
-            # commit that is not an ancestor here (a rewritten history, a new branch): the last commit alone
-            last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push --status success -L 1 \
-              --json headSha --jq '.[0].headSha // empty')
+            # The push gate's state (source/affected.py --record): the commit the last run that finished covered, and the test files
+            # that failed in it. The range starts there and those files ride along, so a red streak adds only its new commits.
+            # A commit that is not an ancestor here (a rewritten history): the range is this push alone, the carry still applies.
+            state=$HOME/.cache/sp2-ci/tests-state.json
+            mkdir -p "$(dirname "$state")"
+            if [ -s "$state" ]; then
+              last=$(uv run python -m source.affected --state-sha "$state")
+              carry=$(uv run python -m source.affected --carry "$state")
+            else
+              # until a run has written the state: the last green push run's commit (the rule before the state)
+              last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push --status success -L 1 \
+                --json headSha --jq '.[0].headSha // empty')
+              carry=
+            fi
             [ -n "$last" ] && git merge-base --is-ancestor "$last" "$GITHUB_SHA" 2>/dev/null && BEFORE=$last
             git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=$GITHUB_SHA~1
-            echo "range: $BEFORE..$GITHUB_SHA ($(git rev-list --count "$BEFORE..$GITHUB_SHA") commits)"
-            PYTEST_ADDOPTS=$junit sh tools/test-changed.sh "$BEFORE..$GITHUB_SHA" 2>&1 | tee test-results/test-changed.log
+            echo "range: $BEFORE..$GITHUB_SHA ($(git rev-list --count "$BEFORE..$GITHUB_SHA") commits), carried: $(echo "$carry" | tr '\n' ' ')"
+            SP2_TESTS_STATE=$state SP2_JUNIT=$PWD/test-results/junit.xml PYTEST_ADDOPTS=$junit \
+              sh tools/test-changed.sh "$BEFORE..$GITHUB_SHA" $carry 2>&1 | tee test-results/test-changed.log
           else
             # tests/conftest.py named as changed selects every test file (source/affected.py); -m '' adds the slow tier
             PYTEST_ADDOPTS="$junit -m ''" sh tools/test-changed.sh HEAD tests/conftest.py 2>&1 | tee test-results/test-changed.log
