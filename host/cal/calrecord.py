@@ -198,7 +198,7 @@ def collect(name: str, dest: Path) -> Path:
 def level(live, page, msg: dict) -> dict:
     """One level hold (ident/step_level.py RECIPE): a balance trial of START + WINDOW + 0.2 s with its record `hold_<tag>_<k>`
     (tag: level | final). The ball is put at the centre and released by hand when the trial starts; the hold's file is written when it
-    ends (host/served/realdrive.py hold -> host/tapes/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
+    ends (host/served/reallive.py hold -> host/tapes/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
     from host.served import realmodes
     from host.cal.levelhold import START, WINDOW  # numpy only (host/cal/calibrate.py's HOLD_S is START + WINDOW)
 

@@ -159,7 +159,7 @@ MOVE_TRIES = 3  # a move the hub refused for what happened while it was certifie
 
 
 def _retryable(e: Exception) -> bool:
-    """A refusal for the moment, not the move (host/served/realdrive.py drive: the setpoint moved, or a Stop came, while it was certified:
+    """A refusal for the moment, not the move (host/served/reallive.py drive: the setpoint moved, or a Stop came, while it was certified:
     12-01, geom-1201e stopped at still 13 when a link loss on the loaded felix resynced the hold)."""
     from host.client.api import Refused
 

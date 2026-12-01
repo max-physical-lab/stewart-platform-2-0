@@ -6,9 +6,9 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
 
 - frames: host/served/realframe.py's, FRAME_HZ a second, while a page watches;
 - commands: the hub's loop never waits on the G474's reply (a power action takes up to REPLY_TIMEOUT), they run here, Release first
-  (hwc.serve.inbox). Stop does not wait here at all: host/served/realstops.py runs it on a thread of its own at once, so an Enable that is waiting
+  (hwc.serve.inbox). Stop does not wait here at all: _stop_soon runs it on a thread of its own at once, so an Enable that is waiting
   for its reply never delays it; what was queued before a Stop is dropped by the inbox, as in the simulated session;
-- the drive and its watchdog (host/served/realdrive.py): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
+- the drive and its watchdog (`drive`, `_watch` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
   Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's close(stop=True) are behind it).
 - companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
 
@@ -24,32 +24,35 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from hwc.serve.inbox import Inbox
 
 from .. import machsel, verbs
 from core import paths
-from . import realcmd, realframe, realrecord, realscripts
+from . import realcmd, realframe, realmove, realrecord, realscripts
 from ..absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
-from .realdrive import Drive
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from ..opening import Opening
 from .realsession import Session
-from .realstops import Stops
+from ..scriptrun import ScriptRun
+from ..host import Hold
 
 if TYPE_CHECKING:
     from .realwall import RealWall
     from ..camera.visioncal import VisionCal
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
+WATCH_HZ = 20  # the watchdog (`_watch`) looks this many times a second
 RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration store's lock; past it the release stays pending (RealLive.release_claim)
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
-class RealLive(Stops, Drive):
+class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -57,7 +60,8 @@ class RealLive(Stops, Drive):
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.ServedRecording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
-        self.trial, self.meter, self.trial_sig, self.trial_mark = None, None, "none", None  # a real trial (realdrive.start_trial), under runner.lock
+        self.trial, self.meter, self.trial_sig = None, None, "none"  # a real trial (`start_trial`), under runner.lock
+        self.trial_mark: Any = None  # the runner's mark at the trial's start
         self.hold_tap = None  # a level hold's per-tick record (host/tapes/holdtap.py), under runner.lock
         self.stage_max: str | None = None  # --stage-max: the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
@@ -76,7 +80,7 @@ class RealLive(Stops, Drive):
         self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
         self.companions: list = []  # objects with start()/stop(): the session's own threads are these classes'; stopped before the drives are told stop
         self._stop, self._wake = threading.Event(), threading.Event()
-        self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
+        self._stopped_here: set = set()  # a Stop runs on its own thread while still waiting in the inbox (ids): the command thread skips them
         self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop thread's (one at a time)
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
@@ -86,6 +90,7 @@ class RealLive(Stops, Drive):
         self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
         self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
         self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
+        self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
                         threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True)]
@@ -325,3 +330,136 @@ class RealLive(Stops, Drive):
                 if self._stop_epoch != epoch and msg.get("type") == "power" and msg.get("action") != "stop":
                     # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again
                     self._stop_soon(None, {"type": "power", "action": "stop"})
+
+    # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
+    def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None) -> None:
+        """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
+        `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
+        under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;
+        `epoch` (the Stop count taken before certifying): no Stop since, even one followed by an Enable (DV6)."""
+        with self.session.runner.lock:
+            h = self.session.host
+            if epoch is not None and epoch != self._stop_epoch:
+                raise ValueError("not run: a Stop came while it was certified")
+            if since is not None:
+                self.session.require_on()
+                if page is not None and self.lease.holder != page:
+                    raise ValueError("not run: the lease moved on while it was certified")
+                if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
+                    raise ValueError("not run: the machine moved while it was certified")
+            if recording is not None:
+                recording.attach(h, self.session.machine, self.session.runner)
+            h.mode, self.started_by, self.recording = mode, page, recording
+
+    def start_trial(self, page, p, rec, sig: str) -> None:
+        """A real trial the page `page` started (host/served/realmodes.py start, after the session's Balance is installed): its clock from now,
+        its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick."""
+        from . import realmodes  # realmodes calls this: loaded after it
+        from ..tapes.holdtap import HoldTap
+        from ..safety.trialmeter import Meter, Trial
+
+        s = self.session
+        req = p.request
+        with s.runner.lock:
+            h = s.host
+            tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
+            plant = s.ready()[0]
+            self.trial, self.meter = tr, Meter(tr, plant.home, realmodes.plate_radius_mm(plant))
+            self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
+            if rec is not None:
+                rec.attach(h, s.machine, s.runner)
+            self.recording = rec
+            self.hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
+
+    def hold(self, why: str | None = None, keep_label: bool = False) -> None:
+        """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
+        the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle."""
+        s = self.session
+        with s.runner.lock:
+            m = s.host.mode
+            done = isinstance(m, ScriptRun) and m.over(s.host.t)
+            if done and isinstance(m, ScriptRun):
+                self.completed = max(self.completed, m.scale)
+            tr, mt, mark = self.trial, self.meter, self.trial_mark
+            self.trial = self.meter = None
+            trial_done = tr is not None and tr.over(s.host.t) and why is None
+            ht, self.hold_tap = self.hold_tap, None
+            trim = None if s.host.trim is None else s.host.trim.copy()
+            if ht is not None:
+                ht.detach()
+            s.host.mode, self.started_by = Hold(s.host.setpoint), None
+            rec, self.recording = self.recording, None
+            if rec is not None:
+                rec.detach()  # (under the tick's lock: no tick is half through the tap)
+        if not keep_label:
+            s.mode = "idle"
+        if tr is not None:
+            ended = "done" if trial_done else why or "stopped"
+            from . import realmodes
+            loop = s.runner.since(mark)
+            overrun = loop["overruns"] / max(1, loop["ticks"])
+            # Trade-off: finish() runs on the watchdog thread after the Hold is set above, outside the runner lock, so the stop is not delayed; its
+            # Ladder.add F_FULLFSYNC (up to ~260 ms measured) only lags this thread's next watch tick, never the stop or the tick.
+            ev = realmodes.finish(tr, mt, ended, self.trial_sig, self.spec.kind, realmodes.store_path(self.spec.kind), overrun)
+            self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
+            done = trial_done
+            if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
+                from ..cal import calrecord
+                t_release = ht.release_time()  # the proposed release (host/tapes/holdtap.py); the trial's start when none is seen
+                ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
+        if rec is not None:
+            realrecord.save_soon(self, rec, "done" if done else why or "stopped")
+        if why is not None:
+            s.log.add("watchdog_hold", why=why)
+            self._out({"type": "error", "message": f"holding: {why}"})
+
+    def _watch(self) -> None:
+        h = self.session.host
+        while not self._stop.wait(1 / WATCH_HZ):
+            try:
+                with self.session.runner.lock:
+                    by = self.started_by
+                    lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
+                    m = h.mode
+                    running = isinstance(m, (ScriptRun, realmove.Go))
+                    tr = self.trial
+                    over = (running and m.over(h.t)) or (self.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
+                    if tr is not None and self.meter is not None:
+                        self.meter.sample(h.t, h.measured(), lost=h.lost is not None)
+                    trial_over = tr is not None and tr.over(h.t)
+                if lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+                    if self._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
+                        self._finishing = by
+                        self.session.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
+                elif lost:
+                    self._finishing = None
+                    self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
+                elif trial_over:
+                    self.hold()
+                elif over:  # a script that has run its length: held at home, the recording (if any) written
+                    self._finishing = None
+                    self.hold(keep_label=True)
+            except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on
+                self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
+                self.hold(f"the watchdog failed ({type(e).__name__}): holding")
+
+    # ---- the Stop: runs on a thread of its own at once (see the module docstring) ----
+    def _stop_soon(self, page, msg) -> None:
+        with self._stops:
+            self._stop_waiting.append((page, msg))
+            if self._stopping:
+                return
+            self._stopping = True
+        threading.Thread(target=self._guarded(self._stop_loop, "stop"), name="real-stop", daemon=True).start()
+
+    def _stop_loop(self) -> None:
+        while True:
+            with self._stops:
+                batch, self._stop_waiting = self._stop_waiting, []
+                if not batch:
+                    self._stopping = False
+                    return
+            why = self._run(*batch[0])  # one send for the batch; the page of each other Stop is told what this one was (nothing: it went)
+            for page, msg in batch[1:]:
+                if why is not None and page is not None:
+                    self._out(realcmd.refused(msg, why, page))

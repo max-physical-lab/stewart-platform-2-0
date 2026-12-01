@@ -2,7 +2,7 @@
 
 Pure: `plan` joins the request's own limits (secs, record name, base: balance only, host/served/realmodes.py `parse`) with the readiness
 gate (host/safety/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
-the mode (the way home, the drive, the trial's recording) is host/served/realdrive.py's and host/served/realcmd.py's, which call `plan` first and
+the mode (the way home, the drive, the trial's recording) is host/served/reallive.py's and host/served/realcmd.py's, which call `plan` first and
 refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."""
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float)
 def start(live, page, msg: dict) -> None:
     """{type: mode, mode: balance, secs, scale?, record?}: the real machine's trial. Refused (ValueError, nothing changed) unless the
     readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter, and the
-    recording, if asked for. The trial ends in a Hold (realdrive: the watchdog's `over`), and its evidence is kept when it ended done."""
+    recording, if asked for. The trial ends in a Hold (reallive: the watchdog's `over`), and its evidence is kept when it ended done."""
     snap = modegate.snapshot(live)
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
