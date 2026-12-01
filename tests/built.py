@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from source import assetsfresh
 from space.scene import ASSETS
 
 # The command that makes each product, named when it is missing; any other product comes from `npm run assets`.
@@ -20,12 +21,23 @@ MADE_BY = {
     "clearance.npz": "npm run clearance",
     "joint_limits.json": "npm run limits",
 }
+# The products the freshness judge vouches for (source/assetsfresh.py stale()): a test that loads one refuses with the judge's line when
+# the built model is stale, the same refusal a Plant or the push gate gives, instead of loading the stale model.
+JUDGED = frozenset({"stewart.xml", "motion_space.json"})
+
+
+@cache
+def _judged() -> str | None:
+    """The judge's refusal line for the built assets (None when they are fresh), asked once per process."""
+    return assetsfresh.stale()
 
 
 def _built(name: str, by: str | None = None) -> Path:
     path = ASSETS / name
     if not path.is_file():
         pytest.fail(f"{path} missing: run `{by or MADE_BY.get(name, 'npm run assets')}` first")
+    if name in JUDGED and (line := _judged()) is not None:
+        pytest.fail(line)
     return path
 
 

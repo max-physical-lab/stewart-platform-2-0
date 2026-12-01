@@ -28,7 +28,7 @@ merge is the backstop): a dependency no string spells (a computed path).
 
     uv run python -m source.affected [base | a..b] [paths…] [--depth n] [--why]   # test files
     uv run python -m source.affected --stamp     # the products as tested (tools/test-changed.sh)
-    uv run python -m source.affected --heavy <test files>   # exit 0: one loads a machine model (lane)
+    uv run python -m source.affected --heavy <test files>   # exit 0: one loads a machine model (lane); 1: none; 2: an error
     uv run python -m source.affected --c-units [base | a..b] [paths…]   # exit 0: make -C firmware/g474 test runs
     uv run python -m source.affected --state-sha <state>     # the commit a push run's state covers (tests.yml)
     uv run python -m source.affected --carry <state>         # the paths a push run adds to its changed set
@@ -354,8 +354,13 @@ def c_units(base: str, extra=()) -> bool:
 def main(argv: list[str]) -> None:
     if argv == ["--stamp"]:
         return stamp()
-    if argv[:1] == ["--heavy"]:
-        sys.exit(0 if heavy(argv[1:]) else 1)
+    if argv[:1] == ["--heavy"]:  # tri-state for tools/test-changed.sh: 0 a machine model is loaded, 1 none is, 2 an error (the gate fails)
+        try:
+            picked = heavy(argv[1:])
+        except Exception as e:  # noqa: BLE001 printed on stderr; exit 2 makes the gate fail, never reads as light
+            print(f"source.affected --heavy: {e}", file=sys.stderr)
+            sys.exit(2)
+        sys.exit(0 if picked else 1)
     if argv[:1] == ["--state-sha"]:
         print(state_sha(Path(argv[1])))
         return

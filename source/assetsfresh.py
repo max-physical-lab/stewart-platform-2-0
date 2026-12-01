@@ -1,17 +1,19 @@
 """The freshness judgement of the built assets: the one place that says whether a Plant, a deploy or a harvest may use them.
 
-A Plant refuses, in this order (plant/plant.py Plant.__init__, which asks constrained() and build_check() below):
+A Plant refuses, in this order (plant/plant.py Plant.__init__ asks plant/fresh.py admit(), which asks these functions):
   1. the motion space: constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
   2. the build: build_check(xml) — content hashes of its inputs (`npm run assets`);
+  3. the motion space's signature: signature_check(xml, signature) — the space the rig, catalog and joint tables define now;
 and a session (the planner's chatter budget) by host/rules/plan.py through delivery_check():
-  3. the delivery: delivery.json measured on this timing model (host/machine/timing.py; `npm run delivery`);
+  4. the delivery: delivery.json measured on this timing model (host/machine/timing.py; `npm run delivery`);
 plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
 
-This module is a leaf: it imports no simulator and no package that loads one. Terms that belong to another module are asked
-through source/provenance.py's TERMS table (resolved where they are read), so the real hub's deployinfo.assets() judges with no
-MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
+This module imports no simulator and no package that loads one, at import or in any check the real hub's judge runs. The motion
+space's signature (space/signature.py) is imported when its check runs: numba and scipy, not the collision library. Terms that
+belong to another module are asked through source/provenance.py's TERMS table (resolved where they are read), so the real hub's
+deployinfo.assets() judges with no MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
 
     uv run python -m source.assetsfresh   # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
@@ -54,6 +56,25 @@ def build_check(xml: Path) -> None:
     provenance.check("build", path=xml.parent / "provenance.json")
 
 
+def built_on(assets: Path) -> str:
+    """Where the assets beside `assets` were built (provenance.json's build platform and commit), for a refusal."""
+    try:
+        build = json.loads((assets / "provenance.json").read_text())["build"]
+        return f"built on {build['platform']} at {build['commit']}"
+    except (OSError, ValueError, KeyError):
+        return "built on an unknown platform (no provenance.json)"
+
+
+def signature_check(xml: Path, signature: str) -> None:
+    """RuntimeError unless motion_space.json (its `signature`) is the space the assets beside `xml` define now (space/signature.py)."""
+    from space.signature import assets_signature  # lazy: numba, scipy (the sweep's libraries; read only when this check runs)
+    where = f"{xml.parent.name}/motion_space.json"
+    if (now := assets_signature(xml.parent)) != signature:
+        raise RuntimeError(f"{where} is not the motion space the assets beside it define now "
+                           f"({signature} vs {now}; assets {built_on(xml.parent)}): harvest them, don't rebuild here; "
+                           "run `npm run space` only on the machine that builds the record")
+
+
 def delivery_check(path: Path | None = None) -> float:
     """s: the measured band beyond the even step; RuntimeError when the measurement is missing or was made on another timing model."""
     path = paths.delivery_json() if path is None else path
@@ -72,13 +93,17 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     if not xml.is_file():
         return f"no built assets: {xml} missing (`npm run assets`, or sh tools/run.sh it on felix)"
     try:
-        constrained(xml)
+        signature = constrained(xml)[0]
     except RuntimeError as e:
         return f"stale assets (check: motion space, source/assetsfresh.py constrained): {e}"
     try:
         build_check(xml)
     except RuntimeError as e:
         return f"stale assets (check: build content hashes, source/provenance.py): {e}"
+    try:
+        signature_check(xml, signature)
+    except RuntimeError as e:
+        return f"stale assets (check: motion space, source/assetsfresh.py signature_check): {e}"
     if xml.parent == paths.ASSETS if delivery is None else delivery:
         try:
             delivery_check(xml.parent / "delivery.json")

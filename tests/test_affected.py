@@ -197,6 +197,19 @@ def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
     assert run_c_units("no-such-ref-d58..HEAD") == 2
 
 
+def run_heavy(*args: str) -> int:
+    """The CLI's exit code for `--heavy` on these test files (paths from the checkout's root)."""
+    return subprocess.run([sys.executable, "-m", "source.affected", "--heavy", *args], cwd=affected.ROOT,
+                          capture_output=True, text=True).returncode
+
+
+def test_heavy_cli_exit_codes_are_heavy_light_and_error() -> None:
+    """0: a test file loads a machine model (the lane); 1: none does; 2: the selection cannot be read (a missing file). The gate
+    takes 1 as light and fails on 2: an unreadable file is never taken as a file that needs no stale check."""
+    assert run_heavy("tests/test_affected.py") == 1
+    assert run_heavy("tests/no_such_test_file_for_heavy.py") == 2
+
+
 JUNIT = """<?xml version="1.0" encoding="utf-8"?>
 <testsuites><testsuite name="pytest" tests="5">
 <testcase classname="tests.test_a.TestX" name="test_b" time="0.1"><failure message="x"/></testcase>

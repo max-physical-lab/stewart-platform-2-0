@@ -5,13 +5,16 @@ from pathlib import Path
 
 import pytest
 
+from core import paths
 from source import assetsfresh, provenance
+from space import signature
 
 
 @pytest.fixture
 def ok(monkeypatch):
     """Every check passes; each test then breaks one of them."""
     monkeypatch.setattr(assetsfresh, "constrained", lambda xml: ("sig", None, None))
+    monkeypatch.setattr(signature, "assets_signature", lambda assets=paths.ASSETS: "sig")
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: None)
     monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
     monkeypatch.setattr(assetsfresh, "delivery_check", lambda path=None: 0.0)
@@ -66,19 +69,52 @@ def test_no_mtime_anywhere_in_the_check():
 
 def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):
     monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(RuntimeError("stale: run `npm run space`")))
-    assert assetsfresh.main() == 1
+    assert assetsfresh.main([]) == 1
     err = capsys.readouterr().err
     assert err.startswith("stale assets") and err.count("\n") == 1 and "npm run space" in err
 
 
+def test_a_drifted_motion_space_signature_refuses_in_the_gate_and_the_plant_alike(ok, monkeypatch, tmp_path, capsys):
+    """The rig, catalog or joint tables moved on since motion_space.json was computed: the push gate's main() exits 1 with the line the
+    Plant's admit() raises (plant/fresh.py), so both ask the same judgement."""
+    from plant.fresh import admit
+    xml = tmp_path / "stewart.xml"
+    xml.write_text("<mujoco/>")
+    monkeypatch.setattr(paths, "ASSETS", tmp_path)
+    monkeypatch.setattr(signature, "assets_signature", lambda assets=paths.ASSETS: "drifted-now")
+    with pytest.raises(RuntimeError) as plant_refusal:
+        admit(xml)
+    assert assetsfresh.main([]) == 1
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and str(plant_refusal.value) in err and "npm run space" in err
+
+
+def test_the_built_model_loader_refuses_with_the_judges_line(monkeypatch, tmp_path):
+    """tests/built.py: a test that loads the built model fails with the judge's line instead of loading a stale model; a fresh judge
+    lets it load. The judge's answer is remembered per process, so the cache is cleared around the stub."""
+    from tests import built
+    (tmp_path / "stewart.xml").write_text("<mujoco/>")
+    monkeypatch.setattr(built, "ASSETS", tmp_path)
+    try:
+        monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: "stale assets (check: motion space): run `npm run space`")
+        built._judged.cache_clear()
+        with pytest.raises(pytest.fail.Exception, match="npm run space"):
+            built._built("stewart.xml")
+        monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: None)
+        built._judged.cache_clear()
+        assert built._built("stewart.xml") == tmp_path / "stewart.xml"
+    finally:
+        built._judged.cache_clear()
+
+
 def test_cli_fresh_is_zero(ok, capsys):
-    assert assetsfresh.main() == 0 and capsys.readouterr().err == ""
+    assert assetsfresh.main([]) == 0 and capsys.readouterr().err == ""
 
 
 def test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes(ok, monkeypatch, capsys):
     """The deploy and the harvest judge freshness with this one main(): a product provenance calls stale is refused here, with the checks passing."""
     monkeypatch.setattr(provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"])
-    assert assetsfresh.main() == 1
+    assert assetsfresh.main([]) == 1
     err = capsys.readouterr().err
     assert err.count("\n") == 1 and "motion_space.json  stale: rig.json" in err and "npm run space" in err
 
@@ -86,7 +122,7 @@ def test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes(o
 def test_cli_a_crashed_check_exits_2_not_1(ok, monkeypatch, capsys):
     """A crash of the judge is not a stale product: exit 2 with the traceback, so the deploy and the harvest do not ask for a rebuild."""
     monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(ValueError("boom: not a RuntimeError")))
-    assert assetsfresh.main() == 2
+    assert assetsfresh.main([]) == 2
     err = capsys.readouterr().err
     assert "ValueError: boom" in err
     assert not any(line.startswith("stale assets") or "npm run" in line for line in err.splitlines()), err

@@ -26,20 +26,22 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Generator
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
 from . import limits as tables  # the module (Space takes a Limits named limits)
-from .collide import CLEAR
+from .terms import CLEAR
 from .jsjson import stringify
 from .legkin import rot_dist
 from .stops import kinematic
 from .limits import fnv, partner_signature
 from .need import finish
 from .tracked_platform import Platform
-from .probe import Probe
 from .project import walk as fast_walk
+
+if TYPE_CHECKING:
+    from .probe import Probe  # the collision library's probe: loaded by Space.__init__ only with a CAD collider
 
 KIN = np.array([2, 2, 2, 1, 1, 1], float)  # mm, deg: kinematic march
 TOL = np.array([0.01, 0.01, 0.01, 0.005, 0.005, 0.005])  # mm, deg: boundary resolution
@@ -79,6 +81,7 @@ class Space:
         self.partners = bool(limits is not None and limits.partners and limits.margin == margin)
         self.prober: Probe | None = None
         if collider is not None:  # every moving part's bounding sphere (CAD)
+            from .probe import Probe  # lazy: coal (the collision library; a kinematic Space never loads it)
             prober = self.prober = Probe.of(collider)
             moving = np.array([p["m"].group != "static" for p in collider.parts])
             self._slot = collider.slot[moving]

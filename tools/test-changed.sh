@@ -21,9 +21,16 @@ for a in "$@"; do shift; case $a in --local) SP2_LOCAL=1; export SP2_LOCAL ;; *)
 files=$(uv run python -m source.affected --why "$@") || exit
 # Stale assets (a CAD input newer than the build, a firmware change since delivery.json) fail the gate, with the one fix, when a
 # selected file loads a machine model. The selection still runs: the light tests are judged, and each model-loading test refuses
-# on its own with the same fix (plant/fresh.py admit), so the run's failed files carry the model tests to the next run.
+# on its own with the same judge's line (tests/built.py), so the run's failed files carry the model tests to the next run.
+# --heavy: 0 a machine model is loaded, 1 none is, 2 the selection could not be read: the gate fails before any test runs.
+hv=1
+if [ -n "$files" ]; then uv run python -m source.affected --heavy $files; hv=$?; fi
 stale=0
-if [ -n "$files" ] && uv run python -m source.affected --heavy $files; then uv run python -m source.assetsfresh || stale=1; fi
+case $hv in
+  0) uv run python -m source.assetsfresh || stale=1 ;;
+  1) ;;
+  *) echo "test:changed: source.affected --heavy failed (exit $hv): which files load a machine model is unknown: failed" >&2; exit 1 ;;
+esac
 log=$(mktemp)
 sh tools/node-test.sh --test-concurrency=2 tests/*.test.mjs >"$log" 2>&1 &
 node=$!
@@ -36,7 +43,7 @@ py=0 w=1 lane=
 gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt; done | sort -rn | head -n 1)
 # Every pytest goes through tools/run.sh: from oscar (the laptop in use) it runs on felix (heavy work lives there; a light file is a 0.5 GB job).
 lane="sh tools/run.sh -m 0.5 $w"
-uv run python -m source.affected --heavy $files && lane="sh tools/run.sh ${gb:+-m $gb} $w"
+[ "$hv" -eq 0 ] && lane="sh tools/run.sh ${gb:+-m $gb} $w"
 if [ "$n" -gt 3 ]; then
   $lane sh -c 'uv run pytest -q -n "${SP2_WORKERS:-2}" --dist worksteal "$@"' pytest $files || py=$?  # (the lane may grant fewer: inside a lane job)
   # 76: the lane says two workers can never fit this machine (memory outside the lane); one worker is the same gate, slower
