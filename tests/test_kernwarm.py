@@ -1,10 +1,10 @@
-"""host/session/kernwarm.py ensure(), the test session's warm-up (tests/conftest.py pytest_configure): with stale or missing built
+"""tests/kernwarm.py ensure(), the test session's warm-up (tests/conftest.py pytest_configure): with stale or missing built
 assets it warms nothing and raises nothing, so the session runs and each plant test refuses on its own with the command to run."""
 
 import pytest
 
 from core import paths
-from host.session import kernwarm
+from tests import kernwarm
 from plant import fresh
 
 

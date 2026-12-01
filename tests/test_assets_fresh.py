@@ -88,4 +88,5 @@ def test_cli_a_crashed_check_exits_2_not_1(ok, monkeypatch, capsys):
     monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(ValueError("boom: not a RuntimeError")))
     assert assetsfresh.main() == 2
     err = capsys.readouterr().err
-    assert "ValueError: boom" in err and "stale" not in err
+    assert "ValueError: boom" in err
+    assert not any(line.startswith("stale assets") or "npm run" in line for line in err.splitlines()), err

@@ -53,7 +53,7 @@ def pytest_configure(config) -> None:
     plant (13 s at load 40) on every pytest call."""
     _raise_fd_limit()
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
-        from host.session.kernwarm import ensure
+        from tests.kernwarm import ensure
         if _uses_plant(config.args):
             ensure()
 
