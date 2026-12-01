@@ -20,7 +20,8 @@ permissions:
 # waiting, a newer push replacing the waiting one. No commit goes untested: a push run's range starts at the commit the state of the
 # last push run that finished covers, so it covers the commits of replaced runs and of runs that failed. A failed run leaves the test
 # files that failed in it in the state, and the next run selects them whatever its range (a red streak adds only its new commits).
-# A run refused at the stale-assets check writes no state and ran no test. The nightly has its own group.
+# Stale built assets do not stop the run: the light tests are judged, each model-loading test refuses with the fix, and the gate
+# fails with the stale assets named (tools/test-changed.sh). The nightly has its own group.
 concurrency:
   group: tests-${{ github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: false

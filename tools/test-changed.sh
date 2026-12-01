@@ -19,9 +19,11 @@ cd "$(git rev-parse --show-toplevel)" || exit
 . tools/plat.sh
 for a in "$@"; do shift; case $a in --local) SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
 files=$(uv run python -m source.affected --why "$@") || exit
-# Stale assets (a CAD input newer than the build, a firmware change since delivery.json) fail the gate here, with the one
-# fix, when a selected file loads a machine model; it never defers the plant tests, and a light selection (no model) is not held up
-if [ -n "$files" ] && uv run python -m source.affected --heavy $files; then uv run python -m source.assetsfresh || exit 1; fi
+# Stale assets (a CAD input newer than the build, a firmware change since delivery.json) fail the gate, with the one fix, when a
+# selected file loads a machine model. The selection still runs: the light tests are judged, and each model-loading test refuses
+# on its own with the same fix (plant/fresh.py admit), so the run's failed files carry the model tests to the next run.
+stale=0
+if [ -n "$files" ] && uv run python -m source.affected --heavy $files; then uv run python -m source.assetsfresh || stale=1; fi
 log=$(mktemp)
 sh tools/node-test.sh --test-concurrency=2 tests/*.test.mjs >"$log" 2>&1 &
 node=$!
@@ -80,5 +82,6 @@ if [ -n "${SP2_TESTS_STATE:-}" ]; then
   if [ "$n" -gt 0 ] && [ "$py" -gt 1 ]; then echo "test:changed: pytest exit $py: the push gate's state is not recorded (the next run covers this range again)" >&2; exit 1; fi
   uv run python -m source.affected --record "$SP2_TESTS_STATE" "$rec" "$cu" || { echo "test:changed: the push gate's state is not recorded: failed" >&2; exit 1; }
 fi
+[ $stale -eq 0 ] || { echo "test:changed: the built assets are stale (above): the gate fails until they are rebuilt" >&2; exit 1; }
 [ $py -eq 0 ] && [ $nd -eq 0 ] && [ $cu -eq 0 ] || exit 1
 uv run python -m source.affected --stamp
