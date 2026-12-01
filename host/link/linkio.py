@@ -50,7 +50,7 @@ class LinkError(RuntimeError):
 PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
 MAX_K = 4.0  # the fastest timescale a simulated machine takes (sim.timescale: the SIM's and the emulator's)
 AHEAD = 0.1  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Derived from measurements of
-# the emulator's pass timing (host/emu/timing.py) on felix, 2026-12-01: unloaded, the lag was at most 15.4 ms over 99 966 passes; 0.1 is 6.5
+# the emulator's pass timing (host/emu/timing.py) on felix, 2026-12-01: without the extra spinners the lag was at most 15.4 ms over 99 966 passes; 0.1 is 6.5
 # times that, so the cap does not bind on a machine that is not overloaded. With 8 extra CPU spinners the lag reached 150 ms: there the cap
 # holds the time. The load average of those runs was not recorded: re-derive under a stated load before relying on the number.
 EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link is lost (the emulator stopped running). Derived from the same
@@ -192,6 +192,11 @@ class Clock:
         """The monotonic instant of the emulator's last publish (None: it has not published). The hub's liveness check (I4)."""
         w = self._world()
         return None if w is None else w[1]
+
+    def world_silence(self) -> float | None:
+        """Wall s since the emulator last published (None: it has not). The hub's liveness check (I4): the real machine never publishes."""
+        w = self.world_wall()
+        return None if w is None else self._mono() - w
 
     def at_monotonic(self, mono):
         """Link time at a time.monotonic() instant (another process's stamp: camd's frames), on the current segment (since the last scale change:

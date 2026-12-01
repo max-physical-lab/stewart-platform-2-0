@@ -43,6 +43,7 @@ SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), what
 
 
 class LinkCore:
+    lock_wait = LOCK_WAIT  # s a write waits for another thread's: machsel gives the emulator EMU_HANG (a power command is not refused there)
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
         self.connect, self.calib = connect, calib
         self.clock = clock or Clock()
@@ -113,7 +114,7 @@ class LinkCore:
         data = wire.encode(msg)
         if resync:
             data = b"\x00" + data
-        if not self.wlock.acquire(timeout=LOCK_WAIT):
+        if not self.wlock.acquire(timeout=self.lock_wait):
             raise LinkClosed("write lock busy")
         rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
         # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before

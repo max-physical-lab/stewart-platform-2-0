@@ -22,7 +22,7 @@ import traceback
 
 from . import wire
 from .linkcore import CONFIG_STATES, REPLY_TIMEOUT, LinkCore
-from .linkio import LinkClosed, LinkError
+from .linkio import EMU_HANG, LinkClosed, LinkError
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
@@ -171,7 +171,10 @@ class Supervisor(LinkCore):
             self._lose(f"read: {e}")
             return
         now = self.clock.now()  # after the drain: a stall of this host's own is a backlog just read, not a silent G474
-        if self.trouble:
+        silent = self.clock.world_silence()  # the emulator's last publish (None: the real machine, nothing to watch)
+        if silent is not None and silent > EMU_HANG:  # its world has stopped: a dead or stopped child, the link is lost (reconnect goes on)
+            self._lose("the emulator stopped running")
+        elif self.trouble:
             self._lose(self.trouble)
         elif self.dec.bad > self.conn_status + 50 and self.conn_status < 10:  # noise only: not our G474
             self._lose(f"the stream does not parse ({self.dec.last_error})")

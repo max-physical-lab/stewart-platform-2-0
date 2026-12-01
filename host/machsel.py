@@ -23,11 +23,10 @@ from .emu.process import launch  # (the host's side of the emulator's process: n
 from .cal import calib as calibration
 from .cal import calgeom
 from .cal.calib import Calib, CalibrationError
-from .link.linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from .link.linkio import EMU_HANG, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .opening import Opening
 from .served.realmachine import RealMachine
 
-EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
 EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
 # emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,
 # and 0.14 once a script's certify worker took a core: it fell behind, and 50 ms of silence declared its pace a lost link (the hub's
@@ -164,10 +163,13 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
-    # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget); the emulator's pty is read by a Python process
-    # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one
-    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT  # the real port's budget, derived in host/link/linkio.py (X43)
+    # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget, linkio.py X43). The emulator's
+    # pty is read by a Python process at a fraction of real time: its write and its lock wait may last as long as the emulator may be silent before
+    # the link is lost (EMU_HANG), so a power command is never refused on the emulator for a busy lock.
+    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_HANG
     machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
+    if spec.kind == "emu":
+        machine.lock_wait = EMU_HANG
     machine.adoptable = adoptable
     try:
         machine.open()

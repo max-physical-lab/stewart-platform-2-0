@@ -6,6 +6,7 @@ here: the child has it."""
 from __future__ import annotations
 
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from host.cal.calib import Calib
+from host.link.linkio import Clock, shared_clock
 
 READY_TIMEOUT = 300.0  # s launch() waits for the build (a cold one is 5-20 s; a loaded computer more); an asked line, a dead child
 
@@ -28,6 +30,7 @@ class EmuProcess:
     lock: threading.Lock = field(default_factory=threading.Lock)  # one asked command and its answer at a time
     world: dict | None = None  # its latest EMU_WORLD (host/emu/worldwire.py: the ball, the load, the disturbances); None: none yet
     reader: threading.Thread | None = None  # the stdout reader (ends at the child's EOF)
+    clock: Clock | None = None  # the file-backed clock launch() made for the child (None: the caller's); removed on close
 
     def __post_init__(self) -> None:
         self.reader = threading.Thread(target=self._read, name="emu-stdout", daemon=True)
@@ -83,6 +86,19 @@ class EmuProcess:
         if self.reader is not None:
             self.reader.join(2.0)  # its EOF, now the child is gone: stdout is not closed under a read
         _close_pipes(self.proc, stdout=self.reader is None or not self.reader.is_alive())
+        if self.clock is not None:
+            _drop(self.clock)
+
+
+def _drop(clock: Clock) -> None:
+    """Let go of a file this process made for a child, once the child is gone."""
+    path = clock.path
+    clock.detach()
+    if path is not None:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
 
 
 def _close_pipes(proc: subprocess.Popen, stdout: bool = True) -> None:
@@ -100,6 +116,8 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
     host's shared clock file (host/link/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
+    owned = None if clock is not None else Clock(timescale, path=shared_clock())  # no host clock: this process makes the child's, so the caller's time is the emulator's
+    clock = clock if owned is None else owned.path
     cmd = [sys.executable, "-m", "host.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant,
            *(["--clock", clock] if clock else [])]
     cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []),
@@ -120,7 +138,9 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
         proc.wait()
         reader.join(2.0)
         _close_pipes(proc, stdout=not reader.is_alive())
+        if owned is not None:
+            _drop(owned)
         raise RuntimeError(f"the emulator did not come up within {READY_TIMEOUT:.0f} s (it said {box!r}, exit {proc.poll()})")
     d = json.loads(box[1].split("=", 1)[1])
     calib = Calib(tuple(d["legmap"]), tuple(d["sign"]), tuple(d["turns"]), tuple(d["zero"]), {"note": "the emulator's wiring and landing"})
-    return EmuProcess(proc, box[0].split("=", 1)[1], calib, ball)
+    return EmuProcess(proc, box[0].split("=", 1)[1], calib, ball, clock=owned)

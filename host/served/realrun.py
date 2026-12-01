@@ -22,7 +22,7 @@ import numpy as np
 
 from ..safety.accel import AccelGuard
 from ..host import Hold, Host
-from ..link.linkio import PAUSED_POLL, Clock, LinkError
+from ..link.linkio import HELD_POLL, PAUSED_POLL, Clock, LinkError
 from ..rate import HOST_HZ
 
 SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
@@ -78,7 +78,7 @@ class RealRunner:
         while (left := c.wall(t - c.now())) > SPIN:  # (paused: PAUSED_POLL, so it is looked at again that often)
             time.sleep(left - SPIN if c.scale > 0 else left)
         while c.now() < t:
-            time.sleep(0 if c.scale > 0 else PAUSED_POLL)
+            time.sleep(HELD_POLL if c.held() else (0 if c.scale > 0 else PAUSED_POLL))
 
     def _loop(self) -> None:
         period = 1 / self.rate
