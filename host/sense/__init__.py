@@ -7,6 +7,7 @@ prediction of an observation from the plate's pose (`predict`), and the pose fro
 
     host/sense/lens.py    the camera's lens: K and distortion, raw pixel <-> the model camera's ideal pixel
     host/sense/board.py   VisionBoard: lens, camera mount (permanent), target definition, target map (per printed board), placement
+    host/sense/imu.py     PlateIMU: the plate's accelerometers at rest (roll and pitch against gravity): the base's level, mounts, biases
 
-To come with the hardware: plate IMUs (gravity direction: roll and pitch against level), manual references (a jig, a level).
+To come with the hardware: the IMUs' capture (a still's mean specific force, the gyros' live stream), manual references (a jig, a level).
 """

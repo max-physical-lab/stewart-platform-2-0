@@ -236,6 +236,7 @@ Balance's sensitivity sweep (`cam_mm`): a camera 2 mm off leaves 2 of 400 trials
 | place (x, y mm, yaw deg) | `host/sense/board.py` | the board is put down again (a few stills) |
 | target (squares, square, marker, surface, dictionary) | `vision/target.py` | config, not fitted |
 | legs (11 per leg: pivot, axis tilt ×2, zero, crank, rod, plate joint) | `kin/mech.py` | the mechanism is rebuilt |
+| imu: level (2), mount (3 each), bias (3 each) | `host/sense/imu.py` | the IMUs are fitted (no hardware yet: sim-tested, `tests/test_sense_imu.py`) |
 
 Core: `host/cal/geomsolve.py` (robust sparse bundle adjustment: still poses and the free blocks; pixel factors, the crank factor IK(pose) − q at 0.05° (the identified IK reads encoder angles: `kin/mech.py` `ik_of` turns each crank's basis by its zero), a prior per entry; soft_l1). Sim (`tests/test_ident_geom.py`, `tests/test_geomid.py`): a hidden rig (camera, lens, legs, placement off) is recovered to < 0.05° rms held out from > 1° before; the vision-only fit finds a hidden lens and map. REAL pilot (59 stills): lens + 3D map took the held-out pixel error from 0.64 to **0.12 px**.
 

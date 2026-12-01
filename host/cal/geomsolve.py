@@ -2,7 +2,7 @@
 mechanism takes part) to what the encoders read, by robust nonlinear least squares (scipy least_squares, trf, sparse Jacobian).
 
     unknowns  each free block (a source's: host/sense/; the mechanism's 66: kin/mech.py) and each still's pose (6)
-    factors   a source's residuals at the still's pose (its own sigma); the crank factor IK(pose) - z - q_encoder (sd_q) per leg;
+    factors   a source's residuals at the still's pose (its own sigma); the crank factor IK(pose) - q_encoder (sd_q) per leg (the identified IK reads encoder angles: kin/mech.py ik_of);
               a prior per free entry (its block's sd) that also settles the frames the data cannot see
     loss      soft_l1 at f_scale sigmas: a leg that misreads in one still is an outlier on its own crank factor only
 
@@ -60,7 +60,7 @@ class Fit:
     cost: float
     nfev: int
     status: int
-    px_rms: dict = field(default_factory=dict)  # source -> rms of its residuals (its own units: raw px for the board)
+    px_rms: dict = field(default_factory=dict)  # source -> rms of its residuals (its own units: raw px for the board, g for the IMUs)
     crank_deg: np.ndarray | None = None  # (n, 6) crank factor residuals (deg), NaN where a still has no q or a leg does not reach
 
 
@@ -161,7 +161,7 @@ def _summarise(prob: Problem, stills: list[Still], fit: Fit) -> None:
     for k, (s, p) in enumerate(zip(stills, fit.poses, strict=True)):
         for name in s.obs:
             o = s.obs[name]
-            r = prob.sources[name].residual(p, fit.values[name], o) * getattr(o, "sd_px", 1.0)
+            r = prob.sources[name].residual(p, fit.values[name], o) * getattr(o, "sd_px", getattr(o, "sd_g", 1.0))  # (its own unit)
             acc.setdefault(name, []).append(r)
         if ik is not None and s.q is not None:
             crank[k] = np.degrees(ik.reach(p)[0] - s.q)
