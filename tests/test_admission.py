@@ -9,10 +9,10 @@ import pytest
 from host.excite import home as stream_home
 from host.rate import HOST_HZ
 from host.refused import Refused
-from host.safety import accel, admission, certify
+from host.safety import accel, admission
 from host.safety.admission import in_process
 from host.safety.guard import Safety
-from host.served import realscripts
+from host.served import certjobs, realscripts
 from host.scriptmath import speed
 from core.rig import rig_of
 
@@ -52,7 +52,7 @@ class _Walks:
     in this process, on this motion space."""
 
     def __init__(self, safety):
-        self.w = certify.Walks.__new__(certify.Walks)
+        self.w = certjobs.Walks.__new__(certjobs.Walks)
         self.w.safety = safety
 
     def call(self, name, *args, progress=None):

@@ -10,17 +10,14 @@ the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelle
 from __future__ import annotations
 
 import atexit
-import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
-import numpy as np
-from numpy.typing import ArrayLike, NDArray
 
 from ..worker import DEFAULT, CallFuture, Worker
 
 if TYPE_CHECKING:
-    from ..tapes.runlog import RunLog
+    pass
 
 GRACE = 5.0  # s a cancelled walk gets to stop at its next sample before its worker is restarted
 
@@ -57,42 +54,6 @@ class Watch:
         return {**self.about, **({"stage": waits} if waits else self.at)}
 
 
-class Walks:
-    """The worker's state (host/worker.py): its own Safety for the space `signature`."""
-
-    def __init__(self, signature: str):
-        from .guard import Safety  # in the worker only: its collider, its kernels compiled
-        self.safety = Safety(signature, walks=True)
-        from ..dynamics import model_for
-        from core.rig import rig_of
-        try:
-            model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go
-        except Exception as e:  # noqa: BLE001 a warm-up only: plan_home builds it (and says why it cannot) when asked
-            warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
-
-    def script_check(self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float) -> dict[str, object]:
-        """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptmath.speed}
-        (the judgement: host/safety/admission.py script)."""
-        from ..served import realscripts
-        from . import admission
-
-        script = realscripts.build(name, params)
-        return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled))
-
-    def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
-        from core.rig import rig_of
-        from ..served.realtwin import home_plan  # the certified, planned way home (host/served/realtwin.py), a small picklable plan
-        return home_plan(self.safety, rig_of(), rate, start, home, speed, call.cancelled, call.progress)
-
-    def save_run(self, call: Call, run: RunLog, trim: object, name: str, label: str, meta: dict[str, object], out: str,
-                 sent: list[object] | None = None, tapes: str | None = None) -> dict[str, object]:
-        from ..served import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders
-        return realrecord.make(run, trim, name, label, meta, out, sent, tapes)
-
-    def move(self, call: Call, start: ArrayLike, target: ArrayLike, enter: bool = False) -> list[NDArray[np.float64]]:
-        return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,
-                                enter)
-
 
 _workers: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
 
@@ -102,7 +63,7 @@ def worker(signature: str) -> Worker:
         for old in _workers.values():  # npm run space since: the old space's is moot
             old.close()
         _workers.clear()
-        _workers[signature] = Worker("host.safety.certify:Walks", signature, qos=DEFAULT)
+        _workers[signature] = Worker("host.served.certjobs:Walks", signature, qos=DEFAULT)
     return _workers[signature]
 
 

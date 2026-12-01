@@ -83,7 +83,7 @@ class ServedRecording:
 
 def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, Any], out: str,
          sent: Sequence[object] | None = None, tapes: str | None = None) -> dict[str, object]:
-    """The recording's files, made in the certify worker (host/safety/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
+    """The recording's files, made in the certify worker (host/served/certjobs.py Walks.save_run): the tape (the record: an exclusive write, a name
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/tapes/tape_export.py export; the run list, index.json,
     made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
     is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the

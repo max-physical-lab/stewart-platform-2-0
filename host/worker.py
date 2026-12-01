@@ -12,7 +12,7 @@ so on a loaded machine the live twin keeps its share. A second busy process
 still costs the plant some speed (cores, clocks, memory shared), so `qos` is
 the caller's to choose: host/safety/certify.py measured it.
 
-    w = Worker("host.safety.certify:Walks", signature)
+    w = Worker("host.served.certjobs:Walks", signature)
     f = w.call("move", start, target, progress=lambda stage, fraction: ...)
     f.result()       # concurrent.futures.Future: the method's return, or its
                      # ValueError (a refusal), or RuntimeError (anything else)
