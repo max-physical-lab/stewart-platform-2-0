@@ -31,6 +31,8 @@ VARIANTS = {  # name -> (records, free blocks, widened priors): the models compa
     "B-fixf@all": (RECS, GF.FREE, {("board", "lens"): [1e-3, 1e-3, 1, 1, 1, 1, 1, 1, 1]}),
     "B-fixmap@all": (RECS, GF.FREE, {("board", "map"): 1e-3}),
     "B-fixf-fixmap@all": (RECS, GF.FREE, {("board", "lens"): [1e-3, 1e-3, 1, 1, 1, 1, 1, 1, 1], ("board", "map"): 1e-3}),
+    # every one above moves home the same +8.6 mm in z: can the camera alone carry it (zeros and backlash held at the store's)?
+    "camonly-widecam@all": (RECS, BOARD, {("board", "camera"): 10.0}),
 }
 N_BOX, SEED = 300, 0  # the load experiment's poses drawn from the recorder's box, and its seed
 
