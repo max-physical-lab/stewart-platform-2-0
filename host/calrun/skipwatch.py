@@ -57,7 +57,7 @@ def with_rods(ik: CrankIK, d_mm) -> CrankIK:
     out = copy.copy(ik)
     out.rod = ik.rod + np.asarray(d_mm, float)
     out._K = np.ascontiguousarray(np.column_stack([out.upper, out.pivot, out.e1, out.e2, out.c, out.rod]))
-    out._fk_J, out._fold = None, None
+    out.fk_jacobian, out.fold_chord = None, None
     return out
 
 

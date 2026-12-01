@@ -42,7 +42,7 @@ def test_a_trim_that_brings_the_cranks_back_into_reach_is_not_dropped_while_noth
         except ValueError:
             raw = sign * np.radians(a)
             break
-    assert raw is not None and h._solve(raw)[1] is not None
+    assert raw is not None and h.solve_fk(raw)[1] is not None
     h.cal = -sign * np.radians(20.0)  # the zero error: the true angles are 20° inside
     st = Status(np.zeros(6), raw, state="off")
     dropped = []

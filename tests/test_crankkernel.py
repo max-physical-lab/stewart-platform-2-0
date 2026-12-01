@@ -19,9 +19,9 @@ NEAR = 5e-9
 
 
 class Numpy(CrankIK):
-    """CrankIK as it was before the kernels: _candidates, reach and _newton in numpy."""
+    """CrankIK as it was before the kernels: candidates, reach and _newton in numpy."""
 
-    def _candidates(self, pose):
+    def candidates(self, pose):
         R = pose_rotation(*pose[3:])
         t = self.center - R @ self.center + np.asarray(pose[:3], float)
         u = self.upper @ R.T + t - self.pivot
@@ -33,7 +33,7 @@ class Numpy(CrankIK):
         return _wrap(np.stack([base - d, base + d])), ok
 
     def reach(self, pose, prev=None, branch=None):
-        cands, ok = self._candidates(pose)
+        cands, ok = self.candidates(pose)
         keep = np.full(self.n, np.nan) if prev is None else np.asarray(prev, float)
         return np.where(ok, cands[self.branch if branch is None else branch, np.arange(self.n)], keep), ok
 
@@ -53,7 +53,7 @@ class Numpy(CrankIK):
             if J is None:
                 Jx = self.jacobian(x, q, branch)
                 if branch is None:
-                    self._fk_J = Jx
+                    self.fk_jacobian = Jx
             x = x + np.linalg.solve(J if J is not None else Jx, err)
         return None
 
@@ -99,8 +99,8 @@ def _sync(new, ref) -> None:
     chords (_fk_J, _fold) the next solves', and the sequences drift apart: not a kernel's error."""
     if mirrors_accelerate():
         return
-    new._fk_J = None if ref._fk_J is None else ref._fk_J.copy()
-    new._fold = None if ref._fold is None else (np.array(ref._fold[0]), ref._fold[1].copy())
+    new.fk_jacobian = None if ref.fk_jacobian is None else ref.fk_jacobian.copy()
+    new.fold_chord = None if ref.fold_chord is None else (np.array(ref.fold_chord[0]), ref.fold_chord[1].copy())
 
 
 def _call(ik, name, *a):
@@ -118,7 +118,7 @@ def test_the_crank_solve_is_numpy_bit_for_bit(rig_json):
         for _ in range(500):
             pose, prev = rng.normal(size=6) * SCALE * scale, rng.normal(size=6)
             branch = rng.integers(0, 2, 6)
-            assert _same(new._candidates(pose), ref._candidates(pose))
+            assert _same(new.candidates(pose), ref.candidates(pose))
             for args in ((pose,), (pose, prev), (pose, prev, branch), (list(pose), None, list(branch))):
                 assert _same(new.reach(*args), ref.reach(*args)), args
             assert _same(_call(new, "solve", pose, prev), _call(ref, "solve", pose, prev))
@@ -140,13 +140,13 @@ def test_forward_folded_and_the_jacobian_are_numpy_bit_for_bit(rig_json, seed):
         _sync(new, ref)
         a, b = _call(ref, "forward", q, guess), _call(new, "forward", q, guess)
         assert _same(a, b), (q, guess, a, b)
-        assert _same_chord(a, ref._fk_J, new._fk_J)
+        assert _same_chord(a, ref.fk_jacobian, new.fk_jacobian)
         errors += isinstance(a, tuple)
         x = x if isinstance(a, tuple) else a
         if rng.random() < 0.3:
             _sync(new, ref)
             fa, fb = _call(ref, "folded", q, (x, ZERO)), _call(new, "folded", q, (x, ZERO))
-            assert _same(fa, fb) and _same(ref._fold, new._fold), (q, fa, fb)
+            assert _same(fa, fb) and _same(ref.fold_chord, new.fold_chord), (q, fa, fb)
             folded += fa is not None and not isinstance(fa, type)
         if rng.random() < 0.1:
             assert _same(_call(ref, "jacobian", pose, q), _call(new, "jacobian", pose, q))
@@ -163,8 +163,8 @@ def test_read_only_inputs_are_accepted_as_numpy_accepted_them(rig_json):
         a.flags.writeable = False
     assert _same(new.reach(frozen[0], frozen[1]), ref.reach(pose, q))
     assert _same(new.forward(frozen[1], frozen[2]), ref.forward(q, ZERO))
-    assert new._fk_J is not None
-    new._fk_J.flags.writeable = False
+    assert new.fk_jacobian is not None
+    new.fk_jacobian.flags.writeable = False
     assert _same(new.forward(frozen[1], frozen[2]), ref.forward(q, ZERO))  # the chord on a frozen Jacobian
 
 
@@ -189,7 +189,7 @@ def test_sin_and_cos_stay_two_libm_calls():
     """LLVM fuses sin(x), cos(x) into Darwin's __sincos_stret, 1 ulp off in sin (0.35 % of the arguments):
     not in the solve (compiled afresh here: a cached kernel cannot be inspected)."""
     from numba import njit
-    core = njit(error_model="numpy")(kinkernel._core.py_func)
+    core = njit(error_model="numpy")(kinkernel.fill_candidates.py_func)
     core.compile("(float64[::1], float64[::1], float64[:, ::1], float64[:, ::1], boolean[::1])")
     asm = core.inspect_asm(core.signatures[0])
     assert "atan2" in asm and "sincos" not in asm

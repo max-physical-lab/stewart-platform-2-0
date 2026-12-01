@@ -48,7 +48,7 @@ def ik_of(ik0: CrankIK, d) -> CrankIK:
     ik.rod = ik0.rod + d[:, 7]
     ik.upper = ik0.upper + d[:, 8:11]
     ik._K = np.ascontiguousarray(np.column_stack([ik.upper, ik.pivot, ik.e1, ik.e2, ik.c, ik.rod]))
-    ik._fk_J, ik._fold = None, None  # (the branch stays ik0's: an index (base − d | base + d), which turning the basis by z shifts alike)
+    ik.fk_jacobian, ik.fold_chord = None, None  # (the branch stays ik0's: an index (base − d | base + d), which turning the basis by z shifts alike)
     return ik
 
 

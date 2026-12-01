@@ -29,10 +29,10 @@ class FakeWorker:
         f = Future()
         self.futures.append(f)
         if not self.hold:
-            self._settle(f)
+            self.settle(f)
         return f
 
-    def _settle(self, f):
+    def settle(self, f):
         if self.fail:
             f.set_exception(RuntimeError(self.fail))
         else:
@@ -62,14 +62,14 @@ def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30, geom=lambda:
 
 
 def drain(s, n_pending=None):
-    s._collect()
+    s.collect()
 
 
 def test_a_row_pairs_the_crank_at_its_exposure_not_at_its_arrival():
     rows, w = [], FakeWorker()
     s = make(rows, w, tau=0.03)
     linear_reads(s, v=1.0)
-    s._submit(det(1, mono=2.0))
+    s.submit(det(1, mono=2.0))
     drain(s)
     assert len(rows) == 1 and rows[0]["ok"] and rows[0]["trusted"] is not None
     assert abs(rows[0]["t_exp"] - 1.97) < 1e-12
@@ -83,7 +83,7 @@ def test_no_trusted_reads_around_the_exposure_is_a_row_that_is_not_judged():
     rows, w = [], FakeWorker()
     s = make(rows, w, tau=0.03)
     linear_reads(s, v=1.0, t0=1.0, t1=2.0)
-    s._submit(det(1, mono=0.5))  # before the first read kept
+    s.submit(det(1, mono=0.5))  # before the first read kept
     drain(s)
     assert len(rows) == 1 and rows[0]["ok"] is False and "no trusted encoder reads" in rows[0]["why"]
     assert w.calls == []  # the judge is not asked for a crank it does not have
@@ -93,13 +93,13 @@ def test_a_fast_crank_makes_an_untrusted_row_and_a_slow_one_a_trusted_row():
     rows = []
     s = make(rows, tau_sd=1e-3, tau=0.03)
     linear_reads(s, v=10.0)  # 573 °/s: the time's uncertainty alone is ~10°
-    s._submit(det(1, mono=2.0))
+    s.submit(det(1, mono=2.0))
     drain(s)
     assert rows[-1]["sigma_deg"] > ROW_SIGMA_DEG and rows[-1]["trusted"] is False
     rows.clear()
     s2 = make(rows, tau_sd=2e-4, tau=0.03)
     linear_reads(s2, v=0.01)  # 0.57 °/s: sigma ~ 0.6·(0.2 ms, half exposure 17 ms) ≈ 0.01°
-    s2._submit(det(1, mono=2.0))
+    s2.submit(det(1, mono=2.0))
     drain(s2)
     assert rows[-1]["trusted"] is True and rows[-1]["sigma_deg"] < ROW_SIGMA_DEG
 
@@ -113,7 +113,7 @@ def test_an_unknown_offset_bounds_the_time_by_the_estimators_range_so_a_still_ro
         rows = []
         s = make(rows, tau_sd=math.nan)
         linear_reads(s, v=v)
-        s._submit(det(1, mono=2.0))
+        s.submit(det(1, mono=2.0))
         drain(s)
         r = rows[-1]
         want = math.degrees(v * math.sqrt(HI**2 + (1 / 60) ** 2))
@@ -125,7 +125,7 @@ def test_a_failed_judge_is_a_row_that_says_why():
     rows = []
     s = make(rows, FakeWorker(fail="FK did not converge"))
     linear_reads(s, v=1.0)
-    s._submit(det(1, mono=2.0))
+    s.submit(det(1, mono=2.0))
     drain(s)
     assert rows[-1]["ok"] is False and "FK did not converge" in rows[-1]["why"]
 
@@ -135,13 +135,13 @@ def test_rows_come_out_in_detection_order_behind_a_slow_judge():
     w = FakeWorker(hold=True)
     s = make(rows, w)
     linear_reads(s, v=0.01)
-    s._submit(det(1, mono=2.0))
-    s._submit(det(2, mono=2.05))
-    s._collect()
+    s.submit(det(1, mono=2.0))
+    s.submit(det(2, mono=2.05))
+    s.collect()
     assert rows == []  # the first judge is still running: nothing passes it
     for f in w.futures:
-        w._settle(f)
-    s._collect()
+        w.settle(f)
+    s.collect()
     assert [r["seq"] for r in rows] == [1, 2]
 
 
@@ -175,8 +175,8 @@ def test_the_stream_measures_its_own_offset_from_the_motion_it_saw():
         stamps = np.full(LEGS, k / 67) + np.arange(LEGS) * 1e-4
         s.hist.feed(SimpleNamespace(t=stamps, q=sin_truth(stamps)[np.arange(LEGS), np.arange(LEGS)]))
     for seq, arr in enumerate(np.arange(0.5, 3.5, 0.1), 1):  # the camera's frames, arriving at 10 Hz
-        s._submit(det(seq, mono=float(arr)))
-    s._collect()
+        s.submit(det(seq, mono=float(arr)))
+    s.collect()
     assert len(rows) == 30 and all(r["ok"] for r in rows)
     lag = s.estimate_tau()
     assert lag.ok and abs(lag.tau - tau_true) < 1e-3, lag
@@ -189,7 +189,7 @@ def test_a_frame_with_too_few_corners_is_a_row_that_says_so_not_a_judge_call():
     rows, w = [], FakeWorker()
     s = make(rows, w)
     linear_reads(s, v=0.0)
-    s._submit(det(1, mono=2.0, ids=range(3)))
+    s.submit(det(1, mono=2.0, ids=range(3)))
     drain(s)
     assert not rows[-1]["ok"] and "3 corners seen" in rows[-1]["why"] and s.counts["few"] == 1
 
@@ -201,9 +201,9 @@ def test_each_row_is_judged_on_the_legs_the_session_drives_at_that_row():
     held: list[dict | None] = [None]
     s = make(rows, w, geom=lambda: held[0])
     linear_reads(s, v=1.0)
-    s._submit(det(1, mono=2.0))
+    s.submit(det(1, mono=2.0))
     held[0] = {"mech": {"legs": [0.0] * 66}}
-    s._submit(det(2, mono=2.5))
+    s.submit(det(2, mono=2.5))
     drain(s)
     assert w.geoms == [None, {"mech": {"legs": [0.0] * 66}}]
 
@@ -214,7 +214,7 @@ PLATE = [1.0, 2.0, 60.0, 0.1, 0.2, 0.3]  # (mm, deg): the still's plate pose the
 class PlateWorker(FakeWorker):
     """The judge child, with the plate pose of each still (its `plate`)."""
 
-    def _settle(self, f):
+    def settle(self, f):
         f.set_result({"e_deg": self.e, "rms_px": self.rms_px, "corners": 40, "bad": [], "q_rad": [0.0] * LEGS, "mono": 0.0, "plate": PLATE})
 
 
@@ -223,7 +223,7 @@ def test_a_judged_still_hands_its_plate_pose_and_exposure_instant_to_on_pose():
     s = make(rows, PlateWorker(), tau=0.03)
     s.on_pose = lambda pose, t: got.append((np.asarray(pose, float), t))
     linear_reads(s, v=1.0)
-    s._submit(det(1, mono=2.0))
+    s.submit(det(1, mono=2.0))
     drain(s)
     assert len(got) == 1 and np.array_equal(got[0][0], PLATE) and abs(got[0][1] - 1.97) < 1e-12  # t = arrival − τ: the exposure
 
@@ -233,7 +233,7 @@ def test_a_still_whose_pixels_do_not_fit_gives_no_plate_pose():
     s = make(rows, PlateWorker(rms_px=1e3), tau=0.03)
     s.on_pose = lambda pose, t: got.append(t)
     linear_reads(s, v=1.0)
-    s._submit(det(1, mono=2.0))
+    s.submit(det(1, mono=2.0))
     drain(s)
     assert rows[0]["ok"] and got == []
 
@@ -243,6 +243,6 @@ def test_a_judge_without_a_plate_gives_no_plate_pose():
     s = make(rows, FakeWorker(), tau=0.03)  # (the board model's judge: no plate)
     s.on_pose = lambda pose, t: got.append(t)
     linear_reads(s, v=1.0)
-    s._submit(det(1, mono=2.0))
+    s.submit(det(1, mono=2.0))
     drain(s)
     assert rows[0]["ok"] and got == []

@@ -28,7 +28,7 @@ and the argument above holds there with the chains cut at that body: a pair
 falls by at most the sum over the joints the two do not share (`items`: a
 geom with its chain cut, one per cut a pair needs). Its renewal from the
 poses reads the one geom's pose in the other's frame, R1ᵀ(x2 − x1), R1ᵀR2
-(`_moved_rel`), for the same reason. The twelve rod yoke / mount pairs, 3.8 mm
+(`moved_rel`), for the same reason. The twelve rod yoke / mount pairs, 3.8 mm
 apart, were otherwise open whenever the cranks swung (a ball's impact, a
 heave): their bound carried the crank's turn twice.
 
@@ -41,7 +41,7 @@ the geoms' own motion: the sum adds up the path (a plate heaving back and
 forth spends its bound on every stroke, each hinge of a leg's chain on top),
 while a geom's points moved from the pose it was measured on (kept with the
 distance) to the one MuJoCo last computed by at most |Δcentre| +
-rbound·‖ΔR‖₂ (`_moved`: two poses subtracted, against a measurement's
+rbound·‖ΔR‖₂ (`moved`: two poses subtracted, against a measurement's
 0.7–1.1 µs); that plus this step's D bounds the fall again. Only when that too reaches the
 threshold is the pair measured again (or opened: its margin restored). A
 measured pair is shut only if its bound stays above the threshold for LIFE
@@ -82,7 +82,7 @@ RECHECK = 20  # steps before an open pair (too close to gate) is measured again
 LIFE = 5  # steps at the current pace a pair must stay provably apart to be shut (else it opens for RECHECK)
 
 
-def _joints(m: mujoco.MjModel, b: int) -> list[int]:
+def joints(m: mujoco.MjModel, b: int) -> list[int]:
     """The joints that move body b, root first (a body's own in MuJoCo's order)."""
     bodies = []
     while b > 0:
@@ -94,7 +94,7 @@ def _joints(m: mujoco.MjModel, b: int) -> list[int]:
 def reach(m: mujoco.MjModel, d: mujoco.MjData, j: int, g: int) -> float:
     """R_jg: the most any point of geom g can be from joint j's axis (a hinge) or anchor (a ball, a free
     body's origin), at any configuration (d: m's kinematics at any one)."""
-    js = _joints(m, int(m.geom_bodyid[g]))
+    js = joints(m, int(m.geom_bodyid[g]))
     if j not in js:
         raise ValueError(f"geom {g} is not below joint {j}")
     below = js[js.index(j) + 1:]
@@ -114,7 +114,7 @@ class Gate:
         self.m, self.d = m, d
         np_ = m.npair
         g1, g2 = m.pair_geom1.astype(np.int64), m.pair_geom2.astype(np.int64)
-        chain = {g: _joints(m, int(m.geom_bodyid[g])) for g in set(g1.tolist()) | set(g2.tolist())}
+        chain = {g: joints(m, int(m.geom_bodyid[g])) for g in set(g1.tolist()) | set(g2.tolist())}
         self.items = [(g, 0) for g in sorted(chain)]  # (geom, cut): its chain below its first `cut` joints
         slot = {it: k for k, it in enumerate(self.items)}  # the whole chains first, one per geom, in geom order
 
@@ -187,7 +187,7 @@ class Gate:
 
 
 @numba.njit(inline="always")
-def _moved(gx, gR, rb, g, dist, p, o):
+def moved(gx, gR, rb, g, dist, p, o):
     """The farthest a point of geom g has moved from its pose in dist[p, o:o + 12] to its pose in gx,
     gR: |Δx| + rbound·‖ΔR‖₂ (‖ΔR‖₂ = ‖ΔR‖_F/√2 for two rotations), its rounding up."""
     c = 0.0
@@ -202,7 +202,7 @@ def _moved(gx, gR, rb, g, dist, p, o):
 
 
 @numba.njit(inline="always")
-def _rel(gx, gR, a, b, i):
+def rel(gx, gR, a, b, i):
     """Entry i of geom b's pose in geom a's frame: i < 3 its centre R_aᵀ(x_b − x_a), else R_aᵀR_b's
     entry i − 3 (row-major; xmat rows: R[k, i] = gR[3k + i])."""
     if i < 3:
@@ -213,13 +213,13 @@ def _rel(gx, gR, a, b, i):
 
 
 @numba.njit(inline="always")
-def _moved_rel(gx, gR, rb, a, b, dist, p):
+def moved_rel(gx, gR, rb, a, b, dist, p):
     """The farthest a point of geom b has moved in geom a's frame (a fixed in it: their distance falls by
-    at most this) from the relative pose in dist[p, 1:13] to the one in gx, gR: `_moved` of that pose."""
+    at most this) from the relative pose in dist[p, 1:13] to the one in gx, gR: `moved` of that pose."""
     c = 0.0
     r = 0.0
     for i in range(12):
-        e = _rel(gx, gR, a, b, i) - dist[p, 1 + i]
+        e = rel(gx, gR, a, b, i) - dist[p, 1 + i]
         if i < 3:
             c += e * e
         else:
@@ -274,9 +274,9 @@ def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj,
                 stats[2] += 1
                 continue
             if f:
-                a = _moved_rel(gx, gR, rb, ga, gb, dist, p) + step
+                a = moved_rel(gx, gR, rb, ga, gb, dist, p) + step
             else:
-                a = _moved(gx, gR, rb, g1, dist, p, 1) + _moved(gx, gR, rb, g2, dist, p, 13) + step
+                a = moved(gx, gR, rb, g1, dist, p, 1) + moved(gx, gR, rb, g2, dist, p, 13) + step
             if dist[p, 0] - a > thr[p]:  # the geoms' own motion: the bound path length lost (an oscillation)
                 acc[p] = a
                 stats[2] += 1
@@ -287,7 +287,7 @@ def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj,
         dist[p, 0] = _mj_geomDistance(m, d, g1, g2, DMAX, 0)
         if f:
             for i in range(12):
-                dist[p, 1 + i] = _rel(gx, gR, ga, gb, i)
+                dist[p, 1 + i] = rel(gx, gR, ga, gb, i)
         else:
             for i in range(3):
                 dist[p, 1 + i], dist[p, 13 + i] = gx[g1, i], gx[g2, i]

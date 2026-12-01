@@ -1,6 +1,6 @@
 """kin/crank.py's crank solve and its forward Newton as compiled kernels (numba).
 
-Pure performance: the numpy arithmetic of CrankIK._candidates and
+Pure performance: the numpy arithmetic of CrankIK.candidates and
 CrankIK._newton, operation by operation and in its order, bit for bit
 (tests/test_crankkernel.py against the numpy originals). One crank solve was
 ~25 small numpy operations (24 µs) and a forward 3–10 of them plus a
@@ -101,8 +101,8 @@ def euler_rpy(R):
 
 
 @_njit(cache=True, error_model="numpy", nogil=True)
-def _core(pose, center, K, cand, ok):
-    """CrankIK._candidates into cand (2, legs) and ok (legs). K: per leg upper(3), pivot(3), e1(3), e2(3), c, rod."""
+def fill_candidates(pose, center, K, cand, ok):
+    """CrankIK.candidates into cand (2, legs) and ok (legs). K: per leg upper(3), pivot(3), e1(3), e2(3), c, rod."""
     r00, r01, r02, r10, r11, r12, r20, r21, r22 = rpy_matrix(pose[3], pose[4], pose[5])
     t0 = (center[0] - ((r00 * center[0] + r01 * center[1]) + r02 * center[2])) + pose[0]
     t1 = (center[1] - ((r10 * center[0] + r11 * center[1]) + r12 * center[2])) + pose[1]
@@ -130,7 +130,7 @@ def _core(pose, center, K, cand, ok):
 def candidates(pose, center, K):
     """(2, legs) crank angles [base − d, base + d] and ok per leg."""
     cand, ok = np.empty((2, K.shape[0])), np.empty(K.shape[0], np.bool_)
-    _core(pose, center, K, cand, ok)
+    fill_candidates(pose, center, K, cand, ok)
     return cand, ok
 
 
@@ -148,7 +148,7 @@ def reach(pose, center, K, sel, keep):
 def _err(x, q, center, K, sel, cand, ok, err):
     """err = wrap(q − solve(x)) into err (an encoder past ±π: the same crank angle) and its largest |·|;
     False if a leg cannot close."""
-    _core(x, center, K, cand, ok)
+    fill_candidates(x, center, K, cand, ok)
     e = 0.0
     for i in range(K.shape[0]):
         if not ok[i]:
@@ -162,7 +162,7 @@ def _err(x, q, center, K, sel, cand, ok, err):
 @_njit(cache=True, error_model="numpy", nogil=True)
 def _closes(pose, center, K, sel, cand, ok, out):
     """out = the crank angles of pose on the branches sel; False if a leg cannot close (CrankIK.solve raising)."""
-    _core(pose, center, K, cand, ok)
+    fill_candidates(pose, center, K, cand, ok)
     for i in range(K.shape[0]):
         if not ok[i]:
             return False

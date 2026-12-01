@@ -18,11 +18,10 @@ import pytest
 
 from evals.collapse import put
 from evals.contacts import CARRIED
-from plant.gate import Gate, _joints, _moved, _moved_rel, _rel, reach
+from plant import gate as gatemath
+from plant.gate import Gate, reach
 from kin.crank import CrankIK
-from hw.params import DETENT, DETENTS, FRICTION, OMEGA_C
 from plant.plant import ASSETS, Plant
-from plant.stepper import Stepper
 from space.trajectory import place
 from twin.proxies import CONTACT
 
@@ -105,7 +104,7 @@ def test_no_geom_moves_farther_than_its_bound(dofs):
         # the body the last shared joint moves (the pair's distance is the same in any frame)
         for k in np.flatnonzero(~whole):
             gid, cut = g.items[k]
-            body = int(m.jnt_bodyid[_joints(m, int(m.geom_bodyid[gid]))[cut - 1]])
+            body = int(m.jnt_bodyid[gatemath.joints(m, int(m.geom_bodyid[gid]))[cut - 1]])
             pose = []
             for x, R, q in ((x0[k], R0[k], q0), (d.geom_xpos[gid], d.geom_xmat[gid].reshape(3, 3), None)):
                 if q is not None:
@@ -140,7 +139,7 @@ def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
             pts = u * m.geom_rbound[gid]
             moved = np.linalg.norm(d.geom_xpos[gid] + pts @ d.geom_xmat[gid].reshape(3, 3).T
                                    - (x0[k] + pts @ R0[k].T), axis=1).max()
-            assert moved <= _moved(d.geom_xpos, d.geom_xmat, m.geom_rbound, gid, snap, 0, 1), (gid, moved)
+            assert moved <= gatemath.moved(d.geom_xpos, d.geom_xmat, m.geom_rbound, gid, snap, 0, 1), (gid, moved)
 
 
 def _chain_pairs_plant(tmp_path):
@@ -180,7 +179,7 @@ def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say(tmp_path):
         pts0 = []
         for i, k in enumerate(pairs):
             a, b, Ra, xa = frame(k)
-            snap[i, 1:13] = [_rel(d.geom_xpos, d.geom_xmat, a, b, j) for j in range(12)]
+            snap[i, 1:13] = [gatemath.rel(d.geom_xpos, d.geom_xmat, a, b, j) for j in range(12)]
             Rb = d.geom_xmat[b].reshape(3, 3)
             pts0.append((d.geom_xpos[b] + u * m.geom_rbound[b] @ Rb.T - xa) @ Ra)
         mujoco.mj_integratePos(m, d.qpos, rng.uniform(-1, 1, m.nv), 1.0)
@@ -189,7 +188,7 @@ def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say(tmp_path):
             a, b, Ra, xa = frame(k)
             Rb = d.geom_xmat[b].reshape(3, 3)
             moved = np.linalg.norm((d.geom_xpos[b] + u * m.geom_rbound[b] @ Rb.T - xa) @ Ra - pts0[i], axis=1).max()
-            assert moved <= _moved_rel(d.geom_xpos, d.geom_xmat, m.geom_rbound, a, b, snap, i), (k, moved)
+            assert moved <= gatemath.moved_rel(d.geom_xpos, d.geom_xmat, m.geom_rbound, a, b, snap, i), (k, moved)
 
 
 def test_the_reaches_are_the_same_at_every_configuration():
@@ -232,7 +231,7 @@ def test_a_gated_plant_is_the_ungated_one(how):
     """Unpowered, released at pose zero (onto the R1 stops) or at a carried pose (onto the parts:
     the pairs touch), the gated plant is the ungated one bit for bit."""
     ref, fast = Plant("golf", xml=PAIRED[0], powered=False, fast=False), Plant("golf", xml=PAIRED[0], powered=False)
-    assert fast._stepper is not None and fast._stepper.gate is not None and ref._stepper is None
+    assert fast.batches and fast.gate is not None and not ref.batches
     if FALLS[how] is not None:
         at, = place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])
         for p in (ref, fast):
@@ -245,8 +244,8 @@ def test_a_gated_plant_is_the_ungated_one(how):
         fast.run(fast.s + 100)
         assert np.array_equal(ref.d.qpos.view(np.int64), fast.d.qpos.view(np.int64)), (how, k)
         assert np.array_equal(ref.d.qvel.view(np.int64), fast.d.qvel.view(np.int64)), (how, k)
-        gated.append(int(fast._stepper.gate.gated.sum()))
-    st = fast._stepper.gate.stats
+        gated.append(int(fast.gate.gated.sum()))
+    st = fast.gate.stats
     print(how, "pair contacts at most", touched, "gated at most", max(gated), "of", fast.m.npair, "stats", st)
     assert (touched > 0) == (how != "zero") and max(gated) > 0.8 * fast.m.npair, (touched, max(gated))
     assert st[2] / (st[0] * fast.m.npair) > 0.5, st
@@ -256,8 +255,7 @@ def test_a_gated_plant_is_the_ungated_one_through_swings():
     """Powered, swinging from zero to the tilted fall's pose and back at 2 Hz (pairs measured, shut and opened at
     pace): the gated plant is the ungated one bit for bit. (A heave no longer comes near the declared pairs: ±30 and
     ±45 mm at 4 Hz measured each pair once, at the start, on the 108.6 mm crank; this swing 241 times, felix 12-01.)"""
-    gated, ref = Plant("golf", xml=PAIRED[0]), Plant("golf", xml=PAIRED[0])
-    ref._stepper = Stepper(ref, ref.bank, (DETENT, DETENTS, FRICTION, OMEGA_C), gating=False)
+    gated, ref = Plant("golf", xml=PAIRED[0]), Plant("golf", xml=PAIRED[0], gating=False)
     ik = CrankIK(gated.rig)
     target = np.array(json.loads(CARRIED.read_text())["poses"][FALLS["tilted"]])
     for p in (gated, ref):
@@ -269,8 +267,8 @@ def test_a_gated_plant_is_the_ungated_one_through_swings():
             p.run(p.s + 12)
     assert np.array_equal(ref.d.qpos.view(np.int64), gated.d.qpos.view(np.int64))
     assert np.array_equal(ref.d.qvel.view(np.int64), gated.d.qvel.view(np.int64))
-    assert gated._stepper is not None and gated._stepper.gate is not None
-    st = gated._stepper.gate.stats
+    assert gated.gate is not None
+    st = gated.gate.stats
     print("stats", st, "shut share", st[2] / (st[0] * gated.m.npair))
     assert st[1] > 2 * gated.m.npair and st[2] / (st[0] * gated.m.npair) > 0.5, st  # measured while moving, mostly shut
     assert st[3] > st[1], st  # renewed from the poses more often than measured

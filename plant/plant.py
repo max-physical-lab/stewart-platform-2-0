@@ -56,6 +56,7 @@ from kin.lash import LashIK
 from plant.identified import overlay
 from hw.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from plant.bank import DriveBank
+from plant.gate import Gate
 from hw.drive import Drive
 from plant.external import External, add_load, to_xfrc, total
 from plant.fresh import admit
@@ -80,11 +81,12 @@ class Plant:
 
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True, abs0=None,
                  clocks=None, fast=True, vdc: float | None = MACHINE_VDC, macro: int | None = None, servo: dict | None = None,
-                 mech: np.ndarray | None = None, lash: np.ndarray | None = None):
+                 mech: np.ndarray | None = None, lash: np.ndarray | None = None, gating: bool = True):
         """mech: the identified legs (kin/mech.py: 66, zeros in z), the plant is that machine, its links laid out from the identified
         rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
         `self.off` at the plate's pose (`_sync_backlash`). None: CAD's. `self.encoder0`: the encoders' angles at pose 0, no backlash
-        (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`)."""
+        (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`). gating: False: the batched stepper
+        without its gate (plant/gate.py), the ungated reference its bits are checked against."""
         if lash is not None and mech is None:
             raise ValueError("lash: the drives' backlash belongs to the identified legs (mech), and none is given")
         rig_cad = rig_of(xml.parent)
@@ -156,7 +158,7 @@ class Plant:
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a script's push
         self.s, self.alpha, self.load = 0, np.zeros(self.n), np.zeros(self.n)  # load: peak |α|/ceiling since take_load()
         self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C),  # read once
-                                macro=macro_steps() if macro is None else macro) if fast else None  # step_py: every DT
+                                macro=macro_steps() if macro is None else macro, gating=gating) if fast else None  # step_py: every DT
         self.mr = self._stepper.mr if self._stepper else Macro(self.n, 1, 0.0, dt)  # plant/macro.py
         self.reads = Reads(self.m, self.d, self.mr, self._plate, self.center, self.plate_top, self.ball)
         self._forward()
@@ -286,6 +288,11 @@ class Plant:
         out = self.load.copy()
         self.load[:] = 0.0
         return out
+
+    @property
+    def gate(self) -> Gate | None:
+        """The gate of the pairs the batched stepper shuts (plant/gate.py); None without the stepper, or a model that declares no pairs."""
+        return None if self._stepper is None else self._stepper.gate
 
     @property
     def batches(self) -> bool:

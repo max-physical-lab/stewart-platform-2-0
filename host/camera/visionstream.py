@@ -100,10 +100,10 @@ class VisionStream:
             for d in got["dets"]:
                 self.counts["detections"] += 1
                 since = d["seq"]
-                self._submit(d)
-            self._collect()
+                self.submit(d)
+            self.collect()
 
-    def _submit(self, d: dict) -> None:
+    def submit(self, d: dict) -> None:
         t_exp = d["mono"] - self.tau
         q, v = self.reads.at([t_exp])
         meta = {"seq": d["seq"], "mono": d["mono"], "t_exp": t_exp, "at": d["wall"], "corners": len(d["ids"]), "q": q[0], "v": v[0]}
@@ -121,7 +121,7 @@ class VisionStream:
         fut = self._worker.call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]}, self.geom())
         self._pending.append((meta, fut))
 
-    def _collect(self) -> None:
+    def collect(self) -> None:
         while self._pending and (self._pending[0][1] is None or self._pending[0][1].done()):
             meta, fut = self._pending.popleft()
             if fut is None:

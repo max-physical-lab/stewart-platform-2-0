@@ -79,12 +79,12 @@ class CrankIK:
         self.c, self.rod, self.upper = np.array(c), np.array(rod), np.array(upper)
         self.n = len(c)
         self._K = np.ascontiguousarray(np.column_stack([self.upper, self.pivot, self.e1, self.e2, self.c, self.rod]))
-        self._fk_J = None  # the last Newton Jacobian (forward)
-        self._fold = None  # (branch, Jacobian) of the last folded FK: the next one's chord
+        self.fk_jacobian = None  # the last Newton Jacobian (forward)
+        self.fold_chord = None  # (branch, Jacobian) of the last folded FK: the next one's chord
         # pose 0: the branch nearest the CAD crank angle (q = 0), as space/kin.py
-        self.branch = np.abs(self._candidates(ZERO)[0]).argmin(0)
+        self.branch = np.abs(self.candidates(ZERO)[0]).argmin(0)
 
-    def _candidates(self, pose) -> tuple[np.ndarray, np.ndarray]:
+    def candidates(self, pose) -> tuple[np.ndarray, np.ndarray]:
         """((2, legs) crank angles [base − d, base + d], ok per leg)."""
         return KK.candidates(np.ascontiguousarray(pose, float), self.center, self._K)
 
@@ -121,7 +121,7 @@ class CrankIK:
         chord=False: Newton alone, the result a function of (q, guess) only, not of
         the calls before (host/rules/level.py: the tick's and the planner worker's copies agree)."""
         q = np.asarray(q, float)
-        x = None if self._fk_J is None or not chord else self._newton(q, guess, tol, iters, self._fk_J)
+        x = None if self.fk_jacobian is None or not chord else self._newton(q, guess, tol, iters, self.fk_jacobian)
         x = self._newton(q, guess, tol, iters, None) if x is None else x
         if x is None:
             raise ValueError(f"FK did not converge for q = {list(q)}")
@@ -134,26 +134,26 @@ class CrankIK:
         iterate (pose 0 to a 54° collapse: 8 steps). (pose, the legs off their pose-0
         branch) if it converges with some off, else None (no pose fits q on any branches)."""
         q = np.asarray(q, float)
-        if self._fold is not None:  # still folded, most likely: chord steps from the first guess (a few IK)
-            branch, J = self._fold
+        if self.fold_chord is not None:  # still folded, most likely: chord steps from the first guess (a few IK)
+            branch, J = self.fold_chord
             x = self._newton(q, guesses[0], tol, 12, J, branch)
             if x is not None:
                 return x, [int(i) for i in np.flatnonzero(branch != self.branch)]
         for guess in guesses:
             x = np.array(guess, float)
             for _ in range(steps):
-                cands, ok = self._candidates(x)
+                cands, ok = self.candidates(x)
                 if not ok.all():
                     break
                 branch = np.abs(wrap(cands - q)).argmin(0)
                 if np.abs(wrap(q - cands[branch, np.arange(self.n)])).max() < tol:
                     off = np.flatnonzero(branch != self.branch)
-                    self._fold = (branch, self.jacobian(x, q, branch)) if len(off) else None
+                    self.fold_chord = (branch, self.jacobian(x, q, branch)) if len(off) else None
                     return (x, [int(i) for i in off]) if len(off) else None
                 x = self._step(q, x, branch)
                 if x is None:
                     break
-        self._fold = None
+        self.fold_chord = None
         return None
 
     def _step(self, q, x, branch) -> np.ndarray | None:
@@ -177,7 +177,7 @@ class CrankIK:
             np.ascontiguousarray(q, float), np.ascontiguousarray(guess, float), tol, iters,
             np.ascontiguousarray(J, float) if chord else _NO_J, chord, self._sel(branch), self.center, self._K)
         if done and branch is None:  # the last Jacobian Newton computed, even if it then failed
-            self._fk_J = Jx
+            self.fk_jacobian = Jx
         if status == 2:  # a Jacobian pose out of reach: solve raises as it always has
             self.solve(fail, q, branch)
             raise AssertionError(f"kin/crankkernel.py: pose {list(fail)} out of reach, kin/crank.py solve closes it")

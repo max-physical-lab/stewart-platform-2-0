@@ -137,7 +137,7 @@ class Host:
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
-        self._unsolved = 0  # solves in a row that found no pose
+        self.unsolved = 0  # solves in a row that found no pose
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
@@ -177,7 +177,7 @@ class Host:
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
             now = self.enc.at(self.sync.local(t))
             self._seen = None
-            pose, why = self._solve(now)
+            pose, why = self.solve_fk(now)
             if why:  # no pose to drive from: the cranks held where they were when it was lost
                 if self.lost is None or not np.isfinite(self.q).all():  # (lost while booting: none were known)
                     self.q = now
@@ -230,7 +230,7 @@ class Host:
         the angles read close on; sending the held pose's angles (in the trimmed frame) untrimmed instead moves every crank by its whole
         trim (2026-11-27: at Enable, 9° on each leg at once, the rods torn apart)."""
         self.q = raw.copy()
-        pose, why = self._solve(raw)
+        pose, why = self.solve_fk(raw)
         if why is None:
             self.setpoint = pose
             if isinstance(self.mode, Hold):
@@ -302,7 +302,7 @@ class Host:
                 pass
         return None
 
-    def _solve(self, q) -> tuple[np.ndarray, str | None]:
+    def solve_fk(self, q) -> tuple[np.ndarray, str | None]:
         """(pose of crank angles q, None), from the last pose, else from pose 0;
         a platform with legs folded through the line of their rod (released at a
         large yaw, it falls so: 38.75° no, 45° leg 4, 54° legs 0, 2, 4) has a pose,
@@ -314,25 +314,25 @@ class Host:
             return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
         if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
             return self._fold(*got)
-        far = FAR_SEEDS if self._unsolved % FAR_EVERY == 0 else ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
+        far = FAR_SEEDS if self.unsolved % FAR_EVERY == 0 else ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
         if (seen := self.camera.fresh(self.t)) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
             return self._solve_seen(q, seen, far)
         why = None
         for guess in (self._fk, ZERO, *far):
             try:
                 self._fk = self.ik.forward(q, guess)
-                self.folded, self._unsolved = None, 0
+                self.folded, self.unsolved = None, 0
                 return self._fk.copy(), None
             except ValueError as e:
                 why = f"the crank angles have no platform pose ({e})"
-        self._unsolved += 1
+        self.unsolved += 1
         if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
             return self._fold(*got)
         self.folded = None
         return self._fk.copy(), why
 
     def _solve_seen(self, q: np.ndarray, seen: np.ndarray, far: tuple) -> tuple[np.ndarray, str | None]:
-        """_solve with a fresh camera pose `seen`: Newton from it, the last pose, pose 0 and `far`; of the distinct solutions that close,
+        """solve_fk with a fresh camera pose `seen`: Newton from it, the last pose, pose 0 and `far`; of the distinct solutions that close,
         the one nearest `seen` (mm + deg: near a type-2 singularity several poses fit the same crank angles). Lost: the reason names the
         camera's pose and the crank angles IK gives for it (approximate, the way out's start), nothing is driven from it."""
         sols: list[np.ndarray] = []
@@ -350,9 +350,9 @@ class Host:
                 return float(np.linalg.norm(x[:3] - seen[:3]) + np.linalg.norm(x[3:] - seen[3:]))
 
             self._fk = min(sols, key=dist)
-            self.folded, self._unsolved = None, 0
+            self.folded, self.unsolved = None, 0
             return self._fk.copy(), None
-        self._unsolved += 1
+        self.unsolved += 1
         if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
             return self._fold(*got)
         self.folded = None
@@ -377,7 +377,7 @@ class Host:
 
     def fk(self, q) -> np.ndarray:
         """Pose of crank angles q (None: pose 0; no pose: the last there was)."""
-        return ZERO.copy() if q is None else self._solve(q)[0]
+        return ZERO.copy() if q is None else self.solve_fk(q)[0]
 
     def frame(self, f) -> None:
         """A camera frame reached the host (plant/sensor.py Frame): the mode's, if it takes frames (Mode.frame)."""
