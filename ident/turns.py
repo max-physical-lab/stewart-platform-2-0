@@ -4,7 +4,7 @@ A 42D's encoder is one motor turn absolute (0x35 mod 16384), the crank is 1/N of
 one turn (host/cal/calib.py TURN) = 2π/N = 22.5°, and the turn count k is the unknown (task box −34…+35° = 4 candidates a leg; full space −140…+85°).
 The continuous part (the encoder zero error z, host/cal/homing.py) is a constant once measured, so only k needs finding at
 a boot, and it needs only a COARSE reference: any estimate of the cranks good to a fraction of TURN. Here the reference
-is the plate's pose from the camera's markers (host/cal/marker.py): pose → IK → crank, rounded to the encoders' residue.
+is the plate's pose from the camera's markers (host/sense/marker.py): pose → IK → crank, rounded to the encoders' residue.
 `margin` is how far from a whole turn each leg's estimate fell (0 = exact; ≥ 0.25 = ambiguous). Refusing to boot on it is the
 caller's duty; no boot path calls `turn_counts` yet (docs/bringup.md option C is designed, not wired).
 """
@@ -15,7 +15,7 @@ import numpy as np
 
 from kin.crank import CrankIK
 
-from host.cal.marker import pose_from_pixels
+from host.sense.marker import pose_from_pixels
 
 AMBIGUOUS = 0.25  # of a turn: a leg's estimate this far from a whole turn is not trusted
 

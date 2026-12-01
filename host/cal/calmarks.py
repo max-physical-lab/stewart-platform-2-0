@@ -19,7 +19,7 @@ from host.posehold import windows
 def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tuple[np.ndarray, np.ndarray]:
     """(px (n, N, 2), frames (n,)) of each pose's dwell: its frames' mean corner pixels (mid-dwell is not used: all the frames of the
     dwell), the frames that arrived between t0 + a and t0 + b for the dwell (a, b) in script time."""
-    from host.cal.marker import N_IDS, mean_seen  # the marker module loads the camera model: only when collecting
+    from host.sense.marker import N_IDS, mean_seen  # the marker module loads the camera model: only when collecting
 
     n = len(poses)
     px = np.full((n, N_IDS, 2), np.nan)
@@ -38,7 +38,7 @@ MIN_FRAMES = 20  # the landed plate's frames the homing document needs (ident/st
 def homing_doc(read_q, frame_px) -> dict:
     """The homing file of the landing state (ident/step_homing.py analyse_homing): the encoders' mean crank angles (rad) and the board's
     mean corners over the frames seen, NaN where a corner was not. ValueError under MIN_FRAMES frames: the board is not in view."""
-    from host.cal.marker import mean_seen  # the marker module loads the camera model: only when collecting
+    from host.sense.marker import mean_seen  # the marker module loads the camera model: only when collecting
 
     px = [p for p in frame_px if p is not None]
     if len(px) < MIN_FRAMES:

@@ -15,7 +15,7 @@ from host.cal import boardhome as BH
 from host.cal.boardfit import lens
 from host.cal.extrinsics import moved
 from host.cranklevel.rigmap import to_crank, to_target
-from host.cal.marker import pixels
+from host.sense.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
 from vision.target import Target, nominal, placed

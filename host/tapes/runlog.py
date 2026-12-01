@@ -19,7 +19,7 @@ import numpy as np
 
 from core import durable
 from host.link import reads as rd
-from host.cal.marker import MarkFrame, pad
+from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
 
 
@@ -172,7 +172,7 @@ class Recorder:
 
         def frame_(f):
             marks = f.marks if isinstance(f, MarkFrame) else None
-            if isinstance(f, MarkFrame) and f.ids is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (host/cal/marker.py)
+            if isinstance(f, MarkFrame) and f.ids is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (host/sense/marker.py)
                 px = None if marks is None else pad(f.ids, marks)
             else:
                 px = marks if marks is not None else (None if f.px is None else np.asarray(f.px)[None])

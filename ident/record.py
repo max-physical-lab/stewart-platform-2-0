@@ -17,7 +17,7 @@ def job(a):
 
     from host.cal import levelhold as level
     from . import sim, suite
-    from host.cal.marker import MARKS
+    from host.sense.marker import MARKS
     if kind == "hold":
         log = sim.balance_at(w, C.PLAN[name], C.HOLD_S + 0.2)
         return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])

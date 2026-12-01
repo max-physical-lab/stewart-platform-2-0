@@ -83,7 +83,7 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
 
 def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_decide(tmp_path, rig_json):
     from hw.camera import Camera
-    from host.cal.marker import pixels
+    from host.sense.marker import pixels
     from ident.step_homing import STEP_DEG, analyse_legmap
     c = ctx_of(tmp_path)
     ik, cam = c.ik, Camera(rig_json)
@@ -208,7 +208,7 @@ def test_level_reads_holds_and_gates_on_what_they_leave(tmp_path, rig_json):
 
 def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(tmp_path, rig_json):
     from host.cal import extrinsics as X
-    from host.cal.marker import pixels
+    from host.sense.marker import pixels
     from ident.step_camera import analyse_camera
     c = ctx_of(tmp_path)
     rng = np.random.default_rng(2)

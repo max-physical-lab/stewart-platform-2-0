@@ -17,7 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path.cwd()))
 from host.cal import skipwatch as SW
-from host.cal.marker import pixels
+from host.sense.marker import pixels
 from hw.camera import Camera
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics

@@ -27,7 +27,7 @@ from kin.crank import pose_of, pose_rotation
 from vision.target import Target, nominal, placed
 
 from .extrinsics import moved
-from .marker import pixels
+from ..sense.marker import pixels
 
 STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 0.01, 0.01, 1e-3, 1e-5])  # mm, deg, mm, deg, relative
 NAMES = ("eye_x", "eye_y", "eye_z", "turn_x", "turn_y", "turn_z", "place_x", "place_y", "place_yaw", "scale")

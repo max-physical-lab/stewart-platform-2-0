@@ -13,7 +13,7 @@ from host.cal import extrinsics as X
 from host.cal.calfile import Outcome
 from .camera import noise_px
 from .ctx import Ctx
-from host.cal.marker import MARKS
+from host.sense.marker import MARKS
 
 RMS_PASS, RMS_WARN = 0.3, 0.6  # px: the accept line; what the real machine is expected to leave (plate pose 0.07 mm ~ 0.3 px, §4.1)
 SUBSET_MM = 0.3  # plate-plane disagreement of two fits from different pose subsets: below it the model is not missing something
@@ -46,7 +46,7 @@ def analyse_camera(ctx: Ctx) -> Outcome:
     o = Outcome(runs=["runs/camera_holds.npz", "runs/camera_still.npz"])
     cam0 = ctx.camera
     poses, px, n = d["poses"], d["px"], d["frames"]
-    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6  # a pose's coordinates: six needed, three ChArUco corners (host/cal/marker.py pose_from_pixels)
+    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6  # a pose's coordinates: six needed, three ChArUco corners (host/sense/marker.py pose_from_pixels)
     o.check("board in view at every pose (>= 3 corners)", int(seen.sum()), f"== {len(poses)}", bool(seen.all()),
             note="a pose where the board is out of view: the board's placement is the user's (§8 #3)")
     if not seen.all():

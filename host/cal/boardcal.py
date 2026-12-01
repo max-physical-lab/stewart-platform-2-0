@@ -41,7 +41,7 @@ from . import boardhome as BH
 from host.cal.boardfit import STEP as FIT_STEP
 from host.cal.boardfit import BoardCal, initial_place, lens, pnp_pose
 from host.cal.extrinsics import moved
-from host.cal.marker import pixels
+from host.sense.marker import pixels
 from host.cal.stills import MIN_IDS, STILL_DEG, STILL_PX, STILL_S, Still, rows_q, stills  # noqa: F401 (the still helpers' home: host/cal/stills.py)
 
 STEP = np.r_[FIT_STEP, [1e-5] * 6]

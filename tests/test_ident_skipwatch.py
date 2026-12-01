@@ -9,7 +9,7 @@ import pytest
 from hw.camera import Camera
 from host.cal import skiprule as R
 from host.cal import skipwatch as SW
-from host.cal.marker import pixels
+from host.sense.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
 from vision.target import Target

@@ -23,7 +23,7 @@ from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 from core import paths
 from core import durable
 from core.rig import rig_of
-from host.cal.marker import local_of
+from host.sense.marker import local_of
 from space.cores import workers
 
 POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",

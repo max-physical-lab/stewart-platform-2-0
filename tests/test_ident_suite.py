@@ -9,7 +9,7 @@ import pytest
 from hw.params import drive
 from hw.servo import load
 from ident import sim, suite
-from host.cal.marker import MARKS
+from host.sense.marker import MARKS
 
 
 @pytest.fixture(scope="module")

@@ -87,7 +87,7 @@ def stream(w: World, pose_of_t, seconds: float, cal=None, taps=()):
 
 
 def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
-    """As `stream`, a marker camera (`marks`: plate-frame mm, host/cal/marker.py) watching too: (run, markers k × 3 mm,
+    """As `stream`, a marker camera (`marks`: plate-frame mm, host/sense/marker.py) watching too: (run, markers k × 3 mm,
     camera model)."""
     run, local, cam, _ = _stream(w, pose_of_t, seconds, marks, cal)
     assert local is not None and cam is not None
@@ -95,7 +95,7 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
 
 
 def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
-    from host.cal.marker import MarkerSensor
+    from host.sense.marker import MarkerSensor
     from host.emu.inproc import assemble
     from host.tapes.runlog import Recorder
 
@@ -140,14 +140,14 @@ def _misfit(d: float, g, held, sent) -> float:
 def shake(w: World, seconds: float = 5.0, marks=None, cal=None):
     """The plate moved by ident/latency.py's multisine with the marker camera watching."""
     from . import latency
-    from host.cal.marker import MARKS
+    from host.sense.marker import MARKS
     return stream_marked(w, latency.excite, seconds, MARKS if marks is None else marks, cal)
 
 
 def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, marks=None, cal=None):
     """The plate taken through `setpoints` (each reached by a min-jerk move of `move` s and held `hold` s) with the
     marker camera watching: [(setpoint, mean pixels (k, 2) over the hold's last stretch)], the markers and the camera."""
-    from host.cal.marker import MARKS
+    from host.sense.marker import MARKS
     sp = [np.asarray(x, float) for x in setpoints]
     seg = move + hold
 
@@ -156,7 +156,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         prev = sp[k - 1] if k else np.zeros(6)
         return prev + (sp[k] - prev) * smoothstep((t - k * seg) / move)
 
-    from host.cal.marker import mean_seen
+    from host.sense.marker import mean_seen
     run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks, cal)
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):

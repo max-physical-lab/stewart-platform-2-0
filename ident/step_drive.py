@@ -123,7 +123,7 @@ def record_latency(ctx: Ctx) -> None:
 
 def analyse_latency(ctx: Ctx) -> Outcome:
     from host.tapes.runlog import RunLog
-    from host.cal.marker import local_of
+    from host.sense.marker import local_of
     cam, ik = ctx.camera, ctx.ik
     local = local_of(cam)
     names = ["latency.npz"] + [f"latency_{k}.npz" for k in range(2, REPEATS + 1)]

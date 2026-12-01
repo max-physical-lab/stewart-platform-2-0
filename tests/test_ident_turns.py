@@ -6,7 +6,7 @@ import pytest
 
 from hw.camera import Camera
 from kin.crank import CrankIK
-from host.cal import marker
+from host.sense import marker
 from ident import turns
 from host.cal.calibrate import BASES, HOME, TESTS
 from host.cal.homing import Homing

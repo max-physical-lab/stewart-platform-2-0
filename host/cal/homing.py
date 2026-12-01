@@ -5,7 +5,7 @@ trim, so the plate stands at FK(IK(sp) + z − trim) for a setpoint sp: a pose t
 observation fix z (Gauss–Newton on the same FK/IK the host uses, kin/crank.py CrankIK):
 - `tilt`: the plate's normal (x, y components, rad) at a setpoint. A ball at rest on a plate that is level, or one
   rolling at a (host/cal/levelhold.py), says it. 2 numbers a pose, about gravity: the modes' error that matters most.
-- `pose`: the plate's whole pose (mm, deg) in the camera's frame, from a marker on it (host/cal/marker.py). 6 a pose.
+- `pose`: the plate's whole pose (mm, deg) in the camera's frame, from a marker on it (host/sense/marker.py). 6 a pose.
 Tilt alone cannot see the translation or yaw part of z (it moves the plate level); `covariance` says by how much
 (docs/bringup.md §2). The prior N(0, prior²) keeps the solve bounded there.
 """

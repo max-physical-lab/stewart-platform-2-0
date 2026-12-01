@@ -35,7 +35,7 @@ from vision.target import Target, nominal, placed
 from host.cal import boardcal as BC
 from .boardfit import BoardCal, lens, pnp_pose
 from .extrinsics import moved
-from .marker import pixels
+from ..sense.marker import pixels
 
 ROD_STEP = 1e-3  # mm
 

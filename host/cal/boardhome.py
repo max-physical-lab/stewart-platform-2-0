@@ -42,7 +42,7 @@ from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, detect
 
 from host.cal.boardfit import BoardCal, pnp_pose
-from host.cal.marker import pixels, pose_from_pixels
+from host.sense.marker import pixels, pose_from_pixels
 
 FRAC_OK = math.radians(1.0)  # a branch within this of a whole turn from the reading explains it: the calibrated fraction
 # (~0.1–0.5°, by eye or §2) plus this read's own (≤ 0.25°); the other branch lands inside it by chance ~9 % of the time

@@ -58,7 +58,7 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     from hw.camera import Camera
 
     from host.cal import legmap_pose as LP
-    from host.cal.marker import pose_from_pixels
+    from host.sense.marker import pose_from_pixels
     d = np.load(path)
     poses, px = d["poses"], d["px"]
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -91,7 +91,7 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
     from hw.camera import Camera
 
     from . import legmap
-    from host.cal.marker import pose_from_pixels
+    from host.sense.marker import pose_from_pixels
     d = np.load(ctx.need("legmap.npz", RECIPE_LEG))
     px, step = d["px"], float(d["step_deg"])
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -129,7 +129,7 @@ def record_homing(ctx: Ctx) -> None:
 
     from host.cal.extrinsics import moved
     from host.tapes.runlog import Recorder
-    from host.cal.marker import MarkerSensor, mean_seen
+    from host.sense.marker import MarkerSensor, mean_seen
     from .step_can import cold
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
@@ -166,7 +166,7 @@ def analyse_homing(ctx: Ctx) -> Outcome:
         guess = ik.forward(q, np.zeros(6))
     except (ValueError, RuntimeError):
         guess = np.zeros(6)
-    from host.cal.marker import pose_from_pixels
+    from host.sense.marker import pose_from_pixels
     pose = pose_from_pixels(px, cam, None, guess)[0]
     k_c, margin = turns.turn_counts(ik, ratio, q - k_a * turn, pose)
     o.check("A (blocks) and C (camera) agree on all six turn counts", int((k_c == k_a).sum()), "== 6", bool((k_c == k_a).all()),

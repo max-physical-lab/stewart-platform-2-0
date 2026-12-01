@@ -8,7 +8,7 @@ from hw.camera import Camera
 from plant.extcam import preset
 from host.cal import extrinsics as X
 from host.cal.calibrate import CAM_POSES
-from host.cal.marker import MARKS, pixels
+from host.sense.marker import MARKS, pixels
 
 POSES = list(CAM_POSES)  # the plate where bringup §2 holds and the spread put it
 
