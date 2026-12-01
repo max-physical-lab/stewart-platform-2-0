@@ -50,18 +50,18 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
     """Leg `leg`'s theta moves by deg now: its raw command shifts by dq and its zero by -dq, so the theta it is called stays and the leg
     really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it."""
     s = eng.s
-    if eng.m.status().state != "on" or eng.c is None:
+    if eng.m.status().state != "on" or eng.c_deg is None:
         raise Refused(f"the machine is {eng.m.status().state}: Enable first (the leg moves when you press)")
     if s.calib.rev is None:
         raise _no_file()
     if eng.run_live():
         raise Refused("a run is under way")
-    if eng.ramp and not eng.ramp.get("trim"):
+    if eng.ramp_deg and not eng.ramp_deg.get("trim"):
         raise Refused("a move is under way")
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
         raise Refused("trim: a leg (0-5) and a step in degrees (not 0)")
     dq = to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]  # the raw change of +deg in theta: even -deg, odd +deg
-    z = eng.zero.copy()
+    z = eng.zero_deg.copy()
     z[leg] -= dq
     try:
         new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", getattr(s, "geom", None))
@@ -70,11 +70,11 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
     s.calib = eng.m.calib = new
     with s.runner.lock:
         s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
-    eng.zero = z
-    target = (eng.ramp["c0"] + eng.ramp["dq"]) if eng.ramp else eng.c.copy()
+    eng.zero_deg = z
+    target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else eng.c_deg.copy()
     target[leg] += dq
-    eng.ramp = {"c0": eng.c.copy(), "dq": target - eng.c, "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c).max()) / TRIM_PEAK),
-                "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c[j]) > 1e-9], "th": None, "trim": True}
+    eng.ramp_deg = {"c0_deg": eng.c_deg.copy(), "dq_deg": target - eng.c_deg, "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
+                "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9], "th_deg": None, "trim": True}
     eng.task = f"trim id{leg + 1} {deg:+g}"
     eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
     return f"id{leg + 1} {deg:+g}°"
@@ -113,7 +113,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
     one, or one lost; host/safety/lastpose.py seed)."""
     out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05)
-    eng.zero = np.degrees(eng.s.calib.zero_error)
+    eng.zero_deg = np.degrees(eng.s.calib.zero_error)
     eng.log(f"zero.apply source={source}: legs {legs}")
     return f"zeroed {legs}: turns {out['turns']}"
 

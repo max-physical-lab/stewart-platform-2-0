@@ -85,9 +85,9 @@ def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
                           log=SimpleNamespace(add=lambda *a, **k: None))
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
     m.calib = c
-    e.zero = np.degrees(c.zero_error)
+    e.zero_deg = np.degrees(c.zero_error)
     e.machine = "stub"
-    e.c, e.ramp, e.run, e.enabling, e.recovering = np.zeros(6), None, None, None, None
+    e.c_deg, e.ramp_deg, e.run, e.enabling, e.recovering = np.zeros(6), None, None, None, None
     e.last_stat, e.snap, e.note, e.task, e.rebased = 0.0, {}, "", "idle", 0
     e.runner = SimpleNamespace(period=LoopStats(200.0))
     e.th_now = lambda: e.theta(np.degrees(m.status().q))
@@ -116,7 +116,7 @@ def test_trim_within_max_zero_saves_zero_only(tmp_path, cal_file):
     after = file_of(cal_file)
     changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
     assert changed == {"zero", "write", "host_writes", "rev"}
-    assert after["zero"][0] == pytest.approx(math.radians(e.zero[0])) and abs(after["zero"][0]) <= calib.MAX_ZERO
+    assert after["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(after["zero"][0]) <= calib.MAX_ZERO
     assert "trim_pending" not in after
     assert after["host_writes"]["zero"]["actor"] == "host:trim" and after["host_writes"]["turns"] == before["host_writes"]["turns"]
 
@@ -127,12 +127,12 @@ def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
     assert trim_deg(e, 0, 20.0)  # 20° of theta moves leg 0's zero beyond MAX_ZERO (0.2 rad)
     doc = file_of(cal_file)
     tp = doc["trim_pending"]
-    assert tp["legs"] == [0] and tp["zero"][0] == pytest.approx(math.radians(e.zero[0])) and abs(tp["zero"][0]) > calib.MAX_ZERO
+    assert tp["legs"] == [0] and tp["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(tp["zero"][0]) > calib.MAX_ZERO
     assert tp["base_rev"] == doc["rev"] - 1  # (the last trim's base: one rev per step)
     assert all(abs(z) <= calib.MAX_ZERO for z in doc["zero"])  # the file keeps its last zero in range (the last step that was)
     assert CalStore(cal_file).read()["trim_pending"] == tp  # (reloaded, the same)
     assert not (tmp_path / "zero-unbounded.json").exists()
-    assert e.s.calib.zero[0] == pytest.approx(math.radians(e.zero[0])) and e.s.calib.rev == doc["rev"]  # memory holds it too
+    assert e.s.calib.zero[0] == pytest.approx(math.radians(e.zero_deg[0])) and e.s.calib.rev == doc["rev"]  # memory holds it too
 
 
 def test_trim_stamps_the_geometry_of_the_session(tmp_path, cal_file):
@@ -171,7 +171,7 @@ def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
     fold_zero(e, [0])
     doc = file_of(cal_file)
     assert "trim_pending" not in doc and e.m.state == "on"  # (the fold ends with an Enable, as before)
-    assert float(np.abs(e.zero).max()) == pytest.approx(0.0, abs=1e-9)
+    assert float(np.abs(e.zero_deg).max()) == pytest.approx(0.0, abs=1e-9)
 
 
 def test_apply_current_keeps_sections(tmp_path, cal_file):
@@ -191,15 +191,15 @@ def test_apply_current_keeps_sections(tmp_path, cal_file):
 def test_trim_conflict_leaves_memory_unchanged(tmp_path, cal_file):
     c = calib.load(cal_file)
     e = engine(tmp_path, Machine(), c)
-    zero_before, host_before, eng_zero_before = c, e.s.host.cal, e.zero.copy()
+    zero_before, host_before, eng_zero_before = c, e.s.host.cal, e.zero_deg.copy()
 
     def other(doc):  # another writer moves the zero after this one loaded it
         doc["zero"] = [0.05, -0.02, 0.0, 0.003, 0.0, -0.1]
     CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
     res = verb(calwrites.trim, e, 0, 2.0)
     assert res["ok"] is False and res["msg"].startswith("calibration changed on disk by host:rezero")
-    assert e.s.calib is zero_before and e.m.calib is zero_before and e.zero == pytest.approx(eng_zero_before)
-    assert e.s.host.cal is host_before and e.ramp is None
+    assert e.s.calib is zero_before and e.m.calib is zero_before and e.zero_deg == pytest.approx(eng_zero_before)
+    assert e.s.host.cal is host_before and e.ramp_deg is None
 
 
 def test_trim_lock_busy_returns_retry_message(tmp_path, cal_file):
@@ -208,7 +208,7 @@ def test_trim_lock_busy_returns_retry_message(tmp_path, cal_file):
     with calhist.flock(held, 1.0, "test holds the lock"):
         res = verb(calwrites.trim, e, 0, 2.0)
     assert res == {"ok": False, "msg": "calibration busy: retry"}
-    assert e.ramp is None and e.zero[0] == pytest.approx(np.degrees(GOOD["zero"][0]))
+    assert e.ramp_deg is None and e.zero_deg[0] == pytest.approx(np.degrees(GOOD["zero"][0]))
 
 
 def test_failed_fold_does_not_loop(tmp_path, cal_file, monkeypatch):
@@ -216,7 +216,7 @@ def test_failed_fold_does_not_loop(tmp_path, cal_file, monkeypatch):
     begin/abort pair from the one attempt, and the rezero is asked once."""
     m = Machine(state="on")
     e = engine(tmp_path, m, calib.load(cal_file))
-    e.zero = np.array([20.0, 0, 0, 0, 0, 0])  # leg 0 beyond MAX_ZERO: a fold is due
+    e.zero_deg = np.array([20.0, 0, 0, 0, 0, 0])  # leg 0 beyond MAX_ZERO: a fold is due
     calls = []
 
     def failing_rezero(session, truth, legs, lock_timeout=10.0, **_):
@@ -229,7 +229,7 @@ def test_failed_fold_does_not_loop(tmp_path, cal_file, monkeypatch):
     monkeypatch.setattr(rezero, "rezero", failing_rezero)
     rev0 = file_of(cal_file)["rev"]
     _step(e)
-    assert m.state == "stopped" and e.task.startswith("fold failed") and e.c is None
+    assert m.state == "stopped" and e.task.startswith("fold failed") and e.c_deg is None
     for _ in range(5):
         _step(e)  # stopped: the off-state tick, which never folds
     assert len(calls) == 1

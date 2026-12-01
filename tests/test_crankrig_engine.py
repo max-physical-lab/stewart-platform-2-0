@@ -101,7 +101,7 @@ def test_enable_holds_where_the_legs_lie():
     eng.begin_enable()
     assert m.powers == [("enable", None)] and eng.task == "enabling"
     tick(eng)
-    assert eng.c is not None and np.allclose(eng.c, np.degrees(m.q))  # holding where it lies, not at pose 0
+    assert eng.c_deg is not None and np.allclose(eng.c_deg, np.degrees(m.q))  # holding where it lies, not at pose 0
     assert eng.task == "holding"
 
 
@@ -111,7 +111,7 @@ def test_a_move_reaches_its_theta_and_says_so():
     tick(eng, 2)
     eng.start_move([0, 1], th=40.0, speed=7.0 / 15)
     tick(eng, 1000, dt=0.01)  # 10 s: the ramp (1.875 x its span / peak) is over
-    assert eng.ramp is None and eng.note.startswith("at 40")
+    assert eng.ramp_deg is None and eng.note.startswith("at 40")
     assert np.allclose(eng.theta(np.degrees(m.q))[[0, 1]], 40.0, atol=0.05)  # the moved legs read the theta; the others hold
 
 
@@ -121,10 +121,10 @@ def test_a_leg_that_does_not_follow_is_braked_and_held():
     tick(eng, 2)
     eng.start_move([2], th=60.0, speed=7.0 / 15)
     for _ in range(20000):  # until the leg has lagged its command past the ramp's limit
-        if eng.c is None:
+        if eng.c_deg is None:
             break
         tick(eng, 1, dt=0.005)
-    assert eng.c is None and eng.task.startswith("stopped:")
+    assert eng.c_deg is None and eng.task.startswith("stopped:")
     assert ("stop", None) in m.powers  # the machine was told stop (braked and holding), never released
 
 
@@ -169,7 +169,7 @@ def test_the_companion_stop_brakes_a_machine_that_is_on():
     eng = engine(m)
     tick(eng, 2)
     eng.stop()  # the session closing: braked and holding, never released
-    assert ("stop", None) in m.powers and eng.c is None
+    assert ("stop", None) in m.powers and eng.c_deg is None
 
 
 def test_a_failed_tick_of_the_crank_rig_ends_the_one_tick_and_brakes():
@@ -234,8 +234,8 @@ def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
         now = float(eng.theta(np.degrees(m.q))[0])
         steps.append(abs(now - last))
         last = now
-        if eng.ramp is None:
+        if eng.ramp_deg is None:
             break
-    assert eng.ramp is None
+    assert eng.ramp_deg is None
     assert max(steps) < 1.0  # no jump of a turn at the boundary
     assert abs(last - 40.0) < 0.05

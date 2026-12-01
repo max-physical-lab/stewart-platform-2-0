@@ -18,7 +18,7 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
     machine is stopped, and then the fold fails safe and says why."""
     from host.cal import calwrites
 
-    eng.log("fold zero of legs", legs, "zero", eng.zero[legs].round(2).tolist())
+    eng.log("fold zero of legs", legs, "zero", eng.zero_deg[legs].round(2).tolist())
     eng.do_stop("whole turn of the zero")
     try:
         calwrites.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
@@ -26,7 +26,7 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
         eng.log("fold failed:", e)
         eng.task = f"fold failed (stopped): {e}"
         return
-    eng.log("folded: zero", eng.zero.round(2).tolist())
+    eng.log("folded: zero", eng.zero_deg.round(2).tolist())
     eng.begin_enable()
 
 

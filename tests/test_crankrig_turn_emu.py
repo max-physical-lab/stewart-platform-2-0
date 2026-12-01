@@ -64,19 +64,19 @@ def booted(tmp_path, monkeypatch):
 def test_a_ramp_across_a_turn_boundary_reads_back_its_command(booted):
     s = booted
     eng = _enabled(s)
-    assert run_until(eng, s, lambda: eng.c is not None)
+    assert run_until(eng, s, lambda: eng.c_deg is not None)
     th0 = theta_now(eng)
     eng.start_move([0], th=th0 + 20.0, speed=7.0 / 15)  # crosses a boundary of the crank's residue (22.5 deg steps)
-    assert run_until(eng, s, lambda: eng.ramp is None, 120.0)
+    assert run_until(eng, s, lambda: eng.ramp_deg is None, 120.0)
     assert abs(theta_now(eng) - (th0 + 20.0)) < 0.05
 
 
 def test_a_whole_turn_error_is_held_and_the_engine_does_not_follow(booted):
     s = booted
     eng = _enabled(s)
-    assert run_until(eng, s, lambda: eng.c is not None)
+    assert run_until(eng, s, lambda: eng.c_deg is not None)
     s.emulator.command("fault 0 turn 1")  # the drive's count is one whole turn off; the shaft does not move
-    assert run_until(eng, s, lambda: eng.c is None, 30.0)  # the read is a turn from the command: the engine stops, it never follows the jump
+    assert run_until(eng, s, lambda: eng.c_deg is None, 30.0)  # the read is a turn from the command: the engine stops, it never follows the jump
     assert eng.task.startswith(("stopped", "state"))  # braked
     # two designed catchers race for the same jump (22.5 deg in a read interval): the host's engine (the read a turn from the command: a
     # stop, then lastpose's continuity hold at the next Enable) and the G474's restart check (R38, fw_turn.c: a 0x31 that jumped faster than

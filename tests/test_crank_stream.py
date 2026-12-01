@@ -36,7 +36,7 @@ def test_a_stream_reaches_its_target_within_the_follow_limits():
     print("\nSTREAM max speed", np.abs(vel).max(), "max acc", np.abs(acc).max())  # measured: the filter's ceiling and room
     assert np.abs(vel).max() <= MOVE_PEAK_MAX * (1 + 0.02)  # the rig's speed ceiling (the filter's W)
     assert np.abs(acc).max() <= accel.A_LIM * (1 + 0.02)  # the certified cap (the filter's room)
-    expect = to_crank("crank", np.full(6, 30.0)) - eng.zero  # (deg: the crank angles of θ = 30, the zero taken out, as the engine sends them)
+    expect = to_crank("crank", np.full(6, 30.0)) - eng.zero_deg  # (deg: the crank angles of θ = 30, the zero taken out, as the engine sends them)
     assert np.allclose(sent[-1], expect, atol=0.5), (sent[-1], expect)
 
 
@@ -48,7 +48,7 @@ def test_a_re_target_replaces_the_last_one_and_the_legs_follow_the_new_one():
     _commanded(eng, 800, 1 / 800)
     crank.stream(eng, {"target": [10.0, 20, 30, 40, 50, 60]})  # six thetas, each leg its own
     sent = _commanded(eng, 6000, 1 / 800)
-    expect = to_crank("crank", np.array([10.0, 20, 30, 40, 50, 60])) - eng.zero
+    expect = to_crank("crank", np.array([10.0, 20, 30, 40, 50, 60])) - eng.zero_deg
     assert np.allclose(sent[-1], expect, atol=0.5)
 
 

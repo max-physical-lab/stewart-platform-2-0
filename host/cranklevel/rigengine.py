@@ -43,7 +43,7 @@ HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 8
 
 class Engine:
     _last_t: float | None = None  # the previous tick's link time (tick's period); class default: a partial engine has none yet
-    stream: StreamFilter | None = None  # the stream: the one stream filter (host/setpoint.py) on the crank rig's budget (host/streamparts.py)
+    stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/setpoint.py) on the crank rig's budget (host/streamparts.py)
 
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = ""):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
@@ -53,12 +53,12 @@ class Engine:
         self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
         self.mode = None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
         self.setpoint = None
-        self.zero = np.degrees(session.calib.zero_error)  # deg per leg: the encoders' zero error (taken out of reads and sends)
-        self.c: np.ndarray | None = None  # the raw command (deg) while enabled
-        self.ramp: dict | None = None  # a min-jerk move or trim: {c0, dq, T, t0, legs, th, trim}
+        self.zero_deg = np.degrees(session.calib.zero_error)  # deg per leg: the encoders' zero error (taken out of reads and sends)
+        self.c_deg: np.ndarray | None = None  # the raw command (deg) while enabled
+        self.ramp_deg: dict | None = None  # a min-jerk move or trim: {c0_deg, dq_deg, T, t0, legs, th_deg, trim}
         self.enabling: float | None = None  # link s the Enable was asked at
         self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/safety/recover.py)
-        self.last_stat, self.rebased, self.held = 0.0, 0, None  # rebased: the times the command let go (realrun's guard); held: below
+        self.last_stat, self.rebased, self.held_deg = 0.0, 0, None  # rebased: the times the command let go (realrun's guard); held_deg: below
         self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
         self.task = "idle"
         self.run: ScriptRun | None = None
@@ -74,7 +74,7 @@ class Engine:
 
     def theta(self, r) -> np.ndarray:
         """Theta (deg) of each leg from the G474's crank angles r (deg)."""
-        return to_target("crank", r + self.zero)
+        return to_target("crank", r + self.zero_deg)
 
     def th_now(self) -> np.ndarray:
         return self.theta(np.degrees(self.m.status().q))
@@ -91,7 +91,7 @@ class Engine:
         req = parse_start(args, th)
         if self.run_live():
             raise Refused("a run is under way")
-        if self.ramp:
+        if self.ramp_deg:
             raise Refused("a move is under way: wait a moment")
         if st.state not in ("on", "stopped"):
             raise Refused(f"the machine is {st.state}: Enable it first")
@@ -105,11 +105,11 @@ class Engine:
 
     def _begin_run(self) -> None:
         run = self.run
-        assert run is not None and self.c is not None
-        th0 = self.theta(self.c)
+        assert run is not None and self.c_deg is not None
+        th0 = self.theta(self.c_deg)
         msg = getattr(self.m, "msg", None)
         self.runner.period.mark()  # the loop window of this run: its end line carries it
-        run.begin(self.clock.now(), th0, self.runs_dir, zero_deg=self.zero.tolist(), turns=list(self.s.calib.turns), fw=msg.fw if msg else None,
+        run.begin(self.clock.now(), th0, self.runs_dir, zero_deg=self.zero_deg.tolist(), turns=list(self.s.calib.turns), fw=msg.fw if msg else None,
                   cfg=msg.cfg if msg else None, link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",
                   machine=self.machine, scale=self.clock.scale, git=self.git, calibration_sha=self._calib_sha, hz=self.runner.rate)
         self.s.log.add("run", phase="running", to=np.asarray(run.start.to).tolist(), dur=run.dur, th0=th0.tolist(), file=run.file)
@@ -137,12 +137,12 @@ class Engine:
     # ---- power (the machine's own actions: a crank-level rig has no platform guard) ----
     def begin_enable(self) -> None:
         self.m.power("enable")
-        self.enabling, self.task, self.held = self.clock.now(), "enabling", None
+        self.enabling, self.task, self.held_deg = self.clock.now(), "enabling", None
 
     def do_release(self) -> None:
         """Release the legs (limp). The G474 refuses a release over unknown legs; that refusal is raised to the verb's page."""
         self.run_end("aborted", "release")
-        self.ramp, self.c, self.rebased = None, None, self.rebased + 1  # (the next ticks send the reads: a step, not an acceleration)
+        self.ramp_deg, self.c_deg, self.rebased = None, None, self.rebased + 1  # (the next ticks send the reads: a step, not an acceleration)
         self.task = "releasing"
         self.m.power("release")
 
@@ -150,15 +150,15 @@ class Engine:
         """A stream of target thetas (deg: one for every leg, or six): the one stream filter follows it (host/setpoint.py: the velocity and the
         acceleration limited by the rig's budget, host/streamparts.py CrankBudget), a re-target at any time. Refused while a move or a run is
         under way (the stream is the page's gesture: it takes the legs when they are free)."""
-        if self.ramp is not None or self.run_live():
+        if self.ramp_deg is not None or self.run_live():
             raise Refused("a move or a run is under way: stop it first")
-        if self.c is None:
+        if self.c_deg is None:
             raise Refused("the machine is not on: enable it first")
-        target = np.radians(to_crank("crank", np.broadcast_to(np.asarray(th, float), (6,))) - self.zero)  # (the command's frame, rad)
-        if self.stream is None:
-            self.stream = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_PLAN), start=np.radians(self.c))
-            self.stream.reset(np.radians(self.c))
-        self.stream.set(target)
+        target = np.radians(to_crank("crank", np.broadcast_to(np.asarray(th, float), (6,))) - self.zero_deg)  # (the command's frame, rad)
+        if self.stream_rad is None:
+            self.stream_rad = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_PLAN), start=np.radians(self.c_deg))
+            self.stream_rad.reset(np.radians(self.c_deg))
+        self.stream_rad.set(target)
 
     def script_stop(self, why: str) -> None:
         """stopScript on the crank-level rig: the run ends `stopped`; the legs hold where they stand (no drive is told stop)."""
@@ -167,40 +167,40 @@ class Engine:
 
     def do_stop(self, why: str) -> None:
         self.run_end("aborted", why)
-        self.stream = None  # a stop ends a stream
+        self.stream_rad = None  # a stop ends a stream
         self.log("STOP:", why)
         try:
             self.m.power("stop")
         except Exception as e:
             self.log("stop refused:", e)
-        self.held, self.c, self.ramp, self.enabling, self.rebased = self.c, None, None, None, self.rebased + 1
+        self.held_deg, self.c_deg, self.ramp_deg, self.enabling, self.rebased = self.c_deg, None, None, None, self.rebased + 1
         self.task = "stopped: " + why
 
     # ---- moves (verb legs.move, calrun.trim) ----
     def move_plan(self, legs: list[int], th, speed: float) -> tuple[np.ndarray, np.ndarray, float]:
         """The one planner's move (host/planning.py plan_move on CrankRig, the crank rig's budget) of `legs` to their thetas `th` (six, deg:
         each leg its own; the others hold) at `speed` of the budget: (c0, dq, T), deg and s, T at least 0.5 s. Nothing is started."""
-        if self.c is None:
+        if self.c_deg is None:
             raise Refused("the machine is not on: enable it first")
         th6 = np.broadcast_to(np.asarray(th, float), (6,)).copy()
         dq = np.zeros(6)
         qth = to_crank("crank", th6)
         for i in legs:
-            dq[i] = qth[i] - self.zero[i] - self.c[i]
-        plan = plan_move(CrankRig(), RATE, np.radians(self.c), np.radians(self.c + dq), speed)
-        return self.c.copy(), dq, max(0.5, plan.T)
+            dq[i] = qth[i] - self.zero_deg[i] - self.c_deg[i]
+        plan = plan_move(CrankRig(), RATE, np.radians(self.c_deg), np.radians(self.c_deg + dq), speed)
+        return self.c_deg.copy(), dq, max(0.5, plan.T)
 
     def start_move(self, legs: list[int], th, speed: float) -> None:
         """A min-jerk move of `legs` (move_plan) at `speed` of the budget. Refused unless the machine is on and no run is under way."""
         th6 = np.broadcast_to(np.asarray(th, float), (6,)).copy()
         st = self.m.status()
-        if st.state != "on" or self.c is None:
+        if st.state != "on" or self.c_deg is None:
             raise Refused(f"the machine is {st.state}")
         if self.run_live():
             raise Refused("a run is under way")
         c0, dq, T = self.move_plan(legs, th6, speed)
-        self.stream = None  # a move takes the legs: the stream is over
-        self.ramp = {"c0": c0, "dq": dq, "T": T, "t0": None, "legs": legs, "th": th6.tolist(), "trim": False}  # t0: its first tick
+        self.stream_rad = None  # a move takes the legs: the stream is over
+        self.ramp_deg = {"c0_deg": c0, "dq_deg": dq, "T": T, "t0": None, "legs": legs, "th_deg": th6.tolist(), "trim": False}  # t0: its first tick
         self.task = f"move {legs} -> {fmt(th6)}"
         self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
 
@@ -211,47 +211,47 @@ class Engine:
         self._last_t = t
         r = np.degrees(st.q)
         if st.state == "on":
-            q = self._tick_on(t, st, r)
-            if q is None:  # (a whole-turn zero was folded: the next tick is the first of an Enable)
-                return np.radians(r)
+            q, folded = self._tick_on(t, st, r)
+            if folded:  # (a whole-turn zero was folded: the next tick is the first of an Enable; no status this tick)
+                return q
         else:
             q = self._tick_off(t, st, r)
         self.refresh_status(st, r)
         return q
 
-    def _tick_on(self, t: float, st, r) -> np.ndarray | None:
-        """One tick while on: the angles (rad) to send; None if it folded a zero (no status then)."""
+    def _tick_on(self, t: float, st, r) -> tuple[np.ndarray, bool]:
+        """One tick while on: (the angles (rad) to send, whether this tick folded a zero). A fold sends what the legs read."""
         clock = self.clock
-        if self.c is None and self.held is not None:  # a stop pending, the drives on still: its command again, never the reads (one a turn off is a jump)
-            return np.radians(self.held)
-        if self.c is None:
-            self.c = r.copy()
+        if self.c_deg is None and self.held_deg is not None:  # a stop pending, the drives on still: its command again, never the reads (one a turn off is a jump)
+            return np.radians(self.held_deg), False
+        if self.c_deg is None:
+            self.c_deg = r.copy()
             self.log("on: holding at theta", fmt(self.theta(r)))
             if self.enabling is not None:
                 self.enabling, self.task = None, "holding"
-        c, run, th_cmd = self.c, self.run, None
+        c, run, th_cmd = self.c_deg, self.run, None
         if run and run.phase == "arming":
             self._begin_run()
         if run and run.active:
             th_cmd, self.task = run.step(clock.now())
-            c = self.c = to_crank("crank", th_cmd) - self.zero
-        if self.stream is not None and self.ramp is None and not (run and run.live) and self.c is not None:
-            self.c = c = np.degrees(self.stream.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
-        if self.ramp:
-            if self.ramp["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
-                self.ramp["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration (12-01, X68)
-            u = min(1.0, max(t - self.ramp["t0"], 0.0) / self.ramp["T"])
-            c = self.c = self.ramp["c0"] + self.ramp["dq"] * min_jerk(u)[0]
+            c = self.c_deg = to_crank("crank", th_cmd) - self.zero_deg
+        if self.stream_rad is not None and self.ramp_deg is None and not (run and run.live) and self.c_deg is not None:
+            self.c_deg = c = np.degrees(self.stream_rad.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
+        if self.ramp_deg:
+            if self.ramp_deg["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
+                self.ramp_deg["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration (12-01, X68)
+            u = min(1.0, max(t - self.ramp_deg["t0"], 0.0) / self.ramp_deg["T"])
+            c = self.c_deg = self.ramp_deg["c0_deg"] + self.ramp_deg["dq_deg"] * min_jerk(u)[0]
             if u >= 1.0:
-                self.note = f"at {fmt(self.ramp['th'])}: theta " + fmt(self.theta(r))
-                self.ramp, self.task = None, "holding"
-        over = [j for j in range(6) if abs(np.radians(self.zero[j])) > _calib.MAX_ZERO]
-        if over and self.ramp is None and not (run and run.live):
+                self.note = f"at {fmt(self.ramp_deg['th_deg'])}: theta " + fmt(self.theta(r))
+                self.ramp_deg, self.task = None, "holding"
+        over = [j for j in range(6) if abs(np.radians(self.zero_deg[j])) > _calib.MAX_ZERO]
+        if over and self.ramp_deg is None and not (run and run.live):
             fold_zero(self, over)
-            return None
+            return np.radians(r), True
         assert c is not None
         err = np.abs(r - c)
-        ramp_legs = self.ramp["legs"] if self.ramp else ()
+        ramp_legs = self.ramp_deg["legs"] if self.ramp_deg else ()
         phase = run.phase if run else None
         gate = run.start.gate if run else None
         q = np.radians(c)  # a stop: the last command again (no step; the drives are told stop), whatever the legs read
@@ -267,13 +267,13 @@ class Engine:
                          fault=st.fault, g474_t=[None if x != x else x for x in st.t.tolist()])
             if run and run.active and run.prog >= run.dur:
                 self.run_end("done")
-        return q
+        return q, False
 
     def _tick_off(self, t: float, st, r) -> np.ndarray:
-        if self.c is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
+        if self.c_deg is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
             if self.task != "releasing":
                 self.do_stop(f"state {st.state}: {st.fault}")
-        self.c = self.held = None  # (the drives not on: a pending stop's hold is over)
+        self.c_deg = self.held_deg = None  # (the drives not on: a pending stop's hold is over)
         if self.enabling is not None and (st.state == "fault" or t - self.enabling > ENABLE_TIMEOUT):
             self.note = f"enable failed: {st.state} {st.fault}"
             self.enabling, self.task = None, "idle"
@@ -291,7 +291,7 @@ class Engine:
 
     def stop(self) -> None:
         """A companion's stop, before the drives are told stop: a command under way is braked and held, never released."""
-        if self.c is not None or self.ramp is not None or self.run_live():
+        if self.c_deg is not None or self.ramp_deg is not None or self.run_live():
             self.do_stop("the rig is closing")
 
     def refresh_status(self, st, r) -> None:

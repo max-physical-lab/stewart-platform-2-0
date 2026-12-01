@@ -45,8 +45,8 @@ class Machine:
 def engine(m):
     e = Engine.__new__(Engine)  # the ladder needs the engine's fields, not its session
     e.m, e.clock, e.note, e.task, e.machine = m, Clock(), "", "idle", "stub"
-    e.recovering = e.enabling = e.c = e.ramp = e.run = None
-    e.zero, e.snap = np.zeros(6), {}
+    e.recovering = e.enabling = e.c_deg = e.ramp_deg = e.run = None
+    e.zero_deg, e.snap = np.zeros(6), {}
     e.log = lambda *a: None
     e.th_now = lambda: np.full(6, 16.0)
     return e

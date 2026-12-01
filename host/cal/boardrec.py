@@ -157,7 +157,7 @@ class Record:
         except Exception as e:  # the record's own end: the drives are stopped, the reason is in link.json
             self.ended = f"error: {type(e).__name__}: {e}"
             with self.lock:
-                if self.eng.c is not None:
+                if self.eng.c_deg is not None:
                     self.eng.do_stop("board record failed")
         finally:
             try:
