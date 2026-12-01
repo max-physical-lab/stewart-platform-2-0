@@ -32,7 +32,7 @@ from .. import machsel, verbs
 from core import paths
 from . import realcmd, realframe, realrecord, realscripts
 from ..absent import AbsentMachine
-from ..cal.calstore import CalStore
+from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
 from .realdrive import Drive
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
@@ -45,6 +45,7 @@ if TYPE_CHECKING:
     from ..camera.visioncal import VisionCal
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
+RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration store's lock; past it the release stays pending (RealLive.release_claim)
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd (13 §A6)
 
 
@@ -79,7 +80,9 @@ class RealLive(Stops, Drive):
         self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop thread's (one at a time)
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
-        self.swap, self.serial_token = threading.Lock(), None
+        # `pending_release`: claims whose release could not take the store lock in RELEASE_WAIT (release_claim); retried before each try and at
+        # the shutdown, never raised (a Conflict there would end the Unplug thread, and the hub would stay absent).
+        self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
         self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
@@ -112,27 +115,47 @@ class RealLive(Stops, Drive):
         done = [c for c in self.companions if isinstance(c, Relink)]  # (an earlier one has adopted: connected now)
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
-        with self.swap:  # waits for an adoption under way (it holds `swap`); no join is made while it is held
+        with self.swap:  # the whole swap, the check, the new try and its start: one step against shutdown, which sets `_closed` under this lock
             old, self.session = self.session, Session.absent(why)
             try:
+                # Session.close joins its runner (up to 2 s) while swap is held: the tick never takes swap, so nothing here waits on itself
                 old.close(stop=True)
             finally:
                 self._let_go_port()  # the port is let go with the old session: its marker and note go, even if its close raised
+            relink = None
+            if not (self._closed or self._stop.is_set()):  # a shutdown begun: no new try (it would never be halted)
+                relink = Relink(self, self.spec, first)
+            self.companions = [c for c in self.companions if c not in done] + ([relink] if relink is not None else [])
+            if relink is not None and self.thread.is_alive():
+                relink.start()
         for c in done:
-            c.stop()  # the tries end (a try past its last halt check finishes under `swap`, and its session is closed there, not adopted)
-        if self._closed or self._stop.is_set():  # a stop under way: no new try
-            self.companions = [c for c in self.companions if c not in done]
-            return
-        relink = Relink(self, self.spec, first)
-        self.companions = [c for c in self.companions if c not in done] + [relink]
-        if self.thread.is_alive():
-            relink.start()
+            c.stop()  # the tries end, joined outside `swap` (a try past its last halt check finishes under `swap`: closed there, not adopted)
 
     def _let_go_port(self) -> None:
-        """The port's claim of the session that held it goes (its marker and its note), once."""
+        """The session's port claim goes (its marker and note). Never raises (see release_claim)."""
         token, self.serial_token = self.serial_token, None
         if token is not None:
-            CalStore().release_serial(token)
+            self.release_claim(token)
+
+    def release_claim(self, token: str) -> None:
+        """Lets one port claim go, without raising: a release that cannot take the store lock within RELEASE_WAIT, or fails on the marker, stays
+        in `pending_release` (logged), and retry_pending_release takes it up."""
+        try:
+            CalStore(lock_timeout=RELEASE_WAIT).release_serial(token)
+        except (Conflict, OSError) as e:
+            self.pending_release.append(token)
+            print(f"serial: the port's release is pending ({type(e).__name__}: {e}); the next try or the shutdown retries it", file=sys.stderr,
+                  flush=True)
+
+    def retry_pending_release(self) -> None:
+        """Retries the releases that stayed pending (before each try's claim, and at the shutdown). Never raises."""
+        for token in list(self.pending_release):
+            try:
+                CalStore(lock_timeout=RELEASE_WAIT).release_serial(token)
+            except (Conflict, OSError) as e:
+                print(f"serial: the pending release is still pending ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
+                continue
+            self.pending_release.remove(token)
 
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
         """The device an absent hub waited for is here (host/link/relink.py): its session takes over, with the port claim `token` it was
@@ -202,17 +225,23 @@ class RealLive(Stops, Drive):
     def _shutdown(self) -> None:
         """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
         release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives (R38)."""
-        with self._closing:
-            if self._closed:
-                return
-            self._closed = True
-            for c in self.companions:
-                c.stop()  # (the tries end first, joined outside `swap`: none adopts after this)
+        from ..link.relink import Relink
+        with self._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
+            with self.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made
+                if self._closed:
+                    return
+                self._closed = True
+                tries = [c for c in self.companions if isinstance(c, Relink)]
+                for c in tries:
+                    c.request_stop()
+            for c in list(self.companions):
+                c.stop()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
             with self.swap:
                 try:
                     self.session.close(stop=True)
                 finally:
                     self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
+            self.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()
 

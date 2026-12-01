@@ -7,8 +7,10 @@ can be read back or restored. Reading (`read`, `history`, ...) creates nothing: 
 from __future__ import annotations
 
 import json
+import math
 import os
 import socket
+import sys
 import uuid
 from collections.abc import Callable, Iterable
 from contextlib import contextmanager
@@ -154,32 +156,47 @@ class CalStore:
         else decides whether a write is refused: the writer's environment does not matter."""
         return self.path.with_name(f".{self.path.name}.held")
 
+    @staticmethod
+    def _parse_marker(raw: str) -> dict:
+        """The marker's note, validated: an object with a positive integer pid, a token, and a `started` that is a finite number when present.
+        ValueError otherwise (the guard names the reason: _refuse_if_held)."""
+        note = json.loads(raw)
+        if not isinstance(note, dict):
+            raise ValueError("not an object")
+        pid = note.get("pid")
+        if type(pid) is not int or pid <= 0:
+            raise ValueError("pid is not a positive integer")
+        if not isinstance(note.get("token"), str) or not note["token"]:
+            raise ValueError("no token")
+        started = note.get("started")
+        if started is not None and (isinstance(started, bool) or not isinstance(started, (int, float)) or not math.isfinite(started)):
+            raise ValueError("started is not a number")
+        return note
+
     def _marker(self) -> dict | None:
-        """The marker's note, or None when there is no marker (FileNotFoundError only). A marker that cannot be read or parsed raises
-        Conflict(`held`) naming the path: the guard fails closed, and only the operator (or the hub's own release) takes it away."""
+        """The marker's note, or None when there is no marker (FileNotFoundError only). An unreadable or corrupt marker raises Conflict(`held`)
+        naming the path (the release path: it cannot match this claim, so it stays; the guard decides in _refuse_if_held)."""
         p = self.held_path()
         try:
             raw = p.read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
-        except OSError as e:
-            raise Conflict(f"calibration write refused: the hub marker {p} cannot be read ({e}); if no hub holds the serial port, remove it",
-                           "held") from None
+        except (OSError, UnicodeDecodeError) as e:
+            raise Conflict(f"calibration write refused: the hub marker {p} cannot be read ({type(e).__name__})", "held") from None
         try:
-            note = json.loads(raw)
-            int(note["pid"])
-            if not isinstance(note["token"], str):
-                raise TypeError("token is not a string")
-        except (ValueError, KeyError, TypeError) as e:
-            raise Conflict(f"calibration write refused: the hub marker {p} is corrupt ({type(e).__name__}); if no hub holds the serial port, "
-                           "remove it", "held") from None
-        return note
+            return self._parse_marker(raw)
+        except ValueError as e:
+            raise Conflict(f"calibration write refused: the hub marker {p} is corrupt ({e})", "held") from None
 
     def claim_serial(self, device: str, label: str) -> str:
         """The hub's claim of the serial port, taken under this store's lock: the port's note (core/owner.py, its exclusivity) and the marker
         beside this calibration (the guard), both carrying one token. A write that passed the guard has landed before the claim, so the
         calibration the hub reads after it is the new one; a write after it is refused (`held`). Returns the token: release_serial(token) lets
-        the port go. Raises owner.Owned when another live process holds the port, Conflict(`locked`) when the lock stayed taken."""
+        the port go. Raises owner.Owned when another live process holds the port, Conflict(`locked`) when the lock stayed taken.
+
+        Invariant: no overlapping claim in one process. The hub makes a claim only while it holds none (RealLive's swap lock, and the assert
+        in RealLive.adopt). An overlap would be silent: claim_serial overwrites this process's note and marker, and the older token could then
+        never match anything to release."""
         note = owner.draft(device, label)  # (the git sha is read before the lock is taken)
         with self._lock("host.server claim"):
             owner.claim(device, label, note)
@@ -221,17 +238,35 @@ class CalStore:
 
     def _refuse_if_held(self) -> None:
         """Run under the lock, before anything is read or written. A hub holding the serial port has this calibration in memory (its marker
-        beside the file, held_path), so a write to it from another live process would leave it stale. Allowed: no marker; a marker whose
+        beside the file, held_path), so a write to it from another live process would leave it stale. Allowed: no marker; a valid marker whose
         process is gone or reused (owner.alive: a crashed hub); the marker's pid is this process (the hub's own writes); the marker's pid is
-        SP2_CAL_HUB (a job the hub started). An unreadable marker refuses (see _marker). Other files have no marker and are not the hub's."""
-        n = self._marker()
-        if n is None:
+        SP2_CAL_HUB (a job the hub started). A corrupt or unreadable marker is cleared when the serial note names no live holder (it is then
+        stale: the note and the marker are written only under this lock, the note first on claim and last on release, both by tmp+replace),
+        and refuses, naming the path and the holder, when it does. Other files have no marker and are not the hub's."""
+        p = self.held_path()
+        try:
+            raw = p.read_text(encoding="utf-8")
+        except FileNotFoundError:
             return
-        pid = int(n["pid"])
-        if pid in (os.getpid(), _hub_job_pid()) or not owner.alive(n):
-            return
-        raise Conflict(f"calibration write refused: the serial port is held by {n.get('label')} pid {pid}: the hub has this calibration in memory; "
-                       "write through the hub's calrun verbs, or stop the hub first", "held", by=str(n.get("label")))
+        except (OSError, UnicodeDecodeError) as e:
+            raw, why = None, f"cannot be read ({type(e).__name__})"
+        else:
+            try:
+                n = self._parse_marker(raw)
+            except ValueError as e:
+                why = f"is corrupt ({e})"
+            else:
+                pid = n["pid"]
+                if pid in (os.getpid(), _hub_job_pid()) or not owner.alive(n):
+                    return
+                raise Conflict(f"calibration write refused: the serial port is held by {n.get('label')} pid {pid}: the hub has this calibration "
+                               "in memory; write through the hub's calrun verbs, or stop the hub first", "held", by=str(n.get("label")))
+        live = owner.SERIAL.read()  # (the serial note: None when there is none, or it is unreadable, or its process is gone or reused)
+        if live is not None:
+            raise Conflict(f"calibration write refused: the hub marker {p} {why}, and the serial port is held by {live.get('label')} pid "
+                           f"{live.get('pid')}: remove the marker once that hub is stopped", "held", by=str(live.get("label")))
+        p.unlink(missing_ok=True)
+        sys.stderr.write(f"calstore: removed the stale hub marker {p} ({why}): {(raw or '')[:200]!r}\n")
 
     def update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None,
                guard: Iterable[str] = (), create: bool = False) -> dict:

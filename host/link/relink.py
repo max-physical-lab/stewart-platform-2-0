@@ -42,13 +42,14 @@ class Relink:
 
     def _let_go(self, token: str | None) -> None:
         if token is not None:
-            CalStore().release_serial(token)
+            self.live.release_claim(token)  # (never raises: a release the store cannot make now stays pending, and the next try takes it up)
 
     def _run(self) -> None:
         wait = BACKOFF[0] if self.first is None else self.first
         while not self._halt.wait(wait):
             self.tries += 1
             token = None
+            self.live.retry_pending_release()  # a release that stayed pending goes first (its marker and note are this hub's stale claim)
             try:
                 spec = machsel.resolve(self.spec)
                 # the same order as realbuild.build: the port is claimed under the calibration store's lock before the gate reads the calibration.
@@ -108,6 +109,8 @@ class Unplug:
         self._thread.start()
 
     def stop(self) -> None:
+        # Joins under RealLive._closing (the shutdown holds it while it stops the companions). Nothing in RealLive.demote waits on `_closing`,
+        # and demote is what this thread may be inside, so the join completes.
         self._halt.set()
         if self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(2.0)

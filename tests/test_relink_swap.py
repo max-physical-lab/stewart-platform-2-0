@@ -1,7 +1,8 @@
 """The session's swap and the port claim (host/served/reallive.py `swap`, host/link/relink.py): a relink's halt check and its adoption are one
-step against a demote or a shutdown that swaps the session and lets the port go. So a session that holds the port is never left unmarked, and
-the port is let go even when the session's close raises. Events, not sleeps: each interleaving is forced by the test, and a bounded wait
-(WAIT) that never comes is a failure. Pure: the ports, the open and the session are fakes; the calibration, the marker and the note are real."""
+step against a demote or a shutdown that swaps the session and lets the port go; a demote's new relink is made and halted under the same lock;
+the port is let go even when the session's close raises, and a release that cannot take the store lock stays pending instead of raising.
+Events, not sleeps: each interleaving is forced by the test, and a bounded wait (WAIT) that never comes is a failure. Pure: the ports, the open
+and the session are fakes; the calibration, the marker and the note are real."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ import pytest
 from core import owner
 from host import machsel
 from host.cal import calib
-from host.cal.calstore import CalStore
+from host.cal.calstore import CalStore, Conflict
 from host.link import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
@@ -23,6 +24,7 @@ GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
 REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 WAIT = 10.0  # s: a bound on waiting for an event, never a pause; an event that does not come is a failure
+DEMOTE = "demote-under-test"
 
 
 @pytest.fixture(autouse=True)
@@ -49,6 +51,28 @@ class Fake:
             raise RuntimeError("close failed")
 
 
+class SignalLock:
+    """A lock that, when the thread named `who` asks for it, sets `reached` before it waits: the test knows the demote is at the lock."""
+
+    def __init__(self, reached: threading.Event, who: str):
+        self._lock, self._reached, self._who = threading.Lock(), reached, who
+
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        if threading.current_thread().name == self._who:
+            self._reached.set()
+        return self._lock.acquire(blocking, timeout)
+
+    def release(self) -> None:
+        self._lock.release()
+
+    def __enter__(self) -> SignalLock:
+        self.acquire()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.release()
+
+
 def make_live() -> RealLive:
     absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
     return RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, lambda m: None, None, 1.0)
@@ -59,12 +83,13 @@ def port_is_unmarked() -> bool:
 
 
 def test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session(monkeypatch):
-    """The race that defeated the guard: the relink has passed its halt check and is adopting when a demote arrives. The demote halts the relink
-    first, then waits for the adoption (it holds the swap lock), then swaps the session and lets the claim go: the adopted session is closed,
-    and the port is unmarked. Whatever the interleaving, no session stays connected without its marker and note."""
+    """The race that defeated the guard: the relink has passed its halt check and is adopting when a demote arrives. The demote halts the relink,
+    then reaches the swap lock (the test sees it arrive, not a sleep), and waits there; the adoption completes; the demote swaps the session and
+    lets the claim go: the adopted session is closed, and the port is unmarked. Whatever the interleaving, no session stays connected without
+    its marker and note."""
     log: list = []
     fresh = Fake(log)
-    entered, proceed, halted = threading.Event(), threading.Event(), threading.Event()
+    entered, proceed, halted, reached = threading.Event(), threading.Event(), threading.Event(), threading.Event()
     monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening: fresh))
     real_adopt = RealLive.adopt
 
@@ -83,13 +108,14 @@ def test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session
     monkeypatch.setattr(RealLive, "adopt", paused_adopt)
     monkeypatch.setattr(relink_mod.Relink, "request_stop", request_stop)
     live = make_live()
+    live.swap = cast(Any, SignalLock(reached, DEMOTE))  # (the relink's own acquires do not signal: only the demote thread's)
     relink = relink_mod.Relink(live, live.spec, first=0.0)
     live.companions = [relink]
     relink.start()
     assert entered.wait(WAIT)  # the relink holds the swap lock, past its halt check, inside the adoption
-    demote = threading.Thread(target=live.demote, args=("the cable is pulled",))
+    demote = threading.Thread(target=live.demote, args=("the cable is pulled",), name=DEMOTE)
     demote.start()
-    assert halted.wait(WAIT)  # the demote has halted the relink, and now waits on the swap lock
+    assert halted.wait(WAIT) and reached.wait(WAIT)  # the demote has halted the relink, and is at the swap lock
     proceed.set()
     demote.join(WAIT)
     relink._thread.join(WAIT)
@@ -97,6 +123,55 @@ def test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session
     assert log == ["adopted", "closed"]  # the demote closed what the adoption installed, after it
     assert live.absent and fresh.closed
     assert port_is_unmarked()
+
+
+def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatch):
+    """M1: a demote makes its relink under the swap lock; a shutdown that starts meanwhile cannot take the lock until the demote has finished,
+    and then halts every relink it finds, the demote's included. Nothing is adopted, no marker remains, and the relink never runs. The shutdown
+    runs on its own thread, started from the constructor: joining it there would wait on the swap lock that the demote holds, so the join comes
+    after the demote returns."""
+    live = make_live()
+    live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))  # the frames run: the demote would start its relink
+    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    opened: list = []
+    monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening: opened.append(spec)))
+    real_relink = relink_mod.Relink
+    made: list = []
+    started: list = []
+    shutdowns: list = []
+
+    class Traced(real_relink):
+        """A real Relink: its start is recorded (not run), and its constructor starts the shutdown. A subclass, not a function, so the
+        isinstance check in _shutdown still holds on the name the test replaces."""
+
+        def __init__(self, live_, spec, first=None):
+            super().__init__(live_, spec, first)
+            self.start = lambda: started.append(self)  # (recorded, not run: a try that ran now would race the shutdown)
+            made.append(self)
+            t = threading.Thread(target=live._shutdown, name="shutdown-under-test", daemon=True)
+            t.start()  # (not joined here: the demote holds the swap lock this needs)
+            shutdowns.append(t)
+
+    monkeypatch.setattr(relink_mod, "Relink", Traced)
+    live.demote("the cable is pulled")
+    assert shutdowns and len(made) == 1
+    shutdowns[0].join(WAIT)
+    assert not shutdowns[0].is_alive()
+    relink = made[0]
+    assert started == [relink] and relink._halt.is_set()  # the demote made and started it; the shutdown halted it
+    relink._run()  # a halted try is synchronous here: it returns at once, claims nothing and opens nothing
+    assert opened == [] and live.absent and port_is_unmarked() and not relink._thread.is_alive()
+
+
+def test_a_demote_after_the_shutdown_makes_no_relink(monkeypatch):
+    live = make_live()
+    live._shutdown()  # closed
+    made: list = []
+    real_relink = relink_mod.Relink
+    monkeypatch.setattr(relink_mod, "Relink", lambda *a, **k: made.append(a) or real_relink(*a, **k))
+    live.demote("the cable is pulled")
+    assert made == [] and not [c for c in live.companions if isinstance(c, real_relink)]
+    assert live.absent
 
 
 def test_a_stop_during_the_claim_opens_nothing_and_the_claim_goes(monkeypatch):
@@ -153,3 +228,30 @@ def test_a_demote_whose_close_raises_still_lets_the_port_go():
         live.demote("the cable is pulled")
     assert log == ["closed"] and live.absent and live.serial_token is None
     assert port_is_unmarked()
+
+
+def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(monkeypatch):
+    """M2: the first release cannot take the calibration store's lock. The demote still starts its relink without raising, the claim is kept
+    pending (not lost, not raised), and a retry clears the marker and the note."""
+    live = make_live()
+    live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))
+    token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.serial_token = token
+    real_release = CalStore.release_serial
+    calls: list = []
+
+    def first_refused(self, tok):
+        calls.append(tok)
+        if len(calls) == 1:
+            raise Conflict("calibration busy: the lock stayed taken", "locked")
+        return real_release(self, tok)
+
+    monkeypatch.setattr(CalStore, "release_serial", first_refused)
+    live.demote("the cable is pulled", first=3600.0)  # must not raise; the relink's first try is an hour off
+    relinks = [c for c in live.companions if isinstance(c, relink_mod.Relink)]
+    assert len(relinks) == 1 and relinks[0]._thread.is_alive()  # started, and waiting
+    assert live.absent and live.serial_token is None and live.pending_release == [token]
+    assert CalStore().held_path().exists()  # the marker is still there: the release is pending
+    live.retry_pending_release()
+    assert live.pending_release == [] and port_is_unmarked()
+    relinks[0].stop()

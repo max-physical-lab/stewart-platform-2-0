@@ -11,6 +11,7 @@ stdlib plus psutil (already a project dependency; the bench and lab tools import
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import time
@@ -29,24 +30,29 @@ class Owned(RuntimeError):
 
 
 def alive(note: dict) -> bool:
-    """Whether the process a note names is still the one that wrote it: the pid exists, it started at the time the note recorded
-    (`started`), and not after the note's `since` (a pid reused by a later process is dead). A note without `started` (written before
-    this check) is judged by its pid alone. A process whose start time psutil cannot read (another user's) counts as alive."""
+    """Whether the process a note names is still the one that wrote it: the pid is a positive integer, the process exists, and, when the
+    note records its `started` (the process's start time), the process still starts at that time (within START_TOLERANCE). A pid reused by a
+    later process starts at another time, so it is dead. No wall clock is compared (a clock step leaves a process's start time as it was). A
+    note without `started` is judged by its pid alone. A note this cannot interpret (missing or malformed fields) is no live owner: False,
+    as an unreadable note is (Note.read). A process whose start time psutil cannot read (another user's) counts as alive."""
     try:
-        pid = int(note["pid"])
-    except (KeyError, TypeError, ValueError):
+        pid = note["pid"]
+        if type(pid) is not int or pid <= 0:
+            return False
+        started = note.get("started")
+        if started is not None:
+            if isinstance(started, bool) or not isinstance(started, (int, float)) or not math.isfinite(started):
+                return False
+            started = float(started)
+    except (KeyError, TypeError, AttributeError):
         return False
     try:
         start = psutil.Process(pid).create_time()
-    except psutil.NoSuchProcess:
+    except (psutil.NoSuchProcess, OverflowError):  # (no such process; a pid no OS can hold)
         return False
     except psutil.Error:  # (access denied: alive, its start time not ours to read)
         return True
-    if "started" in note and abs(start - float(note["started"])) > START_TOLERANCE:
-        return False
-    if "since" in note and start > float(note["since"]) + START_TOLERANCE:
-        return False
-    return True
+    return started is None or abs(start - started) <= START_TOLERANCE
 
 
 def _git() -> str | None:
