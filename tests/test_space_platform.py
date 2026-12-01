@@ -69,11 +69,11 @@ def _first_unreachable_x(rig_json):
 def test_a_failure_keeps_every_leg_on_the_previous_state(rig_json):
     P = Platform(rig_json)
     before = P.solve([0, 0, 5, 0, 0, 0]).crank_deg
-    x, r = _first_unreachable_x(rig_json)
-    failed = np.flatnonzero(~r.legs_ok)
-    # one leg out of reach, the rest solve. Only the count is asserted: no test checks which leg it is (the naming test below asserts
-    # only that some leg fails), so the identity is unverified here
-    assert not r.ok and len(failed) == 1
+    # measured regression value: leg 2 is the one out of reach at 140 mm on the 108.6 mm crank (120 mm reaches; 180 adds leg 3)
+    r140 = P.solve([140, 0, 0, 0, 0, 0])
+    assert not r140.ok and r140.legs_ok.tolist() == [True, True, False, True, True, True]
+    x, r = _first_unreachable_x(rig_json)  # derived: the first whole-mm x the solve refuses
+    assert not r.ok and int(np.count_nonzero(~r.legs_ok)) == 1
     r2 = P.solve([x, 0, 0, 0, 0, 0])
     assert not r2.ok
     assert np.array_equal(r2.crank_deg, before) and np.array_equal(P.solve([0, 0, 5, 0, 0, 0]).crank_deg, before)

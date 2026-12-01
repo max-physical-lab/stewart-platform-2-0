@@ -39,7 +39,10 @@ def stops(space):
 
 def test_the_fast_walk_stops_at_or_before_the_mesh_wall_never_in_contact(space, stops):
     for to, f, m in stops:
-        assert f.u <= m.u + 0.02 / np.abs(to - home()).max(), (to, f.stop, m.stop)  # the mesh walk backs 0.01 off a reach
+        # the walk is straight from home, so compare the dominant component (largest |to - home|) with 0.02 in its own units:
+        # mm for a translation, deg for a rotation (the mesh walk backs 0.01 off a reach, TOL 0.01)
+        j = int(np.argmax(np.abs(to - home())))
+        assert abs(f.pose[j] - home()[j]) <= abs(m.pose[j] - home()[j]) + 0.02, (to, f.stop, m.stop)
         _walk(space, f.pose, FAST)  # the platform at the fast stop, on its branch
         assert space.check(f.pose, meshes=True) is None  # the mesh test takes it, the error ball too
         rep = space.report(f.pose)
@@ -78,7 +81,7 @@ CONTACT_WITNESS = np.array([0, 0, 0, -45, -20, 0], float)  # an offset from home
 def test_the_kinematic_gate_admits_a_contact_the_fast_one_stops_short_of(space):
     to = home() + CONTACT_WITNESS
     k, f = _walk(space, to, False), _walk(space, to, FAST)
-    # derived margin: 0.5 mm, a little over half the 0.9 mm penetration the kinematic walk ends with (comment above)
+    # measured regression value: 0.9 mm measured penetration, threshold at about half of it
     assert min(p["d"] for p in space.report(k.pose)["pairs"]) < -0.5  # the kinematic gate ends in contact
     assert k.stop is not None and f.stop is not None
     # 0.02° of roll tolerance (each walk bisects to TOL 0.01): the fast walk stops no further along the roll than the kinematic one
