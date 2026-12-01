@@ -172,7 +172,7 @@ def test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_boun
             pass
 
     def gate(silent_s):
-        g = object.__new__(W.WallGate)
+        g: Any = object.__new__(W.WallGate)  # (a stand-in process and pipe: only _watch runs)
         g.background, g.proc, g.conn, g.proven = True, Proc(), object(), False
         g.credit, g.ranges_out, g.outbox, g.inline, g.sent, g.answered, g.gen = True, {}, [], deque(), 1, 0, 0  # a walk is owed
         g.silent_max, g.first_max = W.SILENT_MAX_S, W.FIRST_ANSWER_MAX_S
