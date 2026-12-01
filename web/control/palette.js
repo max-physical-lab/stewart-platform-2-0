@@ -1,4 +1,4 @@
-// The ⌘K command palette (U7, docs/unify-plan/00-README.md row R7): the host's verbs, read from hello.verbs (the verb table, host/verbtable.py; no list
+// The ⌘K command palette: the host's verbs, read from hello.verbs (the verb table, host/verbtable.py; no list
 // of the page's own). Type to filter; Enter or a click on a verb with a control on this page moves to that control (scrolled to, focused,
 // flashed). A verb with no control here shows its summary and its CLI line. The palette never sends a verb: the controls send theirs.
 import { el } from './ui.js';
@@ -25,7 +25,7 @@ export function palette({ verbs }) {
     }));
     info.textContent = '';
   }
-  // the page's control for a verb (00-R7: every control carries data-verb); none: null
+  // the page's control for a verb (every control carries data-verb); none: null
   const controlOf = (key) => document.querySelector(`[data-verb="${key}"]`);
   function pick(v) {
     const c = /** @type {HTMLElement | null} */ (controlOf(verbKey(v)));

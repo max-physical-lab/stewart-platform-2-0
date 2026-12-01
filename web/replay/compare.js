@@ -1,8 +1,7 @@
-// A comparison on the replay page (docs/unify-plan/07 P4.3f): ?run=A&vs=B plays A and draws B's setpoint as a second ghost, at B's
+// A comparison on the replay page: ?run=A&vs=B plays A and draws B's setpoint as a second ghost, at B's
 // own time (linear in the time shown, clamped at both ends), with the two runs' statistics side by side. B is read from ./runs/ and
 // checked with hwc's runProblem like A; a B that is not playable is reported on the facts line and A plays on. A warning says when
-// the two runs were not given the same command (their command roots differ: the same rule as legs/gap). ?vs= survives a reload
-// only once P4.3a lands (the URL keeps its parameters); until then this reads the URL as it is.
+// the two runs were not given the same command (their command roots differ: the same rule as legs/gap). The page keeps no copy of ?vs=: it reads the URL as it is.
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
 export function vsName(search) {

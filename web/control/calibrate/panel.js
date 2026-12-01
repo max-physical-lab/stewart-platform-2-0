@@ -1,4 +1,4 @@
-// The Calibrate window (docs/unify-plan/06 P3.8; the Calibration group of Components, library.js), two modes (user 11-30):
+// The Calibrate window (the Calibration group of Components, library.js), two modes (user 11-30):
 //   Manual  the legs (zero, turns, current, trims), the history and the job: the calibration file and its writes (legs.js, history.js, job.js)
 //   Vision  where the camera sees the plate against each leg's reading, Live (a timeline) or Off (Measure, a table): vision.js
 // Vision is offered where the machine has it (hello.verbs carries cal.vision: the real machine and the emulator, not the simulation).

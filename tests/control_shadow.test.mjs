@@ -1,4 +1,4 @@
-// The shadow twin on the control page (web/control/compare/shadow.js, window.js; docs/unify-plan/05 P2.5): a page without a
+// The shadow twin on the control page (web/control/compare/shadow.js, window.js): a page without a
 // shadow builds nothing; the ghost is placed at the shadow's pose and joints, fades while it lags, and goes when it is off, paused
 // or lost; the Compare window's words and its sample of the feed.
 import assert from 'node:assert/strict';

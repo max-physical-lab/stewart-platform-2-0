@@ -1,4 +1,4 @@
-// The comparison on the replay page (web/replay/compare.js, docs/unify-plan/07 P4.3f): ?vs= read from the URL, B sampled at the time
+// The comparison on the replay page (web/replay/compare.js): ?vs= read from the URL, B sampled at the time
 // shown (linear, clamped), the difference of the two statistics, the warning for two commands that differ, and B read and checked.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -1,4 +1,4 @@
-// The Calibrate card's history (docs/unify-plan/06 P3.8, 12 §3.5): the file's revs (cal.history: rev, at, actor, reason, keys), what a
+// The Calibrate card's history: the file's revs (cal.history: rev, at, actor, reason, keys), what a
 // rev changed (cal.diff: the keys' old and new values, the row is its control: cal-history), and Restore (calrun.restore: the file as it
 // was at a rev, as a new rev; off only). Restore is two presses, the way the Release is; the host says what it refuses.
 import { el, tag } from '../ui.js';

@@ -1,4 +1,4 @@
-// The replay page's kinds (web/replay/kinds.js, docs/unify-plan/07 P4.3f): the kind of a run, the generic fallback that never throws,
+// The replay page's kinds (web/replay/kinds.js): the kind of a run, the generic fallback that never throws,
 // a known kind's own failure said on the facts line, the script kind without metrics, and the tape-legs kind's six legs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
