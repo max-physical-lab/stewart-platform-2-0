@@ -1,0 +1,23 @@
+"""The geometric identification study of 12-01 (docs/geometric-identification.md), every number and figure of it reproduced from the
+frozen records in DATA (bench/results/2026-12-01-geomid/records) by named experiments, each into DATA/study/<name>.json; the figures
+into DATA/plots/; the doc's tables printed from those files only (`summary`), so a number in the doc has one source.
+
+    main      model B (CAD's legs, each crank's zero, each drive's backlash: host/cal/geomfit.py) on the four records of one encoder
+              frame (RECS): every still and scan step as the camera sees it (pose, distance from home, loads, crank error with and
+              without the backlash term, the camera's own noise on it), the region cards, the fitted values, the common mode (`gauge`)
+    variants  the models compared and the observability controls (experiments.VARIANTS): each a fit with its own free blocks and priors
+    load      the statics' load (kin/lash.py) against the full gravity model (mech/dynamics.py): the side, on the stills and the box
+    rep       the repeatability record (5 poses, ~20 random visits each, rev 86): the spread of the error from visit to visit
+    pilot     the pilot (59 stills, rev 86): the vision model alone (lens, map) fitted, the held-out pixel error before and after
+    plots     distance.png, lash.png (from main.json)
+    summary   the doc's tables (markdown) from the JSON files
+
+    sh tools/run.sh 4 uv run python -m ident.geomstudy main variants load rep pilot     (heavy: fits of ~200 stills; felix)
+    uv run python -m ident.geomstudy plots summary                                     (light: from the JSON files)"""
+
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parents[2] / "bench" / "results" / "2026-12-01-geomid"
+RECS = ("geom-1201d", "geom-1201f", "geom-1201h", "geom-1201i")  # one encoder frame (rev 88, the same zero and turns)
+HEAVY = ("main", "variants", "load", "rep", "pilot")
+LIGHT = ("plots", "summary")

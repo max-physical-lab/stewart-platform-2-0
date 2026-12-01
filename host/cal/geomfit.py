@@ -198,8 +198,9 @@ def verdict(card: dict, lash_deg, reg: dict) -> tuple[bool, list[str]]:
     return not why, why
 
 
-def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print) -> dict:
-    """The fit of `rows` on the store `doc`'s start: {prob, fit, train, test, held, before, dev, accepted, why}."""
+def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, free: list | None = None, widen: dict | None = None) -> dict:
+    """The fit of `rows` on the store `doc`'s start: {prob, fit, train, test, held, region, before, dev, accepted, why}. free: the blocks
+    fitted (FREE, model B; a study's other models: ident/geomstudy); widen: (owner, block) -> factor on that prior's sd."""
     from kin.crank import CrankIK
 
     vb, p0 = GS.board(doc, rig)
@@ -210,7 +211,7 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print) 
         raise ValueError(f"geomfit: {len(tr)} train stills (want at least 12)")
     lash = GS.lash(doc)
     mech = {"legs": GS.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6) if lash is None else lash}
-    prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: mech}, FREE, CrankIK(rig))
+    prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: mech}, FREE if free is None else free, CrankIK(rig), widen=widen or {})
     before = budget(views(prob, prob.values, te))
     log(f"geomfit: {len(tr)} train, {len(te)} test stills; held-out before: {before}")
     f = ID.solve(prob, tr, max_nfev=max_nfev, ftol=1e-5, log=log)

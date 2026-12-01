@@ -1,0 +1,234 @@
+{
+ "board": {
+  "model": {
+   "board": [
+    0.062446417334929644,
+    0.20869867815010232,
+    -120.377216691933,
+    -0.009153070135085565
+   ],
+   "cam": [
+    -0.11270809457840553,
+    -1.4776759955040677,
+    -0.9878462312208413,
+    -2.1102442305113103,
+    3.224269901919862,
+    -240.01543410992875
+   ],
+   "rms_px": 0.645961020942588,
+   "rod_mm": [
+    9.315756676394733,
+    0.48807310293012257,
+    4.326939426918296,
+    3.128677318547951,
+    5.598420495381033,
+    7.485206913021418
+   ],
+   "stills": 38
+  }
+ },
+ "camera": {
+  "at": 1796043716.696578,
+  "excitation_rad_s": 0.21930143540127414,
+  "rms_rad": 0.007967350893821654,
+  "rows": 381,
+  "tau_s": 0.05813550665945109,
+  "tau_sd_s": 0.0006214497684105829
+ },
+ "current_ma": [
+  3000,
+  3000,
+  3000,
+  3000,
+  3000,
+  3000
+ ],
+ "geom": {
+  "crank_len_mm": [
+   108.6,
+   108.6,
+   108.6,
+   108.6,
+   108.6,
+   108.6
+  ],
+  "lower": [
+   [
+    151.898,
+    119.556,
+    49.934
+   ],
+   [
+    -151.898,
+    119.556,
+    49.934
+   ],
+   [
+    -179.488,
+    71.769,
+    49.934
+   ],
+   [
+    -27.59,
+    -191.326,
+    49.934
+   ],
+   [
+    27.59,
+    -191.326,
+    49.934
+   ],
+   [
+    179.488,
+    71.769,
+    49.934
+   ]
+  ],
+  "pivot": [
+   [
+    51.062,
+    146.575,
+    20.0
+   ],
+   [
+    -51.062,
+    146.575,
+    20.0
+   ],
+   [
+    -152.469,
+    -29.066,
+    20.0
+   ],
+   [
+    -101.407,
+    -117.509,
+    20.0
+   ],
+   [
+    101.407,
+    -117.509,
+    20.0
+   ],
+   [
+    152.469,
+    -29.066,
+    20.0
+   ]
+  ],
+  "ratio": 16.0,
+  "rig_sha": "fbab73c96348572c"
+ },
+ "host_writes": {
+  "turns": {
+   "actor": "host:rezero",
+   "at": "2026-11-30T18:41:47Z",
+   "rev": 58
+  },
+  "zero": {
+   "actor": "host:trim",
+   "at": "2026-11-30T22:48:59Z",
+   "rev": 86
+  }
+ },
+ "legmap": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "lens": {
+  "K": [
+   [
+    647.8272265560059,
+    0.0,
+    639.5
+   ],
+   [
+    0.0,
+    647.8272265560059,
+    479.5
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "at": "2026-11-30T03:46:33",
+  "dist": [
+   0.05039269699788671,
+   0.030440803076447687,
+   0.0028520632811004924,
+   -0.0039037544772331225,
+   -0.0568695771534283
+  ],
+  "quality": "warn",
+  "rec": "/Users/chenliangyu/tmp/sp2/board/skip-baseline.json",
+  "rms": 0.6925673074137859,
+  "sha": "2b1e4f6feb45a06bb22b793ccd4e243608f22d524dbc4d2f328e4d19ebdae006",
+  "size": [
+   1280,
+   960
+  ],
+  "through_cover": true,
+  "views": 40
+ },
+ "meta": {
+  "measured": false,
+  "note": "2026-11-27: crank 108.6 mm; pose 0 = crank 16 deg above CAD (cad/hardware.json); all cranks vertical up = q -/+74 deg; turns/zero from design/out/bringup/up_reference.json; sign NOT measured (+1 assumed) | 2026-11-27 sign[4]=-1 (leg 4 moved opposite to the others under a uniform press-down); turns/zero[4] re-derived from the up reference residue 21.6829 -> 0.8171 | 2026-11-27 17:50 turns re-set for the state the user reports: all cranks horizontal (crank pointing out = model q +16 even legs / -16 odd legs); the encoder cannot tell vertical from horizontal (4 turns apart) | turns re-set for the state: every crank at its own +80 deg | leg5 (ID5) re-referenced at own +90 (model +74) | 2026-11-27 legmap identity: leg index i = ID i+1; signs all +1 again, to be measured (90/0 deg procedure)",
+  "reference": "own +80 deg (model |q| 64)",
+  "signed_off": true
+ },
+ "rev": 86,
+ "sign": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "steps": {
+  "baseline": {
+   "at": "2026-11-30T03:46:33",
+   "by": "import",
+   "source": "/Users/chenliangyu/tmp/sp2/board/skip-baseline.json"
+  },
+  "lens": {
+   "at": "2026-11-30T03:46:33",
+   "by": "import",
+   "source": "/Users/chenliangyu/tmp/sp2/board/skip-baseline.json"
+  }
+ },
+ "turns": [
+  -1,
+  0,
+  -1,
+  0,
+  0,
+  0
+ ],
+ "version": 1,
+ "write": {
+  "actor": "host:trim",
+  "at": "2026-11-30T22:48:59Z",
+  "host": "felix",
+  "keys": [
+   "zero"
+  ],
+  "pid": 73466,
+  "reason": "trim leg 5 +0.12785",
+  "rev": 86
+ },
+ "zero": [
+  0.18332704583190826,
+  -0.07370431553357125,
+  0.1359812543735731,
+  -0.08983022126187827,
+  -0.01779088903240762,
+  -0.03542240364856405
+ ]
+}

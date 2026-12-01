@@ -1,0 +1,47 @@
+"""uv run python -m ident.geomstudy [main] [variants] [load] [rep] [pilot] [plots] [summary] [--data DIR] [--jobs N]: see the package."""
+
+from __future__ import annotations
+
+import argparse
+import time
+from pathlib import Path
+
+from . import DATA, HEAVY, LIGHT
+from . import data as D
+
+
+def run() -> None:
+    ap = argparse.ArgumentParser(description="The geometric identification study's experiments (ident/geomstudy).")
+    ap.add_argument("steps", nargs="+", choices=(*HEAVY, *LIGHT))
+    ap.add_argument("--data", type=Path, default=DATA)
+    ap.add_argument("--jobs", type=int, default=3, help="variants' fits at a time")
+    ap.add_argument("--max-nfev", type=int, default=300)
+    a = ap.parse_args()
+    from . import experiments as X
+
+    for step in [s for s in (*HEAVY, *LIGHT) if s in a.steps]:  # (in dependency order: rep and the plots read main)
+        t0 = time.time()
+        if step == "main":
+            D.write("main", X.main(a.data, a.max_nfev), a.data)
+        elif step == "variants":
+            X.variants(a.data, a.jobs, a.max_nfev)
+        elif step == "load":
+            D.write("load", X.load(a.data), a.data)
+        elif step == "rep":
+            D.write("rep", X.rep(a.data), a.data)
+        elif step == "pilot":
+            D.write("pilot", X.pilot(a.data, a.max_nfev), a.data)
+        elif step == "plots":
+            from .plots import draw
+
+            draw(D.read("main", a.data), a.data / "plots")
+        elif step == "summary":
+            from .summary import render
+
+            print(render(a.data))
+            continue
+        print(f"geomstudy: {step} in {time.time() - t0:.0f} s", flush=True)
+
+
+if __name__ == "__main__":
+    run()

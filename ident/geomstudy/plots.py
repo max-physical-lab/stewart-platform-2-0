@@ -1,0 +1,66 @@
+"""The study's figures (ident/geomstudy), from main.json only, in the academic style (bench/plot_style.py)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from host.cal import geomfit as GF
+
+COLORS = ("tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple", "tab:brown")
+
+
+def distance(st: dict, path: Path) -> None:
+    """Each still's worst crank tip (mm) against its distance from home: test filled, train hollow; the error ball; the region."""
+    from bench.plot_style import apply_common_style, create_figure, style_axes
+    from space.error import ERR
+
+    apply_common_style()
+    fig, ax, _ = create_figure()
+    rows = [r for r in st["rows"] if "skip" not in r]
+    tr, te = ([r for r in rows if r["tag"] == t] for t in ("train", "test"))
+    ax.scatter([r["spread"] for r in tr], [max(r["tip_mm"]) for r in tr], s=18, linewidths=0.9, facecolors="none", edgecolors="tab:blue",
+               label="train (fitted)")
+    ax.scatter([r["spread"] for r in te], [max(r["tip_mm"]) for r in te], s=18, color="tab:orange", label="test (held out)")
+    ax.axhline(ERR["e"], color="k", ls="--", lw=1.0, label=r"error ball $e$")
+    if (rho := st["region"]["rho"]) is not None:
+        ax.axvspan(0, rho, color="tab:green", alpha=0.12, label=rf"region $\rho = {rho}$")
+    ax.set_xlabel(r"distance from home $\rho$ (share of the box)")
+    ax.set_ylabel(r"worst crank tip error (mm)")
+    ax.set_title("Model B: error against distance")
+    ax.set_xlim(0, None)
+    ax.set_ylim(0, None)
+    ax.legend(loc="upper left", frameon=False)
+    style_axes(ax, grid=True)
+    fig.savefig(path, dpi=300, facecolor="white")
+
+
+def lash(st: dict, path: Path) -> None:
+    """The scanned legs' crank error without the backlash term (deg) against their own load, with the fitted beta/2 tanh(load/BAND)."""
+    from bench.plot_style import apply_common_style, create_figure, style_axes
+
+    apply_common_style()
+    fig, ax, _ = create_figure()
+    scan = [r for r in st["rows"] if "skip" not in r and r["tag"] == "scan"]
+    x = np.linspace(-30, 30, 241)
+    for leg in sorted({r["leg"] for r in scan}):
+        sel = [r for r in scan if r["leg"] == leg]
+        ax.scatter([r["load"][leg] for r in sel], [r["e_geo_deg"][leg] for r in sel], s=16, color=COLORS[leg],
+                   label=rf"leg {leg}, $\beta = {st['lash_deg'][leg]:.2f}^\circ$")
+        ax.plot(x, st["lash_deg"][leg] / 2 * np.tanh(x / st["band"]), color=COLORS[leg], lw=1.0)
+    ax.axvspan(-GF.REGION_LOAD, GF.REGION_LOAD, color="0.5", alpha=0.12, label="kept out of the region")
+    ax.set_xlabel(r"leg load (J$^{-T}$ of a unit force down)")
+    ax.set_ylabel(r"crank error, no backlash term ($^{\circ}$)")
+    ax.set_title("Backlash: error against load")
+    ax.legend(loc="lower right", frameon=False, fontsize=10)
+    style_axes(ax, grid=True)
+    fig.savefig(path, dpi=300, facecolor="white")
+
+
+def draw(st: dict, out: Path) -> list[Path]:
+    out.mkdir(parents=True, exist_ok=True)
+    paths = [out / "distance.png", out / "lash.png"]
+    distance(st, paths[0])
+    lash(st, paths[1])
+    return paths
