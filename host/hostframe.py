@@ -112,13 +112,14 @@ def move_limits() -> dict:
     return {"peakMaxDegS": MOVE_PEAK_MAX, "thetaDeg": [TH_MIN, TH_MAX]}
 
 
-def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
-    """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target."""
+def machine_hello(ratio, home, safety, balance: dict, rig: str, scripts=None) -> dict:
+    """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target.
+    moveLimits only on the crank-level rig (the platform has no crank move: the page's `?? null` refuses it there)."""
     return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE, "ratio": ratio,
             "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
             "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance,
-            "moveLimits": move_limits()}
+            **({"moveLimits": move_limits()} if rig == verbs.CRANK else {})}
 
 
 def calibration_info(kind: str, path=None) -> dict | None:
@@ -189,7 +190,7 @@ def hello_of(v: HelloView) -> dict:
     return wire.hello(v.robot, rate={"frame_hz": v.frame_hz, "ctrl_hz": v.ctrl_hz}, mode=v.mode, modes=v.modes, readiness=v.readiness,
                       scene=v.scene, power=v.power, paused=v.paused, k=v.k, build=v.build,
                       **identity(v.kind, v.rig, v.spec, v.build, v.device), shadow=v.shadow, calibratedSim=v.calibrated,
-                      **machine_hello(v.ratio, v.home, v.safety, v.balance, scripts=v.scripts), **v.extra)
+                      **machine_hello(v.ratio, v.home, v.safety, v.balance, v.rig, scripts=v.scripts), **v.extra)
 
 
 def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, machine, shadow, host, **extra) -> dict:

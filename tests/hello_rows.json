@@ -24,12 +24,35 @@
       },
       "apex": {
         "lo": 10,
-        "hi": 30000,
+        "hi": 30000.0,
         "unit": "mm",
         "log": true,
         "fix": 0
       }
     },
+    "height": {
+      "lo": 10,
+      "hi": 20000,
+      "unit": "mm",
+      "log": true,
+      "fix": 0
+    },
+    "distance": {
+      "lo": 100,
+      "hi": 20000,
+      "unit": "mm",
+      "log": true,
+      "zero": true,
+      "fix": 0
+    },
+    "spin": {
+      "lo": -159,
+      "hi": 159,
+      "unit": "rev/s",
+      "log": false,
+      "fix": 0
+    },
+    "aimFraction": 0.6,
     "envelopes": {
       "drops1": {
         "label": "drops ≤ 1 m",

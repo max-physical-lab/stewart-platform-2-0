@@ -39,33 +39,47 @@ from . import launch
 from host.refused import is_number
 
 SPEED_MAX = 80e3  # mm/s: a golf drive's ball speed is ~70 m/s
+SPEED_UI = 60  # m/s: the speed slider's top (a UI range under SPEED_MAX: the page offers no faster shot)
 HEIGHT_MAX = 30e3  # mm above the plate top
 REACH = 30e3  # mm: the hand's horizontal distance from the machine's axis
 SPIN_MAX = 1000.0  # rad/s: a ping-pong loop's spin is ~150 rev/s
+SPIN_UI = math.floor(SPIN_MAX / (2 * math.pi))  # rev/s: SPIN_MAX in rev/s (159), rounded down so its end stays inside; a ping-pong loop (~150 rev/s) is in reach
 TIME_MAX = 10.0  # s to the aim
+TIME_UI = 5  # s: the time slider's top (a UI range under TIME_MAX: a shot slower than this is set by speed or apex)
+ELEV_UI = 89  # deg: the elevation slider's ±end (a UI range under the host's ±90: a vertical throw has no reach to aim with)
+SLIDER_MAX = 20000  # mm: the height and distance sliders' top, the drops20 envelope's top (a UI range under HEIGHT_MAX and REACH)
+DROP_MIN = 10  # mm: the lowest drop the page offers: the height slider's floor and the drop envelopes' floor
+AIM_ROLL = 0.6  # the die's aims land within this share of the plate's radius (a UI choice: the aim stays on the plate)
 AIM_OFF = 500.0  # mm: an aim beyond the plate's edge by at most this much
 SLACK = 1000.0  # mm: a release's own bounds past the aimed form's (an aim off the axis, on a tilted plate)
 ARC_DT, ARC_EVERY, ARC_T = 2e-3, 5, 12.0  # s: the arc's RK4 step, every 5th row drawn (10 ms), its longest flight
 MM = 1e-3
 # the launch sliders the Pitcher page offers, per mode (lo, hi, unit; log: a log slider; fix: decimals shown)
 LAUNCH_RANGE = {
-    "speed": {"lo": 0.5, "hi": 60, "unit": "m/s", "log": True, "fix": 1},
-    "elevation": {"lo": -89, "hi": 89, "unit": "°", "log": False, "fix": 0},
-    "time": {"lo": 0.05, "hi": 5, "unit": "s", "log": True, "fix": 2},
-    "apex": {"lo": 10, "hi": 30000, "unit": "mm", "log": True, "fix": 0},
+    "speed": {"lo": 0.5, "hi": SPEED_UI, "unit": "m/s", "log": True, "fix": 1},
+    "elevation": {"lo": -ELEV_UI, "hi": ELEV_UI, "unit": "°", "log": False, "fix": 0},
+    "time": {"lo": 0.05, "hi": TIME_UI, "unit": "s", "log": True, "fix": 2},
+    "apex": {"lo": DROP_MIN, "hi": HEIGHT_MAX, "unit": "mm", "log": True, "fix": 0},
+}
+# the Pitcher's other sliders: a height, a distance from the hand to the aim (0 is a drop from rest: the log slider's own stop) and a spin
+SLIDERS = {
+    "height": {"lo": DROP_MIN, "hi": SLIDER_MAX, "unit": "mm", "log": True, "fix": 0},
+    "distance": {"lo": 100, "hi": SLIDER_MAX, "unit": "mm", "log": True, "zero": True, "fix": 0},
+    "spin": {"lo": -SPIN_UI, "hi": SPIN_UI, "unit": "rev/s", "log": False, "fix": 0},
 }
 # the random envelopes the die rolls: a drop's height, or a throw's height, distance and apex above it (log-uniform, mm)
 ENVELOPES = {
-    "drops1": {"label": "drops ≤ 1 m", "height": [10, 1000]},
-    "drops20": {"label": "drops ≤ 20 m", "height": [10, 20000]},
+    "drops1": {"label": "drops ≤ 1 m", "height": [DROP_MIN, 1000]},
+    "drops20": {"label": "drops ≤ 20 m", "height": [DROP_MIN, SLIDER_MAX]},
     "throws": {"label": "throws", "height": [200, 3000], "distance": [1000, 6000], "apex": [200, 2500]},
     "verified": {"label": "Balance's drops"},  # rolled by the host (host/world.py), not here
 }
 
 
 def launch_table() -> dict:
-    """hello.sim.launch: the launch sliders per mode and the random envelopes the page's die rolls."""
-    return {"range": LAUNCH_RANGE, "envelopes": ENVELOPES}
+    """hello.sim.launch: the launch sliders per mode, the height, distance and spin sliders, the die's aim share and the
+    random envelopes the page's die rolls."""
+    return {"range": LAUNCH_RANGE, **SLIDERS, "aimFraction": AIM_ROLL, "envelopes": ENVELOPES}
 
 
 @dataclass(frozen=True)
