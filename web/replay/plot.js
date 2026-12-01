@@ -36,7 +36,7 @@ export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const t = run.t, T1 = t[t.length - 1], band = run.settle_mm;
-    const top = nice(Math.max(10, ...run.truth.map(dist))); // 10 mm floor: the axis as it was (2 × the 5 mm band), whatever the run's band
+    const top = nice(Math.max(10, ...run.truth.map(dist))); // 10 mm floor: the axis as it was, whatever the run's band
     const x = (s) => L + (s / T1) * (w - L - R), y = (v) => T + (1 - v / top) * (h - T - B);
     g.font = `${tok('--text-chart')} ${tok('--font-mono')}`;
     g.fillStyle = tok('--panel-muted');

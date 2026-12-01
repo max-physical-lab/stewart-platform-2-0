@@ -6,10 +6,18 @@
 // status(frame, {mode, goal, target, settle}) -> {text, say, detail, tone}
 //   mode: the page's mode (idle | script | stream | move | balance); goal: the
 //   operator's target pose (stream, move); target: where the balancer keeps
-//   the ball (plate frame mm) and settle (mm: this close is balanced), both
-//   hello.balance.
+//   the ball (plate frame mm); settle: the judge's settle (mm: this close is
+//   balanced), NaN when hello gives none (then balance says "not judged").
+//   Both come from hello through balanceInputs (target: hello.balance.target,
+//   settle: hello.judge, the catch page's judgeOf path).
+import { judgeOf } from './catch/track.js';
 import { show, words } from './hostwords.js';
 import { powerView } from './power.js';
+
+// hello → status's balance inputs (the page passes them where it passes the mode and goal)
+export function balanceInputs(h) {
+  return { target: h.balance?.target ?? [0, 0], settle: judgeOf(h)?.settle_mm ?? NaN };
+}
 
 const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
 
@@ -44,6 +52,7 @@ export function status(f, { mode, goal = null, target, settle }) {
     return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
   }
   if (mode === 'balance') {
+    if (!Number.isFinite(settle)) return { text: 'not judged', tone: 'cool', detail: d, say: 'hello gives no settle threshold (hello.judge): balance is not judged' };
     const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
     if (!h.est) return ball === null
       ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place one (the Pitcher’s Place: the simulated world’s hand)' }

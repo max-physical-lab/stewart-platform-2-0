@@ -6,7 +6,7 @@ import { cameraPanel } from './camera.js';
 import { drivesPanel, trackingPanel } from './drives.js';
 import { legLag } from './legbars.js';
 import { timelinePanel } from './timeline.js';
-import { progress, status } from '../status.js';
+import { balanceInputs, progress, status } from '../status.js';
 import { ang, dist, RPM } from '../units.js';
 
 export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }) {
@@ -21,7 +21,7 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
       loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
       dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est ? Math.hypot(...host.est.pos) : null });
     const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
-    now.update({ status: catcher.status(status(f, { mode, goal, ...h.balance })), progress: progress(f), dist: toGoal,
+    now.update({ status: catcher.status(status(f, { mode, goal, ...balanceInputs(h) })), progress: progress(f), dist: toGoal,
       deg: toDeg, t: host.t });
     timeline.update(feed.hist.last(), lag);
     drives.update(load);

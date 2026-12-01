@@ -1,7 +1,11 @@
 // The control page's status line (web/control/status.js) from host frames.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { progress, status } from '../web/control/status.js';
+import { balanceInputs, progress, status } from '../web/control/status.js';
+
+// the judge the host sends (tests/hello_rows.json, pinned by tests/test_hello_rows.py), so no test hardcodes settle
+const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8'));
 
 const frame = (host = {}, sim = { rt: 1, behind: false, ball: null }) => ({
   host: { mode: 'stream', pose: [0, 0, 0, 0, 0, 0], setpoint: [0, 0, 0, 0, 0, 0], unreachable: false,
@@ -32,12 +36,23 @@ test('script: ready, going home, running, done', () => {
 });
 
 test('balance: no ball, looking, balancing, balanced; a real machine has no world to ask', () => {
-  const b = (host, sim) => status(frame(host, sim), { mode: 'balance', target: [0, 0], settle: 5 }).text;
+  const b = (host, sim) => status(frame(host, sim), { mode: 'balance', target: [0, 0], settle: HELLO.judge.settle }).text;
   assert.equal(b({}), 'no ball');
   assert.equal(b({}, { rt: 1, ball: { pos: [0, 0, 0] } }), 'looking');
   assert.equal(b({}, null), 'looking'); // no sim part: the host cannot know there is no ball
   assert.equal(b({ est: { pos: [6, 0], vel: [0, 0] } }), 'balancing');
   assert.equal(b({ est: { pos: [1, 1], vel: [0, 0] } }), 'balanced');
+});
+
+test('balance from a real hello: instruments maps it through balanceInputs, so r < hello.judge.settle is balanced', () => {
+  // realframe's hello as the page gets it: balance without settle (D15), the judge at the top level
+  const hello = { balance: { target: [0, 0], tiltMax: 12 }, judge: HELLO.judge };
+  const at = (r) => status(frame({ est: { pos: [r, 0], vel: [0, 0] } }), { mode: 'balance', goal: null, ...balanceInputs(hello) }).text;
+  assert.equal(at(HELLO.judge.settle - 0.5), 'balanced');
+  assert.equal(at(HELLO.judge.settle + 0.5), 'balancing');
+  // no judge in the hello: not judged, never a silent 'balancing'
+  const unjudged = status(frame({ est: { pos: [0, 0], vel: [0, 0] } }), { mode: 'balance', goal: null, ...balanceInputs({ balance: hello.balance }) });
+  assert.equal(unjudged.text, 'not judged');
 });
 
 test('the detail says how fast the simulation runs, or nothing simulated', () => {
