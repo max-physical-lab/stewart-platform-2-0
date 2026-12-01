@@ -1,4 +1,4 @@
-"""Anchoring the shadow to the real machine by a servo pull (docs/unify-plan/05 §8.2, P2.4b). There is no API that places a
+"""Anchoring the shadow to the real machine by a servo pull. There is no API that places a
 Plant at given crank angles (Plant.restore needs the drives off), so the shadow is
 driven there the way the real one would be: its tape host sends, instead of the real TARGETs, a min-jerk path from its own
 encoder reading to the real one's (PULL_S) and holds it (HOLD_S), through the machine's send only. Encoder frame

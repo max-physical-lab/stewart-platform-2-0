@@ -1,4 +1,4 @@
-"""The shadow offline (docs/unify-plan/05 P2.7): a raw log (host/link/linklog.py read_raw: every byte the link carried) fed through the
+"""The shadow offline a raw log (host/link/linklog.py read_raw: every byte the link carried) fed through the
 same Shadow the live feed runs (host/shadow/engine.py), in link time, in this process. Pure parts: chunks() (the records by link
 time, the live feed's rhythm) and theta_track() (the G474's clock minus the host's, from the STATUS records by their arrival time:
 the ClockSync rule the live feed uses, host/link/clocksync.py). The loop: one Shadow, fed each chunk until it has caught up with the

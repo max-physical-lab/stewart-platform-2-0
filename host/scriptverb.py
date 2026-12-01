@@ -1,4 +1,4 @@
-"""The script verbs, one handler each (P1.14b2; docs/unify-plan/12 §3.3): `script` (a run; its pause and resume) and `stopScript`.
+"""The script verbs, one handler each: `script` (a run; its pause and resume) and `stopScript`.
 
 The backend is the rig the machine is served as: the platform (host/served/realscripts.py) or the crank-level rig (host/cranklevel/rigverbs.py, the
 engine's lock). The command table (host/served/realcmd.py) calls these and nothing else for these verbs.

@@ -1,4 +1,4 @@
-"""The push gate's asset check (docs/unify-plan 00 §13 X2): the same refusals a Plant makes, asked before any test is selected or shipped.
+"""The push gate's asset check: the same refusals a Plant makes, asked before any test is selected or shipped.
 
 A test that loads the plant is refused, in this order, by plant/plant.py Plant.__init__:
   1. the motion space: _constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);

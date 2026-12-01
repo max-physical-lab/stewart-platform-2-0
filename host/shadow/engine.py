@@ -1,6 +1,6 @@
-"""The shadow's engine (docs/unify-plan/05 §8, P2.4b): a simulator fed the bytes that crossed a real machine's link, beside it.
+"""The shadow's engine: a simulator fed the bytes that crossed a real machine's link, beside it.
 A Worker factory (host/worker.py): `Shadow(rig, cal, opts)` builds once in the child; `feed(call, records, info)` replays the
-wire tap's records (host/shadow/wiretap.py; offline: a raw log's) and returns the frame's `shadow` block (§8.5).
+wire tap's records (host/shadow/wiretap.py; offline: a raw log's) and returns the frame's `shadow` block.
 
 Time: the shadow's plant time is link time plus `shift` (the tape host's). The tape host sends what the real host sent, the
 last real TARGET with tag ≤ t − shift − L_down (L_down = off − θ, the downlink's one-way delay, a 10 s sliding minimum),
@@ -10,7 +10,7 @@ their REPLY is known (refused: skipped; none within REPLY_TIMEOUT: applied if th
 runs PULL_S + HOLD_S meanwhile and the shift grows by it. Residuals (host/shadow/metrics.py) are scored at the real read
 times against the shadow's crank truth, recorded at every host tick. A call simulates for at most BUDGET wall s; a shadow
 more than CATCH_UP s behind skips ahead (masked `behind`) and anchors again.
-Not replayed (SD9): after a silence fault the real G474 forgets every leg's q (`fw_q_forget`) and refuses enable/release
+Not replayed: after a silence fault the real G474 forgets every leg's q (`fw_q_forget`) and refuses enable/release
 with qok_bad until each leg reboots, and the shadow skips reboots. Those readings are masked (the machine is not on) and
 the block says `unmodeled: "qok_forget"` until the next anchor."""
 
@@ -231,7 +231,7 @@ class Shadow:
         return bool(np.all(np.abs((b.q - a.q)[moved] / dt[moved]) < limit))
 
     def block(self, info: dict, wall: float, simulated: float) -> dict:
-        """§8.5's frame.shadow."""
+        """Builds the frame's `shadow` block."""
         p, t = self.p, self.t
         real = self.real
         on = real is not None and real.state == "on"

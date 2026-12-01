@@ -14,7 +14,7 @@ velocity so no crank rate (J·v) exceeds W, then the step that made, again
 gets the full budget and several share it. Not covered: a step on top of
 one still ringing, worst a reversal at full acceleration (a 2·room jump:
 ≤ (2κ − 1)/κ = 1.29 room, 1.18 measured on a yaw target flipped mid-way at W 616 RPM),
-paid from the chatter half and TORQUE_SHARE. A flip (M6: a target set behind the moving
+paid from the chatter half and TORQUE_SHARE. A flip (a target set behind the moving
 stream, StreamFilter.set) is braked instead: v to a stop at the room on the moving legs,
 never through zero, then the spring from rest. The spring alone caps its command on the
 largest leg, so a sideways flip leaves the reversing leg a weak brake and it runs on.
@@ -46,7 +46,7 @@ from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, S
 # rad/s: the setpoint's bandwidth, bounded by what it reconstructs: the page's targets, a 60 Hz staircase (the drives' loop is 250-330
 # rad/s, ζ 0.3: not binding). (50/377)² = 1.8 % of the stair's fundamental passes. Measured on the filter (11-30, a ±8 mm sine sent at
 # 60 Hz; peak acceleration held to the room at every ωn): 25 → 50 lag 86 → 46 ms, 1 Hz gain 0.935 → 0.982, a 10 mm step 90 % in
-# 156 → 85 ms and 99 % in 270 → 144 ms. Past ~60 the stair's acceleration ripple starts to show (docs/unify-plan/17-limits.md row 4)
+# 156 → 85 ms and 99 % in 270 → 144 ms. Past ~60 the stair's acceleration ripple starts to show
 OMEGA = 50.0
 MAX_DT = 0.01  # s
 # s of host time between budget evaluations while moving (a dynamics model,
@@ -71,7 +71,7 @@ class StreamFilter:
         self.good = self.x.copy()  # the last pose its budget held at (where a refused stream stops)
         self.refused: str | None = None  # why it stopped short (a gravity limit), till taken (take_refusal)
         self.blocked = False  # stopped short: targets where gravity does not hold are not taken
-        self.braking = False  # a target flipped behind the moving stream (set): braked to a stop, not sprung (M6)
+        self.braking = False  # a target flipped behind the moving stream (set): braked to a stop, not sprung
         if crank is not None:
             crank.reset(self.x, self.v)
         kern.warm()

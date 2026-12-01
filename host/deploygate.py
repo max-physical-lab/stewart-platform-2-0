@@ -1,5 +1,5 @@
 """The deploy gate: may this service be (re)started now? deploy/deploy-felix.sh asks it before staging and again before the switch;
-deploy/install.sh asks it before (re)loading com.stewart2.real. One gate, one form (docs/unify-plan 00 §5):
+deploy/install.sh asks it before (re)loading com.stewart2.real. One gate, one form:
 
     uv run python -m host.deploygate <sim|real|camd> [--url U] [--force-human REASON]
     exit 0 ok | 2 refused | 3 refused: the owner holds the label but does not answer

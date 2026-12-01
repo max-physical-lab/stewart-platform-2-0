@@ -1,4 +1,4 @@
-"""The crank-level rig's `legs.*` verbs (docs/unify-plan/12 §3, type `legs`) on the Engine, run on the loop's lock between ticks.
+"""The crank-level rig's `legs.*` verbs (type `legs`) on the Engine, run on the loop's lock between ticks.
 
     run(eng, action, args) -> str   the outcome in words; Refused (a ValueError) when the verb is not allowed now
     power(eng, action, leg)         the power verbs on this rig: the engine's own enable / release / stop, and the machine's reboot
@@ -32,7 +32,7 @@ def legs_of(v) -> list[int]:
 
 
 def move(eng: Engine, args: dict) -> str:
-    """`move{target, speed?, dry?, legs?}` on the crank-level rig (12 §3.3): `target` one theta (deg: every leg in `legs`, default all) or six
+    """`move{target, speed?, dry?, legs?}` on the crank-level rig: `target` one theta (deg: every leg in `legs`, default all) or six
     (deg: each leg its own, the legs in `legs` moving, the others holding). speed: a share (0,1] of the budget W = MOVE_PEAK_MAX deg/s
     (default MOVE_SPEED["crank-level"], 7 deg/s); the move's peak is speed · W. dry: planned, not started."""
     tgt = args.get("target")
@@ -59,7 +59,7 @@ def move(eng: Engine, args: dict) -> str:
 
 
 def script(eng: Engine, args: dict) -> str:
-    """`script{name | traj, to?, peak?, gate?, dt?, cmd_sha1?, replay_of?}` on the crank-level rig (12 §3.3): a run of the legs. The name is the
+    """`script{name | traj, to?, peak?, gate?, dt?, cmd_sha1?, replay_of?}` on the crank-level rig: a run of the legs. The name is the
     registry's shape (arrive, roundtrip: `to`, `peak`); a sampled `traj` (N x 6 theta, `dt`) is a run of its own. Checked as before
     (crankmap.parse_start)."""
     traj = args.get("traj")
@@ -77,7 +77,7 @@ def script(eng: Engine, args: dict) -> str:
 
 
 def stream(eng: Engine, args: dict) -> str:
-    """`stream{target}` on the crank-level rig (12 §3.3): the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
+    """`stream{target}` on the crank-level rig: the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
     filtered by the one stream filter (host/setpoint.py) on the rig's budget; a re-target replaces the last. Refused under a move or a run."""
     tgt = args.get("target")
     if tgt is None:

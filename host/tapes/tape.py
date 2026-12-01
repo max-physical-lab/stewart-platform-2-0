@@ -1,7 +1,7 @@
-"""The run tape, `sp2.tape/1` (docs/unify-plan/07 P4.3b): the one format a recorded run is written in, read back and replayed from.
+"""The run tape, `sp2.tape/1`: the one format a recorded run is written in, read back and replayed from.
 
 JSON lines: a `header` (what was asked, and the identity of what did it: one builder, `header`, for every writer), `tick` lines (one per
-control tick, unrounded), `event` lines (P4.3d), an `end` (how it ended, its drop count), and a `stat` line after it (tapestat).
+control tick, unrounded), `event` lines, an `end` (how it ended, its drop count), and a `stat` line after it (tapestat).
 A tape/0 file (the first legs runs: no `schema` key) reads as LEGACY, its gaps filled in `_tape0`. The replay labels its traj with the
 hash of the run it replays (`cmd_sha1`, `replay_of`); `command_hash` is the hash of the executed path. No simulator is imported here."""
 
@@ -111,7 +111,7 @@ class TapeFile:
     ticks: list[dict] = field(default_factory=list)
     end: dict | None = None
     stat: dict | None = None  # the stat line, if the run has one
-    events: list[dict] = field(default_factory=list)  # `event` lines (P4.3d: frame, health)
+    events: list[dict] = field(default_factory=list)  # `event` lines (frame, health)
     schema: str = SCHEMA  # what the file says it is (LEGACY for a tape/0 file, read through `_tape0`)
 
 

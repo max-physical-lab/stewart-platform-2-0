@@ -1,4 +1,4 @@
-"""The power verb's one handler (P1.14b2; docs/unify-plan/12 §3.2): enable, release, stop, clear, reboot, and recover (the crank-level rig's
+"""The power verb's one handler: enable, release, stop, clear, reboot, and recover (the crank-level rig's
 ladder). The backend is the rig (host/backends.py rig_of): the crank-level rig (host/cranklevel/rigverbs.py power, under the engine's lock) or the
 platform (host/served/realsession.py Session.power: the rules of host/safety/powerrules.py before the machine). Every verb but Enable ends what drove the machine, whether or not the G474 took it (the host
 holds where it is): the platform's hold after the action, never a mode still running toward a target.

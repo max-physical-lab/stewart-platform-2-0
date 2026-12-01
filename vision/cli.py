@@ -76,7 +76,7 @@ def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, dec
         from core import paths
 
         if decoys is not None:
-            raise ValueError("camd: decoys need the host pose (docs/unify-plan P3 R7)")
+            raise ValueError("camd: decoys need the host pose, which camd does not get; drop the decoys, or use a usb: or video: sensor for them")
         o = {**DEFAULTS, **o}
         dspec = DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"])
         return RemoteSensor(arg or str(paths.run_dir() / "camd.sock"), dspec, cam.f, cam.w, cam.h, stamp_lag=o["stamp_lag"], clock=clock)

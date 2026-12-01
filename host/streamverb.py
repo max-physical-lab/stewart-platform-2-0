@@ -1,8 +1,8 @@
-"""The `stream` verb's one handler (P1.14b2; docs/unify-plan/12 §3.3): a pose or theta target, followed as it comes.
+"""The `stream` verb's one handler: a pose or theta target, followed as it comes.
 
 The backend is the rig (host/backends.py `rig_of`): the crank-level rig (host/cranklevel/rigverbs.py stream: the one stream filter on the rig's
 budget) or the platform (host/served/realstream.py: the simulation's stream filter, host/streambudget.py stream_filter; a pose with no budget, the edge of reach
-or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired, P1.14b2).
+or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired).
 """
 
 from __future__ import annotations

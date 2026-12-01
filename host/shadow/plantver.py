@@ -1,7 +1,6 @@
-"""The plant the shadow and the sim hub simulate: nominal, or calibrated from the calibration store's servo fit (docs/unify-plan/13 A8,
-P2.10). The choice is an env var (SP2_SHADOW_PLANT for the shadow, SP2_SIM_PLANT for the sim hub; default nominal). A calibrated
+"""The plant the shadow and the sim hub simulate: nominal, or calibrated from the calibration store's servo fit. The choice is an env var (SP2_SHADOW_PLANT for the shadow, SP2_SIM_PLANT for the sim hub; default nominal). A calibrated
 plant is named by its version (a sha of the fitted drive and inertia), which the hello carries and a floor records: a floor measured
-on one plant is stale on another (05 §8.5).
+on one plant is stale on another.
 
 Pure except `fit_from_calibration`, which reads the calibration file (host/applied.py) and refuses when the servo was not fitted."""
 

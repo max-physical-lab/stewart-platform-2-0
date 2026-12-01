@@ -1,4 +1,4 @@
-"""The shadow's residuals, windows and state (docs/unify-plan/05 §8.3–8.4, P2.4a). Pure numpy: the engine (child process) and
+"""The shadow's residuals, windows and state Pure numpy: the engine (child process) and
 the offline replay feed it; nothing here runs a simulator.
 
 A sample is one real STATUS reading per leg whose stamp moved and whose qok bit is set, at its read time τ = stamp − θ
@@ -126,7 +126,7 @@ class Windows:
 
 
 class StateMachine:
-    """§8.4: warming, paused, lost, off, drift, tracking — and uncal (no threshold: the numbers, no verdict)."""
+    """States: warming, paused, lost, off, drift, tracking — and uncal (no threshold: the numbers, no verdict)."""
 
     def __init__(self, threshold: float | None):
         self.threshold = threshold

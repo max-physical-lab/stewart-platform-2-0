@@ -1,4 +1,4 @@
-"""The shadow's live feed (docs/unify-plan/05 P2.4c): the wire tap's records and the host's facts go to the shadow's child process
+"""The shadow's live feed: the wire tap's records and the host's facts go to the shadow's child process
 (host/shadow/engine.py Shadow, a host/worker.py Worker) at FEED_HZ, and its answer is the frame's `shadow` block. A companion of the served
 session (the served session's `companions`: started and stopped with its threads), on or off by the `shadow` verb. The parent moves bytes and
 numbers only; the child runs the simulator. No simulator is imported here."""
@@ -18,16 +18,16 @@ from .wiretap import WireTap
 
 ENV = "SP2_SHADOW"
 FEED_HZ = 20.0  # Hz: the feed's period
-SHADOW_QOS = 0x11  # the child's QoS class: utility, below the live threads' (Q7 measures whether background 0x09 is enough)
+SHADOW_QOS = 0x11  # the child's QoS class: utility, below the live threads' (whether the background class 0x09 is enough is not measured)
 BACKLOG_S = 4.0  # s a call may stay unanswered before it is cancelled (its records go: the shadow re-anchors, `gap`)
 STALE_S = 0.5  # s without an answer from the child: the block says lost
-BASE_N = 8000  # ticks the baseline lateness is taken over (before the child starts: P2.6)
+BASE_N = 8000  # ticks the baseline lateness is taken over (before the child starts)
 PAUSE_S, RESUME_S = 2.0, 10.0  # s the tick stays late before the feed pauses; s it stays calm before it resumes
 LATE_X, CALM_X = 1.5, 1.2  # × the baseline p99: over LATE_X (and + 0.1 ms) is late, under CALM_X is calm
 
 
 class Lateness:
-    """P2.6, while the machine is not off (`disarm` when it is): the feed pauses when the tick runs late (p99 over max(LATE_X × baseline, baseline + 0.1) ms for PAUSE_S, or a new
+    """While the machine is not off (`disarm` when it is): the feed pauses when the tick runs late (p99 over max(LATE_X × baseline, baseline + 0.1) ms for PAUSE_S, or a new
     overrun) and resumes once p99 has stayed under CALM_X × baseline for RESUME_S. Pure: update() takes the readings and
     returns "pause", "resume" or None. No readings yet (p99 None): nothing decided."""
 
@@ -75,7 +75,7 @@ class Lateness:
 
 
 def enabled(kind: str, rig: str) -> bool:
-    """SP2_SHADOW=1 turns it on (0, the default, is off). Never on the crank-level rig before P2.8."""
+    """SP2_SHADOW=1 turns it on (0, the default, is off). Not yet on the crank-level rig."""
     v = os.environ.get(ENV, "0")
     if v not in ("0", "1"):
         raise ValueError(f"{ENV}={v!r}: 0 or 1")
@@ -98,7 +98,7 @@ class ShadowFeed:
         self.error: str | None = None  # the last call's failure (the block says so)
         self.dropped_seen = 0  # the tap's drop count at the last call: a rise is a gap
         self.gap = False  # set when a call is cancelled: the next call says so
-        self.lateness: Lateness | None = None  # P2.6: built at start, from the baseline taken before the child spawns
+        self.lateness: Lateness | None = None  # built at start, from the baseline taken before the child spawns
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -147,7 +147,7 @@ class ShadowFeed:
                     self.error = f"{type(e).__name__}: {e}"
 
     def _off(self) -> bool:
-        """P2.6 guards the tick while it drives: armed unless the G474 says off (a status that cannot be read is not off)."""
+        """The guard holds the tick while it drives: armed unless the G474 says off (a status that cannot be read is not off)."""
         try:
             return self.live.session.status().state == "off"
         except Exception:  # no status: armed
@@ -155,7 +155,7 @@ class ShadowFeed:
 
     def tick(self) -> None:
         """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late
-        (P2.6) the feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
+        The feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
         if self.worker is None:
             return
         if self.lateness is not None:
@@ -199,7 +199,7 @@ class ShadowFeed:
 
     # ---- what the frame and the hello say ----
     def block(self) -> dict | None:
-        """frame.shadow: None while off; paused while the tick runs late (P2.6); else the child's newest block, or lost when no
+        """frame.shadow: None while off; paused while the tick runs late; else the child's newest block, or lost when no
         answer came for STALE_S."""
         if not self.on:
             return None
