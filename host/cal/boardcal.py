@@ -222,7 +222,8 @@ def main(argv: list[str] | None = None) -> None:
         store.update(BS.ACTOR["selfcal"], f"selfcal over {len(a.recs)} recording(s)",
                      lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt, step), expect_rev=basis["rev"])
     except Conflict as e:
-        raise SystemExit(f"boardcal: the calibration changed since it was read (rev {basis['rev']}): run selfcal again ({e})") from None
+        hint = f"the calibration changed since it was read (rev {basis['rev']}): run selfcal again; " if e.kind == "rev" else ""
+        raise SystemExit(f"boardcal: {hint}{e}") from None
     print(f"zero proposal and board fit -> {store.path} rev {store.rev()} (a proposal: no zero source applies it)")
 
 

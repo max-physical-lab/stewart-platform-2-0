@@ -37,6 +37,8 @@ def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None =
 def _conflict(e: Conflict) -> Refused:
     if e.kind == "locked":
         return Refused("calibration busy: retry")
+    if e.kind == "held":
+        return Refused(str(e))
     return Refused(f"calibration changed on disk by {e.by or 'another writer'}: reload the page")
 
 

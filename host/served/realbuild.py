@@ -7,6 +7,7 @@ from hwc.serve.gate import Gate
 
 from .. import machsel, progress, verbs
 from core import owner, paths
+from ..cal.calstore import CalStore
 from . import realwarm
 from ..opening import Opening
 from ..rate import RATE
@@ -99,10 +100,11 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     rig = rig_of()
     realwarm.models(rig, RATE)  # before the link opens: its tick starts with it
     progress.step(progress.OPEN)
-    # the G474's port is claimed BEFORE Session.opened reads the calibration (core/owner.py; the lock is the port's): a calcli write from here
-    # on is refused (host/cal/calcli.py _held), so the hub never holds a calibration a CLI write has already made stale. Released on any failure.
+    # The port is claimed BEFORE Session.opened reads the calibration, under the calibration store's lock (CalStore.claim_serial): every write
+    # is checked under that same lock (CalStore._refuse_if_held), so one either landed before the claim (this open reads it) or is refused.
+    # Released on any failure.
     if spec.device is not None:
-        owner.claim(spec.device, f"host.server {spec}")
+        CalStore().claim_serial(spec.device, f"host.server {spec}")
     try:
         s = Session.opened(spec, opening)
     except BaseException:
@@ -119,7 +121,9 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
         planned()  # the planner's first plan (host/served/realwarm.py): the first Go plans as fast as the next
     except BaseException:
-        s.close()
-        owner.release()
+        try:
+            s.close()
+        finally:
+            owner.release()
         raise
     return live

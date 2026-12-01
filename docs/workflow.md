@@ -78,14 +78,14 @@
 
 | 模組 | 做什麼 | 碰機器？ | 寫校準？ | 由哪個動詞涵蓋 |
 |---|---|---|---|---|
-| `calcli` | 校準檔：`status`／`history`／`diff`／`bench` 唯讀；`restore`（需 `--expect-rev`）、`restamp`、`trim-discard`、`adopt` 寫入 | 否（hub 持有序列埠時寫入一律拒絕，`core/owner.py`） | 是 | `restore` → `calrun.restore`（hub 內、馬達關閉時）；其餘無 |
+| `calcli` | 校準檔：`status`／`history`／`diff`／`bench` 唯讀；`restore`（需 `--expect-rev`）、`restamp`、`trim-discard`、`adopt` 寫入 | 否（寫入經 `CalStore`，hub 持有序列埠時一律拒絕，見下段） | 是 | `restore` → `calrun.restore`（hub 內、馬達關閉時）；其餘無 |
 | `boardcal` | 相機資料離線擬合：`lens`（內參）、`turns`（只報告）、`selfcal`（零位、相機、板子） | 否（讀 camd 錄製檔） | `lens`、`selfcal` | `calrun.fit`（job：lens／selfcal）；錄製用 `calrun.lens.record`、`calrun.record` |
 | `boardhome` | 單張靜止影格 → 各曲柄真角度（離線讀取） | 否 | 否（只讀 store） | 無（其函式供 `boardcal` 使用；`calrun.zero.apply` 的來源只有 manual／skip／landing） |
 | `boardrun` | 板子校正靜止姿態與段落規劃（`plan`，純計算） | 否 | 否 | 驅動姿態：`calrun.board.record`（hub） |
 | `skipwatch` | 跳齒監看基線（`baseline`，離線擬合） | 否 | 是（`board.model`，`expect_rev`） | `calrun.fit`（job：baseline）；即時監看 `calrun.skip.watch` |
 | `legmap_pose` | 平台腿映射的探測姿態與指派（純函式；`__main__` 只搜尋） | 否 | 否 | 無（`ident` 的 legmap 步驟與 `calrun.record` 的 legmap 段呼叫它） |
 
-寫入的防護：`CalStore.update` 以 flock 加鎖，`expect_rev` 不符即 `Conflict`。會替換內容的寫入（`restore`、`lens`、`selfcal`、`skipwatch baseline`）必帶讀到的 rev；只改自己鍵的（`restamp`、`trim-discard`）在鎖內讀當下內容；`adopt` 收進整個檔，以審核時的 sha256 為條件（`read_with_digest` → `adopt(expect_digest=…)`），變了即拒絕。`boardcal lens/selfcal` 與 `skipwatch baseline` 不被拒絕：hub 的擬合 job（`host/cal/caljobs.py`）在 hub 持有序列埠時執行它們，寫入帶 rev，hub 之後帶舊 rev 的 `calrun.*` 寫入會被拒絕。尚未封閉的一段：calcli 的持有者檢查（`_held`）通過後、其加鎖寫入落地前，若 hub 才 claim 埠並讀入校準，該次寫入的新 rev 不會進入 hub 的記憶體（毫秒級窗口，未修）。
+寫入的防護：所有 `CalStore` 寫入（`update`、`adopt`、`begin`／`commit` 等）在 flock 鎖內先檢查序列埠持有者（`core/owner.py` 的 SERIAL 便條）：便條 pid 為存活的他人，即以 `Conflict`（kind `held`）拒絕，不寫入。允許的寫入者只有兩種：hub 行程本身（便條 pid＝自己），與 hub 啟動的擬合／驗證 job（`caljobs.Job.start` 設 `SP2_CAL_HUB`＝hub pid）。hub 取得埠（`CalStore.claim_serial`）同樣在這把鎖內完成，之後才讀校準；因此一次寫入要嘛先於 claim 落地（hub 讀到新 rev），要嘛被拒絕。`SP2_CAL_HUB` 是程序慣例而非安全邊界：它防止誤操作，不防惡意程序刻意偽造。會替換內容的寫入（`restore`、`lens`、`selfcal`、`skipwatch baseline`）另必帶讀到的 rev；只改自己鍵的（`restamp`、`trim-discard`）在鎖內讀當下內容；`adopt` 收進整個檔，以審核時的 sha256 為條件（`read_with_digest` → `adopt(expect_digest=…)`），變了即拒絕。
 
 ## 鐵律全文（CLAUDE.md 只留摘要）
 

@@ -11,29 +11,23 @@
 
 Every write names its --by (in the rev's reason; the store records this host and pid). `restamp` moves the geometry stamp to the rig's
 numbers. `restore` takes the rev `status` showed (--expect-rev) and is refused if the file moved since. `--rig` is rig.json (default:
-web/assets/rig.json, host/served/realtwin.py rig_of). Nothing here opens a serial port; a write is refused while a hub holds the port
-(core/owner.py), because the hub has the calibration in memory: its calrun.* verbs are the write then."""
+web/assets/rig.json, host/served/realtwin.py rig_of). Nothing here opens a serial port. Every write goes through CalStore, which refuses it while a hub holds the
+port (core/owner.py): the hub has the calibration in memory, so its calrun.* verbs are the write then."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-from core import owner
-
 from . import calgeom, calhist
 from .calib import CalibrationError
 from .calstore import CalStore, Conflict
 from ..served.realtwin import rig_of
-
-WRITES = frozenset({"restamp", "restore", "trim-discard", "adopt"})
-
 
 def _refuse(msg: str) -> int:
     print(msg, file=sys.stderr)
@@ -119,15 +113,6 @@ def cmd_diff(st: CalStore, a: int, b: int) -> int:
     live = max(st.rev(), calhist.last_rev(st.history_dir))
     _print_diff(calhist.diff(calhist.snapshot(st.history_dir, live, a), calhist.snapshot(st.history_dir, live, b)))
     return 0
-
-
-def _held(verb: str) -> str | None:
-    """A hub that holds the port has the calibration in memory: a write here would leave it stale. Only restore has a hub route (calrun.restore)."""
-    n = owner.SERIAL.read()
-    if n is None or int(n["pid"]) == os.getpid():
-        return None
-    how = "write through the hub (calrun.restore) or stop it" if verb == "restore" else "stop the hub first"
-    return f"calcli {verb} refused: the serial port is {owner.SERIAL.describe(n)}: {how}"
 
 
 def cmd_restore(st: CalStore, rev: int, by: str, reason: str, expect_rev: int) -> int:
@@ -228,8 +213,6 @@ def main(argv: list[str] | None = None) -> int:
     x = ap.parse_args(argv)
     if getattr(x, "by", "x").strip() == "":
         return _refuse("--by needs a name")
-    if x.cmd in WRITES and (held := _held(x.cmd)):
-        return _refuse(held)
     st = CalStore(x.path)
     try:
         if x.cmd == "status":

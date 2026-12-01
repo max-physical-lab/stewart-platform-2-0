@@ -170,7 +170,8 @@ def main() -> None:
             store.update(BS.ACTOR["model"], f"baseline over {len(a.recs)} recording(s)",
                          lambda d: BS.set_model(d, model, {"status": "done", "at": now, "recs": model["recs"]}), expect_rev=basis["rev"])
         except Conflict as e:
-            raise SystemExit(f"skipwatch: the calibration changed since it was read (rev {basis['rev']}): run baseline again ({e})") from None
+            hint = f"the calibration changed since it was read (rev {basis['rev']}): run baseline again; " if e.kind == "rev" else ""
+            raise SystemExit(f"skipwatch: {hint}{e}") from None
         print(f"{store.path} rev {store.rev()}: board.model from {bl.stills} stills, rms {bl.rms_px:.3f} px, "
               f"rods {np.round(bl.rod_mm, 2).tolist()} mm, twin_suspect {model['twin_suspect']}")
         return

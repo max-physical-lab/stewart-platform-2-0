@@ -18,6 +18,7 @@ from typing import Any
 
 from . import calhist
 from .calhist import Entry, canonical
+from core import owner
 from core.paths import calibration_path
 
 HOST_KEYS = ("legmap", "sign", "turns", "zero", "current_ma")
@@ -50,7 +51,8 @@ _PARTIAL_OK = ("bringup:", "cal:restore", "adopt", "boardcal:", "skipwatch:", "i
 
 class Conflict(RuntimeError):
     """kind: "rev" (another writer changed what this one guards), "locked" (the lock stayed taken), "foreign" (the file was rewritten by a
-    program that does not know the store), "journal" (a pending operation is in the way, or is not the one named)."""
+    program that does not know the store), "journal" (a pending operation is in the way, or is not the one named), "held" (a hub holds the
+    serial port and this process is not the hub nor its job: the calibration the hub has in memory would go stale)."""
 
     def __init__(self, msg: str, kind: str, have_rev: int | None = None, want_rev: int | None = None, keys: Iterable[str] = (), by: str | None = None):
         super().__init__(msg)
@@ -72,6 +74,14 @@ def sha(path: str | Path | None = None) -> str | None:
 def _error(msg: str) -> Exception:
     from .calib import CalibrationError  # host.cal.calib imports this module lazily too
     return CalibrationError(msg)
+
+
+def _hub_job_pid() -> int | None:
+    """The hub that started this process (caljobs.Job.start sets SP2_CAL_HUB to the hub's pid); None when unset or not a pid."""
+    try:
+        return int(os.environ["SP2_CAL_HUB"])
+    except (KeyError, ValueError):
+        return None
 
 
 def _rule(actor: str) -> tuple[str, frozenset[str] | None]:
@@ -139,6 +149,23 @@ class CalStore:
         except calhist.LockBusy as e:
             raise Conflict(f"calibration busy: {self.lock_path.name} is held by {e}", "locked") from None
 
+    def claim_serial(self, device: str, label: str) -> None:
+        """The hub's claim of the serial port (core/owner.py), taken under this store's lock. A write that passed the owner check has landed
+        before the claim, so the calibration the hub reads after it is the new one; a write after it is refused (`held`). Raises owner.Owned
+        when another live process holds the port, Conflict(`locked`) when the lock stayed taken."""
+        with self._lock("host.server claim"):
+            owner.claim(device, label)
+
+    def _refuse_if_held(self) -> None:
+        """Run under the lock, before anything is read or written: a hub holding the serial port has the calibration in memory, so a write
+        from another live process would leave it stale. Allowed: no live note; the note's pid is this process (the hub's own writes); the
+        note's pid is SP2_CAL_HUB (a job the hub started). A dead pid's note is no owner (core/owner.py)."""
+        n = owner.SERIAL.read()
+        if n is None or int(n["pid"]) in (os.getpid(), _hub_job_pid()):
+            return
+        raise Conflict(f"calibration write refused: the serial port is {owner.SERIAL.describe(n)}: the hub has the calibration in memory; "
+                       "write through the hub's calrun verbs, or stop the hub first", "held", by=str(n.get("label")))
+
     def update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None,
                guard: Iterable[str] = (), create: bool = False) -> dict:
         """Run fn on a copy of the file under the lock; write it back as rev+1. `expect_rev` (the rev the caller loaded) with `guard` (the host
@@ -156,6 +183,7 @@ class CalStore:
                 create: bool = False, accept_foreign: bool = False, expect_digest: str | None = None) -> dict:
         prefix, allowed = _rule(actor)
         with self._lock(actor):
+            self._refuse_if_held()
             raw = self._bytes()
             if expect_digest is not None and (calhist.digest(raw) if raw is not None else None) != expect_digest:
                 raise Conflict(f"{self.path} changed since it was reviewed: look again with `calcli diff`, then `calcli adopt`", "rev")

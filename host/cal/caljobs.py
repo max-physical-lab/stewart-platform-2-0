@@ -7,6 +7,7 @@ page's refusal, not a queue). The job needs no lease once started (06 P3.5b). `w
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import threading
@@ -48,7 +49,11 @@ class Job:
     def start(self) -> None:
         self.log.parent.mkdir(parents=True, exist_ok=True)
         f = self.log.open("w")
-        self.proc = subprocess.Popen(self.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, text=True, cwd=self.cwd)
+        # the job's calibration writes are the hub's (CalStore._refuse_if_held: the note's pid is this hub, when it claimed the port); lane.sh
+        # passes the environment on (exec env ... "$@")
+        env = {**os.environ, "SP2_CAL_HUB": str(os.getpid())}
+        self.proc = subprocess.Popen(self.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, text=True, cwd=self.cwd,
+                                     env=env)
         self.state, self.started = "running", time.monotonic()
         threading.Thread(target=self._read, args=(f,), daemon=True, name=f"caljob-{self.jid}").start()
 

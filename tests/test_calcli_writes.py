@@ -1,6 +1,6 @@
 """The calibration file's offline writers never replace a rev they did not read: calcli restore takes the rev `status` showed, and
-every calcli write is refused while a hub holds the serial port (core/owner.py); the boardcal lens write is conditioned on the rev
-read before its fit."""
+every calibration write (CalStore, under its lock) is refused while another live process holds the serial port (core/owner.py), except
+the hub's own and its jobs' (SP2_CAL_HUB); the boardcal lens write is conditioned on the rev read before its fit."""
 
 import json
 import os
@@ -15,7 +15,7 @@ from core import owner, paths
 from host import machsel
 from host.cal import boardcal as BC
 from host.cal import boardstore as BS
-from host.cal import calcli, calib
+from host.cal import calcli, calhist, calib
 from host.cal.calstore import CalStore, Conflict
 from host.link import relink as relink_mod
 from host.opening import Opening
@@ -39,6 +39,11 @@ def _hub_holds_the_port() -> None:
                                                "since": time.time(), "git": None}))
 
 
+def _with_trim_pending(path) -> None:
+    """Adds a pending trim (rev + 1): trim-discard is a no-op without one, so the write it makes is what a refusal must stop."""
+    CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))
+
+
 def test_restore_refuses_a_rev_the_caller_did_not_read(tmp_path, capsys):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
@@ -60,30 +65,27 @@ def test_restore_at_the_rev_it_read_goes_through(tmp_path):
 def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, capsys):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
+    _with_trim_pending(path)  # rev 2: each verb below has a write to make
     _hub_holds_the_port()
-    rig = tmp_path / "rig.json"
-    rig.write_text("{}", encoding="utf-8")
-    refused = [
-        ["restamp", "--by", "agent"],
-        ["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "1"],
-        ["trim-discard", "--by", "agent"],
-        ["adopt", "--by", "agent"],
-    ]
-    for argv in refused:
-        assert calcli.main(["--path", str(path), "--rig", str(rig), *argv]) == 2, argv
+    for argv in (["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "2"], ["trim-discard", "--by", "agent"]):
+        assert calcli.main(["--path", str(path), *argv]) == 2, argv
+    foreign = {**GOOD, "turns": [0, 1, -2, 0, 0, 4]}  # a program without the store rewrote it (no rev)
+    path.write_text(json.dumps(foreign), encoding="utf-8")
+    assert calcli.main(["--path", str(path), "adopt", "--by", "agent"]) == 2
     err = capsys.readouterr().err
-    assert "write through the hub (calrun.restore) or stop it" in err  # restore has a hub route
-    assert err.count("stop the hub first") == 3  # restamp, trim-discard, adopt have none
-    assert CalStore(path).read()["rev"] == 1  # nothing was written
+    assert err.count("calibration write refused") == 3 and "the serial port is held by host.server real:/dev/x" in err
+    assert json.loads(path.read_text(encoding="utf-8")) == foreign  # adopt did not take the foreign file in: the bytes are untouched
     assert calcli.main(["--path", str(path), "status"]) == 0  # reads stay free
 
 
 def test_a_dead_owner_note_does_not_block_a_write(tmp_path):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)
+    _with_trim_pending(path)
     owner.SERIAL.path().parent.mkdir(parents=True, exist_ok=True)
     owner.SERIAL.path().write_text(json.dumps({"pid": 2**22 + 7, "label": "gone", "device": "/dev/x", "since": 0, "git": None}))
     assert calcli.main(["--path", str(path), "trim-discard", "--by", "agent"]) == 0
+    assert "trim_pending" not in CalStore(path).read()
 
 
 def test_adopt_takes_in_the_foreign_file_the_operator_reviewed(tmp_path):
@@ -125,15 +127,17 @@ def test_lens_write_refuses_a_rev_that_moved_during_the_fit(tmp_path):
 REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 
 
-def _calcli_in_another_process(path, *argv) -> subprocess.CompletedProcess:
+def _calcli_in_another_process(path, *argv, env: dict | None = None) -> subprocess.CompletedProcess:
     """calcli as an operator's shell runs it: its own process (in this one the note's pid would be its own, which calcli allows)."""
     return subprocess.run([sys.executable, "-m", "host.cal.calcli", "--path", str(path), *argv], cwd=paths.ROOT, capture_output=True,
-                          text=True, timeout=120)
+                          text=True, timeout=120, env={**os.environ, **(env or {})})
 
 
 def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
+    _with_trim_pending(path)  # rev 2: the write the operator tries has something to clear
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))  # the hub reads and claims for the same file
     seen: dict = {}
 
     def open_refuses(cls, spec, *a, **kw):  # Session.open: the gate has read the calibration, the port is not open yet
@@ -164,6 +168,8 @@ def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is
 def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
+    _with_trim_pending(path)  # rev 2
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
     fresh = SimpleNamespace(machine=SimpleNamespace(), close=lambda stop=True: None)
     refused: list = []
 
@@ -190,3 +196,64 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
         assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
     finally:
         owner.release()
+
+
+def test_a_write_set_up_before_the_hub_claimed_is_refused(tmp_path):
+    """The race the pre-check left open: a store opened and a write about to run, the hub claims the port in between. The owner check is
+    under the store's lock, so the write is refused and nothing lands."""
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    store = CalStore(path)
+    _hub_holds_the_port()
+    with pytest.raises(Conflict) as e:
+        store.update("host:rezero", "late", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
+    assert e.value.kind == "held"
+    assert CalStore(path).read()["rev"] == 1 and CalStore(path).read()["turns"] == GOOD["turns"]
+
+
+def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
+    """The other order: a write in progress holds the store's lock, so the hub's claim cannot run beside it. The claim gives up at its
+    timeout (the hub then does not open the port), and no note is written."""
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    with calhist.flock(CalStore(path).lock_path, 1.0, "a write in progress"):
+        with pytest.raises(Conflict) as e:
+            CalStore(path, lock_timeout=0.05).claim_serial("/dev/x", "host.server real:/dev/x")
+    assert e.value.kind == "locked" and owner.read() is None
+
+
+def test_the_hubs_own_writes_go_through_while_it_holds_the_port(tmp_path):
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    CalStore(path).claim_serial("/dev/x", "host.server real:/dev/x")  # this process is the hub: the note's pid is its own
+    try:
+        CalStore(path).update("host:rezero", "the hub's own", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
+        assert CalStore(path).read()["rev"] == 2
+    finally:
+        owner.release()
+
+
+def test_the_fit_writers_are_refused_while_a_hub_holds_the_port(tmp_path):
+    """boardcal's lens write and skipwatch's baseline write (the same store call, with skipwatch's actor) go through CalStore's check."""
+    store = CalStore(tmp_path / "cal.json", fullsync=False)
+    BC.write_lens(store, {"quality": "good"}, "a", "t0", 0)  # rev 1: no hub yet
+    _hub_holds_the_port()
+    with pytest.raises(Conflict) as e:
+        BC.write_lens(store, {"quality": "warn"}, "b", "t1", 1)
+    assert e.value.kind == "held"
+    with pytest.raises(Conflict) as e:
+        store.update(BS.ACTOR["model"], "baseline", lambda d: BS.set_model(d, {"rms_px": 0.1}, {"status": "done"}), expect_rev=1)
+    assert e.value.kind == "held"
+    assert store.read()["rev"] == 1 and store.read()["lens"] == {"quality": "good"}
+
+
+def test_a_job_the_hub_started_may_write_and_nothing_else_may(tmp_path):
+    """SP2_CAL_HUB is the hub's pid (caljobs.Job.start): a job it started writes; another value (not the note's pid) is refused."""
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    _with_trim_pending(path)  # rev 2
+    _hub_holds_the_port()  # the note's pid is the parent process
+    assert _calcli_in_another_process(path, "trim-discard", "--by", "job", env={"SP2_CAL_HUB": "1"}).returncode == 2  # not the hub
+    job = _calcli_in_another_process(path, "trim-discard", "--by", "job", env={"SP2_CAL_HUB": str(os.getppid())})
+    assert job.returncode == 0, job.stderr
+    assert "trim_pending" not in CalStore(path).read() and CalStore(path).rev() == 3

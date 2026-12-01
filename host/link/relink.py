@@ -10,6 +10,7 @@ import threading
 
 from .. import machsel
 from core import owner
+from ..cal.calstore import CalStore, Conflict
 from .linkio import LinkError
 from ..served.realsession import Session
 
@@ -40,20 +41,30 @@ class Relink:
             self.tries += 1
             try:
                 spec = machsel.resolve(self.spec)
-                # the same order as realbuild.build: claimed before the gate reads the calibration, so a calcli write during this open is refused.
+                # the same order as realbuild.build: the port is claimed under the calibration store's lock before the gate reads the calibration.
                 # An absent hub holds no note between tries: a try that fails releases the claim again (the device is not its to hold yet).
                 if spec.device is not None:
-                    owner.claim(spec.device, f"host.server {spec}")
+                    CalStore().claim_serial(spec.device, f"host.server {spec}")
                 try:
                     session = Session.opened(spec, self.live.opening)
                 except BaseException:
                     owner.release()
                     raise
-            except (machsel.MachineRefused, LinkError, owner.Owned) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
+            except (machsel.MachineRefused, LinkError, owner.Owned, Conflict) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
                 self.live.session.machine.update(str(e))
                 wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
                 continue
-            self.live.adopt(session, spec)
+            try:
+                self.live.adopt(session, spec)
+            except BaseException:
+                # adopt takes the session as its first step: a session it already holds is the live hub's (closed and its claim released by
+                # RealLive._shutdown); only one it did not take is this try's to let go.
+                if self.live.session is not session:
+                    try:
+                        session.close()
+                    finally:
+                        owner.release()
+                raise
             return
 
 
