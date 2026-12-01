@@ -63,7 +63,7 @@
     "widget": null,
     "cli": "cal job",
     "args": {},
-    "summary": "the current calibration job: its state and progress (06 P3.5b)"
+    "summary": "the current calibration job: its state and progress"
   },
   {
     "type": "cal",
@@ -142,7 +142,7 @@
       "step": "enum",
       "recs": "str"
     },
-    "summary": "a fit of recorded boards (host.cal.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)",
+    "summary": "a fit of recorded boards (host.cal.boardcal lens|selfcal, skipwatch baseline), as a job",
     "choices": {
       "step": [
         "lens",
@@ -163,7 +163,7 @@
       "name": "slug",
       "seconds?": "int"
     },
-    "summary": "camd records a lens run for the hand-held board (no machine moves; 06 P3.5b)",
+    "summary": "camd records a lens run for the hand-held board (no machine moves)",
     "bounds": {
       "seconds": [
         1.0,
