@@ -149,25 +149,60 @@ class CalStore:
         except calhist.LockBusy as e:
             raise Conflict(f"calibration busy: {self.lock_path.name} is held by {e}", "locked") from None
 
+    def held_path(self) -> Path:
+        """The marker the hub leaves beside this calibration while it holds the serial port (claim_serial). The guard reads it, and nothing
+        else decides whether a write is refused: the writer's environment does not matter."""
+        return self.path.with_name(f".{self.path.name}.held")
+
+    def _marker(self) -> dict | None:
+        """The marker's note, or None (no marker, unreadable, or without a pid)."""
+        try:
+            note = json.loads(self.held_path().read_text(encoding="utf-8"))
+            int(note["pid"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        return note
+
     def claim_serial(self, device: str, label: str) -> None:
-        """The hub's claim of the serial port (core/owner.py), taken under this store's lock. A write that passed the owner check has landed
-        before the claim, so the calibration the hub reads after it is the new one; a write after it is refused (`held`). Raises owner.Owned
-        when another live process holds the port, Conflict(`locked`) when the lock stayed taken."""
+        """The hub's claim of the serial port, taken under this store's lock: the port's note (core/owner.py, its exclusivity) and the marker
+        beside this calibration (the guard). A write that passed the guard has landed before the claim, so the calibration the hub reads
+        after it is the new one; a write after it is refused (`held`). Raises owner.Owned when another live process holds the port,
+        Conflict(`locked`) when the lock stayed taken."""
         note = owner.draft(device, label)  # (the git sha is read before the lock is taken)
         with self._lock("host.server claim"):
             owner.claim(device, label, note)
+            try:
+                marker = self.held_path()
+                tmp = marker.with_name(f".{marker.name}.{os.getpid()}")
+                tmp.write_text(json.dumps(note), encoding="utf-8")
+                os.replace(tmp, marker)
+            except BaseException:
+                owner.release()
+                raise
+
+    def release_serial(self) -> None:
+        """The hub lets the port go: the marker goes (only one this process wrote), then the port's note. Every release of a claim_serial
+        goes through here."""
+        n = self._marker()
+        if n is not None and int(n["pid"]) == os.getpid():
+            try:
+                self.held_path().unlink()
+            except OSError:
+                pass
+        owner.release()
 
     def _refuse_if_held(self) -> None:
-        """Run under the lock, before anything is read or written. Only the calibration the hub reads (calibration_path()) is guarded: a hub
-        holding the serial port has that calibration in memory, so a write to it from another live process would leave it stale. Other files
-        (a scratch copy, a sim's, an ident run's) are not the hub's. Allowed on the guarded file: no live note; the note's pid is this process
-        (the hub's own writes); the note's pid is SP2_CAL_HUB (a job the hub started). A dead pid's note is no owner (core/owner.py)."""
-        if self.path != calibration_path().resolve():
+        """Run under the lock, before anything is read or written. A hub holding the serial port has this calibration in memory (its marker
+        beside the file, held_path), so a write to it from another live process would leave it stale. Allowed: no marker; a marker whose pid is
+        gone (a crashed hub); the marker's pid is this process (the hub's own writes); the marker's pid is SP2_CAL_HUB (a job the hub started).
+        Other files have no marker and are not the hub's."""
+        n = self._marker()
+        if n is None:
             return
-        n = owner.SERIAL.read()
-        if n is None or int(n["pid"]) in (os.getpid(), _hub_job_pid()):
+        pid = int(n["pid"])
+        if pid in (os.getpid(), _hub_job_pid()) or not owner._alive(pid):
             return
-        raise Conflict(f"calibration write refused: the serial port is {owner.SERIAL.describe(n)}: the hub has the calibration in memory; "
+        raise Conflict(f"calibration write refused: the serial port is held by {n.get('label')} pid {pid}: the hub has this calibration in memory; "
                        "write through the hub's calrun verbs, or stop the hub first", "held", by=str(n.get("label")))
 
     def update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None,

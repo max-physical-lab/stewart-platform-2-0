@@ -105,9 +105,9 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))  # rev 2
     closed: list = []
     live = connected_live(FakeMachine(), closed)
-    owner.claim("/dev/cu.usbmodem11301", "host.server real:D6B0C1")  # the hub's claim, as realbuild makes it
+    CalStore(path).claim_serial("/dev/cu.usbmodem11301", "host.server real:D6B0C1")  # the hub's claim, as realbuild makes it
     assert _calcli_trim_discard(path).returncode == 2  # held while connected
-    assert owner.read() is not None
+    assert owner.read() is not None and CalStore(path).held_path().exists()
 
     live.session.machine.lost = "no status for 300 ms"
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
@@ -120,9 +120,30 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     monkeypatch.setattr(relink_mod.Relink, "start", lambda self: None)  # (the retry is not run here)
     assert relink_mod.Unplug(live).check() is True and live.absent
     assert closed == [("old", True)]
-    assert owner.read() is None  # the note went with the session
+    assert owner.read() is None and not CalStore(path).held_path().exists()  # the note and the marker went with the session
 
     done = _calcli_trim_discard(path)
     assert done.returncode == 0, done.stderr  # the write passes while absent
     assert "trim_pending" not in CalStore(path).read()
     assert json.loads(path.read_text(encoding="utf-8"))["rev"] == 3
+
+
+def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path, monkeypatch):
+    """stop() arriving while a try is inside its open: the session it opened is closed, not adopted, and the claim goes."""
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    closed: list = []
+    live = connected_live(FakeMachine(), closed)
+    relink = relink_mod.Relink(live, live.spec, first=0.0)
+    fresh = SimpleNamespace(machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop)))
+
+    def open_then_stop(cls, spec, *a, **kw):
+        relink._halt.set()  # stop() arrives during the open
+        return fresh
+
+    monkeypatch.setattr(Session, "open", classmethod(open_then_stop))
+    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
+    relink._run()
+    assert closed == [("fresh", True)]  # closed
+    assert live.session is not fresh and live.spec.device == "/dev/cu.usbmodem11301"  # not adopted
+    assert owner.read() is None and not CalStore(path).held_path().exists()  # the claim went

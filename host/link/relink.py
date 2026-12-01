@@ -46,11 +46,20 @@ class Relink:
                 # note names the port's holder only while a session of this hub is open on it.
                 if spec.device is not None:
                     CalStore().claim_serial(spec.device, f"host.server {spec}")
+                if self._halt.is_set():  # stop() came during the claim: nothing is opened, the claim goes
+                    CalStore().release_serial()
+                    return
                 try:
                     session = Session.opened(spec, self.live.opening)
                 except BaseException:
-                    owner.release()
+                    CalStore().release_serial()
                     raise
+                if self._halt.is_set():  # stop() came during the open: the session is not adopted, and the port goes
+                    try:
+                        session.close()
+                    finally:
+                        CalStore().release_serial()
+                    return
             except (machsel.MachineRefused, LinkError, owner.Owned, Conflict) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
                 self.live.session.machine.update(str(e))
                 wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
@@ -64,7 +73,7 @@ class Relink:
                     try:
                         session.close()
                     finally:
-                        owner.release()
+                        CalStore().release_serial()
                 raise
             return
 

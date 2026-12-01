@@ -78,14 +78,14 @@
 
 | 模組 | 做什麼 | 碰機器？ | 寫校準？ | 由哪個動詞涵蓋 |
 |---|---|---|---|---|
-| `calcli` | 校準檔：`status`／`history`／`diff`／`bench` 唯讀；`restore`（需 `--expect-rev`）、`restamp`、`trim-discard`、`adopt` 寫入 | 否（寫入經 `CalStore`，hub 持有序列埠時一律拒絕，見下段） | 是 | `restore` → `calrun.restore`（hub 內、馬達關閉時）；其餘無 |
+| `calcli` | 校準檔：`status`／`history`／`diff`／`bench` 唯讀；`restore`（需 `--expect-rev`）、`restamp`、`trim-discard`、`adopt` 寫入 | 否（寫入經 `CalStore`；hub 持有該校準檔時拒絕，見下段） | 是 | `restore` → `calrun.restore`（hub 內、馬達關閉時）；其餘無 |
 | `boardcal` | 相機資料離線擬合：`lens`（內參）、`turns`（只報告）、`selfcal`（零位、相機、板子） | 否（讀 camd 錄製檔） | `lens`、`selfcal` | `calrun.fit`（job：lens／selfcal）；錄製用 `calrun.lens.record`、`calrun.record` |
 | `boardhome` | 單張靜止影格 → 各曲柄真角度（離線讀取） | 否 | 否（只讀 store） | 無（其函式供 `boardcal` 使用；`calrun.zero.apply` 的來源只有 manual／skip／landing） |
 | `boardrun` | 板子校正靜止姿態與段落規劃（`plan`，純計算） | 否 | 否 | 驅動姿態：`calrun.board.record`（hub） |
 | `skipwatch` | 跳齒監看基線（`baseline`，離線擬合） | 否 | 是（`board.model`，`expect_rev`） | `calrun.fit`（job：baseline）；即時監看 `calrun.skip.watch` |
 | `legmap_pose` | 平台腿映射的探測姿態與指派（純函式；`__main__` 只搜尋） | 否 | 否 | 無（`ident` 的 legmap 步驟與 `calrun.record` 的 legmap 段呼叫它） |
 
-寫入的防護：所有 `CalStore` 寫入（`update`、`adopt`、`begin`／`commit` 等）在 flock 鎖內先檢查序列埠持有者（`core/owner.py` 的 SERIAL 便條）：便條 pid 為存活的他人，即以 `Conflict`（kind `held`）拒絕，不寫入。允許的寫入者只有兩種：hub 行程本身（便條 pid＝自己），與 hub 啟動的擬合／驗證 job（`caljobs.Job.start` 設 `SP2_CAL_HUB`＝hub pid）。hub 取得埠（`CalStore.claim_serial`）同樣在這把鎖內完成，之後才讀校準；因此一次寫入要嘛先於 claim 落地（hub 讀到新 rev），要嘛被拒絕。`SP2_CAL_HUB` 是程序慣例而非安全邊界：它防止誤操作，不防惡意程序刻意偽造。會替換內容的寫入（`restore`、`lens`、`selfcal`、`skipwatch baseline`）另必帶讀到的 rev；只改自己鍵的（`restamp`、`trim-discard`）在鎖內讀當下內容；`adopt` 收進整個檔，以審核時的 sha256 為條件（`read_with_digest` → `adopt(expect_digest=…)`），變了即拒絕。
+寫入的防護：hub 取得序列埠時（`CalStore.claim_serial`，在 flock 鎖內）於校準檔旁寫入標記 `<校準檔>.held`（內容為持有者的便條：pid、label、device、since、git），並同時持有 `core/owner.py` 的序列埠便條（埠的獨占，與防護無關）。所有 `CalStore` 寫入（`update`、`adopt`、`begin`／`commit` 等）在鎖內讀**被寫之檔**旁的標記：標記 pid 為存活的他人，即以 `Conflict`（kind `held`）拒絕，不寫入；無標記、或標記 pid 已死（hub 崩潰），即放行。允許的寫入者只有兩種：標記 pid 為自己（hub 行程本身），與 hub 啟動的擬合／驗證 job（`caljobs.Job.start` 設 `SP2_CAL_HUB`＝hub pid）。判準只看被寫的檔，與寫入者的環境變數無關：以 `--path` 指向 hub 的檔即受保護，`calcli bench` 的暫存副本與其他校準檔不受影響。hub 放棄埠時一律經 `CalStore.release_serial`（移除自己寫的標記，再放埠便條）。`claim_serial` 與寫入同在鎖內，因此一次寫入要嘛先於 claim 落地（hub 讀到新 rev），要嘛被拒絕。`SP2_CAL_HUB` 是程序慣例而非安全邊界：它防止誤操作，不防惡意程序刻意偽造。會替換內容的寫入（`restore`、`lens`、`selfcal`、`skipwatch baseline`）另必帶讀到的 rev；只改自己鍵的（`restamp`、`trim-discard`）在鎖內讀當下內容；`adopt` 收進整個檔，以審核時的 sha256 為條件（`read_with_digest` → `adopt(expect_digest=…)`），變了即拒絕。
 
 ## 鐵律全文（CLAUDE.md 只留摘要）
 

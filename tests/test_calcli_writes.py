@@ -35,11 +35,10 @@ def state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
 
 
-def _hub_holds_the_port() -> None:
-    """A live process other than this one holds the serial port (its note names it)."""
-    owner.SERIAL.path().parent.mkdir(parents=True, exist_ok=True)
-    owner.SERIAL.path().write_text(json.dumps({"pid": os.getppid(), "label": "host.server real:/dev/x", "device": "/dev/x",
-                                               "since": time.time(), "git": None}))
+def _hub_holds_the_port(path, pid: int | None = None) -> None:
+    """Another live process (this one's parent, or `pid`) is the hub for `path`: its marker beside the calibration names it."""
+    CalStore(path).held_path().write_text(json.dumps({"pid": os.getppid() if pid is None else pid, "label": "host.server real:/dev/x",
+                                                      "device": "/dev/x", "since": time.time(), "git": None}))
 
 
 def _with_trim_pending(path) -> None:
@@ -69,7 +68,7 @@ def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, caps
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
     _with_trim_pending(path)  # rev 2: each verb below has a write to make
-    _hub_holds_the_port()
+    _hub_holds_the_port(path)
     rig = str(paths.ROOT / "web/assets/rig.json")  # the built rig: restamp takes its geometry
     for argv in (["--rig", rig, "restamp", "--by", "agent"], ["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "2"],
                  ["trim-discard", "--by", "agent"]):
@@ -87,8 +86,7 @@ def test_a_dead_owner_note_does_not_block_a_write(tmp_path):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)
     _with_trim_pending(path)
-    owner.SERIAL.path().parent.mkdir(parents=True, exist_ok=True)
-    owner.SERIAL.path().write_text(json.dumps({"pid": 2**22 + 7, "label": "gone", "device": "/dev/x", "since": 0, "git": None}))
+    _hub_holds_the_port(path, pid=2**22 + 7)  # a marker whose hub is gone
     assert calcli.main(["--path", str(path), "trim-discard", "--by", "agent"]) == 0
     assert "trim_pending" not in CalStore(path).read()
 
@@ -198,7 +196,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
         assert releases == [1]  # the refused try let go; the adopted session keeps the note
         assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
     finally:
-        owner.release()
+        CalStore(path).release_serial()
 
 
 def test_a_store_opened_before_the_claim_is_refused_by_a_later_write(tmp_path):
@@ -207,7 +205,7 @@ def test_a_store_opened_before_the_claim_is_refused_by_a_later_write(tmp_path):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
     store = CalStore(path)
-    _hub_holds_the_port()
+    _hub_holds_the_port(path)
     with pytest.raises(Conflict) as e:
         store.update("host:rezero", "late", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
     assert e.value.kind == "held"
@@ -255,7 +253,7 @@ def test_a_write_holding_the_lock_lands_before_the_hub_claim(tmp_path):
         assert not errors and claimed and claimed[0]["pid"] == os.getpid()  # claimed once the write was done
         assert CalStore(path).read()["rev"] == 2 and CalStore(path).read()["turns"] == [0, 1, -2, 0, 0, 4]  # the write landed, not refused
     finally:
-        owner.release()
+        CalStore(path).release_serial()
 
 
 def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
@@ -270,25 +268,26 @@ def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
     assert e.value.kind == "locked" and owner.read() is None
 
     holding = threading.Event()
+    released: list[float] = []
 
     def hold() -> None:
         with calhist.flock(lock, 1.0, "a write in progress"):
             holding.set()
             time.sleep(0.4)
+            released.append(time.monotonic())  # just before the lock is let go (the with-block's exit)
 
     t = threading.Thread(target=hold)
     t.start()
     assert holding.wait(5)
-    started = time.monotonic()
     try:
         CalStore(path, lock_timeout=5).claim_serial("/dev/x", "host.server real:/dev/x")
-        waited = time.monotonic() - started
-        assert waited >= 0.2  # it waited for the write's release
+        returned = time.monotonic()
+        assert released and returned >= released[0]  # the claim returned only after the write let the lock go: a wait, not a sleep length
         note = owner.read()
         assert note is not None and note["pid"] == os.getpid()
     finally:
         t.join(5)
-        owner.release()
+        CalStore(path).release_serial()
 
 
 def test_the_hubs_own_writes_go_through_while_it_holds_the_port(tmp_path):
@@ -299,14 +298,14 @@ def test_the_hubs_own_writes_go_through_while_it_holds_the_port(tmp_path):
         CalStore(path).update("host:rezero", "the hub's own", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
         assert CalStore(path).read()["rev"] == 2
     finally:
-        owner.release()
+        CalStore(path).release_serial()
 
 
 def test_the_fit_writers_are_refused_while_a_hub_holds_the_port(tmp_path):
     """boardcal's lens write and skipwatch's baseline write (the same store call, with skipwatch's actor) go through CalStore's check."""
     store = CalStore(tmp_path / "cal.json", fullsync=False)
     BC.write_lens(store, {"quality": "good"}, "a", "t0", 0)  # rev 1: no hub yet
-    _hub_holds_the_port()
+    _hub_holds_the_port(store.path)
     with pytest.raises(Conflict) as e:
         BC.write_lens(store, {"quality": "warn"}, "b", "t1", 1)
     assert e.value.kind == "held"
@@ -321,19 +320,19 @@ def test_a_job_the_hub_started_may_write_and_nothing_else_may(tmp_path):
     path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
     _with_trim_pending(path)  # rev 2
-    _hub_holds_the_port()  # the note's pid is the parent process
+    _hub_holds_the_port(path)  # the note's pid is the parent process
     assert _calcli_in_another_process(path, "trim-discard", "--by", "job", env={"SP2_CAL_HUB": "1"}).returncode == 2  # not the hub
     job = _calcli_in_another_process(path, "trim-discard", "--by", "job", env={"SP2_CAL_HUB": str(os.getppid())})
     assert job.returncode == 0, job.stderr
     assert "trim_pending" not in CalStore(path).read() and CalStore(path).rev() == 3
 
 
-def test_only_the_calibration_the_hub_reads_is_guarded(tmp_path):
-    """While a hub holds the port: calcli bench writes a temp copy only, and another calibration file (a sim's, an ident run's) is not the
-    hub's. The real file is still refused (the test above)."""
-    path = tmp_path / "cal.json"  # (SP2_CALIBRATION: the hub's)
+def test_only_the_file_the_hub_marks_is_guarded(tmp_path):
+    """While a hub holds the port: calcli bench writes a temp copy only, and another calibration file (a sim's, an ident run's) has no
+    marker and is not the hub's. The marked file is refused (the tests above)."""
+    path = tmp_path / "cal.json"
     calib.save(calib.validate(GOOD), path)  # rev 1
-    _hub_holds_the_port()
+    _hub_holds_the_port(path)
     assert calcli.main(["--path", str(path), "bench", "-n", "3"]) == 0
     other = tmp_path / "sim" / "calibration.json"
     calib.save(calib.validate(GOOD), other)  # rev 1
@@ -348,7 +347,32 @@ def test_an_alias_of_the_hubs_calibration_gets_the_same_lock_and_check(tmp_path)
     alias = tmp_path / "alias.json"
     alias.symlink_to(path)
     assert CalStore(alias).path == CalStore(path).path and CalStore(alias).lock_path == CalStore(path).lock_path
-    _hub_holds_the_port()
+    _hub_holds_the_port(path)
     with pytest.raises(Conflict) as e:
         CalStore(alias).update("host:rezero", "through the alias", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
     assert e.value.kind == "held" and CalStore(path).rev() == 1
+
+
+def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
+    """The hub's marker sits beside its file: a writer with no SP2 state variables (an interactive shell on felix), given the file by --path,
+    is refused there, and a different file with no marker passes."""
+    path = tmp_path / "cal.json"
+    calib.save(calib.validate(GOOD), path)  # rev 1
+    _with_trim_pending(path)  # rev 2
+    CalStore(path).claim_serial("/dev/x", "host.server real:/dev/x")  # the hub: its marker names this process
+    other = tmp_path / "sim" / "calibration.json"
+    calib.save(calib.validate(GOOD), other)  # rev 1
+    _with_trim_pending(other)  # rev 2
+    bare = {k: v for k, v in os.environ.items() if k not in ("SP2_STATE_DIR", "SP2_CALIBRATION")}
+
+    def calcli_trim(p) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-m", "host.cal.calcli", "--path", str(p), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
+                              capture_output=True, text=True, timeout=120, env=bare)
+    try:
+        refused = calcli_trim(path)
+        assert refused.returncode == 2 and "held by host.server real:/dev/x" in refused.stderr
+        assert "trim_pending" in CalStore(path).read() and CalStore(path).rev() == 2  # nothing landed on the hub's file
+        assert calcli_trim(other).returncode == 0
+        assert "trim_pending" not in CalStore(other).read()
+    finally:
+        CalStore(path).release_serial()

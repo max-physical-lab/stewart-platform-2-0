@@ -6,7 +6,7 @@ from __future__ import annotations
 from hwc.serve.gate import Gate
 
 from .. import machsel, progress, verbs
-from core import owner, paths
+from core import paths
 from ..cal.calstore import CalStore, Conflict
 from . import realwarm
 from ..opening import Opening
@@ -111,7 +111,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     try:
         s = Session.opened(spec, opening)
     except BaseException:
-        owner.release()
+        CalStore().release_serial()
         raise
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does
@@ -127,6 +127,6 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         try:
             s.close()
         finally:
-            owner.release()
+            CalStore().release_serial()
         raise
     return live

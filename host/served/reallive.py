@@ -29,9 +29,10 @@ from typing import TYPE_CHECKING
 from hwc.serve.inbox import Inbox
 
 from .. import machsel, verbs
-from core import owner, paths
+from core import paths
 from . import realcmd, realframe, realrecord, realscripts
 from ..absent import AbsentMachine
+from ..cal.calstore import CalStore
 from ..link.linkio import LinkError
 from .realdrive import Drive
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
@@ -109,8 +110,8 @@ class RealLive(Stops, Drive):
         self.session = Session.absent(why)
         old.close(stop=True)
         for c in (done := [c for c in self.companions if isinstance(c, Relink)]):  # (an earlier one has adopted: connected now)
-            c.stop()  # (before the release: the old relinks are asked to stop first, so the release is not overtaken by their claims)
-        owner.release()  # the port is let go with the old session: its note goes (no note while absent; the next try claims it again)
+            c.stop()  # (asked to stop before the release; a try past its last halt check can still finish its claim, the join waits 2 s at most)
+        CalStore().release_serial()  # the port is let go with the old session: its marker and note go (the claim used the same file)
         relink = Relink(self, self.spec, first)
         self.companions = [c for c in self.companions if c not in done] + [relink]
         if self.thread.is_alive():
@@ -188,7 +189,7 @@ class RealLive(Stops, Drive):
             for c in self.companions:
                 c.stop()
             self.session.close(stop=True)
-            owner.release()  # (core/owner.py: the port is let go)
+            CalStore().release_serial()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()
 
