@@ -20,6 +20,7 @@ import pytest
 from core import owner, paths
 from host.cal import calib
 from host.cal.calstore import CalStore, Conflict
+from tests.calfixtures import seed_cal
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -33,7 +34,7 @@ def state(tmp_path, monkeypatch):
 
 def _cal(tmp_path):
     path = tmp_path / "cal.json"
-    calib.save(calib.validate(GOOD), path)  # rev 1
+    seed_cal(calib.validate(GOOD), path)  # rev 1
     return path
 
 

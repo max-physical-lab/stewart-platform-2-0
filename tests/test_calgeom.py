@@ -8,6 +8,7 @@ from host.cal import calcli, calgeom, calib
 from host.cal.calstore import CalStore
 from host.cal import calwrites
 from core.rig import rig_of
+from tests.calfixtures import seed_cal
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -16,7 +17,7 @@ GEOM_B = {**GEOM_A, "crank_len_mm": [108.6] * 6, "rig_sha": "b"}
 
 
 def saved(path) -> None:
-    calib.save(calib.validate(GOOD), path)  # rev 1: no stamp
+    seed_cal(calib.validate(GOOD), path)  # rev 1: no stamp
 
 
 def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):

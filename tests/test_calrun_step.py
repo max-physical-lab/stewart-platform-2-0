@@ -7,6 +7,7 @@ from host.cal import caljobs, calib
 from host import verbs
 from host.cal.calstore import ACTOR_KEYS, CalStore
 from tests.test_calstore import GOOD
+from tests.calfixtures import seed_cal
 
 
 def test_only_validate_runs_and_it_writes_the_store(tmp_path):
@@ -24,7 +25,7 @@ def test_the_verb_is_in_the_table_with_its_steps():
 def test_the_validate_verdict_is_a_section_only_of_its_actor(tmp_path):
     assert ACTOR_KEYS["calrun:validate"] == frozenset({"validate"})
     path = tmp_path / "c.json"
-    calib.save(calib.validate(GOOD), path)  # a whole calibration (the validate runs after the bring-up, on one)
+    seed_cal(calib.validate(GOOD), path)  # a whole calibration (the validate runs after the bring-up, on one)
     store = CalStore(path, fullsync=False)
     store.update("calrun:validate", "validate: PASS", lambda d: d.__setitem__("validate", {"ok": True}))
     assert store.read()["validate"] == {"ok": True}

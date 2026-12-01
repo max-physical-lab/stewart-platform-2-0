@@ -6,11 +6,12 @@ from typing import Any, cast
 import numpy as np
 
 from host import machsel
-from host.cal import calib as C, rezero
+from host.cal import rezero
 from host.cal.calstore import origin_of
 from host.cal.rezero import TURN
 from host.served import realframe, reallive
 from host.served.realsession import Session
+from tests.calfixtures import seed_cal
 
 
 def _session():
@@ -37,7 +38,7 @@ def test_the_link_logs_the_origin_with_its_source_who_and_client(tmp_path, monke
     s = _session()
     try:
         s.clock.sleep(5.0)
-        C.save(s.calib, path)
+        seed_cal(s.calib, path)
         q0 = s.machine.status().q.copy()
         asked = origin_of("manual", verb="calrun.zero.apply", who="alice", client="page #2")
         rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0], origin=asked)

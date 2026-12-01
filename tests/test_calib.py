@@ -12,6 +12,7 @@ from host.cal import calib, calstore
 from host import machsel
 from host.opening import Opening
 from core.rig import rig_of
+from tests.calfixtures import seed_cal
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "meta": {"by": "test"}}
@@ -20,7 +21,7 @@ GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1
 def test_a_good_calibration_validates_and_round_trips_through_a_file(tmp_path):
     c = calib.validate(GOOD)
     assert c.legmap == (2, 1, 3, 4, 5, 6) and c.zero_error[5] == -0.1
-    path = calib.save(c, tmp_path / "c.json")
+    path = seed_cal(c, tmp_path / "c.json")
     assert calib.load(path) == c and json.loads(path.read_text())["version"] == 1
     assert c.config(5).addr == c.legmap and c.config().crc == calib.load(path).config().crc
 
@@ -30,7 +31,7 @@ def test_the_working_current_defaults_to_3000_travels_in_the_config_and_changes_
     assert c.current_ma == (3000,) * 6 and c.config().current == (3000,) * 6  # (a file without it: what the drives' flash holds)
     low = calib.validate({**GOOD, "current_ma": [1000, 1000, 1000, 500, 100, 3000]})
     assert low.config().current == (1000, 1000, 1000, 500, 100, 3000) and low.config().crc != c.config().crc
-    assert calib.load(calib.save(low, tmp_path / "c.json")) == low  # (written out and read back)
+    assert calib.load(seed_cal(low, tmp_path / "c.json")) == low  # (written out and read back)
 
 
 @pytest.mark.parametrize("bad", [[1000] * 5, [99] * 6, [3001] * 6, [1000.0] * 6, [True] * 6, "1000", None])
@@ -80,7 +81,7 @@ def test_the_real_machine_is_refused_without_a_calibration_and_the_message_names
 
 
 def test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_through(tmp_path, monkeypatch):
-    path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
+    path = seed_cal(calib.validate(GOOD), tmp_path / "c.json")
     got = machsel.gate(machsel.parse("real:/dev/null"), path)
     assert got is not None and got.legmap[0] == 2
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
@@ -98,7 +99,7 @@ def test_the_server_command_line_keeps_its_positional_port_and_addr(capsys):
 
 
 def test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary(tmp_path, monkeypatch):
-    path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
+    path = seed_cal(calib.validate(GOOD), tmp_path / "c.json")
     before = path.read_text()
     new = calib.validate({**GOOD, "turns": [0, 2, -2, 0, 0, 3]})
 
@@ -106,17 +107,17 @@ def test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary(tmp_
         raise OSError("disk full")
     monkeypatch.setattr(calstore.os, "replace", boom)
     with pytest.raises(OSError):
-        calib.save(new, path)
+        seed_cal(new, path)
     kept = {"c.json", ".c.json.lock", "c.history"}  # (the store's lock file and snapshots; no temporary)
     assert path.read_text() == before and {p.name for p in tmp_path.iterdir()} == kept
     monkeypatch.undo()
-    calib.save(new, path)  # (built in code: no rev, so unchecked)
+    seed_cal(new, path)  # (built in code: no rev, so unchecked)
     assert calib.load(path).turns == new.turns and {p.name for p in tmp_path.iterdir()} == kept
 
 
 def test_replace_keeps_rev_until_store_write(tmp_path):
     """A Calib made by dataclasses.replace carries the rev it was read at: only a store write moves it (R10)."""
-    path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
+    path = seed_cal(calib.validate(GOOD), tmp_path / "c.json")
     c = calib.load(path)
     new = replace(c, turns=(1, 1, -2, 0, 0, 3))
     assert c.rev == 1 and new.rev == 1

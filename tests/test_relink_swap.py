@@ -19,6 +19,7 @@ from host.cal.calstore import CalStore, Conflict
 from host.link import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
+from tests.calfixtures import seed_cal
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -31,7 +32,7 @@ DEMOTE = "demote-under-test"
 def state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    calib.save(calib.validate(GOOD), tmp_path / "cal.json")  # rev 1: the file the claim's marker sits beside
+    seed_cal(calib.validate(GOOD), tmp_path / "cal.json")  # rev 1: the file the claim's marker sits beside
     monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: REAL)
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)

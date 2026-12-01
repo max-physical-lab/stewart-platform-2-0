@@ -12,6 +12,7 @@ from host.cal import rezero
 from host.link import wire
 from host.cal.calstore import CalStore
 from host.served.realmachine import RealMachine
+from tests.calfixtures import seed_cal
 
 
 BASE = C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
@@ -48,7 +49,7 @@ class Fake:
 def _journal(tmp_path, op_id="abc"):
     """A file at rev 1 (BASE) with a pending rezero of leg 5 that a host died in the middle of."""
     path = tmp_path / "cal.json"
-    C.save(BASE, path)
+    seed_cal(BASE, path)
     store = CalStore(path, fullsync=False)
     store.begin("rezero", "host:rezero", rezero._payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id=op_id)
     return path, store
@@ -123,7 +124,7 @@ def test_a_second_round_updates_the_same_pending(tmp_path):
 
 def test_commit_clears_trim_pending_for_the_folded_legs(tmp_path):
     path = tmp_path / "cal.json"
-    C.save(BASE, path)
+    seed_cal(BASE, path)
     store = CalStore(path, fullsync=False)
     store.update("host:trim", "trimmed beyond MAX_ZERO", lambda d: d.__setitem__("trim_pending", {"zero": [0.3] * 6, "legs": [0, 2], "at": "t",
                                                                                               "base_rev": 1}))

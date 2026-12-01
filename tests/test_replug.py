@@ -22,6 +22,7 @@ from host.served import realframe
 from host.link import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
+from tests.calfixtures import seed_cal
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -101,7 +102,7 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     """The unplug takes the session down and the note goes with it: while the hub holds the port a calibration write from another process is
     refused; after the demote, the same write passes (a note left behind would refuse it until the device came back)."""
     path = tmp_path / "cal.json"
-    calib.save(calib.validate(GOOD), path)  # rev 1
+    seed_cal(calib.validate(GOOD), path)  # rev 1
     CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))  # rev 2
     closed: list = []
     live = connected_live(FakeMachine(), closed)
@@ -131,7 +132,7 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
 def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path, monkeypatch):
     """stop() arriving while a try is inside its open: the session it opened is closed, not adopted, and the claim goes."""
     path = tmp_path / "cal.json"
-    calib.save(calib.validate(GOOD), path)  # rev 1
+    seed_cal(calib.validate(GOOD), path)  # rev 1
     closed: list = []
     live = connected_live(FakeMachine(), closed)
     relink = relink_mod.Relink(live, live.spec, first=0.0)

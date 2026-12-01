@@ -14,6 +14,7 @@ import pytest
 from host.cal import calhist, calib, calstore
 from host.cal.calstore import HOST_KEYS, STORE_KEYS, CalStore, Conflict, ForeignWrite
 from host.cal.calfile import CalFile, Outcome
+from tests.calfixtures import seed_cal
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -27,7 +28,7 @@ def store(path, **kw):
 def written(tmp_path, name="c.json"):
     """A file the store wrote once (rev 1), and the Calib that wrote it, as loaded."""
     path = tmp_path / name
-    calib.save(calib.validate(GOOD), path)
+    seed_cal(calib.validate(GOOD), path)
     return path, calib.load(path)
 
 
@@ -50,7 +51,7 @@ def test_host_save_keeps_every_bringup_section(tmp_path):
     before = json.loads(path.read_text())
     assert {"can", "h5", "leg_map", "homing", "level", "zero_cov", "servo", "latency", "camera", "ball", "rally", "validation", "steps", "seq"} <= set(before)
     c = calib.load(path)
-    calib.save(replace(c, turns=(1, 1, -2, 0, 0, 3)), path)
+    seed_cal(replace(c, turns=(1, 1, -2, 0, 0, 3)), path)
     after = json.loads(path.read_text())
     assert after["turns"] == [1, 1, -2, 0, 0, 3] and after["rev"] == before["rev"] + 1  # (one rev for each bring-up record, then the host's)
     skip = {*HOST_KEYS, *STORE_KEYS}

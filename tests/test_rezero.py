@@ -13,6 +13,7 @@ from host.cal import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.cal.rezero import TURN
 from host.served.realsession import Session
+from tests.calfixtures import seed_cal
 
 BASE = C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 
@@ -110,7 +111,7 @@ def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
     s = _session()
     try:
         s.clock.sleep(5.0)
-        C.save(s.calib, path)  # the file as it stands before the operation (rev 1)
+        seed_cal(s.calib, path)  # the file as it stands before the operation (rev 1)
         keys = {k: C.load(path).to_json()[k] for k in ("legmap", "sign", "turns", "zero")}
         q0 = s.machine.status().q.copy()
         truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
@@ -139,7 +140,7 @@ def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
     s = _session()
     try:
         s.clock.sleep(5.0)
-        C.save(s.calib, path)  # rev 1
+        seed_cal(s.calib, path)  # rev 1
         s.calib = s.machine.calib = replace(s.calib, rev=1)  # (loaded at rev 1, as the real gate would have)
         C.write_host(replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:trim", "another writer", path)  # rev 2
         moves = []
@@ -204,7 +205,7 @@ def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(tmp_
     s = _session()
     try:
         s.clock.sleep(5.0)
-        C.save(s.calib, path)  # rev 1
+        seed_cal(s.calib, path)  # rev 1
         q0 = s.machine.status().q.copy()
         out = rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
         assert out["rev"] == 3  # begin (2), commit (3)

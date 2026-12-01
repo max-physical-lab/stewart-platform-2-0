@@ -36,7 +36,7 @@ STORE_KEYS = ("rev", "write", "host_writes", "geom")  # (the store's own: an act
 _CREATED = {*HOST_KEYS, "meta", "version"}  # (what a first version of the file may set)
 # actor prefix -> the top-level keys that actor may change (longest prefix wins; None = all but _DENY)
 ACTOR_KEYS: dict[str, frozenset[str] | None] = {
-    "host:save": frozenset({*HOST_KEYS, "meta", "version"}),  # the calib.save shim (tests, tools)
+    "host:save": frozenset({*HOST_KEYS, "meta", "version"}),  # a whole host calibration as a test seed (tests/calfixtures.py seed_cal)
     "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),
     "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),  # (trim_pending: commit folds it, as rezero does)
     "host:zerocheck": frozenset({"zeros"}),  # the still that verifies a re-zero (host/cal/zerocheck.py): its own key, no other

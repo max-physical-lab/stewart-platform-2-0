@@ -19,7 +19,7 @@ is the host's own (Host.cal). A leg that reads wrong by whole turns (moved while
 in any state, by host/cal/rezero.py (ORIGIN: nothing moves; it saves `turns` and `zero`). To change the working current: edit `current_ma`, Release the machine (off), reconnect:
 the host sends the new CONFIG to the off G474, whose boot provisions every drive again (0x83, RAM only: each drive's
 flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else <state>/calibration.json.
-`save`/`write_host` write through host/cal/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).
+`write_host` writes through host/cal/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).
 """
 
 from __future__ import annotations
@@ -200,10 +200,3 @@ def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, pat
     doc = store_write(calib, actor, reason, lambda d: d.update({k: mine[k] for k in keys}), tuple(k for k in keys if k in HOST_KEYS),
                       path, lock_timeout=lock_timeout, geom=geom)
     return replace(calib, rev=doc["rev"])
-
-
-def save(calib: Calib, path: str | Path | None = None) -> Path:
-    """Write the host's keys of `calib` (for tests and tools; the host's own writers name their keys: write_host)."""
-    from .calstore import HOST_KEYS
-    write_host(calib, (*HOST_KEYS, "meta"), "host:save", "save", path)
-    return Path(path) if path else default_path()

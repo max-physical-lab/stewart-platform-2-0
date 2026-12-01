@@ -6,10 +6,11 @@ from types import SimpleNamespace
 import numpy as np
 
 from host import machsel
-from host.cal import calib as C, rezero, zerocheck
+from host.cal import rezero, zerocheck
 from host.cal.calstore import CalStore
 from host.cal.rezero import TURN
 from host.served.realsession import Session
+from tests.calfixtures import seed_cal
 
 
 def _session():
@@ -21,7 +22,7 @@ def _rezero_once(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = _session()
     s.clock.sleep(5.0)
-    C.save(s.calib, path)
+    seed_cal(s.calib, path)
     q0 = s.machine.status().q.copy()
     rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
     return s, path
@@ -104,7 +105,7 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
     try:
         s.clock.sleep(5.0)
         s.calib_path = own
-        C.save(s.calib, own)
+        seed_cal(s.calib, own)
         q0 = s.machine.status().q.copy()
         rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])  # writes the session's file, not the environment's
         assert not env_path.exists()
