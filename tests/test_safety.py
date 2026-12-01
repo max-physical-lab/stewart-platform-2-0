@@ -163,3 +163,12 @@ def test_by_the_cranks_a_rest_near_singular_goes_home_on_the_crank_line(safety):
     assert steps[:3].max() < 1.0 and steps[3:].max() < 1.0  # points a chunk apart (CHUNK × WAY_STEP), not one leap
     with pytest.raises(ValueError, match="cancelled"):
         by_cranks(safety.mover, CrankIK(rig_of()), STUCK, home, safety.mover.margin, lambda: True, lambda s, f: None, no_route)
+
+
+def test_an_ill_conditioned_rest_untwists_in_place_first(safety):
+    """From the 12-01 rest (σ_min 0.306 under the space's 0.33) the way out heads first for the rest untwisted in place
+    (angles to zero at its own x, y, z), and the move it certifies ends home."""
+    aims = safety._aims(STUCK, safety.refuge)
+    assert np.allclose(aims[0], [*STUCK[:3], 0, 0, 0])
+    pts = safety.move(STUCK, safety.refuge)
+    assert np.allclose(pts[0], STUCK) and np.allclose(pts[-1], safety.refuge)

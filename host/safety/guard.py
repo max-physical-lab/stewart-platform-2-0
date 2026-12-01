@@ -291,20 +291,37 @@ class Safety:
         """The pose-space ways out: the straight line or down the deficits, then the in-space route."""
         m = self.mover
         tried: list[str] = []
-        for aim in [target] + ([self.refuge] if not np.allclose(target, self.refuge) else []):
+        for aim in self._aims(start, target):
             try:
                 points, c = self._out(start, aim, cancelled, progress)
                 break
             except ValueError as e:
                 if cancelled():
                     raise
-                tried.append(f"{'to the target' if aim is target else 'to home'}: {e}")
+                tried.append(f"{'to the target' if aim is target else 'to home' if aim is self.refuge else 'untwisted in place'}: {e}")
         else:
             raise ValueError("the platform rests outside the motion space and no way out leaves it: " + "; ".join(tried))
         if enter:
             return points + [np.asarray(c, float)]
         rest = route(m, c, target, progress, via=self.refuge, cancelled=cancelled)
         return points + ([] if len(rest) == 1 else [c, *rest[:-1]]) + [np.asarray(target, float)]
+
+    def _aims(self, start: ArrayLike, target: ArrayLike) -> list[NDArray[np.float64]]:
+        """What a way out heads for: the target, home, and the rest untwisted in place (its three angles to zero at its
+        own x, y, z: the collapsed side raised, the other lowered). A rest the space refuses as ill-conditioned (a
+        collapse near a type-2 singularity) untwists first. Measured from 2026-12-01's rest (σ_min 0.306, tilt 29°,
+        yaw −44°): untwisting in place raised σ_min to 0.548 over its first tenth and entered the space at 6 % of the way,
+        the crank line or the straight line home to ~0.45 and 10 %; levelling roll and pitch alone, the yaw kept,
+        closed L0 × L1's rod yokes at once (scratch study, the 12-01 incident record)."""
+        a, t = np.asarray(start, float), np.asarray(target, float)
+        untwist = np.r_[a[:3], 0.0, 0.0, 0.0]
+        aims = [t] + ([self.refuge] if not np.allclose(t, self.refuge) else [])
+        if any(np.allclose(untwist, x) for x in aims) or np.abs(a[3:]).max() < 1.0:
+            return aims
+        self.mover.reset()
+        stop = self.mover.check(a, FAST)
+        self.mover.reset()
+        return [untwist, *aims] if stop is not None and stop.get("type") == "condition" else [*aims, untwist]
 
     def _out(self, start: ArrayLike, aim: ArrayLike, cancelled: Callable[[], bool],
              progress: Callable[[str, float], None]) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
