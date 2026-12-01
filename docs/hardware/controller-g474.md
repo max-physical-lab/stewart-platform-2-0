@@ -238,7 +238,8 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 - **follow_check 視窗**：從 F5 行程超過 `FW_FOLLOW_SPAN` 那刻起算，再等 `FW_FOLLOW_WIN` = 0.3 s 才故障；靜止的驅動器遇一步大跳不會誤判。
 - **讀值年齡**：host `AGE_MAX` = 0.1 s = C `FW_READ_FRESH`；`READ_HZ` = 100.0（`host/machine.py` = C `read_hz`）。C 專屬的 `FW_READ_MAX` = 0.030 s（排程上限）在鏡像沒有對應，是預期的。
 - **Python 鏡像範圍**：鏡像只對應非 hardened 核心（research／RL 路徑）。hardened 行為（beat、讀值年齡上限與 FIFO 重問、follow_check 視窗）只在 C core，驗證靠 `--machine emu`（跑同一份 C）與 `firmware/g474/test/ut_*.c`。
-- **FW_ID 含建置旗標**（`firmware/g474/extra.py`）：同源碼的不同 env（`platformio.ini`）ID 不同；校準檔不釘 `meta.fw`，故 production 重編不會被拒。
+- **FW_ID**＝crc32（`firmware/g474/fwid.py`，唯一計算處）：源碼去註解、空白正規化、字面值原樣，再加建置旗標（不同 env 的 ID 不同）；註解與排版不改 ID，程式或旗標才改。
+  主機不自算期望值，只比對校準的 `meta.fw`（不釘則只記錄），故 production 重編不會被拒、註解改動不需重燒重標。
 - **生命週期模糊測試** `firmware/g474/test/ut_fuzz.c`（純 C，150 種子 × 4 s 虛擬時間，隨機電源指令、驅動器 mute／frozen／trip、bus-off、USB 靜默）：每 tick 檢查「braked 的狀態不送 F5」與「ON 的腿有有限目標」，是現行回歸測試。
 - **HEALTH 幀 `0x83`**：10 Hz（每 80 個 STATUS，`FW_HEALTH_TICKS`），序號自己一套；承載 `f5_deferred／f5_clipped／stray／bad_crc／tx_refused`（各 u32，開機累計，低 32 位），以及每腿 `asks／misses／skips／slips／giveups`（`misses` 是連續計數，收到回覆歸零；`giveups` 才是累計）。尾端另有：`reset`（u8，`wire.RESETS`：power／pin／software／watchdog／lowpower，開機時鎖存；power 是上電或欠壓，STM32 同一旗標分不開）、`up_ms`（u32，開機後毫秒）、各腿整圈數 `turns`（6×i16）與 `turns_crc`（u32，以這組圈數算的 CONFIG CRC；與 STATUS 的 CRC 相同即沒有不同）。舊版長度仍可解（缺的欄位為 `None`，不是零）。
 - **主機端**：`host/tapes/runlog.py` `Run.health`（`Health`，必填；模擬機與缺 `h_tec0` 的舊檔 `present=False`）；`tec0／tec1／rec0／rec1` 是當下值不是累計；`Recorder.attach(host, machine)` 需傳 machine，`Machine.has_firmware` 區分有無 G474。整圈數連續性由 `host/safety/continuity.py` 記錄並以 ORIGIN 採用；故障現場由 `host/link/linkwatch.py` 留存（`health` 計數變動或每 60 s、`g474_boot`、`fault_snapshot`：進入 fault 或連線中斷當下的最後 10 s 全速率與前 5 分鐘 1 Hz 的 HEALTH，原始紀錄以 hard link 釘住）。
