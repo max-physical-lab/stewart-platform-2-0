@@ -23,7 +23,7 @@ import numpy as np
 
 from host.cal import calhist
 from host.cal import calib as _calib
-from host.cal.calstore import CalStore, Conflict
+from host.cal.calstore import LOCK_WAIT_S, CalStore, Conflict
 
 RETRY_S, RETRIES = 0.2, 50  # the store busy (its lock taken): try again, for up to ~10 s
 _jobs: queue.Queue = queue.Queue()
@@ -79,7 +79,7 @@ def _save(s, reason: str) -> None:
     put = _calib.trim_put(cal, calhist.now())
     for k in range(RETRIES):
         try:
-            doc = CalStore(path, geom, lock_timeout=0.05).update("host:trim", reason, put)
+            doc = CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put)
             break
         except Conflict as e:
             if e.kind != "locked" or k == RETRIES - 1:

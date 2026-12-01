@@ -17,7 +17,7 @@ from host.cal import calhist, rezero
 from host.link import wire
 from host.cal import calib as _calib
 from host.cal.calreads import store
-from host.cal.calstore import Conflict
+from host.cal.calstore import LOCK_WAIT_S, Conflict
 from core.profile import min_jerk
 from host.refused import Refused
 from host.cranklevel.rigdata import TRIM_PEAK
@@ -30,7 +30,7 @@ ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: man
 
 def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None = None) -> _calib.Calib:
     """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
-    doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=0.05, geom=geom)
+    doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom)
     return _calib.adopt(base, doc, zero)
 
 
@@ -94,7 +94,7 @@ def current(eng: Engine, ma: list[float]) -> str:
         raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
     try:
         doc = _calib.store_write(s.calib, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",),
-                                 lock_timeout=0.05)
+                                 lock_timeout=LOCK_WAIT_S)
     except Conflict as e:
         raise _conflict(e) from e
     new = _calib.adopt(s.calib, doc, s.calib.zero)
