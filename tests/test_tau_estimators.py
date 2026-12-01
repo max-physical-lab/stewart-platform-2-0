@@ -3,10 +3,15 @@ CameraSpec.latency): ident/latency.py (the marker pixels through FK and the came
 the production judge reads from each frame, against the encoders). Each checks the other: both recover the injected latency, and they agree
 within TOL. Heavy (a plant run): go through the lane (`sh tools/lane.sh 4 uv run pytest tests/test_tau_estimators.py`)."""
 
+from types import SimpleNamespace
+
 import numpy as np
 
 from host.cal import skipwatch as SW
+from host.cal.skiprule import TRUST_PX
+from host.cal.stills import MIN_IDS
 from host.camera import visiondelay as VD
+from host.link.readhist import ReadHistory
 from ident import latency, sim
 from kin.crank import CrankIK
 from plant.camera import Camera
@@ -15,10 +20,11 @@ from vision.intrinsics import Intrinsics
 
 LAT = 0.025  # s: the sim camera's injected latency (exposure → host arrival)
 STAMP_LAG = 0.5e-3  # s: a read's stamp after the drive's sample, at most (tests/test_ident_sim.py): both estimators are on the reads' clock
-TOL = 0.1e-3  # s: the two agree within this; measured 0.021 ms on this seeded run (each 1σ ~0.01 ms): 5× the measured disagreement
+# Measured on seeds 3–7 (this sim run, LAT injected): the bias tau − LAT is −0.428…−0.356 ms (ident −0.428…−0.412, visiondelay
+# −0.407…−0.356; the spread over all ten estimates is 0.072 ms). The window is that spread widened by itself on each side: the lower
+# edge is STAMP_LAG, the upper −0.28 ms. The two estimators agree within 0.019–0.063 ms (the largest on seed 5).
+TOL = 0.1e-3  # s: the two agree within this (worst measured 0.063 ms over the 5 seeds: 1.6× it)
 ZERO = np.radians([1.0, -1.0, 1.0, -1.0, 1.0, -1.0])  # a 1° encoder zero error on every leg: a constant the estimators must not see
-TRUST_PX = 2.0  # px: host/cal/skiprule.py TRUST_PX (a still above it is not judged)
-MIN_IDS = 12  # corners: host/cal/stills.py MIN_IDS
 
 
 def _judge(rig) -> SW.Model:
@@ -29,23 +35,18 @@ def _judge(rig) -> SW.Model:
     return SW.Model(rig, SW.Baseline([0.0] * 6, [0.0] * 4, [0.0] * 6, intr.to_json(), 0.0, 0))
 
 
-def _interp(ts: np.ndarray, t: np.ndarray, y: np.ndarray) -> np.ndarray:
-    out = np.interp(ts, t, y)
-    out[(ts < t[0]) | (ts > t[-1])] = np.nan  # outside the run's reads: no trusted pair
-    return out
-
-
-def _read_at(run):
-    """host/camera/visiondelay.py's read_at over the run's encoder reads: (q, v) per leg at each time, NaN where none."""
-    legs = [run.reads(i) for i in range(6)]
-
-    def read_at(ts):
-        ts = np.asarray(ts, float)
-        q = np.column_stack([_interp(ts, t, p) for t, p in legs])
-        v = np.column_stack([_interp(ts, t, np.gradient(p, t)) for t, p in legs])
-        return q, v
-
-    return read_at
+def _history(run) -> ReadHistory:
+    """The run's encoder reads in production's history (host/link/readhist.py), each leg's distinct reads at their host times (the sim's
+    reads already carry the zero error): fed one leg's read at a time, as a status that has only that drive's stamp, so `.at` is
+    ReadHistory.at and the read path the production rows use is the one under test."""
+    hist = ReadHistory()
+    nan = np.full(6, np.nan)
+    for leg in range(6):
+        for t, q in zip(*run.reads(leg), strict=True):
+            t_s, q_s = nan.copy(), nan.copy()
+            t_s[leg], q_s[leg] = t, q
+            hist.feed(SimpleNamespace(t=t_s, q=q_s))
+    return hist
 
 
 def _rows(run, judge: SW.Model, read_at):
@@ -68,16 +69,21 @@ def _rows(run, judge: SW.Model, read_at):
     return np.array(t_recv), np.array(theta).reshape(-1, 6)
 
 
-def test_both_tau_estimators_recover_the_injected_offset_and_agree(rig_json):
-    w = sim.World(zero=ZERO, camera=CameraSpec(latency=LAT), seed=3)
+def estimates(rig, seed: int):
+    """Both estimators' τ on one seeded sim run (ident's Lag as a dict, visiondelay's Lag)."""
+    w = sim.World(zero=ZERO, camera=CameraSpec(latency=LAT), seed=seed)
     run, marks, cam = sim.shake(w, 5.0)
-    ident = latency.estimate(run, CrankIK(rig_json), cam, marks)
-    read_at = _read_at(run)
-    t_recv, theta = _rows(run, _judge(rig_json), read_at)
-    prod = VD.estimate(t_recv, theta, read_at)
+    ident = latency.estimate(run, CrankIK(rig), cam, marks)
+    read_at = _history(run).at
+    t_recv, theta = _rows(run, _judge(rig), read_at)
+    return ident, VD.estimate(t_recv, theta, read_at)
+
+
+def test_both_tau_estimators_recover_the_injected_offset_and_agree(rig_json):
+    ident, prod = estimates(rig_json, seed=3)
     print(f"tau: ident {ident['tau'] - LAT:+.6f} s (sd {ident['sd']:.2e}); visiondelay {prod.tau - LAT:+.6f} s (sd {prod.sd:.2e}, "
           f"{prod.n} rows); agree {abs(prod.tau - ident['tau']) * 1e3:.3f} ms")
     assert prod.ok, prod.why
     for tau in (ident["tau"], prod.tau):  # the injected offset, on the reads' clock (the stamp lag of tests/test_ident_sim.py)
-        assert -(STAMP_LAG + 2e-4) < tau - LAT < 2e-4, tau - LAT
+        assert -STAMP_LAG < tau - LAT < -2.8e-4, tau - LAT
     assert abs(prod.tau - ident["tau"]) < TOL, (prod.tau, ident["tau"])
