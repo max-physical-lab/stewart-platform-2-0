@@ -9,9 +9,11 @@
 # Run on felix from a checkout that has the template (the deploy dir or the main checkout).
 set -u
 svc=${1:-} action=${2:-install}
-case $svc in sim | real | camd | backup | lanewatch) ;; *) echo "usage: sh deploy/install.sh sim|real|camd|backup|lanewatch [--uninstall|status]" >&2; exit 64 ;; esac
-case $action in install | --uninstall | status) ;; *) echo "install: unknown option $action" >&2; exit 64 ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/endpoints.sh"
+names=$(sp2_services "$here/endpoints.json") && jobs=$(sp2_jobs "$here/endpoints.json") || { echo "install: needs jq and $here/endpoints.json" >&2; exit 78; }
+sp2_has "$names|$jobs" "$svc" || { echo "usage: sh deploy/install.sh $names|$jobs [--uninstall|status]" >&2; exit 64; }
+case $action in install | --uninstall | status) ;; *) echo "install: unknown option $action" >&2; exit 64 ;; esac
 label=com.stewart2.$svc
 domain=gui/$(id -u)
 state=${SP2_STATE_DIR:-$HOME/sp2-state}

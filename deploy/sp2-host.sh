@@ -17,8 +17,10 @@
 #      camd: vision.camd --bind <ip> --port <port>.
 set -u
 svc=${1:-}
-case $svc in sim | real | camd) ;; *) echo "usage: sh deploy/sp2-host.sh sim|real|camd" >&2; exit 64 ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/endpoints.sh"
+services=$(sp2_services "$here/endpoints.json") || { echo "sp2-host: needs jq and $here/endpoints.json" >&2; exit 78; }
+sp2_has "$services" "$svc" || { echo "usage: sh deploy/sp2-host.sh $services" >&2; exit 64; }
 root=$(dirname "$here")
 cd "$root" || exit 78
 . "$root/tools/plat.sh"

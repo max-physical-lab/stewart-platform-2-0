@@ -26,7 +26,10 @@ if [ -z "${SP2_DEPLOY_LOCKED:-}" ]; then  # 0: one at a time (-t 0: a second one
   SP2_DEPLOY_LOCKED=1 exec lockf -k -t 0 "$state/run/deploy.lock" sh "$0" "$@"
 fi
 svc=${1:-} ref=${2:-}
-case $svc in sim | real | camd) ;; *) echo "usage: sh deploy/deploy-felix.sh sim|real|camd <sha|main> [--build-assets] [--assets-from DIR] [--force-human REASON]" >&2; exit 64 ;; esac
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/endpoints.sh"
+services=$(sp2_services "$here/endpoints.json") || { echo "deploy: needs jq and $here/endpoints.json" >&2; exit 78; }
+sp2_has "$services" "$svc" || { echo "usage: sh deploy/deploy-felix.sh $services <sha|main> [--build-assets] [--assets-from DIR] [--force-human REASON]" >&2; exit 64; }
 [ -n "$ref" ] || { echo "deploy: which commit? <sha|main>" >&2; exit 64; }
 shift 2
 build=0 from= force=
@@ -39,7 +42,6 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../tools/plat.sh"
 # felix only: run on oscar it made ~/deploy there and built the assets on oscar's lane, exit 4 telling it to come back (11-30)
 m=$(plat_machine)

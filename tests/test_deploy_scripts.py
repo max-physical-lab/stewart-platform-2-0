@@ -145,6 +145,24 @@ def test_shell_tools_parse():
         assert subprocess.run(["bash", "-n", str(DEPLOY / "backup.sh")]).returncode == 0
 
 
+def test_script_names_come_from_the_endpoint_table(tmp_path):
+    """The deploy scripts' names are endpoints.json's (services with a launchd label; install.sh adds its jobs). An unknown name is
+    usage (64) listing them, and a name holding a | matches nothing."""
+    env = {**os.environ, "HOME": str(tmp_path)}
+    for script, args, names in (("deploy-felix.sh", ["bogus", "main"], "sim|real|camd"), ("sp2-host.sh", ["bogus"], "sim|real|camd"),
+                                ("install.sh", ["bogus"], "sim|real|camd|backup|lanewatch")):
+        r = subprocess.run(["sh", str(DEPLOY / script), *args], env=env, capture_output=True, text=True, timeout=60)
+        assert r.returncode == 64 and f"usage: sh deploy/{script} {names}" in r.stderr, (script, r.stderr)
+    lib = f'. "{DEPLOY}/endpoints.sh"; '
+    table = str(DEPLOY / "endpoints.json")
+    got = {fn: subprocess.run(["sh", "-c", f'{lib}{fn} "{table}"'], capture_output=True, text=True, check=True).stdout.strip()
+           for fn in ("sp2_services", "sp2_jobs")}
+    assert got == {"sp2_services": "sim|real|camd", "sp2_jobs": "backup|lanewatch"}, got
+    has = subprocess.run(["sh", "-c", f'{lib}sp2_has "sim|real" "sim|real" || sp2_has "sim|real" real && echo yes'],
+                         capture_output=True, text=True)
+    assert has.stdout.strip() == "yes", has
+
+
 def harvest(tmp: Path, stale: str, linked: bool = False):
     """linked: the lane's build products are links to another checkout's (a felix-run lane dir links the main checkout's)."""
     lane, dep = tmp / "lane", tmp / "deploy" / "sp2-abcdef123456"
