@@ -333,14 +333,14 @@ def test_a_service_without_its_environment_file_is_refused_before_the_switch(tmp
 
 
 def test_an_empty_stale_verdict_still_refuses(tmp_path):
-    """M3: a judge that exits 1 with no output is a stale verdict, not a pass."""
+    """A judge that exits 1 with no output is a stale verdict, not a pass."""
     r, deploys, _ = felix_deploy(tmp_path, fresh_rc=1, fresh_msg="")
     assert r.returncode == 4 and "without output" in r.stdout, r.stdout + r.stderr
     assert not (deploys / "sim").exists()
 
 
 def test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale(tmp_path):
-    """M4: a crash (exit 2) is the judge failing, not a stale product: exit 1, nothing switched, the log says it crashed."""
+    """A crash (exit 2) is the judge failing, not a stale product: exit 1, nothing switched, the log says it crashed."""
     r, deploys, _ = felix_deploy(tmp_path, fresh_rc=2, fresh_msg="Traceback (most recent call last): boom")
     assert r.returncode == 1 and "freshness check failed" in r.stdout and "not a stale product" in r.stdout, r.stdout + r.stderr
     assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
