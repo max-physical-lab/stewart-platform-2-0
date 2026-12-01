@@ -3,14 +3,16 @@ each pair's placement from its two joints is the platform's own, a CLEAR
 cell clears its base everywhere in it, and the query finds only CLEAR
 cells; the fast mesh test takes them as a certificate."""
 
+import copy
 import math
 
 import coal
 import numpy as np
 import pytest
 
+from space import cleartables
 from space import clearance as cl
-from space.cleartables import FILE, Tables, require
+from space.cleartables import FILE, Tables, build, require, signature
 from space.collide import CLEAR, Collider
 from space.nbclear import clear
 from space.platform import Platform
@@ -99,3 +101,41 @@ def test_another_assembly_gets_no_tables_and_the_assets_space_refuses_it(setup, 
     for path, margin in ((tmp_path / FILE, CLEAR), (tmp_path / "none.npz", CLEAR), (ASSETS / FILE, CLEAR + 1)):
         with pytest.raises(ValueError):
             require(scene, margin, path)
+
+
+def test_a_build_of_these_inputs_is_kept_not_remade(tmp_path, monkeypatch):
+    """Inputs unchanged: build() reports the stored file and makes no tables (no Collider, no worker pool)."""
+    scene = load_scene()
+    with np.load(ASSETS / FILE) as f:
+        d = {k: f[k] for k in f.files}
+    d["signature"] = np.array(signature(scene.rig, scene.catalog, CLEAR))
+    np.savez(tmp_path / FILE, **d)
+
+    def remade(*a, **k):
+        raise AssertionError("build() remade tables whose inputs did not change")
+    monkeypatch.setattr(cleartables.procpool, "pool", remade)
+    r = build(1, CLEAR, out=tmp_path / FILE)
+    assert r["skipped"] and r["tables"] == len(d["names"])
+
+
+def test_each_input_the_tables_read_is_in_the_signature(monkeypatch):
+    """A change to the margin, the rig, a collidable part's geometry, the meshes or the code makes a new signature."""
+    scene = load_scene()
+    rig, cat = scene.rig, scene.catalog
+    part = next(p for p in cat["parts"] if p.get("collide") is not False)
+    cat2 = copy.deepcopy(cat)
+    next(p for p in cat2["parts"] if p["id"] == part["id"])["volume"] += 1.0
+    rig2 = copy.deepcopy(rig)
+    joint = rig2["legs"][0]["joints"][0]
+    joint["point"] = list(np.asarray(joint["point"], float) + 1e-3)
+    base = signature(rig, cat, CLEAR)
+    changed = {"margin": signature(rig, cat, CLEAR + 0.01), "catalog": signature(rig, cat2, CLEAR),
+               "rig": signature(rig2, cat, CLEAR)}
+    with monkeypatch.context() as m:
+        m.setattr(cleartables, "mesh_key", lambda: "another-meshes")
+        changed["meshes"] = signature(rig, cat, CLEAR)
+    with monkeypatch.context() as m:
+        m.setattr(cleartables, "_code", lambda: "another-code")
+        changed["code"] = signature(rig, cat, CLEAR)
+    assert all(s != base for s in changed.values()), changed
+    assert signature(rig, cat, CLEAR) == base

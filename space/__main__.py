@@ -5,7 +5,8 @@
     limits [out.json]        sweep every joint's geometric range and the partners
                              of A and R3 at the clearance -> web/assets/joint_limits.json
     clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
-                             pair -> web/assets/clearance.npz (space/cleartables.py)
+                             pair -> web/assets/clearance.npz (space/cleartables.py; kept
+                             when the file was made from the same inputs and code)
     space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
                              --explorers K --explore-n N: K random trees of
                              N steps each (default K 6, N 400: the assets' search; trees 1–6 are its
@@ -151,7 +152,10 @@ if __name__ == "__main__":
         if cmd == "clearance":
             from .cleartables import build
             r = build(n or workers(), CLEAR)
-            print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
+            if r.get("skipped"):
+                print(f"{r['tables']} tables up to date in {r['path']} (their inputs unchanged; delete it to remake them)")
+            else:
+                print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
         else:
             out = {"out": Path(rest[0])} if rest else {}
             motion_space(n or workers(), **out, explorers=trees, explore_n=steps)

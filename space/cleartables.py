@@ -3,26 +3,31 @@ built in parallel (`python -m space clearance`, part of `npm run space`),
 saved as web/assets/clearance.npz, and loaded for a collider's probe.
 
 The file is used only for the assembly it was built for (signature: the
-partner sweep's — legs, plate, mounts, every collidable part — and the
-build's rules); otherwise, or without it, no pair has a table and the fast
+inputs the tables read, the code that makes them and the libraries; see
+signature); otherwise, or without it, no pair has a table and the fast
 mesh test runs on its other certificates (slower, never less safe: a
 table only adds a certificate). Where the assets' own space is used (the
 host's engine, the space search) a missing or stale file is an error
-(require), so their verdicts never depend on whether it was there.
+(require), so their verdicts never depend on whether it was there. A build
+whose file already carries the current signature is kept, not remade.
 """
 
 from __future__ import annotations
 
 import time
+import zipfile
+from functools import cache
+from importlib.metadata import version
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from core import procpool
+from source import closure
 from . import clearance as cl
 from .jsjson import stringify
-from .limits import fnv, partner_signature
-from .scene import ASSETS, load_scene
+from .limits import fnv
+from .scene import ASSETS, load_scene, mesh_key
 
 if TYPE_CHECKING:
     from .collide import Collider
@@ -31,8 +36,30 @@ FILE = "clearance.npz"
 _work: tuple[Collider, list[cl.Spec], tuple[np.ndarray, np.ndarray]] | None = None
 
 
+@cache
+def _code() -> str:
+    """The code that makes the tables: the repo modules this file imports, transitively, as syntax trees (a comment, a
+    docstring or an annotation is no change; a constant or a line of logic is)."""
+    return closure.code_fingerprint(sorted(closure.imports([closure.relative(__file__)])))
+
+
 def signature(rig, catalog, margin) -> str:
-    return fnv(stringify([partner_signature(rig, catalog), cl.VERSION, cl.DEPTH, cl.OUTER, margin]))
+    """What the tables are made of, so that equal signatures mean equal tables: the rig and the catalog as read (the
+    geometry of every part and joint, the placement, the names the pairs are keyed by), the collision meshes (mesh_key:
+    their vertices, faces, slack and certificates), the margin, the build's rules (space/clearance.py VERSION, DEPTH,
+    OUTER; its other constants are in _code), the code (_code) and the versions of the libraries that compute the
+    distances (coal) and the frames (numpy)."""
+    return fnv(stringify([rig, catalog, mesh_key(), margin, cl.VERSION, cl.DEPTH, cl.OUTER, _code(),
+                          version("coal"), version("numpy")]))
+
+
+def _stored(path) -> tuple[str, float, int] | None:
+    """(signature, margin, tables) of a built file; None when there is none or it cannot be read (a build cut short)."""
+    try:
+        with np.load(path) as f:
+            return str(f["signature"]), float(f["margin"]), len(f["names"])
+    except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
+        return None
 
 
 def _init(margin, inner):
@@ -51,9 +78,15 @@ def _build(j):
 
 
 def build(workers: int, margin: float, out=None, log=print) -> dict:
-    """Every table -> web/assets/clearance.npz (or out); {tables, nodes, queries, seconds}."""
+    """Every table -> web/assets/clearance.npz (or out), unless the file there already carries this signature and margin
+    ({skipped, tables, path}); else {tables, nodes, queries, seconds}."""
     from .collide import Collider
     scene = load_scene()
+    path = out or ASSETS / FILE
+    sig = signature(scene.rig, scene.catalog, margin)
+    stored = _stored(path)
+    if stored is not None and stored[0] == sig and stored[1] == margin:
+        return {"skipped": True, "tables": stored[2], "path": path}
     C = Collider(scene)
     specs = cl.specs(C, margin)
     t0 = time.perf_counter()
@@ -67,11 +100,11 @@ def build(workers: int, margin: float, out=None, log=print) -> dict:
     rows = [got[j] for j in range(len(specs))]
     root = np.concatenate([[0], np.cumsum([len(g[0]) for g in rows])])
     names = np.array([f"{C.names[C.pairs[s.n][0]]}\t{C.names[C.pairs[s.n][1]]}" for s in specs])
-    data = {"signature": np.array(signature(scene.rig, scene.catalog, margin)), "margin": np.array(margin),
+    data = {"signature": np.array(sig), "margin": np.array(margin),
             "names": names, "joints": np.array([[*s.a, *s.b] for s in specs], np.int64),
             "base": np.array([s.base for s in specs]), "root": root[:-1],
             "child": np.concatenate([g[0] for g in rows]), "inner": np.stack(inner)}
-    np.savez_compressed(out or ASSETS / FILE, **data)
+    np.savez_compressed(path, **data)
     return {"tables": len(specs), "nodes": int(root[-1]), "queries": int(sum(g[1] for g in rows)),
             "seconds": time.perf_counter() - t0}
 
@@ -81,10 +114,10 @@ def require(scene, margin: float, path=None) -> None:
     assets' own space is used (the host's engine, the space search), a
     missing or stale file is an error, as stale joint tables are."""
     path = path or ASSETS / FILE
-    if not path.exists():
+    stored = _stored(path)
+    if stored is None:
         raise ValueError(f"no {path.name}: run `npm run clearance` (part of `npm run space`)")
-    with np.load(path) as f:
-        sig, built = str(f["signature"]), float(f["margin"])
+    sig, built, _ = stored
     if built != margin or sig != signature(scene.rig, scene.catalog, margin):
         raise ValueError(f"{path.name} was built for another assembly or margin: run `npm run clearance`")
 

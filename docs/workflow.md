@@ -9,7 +9,7 @@
 - `npm run servo` — bench 數據 → SERVO42D 模型擬合（`mech/servo_fit.py`）→ web/assets/servo.json。
 - `npm run space` — 背景跑，管線 〈space 段〉：`limits` → `clearance` → `python -m space space`（動作空間極值與 home，傾斜錐最寬的 z0）→ web/assets/motion_space.json → `space/constrain.py`（把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml）→ `control/envelope.py`（平衡器在 home 每顆球的傾斜上限，繞球的樞軸，認證）寫進 motion_space.json 的 home.balance。build 之後必跑。接觸檢查 `evals/contacts.py` 是按需工具：`sh tools/run.sh 2 uv run python -m evals.contacts`。
 - `npm run limits` — ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（過期會被拒用）。
-- `npm run clearance` — 背景跑：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；主機的引擎與 space 搜尋要它，過期或沒有就拒絕）。
+- `npm run clearance` — 背景跑：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；主機的引擎與 space 搜尋要它，過期或沒有就拒絕）。簽章（輸入、程式閉包、庫版本）沒變就保留舊檔、秒回；要重做就刪檔。
 - `npm run delivery` — 背景跑：模擬機器上量 F5 送達造成的抖動（3 組驅動器時脈 × 16 個 G474 相位）→ web/assets/delivery.json。主機的抖動預算讀它；時序、CAN、驅動器、G474 韌體核心（`firmware/g474/core`）、量測協定、伺服參數或 plant 的檔（stewart.xml、rig.json、servo.json、twin/materials.json）改了要重跑，過期會被拒用。
 - `uv run python -m twin.drawing [plate.step] [-o out.pdf]` — 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）。
 
