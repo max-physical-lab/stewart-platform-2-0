@@ -79,11 +79,12 @@ def test_the_kinematic_gate_admits_a_contact_the_fast_one_stops_short_of(space):
     to = home() + CONTACT_WITNESS
     k, f = _walk(space, to, False), _walk(space, to, FAST)
     assert min(p["d"] for p in space.report(k.pose)["pairs"]) < -0.5  # the kinematic gate ends in contact
-    assert f.stop is not None and f.u <= k.u + 0.02, (k.u, f.u)  # (each walk bisects to TOL 0.01)
+    assert k.stop is not None and f.stop is not None
+    assert f.u <= k.u + 0.02 / np.abs(CONTACT_WITNESS).max(), (k.u, f.u)  # 0.02° of roll in u; (each walk bisects to TOL 0.01)
     assert not [p for p in space.report(f.pose)["pairs"] if p["d"] < 0]
 
 
-@pytest.mark.parametrize("k, end", [(3, -40), (1, -80)])  # phase 1's two examples; the wall is the mesh walk's stop, derived per run
+@pytest.mark.parametrize("k, end", [(3, -40), (1, -80)])  # single-joint moves from home into the mesh wall; the wall is the mesh walk's stop, derived per run
 def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end):
     to = home().copy()
     to[k] = end
@@ -92,8 +93,8 @@ def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end):
     assert m.stop is not None and f.pose[k] >= m.pose[k] - tol, (f.pose[k], m.pose[k])  # the mesh wall ends it short of `end`
 
 
-# phase 2 on felix (seed 2): rays whose fast stop the mesh test refused — the fast
-# slab's Gilbert axis (REFINE) clears what the mesh test's own axis did not
+# rays whose fast stop the mesh test refused: the fast slab's Gilbert axis (REFINE)
+# clears what the mesh test's own axis did not
 REFUSED = [[0.057032, -0.157697, -0.124609, -0.281329, 0.207379, 0.131841],  # L0 motor_block × end_plate
            [-0.611887, 0.368768, 0.338164, -0.177074, 0.01917, 0.151747]]  # L4 × L5 rod_yoke clamps
 

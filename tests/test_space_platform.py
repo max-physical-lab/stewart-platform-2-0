@@ -70,9 +70,11 @@ def test_a_failure_keeps_every_leg_on_the_previous_state(rig_json):
     P = Platform(rig_json)
     before = P.solve([0, 0, 5, 0, 0, 0]).crank_deg
     x, r = _first_unreachable_x(rig_json)
-    assert not r.ok and r.legs_ok.sum() == 5 and not r.legs_ok[2]  # one leg out of reach (leg 2 on this rig), the rest solve
-    r = P.solve([x, 0, 0, 0, 0, 0])
-    assert np.array_equal(r.crank_deg, before) and np.array_equal(P.solve([0, 0, 5, 0, 0, 0]).crank_deg, before)
+    failed = np.flatnonzero(~r.legs_ok)
+    assert not r.ok and len(failed) == 1  # one leg out of reach, the rest solve
+    r2 = P.solve([x, 0, 0, 0, 0, 0])
+    assert not r2.ok
+    assert np.array_equal(r2.crank_deg, before) and np.array_equal(P.solve([0, 0, 5, 0, 0, 0]).crank_deg, before)
 
 
 def test_a_failure_partway_rolls_back_and_names_the_failed_legs(rig_json):
