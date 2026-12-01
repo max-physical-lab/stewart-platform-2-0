@@ -18,12 +18,14 @@ claude/fw-g474) or, without hardware, the same C firmware inside host/emu/emulat
 
 from __future__ import annotations
 
+import logging
 import threading
 from dataclasses import replace
 from typing import Callable
 
 import numpy as np
 
+from host.base.threadguard import guarded
 from host.link import wire
 from host.machine import realdiag
 from host.link.calmodel import Calib
@@ -48,6 +50,7 @@ class RealMachine:
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
+        self.reader_failed: str | None = None  # the reader thread's death (host/base/threadguard.py): the host's tick ends the session on it
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
         self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
         self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
@@ -56,6 +59,15 @@ class RealMachine:
         """Take `calib` as this machine's calibration, if and only if the G474 reports its CRC (ORIGIN applied, the host died before the file
         was written). False: the G474 holds another config, and nothing changed."""
         return self.link._adopt_reported(calib)
+
+    def _reader_died(self, e: BaseException) -> None:
+        """The reader thread's death, whatever raised it: the loss is declared and the drives stopped, as for a reader error (host/link/linksup.py
+        _run), and `reader_failed` says why, which the host's tick reads (host/served/realrun.py _loop) and ends the session on."""
+        self.reader_failed = f"the link reader thread died: {type(e).__name__}: {e}"
+        try:
+            self.supervisor._lose(self.reader_failed)
+        except Exception:  # (the loss itself failed: the log says so; the tick ends the session all the same)
+            logging.getLogger("host.link").exception("link loss after the reader died")
 
     # ---- lifecycle ----
     def open(self) -> RealMachine:
@@ -71,7 +83,7 @@ class RealMachine:
             link.log.add("open_failed", why=str(e))
             link.log.close()
             raise
-        self.thread = threading.Thread(target=self.supervisor._run, name="real-link", daemon=True)
+        self.thread = threading.Thread(target=guarded(self.supervisor._run, self._reader_died), name="real-link", daemon=True)
         self.thread.start()
         return self
 

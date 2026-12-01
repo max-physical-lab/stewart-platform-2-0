@@ -30,6 +30,7 @@ import numpy as np
 
 from hwc.serve.inbox import Inbox
 
+from host.base.threadguard import guarded
 from host.session import machsel
 from host.contract import verbs
 from core import paths
@@ -230,13 +231,9 @@ class RealLive:
 
     # ---- the session's end ----
     def _guarded(self, fn, name: str):
-        def run() -> None:
-            try:
-                fn()
-            except BaseException as e:  # (a thread that ends silently is a safety function gone)
-                self._die(f"the {name} thread died: {type(e).__name__}: {e}")
-                raise
-        return run
+        """The session's thread target under the guard (host/base/threadguard.py): a death of any kind ends the session (a thread that ends
+        silently is a safety function gone)."""
+        return guarded(fn, lambda e: self._die(f"the {name} thread died: {type(e).__name__}: {e}"))
 
     def _die(self, message: str) -> None:
         """The session is over: told fatally, the other threads stopped, the machine braked and let go now (the hub's stop() finds it done)."""
@@ -267,6 +264,8 @@ class RealLive:
             with self.swap:
                 try:
                     self.session.close(stop=True)
+                except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
+                    print(f"shutdown: closing the session failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
                 finally:
                     if self.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
                         print(f"shutdown: still running after stop: {', '.join(self.pending_stop)}; the port claim is kept", file=sys.stderr,

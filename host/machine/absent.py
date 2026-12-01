@@ -24,6 +24,7 @@ class AbsentMachine:
     clock = None  # (RealMachine's link clock: none while no device is there)
     adoptable: frozenset = frozenset()
     expect = 0
+    reader_failed: str | None = None  # (RealMachine's: a device's reader thread; none here)
 
     def __init__(self, why: str):
         self.why = why

@@ -104,46 +104,48 @@ class Session:
             if w is not None:
                 os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
         rev0 = calib.rev
-        if real:
-            try:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
-                calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
-            except BaseException:  # (machine.close() closes the log too)
-                machine.close()
-                if emulator is not None:
-                    emulator.close()
-                raise
-            try:  # a re-zero whose zeros no still has checked yet (a restart does not forget it: host/calrun/zerocheck.py)
-                machine.zeros_unverified = zerocheck.pending_reason(CalStore(calib_path, geom=geom))
-            except Exception as e:  # noqa: BLE001 (an unreadable file: the zeros are not known to be checked)
-                machine.zeros_unverified = f"zeros unknown: the calibration file cannot be read ({e})"
-            if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
-                machine.adoptable = frozenset()
-        s = cls(machine, calib, clock, log, emulator, rate, ball)
-        s.calib_path = calib_path
-        s._twin, s.geom = twin, geom
-        s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
-        if spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None:  # the simulated machine's legs: the file its emulator is built on
-            s.applied = replace(s.applied, geom=geomsim.sections(ident))
-        if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
-            s.host.use_ik(ik)
-        if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
-            s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
-        log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
-        s.runner.start()
+        s: Session | None = None  # (set once the machine is in a session: the session's close then lets the machine go)
         try:
+            if real:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
+                calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
+                try:  # a re-zero whose zeros no still has checked yet (a restart does not forget it: host/calrun/zerocheck.py)
+                    machine.zeros_unverified = zerocheck.pending_reason(CalStore(calib_path, geom=geom))
+                except Exception as e:  # noqa: BLE001 (an unreadable file: the zeros are not known to be checked)
+                    machine.zeros_unverified = f"zeros unknown: the calibration file cannot be read ({e})"
+                if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
+                    machine.adoptable = frozenset()
+            s = cls(machine, calib, clock, log, emulator, rate, ball)
+            s.calib_path = calib_path
+            s._twin, s.geom = twin, geom
+            s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
+            if spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None:  # the simulated machine's legs: the file its emulator is built on
+                s.applied = replace(s.applied, geom=geomsim.sections(ident))
+            if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
+                s.host.use_ik(ik)
+            if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
+                s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
+            log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
+            s.runner.start()
             s._attach(camera, r)
             if ready_timeout is not None:
                 if real:
                     s.reprobe()
                 await_ready(s, ready_timeout)
-        except BaseException:
-            s.close()
+            if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
+                if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
+                    s.keeper.seed(calib, calib.rev)
+                s.keeper.check()
+                s.keeper.start()
+        except BaseException:  # (anything after the machine opened: it is closed here, not left connected behind a failed open)
+            if s is None:
+                machine.close()
+                if emulator is not None:
+                    emulator.close()
+                if twin is not None:
+                    twin[1].close()
+            else:
+                s.close()
             raise
-        if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
-            if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
-                s.keeper.seed(calib, calib.rev)
-            s.keeper.check()
-            s.keeper.start()
         return s
 
     @classmethod
@@ -301,18 +303,22 @@ class Session:
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""
         self.log.add("ticks", **self.runner.jitter())  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
-        if self.keeper is not None:
-            self.keeper.stop()
-        self.runner.stop()
-        if self.runner.sensor is not None:
-            self.runner.sensor.close()
-        self.machine.close(stop=stop)
-        if self.emulator is not None:
-            self.emulator.close()
-        if self.clock.path is not None:  # (the shared clock's file: the emulator that read it is gone)
-            self.clock.detach()
-            with contextlib.suppress(OSError):
-                os.unlink(self.clock.path)
-        if self._twin is not None:  # the twin's Safety runs its wall in a process of its own (host/served/realwall.py)
-            self._twin[1].close()
-            self._twin = None
+        try:
+            if self.keeper is not None:
+                self.keeper.stop()
+            self.runner.stop()
+            if self.runner.sensor is not None:
+                self.runner.sensor.close()
+        finally:  # the drives are told stop whatever the steps above did (one that raised is raised after the rest is let go)
+            try:
+                self.machine.close(stop=stop)
+            finally:
+                if self.emulator is not None:
+                    self.emulator.close()
+                if self.clock.path is not None:  # (the shared clock's file: the emulator that read it is gone)
+                    self.clock.detach()
+                    with contextlib.suppress(OSError):
+                        os.unlink(self.clock.path)
+                if self._twin is not None:  # the twin's Safety runs its wall in a process of its own (host/served/realwall.py)
+                    self._twin[1].close()
+                    self._twin = None

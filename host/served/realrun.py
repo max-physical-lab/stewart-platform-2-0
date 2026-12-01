@@ -7,8 +7,8 @@ schedule restarts from now: no burst of catch-up frames, since the G474 plays fr
 (g474-delivery.md §2) and a crowd of late ones is worse than one skipped. The lateness of every tick against
 its schedule is kept (`jitter`: the host's own, beside host/link/usb.py TICK_JITTER's assumed 30 µs σ).
 
-A tick that raises (a mode's bug, a pose with no IK) is the host's death: the drives are told `stop` (braked and
-holding) and the loop ends; `failed` says why. A machine that cannot be read (LinkError) skips the tick, counted.
+A tick that raises (a mode's bug, a pose with no IK), or a thread that dies of anything else (host/base/threadguard.py), is the host's
+death: the drives are told `stop` (braked and holding) and the loop ends; `failed` says why. A machine that cannot be read (LinkError) skips the tick, counted.
 """
 
 from __future__ import annotations
@@ -16,10 +16,10 @@ from __future__ import annotations
 import sys
 import threading
 import time
-import traceback
 
 import numpy as np
 
+from host.base.threadguard import guarded
 from ..safety.accel import AccelGuard
 from host.session.host import Hold, Host
 from ..link.fwcfg import const
@@ -107,7 +107,7 @@ class RealRunner:
     def start(self) -> None:
         sys.setswitchinterval(5e-4)  # the reader thread gets the GIL within 0.5 ms of a frame, not 5
         self.next = self.clock.now() + 1 / self.rate
-        self.thread = threading.Thread(target=self._loop, name="host-tick", daemon=True)
+        self.thread = threading.Thread(target=guarded(self._loop, self._died), name="host-tick", daemon=True)
         self.thread.start()
 
     def stop(self) -> None:
@@ -134,12 +134,10 @@ class RealRunner:
             if prev is not None:
                 self.period.observe(now - prev)
             prev = now
-            try:
-                with self.lock:
-                    self._tick(now)
-            except Exception as e:  # noqa: BLE001 the host died
-                self._die(e)
-                return
+            if (why := self.machine.reader_failed) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
+                raise RuntimeError(why)
+            with self.lock:
+                self._tick(now)
             self.late[self.ticks % KEEP] = now - self.next
             self.ticks += 1
             if now - self.next >= period:  # a whole period late: restart the schedule from now
@@ -179,7 +177,7 @@ class RealRunner:
     def _look(self, sensor) -> None:
         """The camera's frames in, under the lock, before the tick. A camera that fails is not the host's death: its first fault is
         kept, and a mode that takes frames is put in Hold where the platform stands, so nothing is driven on a view that is gone.
-        A frame that breaks the host (a mode's bug) is `_die`'s, as before."""
+        A frame that breaks the host (a mode's bug) is the tick's death (`_died`), as before."""
         for f in sensor.poll():
             self.host.frame(f)
         if sensor.fault is not None and self.sensor_fault is None:
@@ -189,13 +187,14 @@ class RealRunner:
             if self.log is not None:
                 self.log.add("camera_fault", why=self.sensor_fault)
 
-    def _die(self, e: Exception) -> None:
+    def _died(self, e: BaseException) -> None:
+        """The tick thread's death, whatever raised it (the guard re-raises it, so the thread's hook prints the traceback): `failed` says why,
+        and the drives are told stop (braked and holding: never released). The session reacts to `failed` (host/served/reallive.py _frames)."""
         self.failed = f"{type(e).__name__}: {e}"
-        traceback.print_exception(e, file=sys.stderr)  # (the server's log: the pages are told only the words, and a fatal ends the process)
         if self.log is not None:
             self.log.add("host_died", why=self.failed)
         try:
-            self.machine.power("stop")  # braked and holding: never released
+            self.machine.power("stop")
         except (ValueError, LinkError):
             pass  # (refused: nothing was running; no answer: the G474's own 250 ms)
 
