@@ -6,7 +6,7 @@
                 A write follows the live reads while no relabel came since the last sample (the link's `jumps`: every STATUS is judged
                 against the one before, 1.25 ms apart), so a crank that moves, however fast, keeps its reference current; the file is
                 judged against the reads only before the first sample.
-    seed()      a rezero commit (host/cal/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
+    seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
                 commit made, and it is the only exit from a continuity hold.
 
 Nothing here moves a drive or a turn: the hold only refuses Enable, and the reference is never seeded by the periodic path.

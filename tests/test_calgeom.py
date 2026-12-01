@@ -8,7 +8,7 @@ from host.cal import calcli, calib
 from host.link import calgeom
 from host.link import calmodel
 from host.cal.calstore import CalStore
-from host.cal import calwrites
+from host.calrun import calwrites
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
 

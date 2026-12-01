@@ -2,7 +2,7 @@
 per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/cranklevel/rigmap.py to_crank), so the rig needs no platform.
 
 A verb
-(host/cranklevel/rigverbs.py, host/cal/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
+(host/cranklevel/rigverbs.py, host/calrun/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
 `legs` block). `tick()` is the one tick's host (host/served/realrun.py RealRunner, 800 Hz), under the runner's lock.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,

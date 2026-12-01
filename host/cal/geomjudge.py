@@ -1,5 +1,5 @@
 """The vision judge on the identified model: one still's crank errors from the store's accepted geometric identification
-(host/cal/geomstore.py sense.board, mech), with the interface of host/cal/skipwatch.py Model (crank_error), so the vision companion
+(host/cal/geomstore.py sense.board, mech), with the interface of host/calrun/skipwatch.py Model (crank_error), so the vision companion
 (host/camera/visionwork.py: Measure, Live, Follow, the skip watch) takes whichever the store holds.
 
     e = the encoder angles the camera implies (the plate's pose from the board alone, through the identified legs' IK) - q

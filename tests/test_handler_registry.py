@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from host.cal import calreads
+from host.calrun import calreads
 from host import verbs
 from host.served import realcmd
 from host.policy import REAL_POLICY, admit_common
@@ -124,7 +124,7 @@ def test_real_run_rechecks_the_lease_before_any_handler(monkeypatch):
 def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
     """cal.vision / cal.vision.live / cal.vision.measure / cal.vision.still (11-30, 12-01; host/camera/visioncal.py) are rows of the cal type: each dispatches to the calibration
     read handler (calhandlers.read), which hands the vision actions to visioncal; the rows are free, on both machines' real and emu kinds."""
-    from host.cal import calhandlers
+    from host.calrun import calhandlers
     for msg in ({"type": "cal", "action": "vision"}, {"type": "cal", "action": "vision.live", "on": True},
                 {"type": "cal", "action": "vision.measure"}, {"type": "cal", "action": "vision.still", "frames": 24}):
         row = verbs.find(msg)

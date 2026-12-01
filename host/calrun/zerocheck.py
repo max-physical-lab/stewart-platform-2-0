@@ -76,7 +76,7 @@ def kick(live) -> None:
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now, its camera-minus-read per leg against the threshold. Verified: the file's
     zeros are checked (for the rev they name) and the machine is free. Never raises."""
-    from host.cal import calreads  # (the session's store: the writes' own file)
+    from host.calrun import calreads  # (the session's store: the writes' own file)
     from host.camera import visionzero  # (imported here: visionzero reaches the re-zero through the writes)
     s = vc.live.session
     store = calreads.store(s)

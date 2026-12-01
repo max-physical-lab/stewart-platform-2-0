@@ -69,7 +69,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 
             live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
             live.companions.append(live.crank)
-            from ..cal.skipmonitor import SkipMonitor  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it
+            from host.calrun.skipmonitor import SkipMonitor  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it
 
             live.skip = SkipMonitor(live, rig, worker=judge)
             users.append(live.skip)

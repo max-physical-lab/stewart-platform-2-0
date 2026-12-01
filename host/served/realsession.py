@@ -24,7 +24,7 @@ import numpy as np
 
 from host.link import calgeom
 from host.emu import geomsim
-from host.cal import rezero, zerocheck
+from host.calrun import rezero, zerocheck
 from .. import machsel
 from core import paths
 from ..safety import powerrules, powerview
@@ -112,7 +112,7 @@ class Session:
                 if emulator is not None:
                     emulator.close()
                 raise
-            try:  # a re-zero whose zeros no still has checked yet (a restart does not forget it: host/cal/zerocheck.py)
+            try:  # a re-zero whose zeros no still has checked yet (a restart does not forget it: host/calrun/zerocheck.py)
                 machine.zeros_unverified = zerocheck.pending_reason(CalStore(calib_path, geom=geom))
             except Exception as e:  # noqa: BLE001 (an unreadable file: the zeros are not known to be checked)
                 machine.zeros_unverified = f"zeros unknown: the calibration file cannot be read ({e})"

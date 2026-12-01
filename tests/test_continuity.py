@@ -14,7 +14,7 @@ from core import durable
 from host.safety import continuity as c
 from host.safety.lastpose import HOUSEKEEP, Keeper, Pacer
 
-from host.cal.rezero import TURN  # one crank turn (the single definition, host/cal/rezero.py)
+from host.calrun.rezero import TURN  # one crank turn (the single definition, host/calrun/rezero.py)
 FRAME: c.Frame = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
 GOOD: dict[str, Any] = dict(linked=True, state="off", qok=0x3F, q=[0.1] * 6, age_s=0.05, reference_ok=True)
 

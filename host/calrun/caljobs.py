@@ -16,7 +16,7 @@ import time
 import sys
 from pathlib import Path
 
-from host.cal import boardrec
+from host.calrun import boardrec
 from core import paths
 from core.proc import kill_group
 from host.verbtable import LENS_SECONDS, LENS_SECONDS_DEFAULT
@@ -118,7 +118,7 @@ class Jobs:
 # ---- the fit (calrun.fit): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
 ROOT = Path(__file__).resolve().parents[2]
 FIT_STEPS = ("lens", "selfcal", "baseline", "geom")  # boardcal's lens and selfcal, skipwatch's baseline, the geometric identification
-FIT_MODULE = {"lens": "host.cal.boardcal", "selfcal": "host.cal.boardcal", "baseline": "host.cal.skipwatch", "geom": "host.cal.geomfit"}
+FIT_MODULE = {"lens": "host.calrun.boardcal", "selfcal": "host.calrun.boardcal", "baseline": "host.calrun.skipwatch", "geom": "host.cal.geomfit"}
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
 _JOBS = Jobs()
 

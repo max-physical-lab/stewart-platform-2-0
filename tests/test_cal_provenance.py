@@ -7,10 +7,11 @@ import numpy as np
 import pytest
 
 from host import machsel
-from host.cal import calhist, rezero
+from host.cal import calhist
+from host.calrun import rezero
 from host.link import calmodel
 from host.cal.calstore import CalStore, origin_of
-from host.cal.rezero import TURN
+from host.calrun.rezero import TURN
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 

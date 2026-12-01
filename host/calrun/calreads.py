@@ -1,5 +1,5 @@
 """The calibration reads (the `cal.*` verbs): free, any page, on the real machine, the emulator and the simulation alike, because
-they read the one calibration file and nothing else. No write, no lock beyond the store's read. Split from host/cal/calwrites.py so
+they read the one calibration file and nothing else. No write, no lock beyond the store's read. Split from host/calrun/calwrites.py so
 the reads import nothing that moves a leg.
 
 `answer` is the one reply shape of a cal verb (the sim and the real machine both send it: the page reads `type`, `action`, `ok`, `data`)."""
@@ -64,8 +64,8 @@ def next_step(whole: bool = False) -> object:
 
 
 def job() -> object:
-    """cal.job: the current calibration job (host/cal/caljobs.py: its own module)."""
-    from host.cal import caljobs
+    """cal.job: the current calibration job (host/calrun/caljobs.py: its own module)."""
+    from host.calrun import caljobs
     return caljobs.job_view()
 
 

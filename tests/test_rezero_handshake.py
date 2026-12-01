@@ -1,4 +1,4 @@
-"""The handshake after a crash mid-rezero (host/link/linksup.py with host/cal/rezero.py journal_crcs): the G474 holds the config the journal was making
+"""The handshake after a crash mid-rezero (host/link/linksup.py with host/calrun/rezero.py journal_crcs): the G474 holds the config the journal was making
 (an ORIGIN whose file write never landed). Stopped, it is accepted as it is, so reconcile can decide; without the journal's word it is
 refused as before. A scripted G474 on a pty (tests/fake_g474.py)."""
 

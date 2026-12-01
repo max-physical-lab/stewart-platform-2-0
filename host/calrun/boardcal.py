@@ -37,7 +37,7 @@ from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, calibrate, to_model
 from vision.target import Target, nominal, placed
 
-from . import boardhome as BH
+from host.cal import boardhome as BH
 from host.cal.boardfit import STEP as FIT_STEP
 from host.cal.boardfit import BoardCal, initial_place
 from host.sense.geometry import lens, pnp_pose
@@ -92,7 +92,7 @@ def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera 
 
 def write_lens(store, sec: dict, rec_name: str, now: str, expect_rev: int) -> dict:
     """The lens section into the store, conditioned on `expect_rev` (the rev read before the fit): Conflict if another writer moved it."""
-    from . import boardstore as BS
+    from host.cal import boardstore as BS
 
     return store.update(BS.ACTOR["lens"], f"lens from {rec_name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec_name}),
                         create=not store.path.exists(), expect_rev=expect_rev)
@@ -154,7 +154,7 @@ def main(argv: list[str] | None = None) -> None:
     fit (the camera, the board, the zeros), written as board.selfcal and board.zero_proposal; nothing moves a leg."""
     from host.cal.calstore import CalStore, Conflict  # the store is the host's one writer
 
-    from . import boardstore as BS
+    from host.cal import boardstore as BS
 
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("lens", "turns", "selfcal"))

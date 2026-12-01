@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 
 sys.path.insert(0, str(Path.cwd()))
-from host.cal import skipwatch as SW
+from host.calrun import skipwatch as SW
 from host.sense.marker import pixels
 from hw.camera import Camera
 from vision.backing import hidden

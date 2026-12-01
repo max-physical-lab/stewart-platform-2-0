@@ -1,5 +1,5 @@
 """Vision Follow (user 11-30: "以後…用視覺及時地給予增量的修補"): the camera's streamed rows (host/camera/visionstream.py) corrected into each leg's
-zero as increments (host/cal/caltrim.py), in whatever the machine is doing. A slipped or knocked leg is brought back to where the host thinks it
+zero as increments (host/calrun/caltrim.py), in whatever the machine is doing. A slipped or knocked leg is brought back to where the host thinks it
 is while it moves; a missed correction is only one increment fewer (the next one goes on from where the leg is).
 
 Computes what the judge does not: a per-leg median and MAD spread over trusted rows, and the zero trim it earns (the judge gives one still's errors).
@@ -10,7 +10,7 @@ Computes what the judge does not: a per-leg median and MAD spread over trusted r
     estimate  after N such rows, per leg the median of e and its spread (1.4826 · MAD)
     apply     each leg whose |median| clears DEAD = 3 · max(spread, FLOOR) / √N: trim by −median (the leg moves by it: the host ramps its
               trim at host/level.py RAMP under whatever the mode sends). No size limit of its own: the bound is the rows' (trusted, and
-              agreeing within the deadband); beyond MAX_ZERO the file holds it in trim_pending (host/cal/caltrim.py) until a Calibrate
+              agreeing within the deadband); beyond MAX_ZERO the file holds it in trim_pending (host/calrun/caltrim.py) until a Calibrate
               (host/camera/visionzero.py) folds it into whole turns
 
 The loop is deadbeat with its dead time waited out (each increment is the whole measured error, then fresh rows): it cannot ring.
@@ -25,7 +25,7 @@ from collections import deque
 
 import numpy as np
 
-from host.cal import caltrim
+from host.calrun import caltrim
 
 N = 6  # trusted rows per estimate (camd streams ~15 Hz: ~0.4 s)
 SETTLE = 0.05  # s: a row's exposure this long after an increment is measured against it (the read feed polls every 4 ms)

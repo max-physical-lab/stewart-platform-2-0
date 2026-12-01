@@ -1,16 +1,16 @@
 """The board calibration's still poses (`plan`: pure, moves nothing). Driving them is the hub's `calrun.board.record`
-(host/cal/boardrec.py), which uses the pure functions here.
+(host/calrun/boardrec.py), which uses the pure functions here.
 
 The poses (`design`): pose 0, each axis to + and − of BOX × scale, six mixed corners at 0.7 of it, pose 0 again (21; in the sim
 the cranks' zero comes back to ≤ 0.02° at scale 1, ≤ 0.04° at 0.5). Each is reached by a minimum-jerk move in crank space
-(≤ PEAK_SOFT deg/s, ≥ MOVE_S) and held HOLD_S: the holds are what host/cal/boardcal.py's `stills` finds.
+(≤ PEAK_SOFT deg/s, ≥ MOVE_S) and held HOLD_S: the holds are what host/calrun/boardcal.py's `stills` finds.
 
-The drive (host/cal/boardrec.py) runs PER_RUN poses per run, each built from where the legs stand; a run that aborts (write stalls
+The drive (host/calrun/boardrec.py) runs PER_RUN poses per run, each built from where the legs stand; a run that aborts (write stalls
 under load, the legs held) is sent again (at most RETRIES times). The legs end at pose 0, the landing, and are released there; a run
 that ends anywhere else is stopped (brakes, holds) and a person decides.
 Kinematic reach only: no plate collision is checked; the box was checked corner by corner for reach and branch (all 64).
 
-    uv run python -m host.cal.boardrun plan [--scale 0.5]            the poses, the thetas, the time: moves nothing
+    uv run python -m host.calrun.boardrun plan [--scale 0.5]            the poses, the thetas, the time: moves nothing
 """
 
 from __future__ import annotations

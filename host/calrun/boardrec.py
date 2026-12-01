@@ -1,6 +1,6 @@
 """calrun.board.record: the board calibration's still poses, driven by the hub.
 
-The poses and their segments are host/cal/boardrun.py's pure functions (design, segment). The preconditions:
+The poses and their segments are host/calrun/boardrun.py's pure functions (design, segment). The preconditions:
 crank-level rig; the machine off, on or stopped, with no fault; every leg within REST_TOL of pose 0; camd healthy and on the board profile.
 Then camd records the plate (POST /record, mode plate), the drives are enabled if they are off, and the poses run in blocks of PER_RUN, each
 block a traj from where the legs stand, through the crank engine (engine.start_run). A run that aborts is sent again (RETRIES); any other end
@@ -25,10 +25,10 @@ from core import durable, paths
 from host.cranklevel.rigengine import Engine
 from kin.crank import CrankIK
 from source import provenance
-from host.cal.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
+from host.calrun.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
 from core.rig import rig_of
 
-GATE = 4.0  # deg: a run's tracking limit (host/cal/boardrun.py GATE)
+GATE = 4.0  # deg: a run's tracking limit (host/calrun/boardrun.py GATE)
 RETRIES = 2  # a run that aborts is sent again this many times (write stalls under felix's load)
 REST_TOL = 3.0  # deg: each leg this close to pose 0 to start
 HOME_TOL = 0.5  # deg: the release check at the end (pose 0 to within this; this value still awaits its real-machine check)

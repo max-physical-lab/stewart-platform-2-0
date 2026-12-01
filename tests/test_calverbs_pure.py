@@ -1,4 +1,4 @@
-"""The calibration verbs (host/cal/calwrites.py), pure: a calibration file in a temporary directory (SP2_CALIBRATION), no hub, no link.
+"""The calibration verbs (host/calrun/calwrites.py), pure: a calibration file in a temporary directory (SP2_CALIBRATION), no hub, no link.
 
 cal.* reads are free; calrun.restore is off-only and at the rev the page saw. The status
 document's keys are pinned here (its golden shape)."""
@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.cal import calreads, calwrites
+from host.calrun import calreads, calwrites
 from host import verbs
 from host.served import realcmd
 from host.cal.calstore import CalStore

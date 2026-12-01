@@ -6,7 +6,7 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 from __future__ import annotations
 
 from host import leasing
-from host.cal import calreads, calwrites, zerocheck
+from host.calrun import calreads, calwrites, zerocheck
 
 
 def read(live, page, msg: dict) -> None:
@@ -28,7 +28,7 @@ def write(action: str):
     def handler(live, page, msg: dict) -> None:
         who, client = issuer(live, page)
         out = calwrites.crank_write(live, action, msg, who=who, client=client)
-        zerocheck.kick(live)  # a zero the page set is checked by a still once camd is up (host/cal/zerocheck.py)
+        zerocheck.kick(live)  # a zero the page set is checked by a still once camd is up (host/calrun/zerocheck.py)
         calreads.answer(live, page, msg, out)
     return handler
 
@@ -62,32 +62,32 @@ def restore(live, page, msg: dict) -> None:
 
 
 def lens_record(live, page, msg: dict) -> None:
-    from host.cal import caljobs  # camd's calibration requests: the lens record
+    from host.calrun import caljobs  # camd's calibration requests: the lens record
     calreads.answer(live, page, msg, caljobs.lens_record(msg))
 
 
 def fit(live, page, msg: dict) -> None:
-    from host.cal import caljobs
+    from host.calrun import caljobs
     calreads.answer(live, page, msg, caljobs.fit(str(msg["step"]), str(msg["recs"])))
 
 
 def step_run(live, page, msg: dict) -> None:
-    from host.cal import caljobs  # a bring-up step's analysis, as a job: caljobs.step_run
+    from host.calrun import caljobs  # a bring-up step's analysis, as a job: caljobs.step_run
     calreads.answer(live, page, msg, caljobs.step_run(str(msg["step"]), str(msg["name"])))
 
 
 def board_record(live, page, msg: dict) -> None:
-    from host.cal import boardrec  # the board record: its own module, loaded when one is asked for
+    from host.calrun import boardrec  # the board record: its own module, loaded when one is asked for
     calreads.answer(live, page, msg, boardrec.start(live, msg))
 
 
 def record(live, page, msg: dict) -> None:
-    from host.cal import calrecord  # the bring-up's recordings: loaded when one is asked for
+    from host.calrun import calrecord  # the bring-up's recordings: loaded when one is asked for
     calreads.answer(live, page, msg, calrecord.start(live, page, msg))
 
 
 def skip_watch(live, page, msg: dict) -> None:
-    from host.cal import skipmonitor  # the skip monitor's arming; the monitor is the rig's companion
+    from host.calrun import skipmonitor  # the skip monitor's arming; the monitor is the rig's companion
     calreads.answer(live, page, msg, skipmonitor.verb(live, msg))
 
 

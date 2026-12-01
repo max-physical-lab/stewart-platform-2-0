@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.cal import calrecord
+from host.calrun import calrecord
 from host.cal.bringup_steps import H5_REPEATS
 from host import machsel
 from core import paths

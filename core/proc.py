@@ -1,4 +1,4 @@
-"""Process groups for the job runners (tools/stages.py, host/cal/caljobs.py). A job starts in its own session, so its group id is its
+"""Process groups for the job runners (tools/stages.py, host/calrun/caljobs.py). A job starts in its own session, so its group id is its
 leader's pid and one killpg reaches the whole job, its children included."""
 
 from __future__ import annotations

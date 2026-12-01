@@ -14,7 +14,7 @@ import pytest
 
 from core import owner, paths
 from host import machsel
-from host.cal import boardcal as BC
+from host.calrun import boardcal as BC
 from host.cal import boardstore as BS
 from host.cal import calcli, calhist
 from host.link import calmodel

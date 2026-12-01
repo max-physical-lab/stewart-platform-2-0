@@ -1,6 +1,6 @@
 """Vision calibration (user 11-30), owned by the served machine: how far each leg's reading is from where the camera sees the plate.
 
-One measurement is one still from camd (host/cal/skipmonitor.py acquire: the plate held still over FRAMES frames, each paired with the machine's
+One measurement is one still from camd (host/calrun/skipmonitor.py acquire: the plate held still over FRAMES frames, each paired with the machine's
 crank angles) judged on the board model the calibration store holds (host/camera/visionwork.py, in its own child: the same judge as the skip
 monitor). Its row: per leg e_deg = true − read (deg), their rms, the still's reprojection rms_px, the corners seen, and whether the still is
 trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too, with `why`: the board is not in view (no corner in any frame),
@@ -27,9 +27,9 @@ import numpy as np
 from core import paths
 from host.cal.calstore import CalStore
 from host.camera import visionzero
-from host.cal import zerocheck
+from host.calrun import zerocheck
 from host.cal import calib
-from host.cal.skipmonitor import FRAMES, acquire
+from host.calrun.skipmonitor import FRAMES, acquire
 from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
 from host.base.stopthread import join as join_thread
@@ -152,7 +152,7 @@ class VisionCal:
         self._ask("measure")
 
     def still(self, frames: int = FRAMES) -> dict:
-        """One still now, as it is taken (host/cal/skipmonitor.py acquire: {q rad, ids, px raw, mono, frames}), not judged: the geometric
+        """One still now, as it is taken (host/calrun/skipmonitor.py acquire: {q rad, ids, px raw, mono, frames}), not judged: the geometric
         identification's (host/analysis/geomrec.py). No still: {why, seen, corners, paired}. Taken on the caller's thread (at most ACQUIRE_S)."""
         if self.busy or self._asked.is_set():
             raise ValueError(f"cal.vision.still: busy ({(self.progress or {}).get('job', 'measuring')}): wait for it")
@@ -162,7 +162,7 @@ class VisionCal:
         return st if "q" in st else {**st, "why": no_still(st)}
 
     def check_zeros(self) -> None:
-        """The zeros check (host/cal/zerocheck.py) on the thread; ValueError while it is busy."""
+        """The zeros check (host/calrun/zerocheck.py) on the thread; ValueError while it is busy."""
         self._ask("zerocheck")
 
     def calibrate(self, who: str | None = None, client: str | None = None) -> None:
@@ -262,7 +262,7 @@ def _store_tau(store_path: str, lag) -> str | None:
 
 
 def no_still(st: dict) -> str:
-    """Why acquire took no still (host/cal/skipmonitor.py acquire's {seen, corners, paired})."""
+    """Why acquire took no still (host/calrun/skipmonitor.py acquire's {seen, corners, paired})."""
     if not st["seen"]:
         return "board not detected"
     if not st.get("paired"):

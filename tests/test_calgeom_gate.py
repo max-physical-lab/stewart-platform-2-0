@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from host.link import calgeom
-from host.cal import calib, rezero
+from host.cal import calib
+from host.calrun import rezero
 from host import machsel
 from host.cal.calstore import CalStore
 from host.served.realsession import Session

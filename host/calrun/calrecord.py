@@ -18,8 +18,8 @@ from typing import Any
 
 from core import durable, paths
 from host.cal.bringup_steps import H5_REPEATS
-from host.cal.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
-from .calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
+from host.calrun.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
+from host.calrun.calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
 
 RUNS = "runs"  # the folder under the calibration file's directory (ident/ctx.py Ctx.runs)
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
@@ -97,7 +97,7 @@ def _write(name: str, doc: dict) -> Path:
 
 
 def can(live, page, msg: dict) -> dict:
-    """The CAN poll (host/cal/canpoll.py poll_can, the hub's machine): six reads over half a second. TEC and REC are not read off the G474
+    """The CAN poll (host/calrun/canpoll.py poll_can, the hub's machine): six reads over half a second. TEC and REC are not read off the G474
     yet (None: analyse_can says so, a warning)."""
 
     s = _session(live)
@@ -228,7 +228,7 @@ def camera(live, page, msg: dict) -> dict:
     With `collect`, the finished tape is written as the analyser's file (ident/step_camera.py)."""
     import numpy as np
 
-    from host.cal import calmarks
+    from host.calrun import calmarks
     from host.cal.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)
 
     part = msg.get("part", "holds")
@@ -272,7 +272,7 @@ def legmap(live, page, msg: dict) -> dict:
     import numpy as np
 
     from kin.crank import CrankIK  # numpy and the IK: the real hub's process loads no simulator
-    from host.cal import calmarks
+    from host.calrun import calmarks
     from host.served import realcmd
     from core.rig import rig_of  # the served rig (the real hub's own read of rig.json)
     from host.cal import legmap_pose

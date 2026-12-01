@@ -315,7 +315,7 @@ def main() -> None:
     if not os.environ.get("SP2_STATE_DIR"):
         raise SystemExit("geomrec: run with the hub's state, SP2_STATE_DIR=~/sp2-state (real) or ~/sp2-state/sim (sim): its store and board dir")
     from host.cal import geomstore as GS
-    from host.cal.calreads import store
+    from host.calrun.calreads import store
     from host.client.api import Client
     from host.client.cli import hub_url
     from core.rig import rig_of

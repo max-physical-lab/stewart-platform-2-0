@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.cal import skipwatch as SW
+from host.calrun import skipwatch as SW
 from host.cal.skiprule import TRUST_PX
 from host.cal.stills import MIN_IDS
 from host.camera import visiondelay as VD
@@ -28,7 +28,7 @@ ZERO = np.radians([1.0, -1.0, 1.0, -1.0, 1.0, -1.0])  # a 1° encoder zero error
 
 
 def _judge(rig) -> SW.Model:
-    """The judge the production rows use (host/cal/skipwatch.py Model.crank_error, run by host/camera/visionwork.py), on the sim's board:
+    """The judge the production rows use (host/calrun/skipwatch.py Model.crank_error, run by host/camera/visionwork.py), on the sim's board:
     the nominal placement, the rig's camera with no slab-free lens, the rods as the rig has them."""
     cam0 = Camera(rig)
     intr = Intrinsics(cam0.K, np.zeros(5), (cam0.w, cam0.h), 0.0, 0, False)

@@ -1,4 +1,4 @@
-"""Calibration jobs (host/cal/caljobs.py): one at a time, in their own session, progress from the script's PROGRESS lines; the lens record's
+"""Calibration jobs (host/calrun/caljobs.py): one at a time, in their own session, progress from the script's PROGRESS lines; the lens record's
 checks happen before camd is asked (no camera here: the refusals are the test's). The fit and step jobs are not started here."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from core.proc import group_alive
-from host.cal import caljobs
+from host.calrun import caljobs
 from tests.waiting import holds_within
 
 

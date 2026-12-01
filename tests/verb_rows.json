@@ -142,7 +142,7 @@
       "step": "enum",
       "recs": "str"
     },
-    "summary": "a fit of recorded boards (host.cal.boardcal lens|selfcal, skipwatch baseline), as a job",
+    "summary": "a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job",
     "choices": {
       "step": [
         "lens",
@@ -198,7 +198,7 @@
       "leg": "leg",
       "deg": "num"
     },
-    "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/cal/caltrim.py; the crank rig: while it is on)",
+    "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/calrun/caltrim.py; the crank rig: while it is on)",
     "bounds": {
       "leg": [
         0.0,
@@ -245,7 +245,7 @@
       "expect_rev?": "int",
       "keep_fraction?": "bool"
     },
-    "summary": "make legs read the given theta (host/cal/rezero.py: the only re-zero)",
+    "summary": "make legs read the given theta (host/calrun/rezero.py: the only re-zero)",
     "choices": {
       "source": [
         "manual",

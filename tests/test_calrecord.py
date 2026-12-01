@@ -1,4 +1,4 @@
-"""host/cal/calrecord.py (calrun.record): the RECORDABLE table against ident's steps, the refusals, and the recorders on a
+"""host/calrun/calrecord.py (calrun.record): the RECORDABLE table against ident's steps, the refusals, and the recorders on a
 fake session (the can poll and the h5 repeat write what ident's analysers read; servo's collect refuses a missing tape). Pure."""
 
 from types import SimpleNamespace
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.cal import calrecord
+from host.calrun import calrecord
 from host.cal.bringup_steps import H5_REPEATS
 from core import paths
 from host.cal.calfile import STEPS

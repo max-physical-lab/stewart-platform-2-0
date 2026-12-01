@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.cal import caltrim
+from host.calrun import caltrim
 from host.link import calmodel
 from host.camera import visiontrim as VT
 from host.emu.cmachine import CMachine

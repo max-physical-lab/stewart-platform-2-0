@@ -3,7 +3,7 @@ calibration store's validate section (actor calrun:validate, no host key)."""
 
 import pytest
 
-from host.cal import caljobs
+from host.calrun import caljobs
 from host.link import calmodel
 from host import verbs
 from host.cal.calstore import ACTOR_KEYS, CalStore

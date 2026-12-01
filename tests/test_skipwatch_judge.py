@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.cal import skipwatch as SW
+from host.calrun import skipwatch as SW
 from plant.plant import ASSETS
 
 GOLD = json.loads((Path(__file__).parent / "skipwatch_judge_golden.json").read_text())

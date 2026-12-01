@@ -60,7 +60,7 @@ def calibrate(target: Target, frames, through_cover: bool = True, rational: bool
     `rational`: the 8-coefficient model (wide lenses whose edge 5 coefficients leave over ~0.5 px).
     `K0`: hold the focal length and principal point at this K, fit the distortion only: for views that are all nearly face-on
     at one distance (the board on the plate), where f trades with the distance and the center with the camera's turn. Those
-    trades are what host/cal/boardcal.py's self-calibration fits anyway (the camera's pose, the board's scale)."""
+    trades are what host/calrun/boardcal.py's self-calibration fits anyway (the camera's pose, the board's scale)."""
     board, det = target.board(), detector(target)
     corners3 = np.asarray(board.getChessboardCorners(), np.float32)
     obj, img, size = [], [], None

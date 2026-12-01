@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.cal import calrecord
+from host.calrun import calrecord
 from host.tapes import holdtap
 from core import paths
 from host.cal.levelhold import START, WINDOW

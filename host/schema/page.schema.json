@@ -709,7 +709,7 @@
           "type": "integer"
         },
         "zeros": {
-          "description": "the zeros check (host/cal/zerocheck.py): unverified after a re-zero until a still taken after it reads the legs within the threshold; reason says why it refuses Enable and driving (null when verified or no calibration).",
+          "description": "the zeros check (host/calrun/zerocheck.py): unverified after a re-zero until a still taken after it reads the legs within the threshold; reason says why it refuses Enable and driving (null when verified or no calibration).",
           "type": "object",
           "required": ["unverified", "reason"],
           "properties": {

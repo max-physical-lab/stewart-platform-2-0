@@ -31,12 +31,12 @@ from dataclasses import replace
 
 import numpy as np
 
-from ..link import calmodel
-from ..link.calmodel import TURN, Calib, CalibrationError  # (one crank turn, the motor's through the 1:16 belt: host/link/calmodel.py has the one definition)
-from . import zerocheck
-from .calstore import CalStore, origin_of
-from .camnoise import STILL  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
-from ..link.wire import N, QOK_ALL
+from host.link import calmodel
+from host.link.calmodel import TURN, Calib, CalibrationError  # (one crank turn, the motor's through the 1:16 belt: host/link/calmodel.py has the one definition)
+from host.calrun import zerocheck
+from host.cal.calstore import CalStore, origin_of
+from host.cal.camnoise import STILL  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
+from host.link.wire import N, QOK_ALL
 
 TOLERANCE = math.radians(1.0)  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
 ACTOR = "host:rezero"
@@ -100,7 +100,7 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
 
 def _set_legs(legs, new: Calib):
     """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. The zeros it makes
-    are unverified until a still checks them (`zeros`: the rev this write will be, host/cal/zerocheck.py)."""
+    are unverified until a still checks them (`zeros`: the rev this write will be, host/calrun/zerocheck.py)."""
     def apply(doc: dict) -> None:
         turns, zero = list(doc["turns"]), list(doc["zero"])
         for i in legs:
@@ -201,7 +201,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
                         raise
                     doc = landed
                 session.calib = m.calib = replace(new, rev=doc["rev"])
-                m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/cal/zerocheck.py)
+                m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/calrun/zerocheck.py)
                 if session.keeper is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
                     session.keeper.seed(session.calib, doc["rev"])
                 with session.runner.lock:

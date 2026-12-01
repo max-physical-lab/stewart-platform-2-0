@@ -34,7 +34,7 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
                only to an `off`/`booting` G474 that reports another `cfg`; to a powered one reporting another `cfg`
                it refuses to connect (the operator stops and releases it, or power-cycles it).
   0x04 ORIGIN  seq u16, turns 6 x i16 (NO_TURN: that leg is left alone)                         -> REPLY
-               The live re-zero of crank turns (host/cal/rezero.py): "leg i's whole turn, in the frame you report, is k". The G474
+               The live re-zero of crank turns (host/calrun/rezero.py): "leg i's whole turn, in the frame you report, is k". The G474
                sets that leg's q to (q mod one 22.5 deg turn) + k turns, moving its offset and slew base with it, so what the drive is
                told is unchanged and nothing moves; its `turns` (and the CRC in STATUS.cfg) become k, which is what a boot at this pose
                needs. Absolute, so asking again is harmless. Allowed only while no leg is driven: `off`, or `stopped`.

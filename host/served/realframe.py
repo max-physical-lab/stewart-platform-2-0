@@ -13,7 +13,7 @@ import numpy as np
 
 from control.balancer import ControlSpec
 
-from host.cal import zerocheck
+from host.calrun import zerocheck
 from host.emu import emutime, emuworld
 from host import leasing, modereg, robotjson
 from ..safety import modegate

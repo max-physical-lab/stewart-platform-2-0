@@ -26,7 +26,7 @@ from typing import Any
 
 import numpy as np
 
-from host.cal import zerocheck
+from host.calrun import zerocheck
 from host.excite import home as stream_home
 
 from .. import scriptmath
@@ -133,7 +133,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
     s.require_on()
-    if (why := zerocheck.gate(live)) is not None:  # a script drives: its zeros are checked first (host/cal/zerocheck.py)
+    if (why := zerocheck.gate(live)) is not None:  # a script drives: its zeros are checked first (host/calrun/zerocheck.py)
         raise ValueError(f"script: {why}")
     pr = params_for(name, msg)
     script = build(name, pr)

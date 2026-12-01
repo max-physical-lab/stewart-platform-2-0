@@ -16,7 +16,7 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
 `legmap`, `sign`, `turns` and `current_ma` go to the G474 in a CONFIG frame at every connect (host/link/wire.py: the firmware
 applies them; it reports the CRC it holds, and the host refuses to drive a G474 that holds another); `zero`
 is the host's own (Host.cal). A leg that reads wrong by whole turns (moved while the G474 was off, or calibrated by eye) is re-zeroed live,
-in any state, by host/cal/rezero.py (ORIGIN: nothing moves; it saves `turns` and `zero`). To change the working current: edit `current_ma`, Release the machine (off), reconnect:
+in any state, by host/calrun/rezero.py (ORIGIN: nothing moves; it saves `turns` and `zero`). To change the working current: edit `current_ma`, Release the machine (off), reconnect:
 the host sends the new CONFIG to the off G474, whose boot provisions every drive again (0x83, RAM only: each drive's
 flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else <state>/calibration.json.
 `write_host` writes through host/cal/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).

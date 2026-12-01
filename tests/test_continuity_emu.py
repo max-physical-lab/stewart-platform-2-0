@@ -13,9 +13,9 @@ import pytest
 
 from host.safety import continuity as c
 from host import machsel
-from host.cal import rezero
+from host.calrun import rezero
 from host.served.realsession import Session
-from host.cal.rezero import TURN
+from host.calrun.rezero import TURN
 from tests.waiting import holds_within
 
 ALL = 0x3F  # == host.link.wire.QOK_ALL
@@ -164,7 +164,7 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     from dataclasses import replace
     from types import SimpleNamespace
 
-    from host.cal import calwrites
+    from host.calrun import calwrites
 
     s = emu
     s.clock.sleep(5.0)

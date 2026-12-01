@@ -1,8 +1,8 @@
 """The calibration writes (`calrun.trim`, `calrun.current`, `calrun.zero.apply`, `calrun.restore`): every one goes
 through host/cal/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
-Split from the former calverbs module (33c92382): the reads are host/cal/calreads.py, the other calrun actions host/cal/calhandlers.py, the dispatch the verb
+Split from the former calverbs module (33c92382): the reads are host/calrun/calreads.py, the other calrun actions host/calrun/calhandlers.py, the dispatch the verb
 registry (host/served/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/cranklevel/rigengine.py) and act on it; `crank_write` is the
-crank-level rig's door (its lock, its own checks; the skip source is host/cal/skipapply.py's); on the platform rig zero.apply alone goes through,
+crank-level rig's door (its lock, its own checks; the skip source is host/calrun/skipapply.py's); on the platform rig zero.apply alone goes through,
 to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
 
 A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.cal import calhist, rezero
+from host.cal import calhist
+from host.calrun import rezero
 from host.link import wire
 from host.cal import calib as _calib
 from host.link import calmodel
-from host.cal.calreads import store
+from host.calrun.calreads import store
 from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from core.profile import min_jerk
 from host.base.refused import Refused
@@ -26,7 +27,7 @@ from host.cranklevel.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
-ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/cal/skipapply.py); landing (the reads confirmed)
+ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/calrun/skipapply.py); landing (the reads confirmed)
 
 
 def _save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
@@ -117,7 +118,7 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None) -> str:
 def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expect_rev: int | None, keep_fraction: bool = False,
                source: str = "manual", origin: dict | None = None) -> str:
     """calrun.zero.apply{source:"manual"}: make `legs` read `truth_deg` (theta, deg; the page's operator measured them). Refused unless the
-    machine is off or stopped and the file's rev is `expect_rev`. The only route to host/cal/rezero.py's rezero.
+    machine is off or stopped and the file's rev is `expect_rev`. The only route to host/calrun/rezero.py's rezero.
     source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
     as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
     one, or one lost; host/safety/lastpose.py seed)."""
@@ -192,14 +193,14 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
 
 def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None) -> str:
     """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine (the skip source is
-    host/cal/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
+    host/calrun/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
     from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
 
     org = origin_of(str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client)  # (the page's ask, for every write it makes)
     if live.crank is None and action == "zero.apply":
         return platform_zero(live, msg, org)
     if live.crank is None and action == "trim":
-        from host.cal import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)
+        from host.calrun import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)
 
         return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org)
     if live.crank is None:
@@ -213,7 +214,7 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     # The tick stalls for that write (the known stall: see calwrites.zero_apply)
     with eng.lock:
         if msg.get("source") == "skip":
-            from host.cal import skipapply  # the skip's zero, from the monitor's pending decision
+            from host.calrun import skipapply  # the skip's zero, from the monitor's pending decision
 
             return skipapply.apply(live, eng, msg, origin=org)
         if msg.get("source") not in ("manual", "landing"):

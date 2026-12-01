@@ -11,7 +11,7 @@ import pytest
 
 from hw.camera import Camera
 from host.applied import Applied
-from host.cal import skipwatch as SW
+from host.calrun import skipwatch as SW
 from host.cal.calfile import STEPS, CalFile, Outcome
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target

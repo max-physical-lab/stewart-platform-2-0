@@ -77,7 +77,7 @@ def cards(vb, p: dict, rig: dict, doc: dict, st: dict) -> dict:
 
 
 def anchor(data: Path = DATA) -> dict:
-    from host.cal.skipwatch import with_rods
+    from host.calrun.skipwatch import with_rods
     from space.scene import home_pose
 
     rig, doc = _rig(), D.store(data)

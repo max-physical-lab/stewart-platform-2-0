@@ -1,4 +1,4 @@
-"""host/cal/caltrim.py: the platform rig's trim is an increment taken in any state (user 11-30) — during a move it moves that leg by the trim
+"""host/calrun/caltrim.py: the platform rig's trim is an increment taken in any state (user 11-30) — during a move it moves that leg by the trim
 on top of whatever the mode sends; increments add up in memory, and the file takes the running zero (whatever other writer came between,
 and never stacked on a pending trim no session ran); beyond MAX_ZERO the file holds it in trim_pending; without a file the trim is the
 session's."""
@@ -10,7 +10,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.cal import calib, caltrim
+from host.cal import calib
+from host.calrun import caltrim
 from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.emu.cmachine import CMachine

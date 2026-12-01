@@ -1,4 +1,4 @@
-"""host/cal/boardcal.py on a synthetic camd recording: a plate turned by hand through 20 still poses about pose 0 (drives off),
+"""host/calrun/boardcal.py on a synthetic camd recording: a plate turned by hand through 20 still poses about pose 0 (drives off),
 the legs' encoders wrong by whole turns and fractions, the camera off its CAD place, the board on its backing. The stills are
 found in the frame stream, and the cranks' zero, the camera and the board come back with nothing trusted."""
 
@@ -10,7 +10,7 @@ import pytest
 
 from hw.camera import Camera
 from kin.crank import CrankIK
-from host.cal import boardcal as BC
+from host.calrun import boardcal as BC
 from host.cal import boardhome as BH
 from host.sense.geometry import lens
 from host.sense.geometry import moved
@@ -115,7 +115,7 @@ def test_retime_takes_theta_from_the_ticks_inside_a_run(tmp_path):
 
 
 def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
-    from host.cal import boardrun as BR
+    from host.calrun import boardrun as BR
 
     P = BR.design(0.5)
     th = BR.thetas(CrankIK(rig_json), P)

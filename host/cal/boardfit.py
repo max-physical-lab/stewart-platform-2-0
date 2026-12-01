@@ -43,7 +43,7 @@ class BoardCal:
 
     @classmethod
     def of_baseline(cls, cam, board, rms_px: float, views: int, target: dict | None, through_cover: bool) -> BoardCal:
-        """The board as a fitted baseline (host/cal/skipwatch.py) or the store's board.model holds it: the judge's and applied.camera's
+        """The board as a fitted baseline (host/calrun/skipwatch.py) or the store's board.model holds it: the judge's and applied.camera's
         one construction. A missing target is the default board (the store's older files)."""
         return cls(np.r_[cam, board].astype(float), None, float(rms_px), int(views), Target(**(target or {})), bool(through_cover))
 

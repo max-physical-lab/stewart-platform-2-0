@@ -92,9 +92,9 @@ OWNERS: dict[str, str | None] = {
     "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/machine/timing.py", "CAN_BIT_RATE": "hw/can.py",
     "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
     "HZ": "host/cranklevel/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
-    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/world/launch.py", "BOARD_DT": "host/cal/boardrun.py",
+    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/world/launch.py", "BOARD_DT": "host/calrun/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
-    "PEAK": "host/cal/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
+    "PEAK": "host/calrun/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
     "HOLD_ERR": "host/base/rigdata.py", "RAMP_ERR": "host/base/rigdata.py", "TH_MIN": "host/base/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
     "TH_MAX": "host/base/rigdata.py", "MOVE_PEAK_MAX": "host/base/rigdata.py", "RUN_PEAK": "host/base/rigdata.py",
     "TRIM_PEAK": "host/base/rigdata.py", "TRAJ_TH_MAX": "host/base/rigdata.py",

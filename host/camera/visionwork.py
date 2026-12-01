@@ -1,6 +1,6 @@
 """The skip monitor's judge, in a child process of its own: one still's crank errors against the legs the host drives: the
 geometric identification the session applies (host/applied.py geom, passed with each still: host/cal/geomjudge.py GeomModel, 12-01), else
-the board model the baseline fit wrote in the store (host/cal/skipwatch.py Model). The judge never takes an identification the host does not
+the board model the baseline fit wrote in the store (host/calrun/skipwatch.py Model). The judge never takes an identification the host does not
 drive (one accepted after the session opened is the next session's): its errors are in the host's frame. `model_kind` says what a store holds.
 
 Only this child imports the models (mujoco, cv2, scipy, and the identified legs' kernels); the server takes numbers back through host/base/worker.py, never the model. The
@@ -28,12 +28,12 @@ from host.cal.skiprule import LIMIT, TRUST_PX
 
 if TYPE_CHECKING:
     from host.cal.geomjudge import GeomModel
-    from host.cal.skipwatch import Model  # (mujoco and numba: imported here, in the child, only)
+    from host.calrun.skipwatch import Model  # (mujoco and numba: imported here, in the child, only)
 
 
 def model_kind(doc: dict) -> str | None:
     """Which model judges a still: "geom" (the store's accepted geometric identification, host/cal/geomjudge.py), else "board" (the
-    vision fit's board.model, host/cal/skipwatch.py Model), else None (none installed)."""
+    vision fit's board.model, host/calrun/skipwatch.py Model), else None (none installed)."""
     if geomread.accepted(doc):
         return "geom"
     return "board" if isinstance(doc.get("board", {}).get("model"), dict) else None
@@ -64,7 +64,7 @@ class VisionWork:
                 from host.cal.geomjudge import GeomModel as _Geom  # (cv2, scipy: in the child only)
                 self._model = _Geom.from_store(geom, self.rig)
             else:
-                from host.cal.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only
+                from host.calrun.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only
                 self._model = _Model.from_store(doc, self.rig)
             self._key, self.kind = key, kind
         return self._model

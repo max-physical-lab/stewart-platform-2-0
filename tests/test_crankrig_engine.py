@@ -1,6 +1,6 @@
 """The crank-level rig's engine, pure: a stub machine that follows (or refuses to follow) its commands, a fake clock, no link, no assets.
 
-What it pins (host/cranklevel/rigengine.py, rigverbs.py; host/cal/calwrites.py): an Enable holds where the legs lie; a move reaches its theta
+What it pins (host/cranklevel/rigengine.py, rigverbs.py; host/calrun/calwrites.py): an Enable holds where the legs lie; a move reaches its theta
 along the min-jerk ramp; a leg that does not follow its command beyond the limit is braked (stop, holding) and the loop reports it; a
 release is the machine's own (its refusal reaches the caller); the verb table lets a platform rig refuse the legs verbs by name."""
 
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from host import verbs
-from host.cal.calwrites import ZERO_SOURCES, current, zero_apply
+from host.calrun.calwrites import ZERO_SOURCES, current, zero_apply
 from host.cranklevel import rigverbs as crank
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
@@ -211,7 +211,7 @@ def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name
     assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig
     assert verbs.allowed(v, "real", verbs.CRANK) is None and verbs.allowed(v, "real", verbs.PLATFORM) is None
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs
-    assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/cal/caltrim.py)
+    assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/calrun/caltrim.py)
     assert str(verbs.allowed(verbs.find({"type": "power", "action": "recover"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
 
 

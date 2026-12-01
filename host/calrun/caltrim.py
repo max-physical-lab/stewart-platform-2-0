@@ -10,7 +10,7 @@ The file follows on a thread of its own: each write takes the running zero as it
 writer on this hub — re-zero, zero apply, restore, trims — keeps it current), retried while the store is busy. Not an increment on the
 file's own zero: a restart runs the file's `zero` and only reports `trim_pending`, so an increment on a pending one stacked on what no
 session ran (11-30, real machine: leg 1's −18° knock written twice, −44.5°). Beyond MAX_ZERO the file keeps its last zero in range and
-`trim_pending` holds the running six (host/cal/calwrites.py _save_zero's rule). Without a file (the emulator) the trim is the host's only.
+`trim_pending` holds the running six (host/calrun/calwrites.py _save_zero's rule). Without a file (the emulator) the trim is the host's only.
 """
 
 from __future__ import annotations

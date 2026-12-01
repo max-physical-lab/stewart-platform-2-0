@@ -18,7 +18,7 @@ link.json): a fit of a record still going on (the data is live: analyse it as it
 directory, nothing else.
 
     uv run python -m host.cal.geomfit geom <record dir> [<record dir> ...] [--no-write]
-    (calrun.fit geom NAME[,NAME]: the same, as a job of the hub: host/cal/caljobs.py)"""
+    (calrun.fit geom NAME[,NAME]: the same, as a job of the hub: host/calrun/caljobs.py)"""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ FREE = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "pla
 
 
 def progress(stage: str, f: float) -> None:
-    print(f"PROGRESS {stage} {f:.2f}", flush=True)  # (host/cal/caljobs.py reads these)
+    print(f"PROGRESS {stage} {f:.2f}", flush=True)  # (host/calrun/caljobs.py reads these)
 
 
 def load(dirs: list[Path]) -> tuple[list[dict], list[dict], bool]:

@@ -1,6 +1,6 @@
 // The Calibrate card's legs: one row per leg from cal.status (zero, turns, the current), and the
 // writes it may make: the current (calrun.current, drives off), zero apply (calrun.zero.apply, manual: the rev the page saw), a trim
-// per leg (calrun.trim: an increment taken in any state, a move, Stream, Balance or Auto too: host/cal/caltrim.py; presses add up, each
+// per leg (calrun.trim: an increment taken in any state, a move, Stream, Balance or Auto too: host/calrun/caltrim.py; presses add up, each
 // one sent as it is pressed). Calibration writes live here only (the Legs card owns motion). Each message is built by
 // verbMsg from the host's verb row (its bounds and defaults, never copied here); a refusal comes back as the host's words (refusals.js).
 import { LEGS } from '../common.js';

@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 
 from host import machsel
-from host.cal import rezero, zerocheck
+from host.calrun import rezero, zerocheck
 from host.cal.calstore import CalStore
-from host.cal.rezero import TURN
+from host.calrun.rezero import TURN
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 

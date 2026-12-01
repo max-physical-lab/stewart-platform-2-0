@@ -1,5 +1,5 @@
 """The vision calibration's Calibrate (user 11-30: the Calibrate window's Vision mode calibrates the machine, not only measures it): the legs
-the camera sees off by LIMIT or more are re-zeroed to where it sees them (host/cal/rezero.py, the only re-zero), and the result is measured again.
+the camera sees off by LIMIT or more are re-zeroed to where it sees them (host/calrun/rezero.py, the only re-zero), and the result is measured again.
 
 Computes what the judge does not: the two-still agreement, the re-zero of the legs past LIMIT, and the verify still (the judge gives one still's errors).
 
@@ -7,7 +7,7 @@ Computes what the judge does not: the two-still agreement, the re-zero of the le
                        taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within camnoise.STILL
                        (nothing moved between them). The truth is their mean: q_read + e.
     apply              the legs with |e| ≥ LIMIT (the skip rule's: one still's worst on the baseline recordings, host/cal/skiprule.py), re-zeroed
-                       to that truth (host/cal/calwrites.py _zero: off or stopped, at the rev it started from; an `on` machine is stopped first
+                       to that truth (host/calrun/calwrites.py _zero: off or stopped, at the rev it started from; an `on` machine is stopped first
                        and left stopped, holding). Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
     verify             one more still: every leg within LIMIT, or the job says which are not.
 
@@ -21,7 +21,7 @@ import math
 
 import numpy as np
 
-from host.cal import calwrites
+from host.calrun import calwrites
 from host.cal.calstore import origin_of
 from host.cal.skiprule import LIMIT, SIGMA_STILL
 
@@ -72,7 +72,7 @@ def camera_model(session=None) -> dict:
     """The camera model the legs were measured by, named by the store: the rev of the file it is in, and a digest of its sections (lens,
     board, camera). The verify still judges by this model, so a re-zero made by a model that is wrong names that model."""
     from host.cal import calhist
-    from host.cal.calreads import store
+    from host.calrun.calreads import store
     doc = store(session).read()
     sections = {k: doc.get(k) for k in ("lens", "board", "camera")}
     return {"rev": doc.get("rev"), "key": calhist.digest(calhist.canonical(sections))[:16]}

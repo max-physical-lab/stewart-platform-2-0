@@ -1,4 +1,4 @@
-"""The skip monitor (host/cal/skipmonitor.py), with no camera, no judge child and no machine: when it checks (the landing trigger, θ-based,
+"""The skip monitor (host/calrun/skipmonitor.py), with no camera, no judge child and no machine: when it checks (the landing trigger, θ-based,
 once per arrival), what it logs, that a judge that fails is not judged and the watcher lives, and that a decision waits as pending: the monitor
 never writes it itself."""
 
@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.base import stopthread
-from host.cal import skipmonitor as sm
+from host.calrun import skipmonitor as sm
 from host.cranklevel.rigmap import to_target
-from host.cal.skipmonitor import SkipMonitor, due
+from host.calrun.skipmonitor import SkipMonitor, due
 
 HOME_TH = np.array([16.0] * 6)  # θ of pose 0
 

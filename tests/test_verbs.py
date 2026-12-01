@@ -101,8 +101,8 @@ def test_verbs_imports_nothing_heavy():
 
 def test_real_dispatch_has_no_shadowed_branch():
     """realcmd dispatches by the verb registry (realcmd.REAL_HANDLERS): one handler per row name, so no branch can shadow another (its
-    old `calrun` branch and function were, behind `cal or calrun`). Every calrun action resolves to host/cal/calhandlers.py's own handler."""
-    from host.cal import calhandlers
+    old `calrun` branch and function were, behind `cal or calrun`). Every calrun action resolves to host/calrun/calhandlers.py's own handler."""
+    from host.calrun import calhandlers
     from host.served import realcmd
     from host import verbs
 

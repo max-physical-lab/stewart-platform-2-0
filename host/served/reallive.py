@@ -65,7 +65,7 @@ class RealLive:
         self.hold_tap = None  # a level hold's per-tick record (host/tapes/holdtap.py), under runner.lock
         self.stage_max: str | None = None  # --stage-max: the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
-        self.board = None  # the board record running or last run (host/cal/boardrec.py; calhandlers.board_record)
+        self.board = None  # the board record running or last run (host/calrun/boardrec.py; calhandlers.board_record)
         self.rig_kind = "platform"  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
         self.crank = None
         self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
@@ -405,7 +405,7 @@ class RealLive:
             self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
             done = trial_done
             if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
-                from ..cal import calrecord
+                from host.calrun import calrecord
                 t_release = ht.release_time()  # the proposed release (host/tapes/holdtap.py); the trial's start when none is seen
                 ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
         if rec is not None:

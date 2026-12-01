@@ -45,8 +45,8 @@ class RealMachine(Supervisor):
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None,
                  log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         super().__init__(connect, calib, clock, log, link_timeout)
-        self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/cal/rezero.py)
-        self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/cal/zerocheck.py): Enable and driving are refused
+        self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
+        self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
         self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
 
     def adopt(self, calib: Calib) -> bool:

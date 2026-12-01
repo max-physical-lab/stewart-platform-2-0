@@ -1,4 +1,4 @@
-"""Re-zeroing cranks live (host/cal/rezero.py): the plan is pure; the operation runs on the emulated G474 (the C firmware), off and stopped,
+"""Re-zeroing cranks live (host/calrun/rezero.py): the plan is pure; the operation runs on the emulated G474 (the C firmware), off and stopped,
 with nothing moving, the calibration saved, and the host's zero following. A failure leaves the machine as it was (the journal)."""
 
 import math
@@ -10,9 +10,9 @@ import pytest
 from host.cal import calib as C
 from host.link import calmodel
 from host import machsel
-from host.cal import rezero
+from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
-from host.cal.rezero import TURN
+from host.calrun.rezero import TURN
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 
@@ -51,7 +51,7 @@ def _verify_zeros(s, monkeypatch) -> None:
     """A still taken after the re-zero that reads every leg on the camera (zero error): the hub's own check clears the hold."""
     from types import SimpleNamespace
     from host.camera import visionzero
-    from host.cal import zerocheck
+    from host.calrun import zerocheck
     monkeypatch.setattr(visionzero, "_still", lambda vc, label: {"e_deg": [0.0] * 6, "ok": True, "trusted": True})
     out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
     assert out["ok"] and s.machine.zeros_unverified is None
@@ -88,7 +88,7 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
             return send(q, t)
 
         s.machine.send = rec
-        assert s.machine.zeros_unverified is not None  # a re-zero's zeros wait for a still (host/cal/zerocheck.py)
+        assert s.machine.zeros_unverified is not None  # a re-zero's zeros wait for a still (host/calrun/zerocheck.py)
         _verify_zeros(s, monkeypatch)
         s.drive_power("enable")  # holds where it is: in the new frame, no leg is sent anywhere
         s.clock.sleep(2.0)

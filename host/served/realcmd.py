@@ -11,7 +11,7 @@ REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are ho
 
 from __future__ import annotations
 
-from ..cal import calhandlers
+from host.calrun import calhandlers
 from host.emu import emureset, emutime, emuworld
 from host import leasing, powerverb, rangeverb, scriptverb, streamverb, verbs
 from . import emuadmit
@@ -86,7 +86,7 @@ def fw_log(live, page, msg: dict) -> None:
     except realmachine.DiagRefused as e:
         raise ValueError(str(e)) from e
     live._out({"type": "fw", "to": page, **got, "id": msg.get("id"), "ok": True, "data": got})  # (id/ok/data: the answer convention
-    # host.client ask waits on, host/cal/calreads.py answer; the page reads text/complete at the top level)
+    # host.client ask waits on, host/calrun/calreads.py answer; the page reads text/complete at the top level)
 
 
 def ladder(live, page, msg: dict) -> None:

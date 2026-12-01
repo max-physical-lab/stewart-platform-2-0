@@ -1,6 +1,6 @@
 """Steps 1-2: the wiring and CAN check, and the H5 power-off back-drive test (docs/bringup.md §1, §1.1, §9 H5).
 
-`poll_can` (host/cal/canpoll.py) is written against the Machine protocol (host/machine/machine.py), so the real machine's object goes in where the
+`poll_can` (host/calrun/canpoll.py) is written against the Machine protocol (host/machine/machine.py), so the real machine's object goes in where the
 simulated one does. `record_*` are the `--sim` recordings; `analyse_*` read the files either way.
 """
 
@@ -14,14 +14,14 @@ import numpy as np
 from core import durable
 from host.cal.calfile import Outcome
 from host.cal.bringup_steps import H5_REPEATS
-from host.cal.canpoll import STILL_DEG, poll_can
+from host.calrun.canpoll import STILL_DEG, poll_can
 from .ctx import Ctx
 
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
 H5_PASS, H5_WARN, H5_FELL = 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
 
 RECIPE_CAN = ("Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/machine/realmachine.py):\n"
-              "  from host.cal.canpoll import poll_can; import time, json\n"
+              "  from host.calrun.canpoll import poll_can; import time, json\n"
               "  json.dump(poll_can(m, time.sleep, tec=…, rec=…, addresses=[…6 CAN ids…], firmware='…'), open('<dir>/runs/can.json','w'))\n"
               "(TEC/REC from the G474's CAN peripheral; one unanswered request per drive: lessons-from-1.0 A)")
 RECIPE_H5 = ("H5, plate at home, drives enabled: move to home, record 0x35->crank deg of all six, cut the drives' power (`release`),\n"
