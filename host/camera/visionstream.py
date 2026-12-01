@@ -1,6 +1,8 @@
 """The vision calibration's Live as a stream (replaces the back-to-back stills of host/camera/visioncal.py): every detection camd makes is paired
 with the crank angles at ITS exposure, judged, and kept as one row carrying its own uncertainty.
 
+Computes what the judge does not: every detection as a timed row (crank at its τ-shifted exposure, σ from crank speed), streamed.
+
     t_exp   = t_recv − τ           τ: host/camera/visiondelay.py's estimate (tau_s, tau_sd_s); until one is measured 0 (the row's tau_known)
     q, v    = ReadHistory.at(t_exp) the G474's stamped reads around the exposure (host/link/readhist.py); NaN: no trusted pair → not ok
     e       = judge(q, ids, px)     host/camera/visionwork.py in its child: e = true − q (deg), rms_px (the board model's reprojection)

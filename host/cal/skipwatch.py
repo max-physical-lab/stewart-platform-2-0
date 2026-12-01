@@ -33,7 +33,7 @@ from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, nominal, placed
 
 from host.cal import boardcal as BC
-from .boardfit import lens, pnp_pose
+from .boardfit import BoardCal, lens, pnp_pose
 from .extrinsics import moved
 from .marker import pixels
 
@@ -65,8 +65,10 @@ class Model:
 
     def __init__(self, rig: dict, bl: Baseline):
         self.target, self.intr, self.cam0 = Target(**bl.target), Intrinsics.from_json(bl.intr), Camera(rig)
-        self.cam = moved(lens(self.cam0, self.target, self.intr.through_cover), [*bl.cam, 0.0])
-        self.L = placed(nominal(self.target, self.cam0.plate_top, self.cam0.plate_t), np.asarray(bl.board, float))
+        # the camera and the board's corners are boardfit's (one construction: the same as host/cal/boardhome.py's); the baseline keeps no σ
+        self.board = BoardCal(np.r_[bl.cam, bl.board].astype(float), np.full(10, np.nan), bl.rms_px, bl.stills,
+                              self.target, self.intr.through_cover)
+        self.cam, self.L = self.board.camera(self.cam0), self.board.local(self.cam0)
         self.ik = with_rods(CrankIK(rig), bl.rod_mm)
 
     @classmethod

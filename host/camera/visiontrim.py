@@ -2,6 +2,8 @@
 zero as increments (host/cal/caltrim.py), in whatever the machine is doing. A slipped or knocked leg is brought back to where the host thinks it
 is while it moves; a missed correction is only one increment fewer (the next one goes on from where the leg is).
 
+Computes what the judge does not: a per-leg median and MAD spread over trusted rows, and the zero trim it earns (the judge gives one still's errors).
+
     rows      the stream's trusted rows (rms_px ≤ TRUST_PX, σ_row ≤ ROW_SIGMA_DEG) whose exposure came after the last increment by SETTLE:
               their e = true − read is measured against the zero error the host now drives to (host/link/readhist.py machine_feed: the host's
               `cal`), so a row exposed before an increment says what that increment already took

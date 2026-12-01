@@ -1,5 +1,7 @@
 """Re-home from one frame: the plate's true pose from the board, and from it what each crank truly is, with the machine still.
 
+Computes what the judge does not: the absolute crank angles of one frame (plate pose, closed-form IK) with their σ from the covariance.
+
 The plate's pose is the board's (host/cal/boardfit.py: the camera's pose and the board's placement), fitted through the rig's
 refracting model (`marker.pose_from_pixels`, started from a PnP that needs no guess: a collapsed platform stands anywhere).
 The crank angle of each leg is then its own closed-form IK (kin/crank.py CrankIK): one leg's error does not leak into

@@ -1,6 +1,8 @@
 """The vision calibration's Calibrate (user 11-30: the Calibrate window's Vision mode calibrates the machine, not only measures it): the legs
 the camera sees off by LIMIT or more are re-zeroed to where it sees them (host/cal/rezero.py, the only re-zero), and the result is measured again.
 
+Computes what the judge does not: the two-still agreement, the re-zero of the legs past LIMIT, and the verify still (the judge gives one still's errors).
+
     still 1, still 2   two trusted stills (host/camera/visioncal.py one(), each FRAMES frames and a judge; a still the plate's motion spoiled is
                        taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within rezero.STILL
                        (nothing moved between them). The truth is their mean: q_read + e.

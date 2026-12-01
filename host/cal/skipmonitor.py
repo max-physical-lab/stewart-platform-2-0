@@ -24,6 +24,7 @@ import numpy as np
 
 from host.camera import camdfeed
 from core import paths
+from host.cal import calib
 from host.link.readhist import machine_feed
 from host.cranklevel.rigmap import to_target
 from host.worker import Worker
@@ -117,7 +118,7 @@ each frame (k of `frames`). The skip monitor's and the vision calibration's (hos
 class SkipMonitor:
     def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None):
         self.live = live
-        self.store_path = store_path or str(_default_store())
+        self.store_path = store_path or str(calib.default_path())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on, self.apply = False, False
         self.error: str | None = None
@@ -217,9 +218,3 @@ def verb(live, msg: dict) -> dict:
         raise ValueError("calrun.skip.watch: this machine is not a crank-level rig")
     mon.set(on=bool(msg["on"]), apply=bool(msg.get("apply", False)))
     return mon.snapshot()
-
-
-def _default_store() -> Path:
-    from host.cal import calib as _calib
-
-    return _calib.default_path()

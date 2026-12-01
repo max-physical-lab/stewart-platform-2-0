@@ -1,6 +1,8 @@
 """The camera's latency (exposure → the host has the frame): the delay that lines the markers' pixels up with the
 plate the encoders report.
 
+Cross-check of host/camera/visiondelay.py (the production τ, from the judged crank angles); both on one sim run: tests/test_tau_estimators.py.
+
 A plate moved by a multisine (`excite`) shows markers (host/cal/marker.py) whose pixels are a known function of its pose:
 the encoders' cranks at the frame's exposure → FK → the camera model. The frame arrives τ late, so the observed
 pixels at arrival time s match the prediction at s − τ. `estimate` scans τ, with an offset per marker and axis taken

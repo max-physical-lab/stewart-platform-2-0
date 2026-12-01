@@ -27,7 +27,8 @@ import numpy as np
 from core import paths
 from host.cal.calstore import CalStore
 from host.camera import visionzero
-from host.cal.skipmonitor import FRAMES, _default_store, acquire
+from host.cal import calib
+from host.cal.skipmonitor import FRAMES, acquire
 from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
 from host.camera.visiontrim import VisionTrim
@@ -44,7 +45,7 @@ STILL_FRAMES = (FRAMES, 48)  # a still's frames (cal.vision.still): camd's 15 Hz
 class VisionCal:
     def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None):
         self.live = live
-        self.store_path = store_path or str(_default_store())
+        self.store_path = store_path or str(calib.default_path())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
         self.stream: VisionStream | None = None  # Live's rows (set_live)
