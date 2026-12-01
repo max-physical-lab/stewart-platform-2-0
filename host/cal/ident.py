@@ -1,0 +1,173 @@
+"""The identification core: every still's plate pose and the chosen parameter blocks, fitted to what the sources saw and (when the
+mechanism takes part) to what the encoders read, by robust nonlinear least squares (scipy least_squares, trf, sparse Jacobian).
+
+    unknowns  each free block (a source's: host/sense/; the mechanism's 66: kin/mech.py) and each still's pose (6)
+    factors   a source's residuals at the still's pose (its own sigma); the crank factor IK(pose) - z - q_encoder (sd_q) per leg;
+              a prior per free entry (its block's sd) that also settles the frames the data cannot see
+    loss      soft_l1 at f_scale sigmas: a leg that misreads in one still is an outlier on its own crank factor only
+
+Which blocks are free is the caller's: the vision-only fit (lens, map: poses free, no mechanism), the first full fit (camera,
+mechanism, lens, map), a refit of the mechanism with the camera held (the camera does not move: it anchors the base), a new
+placement (place only, a few stills). Blocks not free are held at `values`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.sparse import lil_matrix
+
+from kin import mech as MK
+from kin.crank import CrankIK
+
+MECH = "mech"
+
+
+@dataclass
+class Still:
+    obs: dict  # source name -> its observation
+    q: np.ndarray | None = None  # encoder angles (rad, 6); None: a view the mechanism does not take part in
+    pose: np.ndarray | None = None  # a start (mm, deg); None: the first source's estimate
+
+
+@dataclass
+class Problem:
+    sources: dict  # name -> source (host/sense/)
+    values: dict  # owner (a source's name, or MECH) -> block -> value (np.ndarray)
+    free: list  # (owner, block) fitted; the rest held at values
+    ik0: CrankIK | None = None  # the rig's legs: the mechanism takes part when given (values[MECH]["legs"]: 66 deviations)
+    sd_q: float = float(np.radians(0.05))  # rad: a crank factor's sigma (the transmission's backlash ~0.1 deg p-p, 12-01)
+    f_scale: float = 3.0
+
+    def sd(self, owner: str, block: str) -> np.ndarray:
+        return np.tile(MK.SD, 6) if owner == MECH else self.sources[owner].sd(block)
+
+    def ik(self, values: dict) -> CrankIK:
+        """The identified legs at `values` (the mechanism must take part)."""
+        if self.ik0 is None:
+            raise ValueError("ident: the mechanism does not take part in this problem (no ik0)")
+        return MK.ik_of(self.ik0, values[MECH]["legs"])
+
+    def step(self, owner: str, block: str) -> np.ndarray:
+        return np.tile(MK.STEP, 6) if owner == MECH else self.sources[owner].step(block)
+
+
+@dataclass
+class Fit:
+    values: dict
+    poses: np.ndarray  # (n, 6)
+    cost: float
+    nfev: int
+    status: int
+    px_rms: dict = field(default_factory=dict)  # source -> rms of its residuals (its own units: raw px for the board)
+    crank_deg: np.ndarray | None = None  # (n, 6) crank factor residuals (deg), NaN where a still has no q
+
+
+def _copy(values: dict) -> dict:
+    return {o: {b: np.array(v, float) for b, v in bl.items()} for o, bl in values.items()}
+
+
+def start_pose(prob: Problem, st: Still) -> np.ndarray:
+    if st.pose is not None:
+        return np.asarray(st.pose, float)
+    for name, o in st.obs.items():
+        return prob.sources[name].estimate(o, prob.values[name])[0]
+    ik = prob.ik(prob.values)
+    return ik.forward(st.q + MK.zero(prob.values[MECH]["legs"]), guess=np.array([0, 0, 32.5, 0, 0, 0.0]), chord=False)
+
+
+def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float = 1e-6, log: Callable[[str], None] | None = None) -> Fit:
+    free = list(prob.free)
+    sizes = [len(prob.values[o][b]) for o, b in free]
+    offs = np.r_[0, np.cumsum(sizes)].astype(int)
+    nfree, N = int(offs[-1]), len(stills)
+    mech = prob.ik0 is not None
+    poses0 = np.array([start_pose(prob, s) for s in stills])
+    x0 = np.r_[np.concatenate([prob.values[o][b] for o, b in free]) if free else np.zeros(0), poses0.ravel()]
+    prior_sd = np.concatenate([prob.sd(o, b) for o, b in free]) if free else np.zeros(0)
+    prior_mu = x0[:nfree].copy()
+
+    def unpack(x) -> tuple[dict, np.ndarray]:
+        vals = _copy(prob.values)
+        for (o, b), a, c in zip(free, offs[:-1], offs[1:], strict=True):
+            vals[o][b] = x[a:c]
+        return vals, x[nfree:].reshape(N, 6)
+
+    def resid(x) -> np.ndarray:
+        vals, P = unpack(x)
+        ik = prob.ik(vals) if mech else None
+        out = []
+        for s, p in zip(stills, P, strict=True):
+            for name in sorted(s.obs):
+                out.append(prob.sources[name].residual(p, vals[name], s.obs[name]))
+            if ik is not None and s.q is not None:
+                q, ok = MK.cranks(ik, vals[MECH]["legs"], p)
+                out.append(np.where(ok, (q - s.q) / prob.sd_q, 1e3))
+        out.append((x[:nfree] - prior_mu) / prior_sd)
+        return np.concatenate(out)
+
+    # the Jacobian's sparsity: a block moves the rows its source says (a corner's map entry: that corner's two rows), a pose its still's
+    blocks: list[tuple[np.ndarray, np.ndarray]] = []  # (row indices, col indices) pairs
+    r = 0
+    for k, s in enumerate(stills):
+        pc = nfree + 6 * k + np.arange(6)
+        for name in sorted(s.obs):
+            o = s.obs[name]
+            n = len(prob.sources[name].residual(poses0[k], prob.values[name], o))
+            rows = r + np.arange(n)
+            blocks.append((rows, pc))
+            for (ow, b), a in zip(free, offs[:-1], strict=True):
+                if ow == name:
+                    t = prob.sources[name].touch(b, o)
+                    for j in range(t.shape[1]):
+                        blocks.append((rows[t[:, j]], np.array([a + j])))
+            r += n
+        if mech and s.q is not None:
+            rows = r + np.arange(6)
+            blocks.append((rows, pc))
+            for (ow, _b), a in zip(free, offs[:-1], strict=True):
+                if ow == MECH:
+                    t = MK.touch()
+                    for j in range(t.shape[1]):
+                        blocks.append((rows[t[:, j]], np.array([a + j])))
+            r += 6
+    A = lil_matrix((r + nfree, nfree + 6 * N), dtype=np.int8)
+    for rows, cols in blocks:
+        if len(rows):
+            A[np.ix_(rows, cols)] = 1
+    for j in range(nfree):
+        A[r + j, j] = 1
+    scale = np.r_[prior_sd, np.tile([1.0, 1.0, 1.0, 0.1, 0.1, 0.1], N)]
+    sol = least_squares(resid, x0, jac_sparsity=A.tocsr(), method="trf", loss="soft_l1", f_scale=prob.f_scale, x_scale=scale,
+                        ftol=ftol, xtol=1e-10, max_nfev=max_nfev, verbose=0)
+    vals, P = unpack(sol.x)
+    fit = Fit(vals, P.copy(), float(sol.cost), int(sol.nfev), int(sol.status))
+    _summarise(prob, stills, fit)
+    if log:
+        log(f"ident: {N} stills, {nfree} free, nfev {fit.nfev}, status {fit.status}, cost {fit.cost:.1f}, px rms {fit.px_rms}")
+    return fit
+
+
+def _summarise(prob: Problem, stills: list[Still], fit: Fit) -> None:
+    ik = prob.ik(fit.values) if prob.ik0 is not None else None
+    acc: dict = {}
+    crank = np.full((len(stills), 6), np.nan)
+    for k, (s, p) in enumerate(zip(stills, fit.poses, strict=True)):
+        for name in s.obs:
+            o = s.obs[name]
+            r = prob.sources[name].residual(p, fit.values[name], o) * getattr(o, "sd_px", 1.0)
+            acc.setdefault(name, []).append(r)
+        if ik is not None and s.q is not None:
+            crank[k] = np.degrees(MK.cranks(ik, fit.values[MECH]["legs"], p)[0] - s.q)
+    fit.px_rms = {n: round(float(np.sqrt(np.mean(np.concatenate(v) ** 2))), 4) for n, v in acc.items()}
+    fit.crank_deg = crank if ik is not None else None
+
+
+def camera_cranks(prob: Problem, values: dict, source: str, obs, guess=None) -> np.ndarray:
+    """The encoder angles (rad) the camera implies for one observation: the pose it sees, through the identified mechanism's IK.
+    A still's crank error (Follow's, the skip watch's) is this less the encoders' reading."""
+    pose, _ = prob.sources[source].estimate(obs, values[source], guess)
+    return MK.cranks(prob.ik(values), values[MECH]["legs"], pose)[0]

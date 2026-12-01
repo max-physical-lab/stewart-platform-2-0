@@ -1,0 +1,67 @@
+"""The mechanism as identified: each leg's 11 geometric deviations from the rig (CAD), and the CrankIK they make.
+
+leg i: pivot dx dy dz (mm), the crank axis tilted about e1 and about e2 (rad), the crank's zero z (rad), crank length dc, rod
+length dL (mm), the plate joint dx dy dz (mm). The plate stands at FK(q + z): an encoder reading q is the crank at q + z.
+
+Identifiability (12-01, the real rig's geometry, a camera seeing the full pose): of the 66 and the camera's 6, a board's 4,
+9 combinations are frames (the base with the camera, the plate's in-plane placement with the board) and 1 the overall scale; the
+rest are identified from ~40 poses spread over the certified space (sim: the camera-implied crank angle to 0.025 deg held out,
+against 0.2 deg rms, 0.7-1.3 deg worst for zeros or rods alone). A prior on each entry settles the frames; holding the camera
+(permanent once fitted) fixes the base's.
+"""
+
+from __future__ import annotations
+
+import copy
+
+import numpy as np
+
+from core.rot import rotvec
+
+from .crank import CrankIK
+
+NAMES = ("px", "py", "pz", "a1", "a2", "z", "c", "L", "ux", "uy", "uz")
+NL = len(NAMES)
+SD = np.array([1.0, 1.0, 1.0, np.radians(1.0), np.radians(1.0), np.radians(5.0), 0.5, 1.0, 1.0, 1.0, 1.0])  # the prior: machining
+STEP = np.array([1e-3, 1e-3, 1e-3, 1e-6, 1e-6, 1e-6, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3])
+
+
+def index(leg: int, name: str) -> int:
+    return leg * NL + NAMES.index(name)
+
+
+def ik_of(ik0: CrankIK, d) -> CrankIK:
+    """A CrankIK with the deviations d (6 x 11, or 66) applied to `ik0`'s legs (the numba kernels read `_K`)."""
+    d = np.asarray(d, float).reshape(ik0.n, NL)
+    ik = copy.copy(ik0)
+    w, e1, e2 = ik0.w.copy(), ik0.e1.copy(), ik0.e2.copy()
+    for i in range(ik0.n):
+        if d[i, 3] or d[i, 4]:
+            R = rotvec(d[i, 3] * ik0.e1[i] + d[i, 4] * ik0.e2[i])
+            w[i], e1[i], e2[i] = R @ w[i], R @ e1[i], R @ e2[i]
+    ik.w, ik.e1, ik.e2 = w, e1, e2
+    ik.pivot = ik0.pivot + d[:, 0:3]
+    ik.c = ik0.c + d[:, 6]
+    ik.rod = ik0.rod + d[:, 7]
+    ik.upper = ik0.upper + d[:, 8:11]
+    ik._K = np.ascontiguousarray(np.column_stack([ik.upper, ik.pivot, ik.e1, ik.e2, ik.c, ik.rod]))
+    ik._fk_J, ik._fold = None, None
+    return ik
+
+
+def zero(d) -> np.ndarray:
+    return np.asarray(d, float).reshape(-1, NL)[:, 5]
+
+
+def cranks(ik: CrankIK, d, pose) -> tuple[np.ndarray, np.ndarray]:
+    """(the encoder angles (rad) that hold the plate at `pose`, ok per leg): IK less each crank's zero."""
+    q, ok = ik.reach(np.asarray(pose, float))
+    return q - zero(d), ok
+
+
+def touch(n_legs: int = 6) -> np.ndarray:
+    """(legs, 66) bool: a leg's crank residual moves with that leg's own 11 entries only."""
+    t = np.zeros((n_legs, n_legs * NL), bool)
+    for i in range(n_legs):
+        t[i, i * NL:(i + 1) * NL] = True
+    return t
