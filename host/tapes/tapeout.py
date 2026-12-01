@@ -1,4 +1,4 @@
-"""The tape's channels (`sp2.tape/1`, docs/unify-plan/07 P4.3b/P4.3d): what each tick line's fields are (in the header's `channels`), and
+"""The tape's channels (`sp2.tape/1`): what each tick line's fields are (in the header's `channels`), and
 `write_run`, the batch writer of a script recording (host/tapes/runlog.py Run.from_tape reads it back)."""
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) ->
         raise FileExistsError(f"{path}: a recording of that name is there")
     part = path.with_name(path.name + ".part")
     end = {"kind": "end", "ended": ended, "trim": None if trim is None else _row(trim), "loop": loop, "ticks": len(run.tick_t),
-           "frames": len(run.frame_t), "dropped": 0, "sent_samples": 0 if sent is None else len(sent)}
+           "frames": len(run.frame_t), "dropped": 0, "sent_samples": None if sent is None else len(sent)}  # (null: no sender was tapped)
     try:
         with gzip.open(part, "wt") as f:
             f.write(json.dumps({"kind": "header", **header, "health_present": bool(run.health.present)}, allow_nan=False) + "\n")

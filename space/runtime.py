@@ -61,8 +61,8 @@ def current_signature() -> str:
     return assets_signature(ASSETS)
 
 
-class Engine:
-    """The process's motion space: signature, margin, err (as motion_space.json's)."""
+class SpaceState:
+    """The process's motion space: signature, margin, err (as motion_space.json's). A cache of the space, not a controller."""
 
     def __init__(self):
         self.stamp = _stamp()
@@ -80,17 +80,17 @@ class Engine:
         self.lock = threading.Lock()
 
 
-_engine: Engine | None = None
-_engine_lock = threading.Lock()
+_state: SpaceState | None = None
+_state_lock = threading.Lock()
 
 
-def server() -> Engine:
-    """The process-wide engine (built on first use, again if its assets changed)."""
-    global _engine
-    with _engine_lock:
-        if _engine is None or _engine.stamp != _stamp():
-            _engine = Engine()
-        return _engine
+def server() -> SpaceState:
+    """The process-wide motion space (built on first use, again if its assets changed)."""
+    global _state
+    with _state_lock:
+        if _state is None or _state.stamp != _stamp():
+            _state = SpaceState()
+        return _state
 
 
 @dataclass
@@ -123,7 +123,7 @@ class Space:
     """A platform walking the machine's motion space (starts at zero, pose 0): every
     pose of the operational error's ball (`err`) around a pose must be feasible."""
 
-    def __init__(self, srv: Engine | None = None):
+    def __init__(self, srv: SpaceState | None = None):
         self.srv = srv or server()
         self.P = self.srv.space.platform()
         self.signature, self.margin, self.err = self.srv.signature, self.srv.margin, self.srv.err
@@ -163,7 +163,7 @@ class Space:
         pose, P = _pose(pose), self._platform()
         sp = self.srv.space
         coll, limits = sp.collider, sp.limits
-        assert coll is not None and limits is not None  # Engine builds the full space
+        assert coll is not None and limits is not None  # SpaceState builds the full space
         with self.srv.lock:
             r = P.solve(pose)  # transactional: on failure P stays
             if not r.ok:

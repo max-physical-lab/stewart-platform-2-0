@@ -1,4 +1,4 @@
-"""host/tapes/tape_export.py (docs/unify-plan/07 P4.3e): a tape becomes an hwc.run/1 document. A tape/0 legs run (built here from the real
+"""host/tapes/tape_export.py: a tape becomes an hwc.run/1 document. A tape/0 legs run (built here from the real
 legs fixture, with the encoder reads it lacks: r_deg = the inverse of the crank map) exports and checks clean; a script recording's
 export is the document its own recording wrote; an unknown run_kind is refused with the list. G-E1 (the crank mapping against the
 tape's own theta_read) is zero on a tape whose reads were made by that mapping; the felix tape/0 files give 0.0 deg (in the commit)."""
@@ -54,6 +54,20 @@ def test_g_e1_flags_an_unverified_mapping(tmp_path):
     assert doc["meta"]["drawn"] == "unverified crank mapping" and doc["meta"]["crank_check_deg"] > tape_export.G_E1_TOL
 
 
+def _served_run(n: int = 1000):
+    """A served script's RunLog of `n` ticks at 200 Hz from 50 s: a small wave, one HEALTH frame pair, one camera frame pair."""
+    from host.tapes.runlog import BUS_FIELDS, FIELDS, LEG_FIELDS, Health, RunLog
+
+    t = 50.0 + np.arange(n) * 0.005
+    rng = np.random.default_rng(3)
+    wave = 0.01 * np.sin(t[:, None] * 2 + np.arange(6))
+    health = Health(True, np.array([50.4, 50.6]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
+                    {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+    return RunLog(t, wave, np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
+                  rng.normal(size=n) * 0.001, wave, np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])], health,
+                  frame_truth_t=np.zeros(0), meta={}, exact=True)
+
+
 def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     """A served recording's document is exported from its tape: the tape holds everything the document uses, so the export equals the
     document built straight from the in-memory run (no tape), and exporting the file gives the same bytes."""
@@ -62,21 +76,11 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     from host.served import realrecord
     from host import robotjson
     from host.served.realsession import rig_of
-    from host.tapes.runlog import Health, RunLog
-    from host.tapes.runlog import FIELDS, BUS_FIELDS, LEG_FIELDS
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     rig = rig_of()
     n = 1000
-    t = 50.0 + np.arange(n) * 0.005
-    rng = np.random.default_rng(3)
-    home = np.zeros(6)
-    wave = home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6))
-    health = Health(True, np.array([50.4, 50.6]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
-                    {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
-    run = RunLog(t, wave, np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
-              rng.normal(size=n) * 0.001, wave, np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])], health,
-              frame_truth_t=np.zeros(0), meta={}, exact=True)
+    run = _served_run(n)
     meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
             "loop": {"ticks": n}}
     realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
@@ -89,6 +93,25 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     direct = tape_export.script_document(rig, run, None, "syn1", "synthetic", own)
     assert direct == made  # nothing the document uses is lost on the way through the tape
     assert hwcrun.check(made, robotjson.robot_of(rig)) == []
+
+
+def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
+    """The served recording's whole meta reaches the document through the tape: the trial's mode, stage and scale, script_t0, and the
+    keys the pre-tape writer put in meta (git, calibration_sha, kind, trim, loop, rate, fw, cfg, ended, script, params, machine) are all
+    there. A sender that sent nothing (sent=[]) is still a sent_mismatch of [0, N], as it was before the tape."""
+    from host.served import realrecord
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    run = _served_run()
+    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
+            "loop": {"ticks": 1000}, "mode": "balance", "stage": "s2", "scale": 0.5, "script_t0": 52.5}
+    realrecord.make(run, None, "meta1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
+    m = json.loads((tmp_path / "runs" / "meta1.json").read_text())["meta"]
+    before_the_tape = {"script", "params", "machine", "rate", "fw", "cfg", "ended", "loop", "mode", "stage", "scale", "script_t0",
+                       "git", "calibration_sha", "kind", "trim"}
+    assert before_the_tape <= m.keys() and m["tape"]["schema"] == tape.SCHEMA
+    assert (m["mode"], m["stage"], m["scale"], m["script_t0"]) == ("balance", "s2", 0.5, 52.5)
+    assert m["sent_mismatch"] == [0, len(run.tick_t)]
 
 
 def test_unknown_run_kind_refused_with_list(tmp_path):

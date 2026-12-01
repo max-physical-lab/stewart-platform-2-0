@@ -71,8 +71,8 @@ def test_npz_without_frame_truth_loads(tmp_path):
 
 
 def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monkeypatch):
-    """realrecord.make: the tape (the record) and the hwc.run/1 document are written; the document is what script_document makes from the tape
-    read back (RunLog.from_tape), array for array (docs/unify-plan/07 P4.3d: the derived file is byte-for-byte the same run)."""
+    """realrecord.make: the tape (the record) and the hwc.run/1 document are written; the document is the export of that tape
+    (tape_export.export: script_document of RunLog.from_tape, the run read back), so the derived file is the same run."""
     import json
 
     from hwc import run as hwcrun

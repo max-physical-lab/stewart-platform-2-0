@@ -20,7 +20,7 @@ from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.tapes.runlog import Recorder, RunLog
 
 # The export loads MuJoCo through host/tapes/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
-# machine's process imports this module without the simulator (10-C10, 07 F4).
+# machine's process imports this module without the simulator.
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 RESERVED = {"index"}  # the run list's own file (index.json)
@@ -84,16 +84,17 @@ def make(run: RunLog, trim, name: str, label: str, meta: dict, out: str, sent: l
     from the tape's provenance builder, the same as a legs run's header. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
     session's folders, passed in: the certify worker is a process started once, its environment the first session's (11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
-    from host.tapes.tape_export import export
+    from host.tapes.tape_export import export, finite_meta
 
     out_dir = Path(out)
     tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
     tpath.parent.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = {**meta, "git": tape.static_provenance()["git"], "calibration_sha": tape.calibration_identity()["calibration_sha"]}
+    # the whole meta is kept in the header (the export's meta is this, and the tape's own identity): nothing the recording made is dropped
     hdr = tape.header("script", channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
                       cfg=meta.get("cfg"), name=name, label=label, script=meta.get("script"), params=meta.get("params"),
-                      ended=meta.get("ended"), script_t0=meta.get("script_t0"))
+                      ended=meta.get("ended"), script_t0=meta.get("script_t0"), meta=finite_meta(meta))
     write_run(tpath, hdr, run, trim=trim, loop=meta.get("loop"), ended=meta.get("ended"), sent=sent)
     res = export(tpath, out_dir, name)
     return {"name": name, "path": res["path"], "samples": res["samples"]}

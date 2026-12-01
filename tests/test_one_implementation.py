@@ -145,9 +145,8 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, None, "move-planner"),
     ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, None, "script-runner"),
     ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/cranklevel/rigmap.py"}, None, "rig-map"),
-    ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate; space/runtime.py's Engine is the "
-     "motion space, not a controller", _defs("Host", "Engine"), {"host/host.py", "host/cranklevel/rigengine.py", "space/runtime.py"},
-     None, "one-engine"),
+    ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate", _defs("Host", "Engine"),
+     {"host/host.py", "host/cranklevel/rigengine.py"}, None, "one-engine"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, None, "tape-format"),
     ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/tapes/tape_export.py"}, None, "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, None, "crankik"),

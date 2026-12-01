@@ -67,7 +67,7 @@ import numpy as np
 
 from space.scene import ASSETS
 from space.space import FAST
-from space.runtime import Engine, Space, server
+from space.runtime import Space, SpaceState, server
 
 from .escape import descend, route
 from .wallgate import WallGate
@@ -87,7 +87,7 @@ def wire_of(msg: tuple) -> dict:
 
 
 class Safety:
-    def __init__(self, signature: str | None = None, srv: Engine | None = None, walks: bool = False,
+    def __init__(self, signature: str | None = None, srv: SpaceState | None = None, walks: bool = False,
                  background: bool = False):
         """`srv`: the engine (space/runtime.py; default this process's); `walks`: this one walks ways out
         (the certify worker's: host/safety/certify.py), warmed for them; `background`: the stream's walks and

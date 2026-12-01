@@ -5,9 +5,10 @@
 Every hwc.run/1 document is built in this module and written by `write_doc`, the only caller of hwc.run's make and write:
 - `legs-run` tape: `legs_doc`, the legs bench's run: the joint A of each leg set to the crank angle the encoder read (radians of
   r_deg + zero_deg: the frame engine.theta() reads, to_target(r + zero)), the rest at the home pose; theta_cmd, theta_read and err (read −
-  command at t − D, D the run's delay) as extras at 200 fps. G-E1: the crank mapping is trusted only when crank_check() of the tape is within
+  command at t − D, D the run's delay) as extras at 200 fps. The crank mapping is trusted only when crank_check() of the tape is within
   G_E1_TOL degrees of its theta_read; otherwise meta.drawn says "unverified crank mapping" and the page shows it.
-- `script` tape: `script_doc` → `script_document`, a served script's run (host/served/realrecord.py make writes the tape, then exports it).
+- `script` tape: `script_doc` → `script_document`, a served script's run (host/served/realrecord.py make writes the tape, then exports it);
+  its meta is the header's `meta`, the whole meta the recording made.
 - a simulated trial (evals/record.py): `run_doc` takes the arrays of its run (ball, truth, estimate), which no tape carries.
 
 Nothing is converted in bulk: the user picks the tape."""
@@ -20,6 +21,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from hwc import run as hwcrun
@@ -55,15 +57,15 @@ def setpoint_joints(rig: dict, cmd) -> np.ndarray:
     return np.unwrap(np.array(out), axis=0)
 
 
-def _finite(x):
+def finite_meta(x: Any) -> Any:
     """`x` with a NaN or inf number as null, through dicts and lists: a metric that has no value (a rally's `per_hit` estimate age
     before the filter had one) is not a diverged run. Only meta goes through this; q, base and extra stay strict (hwc.run.write)."""
     if isinstance(x, float):
         return x if math.isfinite(x) else None
     if isinstance(x, dict):
-        return {k: _finite(v) for k, v in x.items()}
+        return {k: finite_meta(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
-        return [_finite(v) for v in x]
+        return [finite_meta(v) for v in x]
     return x
 
 
@@ -75,7 +77,7 @@ def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_
     flat = [[x for leg in row for x in leg] for row in q]
     ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
     return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=fps, scene=robotjson.SCENE, t=t, q=flat,
-                       base=[{"pose": p} for p in pose], meta=_finite(meta),
+                       base=[{"pose": p} for p in pose], meta=finite_meta(meta),
                        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}})
 
 
@@ -90,7 +92,7 @@ def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
 
 
 def crank_check(rec: TapeFile) -> float | None:
-    """G-E1: max over the reads of |theta_read − to_target(r_deg + zero_deg)| (deg); None when no tick carries r_deg."""
+    """Max over the reads of |theta_read − to_target(r_deg + zero_deg)| (deg), the crank mapping's check; None when no tick carries r_deg."""
     z = np.asarray(rec.header.get("zero_deg") or np.zeros(6), float)
     T = [x for x in rec.ticks if x.get("r_deg") is not None and x.get("theta_read") is not None]
     if not T:
@@ -177,16 +179,14 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
 
 
 def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
-    """A script tape's document: script_document of the tape's RunLog, with the meta its recording made (host/served/realrecord.py make)."""
+    """A script tape's document: script_document of the tape's RunLog, with the whole meta its recording made (the header's `meta`,
+    host/served/realrecord.py make) and the tape's identity. The sent samples are the tape's sent events when the run had a sender
+    (the end line's `sent_samples` is null otherwise), so an empty sender is still a mismatch, as it was before the tape."""
     from host.tapes.runlog import RunLog
 
-    h = rec.header
-    keys = ("script", "params", "machine", "fw", "cfg", "git", "calibration_sha")
-    meta = {**{k: h[k] for k in keys if k in h}, "rate": h.get("hz"), "ended": rec.end.get("ended") if rec.end else None,
-            "tape": _tape_meta(rec, path)}
-    if rec.end and rec.end.get("loop") is not None:
-        meta["loop"] = rec.end["loop"]
-    return script_document(rig, RunLog.from_tape(path), (rec.end or {}).get("trim"), name, label, meta)
+    meta = {**rec.header.get("meta", {}), "tape": _tape_meta(rec, path)}
+    sent = None if (rec.end or {}).get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
+    return script_document(rig, RunLog.from_tape(path), (rec.end or {}).get("trim"), name, label, meta, sent)
 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:

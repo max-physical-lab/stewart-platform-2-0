@@ -1,4 +1,4 @@
-"""The FK/IK copies pinned to kin/crank.py's CrankIK (docs/unify-plan/19-one-implementation.md §8).
+"""The FK/IK copies pinned to kin/crank.py's CrankIK: space/ik.py's numba IK is pinned to kin/crank.py CrankIK within 1e-12 rad.
 
 Allowed exception: space/ik.py's numba kernels stay a second IK, because merging them moves space's SEARCH signature and needs a space
 rerun. They are pinned to CrankIK to 1e-12 rad only, not bit for bit.
