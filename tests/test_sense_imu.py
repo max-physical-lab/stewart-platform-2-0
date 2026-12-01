@@ -50,3 +50,24 @@ def test_the_encoders_and_three_imus_give_back_level_mounts_and_biases(rig_json)
     # leaves ~0.1° (1.7 mg) between them over 30 stills; the level, which Balance needs, is common to all three IMUs and comes back to 0.02°
     assert np.degrees(np.abs(got["mount"] - truth["mount"])).max() < 0.25
     assert np.abs(got["bias"] - truth["bias"]).max() < 4e-3
+
+
+def test_a_board_still_too_thin_to_place_is_not_placeable_not_a_fault(rig_json):
+    """host/sense/board.py estimate: below 4 corners with no guess (PnP's minimum), below 3 with one: NotPlaceable, which the core's
+    start_pose passes to the next source; with a guess, 3 corners still place it."""
+    from host.sense import NotPlaceable
+    from host.sense.board import BoardObs, VisionBoard
+    from host.sense.lens import Lens
+    from plant.camera import Camera
+    from vision.target import Target
+
+    cam = Camera(rig_json)
+    vb = VisionBoard(rig_json, Target(), Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
+    p, pose = vb.zeros(), np.array([0.0, 0.0, 40.0, 0.0, 0.0, 0.0])
+    ids = np.arange(0, vb.n, max(1, vb.n // 3))[:3]
+    obs = BoardObs(ids, vb.predict(pose, p, ids))
+    with pytest.raises(NotPlaceable):
+        vb.estimate(obs, p)
+    assert np.allclose(vb.estimate(obs, p, pose + [0.3, -0.2, 0.1, 0.05, 0, 0])[0], pose, atol=1e-3)
+    with pytest.raises(NotPlaceable):
+        vb.estimate(BoardObs(ids[:2], obs.raw[:2]), p, pose)

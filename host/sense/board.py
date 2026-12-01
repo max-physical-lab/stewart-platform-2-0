@@ -30,7 +30,7 @@ from . import NotPlaceable
 from . import lens as LN
 from .lens import Lens
 
-MIN_PLACE = 4  # corners a pose of its own needs (OpenCV's solvePnP asserts below 4)
+MIN_PNP, MIN_GUESSED = 4, 3  # corners a pose needs: from nothing (OpenCV's solvePnP asserts below 4), from a guess (6 coordinates)
 SD = {"lens": LN.SD, "camera": np.array([5.0, 5.0, 5.0, 2.0, 2.0, 2.0]), "map": 0.5, "place": np.array([5.0, 5.0, 2.0])}
 
 
@@ -90,12 +90,20 @@ class VisionBoard:
         return (self.predict(pose, p, obs.ids) - obs.raw).ravel() / obs.sd_px
 
     def estimate(self, obs: BoardObs, p: dict, guess=None) -> tuple[np.ndarray, np.ndarray]:
-        """The plate's pose from one observation (mm, deg) and its covariance; NotPlaceable below MIN_PLACE corners."""
-        if len(obs.ids) < MIN_PLACE:
-            raise NotPlaceable(f"{len(obs.ids)} corners: a pose of its own needs {MIN_PLACE}")
+        """The plate's pose from one observation (mm, deg) and its covariance. NotPlaceable: too few corners (MIN_PNP from nothing,
+        MIN_GUESSED from a guess), or no PnP start from these."""
+        need = MIN_PNP if guess is None else MIN_GUESSED
+        if len(obs.ids) < need:
+            raise NotPlaceable(f"{len(obs.ids)} corners: a pose needs {need}")
         px = self.lens(p).to_model(obs.raw, self.cam0)
         cam, L = self.camera(p), self.corners(p)[obs.ids]
-        g = pnp_pose(cam, L, px) if guess is None else np.asarray(guess, float)
+        if guess is None:
+            try:
+                g = pnp_pose(cam, L, px)
+            except ValueError as e:  # (host/cal/boardfit.py: a degenerate set)
+                raise NotPlaceable(f"no PnP start: {e}") from e
+        else:
+            g = np.asarray(guess, float)
         return pose_from_pixels(px, cam, L, g, sd_px=obs.sd_px, iters=10)
 
     # ---- the store's form ----
