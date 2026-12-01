@@ -9,9 +9,15 @@
 //
 // `three` and `three/addons/` come from the importmap's CDN, so they are not walked: node_modules is never followed.
 // Used by tests/web_reach.test.mjs (the rule, against the real repo and against temporary trees that break it).
-const { join } = require('node:path');
+const { join, relative } = require('node:path');
+const { realpathSync } = require('node:fs');
 
-const HWC_WEB = process.env.HWC_WEB ?? join(__dirname, '.hwc-web');
+const ROOT = realpathSync(__dirname);
+const HWC_WEB = realpathSync(process.env.HWC_WEB ?? join(ROOT, '.hwc-web'));
+// dependency-cruiser names a module relative to the cruise's baseDir and follows links to the real path, so the kit's real directory
+// (wherever the .hwc-web link or the alias points) is matched by its path from the repo, escaped; a leading (^|/) takes any relative prefix.
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const KIT_UI = `(^|/)${esc(relative(ROOT, HWC_WEB))}/ui/`;
 
 module.exports = {
   forbidden: [
@@ -20,7 +26,7 @@ module.exports = {
       comment: 'Rule 6: the read-only agent page and the shared modules it loads take no UI kit, directly or transitively.',
       severity: 'error',
       from: { path: ['^web/main\\.js$', '^web/(shared|look)/'] },
-      to: { reachable: true, path: ['(^|/)hwc/web/ui/', '^web/control/ui\\.js$'] },
+      to: { reachable: true, path: [KIT_UI, '^web/control/ui\\.js$'] },
     },
   ],
   options: {
