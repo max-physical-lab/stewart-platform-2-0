@@ -57,3 +57,22 @@ test('Rest and the six sliders are locked with the reason as their title; unlock
   assert.equal(rest.getAttribute('title'), own, 'unlocked: the own title is back');
   assert.ok(!range.disabled);
 });
+
+// Rest while locked: the title is the lock's reason; a streaming change in that lock keeps the reason, and unlocking shows the
+// streaming-aware title (the own title the streaming change set), not the one from before it
+test('Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows', () => {
+  const p = posePanel({ home: [0, 0, 0, 0, 0, 0], extent: [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]], host: () => new Promise(() => {}) });
+  const rest = p.root.querySelectorAll('button')[0];
+  const idle = 'Rest: sets the target to the rest pose', live = 'Rest: moves the machine to its rest pose (Stream: live)';
+  assert.equal(rest.getAttribute('title'), idle);
+  p.lock('Power is off');
+  assert.equal(rest.getAttribute('title'), 'Power is off');
+  p.streaming(true);
+  assert.equal(rest.getAttribute('title'), 'Power is off', 'locked: the reason stays the title while streaming changes');
+  assert.equal(rest.getAttribute('aria-disabled'), 'true');
+  p.lock(null);
+  assert.equal(rest.getAttribute('aria-disabled'), null);
+  assert.equal(rest.getAttribute('title'), live, 'unlocked: the streaming-aware title');
+  p.streaming(false);
+  assert.equal(rest.getAttribute('title'), idle);
+});

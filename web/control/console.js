@@ -34,11 +34,12 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   // ---- TIME (a sim's) ----
   // the range is the kit's slider (readout none: rateOut shows the text, the hatch and the capped class are this file's); the value takes
   // settle() on each drag (the kit's limit: the user's values only), so the box and the host see the settled value
+  // the track's top, log2 of hello.sim.kMax (configure): declared before the slider whose limit reads it
+  let logMax = 2;
   const sl = slider({ label: { text: 'time scale (log2)', hidden: true }, min: LO, max: 2, step: 0.01, value: 0, readout: 'none',
     valuetext: (x) => rateText(2 ** x), attrs: { id: 'rate' }, limit: (x) => settle(x, logMax),
     onInput: (x) => show_(2 ** x), onChange: (x) => ask(x) });
   const rate = tag(sl.range, 'sim.timescale', 'bar.rate');
-  let logMax = 2; // the track's top, log2 of hello.sim.kMax (configure)
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
   let kMax = null, top = 2, asked = null, held = false; // top: the ceiling, log2; asked: sent, until the frames carry it; held: a hand on it
   const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };

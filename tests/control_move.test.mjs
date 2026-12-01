@@ -169,3 +169,16 @@ test('Escape drops a Go waiting for the sliders\' decision', () => {
   assert.equal(sent.length, 0);
   assert.equal(p.notes[1].textContent, '');
 });
+
+// the speed's tooltip is the retitle the panel sets on the kit slider: present on the range at build, and it stays (with the readout
+// following) through a drag, so the drag does not clear the tooltip the page gives it
+test('the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag', () => {
+  const p = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
+  const range = p.tail[0].querySelector('input'), out = p.tail[0].querySelector('output');
+  const tip = 'speed: the share of the fastest move the drives allow';
+  assert.equal(range.getAttribute('title'), tip);
+  range.value = '30';
+  range.dispatch('input');
+  assert.equal(range.getAttribute('title'), tip, 'the drag keeps the tooltip');
+  assert.equal(out.textContent, '30 %');
+});

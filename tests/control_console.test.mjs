@@ -151,3 +151,18 @@ test('the time scale is a tagged kit range: it settles near a power of two, read
   assert.equal(out.textContent, '1.0×');
   assert.deepEqual(asked, [2, 1], 'a double-click asks 1×');
 });
+
+// a double-click on the rate is 1× by the slider itself: the browser's range value goes back to 0 (log2 of 1×) and the host is asked for 1×
+test('a double-click on the time scale resets the slider to 1× (range value 0) and asks the host for 1×', () => {
+  const asked = [];
+  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
+  b.configure({ kMax: 64, disturb: false }, 'sim');
+  const range = [b.root, ...b.root.all()].find((n) => n.id === 'rate');
+  range.value = '0.95';
+  range.dispatch('input');
+  range.dispatch('change');
+  assert.notEqual(range.value, '0');
+  range.dispatch('dblclick');
+  assert.equal(range.value, '0', 'the slider is at 1×');
+  assert.equal(asked.at(-1), 1, 'and 1× is what the host is asked for');
+});

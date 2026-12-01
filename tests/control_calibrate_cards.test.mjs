@@ -183,7 +183,7 @@ test('the Fit button\'s widget follows the fit step', () => {
   }
 });
 
-test('the run current is a number box that keeps what is typed: 1025 is sent as typed, 3500 is refused with the host’s words and not sent', () => {
+test('the run current is a number box that keeps what is typed: 1025 is sent as typed, 3500 is refused by the row bounds (verbMsg, page side) and not sent', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   card.update(STATUS); // the hello's row: the bounds (100..3000) and the default (1000)
@@ -216,4 +216,91 @@ test('a running measurement locks Measure and Calibrate with a reason (kit lock,
   assert.equal(measure.getAttribute('aria-disabled'), null, 'unlocked when the host is idle');
   measure.dispatch('click');
   assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.measure' });
+});
+
+// the bare kit controls (a hidden label): the root is the input or select itself, with the caller's class and aria-label, and it sits
+// directly in its row; the calibrate.css rules (.cal-row, .cal-unit, .cal-field, .cal-field.num, .cal-field.grow) match it as they matched
+// the old raw inputs (git show 532c530d^:web/control/calibrate/job.js): no wrapper element between the row and the control
+test('the bare calibrate fields: root is the input or select with its class and aria-label, a direct child of its row', () => {
+  const find = (root, label) => [root, ...root.all()].find((n) => n.attrs?.['aria-label'] === label);
+  const legs = legsCard({ send: () => {}, rev: () => 7 });
+  const ma = find(legs.root, 'run current, mA');
+  assert.equal(ma.tagName, 'INPUT');
+  assert.equal(ma.attrs.type, 'number');
+  assert.equal(ma.className, 'cal-field num');
+  assert.equal(ma.parentNode.className, 'cal-unit', 'the run current sits in its unit span, no label wrapper');
+  const job = jobCard({ send: () => {} });
+  const step = find(job.root, 'fit step');
+  assert.equal(step.tagName, 'SELECT');
+  assert.equal(step.className, 'cal-field');
+  assert.equal(step.parentNode.className, 'cal-row');
+  const recs = find(job.root, 'recordings');
+  assert.equal(recs.tagName, 'INPUT');
+  assert.equal(recs.className, 'cal-field grow');
+  assert.equal(recs.parentNode.className, 'cal-row');
+  const name = find(job.root, 'lens name');
+  assert.equal(name.tagName, 'INPUT');
+  assert.equal(name.className, 'cal-field grow');
+  assert.equal(name.parentNode.className, 'cal-row');
+  for (const n of [ma, step, recs, name]) assert.ok(!n.parentNode.tagName || n.parentNode.tagName !== 'LABEL', 'no label.field wrapper');
+});
+
+test('an emptied run-current box sends nothing: blur or Set says the bounds (100..3000) and sends no calrun.current', () => {
+  const sent = [];
+  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  card.update(STATUS);
+  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const set = byWidget(card.root, 'cal-current');
+  ma.value = '';
+  ma.dispatch('input');
+  ma.dispatch('change');
+  ma.dispatch('blur');
+  assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'blur: not sent');
+  assert.match(card.root.textContent, /ma 100\.\.3000/, 'blur: the bounds message');
+  set.dispatch('click');
+  assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'Set: not sent');
+  assert.match(card.root.textContent, /ma 100\.\.3000/, 'Set: the bounds message');
+});
+
+// the kit's toggle flips aria-pressed on the press; the card puts the host's state back at once: until the host's reply says otherwise the
+// press asks for the opposite of the host's state (on: !following) and the button still shows the host's state
+test('Vision Follow: a press shows the host state still (the kit flip is reverted at once) and asks for the opposite of it', () => {
+  const sent = [];
+  const v = visionCal({ send: (m) => sent.push(m) });
+  const btn = [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'calrun.vision.follow');
+  assert.equal(btn.attrs['aria-pressed'], 'false');
+  btn.dispatch('click');
+  assert.equal(btn.attrs['aria-pressed'], 'false', 'press with the host off: still off');
+  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: true });
+  v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, follow: { on: true, counts: { applied: 0, used: 0 }, events: [] } });
+  assert.equal(btn.attrs['aria-pressed'], 'true');
+  btn.dispatch('click');
+  assert.equal(btn.attrs['aria-pressed'], 'true', 'press with the host on: still on');
+  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: false });
+});
+
+// the fit step list is the row's enum: a new list of the SAME length (other steps) replaces the options and the Fit tag follows the
+// first step. The rows are the hello's: each list is set as a hello would (setVerbs), then the card's update reads it.
+test('the fit step list refills when its steps change with the same length: options and the Fit tag follow', async () => {
+  const { setVerbs: setRows } = await import('../web/control/verbmsg.js');
+  const base = JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'));
+  const withSteps = (steps) => base.map((r) => (r.type === 'calrun' && r.action === 'fit'
+    ? { ...r, choices: { ...r.choices, step: steps } } : r));
+  try {
+    const card = jobCard({ send: () => {} });
+    const all = () => [card.root, ...card.root.all()];
+    const sel = () => all().find((n) => n.attrs?.['aria-label'] === 'fit step');
+    const fit = () => all().find((n) => n.attrs?.['data-verb'] === 'calrun.fit');
+    setRows(withSteps(['lens', 'geom']));
+    card.update(null);
+    assert.deepEqual(sel().children.map((o) => o.value), ['lens', 'geom']);
+    assert.equal(fit().attrs['data-widget'], 'cal-fit-lens');
+    setRows(withSteps(['selfcal', 'baseline']));
+    card.update(null);
+    assert.deepEqual(sel().children.map((o) => o.value), ['selfcal', 'baseline'], 'the same length, other steps: the options follow');
+    assert.equal(sel().value, 'selfcal');
+    assert.equal(fit().attrs['data-widget'], 'cal-fit-selfcal', 'the Fit tag follows the new first step');
+  } finally {
+    setRows(base);
+  }
 });

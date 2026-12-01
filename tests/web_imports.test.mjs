@@ -30,6 +30,12 @@ function stub() {
   });
 }
 
+// A node stand-in for what document.createElement makes: an object (the kit's el() takes it as a node: nodeType is a number), whose
+// other properties are stand-ins too.
+function nodeStub() {
+  return new Proxy({ nodeType: 1 }, { get: (t, k) => (k in t ? t[k] : stub()), set: (t, k, v) => { t[k] = v; return true; } });
+}
+
 async function importAll() {
   class FakeWebSocket {
     constructor(url) { this.url = url; this.readyState = 0; }
@@ -40,7 +46,8 @@ async function importAll() {
   const g = globalThis;
   const define = (k, v) => Object.defineProperty(g, k, { value: v, configurable: true, writable: true });
   define('window', stub());
-  define('document', stub());
+  // the page's document: createElement makes node stand-ins (the kit's el() builds real nodes from it); the rest are stand-ins
+  define('document', new Proxy(stub(), { get: (t, k) => (k === 'createElement' ? () => nodeStub() : stub()) }));
   define('WebSocket', FakeWebSocket);
   define('localStorage', stub());
   define('sessionStorage', stub());

@@ -37,7 +37,12 @@ export function legsCard({ send, rev }) {
     ma.bounds(r.bounds.ma[0], r.bounds.ma[1]);
     ma.set(r.defaults?.ma ?? ma.get());
   };
-  const cur = tag(button('Set', () => out('calrun', 'current', { ma: ma.get() }), { size: 'sm', title: 'the drives\' run current (drives off)' }),
+  // an emptied box is blank until it is typed in again: the kit repaints the box to the value in effect on blur, so the blank is kept here.
+  // A blank (or any non-finite) value is never sent: verbMsg refuses it with the bounds message, as for an out-of-range value
+  let blank = false;
+  ma.input.addEventListener('input', () => { blank = ma.input.value.trim() === ''; });
+  ma.input.addEventListener('change', () => { if (blank) out('calrun', 'current', { ma: NaN }); });
+  const cur = tag(button('Set', () => out('calrun', 'current', { ma: blank ? NaN : ma.get() }), { size: 'sm', title: 'the drives\' run current (drives off)' }),
     'calrun.current', 'cal-current');
   const zero = tag(button('Zero all legs', () => out('calrun', 'zero.apply', { source: 'manual', legs: 'all', expect_rev: rev() }),
     { variant: 'primary', size: 'sm', title: 'zero every leg where it stands (the file\'s rev you see)' }), 'calrun.zero.apply', 'cal-zero-apply-manual');

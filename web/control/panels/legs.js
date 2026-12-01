@@ -7,6 +7,17 @@ import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js'
 import { show } from 'hwc/ui/format.js';
 import { rowOf } from '../verbmsg.js';
 
+// the peak box's floor (its min): a peak limit below it has no bounds the box can show
+const PEAK_MIN = 0.1;
+const finite = (x) => typeof x === 'number' && Number.isFinite(x);
+// what is wrong with hello.moveLimits (null: nothing): a theta range low..high, and a peak limit at or above the box's floor
+const limitsProblem = (lim) => {
+  if (!Array.isArray(lim.thetaDeg) || !finite(lim.thetaDeg[0]) || !finite(lim.thetaDeg[1]) || lim.thetaDeg[0] >= lim.thetaDeg[1])
+    return `thetaDeg ${JSON.stringify(lim.thetaDeg)} is not a low..high range`;
+  if (!finite(lim.peakMaxDegS) || lim.peakMaxDegS < PEAK_MIN) return `peakMaxDegS ${lim.peakMaxDegS} is below ${PEAK_MIN}`;
+  return null;
+};
+
 /** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function legsPanel(desk, send) {
   const say = el('p', { class: 'line' }, '');
@@ -47,8 +58,12 @@ export function legsPanel(desk, send) {
     card,
     /** hello.moveLimits (host/session/hostframe.py): the inputs' bounds, and what the move is checked against */
     hello(m) {
-      lim = m.moveLimits ?? null;
-      if (!lim) return;
+      const next = m.moveLimits ?? null;
+      if (!next) { lim = null; return; }
+      // checked before the boxes take them: a bad limit is not used (the bounds and lim stay), and the status line says why
+      const why = limitsProblem(next);
+      if (why) { say.textContent = `the rig’s move limits are not used: ${why}`; return; }
+      lim = next;
       to.bounds(lim.thetaDeg[0], lim.thetaDeg[1]);
       peak.bounds(undefined, lim.peakMaxDegS);
     },

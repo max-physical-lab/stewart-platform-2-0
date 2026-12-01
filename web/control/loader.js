@@ -13,9 +13,8 @@ const POLL_MS = 500;
 export const startup = makeStartup();
 const root = document.getElementById('loading');
 const fill = /** @type {HTMLElement} */ (root.querySelector('.ld-bar i')), line = root.querySelector('.ld-now'), list = root.querySelector('.ld-stages');
-// the stage rows, made at the first render (not at import: the page's DOM is read then, and an import draws nothing)
-let rows = null;
-const rowsOf = () => rows ??= new Map(startup.view().stages.map((s) => {
+// the stage rows, built once here at setup (the page's DOM is there: loader.js runs in the page before its own code)
+const rows = new Map(startup.view().stages.map((s) => {
   const label = el('span', {}, s.label), detail = el('span', { class: 'ld-detail' }), time = el('span', { class: 'ld-time' });
   const li = el('li', {}, label, detail, time);
   list.append(li);
@@ -49,7 +48,7 @@ function render() {
     : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}`
       : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : '';
   for (const s of v.stages) {
-    const r = rowsOf().get(s.id);
+    const r = rows.get(s.id);
     r.li.dataset.state = s.state;
     r.detail.textContent = s.detail;
     r.time.textContent = s.ms === null ? '' : `${(s.ms / 1000).toFixed(2)} s`;

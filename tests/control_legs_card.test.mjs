@@ -22,3 +22,42 @@ test('the legs bench command row wraps: flex, wrap', async () => {
   const css = readFileSync(new URL('../web/look/panes.css', import.meta.url), 'utf8');
   assert.match(css, /\.legs-controls\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
 });
+
+// the legs bench's to box is a bare number box with snap off: a typed 40.3 stays 40.3 and the arrive run sends it as typed (not 40.5,
+// the 0.5 grid the box's step would give)
+test('the legs bench: a typed to of 40.3 is kept and sent as 40.3 (snap off), not moved to the 0.5 grid', async () => {
+  const { install: installDom } = await import('./fake_dom.mjs');
+  installDom();
+  const sent = [];
+  let spec = null;
+  legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, (m) => sent.push(m));
+  const all = [spec.body[0], ...spec.body[0].all()];
+  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
+  const arrive = all.find((n) => n.tagName === 'BUTTON' && n.textContent === 'arrive');
+  to.value = '40.3';
+  to.dispatch('change');
+  arrive.dispatch('click');
+  assert.equal(sent.at(-1).to, 40.3);
+});
+
+// a degenerate or inverted move limit from the host (hello.moveLimits) is not used: hello does not throw, the boxes keep the bounds they
+// had, and the card's status line says what was wrong
+test('the legs bench: a degenerate or inverted hello limit does not throw; the bounds stay and the status line says why', async () => {
+  const { install: installDom } = await import('./fake_dom.mjs');
+  installDom();
+  let spec = null;
+  const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
+  const all = [spec.body[0], ...spec.body[0].all()];
+  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
+  const peak = all.find((n) => n.attrs?.['aria-label'] === 'peak');
+  const say = all.find((n) => n.className === 'line');
+  panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
+  const before = [to.attrs.min, to.attrs.max, peak.attrs.max];
+  assert.deepEqual(before, ['-60', '60', '20']);
+  assert.doesNotThrow(() => panel.hello({ moveLimits: { thetaDeg: [60, -60], peakMaxDegS: 20 } }), 'inverted theta');
+  assert.match(say.textContent, /thetaDeg/);
+  assert.deepEqual([to.attrs.min, to.attrs.max, peak.attrs.max], before, 'inverted: the bounds stay');
+  assert.doesNotThrow(() => panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 0.05 } }), 'peakMax below its floor');
+  assert.match(say.textContent, /peakMaxDegS/);
+  assert.deepEqual([to.attrs.min, to.attrs.max, peak.attrs.max], before, 'peak: the bounds stay');
+});
