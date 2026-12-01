@@ -8,7 +8,7 @@ into DATA/plots/; the doc's tables printed from those files only (`summary`), so
     anchor    the camera's anchor (anchor.py): the camera's pose less the encoders' FK per still on the store's model, the old rod
               lengths' share of it, the camera re-fitted to CAD's legs and the store's zeros (the machine the ruler measured)
     variants  the models compared and the observability controls (experiments.VARIANTS): each a fit with its own free blocks and priors
-              (the `anchored` ones start from anchor's camera: run anchor first)
+              (the `anchored` ones start from the camera re-fitted to the store's mechanism, as geomfit does: host/cal/geomanchor.py)
     load      the statics' load (kin/lash.py) against the full gravity model (mech/dynamics.py): the side, on the stills and the box
     rep       the repeatability record (5 poses, ~20 random visits each, rev 86): the spread of the error from visit to visit
     pilot     the pilot (59 stills, rev 86): the vision model alone (lens, map) fitted, the held-out pixel error before and after

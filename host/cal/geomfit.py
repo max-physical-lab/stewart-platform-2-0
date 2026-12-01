@@ -198,9 +198,12 @@ def verdict(card: dict, lash_deg, reg: dict) -> tuple[bool, list[str]]:
     return not why, why
 
 
-def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, free: list | None = None, widen: dict | None = None) -> dict:
-    """The fit of `rows` on the store `doc`'s start: {prob, fit, train, test, held, region, before, dev, accepted, why}. free: the blocks
-    fitted (FREE, model B; a study's other models: ident/geomstudy); widen: (owner, block) -> factor on that prior's sd."""
+def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, free: list | None = None, widen: dict | None = None,
+        anchor: bool = True) -> dict:
+    """The fit of `rows` on the store `doc`'s start: {prob, fit, train, test, held, region, before, anchor, dev, accepted, why}. free: the
+    blocks fitted (FREE, model B; a study's other models: ident/geomstudy); widen: (owner, block) -> factor on that prior's sd; anchor:
+    the camera re-fitted to the store's mechanism first (host/cal/geomanchor.py: its start and prior; False: the store's camera, as a
+    study of the fits before it does)."""
     from kin.crank import CrankIK
 
     vb, p0 = GS.board(doc, rig)
@@ -213,6 +216,14 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, 
     mech = {"legs": GS.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6) if lash is None else lash}
     prob = ID.Problem({"board": vb}, {"board": p0, ID.MECH: mech}, FREE if free is None else free, CrankIK(rig), widen=widen or {})
     before = budget(views(prob, prob.values, te))
+    moved = None
+    if anchor:
+        from host.cal.geomanchor import refit
+
+        cam, rms = refit(vb, prob.values["board"], prob.ik(prob.values), tr)
+        moved = {"camera": (cam - prob.values["board"]["camera"]).round(3).tolist(), "rms": rms}
+        prob.values["board"]["camera"] = cam
+        log(f"geomfit: the camera anchored to the store's mechanism: moved {moved['camera']} (eye mm, turn deg), rms {rms}")
     log(f"geomfit: {len(tr)} train, {len(te)} test stills; held-out before: {before}")
     f = ID.solve(prob, tr, max_nfev=max_nfev, ftol=1e-5, log=log)
     v, legs = views(prob, f.values, te), folded_legs(f.values)
@@ -222,8 +233,8 @@ def fit(doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, 
     card["lash_seen"], card["load_untold"] = lash_seen(prob.ik0, f.poses)
     ok, why = verdict(card, lash_deg, reg)
     cad = cad_dev(prob.ik0, prob.ik(f.values), f.poses)
-    return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": card, "region": reg, "before": before, "dev": dev,
-            "cad": cad, "legs": legs, "lash": f.values[ID.MECH]["lash"], "accepted": ok, "why": why}
+    return {"prob": prob, "fit": f, "vb": vb, "train": len(tr), "test": len(te), "held": card, "region": reg, "before": before,
+            "anchor": moved, "dev": dev, "cad": cad, "legs": legs, "lash": f.values[ID.MECH]["lash"], "accepted": ok, "why": why}
 
 
 def folded_legs(values: dict) -> np.ndarray:
@@ -239,7 +250,8 @@ def report(res: dict, heads: list[dict], dirs: list[Path]) -> dict:
 
     f = res["fit"]
     return {"recs": [d.name for d in dirs], "stills": {"train": res["train"], "test": res["test"]}, "held_out": res["held"],
-            "region": res["region"], "held_out_before": res["before"], "deviation": res["dev"], "cad": res["cad"], "px_rms": f.px_rms,
+            "region": res["region"], "held_out_before": res["before"], "anchor": res["anchor"], "deviation": res["dev"], "cad": res["cad"],
+            "px_rms": f.px_rms,
             "train_crank_rms_deg": None if f.crank_deg is None else round(float(np.sqrt(np.nanmean(f.crank_deg ** 2))), 4),
             "nfev": f.nfev, "status": f.status, "accepted": res["accepted"], "why": res["why"],
             "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns")} for h in heads], "code": provenance.commit(),

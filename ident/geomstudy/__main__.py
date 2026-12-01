@@ -20,7 +20,7 @@ def run() -> None:
     a = ap.parse_args()
     from . import experiments as X
 
-    for step in [s for s in (*HEAVY, *LIGHT) if s in a.steps]:  # (in dependency order: rep and the plots read main, variants anchor)
+    for step in [s for s in (*HEAVY, *LIGHT) if s in a.steps]:  # (in dependency order: rep and the plots read main)
         t0 = time.time()
         if step == "main":
             D.write("main", X.main(a.data, a.max_nfev), a.data)

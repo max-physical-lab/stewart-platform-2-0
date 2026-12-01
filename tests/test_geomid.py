@@ -301,3 +301,17 @@ def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_fro
     far[2, 0] = 2.0  # leg 2's pivot 2 mm off: past the 1.5 mm ball
     c = cad_dev(ik0, MK.ik_of(ik0, far), poses)
     assert c["recertify"] and c["leg_max_mm"][2] >= 2.0 and max(c["leg_max_mm"][i] for i in (0, 1, 3, 4, 5)) == 0.0
+
+
+def test_the_anchor_puts_the_camera_back_on_the_mechanism(rig_json):
+    """host/cal/geomanchor.py: a camera off by a few mm and a fraction of a degree is re-fitted to where the encoders' FK puts the plate."""
+    from host.cal.geomanchor import differences, refit
+
+    vb, ik0 = _board(rig_json), CrankIK(rig_json)
+    truth = {"board": {**vb.zeros(), "camera": np.array([0.4, -0.6, 0.3, 0.2, -0.1, 0.15])}, "legs": np.zeros(66), "lash": np.zeros(6)}
+    stills = [GF.still(r) for r in _record(vb, ik0, truth, 16, 0, seed=3)]
+    off = {**truth["board"], "camera": truth["board"]["camera"] + np.array([2.0, -1.5, 3.0, 0.5, -0.3, 0.4])}
+    assert np.abs(differences(vb, off, ik0, stills)[1]).max() > 1.0  # (the start is off)
+    cam, rms = refit(vb, off, ik0, stills)
+    assert np.allclose(cam, truth["board"]["camera"], atol=0.02), cam - truth["board"]["camera"]
+    assert rms[-1] < 0.05 * rms[0], rms

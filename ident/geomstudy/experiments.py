@@ -19,7 +19,7 @@ from . import data as D
 
 BOARD = [("board", "lens"), ("board", "camera"), ("board", "map"), ("board", "place")]
 VARIANTS = {  # name -> (records, free blocks, widened priors[, start]): the models compared (doc §5) and the observability controls (§8);
-    # start "anchored": the store with anchor.json's camera (anchor.py), else the store
+    # start "anchored": the camera re-fitted to the store's mechanism first (host/cal/geomanchor.py, geomfit's default), else the store's
     "zeros@d": (("geom-1201d",), BOARD + [(ID.MECH, "zero")], {}),
     "legs66@d": (("geom-1201d",), BOARD + [(ID.MECH, "legs")], {}),
     "B@d": (("geom-1201d",), GF.FREE, {}),
@@ -92,13 +92,11 @@ def gauge(prob: ID.Problem, values: dict) -> dict:
 
 
 def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, log=print, start: str | None = None) -> tuple[dict, list[dict]]:
-    from .anchor import anchored_store
-
     heads, rows, _ = GF.load(D.records(recs, data))
-    res = GF.fit(anchored_store(data) if start == "anchored" else D.store(data), rig(), rows, max_nfev, log, free=free, widen=widen)
+    res = GF.fit(D.store(data), rig(), rows, max_nfev, log, free=free, widen=widen, anchor=start == "anchored")
     f = res["fit"]
     m = f.values[ID.MECH]
-    return {"recs": list(recs), "start": start or "store", "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns", "seed", "rho")} for h in heads],
+    return {"recs": list(recs), "start": start or "store", "anchor": res["anchor"], "encoders": [{k: h.get(k) for k in ("rev", "zero", "turns", "seed", "rho")} for h in heads],
             "free": [f"{o}.{b}" for o, b in res["prob"].free], "widen": {f"{o}.{b}": np.asarray(k, float).tolist() for (o, b), k in (widen or {}).items()},
             "stills": {"train": res["train"], "test": res["test"]}, "held_out": res["held"], "before": res["before"],
             "region": res["region"], "accepted": res["accepted"], "why": res["why"], "cad": res["cad"], "deviation": res["dev"],
