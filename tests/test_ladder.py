@@ -5,9 +5,11 @@ import dataclasses
 import json
 import multiprocessing as mp
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
+from core import durable
 from host.safety import ladder
 from host.safety.ladder import STAGES, Evidence, Ladder, max_scale, signature, stage_of
 
@@ -111,3 +113,23 @@ def test_evidence_dict_carries_every_field():
     ev = Evidence(stage="S1", mode="real", machine="real:dev", scale=0.25, secs=1.0, ended="2026-12-01T00:00:00Z", ok=True,
                   checks=[], sig="s", at="2026-12-01T00:00:00Z")
     assert set(ev.to_dict()) == {f.name for f in dataclasses.fields(Evidence)}
+
+
+def test_the_store_is_written_through_the_durable_writer_and_reads_back(tmp_path, monkeypatch):
+    """Every add goes through core/durable.py's replace_file (fullsync on), and the file it leaves reads back as the same evidence."""
+    seen = []
+    real = durable.replace_file
+
+    def spy(path, data, **kw):
+        seen.append((Path(path), kw.get("fullsync", True)))
+        real(path, data, **kw)
+
+    monkeypatch.setattr(durable, "replace_file", spy)
+    store = tmp_path / "ladder.json"
+    Ladder(store, "real").add(ev(scale=0.25))
+    Ladder(store, "real").add(ev(stage="S1"))
+    assert seen == [(store, True), (store, True)]
+    lad = Ladder(store, "real")
+    assert lad.done("S2", "abc") == 0.25 and lad.passed("S1", "abc")
+    assert [e["stage"] for e in json.loads(store.read_bytes())["entries"]] == ["S2", "S1"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["ladder.json", "ladder.json.lock"]  # (no temporary left)

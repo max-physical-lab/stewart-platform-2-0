@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import durable
 from kin.crank import CrankIK
 from space.scene import home_pose
 
@@ -56,7 +57,7 @@ class Cal:
     n: int  # holds used
 
     def save(self, path) -> None:
-        Path(path).write_text(json.dumps({"zero": self.zero.tolist(), "cov": self.cov.tolist(), "n": self.n}))
+        durable.replace_file(Path(path), json.dumps({"zero": self.zero.tolist(), "cov": self.cov.tolist(), "n": self.n}).encode("utf-8"))
 
     @classmethod
     def load(cls, path) -> Cal:

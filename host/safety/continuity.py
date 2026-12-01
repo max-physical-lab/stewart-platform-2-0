@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import json
 import math
-import os
-import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, TypeIs, TypedDict
+
+from core import durable
 
 AMBIGUOUS = 0.25  # of a turn: beyond it the two nearest whole turns are almost equally far and a wrong pick is a whole-turn error
 MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
@@ -96,20 +97,10 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
 
 
 def write_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float) -> None:
-    """tmp -> fsync -> os.replace: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
+    """Durable through core/durable.py: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
     A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN."""
     body = json.dumps({"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q]}, separators=(",", ":"), allow_nan=False)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".last_pose.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(body)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    durable.replace_file(Path(path), body.encode("utf-8"))
 
 
 def reference_ok(last: LastPose | None, q: Sequence[float], turn: float, *, hold_pending: bool) -> bool:

@@ -113,7 +113,8 @@ class Keeper:
         self._owed = False  # a clean stop's write is due and not yet made
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
         self._jumps = 0  # the link's relabel count at that sample (host/link/linkcore.py `jumps`)
-        self._lk = threading.Lock()  # housekeep, check and seed: a seed never lands between a pass's sample and its write
+        self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
+        self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         machine.enable_check = self.check  # (host/served/realmachine.py power: called before the hold check, at each Enable)
@@ -158,31 +159,38 @@ class Keeper:
 
     # ---- the writes ----
     def housekeep(self) -> None:
-        """One pass: the reads and the frame they are counted in are sampled together; a write when the pacer, the continuity and the
-        machine all allow it (`force` at a clean stop or off)."""
+        """One pass: the sample and the decision under `_lk`, then the write (if any) outside it, so Enable's check never waits for the fsync."""
+        with self._wlk:
+            with self._lk:
+                plan = self._sample()
+            if plan is not None:
+                self._write(*plan)
+
+    def _sample(self) -> tuple | None:
+        """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, force, frame), or None."""
         m = self.machine
-        with self._lk:
-            try:
-                st = m.status()
-            except LinkError:
-                return
-            if self._prev == "on" and st.state in ("stopped", "off"):
-                self._owed = True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
-            self._prev = st.state
-            force = self._owed
-            q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
-            if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
-                return  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
-            jumps: int = getattr(m, "jumps", 0)  # (after the sample: a relabel between the two is counted against it, never missed)
-            ok = self._continuous(q, frame, jumps)
-            if ok:
-                self._trail, self._jumps = tuple(q), jumps
-            if self.pacer.failed_last and now - self.pacer.t < c.MIN_PERIOD_S:
-                return  # (a failed write is not retried faster than the period, a stop's included)
-            if not (force or self.pacer.due(now, q)):
-                return
-            if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
-                self._write(q, now, force, frame)
+        try:
+            st = m.status()
+        except LinkError:
+            return None
+        if self._prev == "on" and st.state in ("stopped", "off"):
+            self._owed = True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
+        self._prev = st.state
+        force = self._owed
+        q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
+        if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
+            return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
+        jumps: int = getattr(m, "jumps", 0)  # (after the sample: a relabel between the two is counted against it, never missed)
+        ok = self._continuous(q, frame, jumps)
+        if ok:
+            self._trail, self._jumps = tuple(q), jumps
+        if self.pacer.failed_last and now - self.pacer.t < c.MIN_PERIOD_S:
+            return None  # (a failed write is not retried faster than the period, a stop's included)
+        if not (force or self.pacer.due(now, q)):
+            return None
+        if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
+            return (q, now, force, frame)
+        return None
 
     def _continuous(self, q: Sequence[float], frame: c.Frame, jumps: int) -> bool:
         """The reference may follow q: no hold pending, and no relabel since the last sample (before the first one, q as the file)."""
@@ -193,16 +201,19 @@ class Keeper:
         return jumps == self._jumps
 
     def _write(self, q: Sequence[float], now: float, force: bool, frame: c.Frame) -> None:
+        """The durable write, called under `_wlk` and not `_lk`: `seq` is read and written only under `_wlk`, the state under `_lk`."""
         seq = self.seq + 1
         try:
             c.write_last_pose(self.path, q, frame, seq, time.time())
         except (OSError, ValueError) as e:
-            self.pacer.failed(now)
+            with self._lk:
+                self.pacer.failed(now)
             self._note("write_failed", why=repr(e))
             return
-        self.seq = seq
-        self.pacer.wrote(now, q)
-        self._owed = False
+        with self._lk:
+            self.seq = seq
+            self.pacer.wrote(now, q)
+            self._owed = False
         if force:
             self._note("write", seq=seq, why="stop")
 
@@ -210,23 +221,24 @@ class Keeper:
         """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). Never raises: the commit has
         happened and rezero does not undo it on an error here, so a reference that cannot be written holds Enable instead."""
         m = self.machine
-        with self._lk:
+        with self._wlk:
             try:
                 st = m.status()
                 legs = _legs(st.q)
                 c.seed_last_pose(self.path, legs, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
             except Exception as e:  # (any failure: the commit stands, the hold is what is left to do)
-                self._hold(f"cal_pending: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
+                with self._lk:
+                    self._hold(f"cal_pending: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
                 return
-            self.seq += 1
-            jumps: int = getattr(m, "jumps", 0)
-            self._trail, self._jumps = tuple(legs), jumps
-            self.pacer.wrote(self.clock.now(), legs)
-            if self.held is not None:
-                if m.hold_enable == self.held:
-                    m.hold_enable = None
-                self.held = None
-            self._note("seed", seq=self.seq, rev=rev)
+            with self._lk:
+                self.seq += 1
+                self._trail, self._jumps = tuple(legs), getattr(m, "jumps", 0)
+                self.pacer.wrote(self.clock.now(), legs)
+                if self.held is not None:
+                    if m.hold_enable == self.held:
+                        m.hold_enable = None
+                    self.held = None
+                self._note("seed", seq=self.seq, rev=rev)
 
     # ---- the housekeeping thread ----
     def start(self) -> None:

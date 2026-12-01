@@ -4,11 +4,13 @@ from itertools import pairwise
 import json
 import math
 import os
+import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
+from core import durable
 from host.safety import continuity as c
 from host.safety.lastpose import HOUSEKEEP, Keeper, Pacer
 
@@ -61,6 +63,18 @@ def test_write_then_read_round_trips(tmp_path):
     lp = c.read_last_pose(p, FRAME)
     assert lp and lp.q == tuple(q) and lp.seq == 7 and lp.t == 1.7e9 and lp.frame == FRAME
     assert os.listdir(tmp_path) == ["last_pose.json"]  # no tmp left behind
+
+
+def test_the_last_pose_is_written_through_the_durable_writer(tmp_path, monkeypatch):
+    from core import durable
+
+    seen = []
+    real = durable.replace_file
+    monkeypatch.setattr(durable, "replace_file", lambda path, data, **kw: (seen.append(str(path)), real(path, data, **kw)))
+    p = str(tmp_path / "last_pose.json")
+    c.write_last_pose(p, [0.1] * 6, FRAME, 3, 1.0)
+    lp = c.read_last_pose(p, FRAME)
+    assert seen == [p] and lp is not None and lp.seq == 3
 
 
 def test_crash_before_replace_leaves_the_old_file_readable(tmp_path, monkeypatch):
@@ -310,6 +324,72 @@ def test_a_fast_crank_keeps_its_reference_and_a_relabel_stops_it(tmp_path):
     clock.t = m.rx = 9.0
     k.housekeep()
     assert _file_q(p, k)[0] == pytest.approx(0.0)
+
+
+def _slow_writes(monkeypatch):
+    """Holds every durable write at its start until `release` is set; `in_write` says one is in progress."""
+    in_write, release = threading.Event(), threading.Event()
+    real = durable.replace_file
+
+    def slow(path, data, **kw):
+        in_write.set()
+        assert release.wait(5)
+        real(path, data, **kw)
+
+    monkeypatch.setattr(durable, "replace_file", slow)
+    return in_write, release
+
+
+def test_enable_is_not_held_behind_a_slow_reference_write(tmp_path, monkeypatch):
+    """The reference's fsync can take hundreds of ms (F_FULLFSYNC's tail): Enable's check takes only the state lock, so it returns while a write is in progress."""
+    clock = _Clock()
+    m = _stub(clock)
+    p = str(tmp_path / "last_pose.json")
+    k = Keeper(m, p)
+    c.seed_last_pose(p, m.q, k.frame(), 1, 0.0, qok=0x3F)
+    clock.t = m.rx = 0.1
+    k.housekeep()  # the trail starts
+    m.q = [0.02] + [0.0] * 5  # (a small move: the check judges the file, which is still the old reference while the write runs)
+    clock.t = m.rx = 2.5  # a period later, a leg moved: a write is due
+    in_write, release = _slow_writes(monkeypatch)
+    writer = threading.Thread(target=k.housekeep)
+    writer.start()
+    try:
+        assert in_write.wait(5)
+        enabled = threading.Event()
+        threading.Thread(target=lambda: (k.check(), enabled.set()), daemon=True).start()
+        assert enabled.wait(2), "Enable's check waited for the durable write"
+    finally:
+        release.set()
+        writer.join(5)
+    assert _file_q(p, k)[0] == pytest.approx(0.02) and k.held is None
+
+
+def test_a_seed_never_lands_inside_a_pass_write(tmp_path, monkeypatch):
+    """A rezero seed waits for a pass's write in flight, so the pass cannot overwrite the seeded reference with its older sample."""
+    clock = _Clock()
+    m = _stub(clock)
+    p = str(tmp_path / "last_pose.json")
+    k = Keeper(m, p)
+    c.seed_last_pose(p, m.q, k.frame(), 1, 0.0, qok=0x3F)
+    clock.t = m.rx = 0.1
+    k.housekeep()
+    m.q = [0.5] + [0.0] * 5
+    clock.t = m.rx = 2.5
+    in_write, release = _slow_writes(monkeypatch)
+    writer = threading.Thread(target=k.housekeep)
+    writer.start()
+    seeded = threading.Event()
+    try:
+        assert in_write.wait(5)
+        m.q = [1.0] + [0.0] * 5
+        threading.Thread(target=lambda: (k.seed(m.calib, 9), seeded.set()), daemon=True).start()
+        assert not seeded.wait(0.3), "the seed ran while a pass's write was in flight"
+    finally:
+        release.set()
+        writer.join(5)
+    assert seeded.wait(5)
+    assert _file_q(p, k)[0] == pytest.approx(1.0)
 
 
 def test_the_link_counts_a_step_of_half_a_turn_between_two_status_and_nothing_less():

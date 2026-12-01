@@ -3,6 +3,7 @@
 import gzip
 import json
 import multiprocessing
+import os
 import subprocess
 import sys
 import time
@@ -158,8 +159,12 @@ def test_crash_between_snapshot_and_replace_leaves_old_live_file(tmp_path, monke
     s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.02] * 6))
     before = path.read_bytes()
 
-    def boom(*a, **k):
-        raise OSError("power")
+    real_replace = calstore.os.replace
+
+    def boom(src, dst, *a, **k):  # (the snapshot's own replace goes through; only the live file's fails)
+        if os.fspath(dst) == str(path):
+            raise OSError("power")
+        return real_replace(src, dst, *a, **k)
     monkeypatch.setattr(calstore.os, "replace", boom)
     with pytest.raises(OSError):
         s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.03] * 6))

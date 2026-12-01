@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from core import durable
+
 INDEX = "index.jsonl"
 _SNAP = re.compile(r"^(\d{6})-[0-9TZ]+-.*\.json\.gz$")
 _IMPORT = re.compile(r"^import-(\d{3})-.*\.json\.gz$")
@@ -53,15 +55,6 @@ def _tag(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", s)
 
 
-def fsync_dir(path: Path) -> None:
-    """fsync a directory, so a rename in it survives power loss."""
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
 class LockBusy(TimeoutError):
     """The lock stayed taken for the whole timeout; str() names who holds it."""
 
@@ -91,36 +84,11 @@ def flock(lock_path: Path, timeout: float, tag: str):
         os.close(fd)
 
 
-def replace_file(path: Path, data: bytes, *, fullsync: bool = True) -> None:
-    """Write `data` over `path` through a temporary file and os.replace (a reader sees the old file or the new one, never half)."""
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        with open(tmp, "wb") as f:
-            f.write(data)
-            f.flush()
-            if fullsync:  # (macOS: fsync alone does not reach the platter, F_FULLFSYNC does; Linux has none)
-                full = getattr(fcntl, "F_FULLFSYNC", None)
-                fcntl.fcntl(f.fileno(), full) if full is not None else os.fsync(f.fileno())
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
-    if fullsync:
-        fsync_dir(path.parent)
-
-
 def _put(hdir: Path, name: str, data: bytes, fsync: bool) -> Path:
-    """gzip `data` into hdir/name through a temporary file and a rename (a reader sees the old file or the new one, never half)."""
+    """gzip `data` into hdir/name through the durable writer (core/durable.py): the old file or the new one, never half."""
     hdir.mkdir(parents=True, exist_ok=True)
-    tmp, dest = hdir / f".tmp-{os.getpid()}-{name}", hdir / name
-    try:
-        with open(tmp, "wb") as f:
-            f.write(gzip.compress(data, mtime=0))
-            f.flush()
-            if fsync:
-                os.fsync(f.fileno())
-        os.rename(tmp, dest)  # (not os.replace: the crash test fails the live file's replace only)
-    finally:
-        tmp.unlink(missing_ok=True)
+    dest = hdir / name
+    durable.replace_file(dest, gzip.compress(data, mtime=0), fullsync=fsync)
     return dest
 
 

@@ -11,12 +11,12 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
-import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
+from core import durable
 from host.cal.calfile import Check
 
 FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
@@ -171,12 +171,6 @@ def status(lad: Ladder, sig: str) -> dict[str, object]:
                        for n, st in STAGES.items()}}
 
 
-def _atomic(path: Path, doc: Store) -> None:
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(doc, indent=1, sort_keys=True))
-    os.replace(tmp, path)
-
-
 class Ladder:
     """The evidence in `store` (None: nothing is kept; every trial is then passed by nothing), for `machine`'s runs only."""
 
@@ -199,7 +193,7 @@ class Ladder:
             fcntl.flock(lk, fcntl.LOCK_EX)  # (the server and a script may both add: one at a time, each rewriting the whole file)
             entries = self._load()
             entries.append(ev.to_dict())
-            _atomic(self.store, {"schema": SCHEMA, "entries": entries})
+            durable.replace_file(self.store, json.dumps({"schema": SCHEMA, "entries": entries}, indent=1, sort_keys=True).encode())
 
     def _ok(self, stage: str, sig: str) -> list[Entry]:
         return [e for e in self._load() if e["stage"] == stage and e["sig"] == sig and e["machine"] == self.machine and e["ok"]]

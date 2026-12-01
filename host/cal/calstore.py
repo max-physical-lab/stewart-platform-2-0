@@ -20,7 +20,7 @@ from typing import Any
 
 from . import calhist
 from .calhist import Entry, canonical
-from core import owner
+from core import durable, owner
 from core.paths import calibration_path
 
 HOST_KEYS = ("legmap", "sign", "turns", "zero", "current_ma")
@@ -336,7 +336,7 @@ class CalStore:
                                             "sha256": calhist.digest(raw), "bytes": len(raw), "file": snap0.name}, fsync=self.fullsync)
             data = canonical(doc)
             snap = calhist.write_snapshot(hdir, new_rev, actor, at, data, fsync=self.fullsync)
-            calhist.replace_file(self.path, data, fullsync=self.fullsync)
+            durable.replace_file(self.path, data, fullsync=self.fullsync)
             calhist.append_index(hdir, {"rev": new_rev, "at": at, "actor": actor, "reason": reason, "keys": keys, "sha256": calhist.digest(data),
                                         "bytes": len(data), "file": snap.name}, fsync=self.fullsync)
             return doc
