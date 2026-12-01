@@ -1,6 +1,6 @@
-"""The rows of the one verb table (docs/unify-plan/12-verb-catalog.md §3; host/verbs.py derives everything from them).
+"""The rows of the one verb table (host/verbs.py derives everything from them; `uv run python -m host.client verbs` prints what the hub takes).
 
-A new verb is a row here and in 12, in the same commit; a row's name never changes (a new row replaces it). Import through host.verbs
+A new verb is a row here; a row's name never changes (a new row replaces it). Import through host.verbs
 (`verbs.rows()`): this module imports its types from there."""
 
 from __future__ import annotations

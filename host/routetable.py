@@ -1,6 +1,6 @@
-"""The HTTP routes' table (docs/unify-plan/12-verb-catalog.md §4): what host.client's route commands ask, and where each route is.
+"""The HTTP routes' table: what host.client's route commands ask, and where each route is.
 
-A route is a row here and in 12, in the same commit. The server mounts by this table (host/server.py make_app: each route's `mount` names
+A route is a row here. The server mounts by this table (host/server.py make_app: each route's `mount` names
 its factory in server.MOUNTS, and make_app calls each factory the table names for the server's kind, once); tests/test_route_mounts.py
 catches a route the table names but no mount serves, and a mount the table does not name. `args` use the verb table's types (host/verbs.py
 ARG_TYPES); `body` turns a command's arguments into the request: None, a GET; else the POST's JSON body. Static routes (`/`, `/assets/`, web/)

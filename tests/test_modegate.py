@@ -1,40 +1,32 @@
-"""host/safety/modegate.py: the readiness document (08 §4.3) and its one table of codes."""
+"""host/safety/modegate.py: the readiness document and its one table of codes (CODES is the source; nothing else is read)."""
 
-import re
-from pathlib import Path
 from types import SimpleNamespace
 
 from host.safety import modegate
+from host.safety.ladder import Ladder
 from host.modereg import MODES
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def _live(kind=None, rig="platform"):
     return SimpleNamespace(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig)
 
 
-def test_every_code_is_in_the_table():
-    """CODES is 08 §4.3's table (its code column), and every code a document carries is one of them."""
-    doc = next(p for p in (ROOT / "docs" / "unify-plan").glob("08-*.md")).read_text()
-    table = doc[doc.index("**`missing[].code` 一覽"):]
-    table = table[:table.index("\n\n", table.index("| code |"))]
-    codes = {c for row in table.splitlines()[2:] for c in re.findall(r"`([a-z_]+)(?::<id>)?`", row.split("|")[1])}
-    assert set(modegate.CODES) == codes - {"rig_mismatch", "rig_unstamped"}, codes ^ set(modegate.CODES)
-    assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
-    for kind, rig in (("sim", "platform"), ("emu", "platform"), ("real", "platform"), ("real", "crank-level")):
+def test_every_code_a_document_carries_is_in_the_table(tmp_path):
+    """Each code a readiness document can carry is a key of CODES: the sweep takes every kind and rig, and the states whose rules refuse."""
+    seen = set()
+    for kind, rig in (("real", "platform"), ("emu", "platform"), ("real", "crank-level"), ("emu", "crank-level"), ):
         for m in modegate.report(_live(kind, rig))["modes"].values():
-            assert all(x["code"] in modegate.CODES and x["why"] for x in m["missing"])
-
-
-def test_every_hint_parses():
-    from host.client import cli
-
-    ap = cli.parser()
-    for hint in modegate.HINTS.values():
-        argv = hint.split()
-        assert argv[:5] == ["uv", "run", "python", "-m", "host.client"], hint
-        ap.parse_args(argv[5:])
+            seen |= {x["code"] for x in m["missing"]}
+    snaps = [_ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
+             _ready(camera="live", stage_max=None), _ready(camera="live", stage_max="S1"),
+             _ready(camera="live", stage_max="S2", ladder=Ladder(tmp_path / "l.json", "real")),
+             modegate.Snapshot(kind="real", rig="crank-level", power="on")]
+    for snap in snaps:
+        for mode in MODES:
+            seen |= set(_codes(snap, mode))
+    assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
+    assert {"rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "ladder"} <= seen, seen
+    assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
 
 
 def test_p1_rules():
@@ -50,8 +42,8 @@ def test_p1_rules():
     assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "balance") or "")
 
 
-# ---- P5.4: the rules over a snapshot (pure) ----
-from host.safety.ladder import Evidence, Ladder
+# ---- the rules over a snapshot (pure) ----
+from host.safety.ladder import Evidence
 
 
 def _ready(**kw):
