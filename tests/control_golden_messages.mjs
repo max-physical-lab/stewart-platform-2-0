@@ -9,6 +9,7 @@
 // control_golden_drivers.mjs. Not asserted: widget tags (tag(node, verb, widget)), e.g. cal-vision-measure. They are DOM, not wire, so
 // no row carries one; control_tags.mjs guards the tag literals' form, not their values.
 
+import { DISTURB_ROWS } from './control_golden_disturb.mjs';
 const LEASE = { type: 'claim', who: 'playground' };
 export const POSE = [1, 2, 3, 0, 0, 0];
 const SWAY = 'sway';
@@ -104,4 +105,5 @@ export const GOLDEN = [
   { id: 'pitcher.throw', control: 'Throw', trigger: 'press (the aim as set)', messages: [ { type: 'sim', action: 'throw', aim: [ 0, 0 ], height: 1000, azimuth: 0, distance: 0 } ], viaVerbMsg: true, site: ["catch/pitcher.js > sim('throw', command(shot))","catch/throwspec.js > export function command(s)"], driven: 'page' },
   { id: 'pitcher.preview', control: 'by select (speed)', trigger: 'configure asks the aim (the hello preview), then the by select is set to speed: each preview after its debounce', messages: [ { type: 'sim', action: 'preview', aim: [ 0, 0 ], height: 1000, azimuth: 0, distance: 0 }, { type: 'sim', action: 'preview', aim: [ 0, 0 ], height: 1000, azimuth: 0, distance: 0, speed: 8000, arc: 'low' } ], viaVerbMsg: true, site: ["catch/pitcher.js > sim('preview', command(shot))","catch/throwspec.js > export function command(s)"], driven: 'page' },
   { id: 'pitcher.roll-verified', control: '🎲 Roll (verified envelope)', trigger: 'a verified drop rolled by the host', messages: [ { type: 'sim', action: 'drop', roll: 'verified' } ], viaVerbMsg: true, site: "catch/pitcher.js > sim('drop', { roll: 'verified' })", driven: 'page' },
+  ...DISTURB_ROWS,
 ];

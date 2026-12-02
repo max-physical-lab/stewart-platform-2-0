@@ -116,18 +116,20 @@ function atTime(t, fn) { // performance.now is the gesture's clock: pinned to t 
   performance.now = () => t;
   try { return fn(); } finally { performance.now = real; }
 }
-// a hand on the plate of the Disturb tool, its kind as given: the press's claim (router), the hand's moves and release. rest: {at, ms}
-// lets the page's timers run for ms just before move `at` (the release is move moves.length): the hand resting, the stream's beat.
-// The ms are literals, not BEAT_MS: a beat-period mutant must change the beats the rest produces.
-function hand(kind, moves, release, rest = null) {
+// a hand on a target of the Disturb tool (key: plate | rim | ball | table): the press's claim (router), the hand's moves and release.
+// rest: {at, ms} lets the page's timers run for ms just before move `at` (the release is move moves.length): the hand resting, the stream's
+// beat. The ms are literals, not BEAT_MS: a beat-period mutant must change the beats the rest produces. The plate's xy is the event's
+// own (clientX, clientY), so a rim drag's angle is the pointer's; normal: the plate's (up); dir: the dock's arrow; twist: the rim's sign.
+function hand(kind, moves, release, rest = null, { key = 'plate', normal = [0, 0, 1], dir = 0, twist = 1 } = {}) {
   const { link, wire } = line();
   let claimed = null;
   const router = { add(spec) { claimed = spec; }, tool: () => 'disturb', use() {} };
   const hud = { ring() {}, arrow() {}, twist() {}, ripple() {}, say() {}, clearSay() {}, result() {}, hover() {} };
   const P0 = { x: 0, y: 0, z: 0, toArray: () => [0, 0, 0] };
-  const picker = { pick: () => ({ key: 'plate', P: P0, xy: [0, 0] }), flat: (e) => ({ x: e.clientX, y: e.clientY, toArray: () => [e.clientX, e.clientY, 0] }), plateXY: () => ({ xy: [0, 0] }), radiusPx: () => 100 };
-  const loads = { plateNormal: () => ({ negate() { return this; }, toArray: () => [0, 0, -1] }) };
-  const state = { pct: 100, kind, lift: false, dir: 0, twist: 1 };
+  const xy = key === 'plate' || key === 'rim' ? [0, 0] : undefined;
+  const picker = { pick: () => ({ key, P: P0, xy }), flat: (e) => ({ x: e.clientX, y: e.clientY, toArray: () => [e.clientX, e.clientY, 0] }), plateXY: (e) => ({ xy: [e.clientX, e.clientY] }), radiusPx: () => 100 };
+  const loads = { plateNormal: () => { const v = normal.slice(); return { negate() { for (let i = 0; i < 3; i++) v[i] = -v[i]; return this; }, toArray: () => v.slice() }; } };
+  const state = { pct: 100, kind, lift: false, dir, twist };
   attachGesture({}, loads, hud, picker, router, { send: link.send, enabled: () => true, caps: () => CAPS, state: () => state, set() {}, windS: () => 2, ui() {} });
   atTime(1000, () => {
     const h = claimed.claim(ev(0, 0));
@@ -140,6 +142,9 @@ function hand(kind, moves, release, rest = null) {
   });
   return wire();
 }
+// the wiggle of the hand on the plate's plane (2 Hz for 3 s, 25 ms a move), and on the rim's angle (the sweep follows it)
+const sineMoves = () => Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]);
+const rimSineMoves = () => Array.from({ length: 120 }, (_, i) => { const a = 0.5 * Math.sin(2 * Math.PI * 2 * i * 0.025); return [1010 + 25 * i, ev(30 * Math.cos(a), 30 * Math.sin(a))]; });
 
 // the ✕ chips of loads that stay (the held sine), and the weight (a press's drop on the plate)
 function chips() {
@@ -204,6 +209,29 @@ export const drivers = {
   'disturb.sweep': () => hand('sine', Array.from({ length: 160 }, (_, i) => { const ph = i < 80 ? 2 * Math.PI * 2 * i * 0.025 : 2 * Math.PI * 2 * 80 * 0.025 + 2 * Math.PI * 3.2 * (i - 80) * 0.025; return [1010 + 25 * i, ev(30 * Math.sin(ph), 0)]; }), ev(0, 0)),
   'disturb.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0)),
   'disturb.sine': () => hand('sine', Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]), ev(0, 0), { at: 10, ms: 400 }),
+  // the targets the UI offers: the rim (a torque, its sign the drag's), the ball and the table (no point; the dock's arrow)
+  'disturb.rim.tap': () => hand('hit', [], ev(0, 0), null, { key: 'rim' }),
+  'disturb.rim.twist-back': () => hand('hit', [], ev(0, 0), null, { key: 'rim', twist: -1 }),
+  'disturb.rim.drag': () => hand('hit', [[1010, ev(0, 30)]], ev(0, 30), null, { key: 'rim' }),
+  'disturb.rim.hold': () => hand('hold', [[1010, ev(0, 30)]], ev(0, 30), null, { key: 'rim' }),
+  'disturb.rim.sine': () => hand('sine', rimSineMoves(), ev(0, 0), null, { key: 'rim' }),
+  'disturb.rim.wind': () => hand('wind', [[1010, ev(0, 30)]], ev(0, 30), null, { key: 'rim' }),
+  'disturb.rim.wind-back': () => hand('wind', [[1010, ev(0, -30)]], ev(0, -30), null, { key: 'rim' }),
+  'disturb.ball.tap': () => hand('hit', [], ev(0, 0), null, { key: 'ball' }),
+  'disturb.ball.tap-dir': () => hand('hit', [], ev(0, 0), null, { key: 'ball', dir: 1 }),
+  'disturb.ball.drag': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'ball' }),
+  'disturb.ball.hold': () => hand('hold', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'ball' }),
+  'disturb.ball.sine': () => hand('sine', sineMoves(), ev(0, 0), { at: 10, ms: 400 }, { key: 'ball' }),
+  'disturb.ball.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'ball' }),
+  'disturb.table.tap': () => hand('hit', [], ev(0, 0), null, { key: 'table' }),
+  'disturb.table.drag': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'table' }),
+  'disturb.table.hold': () => hand('hold', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'table' }),
+  'disturb.table.sine': () => hand('sine', sineMoves(), ev(0, 0), { at: 10, ms: 400 }, { key: 'table' }),
+  'disturb.table.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'table' }),
+  // rounding: a 45-degree drag (its direction has more than 3 decimals), a tilted plate's normal
+  'disturb.diag-drag': () => hand('hit', [[1010, ev(30, 30)]], ev(30, 30)),
+  'disturb.diag-hold': () => hand('hold', [[1010, ev(30, 30)]], ev(30, 30)),
+  'disturb.tilt-tap': () => hand('hit', [], ev(0, 0), null, { normal: [0.123456, 0, 0.992] }),
 
   'pitcher.kind': () => pitcher(WORLD, (root) => {
     const sel = [...root.querySelectorAll('select')].find((s) => s.children.some((o) => o.value === 'pingpong'));
