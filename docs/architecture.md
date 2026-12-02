@@ -234,6 +234,7 @@ host 回應
 
 ### Stop 與 E-stop
 
+- **主機入口（E-stop 的呼叫路徑，頁面 → 主機）**：停止列送 `{type: power, action: stop}`，動詞列是 `host/contract/verbtable.py` 的 `_power("stop", …, stop=True)`（`stopScript` 另列，停腳本）。路徑：`host.server` 的 ws → `RealLive.command`（`host/served/reallive.py`；準入在 `host/served/stopadmission.py`，Stop 不排進 inbox，直接入列 `StopQueue.submit`）→ `real-stop` 執行緒（`host/served/realstops.py` `StopQueue._loop`）→ `StopAdmission._run_stop` → `RealLive._run` → `host/served/realcmd.py` 的 `REAL_HANDLERS["power"]` → **`host/session/powerverb.py` `power`** → `_platform_stop` → `Session.drive_power("stop")`（`host/served/realsession.py`）→ `RealMachine.power`（`host/machine/realmachine.py`）。安全性質：`_platform_stop` 先通知機器、才取任何鎖（`drive_power` 對 stop 不做 powerrules 檢查，Stop 不被拒）；之後的 hold（`hold_locked`）在 runner 鎖下、最多等 `STOP_WAIT_S`，拿不到鎖就交給 `platform-stop-hold` 執行緒，且 Stop 的 token 保留到 hold 套用完畢才歸還。曲柄平台的 Stop 走同一檔的 `_stop_state`（`crank-stop-state` 執行緒）。
 - **永不鎖**：停止列（主機 verb row 的 `stop: true`）不因 link、lease、狀態、暫停而鎖（`web/control/gate/gate.js` 的 `STOP_ROW`；`tests/control_gate_table.test.mjs` 釘住每一列）。只有 link 已知斷線時在本地拒絕，否則照送。
 - **連按**：同一個 Stop 在 `policy.inflight.stopRepeat`（250 ms）內重按，視為同一次按壓，不重送。
 - **未回應的 cue**：超過 ask 等待仍沒有答覆，電源窗的 cue 區出現一條 sticky、assertive 的字句（`stopcue.js`；字句「sent — no answer from the host」）。主機拒絕或沒送出，也留下原因。
