@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from host.served import reallive
-from tests.livestub import real_live
+from tests.livestub import double_live
 from host.safety import certify
 
 
@@ -27,9 +27,9 @@ class _Worker:
 
 def _live(ready):
     """A served session's start, with only what RealLive.start touches: its threads (none to run), and a session whose twin is `ready`."""
-    live: Any = real_live(None, lambda msg: None)
+    live: Any = double_live(lambda msg: None, others=[])
     live.thread = threading.Thread(target=lambda: None)
-    live._others, live.companions = [], []
+    live.companions = []
     live.session = SimpleNamespace(machine=SimpleNamespace(), ready=ready)
     return live
 
@@ -37,7 +37,7 @@ def _live(ready):
 def _fresh(monkeypatch):
     _Worker.instances = []
     monkeypatch.setattr(certify, "Worker", _Worker)
-    monkeypatch.setattr(certify, "_workers", {})
+    monkeypatch.setattr(certify, "WORKERS", {})
 
 
 def test_the_session_start_does_not_wait_for_the_worker_to_be_started(monkeypatch):
@@ -47,6 +47,7 @@ def test_the_session_start_does_not_wait_for_the_worker_to_be_started(monkeypatc
     def ready():  # the twin still building: the start must not wait for it
         gate.wait(10)
         return SimpleNamespace(signature="sig"), None
+
     live = _live(ready)
     t0 = time.monotonic()
     live.start()
@@ -78,6 +79,7 @@ def test_a_failed_warm_up_is_printed_and_does_not_stop_the_session(monkeypatch, 
 
     def ready():
         raise RuntimeError("no motion space")
+
     live = _live(ready)
     live.start()  # no exception
     for _ in range(500):

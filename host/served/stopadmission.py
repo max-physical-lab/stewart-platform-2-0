@@ -53,15 +53,14 @@ class StopAdmission:
     """`epoch`: the Stops admitted so far. `tokens`: the Stops admitted and not yet applied (a token per Stop call, given back when its state is
     applied); a driving command is refused while any is pending. `admitted`: id(msg) -> the epoch a queued command was admitted under."""
 
-    def __init__(self, trim: Trim, run: Callable[[dict], str | None], answer: Callable[[Any, dict, str], None],
-                 start: Callable[[Callable[[], None]], None]):
+    def __init__(self, trim: Trim, run: Callable[[dict], str | None], answer: Callable[[Any, dict, str], None], start: Callable[[Callable[[], None]], None]):
         self.lock = threading.Lock()  # the admission lock: every field below is read and written under it
         self.freeze = FreezeCell()  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)
         self.epoch = 0
         self.tokens = 0
         self.admitted: dict[int, int] = {}
         self._trim = trim
-        self.queue = StopQueue(run=self._run_stop, answer=answer, start=start)  # the Stops' calls: each run gives its token back
+        self.queue = StopQueue(run=self.run_stop, answer=answer, start=start)  # the Stops' calls: each run gives its token back
         self._run = run
 
     def bind(self, session) -> None:
@@ -77,7 +76,7 @@ class StopAdmission:
         if not self.queue.submit(kind, page, msg):
             self.give_token()
 
-    def _run_stop(self, msg: dict) -> str | None:
+    def run_stop(self, msg: dict) -> str | None:
         """One Stop call's run, then its token given back (applied by then, or handed on to a thread that gives it back)."""
         try:
             return self._run(msg)

@@ -32,7 +32,7 @@ def test_a_move_is_held_where_its_command_is(monkeypatch):
     e.ramp_deg = {"c0_deg": np.zeros(6), "dq_deg": np.ones(6), "T": 1.0, "t0": None, "legs": [0], "th_deg": [1.0] * 6, "trim": False}
     assert e.script_stop("the script was stopped") is True
     assert e.ramp_deg is None and np.array_equal(e.c_deg, [10.0] * 6), "dropped; the command reached stays"
-    assert e._command(0.0, np.zeros(6), None) is None and np.array_equal(e.c_deg, [10.0] * 6), "the next tick sends the same command"
+    assert e.tick_command(0.0, np.zeros(6), None) is None and np.array_equal(e.c_deg, [10.0] * 6), "the next tick sends the same command"
 
 
 def test_a_stream_is_held_where_its_command_is():
@@ -63,7 +63,7 @@ def test_a_trim_admitted_before_a_stop_writes_nothing_and_moves_nothing(monkeypa
     def no_save(*a, **k):
         raise AssertionError("the zero was saved after a Stop")
 
-    monkeypatch.setattr(calwrites, "_save_zero", no_save)
+    monkeypatch.setattr(calwrites, "save_zero", no_save)
     e = _engine([10.0] * 6)
     e.m = SimpleNamespace(status=lambda: SimpleNamespace(state="on"))
     e.s = SimpleNamespace(calib=SimpleNamespace(rev=1))
@@ -88,7 +88,7 @@ def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeyp
     from host.calrun import calwrites
 
     saved: list = []
-    monkeypatch.setattr(calwrites, "_save_zero", lambda base, zero, *a, **k: saved.append(np.degrees(np.asarray(zero))) or base)
+    monkeypatch.setattr(calwrites, "save_zero", lambda base, zero, *a, **k: saved.append(np.degrees(np.asarray(zero))) or base)
     e = _engine([10.0] * 6)
     e.s = SimpleNamespace(calib=SimpleNamespace(zero_error=np.zeros(6)), geom=None)
     e.m = SimpleNamespace(calib=None)
@@ -97,8 +97,16 @@ def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeyp
     dq = 1.5
     e.zero_deg = np.array([-dq, 0, 0, 0, 0, 0], float)  # the trim wrote its full zero at once
     e.c_deg = np.array([10.0 + dq / 2, 10.0, 10.0, 10.0, 10.0, 10.0])  # the command is at the midpoint
-    e.ramp_deg = {"c0_deg": np.full(6, 10.0), "dq_deg": np.array([dq, 0, 0, 0, 0, 0.0]), "T": 1.0, "t0": None, "legs": [0],
-                  "th_deg": None, "trim": True, "theta_deg": np.full(6, 10.0)}  # theta_deg: zero0 (0) + command at the ramp's start (10)
+    e.ramp_deg = {
+        "c0_deg": np.full(6, 10.0),
+        "dq_deg": np.array([dq, 0, 0, 0, 0, 0.0]),
+        "T": 1.0,
+        "t0": None,
+        "legs": [0],
+        "th_deg": None,
+        "trim": True,
+        "theta_deg": np.full(6, 10.0),
+    }  # theta_deg: zero0 (0) + command at the ramp's start (10)
     live = _live(e)
     scriptverb.stop_script(live, 2, {"type": "stopScript"})
     assert e.ramp_deg is None
@@ -110,7 +118,7 @@ def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeyp
     assert np.allclose(e.c_deg + e.zero_deg, np.full(6, 10.0)), "the reading after the Stop is not the applied one"
     held = e.c_deg.copy()
     for _ in range(50):  # the ticks after the Stop send the same command: no further motion
-        assert e._command(0.0, np.zeros(6), None) is None
+        assert e.tick_command(0.0, np.zeros(6), None) is None
     assert np.array_equal(e.c_deg, held)
     # the next trim starts from the applied zero (calwrites.trim reads eng.zero_deg as its base)
     assert np.allclose(e.zero_deg, applied)

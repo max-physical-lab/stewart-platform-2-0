@@ -99,10 +99,10 @@ WAY_SHARE = (0.9, 1.0)  # ... and its way home the rest
 
 
 class CertifyTimeout(ValueError):
-    """A certification call that did not answer within LIMIT s (what `_ask` raises for it; its text says so)."""
+    """A certification call that did not answer within LIMIT s (what `ask` raises for it; its text says so)."""
 
 
-def _ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tuple[float, float] = (0.0, 1.0)):
+def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tuple[float, float] = (0.0, 1.0)):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/safety/certify.py Certifier does the same): the next start does not queue behind it.
     `watch`: told the call and its progress (what the frames say while it runs); a Stop that came during it (watch.stopped) is a refusal here,
@@ -119,6 +119,7 @@ def _ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tup
         def restart() -> None:
             if not f.done() and walks.running == f.id:
                 walks.restart()
+
         threading.Timer(certify.GRACE, restart).start()
         raise CertifyTimeout(f"{name}: not certified within {LIMIT:g} s (the certify worker is slow or stuck): not run") from e
     except Exception:
@@ -137,7 +138,7 @@ def certified(walks, name: str, params: dict, home, rate: float, rig: dict, watc
     so the host's tick keeps its time) or ValueError. -> (what `Session.way_home` plans the way home with (also in the worker, about `rig`: the
     session's twin's rig, the one the planner and the judge use), the check: {peak, cap} deg/s, k the slow-down the cap needs (1: none))."""
     try:
-        got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate, watch=watch, share=CHECK_SHARE)
+        got = ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate, watch=watch, share=CHECK_SHARE)
     except CertifyTimeout:
         raise
     except Exception as e:  # a worker that failed or is not there is a refusal, not a run
@@ -146,7 +147,7 @@ def certified(walks, name: str, params: dict, home, rate: float, rig: dict, watc
         raise ValueError(f"{name}: not certified ({type(e).__name__}: {e})") from e
     if (refused := admission.refusal(name, params, got)) is not None:
         raise refused
-    return (lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch, share=WAY_SHARE)), got
+    return (lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch, share=WAY_SHARE)), got
 
 
 def start(live, page, name, msg: dict, recording=None) -> None:
@@ -163,8 +164,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     pr = params_for(name, msg)
     script = build(name, pr)
     # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
-    scale = scale_ok(pr.get("scale", FIRST_SCALE), max_scale(live.completed),
-                     name, f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
+    scale = scale_ok(pr.get("scale", FIRST_SCALE), max_scale(live.completed), name, f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
     p = s.ready()[0]
     if not np.allclose(p.home, stream_home()):
         raise ValueError("the twin's home is not the stream's (host/rules/excite.py home): not run")
@@ -193,7 +193,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
 def stop(live) -> None:
     """stopScript (every page's): what drives the host is held where it is, whichever mode it is (a script, a Go, a Stream, a Balance trial):
     a Hold at the setpoint, the trial ended as stopped. A certification under way (a start's or a Go's, its Watch set until its drive
-    returns) is cancelled: its worker call stops at its next sample and what it returns is not installed (`_ask` refuses the command), and
+    returns) is cancelled: its worker call stops at its next sample and what it returns is not installed (`ask` refuses the command), and
     the start is voided by its Stop epoch (`drive`) before the install, and a Stop that lands after the drive's check holds the mode the drive
     installed (its hold runs under the runner's lock, after the install). Nothing driving and nothing
     certifying: refused. A Stop while only a certification runs (nothing driving yet) cancels it and succeeds: there is nothing to hold, and the

@@ -89,6 +89,11 @@ class VisionCal:
             self._worker.close()
         return True
 
+    @property
+    def thread(self) -> threading.Thread:
+        """The calibration's thread (`_run`)."""
+        return self._thread
+
     def ended(self) -> bool:
         """No thread of this session's vision calibration is running (the thread, the stream's): the judge may close."""
         return not self._thread.is_alive() and (self.stream is None or self.stream.ended())
@@ -101,9 +106,16 @@ class VisionCal:
         """Live: the camera's rows stream (host/camera/visionstream.py: each detection paired with the crank at its exposure) until it is off."""
         if on and self.stream is None:
             reads = machine_feed(lambda: self.live.session)
-            self.stream = VisionStream(reads=reads, store_path=self.store_path, on_row=self.record, tau_s=self.tau[0],
-                                       tau_sd_s=self.tau[1], worker=self._judge(), geom=lambda: applied_geom(self.live),
-                                       on_pose=self._camera_pose)
+            self.stream = VisionStream(
+                reads=reads,
+                store_path=self.store_path,
+                on_row=self.record,
+                tau_s=self.tau[0],
+                tau_sd_s=self.tau[1],
+                worker=self._judge(),
+                geom=lambda: applied_geom(self.live),
+                on_pose=self._camera_pose,
+            )
             self.stream.start()
         elif not on:
             if not self._end_stream():
@@ -185,12 +197,19 @@ class VisionCal:
 
     def snapshot(self, since: float | None = None) -> dict:
         rows = [r for r in list(self.rows) if since is None or r["at"] > since]
-        return {"live": self.on, "busy": self.busy or self._asked.is_set(), "last": self.rows[-1] if self.rows else None, "rows": rows,
-                "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result, "follow": self.follow.snapshot(),
-                "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
-                        "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
-                "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error,
-                                                                  "counts": dict(st.counts)}}
+        return {
+            "live": self.on,
+            "busy": self.busy or self._asked.is_set(),
+            "last": self.rows[-1] if self.rows else None,
+            "rows": rows,
+            "trust_px": TRUST_PX,
+            "limit_deg": LIMIT,
+            "progress": self.progress,
+            "result": self.result,
+            "follow": self.follow.snapshot(),
+            "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1], "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
+            "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error, "counts": dict(st.counts)},
+        }
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -228,9 +247,16 @@ class VisionCal:
         except Exception as e:  # noqa: BLE001 camd down, the judge failed: a row that says so; the thread lives
             return {**row, "why": f"{type(e).__name__}: {e}"}
         e_deg = [round(float(x), 4) for x in v["e_deg"]]
-        return {**row, "ok": True, "e_deg": e_deg, "read_deg": [round(float(np.degrees(x)), 4) for x in v["q_rad"]],
-                "rms_deg": round(float(np.sqrt(np.mean(np.square(e_deg)))), 4),
-                "rms_px": round(float(v["rms_px"]), 3), "corners": int(v["corners"]), "trusted": float(v["rms_px"]) <= TRUST_PX}
+        return {
+            **row,
+            "ok": True,
+            "e_deg": e_deg,
+            "read_deg": [round(float(np.degrees(x)), 4) for x in v["q_rad"]],
+            "rms_deg": round(float(np.sqrt(np.mean(np.square(e_deg)))), 4),
+            "rms_px": round(float(v["rms_px"]), 3),
+            "corners": int(v["corners"]),
+            "trusted": float(v["rms_px"]) <= TRUST_PX,
+        }
 
     def record(self, row: dict) -> None:
         self.rows.append(row)
@@ -254,9 +280,10 @@ def _stored_tau(store_path: str) -> tuple[float, float]:
 
 def _store_tau(store_path: str, lag) -> str | None:
     """A measured τ into the store's `camera` section (its own actor: nothing else changes); -> None, or why the store refused it."""
+
     def fn(doc: dict) -> None:
-        doc["camera"] = {"tau_s": float(lag.tau), "tau_sd_s": float(lag.sd), "at": time.time(), "rows": int(lag.n),
-                         "rms_rad": float(lag.rms_rad), "excitation_rad_s": float(lag.excitation)}
+        doc["camera"] = {"tau_s": float(lag.tau), "tau_sd_s": float(lag.sd), "at": time.time(), "rows": int(lag.n), "rms_rad": float(lag.rms_rad), "excitation_rad_s": float(lag.excitation)}
+
     try:
         CalStore(Path(store_path)).update("vision:tau", f"τ {lag.tau * 1e3:.1f} ± {lag.sd * 1e3:.1f} ms from {lag.n} rows", fn)
     except Exception as e:  # noqa: BLE001 (a Conflict, a lock: the τ is used, said, and measured again next time)

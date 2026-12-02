@@ -11,7 +11,7 @@ import time
 import pytest
 
 from host.safety import recover as recover_mod
-from tests.livestub import real_live
+from tests.livestub import double_live
 from host.served import realcmd
 from host.session import powerverb, scriptverb, streamverb
 
@@ -47,9 +47,11 @@ class FakeCrank:
 
 
 def _live(crank):
-    live = real_live(None, lambda msg: None)
-    live.crank, live.stops.epoch, live._cmd = crank, 0, threading.local()
-    return live
+    """A RealLive on the crank rig, and the command thread-local its tests drive (`cmd.epoch`: the epoch the command was admitted under)."""
+    cmd = threading.local()
+    live = double_live(lambda msg: None, cmd=cmd)
+    live.crank, live.stops.epoch = crank, 0
+    return live, cmd
 
 
 CASES = {
@@ -70,11 +72,11 @@ def crank(monkeypatch):
 @pytest.mark.parametrize("which", sorted(CASES))
 def test_a_start_admitted_before_a_stop_does_not_run_after_it(crank, which):
     call, started = CASES[which]
-    live = _live(crank)
+    live, cmd = _live(crank)
     out: dict = {}
 
     def admitted_start():
-        live._cmd.epoch = 0  # admitted at epoch 0 (`_run` sets it for the dequeued command)
+        cmd.epoch = 0  # admitted at epoch 0 (`_run` sets it for the dequeued command)
         try:
             call(live)
         except ValueError as e:
@@ -97,16 +99,16 @@ def test_a_start_admitted_before_a_stop_does_not_run_after_it(crank, which):
 @pytest.mark.parametrize("which", sorted(CASES))
 def test_a_start_admitted_after_a_stop_runs(crank, which):
     call, started = CASES[which]
-    live = _live(crank)
+    live, cmd = _live(crank)
     live.stops.epoch = 1
-    live._cmd.epoch = 1
+    cmd.epoch = 1
     call(live)
     assert started in crank.calls
 
 
 def test_a_dry_move_starts_nothing_and_is_not_refused_by_a_later_stop(crank, monkeypatch):
-    live = _live(crank)
-    live._cmd.epoch = 0
+    live, cmd = _live(crank)
+    cmd.epoch = 0
     live.stops.epoch = 1
     monkeypatch.setattr(crank, "move_plan", lambda legs, th, speed: (None, None, 1.0), raising=False)
     realcmd.move(live, 2, {"type": "move", "target": 0.0, "speed": 0.5, "dry": True})

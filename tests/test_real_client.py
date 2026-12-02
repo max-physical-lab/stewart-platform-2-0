@@ -14,7 +14,7 @@ from tests.waiting import holds_within
 from tests.realws import emu_server, run
 
 
-def _url(c) -> str:
+def client_url(c) -> str:
     return f"http://127.0.0.1:{c.port}"
 
 
@@ -25,12 +25,12 @@ async def off_loop(fn, *a, **kw):
 def test_a_client_watches_claims_commands_and_is_refused_like_a_page():
     async def go():
         async with emu_server() as (c, hub, live):
-            cl = await off_loop(hc.Client, _url(c))
+            cl = await off_loop(hc.Client, client_url(c))
             try:
                 assert cl.hello()["machine"] == "emu" and cl.you is not None
                 f = await off_loop(cl.frame, True)
                 assert f["driver"] is None and f["host"]["power"]["state"] in ("off", "stopped", "booting")
-                other = await off_loop(hc.Client, _url(c))
+                other = await off_loop(hc.Client, client_url(c))
                 try:  # watching is everyone's, commanding is the lease's: another page that holds it refuses this one
                     await off_loop(other.claim)
                     with pytest.raises(hc.Refused, match="has control"):
@@ -52,6 +52,7 @@ def test_a_client_watches_claims_commands_and_is_refused_like_a_page():
             finally:
                 await off_loop(cl.close)
             await until_free(hub)
+
     run(go())
 
 
@@ -65,8 +66,8 @@ async def until_free(hub, timeout=5.0):
 def test_the_lease_is_renewed_and_a_second_client_is_refused_while_it_is_held():
     async def go():
         async with emu_server() as (c, hub, live):
-            a = await off_loop(hc.Client, _url(c))
-            b = await off_loop(hc.Client, _url(c))
+            a = await off_loop(hc.Client, client_url(c))
+            b = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(a.claim)
                 with pytest.raises(hc.Refused):
@@ -81,19 +82,21 @@ def test_the_lease_is_renewed_and_a_second_client_is_refused_while_it_is_held():
             finally:
                 await off_loop(b.close)
                 await off_loop(a.close)
+
     run(go())
 
 
 def test_a_dead_server_raises_in_what_waits():
     async def go():
         async with emu_server() as (c, hub, live):
-            cl = await off_loop(hc.Client, _url(c))
+            cl = await off_loop(hc.Client, client_url(c))
             try:
                 live._die("the test says so")
                 with pytest.raises(RuntimeError, match="host is gone"):
                     await off_loop(cl.wait, "never", 10.0)
             finally:
                 await off_loop(cl.close)
+
     run(go())
 
 
@@ -113,34 +116,39 @@ def test_a_server_that_never_says_hello_is_a_timeout_not_an_assertion_later():
         async with TestServer(app) as srv:
             with pytest.raises(TimeoutError, match="no hello"):
                 await off_loop(hc.Client, f"http://127.0.0.1:{srv.port}", 0.5)
+
     run(go(), 30)
 
 
 def test_power_stop_does_not_claim():
     """A holds the lease; B's `power stop` (the CLI's, free) goes without a claim: no lease change, no claim sent (host/client/cli.py)."""
+
     async def go():
         async with emu_server() as (c, hub, live):
-            a = await off_loop(hc.Client, _url(c))
+            a = await off_loop(hc.Client, client_url(c))
             claims = []
             real_claim = hc.Client.claim
             hc.Client.claim = lambda self, *x, **k: claims.append(self) or real_claim(self, *x, **k)  # pyright: ignore[reportAttributeAccessIssue]
             try:
                 await off_loop(real_claim, a)
                 with pytest.raises(SystemExit):  # (the cold machine's G474 refuses the Stop itself: a refusal, not the lease's)
-                    await off_loop(cli.main, ["--hub", _url(c), "power", "stop"])
+                    await off_loop(cli.main, ["--hub", client_url(c), "power", "stop"])
                 assert claims == [] and hub.lease.holder == a.you
             finally:
                 hc.Client.claim = real_claim
                 await off_loop(a.close)
+
     run(go())
 
 
 def test_claim_on_sim():
     """The simulated hub takes a claim the same way: "claimed", and the frame's driver is the client."""
+
     async def go():
         from aiohttp.test_utils import TestServer
 
         from host.server import make_app
+
         server = TestServer(make_app(prewarm=True))
         await server.start_server()
         try:
@@ -153,4 +161,5 @@ def test_claim_on_sim():
                 await off_loop(cl.close)
         finally:
             await server.close()
+
     run(go())

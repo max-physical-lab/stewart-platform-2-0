@@ -31,7 +31,7 @@ MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/
 ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual; skip (host/calrun/skipapply.py); landing (the reads confirmed)
 
 
-def _save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
+def save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
     """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
     doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom, origin=origin)
     return _calib.adopt(base, doc, zero)
@@ -81,7 +81,7 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=No
         theta0 = held if held is not None else eng.zero_deg + eng.c_deg  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
         prev_zero = eng.zero_deg.copy()
         try:
-            new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", s.geom, origin or origin_of("trim", verb="calrun.trim"))
+            new = save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", s.geom, origin or origin_of("trim", verb="calrun.trim"))
         except Conflict as e:
             raise _conflict(e) from e
         with adm:  # the second check and the memory update in one section: a Stop admitted during the write is seen here
@@ -126,7 +126,7 @@ def _roll_back(eng: Engine, written, prev_zero, origin) -> calmodel.Calib:
     rev moved twice), so the session adopts the rolled-back calibration. Returns it."""
     s = eng.s
     try:
-        return _save_zero(written, tuple(float(x) for x in np.radians(prev_zero)), "trim rolled back: a Stop came during its write", s.geom, origin or origin_of("trim", verb="calrun.trim"))
+        return save_zero(written, tuple(float(x) for x in np.radians(prev_zero)), "trim rolled back: a Stop came during its write", s.geom, origin or origin_of("trim", verb="calrun.trim"))
     except Conflict as e:
         raise _conflict(e) from e
 
@@ -175,7 +175,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     # inside it. Measured on oscar, 2026-12-01 (calstore's CalStore.update, fullsync): median 10-14 ms, p99 16 ms quiet and 39-66 ms at
     # load ~110, max 143 ms under load. So the 1 kHz tick waits for the write each time a zero is applied; rezero's own compute is not timed.
     # The 0.05 s here is the wait for calstore's lock only (a contended lock is refused, not waited on).
-    out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05, origin or origin_of(source, verb="calrun.zero.apply"))
+    out = zero_from_truth(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05, origin or origin_of(source, verb="calrun.zero.apply"))
     eng.zero_deg = np.degrees(eng.s.calib.zero_error)
     if eng.ramp_deg and eng.ramp_deg.get("trim"):  # a trim ramp under way (a Stop or a fault left it): the zero just written is the truth, the
         eng.ramp_deg = None  # ramp's remainder must not resume on it later. Defensive: the tick's do_stop drops a ramp too, but a tick may not run
@@ -201,17 +201,17 @@ def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None
     s = live.session
     with s.runner.lock:  # (the command thread may wait for the tick's lock; the check and the write are one step under it)
         live.stops.check(epoch)
-        out = _zero(s, legs, msg.get("truth_deg"), expect_rev(msg), msg.get("keep_fraction") is True, msg["source"], 10.0, origin or origin_of(msg["source"], verb="calrun.zero.apply"))
+        out = zero_from_truth(s, legs, msg.get("truth_deg"), expect_rev(msg), msg.get("keep_fraction") is True, msg["source"], 10.0, origin or origin_of(msg["source"], verb="calrun.zero.apply"))
     return f"zeroed {legs}: turns {out['turns']}, rev {out['rev']}"
 
 
 def expect_rev(msg: dict) -> int | None:
-    """The calibration rev the page saw (None: not sent; _zero refuses that unless the source is a landing)."""
+    """The calibration rev the page saw (None: not sent; zero_from_truth refuses that unless the source is a landing)."""
     rev = msg.get("expect_rev")
     return None if rev is None else int(rev)
 
 
-def _zero(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float, origin: dict | None = None) -> dict:
+def zero_from_truth(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float, origin: dict | None = None) -> dict:
     """Both rigs' zero.apply on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model)."""
     st = s.machine.status()
     if st.state not in ("off", "stopped"):
@@ -300,7 +300,7 @@ def settle_trim(eng: Engine) -> bool:
         return True
     s = eng.s
     try:
-        new = _save_zero(s.calib, tuple(float(x) for x in np.radians(applied)), "stop: trim settled to the applied zero", s.geom, origin_of("stop", verb="calrun.stop"))
+        new = save_zero(s.calib, tuple(float(x) for x in np.radians(applied)), "stop: trim settled to the applied zero", s.geom, origin_of("stop", verb="calrun.stop"))
         s.calib = eng.m.calib = new
     except Exception as e:  # noqa: BLE001 a failed save never keeps the machine moving: any error is recorded, the zero still settles in memory
         eng.settle_error = f"{type(e).__name__}: {e}"

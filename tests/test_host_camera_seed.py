@@ -169,18 +169,16 @@ def _live(s, monkeypatch):
         return SimpleNamespace(T=1.0, Tmin=0.5, binding="speed")
 
     monkeypatch.setattr(realmove.certify, "worker", lambda sig: fake)
-    monkeypatch.setattr(realmove, "_ask", ask)
+    monkeypatch.setattr(realmove, "ask", ask)
     told, driven = [], []
     s.log = SimpleNamespace(add=lambda *a, **k: None)
-    live = SimpleNamespace(session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append,
-                           drive=lambda page, mode, rec, since, epoch: driven.append((mode, np.asarray(since, float).copy())))
+    live = SimpleNamespace(session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append, drive=lambda page, mode, rec, since, epoch: driven.append((mode, np.asarray(since, float).copy())))
     asked["driven"] = driven
     return live, asked, told
 
 
 def _host_lost(camera_pose=None, lost=True):
-    h = SimpleNamespace(mode=None, setpoint=ZERO.copy(), lost="the crank angles have no platform pose" if lost else None,
-                        camera=CameraPose(), t=1.0)
+    h = SimpleNamespace(mode=None, setpoint=ZERO.copy(), lost="the crank angles have no platform pose" if lost else None, camera=CameraPose(), t=1.0)
     if camera_pose is not None:
         h.camera.set(camera_pose, 1.0)
     return h
@@ -231,7 +229,7 @@ def test_a_found_go_certifies_and_drives_from_its_setpoint_through_the_real_star
     live, asked, _ = _live(_session(h), monkeypatch)
     realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5})
     assert np.array_equal(asked["start"], A)
-    (mode, since), = asked["driven"]
+    ((mode, since),) = asked["driven"]
     assert mode.plan.T == 1.0 and np.array_equal(since, A)
     assert live.planning is None
 

@@ -30,18 +30,18 @@ def _engine() -> Any:
 
 
 def test_a_zero_applied_during_a_trim_ramp_drops_the_ramp(monkeypatch):
-    monkeypatch.setattr(calwrites, "_zero", lambda *a, **k: {"turns": [0] * 6})
+    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: {"turns": [0] * 6})
     e = _engine()
     e.c_deg = np.array([10.75, 10, 10, 10, 10, 10.0])  # the trim's ramp mid-way on leg 0
     e.ramp_deg = {"c0_deg": np.full(6, 10.0), "dq_deg": np.array([1.5, 0, 0, 0, 0, 0.0]), "T": 1.0, "t0": 0.0, "legs": [0], "th_deg": None, "trim": True, "theta_deg": np.full(6, 10.0)}
     calwrites.zero_apply(e, [0], None, None)
     assert e.ramp_deg is None, "the trim's remainder survived a zero.apply"
-    assert e._command(1.0, np.zeros(6), None) is None, "a tick after the zero sends ramp motion"
+    assert e.tick_command(1.0, np.zeros(6), None) is None, "a tick after the zero sends ramp motion"
 
 
 def test_a_zero_apply_admitted_before_a_stop_writes_nothing(monkeypatch):
     wrote: list = []
-    monkeypatch.setattr(calwrites, "_zero", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6})
+    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6})
     e = _engine()
     stop_epoch = [0]
 

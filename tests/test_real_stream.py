@@ -24,8 +24,12 @@ def crank_filter(start=None):
 
 def session_at(pose, mode=None, require_on=lambda: None):
     plant = SimpleNamespace(rig={})
-    return SimpleNamespace(host=SimpleNamespace(mode=mode or object(), setpoint=np.asarray(pose, float)), require_on=require_on,
-                           runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0), ready=lambda: (plant, None))
+    return SimpleNamespace(
+        host=SimpleNamespace(mode=mode or object(), setpoint=np.asarray(pose, float)),
+        require_on=require_on,
+        runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0),
+        ready=lambda: (plant, None),
+    )
 
 
 def test_the_stream_follows_its_target_within_the_budget_and_never_overshoots():
@@ -51,30 +55,30 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
             if isinstance(answer, Exception):
                 raise answer
             return answer
+
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: StreamFilter(Holds(), start))
     wall = SimpleNamespace(mode=None, anchor=lambda *a: pytest.fail("nothing must be anchored"))
     live = SimpleNamespace(session=session_at(np.zeros(6)), wall=wall, admitted_epoch=lambda: 0, drive=lambda *a: pytest.fail("nothing must be installed"))
     with pytest.raises(ValueError, match=why):
-        streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})
+        streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
 
 
 def test_the_machine_must_be_on_before_a_stream_is_installed():
     def not_on():
         raise ValueError("not on: enable it first")
-    live = SimpleNamespace(session=session_at(np.zeros(6), require_on=not_on), wall=SimpleNamespace(mode=None), admitted_epoch=lambda: 0,
-                           drive=lambda *a: pytest.fail("nothing must be installed"))
+
+    live = SimpleNamespace(session=session_at(np.zeros(6), require_on=not_on), wall=SimpleNamespace(mode=None), admitted_epoch=lambda: 0, drive=lambda *a: pytest.fail("nothing must be installed"))
     with pytest.raises(ValueError, match="enable it first"):
-        streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})
+        streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
 
 
 def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeypatch):
     since = np.array([1.0, 0, 30, 0, 0, 0])
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: crank_filter(start))
     seen = {}
-    wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()),
-                           stream=lambda t: seen.update(walked=np.asarray(t).tolist()))
+    wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()), stream=lambda t: seen.update(walked=np.asarray(t).tolist()))
     live = SimpleNamespace(session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a: seen.update(mode=mode))
-    streamverb._platform(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
+    streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
     assert seen["anchor"] == since.tolist() and seen["walked"] == [2.0, 0, 30, 0, 0, 0]
     assert isinstance(seen["mode"], Stream) and np.allclose(seen["mode"].filter.x, since)
 
@@ -87,7 +91,7 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
     live = SimpleNamespace(session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
     live.stops = stops_for(live)
-    streamverb._platform(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
+    streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
     assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(mode.filter.target, 0)  # (the mode moves when the wall answers)
 
 
@@ -108,11 +112,14 @@ def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
     assert abs(x[0] - home[0] - 10.0) < 0.1 and np.allclose(x[1:], home[1:], atol=1e-6)
 
 
-@pytest.mark.parametrize(("start", "target", "flip"), [
-    ([-1.21, 0.85, 1.76, 2.06, -9.82, 1.15], [0, 0, 5, 0, 0, 0], None),  # where the emu machine rested, to home z + 5
-    ([0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 10], None),
-    ([0, 0, 0, 0, 0, 0], [-20, 15, -10, 8, -8, 15], [20, -15, 10, -8, 8, -15]),  # flipped mid-way: the brake
-])
+@pytest.mark.parametrize(
+    ("start", "target", "flip"),
+    [
+        ([-1.21, 0.85, 1.76, 2.06, -9.82, 1.15], [0, 0, 5, 0, 0, 0], None),  # where the emu machine rested, to home z + 5
+        ([0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 10], None),
+        ([0, 0, 0, 0, 0, 0], [-20, 15, -10, 8, -8, 15], [20, -15, 10, -8, 8, -15]),  # flipped mid-way: the brake
+    ],
+)
 def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(start, target, flip):
     """From where the emu rested (pitch −9.8°) to home z + 5 the filter commanded 12,744 deg/s² (leg 3) and the acceleration guard stopped the
     host: the drives' room was the filter's only bound. Its crank acceleration is held to the transmission's cap (Budget.a_crank), as checked

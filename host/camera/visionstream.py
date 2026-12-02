@@ -42,10 +42,20 @@ SAMPLES = 20000  # ok rows kept for estimate_tau (about an hour at camd's 10 Hz)
 
 
 class VisionStream:
-    def __init__(self, *, reads: ReadFeed, store_path: str, on_row: Callable[[dict], None], tau_s: float = 0.0,
-                 tau_sd_s: float = math.nan, exposure_s: float = 1 / 30, fetch: Callable[[int | None, float], dict] | None = None,
-                 worker: Worker, geom: Callable[[], dict | None] = lambda: None,
-                 on_pose: Callable[[np.ndarray, float], None] | None = None):
+    def __init__(
+        self,
+        *,
+        reads: ReadFeed,
+        store_path: str,
+        on_row: Callable[[dict], None],
+        tau_s: float = 0.0,
+        tau_sd_s: float = math.nan,
+        exposure_s: float = 1 / 30,
+        fetch: Callable[[int | None, float], dict] | None = None,
+        worker: Worker,
+        geom: Callable[[], dict | None] = lambda: None,
+        on_pose: Callable[[np.ndarray, float], None] | None = None,
+    ):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
         order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s).
         on_pose(pose, t_mono): the plate's pose a judged still gives (the judge's `plate`), at its exposure's monotonic instant."""
@@ -81,6 +91,11 @@ class VisionStream:
             return False
         self.reads.stop()
         return True
+
+    @property
+    def thread(self) -> threading.Thread:
+        """The stream's current thread (a dead one is replaced by `start`)."""
+        return self._thread
 
     def ended(self) -> bool:
         return not self._thread.is_alive()
@@ -142,9 +157,22 @@ class VisionStream:
             self._emit(self._row(meta, judged))
 
     def _not_judged(self, meta: dict, why: str) -> dict:
-        return {"at": meta["at"], "mono": meta["mono"], "t_exp": meta["t_exp"], "seq": meta["seq"], "ok": False, "why": why,
-                "tau_s": self.tau, "tau_sd_s": None if math.isnan(self.tau_sd) else self.tau_sd, "trusted": False,
-                "e_deg": None, "read_deg": None, "rms_deg": None, "rms_px": None, "corners": meta["corners"]}
+        return {
+            "at": meta["at"],
+            "mono": meta["mono"],
+            "t_exp": meta["t_exp"],
+            "seq": meta["seq"],
+            "ok": False,
+            "why": why,
+            "tau_s": self.tau,
+            "tau_sd_s": None if math.isnan(self.tau_sd) else self.tau_sd,
+            "trusted": False,
+            "e_deg": None,
+            "read_deg": None,
+            "rms_deg": None,
+            "rms_px": None,
+            "corners": meta["corners"],
+        }
 
     def _row(self, meta: dict, j: dict) -> dict:
         v_max = float(np.max(np.abs(meta["v"])))  # rad/s, the fastest leg at the exposure
@@ -159,12 +187,25 @@ class VisionStream:
             self._samples.append((meta["mono"], meta["q"] + np.radians(np.asarray(j["e_deg"], float))))
         if self.on_pose is not None and j.get("plate") is not None and rms_px <= TRUST_PX:  # the still's pose, not its crank: pixels only
             self.on_pose(np.asarray(j["plate"], float), meta["t_exp"])  # (t_exp = arrival − τ: the exposure's own monotonic instant)
-        return {"at": meta["at"], "mono": meta["mono"], "t_exp": meta["t_exp"], "seq": meta["seq"], "ok": True, "why": None,
-                "e_deg": e, "read_deg": [round(math.degrees(x), 4) for x in meta["q"]],
-                "rms_deg": round(float(np.sqrt(np.mean(np.square(e)))), 4), "rms_px": round(rms_px, 3), "corners": int(j["corners"]),
-                "speed_deg_s": round(math.degrees(v_max), 3), "sigma_deg": round(sigma, 4), "tau_known": math.isfinite(self.tau_sd),
-                "tau_s": self.tau, "tau_sd_s": None if math.isnan(self.tau_sd) else self.tau_sd,
-                "trusted": bool(rms_px <= TRUST_PX and sigma <= ROW_SIGMA_DEG)}
+        return {
+            "at": meta["at"],
+            "mono": meta["mono"],
+            "t_exp": meta["t_exp"],
+            "seq": meta["seq"],
+            "ok": True,
+            "why": None,
+            "e_deg": e,
+            "read_deg": [round(math.degrees(x), 4) for x in meta["q"]],
+            "rms_deg": round(float(np.sqrt(np.mean(np.square(e)))), 4),
+            "rms_px": round(rms_px, 3),
+            "corners": int(j["corners"]),
+            "speed_deg_s": round(math.degrees(v_max), 3),
+            "sigma_deg": round(sigma, 4),
+            "tau_known": math.isfinite(self.tau_sd),
+            "tau_s": self.tau,
+            "tau_sd_s": None if math.isnan(self.tau_sd) else self.tau_sd,
+            "trusted": bool(rms_px <= TRUST_PX and sigma <= ROW_SIGMA_DEG),
+        }
 
     def _emit(self, row: dict) -> None:
         self.counts["rows"] += 1

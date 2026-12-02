@@ -8,10 +8,22 @@ import time
 from types import SimpleNamespace
 from typing import Any, cast
 
-import numpy as np
 
 from host.camera import visionstream, visiontrim
 from host.camera.visionstream import VisionStream
+
+
+def _stale(dead: threading.Thread) -> VisionStream:
+    """A stream whose thread is  (ended): a test double, its own thread set at construction."""
+
+    class _Stale(VisionStream):
+        def __init__(self) -> None:
+            super().__init__(
+                reads=cast(Any, SimpleNamespace(start=lambda: None, stop=lambda: None)), store_path="x", on_row=lambda r: None, worker=cast(Any, None), fetch=lambda since, wait: {"head": 0}
+            )
+            self._thread = dead
+
+    return _Stale()
 
 
 class _Live:
@@ -33,11 +45,13 @@ def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
     the error does not leave `_estimate` (it used to unwind the stream thread)."""
     monkeypatch.setattr(visiontrim.caltrim, "trim", lambda live, leg, deg, origin=None, check=None: check and check())
     live = _Live()
-    vt = visiontrim.VisionTrim(cast(Any, live))
-    vt.on = True
-    e = np.tile(np.array([3.0, 0, 0, 0, 0, 0]), (40, 1)) + np.random.default_rng(0).normal(0, 0.01, (40, 6))
+    vt = visiontrim.VisionTrim(cast(Any, live), clock=lambda: 0.0)
+    vt.set_on(True)
+    row = {"t_exp": 1e9, "ok": True, "trusted": True, "e_deg": [3.0, 0, 0, 0, 0, 0]}
+    for _ in range(visiontrim.N - 1):  # the batch's rows, admitted at epoch 0
+        vt.consume(row)
     live.stops.epoch += 1  # a Stop after the batch's admission
-    vt._estimate(e, 0)  # must not raise
+    vt.consume(row)  # the batch's last row: its estimate runs, and must not raise
     assert vt.counts["voided"] == 1, "a voided increment was not counted"
     assert vt.counts["applied"] == 0, "a voided estimate was applied"
 
@@ -66,21 +80,18 @@ def test_the_stream_thread_survives_a_failing_row_and_keeps_reading(monkeypatch)
     vs.collect = flaky_collect  # type: ignore[method-assign]
     vs.start()
     assert polled.wait(5), "the stream stopped reading after a failing row"
-    assert vs._thread.is_alive(), "the stream thread died"
+    assert vs.thread.is_alive(), "the stream thread died"
     assert vs.counts["errors"] == 1, "the failing row was not counted"
     vs.stop()
 
 
 def test_start_replaces_a_dead_stream_thread():
-    reads = SimpleNamespace(start=lambda: None, stop=lambda: None)
-    vs = VisionStream(reads=cast(Any, reads), store_path="x", on_row=lambda r: None, worker=cast(Any, None),
-                      fetch=lambda since, wait: {"head": 0} if since is None else {"gap": 0, "dets": []})
     dead = threading.Thread(target=lambda: None)
     dead.start()
     dead.join()
-    vs._thread = dead  # a thread that ended (a death no guard caught)
+    vs = _stale(dead)  # a thread that ended (a death no guard caught)
     vs.start()
-    assert vs._thread is not dead and vs._thread.is_alive(), "start() did not replace the dead thread"
+    assert vs.thread is not dead and vs.thread.is_alive(), "start() did not replace the dead thread"
     vs.stop()
 
 

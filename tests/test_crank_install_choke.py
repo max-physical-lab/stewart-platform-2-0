@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / "host"
 
 # the install call sites, enumerated from the code (file, enclosing function): a new one must be added here, and thaw through the choke
-START_CALLS = {("host/cranklevel/rigverbs.py", "move"), ("host/cranklevel/rigverbs.py", "script"), ("host/cranklevel/rigverbs.py", "stream"), ("host/calrun/boardrec.py", "_run")}
+START_CALLS = {("host/cranklevel/rigverbs.py", "move"), ("host/cranklevel/rigverbs.py", "script"), ("host/cranklevel/rigverbs.py", "stream"), ("host/calrun/boardrec.py", "run")}
 RECOVER_CALLS = {("host/cranklevel/rigverbs.py", "run")}  # recover.begin is an install: the choke is called right after it
 # the thaw call sites: the choke (the platform's drive and trial installs, each under its own lock) and nothing else
 THAW_CALLS = {("host/served/reallive.py", "drive"), ("host/served/realmodes.py", "install_trial")}
@@ -136,7 +136,7 @@ def test_a_crank_script_thaws_the_freeze(tmp_path, monkeypatch):
 def test_a_crank_recover_thaws_the_freeze(tmp_path, monkeypatch):
     from host.safety import recover
 
-    monkeypatch.setattr(recover, "_qok", lambda eng: 0)  # (a fault with no leg angle valid: the recover has work)
+    monkeypatch.setattr(recover, "qok", lambda eng: 0)  # (a fault with no leg angle valid: the recover has work)
     live, host, eng = _served(tmp_path, Machine(state="fault"))
     _stop(live)
     powerverb.power(live, {"type": "power", "action": "recover"})
@@ -163,7 +163,7 @@ def test_a_board_record_run_thaws_the_freeze(tmp_path):
         dir=tmp_path,
         check_stop=lambda: live.stops.check(live.stops.epoch),
     )
-    rec._run()
+    rec.run()
     assert host.trim_frozen is False, "a board record's run did not thaw the Stop's freeze"
     assert rec.runs, "the record started no run"
 

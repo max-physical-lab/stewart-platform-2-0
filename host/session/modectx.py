@@ -33,7 +33,6 @@ class ModeContext:
     warm: Callable[[], None] | None  # what to compile before the mode runs (the sightline model), or None
 
 
-
 def from_real(live, scale: float) -> ModeContext:
     """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, camera, lag and the
     filter's measurement noise are the calibration's where it has fitted them (host/rules/applied.py), the nominal model where not; the tilt cap is scale × the certified one
@@ -57,25 +56,36 @@ def from_real(live, scale: float) -> ModeContext:
         raise ValueError(f"tilt_cap: {why}")
     spec = replace(spec, tilt_max=scale * cap)
     rig, ball_name = plant.rig, s.ball
-    applied = _applied()
+    applied = applied_fit()
     cam = Camera(rig) if applied is None else applied.camera(Camera(rig))
     ball = BALLS[ball_name]
     tau = lag(ball_name) if applied is None else applied.lag(lag(ball_name))
     noise = None if applied is None else applied.kf_noise(cam)  # the camera step's measured noise, or None: the nominal filter
     kf = KF if noise is None else replace(KF, meas_mm=noise.meas_mm)
     return ModeContext(
-        kind="real", home=plant.home, rig=rig, ball_name=ball_name, ball=ball, pivot=pivot(plant), camera=cam, kf=kf, lag=tau,
-        spec=spec, planner=model_for(rig), next_tick=lambda: s.runner.next, warm=None)
+        kind="real",
+        home=plant.home,
+        rig=rig,
+        ball_name=ball_name,
+        ball=ball,
+        pivot=pivot(plant),
+        camera=cam,
+        kf=kf,
+        lag=tau,
+        spec=spec,
+        planner=model_for(rig),
+        next_tick=lambda: s.runner.next,
+        warm=None,
+    )
 
 
-def _applied():
+def applied_fit():
     """The calibration's fitted parameters (host/rules/applied.py), or None when there is no calibration file to apply."""
     from core import paths
     from host.rules.applied import Applied
 
     path = paths.calibration_path()
     return Applied.load(path) if path.exists() else None
-
 
 
 class TiltPlant(Protocol):

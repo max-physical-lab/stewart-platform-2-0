@@ -19,7 +19,7 @@ from host.session.host import Follow, Hold
 from ident.sim import World, stream
 
 from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
-from tests.test_real_client import _url, off_loop
+from tests.test_real_client import client_url, off_loop
 
 
 def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
@@ -78,6 +78,7 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
             await a.send_str(json.dumps({"type": "stopScript"}))
             assert "no script" in (await next_msg(a, "refused", re="stopScript"))["message"]
             await a.close()
+
     run(go(), 300)
 
 
@@ -96,6 +97,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
             await a.close()  # the leader leaves: the certified run goes on to its end and is held there (held mid-way, the setpoint's
             #   speed fell to 0 in one tick): its length and the way home, not the old 10 s
             await until(lambda: live.session.mode == "idle" and live.started_by is None, 60)
+
     run(go(), 300)
 
 
@@ -104,7 +106,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            cl = await off_loop(hc.Client, _url(c))
+            cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)
                 await off_loop(cl.power, "enable", 30.0)
@@ -127,6 +129,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 assert len(doc["extra"]["sent"]) == len(doc["t"]) and np.asarray(doc["extra"]["sent"]).shape[1] == 6
             finally:
                 await off_loop(cl.close)
+
     run(go(), 400)
 
 
@@ -144,6 +147,7 @@ def test_record_name_refused_if_either_file_exists(tmp_path, monkeypatch):
 
 def realrecord_rig() -> dict:
     from core.rig import rig_of
+
     return rig_of()
 
 
@@ -159,4 +163,5 @@ def test_a_wave_runs_on_the_served_machine_to_a_hold_at_home():
             f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.close()
+
     run(go(), 300)

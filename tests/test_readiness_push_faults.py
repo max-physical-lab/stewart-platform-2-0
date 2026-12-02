@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 
 from host.served import readypush, realframe
-from tests.livestub import real_live
+from tests.livestub import double_live
 from host.session import modegate
-from tests.readiness_fixtures import _live, _session, _state  # noqa: F401 (_state is autouse)
+from tests.readiness_fixtures import readiness_live, readiness_session, state_tree  # noqa: F401 (state_tree is autouse)
 
 
 class _BrokenStderr:
@@ -32,26 +32,24 @@ def test_a_stderr_that_cannot_be_written_never_escapes_the_push(monkeypatch):
     """BLOCK 1: the print is part of the failure path and must not raise: push returns, and the frame loop lives (no frame failure)."""
     monkeypatch.setattr(sys, "stderr", _BrokenStderr())
 
-    def boom(_live, _revs):
+    def boom(readiness_live, _revs):
         raise RuntimeError("the document broke")
 
     monkeypatch.setattr(modegate, "report", boom)
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     live.ready.push(live, [].append)  # must not raise
 
 
 def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
     monkeypatch.setattr(sys, "stderr", _BrokenStderr())
-    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
-    monkeypatch.setattr(modegate, "report", lambda _live, _revs: (_ for _ in ()).throw(RuntimeError("broke")))
+    monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
+    monkeypatch.setattr(modegate, "report", lambda readiness_live, _revs: (_ for _ in ()).throw(RuntimeError("broke")))
     out: list[dict] = []
-    live: Any = real_live(None, lambda msg: None)
-    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
+    live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
-    live.session = _session("on")
+    live.session = readiness_session("on")
     live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
-    live._die = lambda why: out.append({"type": "fatal", "why": why})
-    thread = threading.Thread(target=live._frames, daemon=True)
+    thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + 5
@@ -59,7 +57,7 @@ def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
             time.sleep(0.01)
         assert thread.is_alive()
     finally:
-        live._stop.set()
+        live.stop_loops()
         thread.join(5)
     kinds = [m["type"] for m in out]
     assert "fatal" not in kinds and not [m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")], kinds
@@ -69,9 +67,9 @@ def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
 def test_fail_succeed_fail_prints_once_per_shape_per_live(monkeypatch, capsys):
     """A shape is printed once for the live's life: a success in between ends the streak, but not the print (bounded stderr)."""
     state = {"boom": True}
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
 
-    def report(_live, _revs):
+    def report(readiness_live, _revs):
         if state["boom"]:
             raise RuntimeError("the document broke")
         return {"rev": 1, "kind": "real", "rig": "platform", "modes": {}}
@@ -90,12 +88,12 @@ def test_a_varying_message_prints_once_and_is_capped(monkeypatch, capsys):
     """A failure whose text changes every call (numbers) prints once per distinct shape, and a long text is capped."""
     counter = {"n": 0}
 
-    def report(_live, _revs):
+    def report(readiness_live, _revs):
         counter["n"] += 1
         raise RuntimeError(f"leg {counter['n']} at {counter['n'] * 0.5} deg " + "x" * 400)
 
     monkeypatch.setattr(modegate, "report", report)
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     for _ in range(20):
         live.ready.push(live, [].append)
     err = capsys.readouterr().err.splitlines()
@@ -105,12 +103,13 @@ def test_a_varying_message_prints_once_and_is_capped(monkeypatch, capsys):
 
 def test_a_persistent_failure_tells_the_pages_once_after_a_streak(monkeypatch):
     """After READY_FAILS consecutive failures the pages get one error message (the Balance lock may be stale); not one per frame."""
-    def boom(_live, _revs):
+
+    def boom(readiness_live, _revs):
         raise RuntimeError("the document broke")
 
     monkeypatch.setattr(modegate, "report", boom)
     out: list[dict] = []
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     for _ in range(readypush.READY_FAILS + 15):
         live.ready.push(live, out.append)
     errors = [m for m in out if m["type"] == "error"]
@@ -135,11 +134,11 @@ def test_any_stderr_failure_never_escapes_the_push(exc, monkeypatch):
     """BLOCK 1: the print may raise any Exception; push returns, and the frame loop lives."""
     monkeypatch.setattr(sys, "stderr", _Stderr(exc))
 
-    def boom(_live, _revs):
+    def boom(readiness_live, _revs):
         raise RuntimeError("the document broke")
 
     monkeypatch.setattr(modegate, "report", boom)
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     live.ready.push(live, [].append)  # must not raise
 
 
@@ -156,14 +155,16 @@ class _Hostile(Exception):
 @pytest.mark.parametrize("where", ["report", "out"])
 def test_a_hostile_exception_never_escapes_the_push(where, monkeypatch):
     """BLOCK 2: an exception whose text cannot be made (raising __str__, __repr__) is a failure like any other: push returns."""
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     if where == "report":
-        def boom(_live, _revs):
+
+        def boom(readiness_live, _revs):
             raise _Hostile()
 
         monkeypatch.setattr(modegate, "report", boom)
         live.ready.push(live, [].append)
     else:
+
         def emit(_m: dict) -> None:
             raise _Hostile()
 
@@ -171,20 +172,18 @@ def test_a_hostile_exception_never_escapes_the_push(where, monkeypatch):
 
 
 def test_a_hostile_exception_in_the_frame_loop_does_not_kill_the_session(monkeypatch):
-    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+    monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
 
-    def boom(_live, _revs):
+    def boom(readiness_live, _revs):
         raise _Hostile()
 
     monkeypatch.setattr(modegate, "report", boom)
     out: list[dict] = []
-    live: Any = real_live(None, lambda msg: None)
-    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
+    live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
-    live.session = _session("on")
+    live.session = readiness_session("on")
     live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
-    live._die = lambda why: out.append({"type": "fatal", "why": why})
-    thread = threading.Thread(target=live._frames, daemon=True)
+    thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + 5
@@ -192,14 +191,15 @@ def test_a_hostile_exception_in_the_frame_loop_does_not_kill_the_session(monkeyp
             time.sleep(0.01)
         assert thread.is_alive()
     finally:
-        live._stop.set()
+        live.stop_loops()
         thread.join(5)
     assert not any(m["type"] == "fatal" for m in out)
 
 
 def test_the_streak_notice_is_retried_until_the_emit_takes_it(monkeypatch):
     """NIT: the notice is marked told only once the emit took it: an emit that fails at the streak's mark is tried again."""
-    def boom(_live, _revs):
+
+    def boom(readiness_live, _revs):
         raise RuntimeError("the document broke")
 
     monkeypatch.setattr(modegate, "report", boom)
@@ -211,7 +211,7 @@ def test_the_streak_notice_is_retried_until_the_emit_takes_it(monkeypatch):
             raise RuntimeError("emit broke")
         out.append(m)
 
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     for _ in range(readypush.READY_FAILS + 2):
         live.ready.push(live, emit)  # the notice's emit fails at the mark
     assert not out
@@ -225,12 +225,13 @@ def test_the_streak_notice_is_retried_until_the_emit_takes_it(monkeypatch):
 
 def test_the_notice_keeps_its_suffix_under_the_cap(monkeypatch):
     """NIT: a long failure text is cut before the suffix, so the suffix is kept and the whole text is capped."""
-    def boom(_live, _revs):
+
+    def boom(readiness_live, _revs):
         raise RuntimeError("x" * 500)
 
     monkeypatch.setattr(modegate, "report", boom)
     out: list[dict] = []
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     for _ in range(readypush.READY_FAILS):
         live.ready.push(live, out.append)
     text = [m for m in out if m["type"] == "error"][0]["message"]
@@ -240,11 +241,11 @@ def test_the_notice_keeps_its_suffix_under_the_cap(monkeypatch):
 @pytest.mark.parametrize("exc", [RuntimeError("x"), RecursionError("x"), OSError(28, "full")])
 def test_say_drops_any_stderr_failure(exc, monkeypatch):
     monkeypatch.setattr(sys, "stderr", _Stderr(exc))
-    readypush._say("readiness: x")  # BLOCK 1 direct: must not raise
+    readypush.say("readiness: x")  # BLOCK 1 direct: must not raise
 
 
 def test_a_hostile_exception_is_named_by_type(monkeypatch, capsys):
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(_Hostile()))
     live.ready.push(live, [].append)  # BLOCK 2 effect: printed, not dropped
     assert "readiness: _Hostile: (no text)" in capsys.readouterr().err
@@ -252,13 +253,14 @@ def test_a_hostile_exception_is_named_by_type(monkeypatch, capsys):
 
 def test_a_bug_in_the_failure_path_is_counted_printed_and_told(monkeypatch, capsys):
     """BLOCK 1: an AttributeError injected into _failed is not swallowed: one stderr line, counted each frame, the pages told at READY_FAILS."""
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(RuntimeError("the document broke")))
 
-    def bug(_self, _e, _out):
-        raise AttributeError("injected bug")
+    class _BuggyFailure(readypush.ReadyPush):  # the failure path itself raises (a bug in _failed)
+        def _failed(self, _e, _out):
+            raise AttributeError("injected bug")
 
-    monkeypatch.setattr(readypush.ReadyPush, "_failed", bug)
+    live.ready = _BuggyFailure()
     out: list[dict] = []
     for _ in range(readypush.READY_FAILS - 1):
         live.ready.push(live, out.append)
@@ -296,7 +298,7 @@ class _StrNotStr(Exception):
 @pytest.mark.parametrize(("exc", "line"), [(_FmtHostile(), "readiness: _FmtHostile: detail"), (_StrNotStr(), "readiness: _StrNotStr: (no text)")])
 def test_a_text_that_cannot_be_formatted_is_still_printed_and_told(exc, line, monkeypatch, capsys):
     """BLOCK 2: _text is guarded whole: a str subclass whose __format__ raises, or a __str__ returning no str, is printed and told."""
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(exc))
     out: list[dict] = []
     for _ in range(readypush.READY_FAILS):
@@ -311,12 +313,12 @@ def test_stderr_is_bounded_whatever_the_text_does(texts, monkeypatch, capsys):
     rng = random.Random(0)
     calls = iter(range(10**6))
 
-    def report(_live, _revs):
+    def report(readiness_live, _revs):
         k = next(calls)
         msg = "".join(rng.choice(string.ascii_lowercase) for _ in range(12)) if texts == "letters" else ("alpha" if k % 2 else "beta")
         raise RuntimeError(msg)
 
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", report)
     out: list[dict] = []
     for _ in range(2000):
@@ -332,16 +334,22 @@ def test_stderr_is_bounded_whatever_the_text_does(texts, monkeypatch, capsys):
 def test_no_stderr_means_no_print_not_a_print_to_stdout(monkeypatch, capsys):
     """Final: with sys.stderr None the failure is not printed (print(file=None) would go to stdout)."""
     monkeypatch.setattr(sys, "stderr", None)
-    readypush._say("readiness: x")
+    readypush.say("readiness: x")
     assert capsys.readouterr().out == ""
 
 
 def test_the_last_resort_fallback_cannot_raise_and_the_frames_go_on(monkeypatch, capsys):
     """Final: a failure path broken twice (_failed and _print raising) still returns, with the fixed line on stderr."""
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(RuntimeError("x")))
-    monkeypatch.setattr(readypush.ReadyPush, "_failed", lambda *_a: (_ for _ in ()).throw(AttributeError("bug")))
-    monkeypatch.setattr(readypush.ReadyPush, "_print", lambda *_a: (_ for _ in ()).throw(AttributeError("bug2")))
+
+    class _BrokenTwice(readypush.ReadyPush):  # the failure path and its print both raise
+        def _failed(self, *_a):
+            raise AttributeError("bug")
+
+        def _print(self, *_a):
+            raise AttributeError("bug2")
+
+    live.ready = _BrokenTwice()
     live.ready.push(live, [].append)  # must not raise
     assert "readiness: (no text)" in capsys.readouterr().err
-

@@ -72,18 +72,17 @@ def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> b
 
 def _busy(live, st) -> bool:
     eng = live.crank  # the crank rig's Engine (None on the platform rig)
-    return ((eng is not None and eng.ramp_deg is not None) or live.session.mode != "idle"
-            or bool(st.fault))
+    return (eng is not None and eng.ramp_deg is not None) or live.session.mode != "idle" or bool(st.fault)
 
 
 def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict:
     """One still: the next `frames` detections camd makes from now, each paired with the crank angles at its exposure (arrival − tau) from
-    the machine's stamped encoder reads (host/link/readhist.py: the status is fed in as it is polled; a frame with no trusted reads around its
-    exposure has no q, and a still cannot run through it).
-    -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
-    whether any frame saw the board, the most corners one saw, and how many frames had the encoders' reads around their exposure (not seen:
-    the board is not in view; seen but none paired: no reads to pair; else the plate moved; host/camera/visioncal.py why). on_frame(k): after
-each frame (k of `frames`). The skip monitor's and the vision calibration's (host/camera/visioncal.py)."""
+        the machine's stamped encoder reads (host/link/readhist.py: the status is fed in as it is polled; a frame with no trusted reads around its
+        exposure has no q, and a still cannot run through it).
+        -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
+        whether any frame saw the board, the most corners one saw, and how many frames had the encoders' reads around their exposure (not seen:
+        the board is not in view; seen but none paired: no reads to pair; else the plate moved; host/camera/visioncal.py why). on_frame(k): after
+    each frame (k of `frames`). The skip monitor's and the vision calibration's (host/camera/visioncal.py)."""
     reads = machine_feed(lambda: live.session)
     since = camdfeed.head()  # the frames from now on: nothing kept from before
     rows = []
@@ -110,8 +109,7 @@ each frame (k of `frames`). The skip monitor's and the vision calibration's (hos
     found = stills(rows)
     if not found:
         paired = sum("q" in r for r in rows)
-        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows), "paired": paired,
-                **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)})}
+        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows), "paired": paired, **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)})}
     s = max(found, key=lambda s: s.frames)
     return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
 
@@ -142,6 +140,11 @@ class SkipMonitor:
             self._worker.close()
         return True
 
+    @property
+    def thread(self) -> threading.Thread:
+        """The monitor's thread (`_run`)."""
+        return self._thread
+
     def ended(self) -> bool:
         return not self._thread.is_alive()
 
@@ -155,8 +158,13 @@ class SkipMonitor:
 
     def snapshot(self) -> dict:
         p = self.pending
-        return {"on": self.on, "apply": self.apply, "error": self.error, "last": self.last,
-                "pending": None if p is None else {**asdict(p), "corrections": {str(k): v for k, v in p.corrections.items()}}}
+        return {
+            "on": self.on,
+            "apply": self.apply,
+            "error": self.error,
+            "last": self.last,
+            "pending": None if p is None else {**asdict(p), "corrections": {str(k): v for k, v in p.corrections.items()}},
+        }
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -186,8 +194,7 @@ class SkipMonitor:
         if self._worker is None:
             self._worker = Worker("host.camera.visionwork:VisionWork", self._rig)
         v = self._worker.call("judge", self.store_path, still, applied_geom(self.live)).result()  # a judge that fails raises here: check() says not_judged
-        return Judgement(state=state, theta=np.degrees(still["q"]).tolist(), e_deg=v["e_deg"], rms_px=v["rms_px"], corners=v["corners"],
-                         bad=v["bad"], q_rad=v["q_rad"], mono=v["mono"])
+        return Judgement(state=state, theta=np.degrees(still["q"]).tolist(), e_deg=v["e_deg"], rms_px=v["rms_px"], corners=v["corners"], bad=v["bad"], q_rad=v["q_rad"], mono=v["mono"])
 
     def check(self, state: str) -> Decision:
         j1 = j2 = None
@@ -199,15 +206,28 @@ class SkipMonitor:
             d, j1, j2 = Decision("not_judged", f"{type(e).__name__}: {e}"), None, None
         pending, action = None, d.action
         if d.action == "apply" and self.apply and j1 is not None and j2 is not None:
-            evidence = {"p_chance": round(chance_of_tooth(), 3), "sigma_deg": SIGMA_STILL, "tol_deg": round(TOL, 3), "sigma_source": SIGMA_SOURCE,
-                        "residual_deg": [round(x, 3) for x in j1.e_deg], "rms_px": round(j1.rms_px, 3)}
+            evidence = {
+                "p_chance": round(chance_of_tooth(), 3),
+                "sigma_deg": SIGMA_STILL,
+                "tol_deg": round(TOL, 3),
+                "sigma_source": SIGMA_SOURCE,
+                "residual_deg": [round(x, 3) for x in j1.e_deg],
+                "rms_px": round(j1.rms_px, 3),
+            }
             pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason, evidence)
             action = "pending"
         self.pending = pending  # a new check replaces the last one: only the page's write (skipapply) consumes it
-        row = {"at": time.time(), "state": state, "action": action, "reason": d.reason, "legs": list(d.legs),
-               "e_deg": None if j1 is None else [round(x, 3) for x in j1.e_deg], "rms_px": None if j1 is None else round(j1.rms_px, 3),
-               "verdicts": {} if j1 is None else {f"id{i + 1}": verdict(j1.e_deg[i]) for i in j1.bad},
-               "evidence": None if pending is None else pending.evidence}
+        row = {
+            "at": time.time(),
+            "state": state,
+            "action": action,
+            "reason": d.reason,
+            "legs": list(d.legs),
+            "e_deg": None if j1 is None else [round(x, 3) for x in j1.e_deg],
+            "rms_px": None if j1 is None else round(j1.rms_px, 3),
+            "verdicts": {} if j1 is None else {f"id{i + 1}": verdict(j1.e_deg[i]) for i in j1.bad},
+            "evidence": None if pending is None else pending.evidence,
+        }
         self.record(row)
         return d
 

@@ -19,11 +19,11 @@ def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") ->
     return RealLive(session, spec, {}, emit, lease or SimpleNamespace(holder=None), 1.0)
 
 
-def power_live(crank: Any, **fields: Any) -> Any:
+def power_live(crank: Any, body: dict | None = None, **fields: Any) -> Any:
     """A RealLive for powerverb.power: the constructor's own fields, the crank engine, and the session's guard as a pass-through (a test
-    reads the handler's effect, not the guard's)."""
-    live = real_live(None, lambda msg: None)
-    live.crank, live._guarded = crank, (lambda fn, name: fn)
+    reads the handler's effect, not the guard's). `body`: method overrides (see double_live)."""
+    live = double_live(lambda msg: None, body={"_guarded": lambda self, fn, name: fn, **(body or {})})
+    live.crank = crank
     for k, v in fields.items():
         setattr(live, k, v)
     return live
@@ -46,3 +46,25 @@ def session_stub(**fields: Any) -> SimpleNamespace:
     base = {"runner": runner, "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None}
     base.update(fields)  # (a test sets its own host, mode or close beside the shape)
     return SimpleNamespace(**base)
+
+
+def double_live(emit: Any, body: dict | None = None, stop: Any = None, cmd: Any = None, others: list | None = None, session: Any = None, lease: Any = None, kind: str = "real") -> Any:
+    """A RealLive whose collaborators a test replaces (the test double the ratchet asks for: a subclass, so an override is a method, not a
+    reach from outside). `body`: method name -> function taking self first (`_run`, `_guarded`, `_shutdown`, ...), set on the subclass;
+    `stop`: the stop event the constructor's is replaced by (`is_set`, `wait`, `set`); `cmd`: the command thread-local (`epoch`), both set on the
+    instance in the subclass's own init, so a test holds the object it drives."""
+    from host.served.reallive import RealLive  # lazy: the served session's import is heavy
+
+    spec = cast(Any, SimpleNamespace(kind=kind))
+
+    def __init__(self: Any) -> None:
+        RealLive.__init__(self, session, spec, {}, emit, lease or SimpleNamespace(holder=None), 1.0)
+        if stop is not None:
+            self._stop = stop
+        if cmd is not None:
+            self._cmd = cmd
+        if others is not None:
+            self._others = others  # (the loops the constructor made: none, for a test that starts nothing)
+
+    double: Any = type("LiveDouble", (RealLive,), {**(body or {}), "__init__": __init__})
+    return double()

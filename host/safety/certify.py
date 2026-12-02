@@ -44,6 +44,7 @@ class Watch:
     A stage the worker does not measure says its name and no percent. `cancel` is a Stop: the call is cancelled at its next sample (the
     worker's own cancel), and `stopped` tells the command (host/served/realscripts.py `_ask`) that nothing it was certifying is to be
     installed. `worker` is None until the worker is made: a Stop before that is seen at the attach."""
+
     about: dict[str, object]
     worker: Worker | None = None
     future: CallFuture | None = None
@@ -93,7 +94,6 @@ class Watch:
             self._peak = top if self._peak is None else max(top, self._peak)
             self.at = {**self.at, "percent": self._peak}
 
-
     def cancel(self) -> None:
         """A Stop: the certification's call is cancelled (checked by the walk between samples); what it returns is not installed."""
         with self._lock:
@@ -109,25 +109,25 @@ class Watch:
         return {**self.about, **({"stage": waits} if waits else at)}
 
 
-_workers: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
+WORKERS: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
 _lock = threading.Lock()  # the warm-up thread and a command may ask at once: one check-and-make, one child per space
 
 
 def worker(signature: str) -> Worker:
     with _lock:
-        if signature not in _workers:
-            for old in _workers.values():  # npm run space since: the old space's is moot
+        if signature not in WORKERS:
+            for old in WORKERS.values():  # npm run space since: the old space's is moot
                 old.close()
-            _workers.clear()
-            _workers[signature] = Worker("host.served.certjobs:Walks", signature, qos=DEFAULT)
-        return _workers[signature]
+            WORKERS.clear()
+            WORKERS[signature] = Worker("host.served.certjobs:Walks", signature, qos=DEFAULT)
+        return WORKERS[signature]
 
 
 def _close() -> None:
     with _lock:
-        for w in _workers.values():
+        for w in WORKERS.values():
             w.close()
-        _workers.clear()
+        WORKERS.clear()
 
 
 atexit.register(_close)

@@ -45,7 +45,7 @@ class RecoverEngine(Protocol):
     def log(self, *a: object) -> None: ...
 
 
-def _qok(eng: RecoverEngine) -> int:
+def qok(eng: RecoverEngine) -> int:
     return int(eng.m.qok)
 
 
@@ -55,37 +55,40 @@ def begin(eng: RecoverEngine) -> None:
         raise Refused(f"state {st.state} (recover is for fault or off)")
     if any(d != "off" for d in st.drives):
         raise Refused(f"drives {','.join(st.drives)} hold torque: support the plate, then release")
-    if st.state == "off" and _qok(eng) == wire.QOK_ALL:
+    if st.state == "off" and qok(eng) == wire.QOK_ALL:
         raise Refused("nothing to recover: off, every leg's angle valid")
     eng.recovering, eng.task = (eng.clock.now(), -1e9), "recovering"
-    eng.log("recover: from", st.state, f"qok {_qok(eng):#04x}", st.fault)
+    eng.log("recover: from", st.state, f"qok {qok(eng):#04x}", st.fault)
 
 
 def step(eng: RecoverEngine, st: Status) -> None:
     """One tick of the ladder while the machine is not on."""
     assert eng.recovering is not None
     t0, last = eng.recovering
-    now, qok = eng.clock.now(), _qok(eng)
-    if st.state == "off" and qok == wire.QOK_ALL:
+    now, bits = eng.clock.now(), qok(eng)
+    if st.state == "off" and bits == wire.QOK_ALL:
         eng.recovering, eng.task = None, "idle"
         eng.note = "recovered: off, every leg's angle valid, theta " + " ".join("%.1f" % x for x in eng.th_now())
         return
     if now - t0 > TIMEOUT:
         eng.recovering, eng.task = None, "idle"
-        silent = [i for i in range(wire.N) if not qok >> i & 1]
-        eng.note = (f"recover failed: {st.state} qok {qok:#04x} {st.fault}; legs {silent} still without an angle: "
-                    "the drive supply or CAN wiring is absent (no command fixes that)" if silent else f"recover failed: {st.state} {st.fault}")
+        silent = [i for i in range(wire.N) if not bits >> i & 1]
+        eng.note = (
+            f"recover failed: {st.state} qok {bits:#04x} {st.fault}; legs {silent} still without an angle: the drive supply or CAN wiring is absent (no command fixes that)"
+            if silent
+            else f"recover failed: {st.state} {st.fault}"
+        )
         return
     if now - last < RETRY:
         return
     eng.recovering = (t0, now)
     for i in range(wire.N):
-        if not qok >> i & 1:
+        if not bits >> i & 1:
             try:
                 eng.m.power("reboot", i)
             except Exception as e:  # noqa: BLE001 logged per leg; the other legs are still rebooted
                 eng.log(f"recover: reboot leg {i}:", e)
-    if qok == wire.QOK_ALL and st.state != "off":  # (every angle known, drives still in fault: the release that ends it)
+    if bits == wire.QOK_ALL and st.state != "off":  # (every angle known, drives still in fault: the release that ends it)
         try:
             eng.m.power("release")
         except Exception as e:  # noqa: BLE001 logged; the release is the last step

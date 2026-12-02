@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from host.rules.excite import home as stream_home
-from tests.livestub import real_live
+from tests.livestub import double_live
 from host.safety import certify
 from host.served import realmodes, realscripts
 
@@ -41,6 +41,7 @@ class FakeWorker:
                 f.set_result(self.work[name](progress, *args))
             except Exception as e:  # the fake's failure is the call's, as the worker reports it
                 f.set_exception(e)
+
         threading.Timer(0.05, run).start()  # (attached to its Watch before it runs)
         return f
 
@@ -82,15 +83,18 @@ def _work(record_frames: list, live_ref: dict):
 
 def _live(monkeypatch, frames, worker):
     s = SimpleNamespace(
-        require_on=lambda: None, host=SimpleNamespace(mode=None, setpoint=np.zeros(6)),
+        require_on=lambda: None,
+        host=SimpleNamespace(mode=None, setpoint=np.zeros(6)),
         ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None),
         runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0),
-        way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN, log=SimpleNamespace(add=lambda *a, **k: None))
+        way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN,
+        log=SimpleNamespace(add=lambda *a, **k: None),
+    )
     ref = {}
-    live = SimpleNamespace(session=s, completed=0.0, admitted_epoch=lambda: 0, planning=None, check_stop=lambda e: None,
-                           drive=lambda *a, **k: ref.setdefault("driven", []).append(a))
+    live = SimpleNamespace(session=s, completed=0.0, admitted_epoch=lambda: 0, planning=None, check_stop=lambda e: None, drive=lambda *a, **k: ref.setdefault("driven", []).append(a))
     ref["live"] = live
     from tests.livestub import stops_for  # lazy: the Stop admission for the stub (RealLive.stops)
+
     live.stops = stops_for(live)
     monkeypatch.setattr(realscripts.certify, "worker", lambda sig: worker)
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live: None)
@@ -138,6 +142,7 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
     import host.session.automodes as automodes
+
     monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
     monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: ("built", way))
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
@@ -235,6 +240,7 @@ class SlowWorker(FakeWorker):
                 f.set_result({"bad": (0.0, [0.0] * 6), "peak": 0.0, "cap": 0.0, "k": 1.0, "accel": 0.0})
             except Exception as e:  # a test's fake: whatever the call ends with, the test sees
                 f.set_exception(e)
+
         threading.Thread(target=run, daemon=True).start()
         return f
 
@@ -255,6 +261,7 @@ def test_a_stop_during_the_check_cancels_the_call_and_leaves_nothing_behind(monk
             realscripts.start(live, "page", "excite", {"type": "script", "name": "excite"})
         except ValueError as e:
             box["refused"] = str(e)
+
     t = threading.Thread(target=start)
     t.start()
     for _ in range(500):  # (the start is certifying, its call attached: the Stop cancels it in flight)
@@ -287,12 +294,12 @@ def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_be
     from host.contract import verbs
 
     assert verbs.stop_now_keys() == {("power", "stop"), ("stopScript", None)}
-    live: Any = real_live(None, lambda msg: None)  # (a stub: the attributes command reads, set here)
+    live: Any = double_live(lambda msg: None)  # (a stub: the attributes command reads, the constructor's own)
     started: list = []
-    live.policy, live.stops.epoch, live._stopped_here = verbs.policy_for("real"), 0, set()
-    live.stops.lock, live._wake = threading.Lock(), threading.Event()
+    live.policy, live.stops.epoch = verbs.policy_for("real"), 0
+    live.stops.lock = threading.Lock()
     live.inbox = SimpleNamespace(put=lambda page, msg: [])
-    live.stops.admitted, live._cmd = {}, threading.local()
+    live.stops.admitted = {}
     live.stops.queue = SimpleNamespace(submit=lambda key, page, msg: started.append(msg["type"]))
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
     assert live.command({"type": "stopScript"}, 1) is True
@@ -310,7 +317,7 @@ def test_a_call_cancelled_before_it_starts_is_said_as_a_stop(err):
     watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
     watch.cancel()
     with pytest.raises(ValueError, match="a Stop came"):
-        realscripts._ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
+        realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
 
 
 def test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure():
@@ -319,7 +326,7 @@ def test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure():
     walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
     watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
     with pytest.raises(ValueError, match="leaves the motion space"):
-        realscripts._ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
+        realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
 
 
 def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_installed(monkeypatch):
@@ -336,6 +343,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
+
     monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
     monkeypatch.setattr(realscripts, "LIMIT", 0.05)
     monkeypatch.setattr(certify, "GRACE", 0.05)
@@ -394,6 +402,7 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     import host.session.modectx as modectx
+
     monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
     s.runner.lock = threading.Lock()
     with pytest.raises(RuntimeError):
@@ -405,8 +414,7 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     """Nothing driving, a certification under way: the Stop cancels the Watch and returns (no refusal, no hold to make)."""
     watch = certify.Watch({"kind": "balance", "name": "balance", "mode": "balance"})
     holds: list = []
-    live = SimpleNamespace(planning=watch, session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold()), runner=SimpleNamespace(lock=threading.RLock())),
-                           hold=lambda *a, **k: holds.append(a))
+    live = SimpleNamespace(planning=watch, session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold()), runner=SimpleNamespace(lock=threading.RLock())), hold=lambda *a, **k: holds.append(a))
     realscripts.stop(live)
     assert watch.stopped, "the certification was not cancelled"
     assert holds == [], "a Stop with nothing driving held nothing"

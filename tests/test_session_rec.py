@@ -1,7 +1,6 @@
 """host/served/realsessionrec.py: the session recording on the emulated served machine: rec start, a move, rec stop -> a tape (kind session, with the
 event log's lines) and its hwc.run/1 document; the second tap refused; the length limit measured."""
 
-
 import sys
 from typing import Any, cast
 
@@ -17,7 +16,7 @@ from host.served import realsessionrec, runbundle
 from host.tapes import tape
 
 from tests.realws import emu_server, next_msg, run, until
-from tests.test_real_client import _url, off_loop
+from tests.test_real_client import client_url, off_loop
 from tests.test_real_scripts import realrecord_rig
 
 
@@ -53,7 +52,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
-            cl = await off_loop(hc.Client, _url(c))
+            cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)
                 await off_loop(cl.power, "enable", 30.0)
@@ -82,6 +81,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                 assert m["tape"]["sha256"] == doc["meta"]["tape"]["sha256"] and not m.get("legacy")
             finally:
                 await off_loop(cl.close)
+
     run(go(), 400)
 
 
@@ -123,6 +123,7 @@ def test_a_trash_that_cannot_finish_puts_the_bundle_back_and_a_tape_under_anothe
         if len(calls) == 3:  # the document, the last: the tape and the manifest are already in the trash
             raise OSError("another volume")
         real(a, b)
+
     monkeypatch.setattr(os, "replace", flaky)
     with pytest.raises(OSError, match="another volume"):
         runbundle.trash("r")
@@ -160,4 +161,5 @@ def test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being
             assert got["deleted"] == "a" and [r["name"] for r in got["runs"]] == ["b"]
             assert not (tapes / "a.tape.jsonl.gz").exists() and list((tmp_path / "trash").glob("*-a"))  # moved, not unlinked
             await ws.close()
+
     run(go(), 300)

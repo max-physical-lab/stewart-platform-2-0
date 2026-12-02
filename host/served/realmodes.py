@@ -24,7 +24,7 @@ from host.session import automodes, modectx
 from host.calrun import calrecord
 from . import realrecord
 from ..safety import certify
-from .realscripts import CertifyTimeout, _ask
+from .realscripts import CertifyTimeout, ask
 from core.units import MM
 
 
@@ -103,8 +103,9 @@ def start(live, page, msg: dict) -> None:
     if p.request.mode not in TRIAL_MODES:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
 
-    rec = realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
-        if p.request.record is not None else None  # (a bad or taken name is refused here, before the machine moves)
+    rec = (
+        realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) if p.request.record is not None else None
+    )  # (a bad or taken name is refused here, before the machine moves)
     s = live.session
     if s.runner.sensor_fault is not None:
         raise ValueError(f"camera: {s.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
@@ -121,7 +122,7 @@ def start(live, page, msg: dict) -> None:
         rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
         try:
             walks = watch.worker = certify.worker(s.ready()[0].signature)
-            way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch))
+            way = s.way_home(lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch))
         except CertifyTimeout as e:  # (the certify worker did not answer within CERTIFY_S: refused, nothing installed)
             raise ValueError(f"mode {p.request.mode}: its way home was not certified within {CERTIFY_S:g} s (the certify worker is slow or stuck): not run") from e
         mode = automodes.build(ctx, p.request.mode, way)

@@ -31,8 +31,20 @@ DRIVE_SILENCE_OFFSET_S = 0.0026
 class World:
     name = "c"
 
-    def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None, plant: Callable[[Record], Plant] | None = None,
-                 log: Record | None = None, jitter: tuple[float, float] | None = None, seed: int = 0, keep: int | None = None):
+    def __init__(
+        self,
+        abs0,
+        cal,
+        theta0,
+        clocks,
+        fw=None,
+        addr=None,
+        plant: Callable[[Record], Plant] | None = None,
+        log: Record | None = None,
+        jitter: tuple[float, float] | None = None,
+        seed: int = 0,
+        keep: int | None = None,
+    ):
         """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
         world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). jitter: (sigma s, tail share) of a drive's reply
@@ -65,6 +77,7 @@ class World:
         def done(ta: float) -> None:
             self.fw.tx_done(bus, ta)
             arrive(ta)
+
         return done
 
     def _late(self) -> float:
@@ -76,7 +89,7 @@ class World:
         sigma, tail = self.jitter
         return float(self.rng.uniform(2e-4, 1e-3) if self.rng.random() < tail else abs(self.rng.normal(0.0, sigma)))
 
-    def _reply(self, leg: int, payload: bytes | Callable[[], bytes]):
+    def reply(self, leg: int, payload: bytes | Callable[[], bytes]):
         bus = self.buses[(self.addr[leg] - 1) // 3]
 
         def served(ts):
@@ -84,6 +97,7 @@ class World:
             frame = c.make(self.addr[leg], body)
             bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
             # (no bus_busy here: the board learns of a reply only at its last bit, in can_rx; the wire's busy mark is the core's to set)
+
         return served
 
     def _arrive(self, leg: int, d: bytes):
@@ -106,30 +120,32 @@ class World:
             elif code == 0x3D:
                 dv.clear(ta)
             elif code == 0x31:
-                dv.request(ta, self._reply(leg, lambda: bytes([0x31]) + counts(dv.read_pos())))
+                dv.request(ta, self.reply(leg, lambda: bytes([0x31]) + counts(dv.read_pos())))
             elif code == 0x35:
-                dv.request(ta, self._reply(leg, lambda: bytes([0x35]) + counts(dv.read_abs())))
+                dv.request(ta, self.reply(leg, lambda: bytes([0x35]) + counts(dv.read_abs())))
             elif code == 0x39:  # the position error, 51200 per turn of the motor (frozen while tripped: Drive.read_err)
-                dv.request(ta, self._reply(leg, lambda: bytes([0x39]) + round(dv.read_err() / (2 * math.pi) * 51200).to_bytes(4, "big", signed=True)))
+                dv.request(ta, self.reply(leg, lambda: bytes([0x39]) + round(dv.read_err() / (2 * math.pi) * 51200).to_bytes(4, "big", signed=True)))
             elif code == 0x32:  # the speed, RPM of the motor
-                dv.request(ta, self._reply(leg, lambda: bytes([0x32]) + round(dv.omega * 60 / (2 * math.pi)).to_bytes(2, "big", signed=True)))
+                dv.request(ta, self.reply(leg, lambda: bytes([0x32]) + round(dv.omega * 60 / (2 * math.pi)).to_bytes(2, "big", signed=True)))
             elif code in (0x3A, 0x3E):
-                dv.request(ta, self._reply(leg, lambda: bytes([code, int(dv.enabled if code == 0x3A else dv.tripped)])))
+                dv.request(ta, self.reply(leg, lambda: bytes([code, int(dv.enabled if code == 0x3A else dv.tripped)])))
             elif code == 0x00 and d[1] == 0x9D:
+
                 def cfg():
                     err, tm = dv.stall_config()
                     units, cnt = round(tm / 0.0202), round(math.degrees(err) * 100)
                     return bytes([0x9D, int(err > 0), units >> 8, units & 255, cnt >> 8, cnt & 255])
-                dv.request(ta, self._reply(leg, cfg))
+
+                dv.request(ta, self.reply(leg, cfg))
             elif code == 0x9D:
                 units, cnt = (d[2] << 8) | d[3], (d[4] << 8) | d[5]
-                dv.set_stall(ta, math.radians(cnt / 100), 0.202 if units == 10 else units * 0.0202,
-                             self._reply(leg, bytes([0x9D, 1])))
+                dv.set_stall(ta, math.radians(cnt / 100), 0.202 if units == 10 else units * 0.0202, self.reply(leg, bytes([0x9D, 1])))
             elif code == 0x98:
                 ms = int.from_bytes(d[1:5], "big")
-                dv.set_silence(ta, (ms / 1e3 + DRIVE_SILENCE_OFFSET_S) if ms else 0.0, self._reply(leg, bytes([0x98, 1])))
+                dv.set_silence(ta, (ms / 1e3 + DRIVE_SILENCE_OFFSET_S) if ms else 0.0, self.reply(leg, bytes([0x98, 1])))
             else:
                 raise AssertionError(f"a frame the model has no drive for: {d.hex()}")
+
         return fn
 
     def fault(self, leg: int, kind: str, on: bool = True, k: int = 0) -> None:
@@ -179,18 +195,30 @@ class World:
         fw, g = self.fw, self.fw.get
         st = fw.status(self.p.t)
         rng = range(N)
-        return {"state": POWER_STATES[st["state"]],
-                "fault": st["fault"] if st["has_fault"] else "", "drives": [["off", "on", "tripped", "clearing"][d] for d in st["drives"]],
-                "c": np.array([g(5, i) for i in rng]), "q": np.array([g(2, i) for i in rng]),
-                "t_read": np.array([g(4, i) for i in rng]), "target": np.array([g(6, i) for i in rng]),
-                "slot_t": np.array([g(0, i) for i in rng]), "send_at": np.array([g(1, i) for i in rng]),
-                "slot_k": np.array([g(12, i) for i in rng]), "skips": np.array([g(13, i) for i in rng]),
-                "asks": np.array([g(16, i) for i in rng]), "epoch": np.array([g(17, i) for i in rng]),
-                "misses": np.array([g(18, i) for i in rng]), "tim_k": int(g(101)),
-                "locked": [bool(g(11, i)) for i in rng], "period": [g(9, i) for i in rng],
-                "phase": [g(8, i) for i in rng], "booted": bin(int(g(103))).count("1"),
-                "enabled": np.array([bool(g(21, i)) for i in rng]), "tripped": np.array([bool(g(22, i)) for i in rng]),
-                "usb_t": g(102)}
+        return {
+            "state": POWER_STATES[st["state"]],
+            "fault": st["fault"] if st["has_fault"] else "",
+            "drives": [["off", "on", "tripped", "clearing"][d] for d in st["drives"]],
+            "c": np.array([g(5, i) for i in rng]),
+            "q": np.array([g(2, i) for i in rng]),
+            "t_read": np.array([g(4, i) for i in rng]),
+            "target": np.array([g(6, i) for i in rng]),
+            "slot_t": np.array([g(0, i) for i in rng]),
+            "send_at": np.array([g(1, i) for i in rng]),
+            "slot_k": np.array([g(12, i) for i in rng]),
+            "skips": np.array([g(13, i) for i in rng]),
+            "asks": np.array([g(16, i) for i in rng]),
+            "epoch": np.array([g(17, i) for i in rng]),
+            "misses": np.array([g(18, i) for i in rng]),
+            "tim_k": int(g(101)),
+            "locked": [bool(g(11, i)) for i in rng],
+            "period": [g(9, i) for i in rng],
+            "phase": [g(8, i) for i in rng],
+            "booted": bin(int(g(103))).count("1"),
+            "enabled": np.array([bool(g(21, i)) for i in rng]),
+            "tripped": np.array([bool(g(22, i)) for i in rng]),
+            "usb_t": g(102),
+        }
 
 
 def tap(buses_, wlog: Record) -> None:
@@ -201,4 +229,5 @@ def tap(buses_, wlog: Record) -> None:
         def noting(t, ident, data, fn, send=send, k=k):
             wlog.append((t, k, len(data)))
             return send(t, ident, data, fn)
+
         b.send = noting

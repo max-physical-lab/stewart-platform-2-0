@@ -321,7 +321,7 @@ class Engine:
         run = self.run
         if run and run.phase == "arming":
             self._begin_run()
-        th_cmd = self._command(t, r, run)
+        th_cmd = self.tick_command(t, r, run)
         over = [j for j in range(6) if abs(np.radians(self.zero_deg[j])) > calmodel.MAX_ZERO]
         if over and self.ramp_deg is None and not (run and run.live):
             fold_zero(self, over)
@@ -351,7 +351,7 @@ class Engine:
         if self.enabling is not None:
             self.enabling, self.task = None, "holding"
 
-    def _command(self, t: float, r, run) -> np.ndarray | None:
+    def tick_command(self, t: float, r, run) -> np.ndarray | None:
         """This tick's command (self.c_deg, deg) from its source: the run's step, else a stream's pose, else a min-jerk ramp.
         Returns the run's target theta when a run stepped."""
         th_cmd = None

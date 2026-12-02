@@ -13,6 +13,11 @@ def _plant(**attrs: object) -> Any:  # a test double: duck-typed (the tilt cap's
     return SimpleNamespace(**attrs)
 
 
+def _fake_applied(monkeypatch, fn) -> None:
+    """The measured calibration the real context reads (host/session/modectx.py applied_fit), set for one test."""
+    monkeypatch.setattr(modectx, "applied_fit", fn)
+
+
 def test_tilt_cap_swallows_runtimeerror_with_reason():
     spec: Any = SimpleNamespace(tilt_max=0.2)
 
@@ -46,14 +51,12 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
     monkeypatch.setattr(simtrial, "lag", lambda name: 0.05)
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
-    monkeypatch.setattr(modectx, "_applied", lambda: None)
+    _fake_applied(monkeypatch, lambda: None)
     ctx = modectx.from_real(live, 0.25)
     assert ctx.kind == "real" and ctx.warm is None
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
     assert ctx.spec.tilt_max == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
     assert ctx.next_tick() == 7.5
-
-
 
 
 def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monkeypatch):
@@ -85,8 +88,8 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
     monkeypatch.setattr(simtrial, "lag", lambda name: 0.05)
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
-    monkeypatch.setattr(modectx, "_applied", lambda: Cal())
+    _fake_applied(monkeypatch, lambda: Cal())
     measured = modectx.from_real(live, 1.0).kf
     assert measured.meas_mm == 0.7 and measured == KFSpec(meas_mm=0.7)  # the measured noise, the filter's other terms as they are
-    monkeypatch.setattr(modectx, "_applied", lambda: SimpleNamespace(camera=lambda c: c, lag=lambda d: d, kf_noise=lambda c: None))
+    _fake_applied(monkeypatch, lambda: SimpleNamespace(camera=lambda c: c, lag=lambda d: d, kf_noise=lambda c: None))
     assert modectx.from_real(live, 1.0).kf == modectx.KF  # not measured: the nominal filter

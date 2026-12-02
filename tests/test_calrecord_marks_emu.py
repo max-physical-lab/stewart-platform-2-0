@@ -15,7 +15,7 @@ from host.cal.calibrate import HOME
 from ident.ctx import Ctx
 from ident.step_homing import analyse_legmap_probe
 from tests.realws import emu_server, run
-from tests.test_real_client import _url, off_loop
+from tests.test_real_client import client_url, off_loop
 from core.rig import rig_of
 
 pytestmark = pytest.mark.slow  # 1914 s in CI run 46650451303 (the file's one test): the push gate's -m 'not slow' leaves it out
@@ -27,9 +27,10 @@ def _tape(name):
 
 def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_identity_wiring(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (core/paths.py)
+
     async def go():
         async with emu_server(booted=True, camera="emu-marks") as (c, hub, live):
-            cl = await off_loop(hc.Client, _url(c))
+            cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)
                 # a booted emulator may still be coming to rest: Enable once the hub says it may (power_can), not before
@@ -53,4 +54,5 @@ def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_iden
                 assert o.values["margin"] >= legmap_pose.MARGIN_MIN
             finally:
                 await off_loop(cl.close)
+
     run(go(), 420)

@@ -47,8 +47,7 @@ def test_a_frozen_trim_does_not_move_a_held_machine_while_its_zero_is_off():
 class _Live:
     def __init__(self, epoch: int = 0):
         self.epoch = epoch
-        self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None),
-                                       calib=SimpleNamespace(rev=None))
+        self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None), calib=SimpleNamespace(rev=None))
 
     def admitted_epoch(self) -> int:
         return self.epoch
@@ -74,10 +73,13 @@ def test_a_trim_whose_stop_came_after_its_admission_changes_no_zero():
 def test_a_follow_estimate_is_dropped_once_follow_is_off(monkeypatch):
     calls = []
     monkeypatch.setattr(visiontrim.caltrim, "trim", lambda *a, **k: calls.append(a))
-    vt = visiontrim.VisionTrim(_Live())
-    vt.on = False  # Stop closed Follow
-    e = np.tile(np.array([3.0, 0, 0, 0, 0, 0]), (40, 1)) + np.random.default_rng(0).normal(0, 0.01, (40, 6))
-    vt._estimate(e, 0)
+    vt = visiontrim.VisionTrim(_Live(), clock=lambda: 0.0)
+    vt.set_on(True)
+    row = {"t_exp": 1e9, "ok": True, "trusted": True, "e_deg": [3.0, 0, 0, 0, 0, 0]}
+    for _ in range(visiontrim.N - 1):
+        vt.consume(row)
+    vt.set_on(False)  # Stop closed Follow before the batch's last row: no estimate runs
+    vt.consume(row)
     assert calls == [], "an estimate ran with Follow off"
 
 
@@ -88,8 +90,9 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     from tests.calfixtures import write_cal_file
     from tests.test_host_trim import run
 
-    cal_path = write_cal_file(tmp_path, monkeypatch, {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1],
-                              "turns": [0] * 6, "zero": [0.0] * 6, "current_ma": [1000] * 6, "meta": {"by": "test"}})
+    cal_path = write_cal_file(
+        tmp_path, monkeypatch, {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0] * 6, "zero": [0.0] * 6, "current_ma": [1000] * 6, "meta": {"by": "test"}}
+    )
     h = Host(rig_json)
     s = SimpleNamespace(host=h, runner=SimpleNamespace(lock=threading.Lock()), calib=calib.load(cal_path), machine=None, log=None)
     live = SimpleNamespace(session=s, vision=None)
@@ -145,8 +148,7 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
     h.trim_frozen = True
     run(h, 20, drive)
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
-    stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=h), check_stop=lambda e: None,
-                           started_by=None, recording=None)
+    stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=h), check_stop=lambda e: None, started_by=None, recording=None)
     stub.stops = stops_for(stub)
     reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
     run(h, 200, drive)
@@ -154,7 +156,7 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
 
 
 def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
-    """Round 6: rezero's _settle_for_zero is a power action (the brake a Stop also sends), not a drive. It runs before a zero is taken and
+    """Round 6: rezero's settle_for_zero is a power action (the brake a Stop also sends), not a drive. It runs before a zero is taken and
     only leaves the machine off or stopped; a machine that stays on is refused before any zero is written. Its Stop-side effects (Follow
     closed, trim frozen) are the Stop admission's, which a zero taken on an off or stopped machine does not need: documented, pinned here."""
     from types import SimpleNamespace
@@ -163,6 +165,7 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
 
     states = ["on", "stopped"]
     calls: list = []
+
     def status():
         return SimpleNamespace(state=states[0])
 
@@ -172,28 +175,43 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
 
     m = SimpleNamespace(status=status, power=power)
     session = SimpleNamespace(machine=m, clock=SimpleNamespace(sleep=lambda s: None))
-    rezero._settle_for_zero(session)
+    rezero.settle_for_zero(session)
     assert calls == ["stop"]
 
     stuck = SimpleNamespace(status=lambda: SimpleNamespace(state="on"), power=lambda a: None)
     with pytest.raises(ValueError, match="not while on"):
-        rezero._settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
+        rezero.settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
 
 
-def _live(h, *, ready=None, epoch: int = 0):
+def make_live(h, *, ready=None, epoch: int = 0):
     """A RealLive's methods bound to a stub session: the drive, the start and the hold read only these (round 7 P1, P2)."""
     from host.served import reallive
+
     def unready():
         raise RuntimeError("probe: not ready")
 
     s = session_stub(host=h, mode="idle", require_on=lambda: None, ready=ready or unready)
-    live = SimpleNamespace(session=s, started_by=None, recording=None, trial=None, meter=None, trial_mark=None, hold_tap=None, session_rec=None,
-                           completed=0.0, _out=lambda m: None, check_stop=lambda e: None, admitted_epoch=lambda: epoch,
-                           lease=SimpleNamespace(holder=None), spec=SimpleNamespace(kind="emu"), trial_sig="none")
+    live = SimpleNamespace(
+        session=s,
+        started_by=None,
+        recording=None,
+        trial=None,
+        meter=None,
+        trial_mark=None,
+        hold_tap=None,
+        session_rec=None,
+        completed=0.0,
+        _out=lambda m: None,
+        check_stop=lambda e: None,
+        admitted_epoch=lambda: epoch,
+        lease=SimpleNamespace(holder=None),
+        spec=SimpleNamespace(kind="emu"),
+        trial_sig="none",
+    )
     live.stops = stops_for(live)
     live.stops.epoch = epoch
     for name in ("drive", "start_trial", "hold", "hold_locked", "hold_after"):
-        setattr(live, name, (lambda n: (lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k)))(name))
+        setattr(live, name, (lambda n: lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k))(name))
     return live
 
 
@@ -204,7 +222,7 @@ def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_f
 
     h, drive = _drive_host(rig_json, 0.05)
     h.trim_frozen = True  # the Stop's admission
-    live = _live(h)
+    live = make_live(h)
     run(h, 5, drive)
     live.drive("page", drive, None)  # a new drive admitted after the Stop: its install thaws the trim
     run(h, 5, drive)
@@ -214,7 +232,6 @@ def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_f
     assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a Stop's hold"
 
 
-
 def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_json):
     """Round 7 P2 (the review's probe): start_trial thawed the trim before its fallible steps (the ready gate); a raise after the thaw
     left the machine held with the trim free (2.79 deg in 800 Held ticks). The thaw is the last step, and a failure re-freezes."""
@@ -222,7 +239,7 @@ def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_
 
     h, _ = _drive_host(rig_json, 0.05)
     h.trim_frozen = True
-    live = _live(h)
+    live = make_live(h)
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
     with pytest.raises(RuntimeError):
         reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
@@ -239,7 +256,7 @@ def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
     h, _ = _drive_host(rig_json, 0.05)
     h.trim_frozen = True
     plant = SimpleNamespace(home=np.zeros(6), m=SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.1, 0.1, 0.01])))
-    live = _live(h, ready=lambda: (plant,))
+    live = make_live(h, ready=lambda: (plant,))
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
     assert live.trial is not None, "the trial did not start"
@@ -251,8 +268,7 @@ def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_
     then the zero was written. The check and the write now hold the admission lock too: a Stop waits for the write, and sees the zero."""
     seen: dict = {}
     done = threading.Event()
-    live = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None),
-                                                   calib=SimpleNamespace(rev=None)))
+    live = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None), calib=SimpleNamespace(rev=None)))
     live.stops = stops_for(live)
 
     def stop_admission():
@@ -301,7 +317,6 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
         runner_lock.release()
 
 
-
 def _real(h, *, ready=None):
     """A real RealLive (its constructor's fields) on a stub session around the host `h`: the holds, the start and the adopt read only these."""
     from tests.livestub import real_live
@@ -309,9 +324,16 @@ def _real(h, *, ready=None):
     def unready():
         raise RuntimeError("probe: not ready")
 
-    s = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock(), mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}),
-                        host=h, mode="idle", require_on=lambda *a, **k: None, log=SimpleNamespace(add=lambda *a, **k: None),
-                        ready=ready or unready, machine=None, close=lambda stop=False: None)
+    s = SimpleNamespace(
+        runner=SimpleNamespace(lock=threading.RLock(), mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}),
+        host=h,
+        mode="idle",
+        require_on=lambda *a, **k: None,
+        log=SimpleNamespace(add=lambda *a, **k: None),
+        ready=ready or unready,
+        machine=None,
+        close=lambda stop=False: None,
+    )
     live = real_live(s, lambda msg: None)
     live.vision = None
     live.lease = _Lease()  # (a lease is a weak key: leasing.py)
@@ -354,8 +376,14 @@ def test_an_adopt_hold_does_not_freeze_an_unfrozen_trim(rig_json):
     h, _ = _drive_host(rig_json, 0.05)
     live = _real(h)
     h2, _ = _drive_host(rig_json, 0.05)
-    new = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock(), mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}),
-                          host=h2, mode="idle", log=SimpleNamespace(add=lambda *a, **k: None), machine=None, close=lambda stop=False: None)
+    new = SimpleNamespace(
+        runner=SimpleNamespace(lock=threading.RLock(), mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}),
+        host=h2,
+        mode="idle",
+        log=SimpleNamespace(add=lambda *a, **k: None),
+        machine=None,
+        close=lambda stop=False: None,
+    )
     live.adopt(cast(Any, new), SimpleNamespace(kind="platform"), None)
     assert h2.trim_frozen is False, "the adopt's hold froze the adopted trim"
 
@@ -404,7 +432,7 @@ def test_the_script_stop_and_the_platform_power_stop_each_freeze_the_trim(rig_js
 
     h, _ = _drive_host(rig_json, 0.05)
     live = _real(h)
-    monkeypatch.setattr(realscripts, "_driving", lambda live_: True)
+    cast(Any, h).mode = SimpleNamespace()  # a mode that moves the host (anything but a Hold): the Stop holds it
     realscripts.stop(live)
     assert h.trim_frozen is True, "stopScript's hold did not freeze the trim"
 
@@ -462,7 +490,7 @@ def test_a_drive_admitted_before_a_stop_that_has_finished_does_not_thaw_the_free
     """#178: the epoch term of thaw_if_no_stop decides here. The drive checked at epoch e0; a Stop was admitted after it and applied (no token
     is pending, so only the epoch moved). The stale drive's thaw must not clear the Stop's freeze; a drive that checks the current epoch does."""
     h = SimpleNamespace(trim_frozen=False, t=0.0, setpoint=np.zeros(6), trim=None, cal=None)
-    live = _live(cast(Any, h))
+    live = make_live(cast(Any, h))
     e0 = live.stops.epoch
     live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # admitted: freezes, bumps the epoch, takes a token
     live.stops.give_token()  # applied: no token pending

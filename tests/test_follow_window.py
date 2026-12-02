@@ -13,7 +13,7 @@ import pytest
 
 from host.camera import visioncal, visiontrim
 from host.served.stopadmission import TrimFreeze
-from tests.livestub import real_live, stops_for
+from tests.livestub import double_live, stops_for
 from host.calrun import calhandlers
 
 
@@ -21,8 +21,7 @@ class _Live:
     def __init__(self, epoch: int | None):
         self.epoch, self.crank = epoch, None
         self.stops = stops_for(self)  # the admission (reallive: RealLive.stops)
-        self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False),
-                                       calib=SimpleNamespace(rev=None))
+        self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
         self.vision = _VisionCal(self)
 
     @property
@@ -59,6 +58,7 @@ class _VisionCal:
 
 def _stop_admission(live: _Live) -> threading.Thread:
     """A Stop's admission on its own thread: its epoch bump and the Follow close, under the admission lock (as command() does)."""
+
     def admit():
         with live.stops.lock:
             live.stop_epoch += 1
@@ -131,12 +131,11 @@ def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monk
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
     monkeypatch.setattr(reallive.verbs, "stop_now_keys", lambda: frozenset({"stop-key"}))
     seen: dict = {}
-    live: Any = real_live(None, lambda msg: None)
+    live: Any = double_live(lambda msg: None)
     live.policy = SimpleNamespace(key=lambda m: "stop-key", drives=frozenset())
-    live.stops.admitted, live._stopped_here, live.stops.epoch, live.stops.lock = {}, set(), 0, _t.Lock()
+    live.stops.admitted, live.stops.epoch, live.stops.lock = {}, 0, _t.Lock()
     live.inbox = SimpleNamespace(put=lambda page, msg: [])
     live.stops.queue = SimpleNamespace(submit=lambda *a: None)
-    live._wake, live._out = _t.Event(), lambda m: None
     live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False))
     live.vision = SimpleNamespace(set_follow=lambda on, *a: seen.setdefault("follow", on))
     live.command({"type": "power", "action": "stop"}, page=1)
@@ -148,8 +147,6 @@ def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monk
 def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(monkeypatch):
     """Round 9 nit 6: an estimate whose first leg went in before a Stop voids the rest: the applied leg counts as applied and is an event (the
     ledger matches the zeros), and only the legs not applied are voided."""
-    import numpy as np
-
     calls: list[int] = []
 
     def fake_trim(live, leg, deg, origin=None, check=None):
@@ -160,9 +157,10 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
     monkeypatch.setattr(visiontrim.caltrim, "trim", fake_trim)
     live = SimpleNamespace(admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
     vt = visiontrim.VisionTrim(live, clock=lambda: 0.0)
-    vt.on = True
-    rows = np.array([[0.5, 0.5, 0, 0, 0, 0]] * visiontrim.N, float)  # two legs well outside their deadband: both are fixed
-    vt._estimate(rows, 0)
+    vt.set_on(True)
+    row = {"t_exp": 1e9, "ok": True, "trusted": True, "e_deg": [0.5, 0.5, 0, 0, 0, 0]}  # two legs well outside their deadband: both are fixed
+    for _ in range(visiontrim.N):  # the stream's rows: the N-th completes the batch and its estimate
+        vt.consume(row)
     assert calls == [0, 1], "the estimate's legs were not both tried"
     assert vt.counts["applied"] == 1, "the leg applied before the Stop is not in the ledger"
     assert [e["legs"] for e in vt.events] == [[0]], "the events do not match the zeros that moved"

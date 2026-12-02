@@ -61,13 +61,18 @@ def _run(vc, issuer: tuple) -> dict:
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
-    out = calwrites._zero(s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0],
-                                                                                       client=issuer[1], model=camera_model(s)))
+    out = calwrites.zero_from_truth(s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)))
     after = trusted_still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
-    return {"ok": not off, "legs": legs, "before": before, "after": [round(float(x), 3) for x in after["e_deg"]], "rev": out["rev"],
-            "msg": words + (f"; legs {off} still off by {LIMIT}° or more" if off else f"; every leg now within {LIMIT}°")}
+    return {
+        "ok": not off,
+        "legs": legs,
+        "before": before,
+        "after": [round(float(x), 3) for x in after["e_deg"]],
+        "rev": out["rev"],
+        "msg": words + (f"; legs {off} still off by {LIMIT}° or more" if off else f"; every leg now within {LIMIT}°"),
+    }
 
 
 def camera_model(session=None) -> dict:

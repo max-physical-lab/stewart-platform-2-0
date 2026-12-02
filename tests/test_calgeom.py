@@ -13,8 +13,15 @@ from host.calrun import calwrites
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 GEOM_A = {"ratio": 16.0, "crank_len_mm": [68.8] * 6, "pivot": [[0.0, 0.0, 0.0]] * 6, "lower": [[0.0, 0.0, 0.0]] * 6, "rig_sha": "a"}
 GEOM_B = {**GEOM_A, "crank_len_mm": [108.6] * 6, "rig_sha": "b"}
 
@@ -27,7 +34,7 @@ def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     saved(path)
-    calwrites._save_zero(calib.load(path), (0.01, 0.0, 0.0, 0.0, 0.0, 0.0), "trim id1 +0.1", GEOM_A)  # (in range: the file's zero)
+    calwrites.save_zero(calib.load(path), (0.01, 0.0, 0.0, 0.0, 0.0, 0.0), "trim id1 +0.1", GEOM_A)  # (in range: the file's zero)
     doc = CalStore(path).read()
     assert doc["geom"] == GEOM_A and doc["zero"][0] == 0.01
 
@@ -40,8 +47,7 @@ def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
     calib.write_host(replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:trim", "no rig", path)  # (the stamp would now lie)
     doc = CalStore(path).read()
     assert "geom" not in doc and doc["zero"] == [0.0] * 6
-    assert calgeom.check_geom(doc, rig_of()) == ["no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` "
-                                                              "for crank_len; the first real write stamps it)"]
+    assert calgeom.check_geom(doc, rig_of()) == ["no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` for crank_len; the first real write stamps it)"]
 
 
 def test_restore_brings_back_the_geometry_of_its_rev(tmp_path):

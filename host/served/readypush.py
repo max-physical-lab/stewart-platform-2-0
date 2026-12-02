@@ -36,7 +36,7 @@ _NUMBERS = re.compile(r"[-+]?\d[\d.e+-]*")  # what varies from call to call in a
 SHAPES_MAX = 16  # the distinct failure shapes printed for one live: beyond it a failure is counted, not printed
 
 
-def _say(msg: str) -> None:
+def say(msg: str) -> None:
     """The failure's print. A stderr that cannot take it (full, closed, broken in any way) is no reason to stop the frames: dropped."""
     try:
         if sys.stderr is None:  # print(file=None) would go to stdout: no stream, no print
@@ -101,18 +101,18 @@ class ReadyPush:
             self._print(full)
             self._told(full, out)
         except Exception:  # noqa: BLE001 the last of the last: a fixed line, and the frames go on
-            _say("readiness: (no text)")
+            say("readiness: (no text)")
 
     def _print(self, full: str) -> None:
         shape = _NUMBERS.sub("#", full)[:MSG_MAX]
         if shape not in self.shapes and len(self.shapes) < SHAPES_MAX:
             self.shapes.add(shape)
-            _say(full[:MSG_MAX])
+            say(full[:MSG_MAX])
 
     def _told(self, full: str, out: Callable[[dict], None]) -> None:
         if self.fails >= READY_FAILS and not self.told:
             try:
-                out({"type": "error", "message": full[:MSG_MAX - len(SUFFIX)] + SUFFIX})
+                out({"type": "error", "message": full[: MSG_MAX - len(SUFFIX)] + SUFFIX})
             except Exception:  # noqa: BLE001 an emit that fails: not yet told, so the next failure of the streak tries again
                 return
             self.told = True

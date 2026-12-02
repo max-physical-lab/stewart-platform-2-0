@@ -1,5 +1,5 @@
 """host/camera/visionzero.py: Calibrate from the camera. Two trusted stills that agree give the truth (read + e); the legs off by LIMIT or more are
-re-zeroed through calwrites._zero (the one rezero), and a third still checks them. Stills that disagree, or no trusted still, apply nothing.
+re-zeroed through calwrites.zero_from_truth (the one rezero), and a third still checks them. Stills that disagree, or no trusted still, apply nothing.
 The stills and the re-zero are faked (no camera, no machine here)."""
 
 from types import SimpleNamespace
@@ -37,7 +37,7 @@ class Fake:
 def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, tmp_path):
     off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
     calls = []
-    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda s, legs, truth, rev, kf, src, _lt, origin=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}})
+    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda s, legs, truth, rev, kf, src, _lt, origin=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}})
     vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
     ((legs, truth, rev, kf),) = calls
@@ -48,7 +48,7 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, t
 
 
 def test_disagreeing_stills_or_none_trusted_apply_nothing(monkeypatch, tmp_path):
-    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda *a: pytest.fail("nothing may be applied"))
+    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a: pytest.fail("nothing may be applied"))
     calib = tmp_path / "calib.json"
     r = visionzero.calibrate(Fake([_row((0, 0, 0, 0, -21.7, 0)), _row((0, 0, 0, 0, -20.0, 0))], calib))
     assert not r["ok"] and "disagree" in r["msg"]

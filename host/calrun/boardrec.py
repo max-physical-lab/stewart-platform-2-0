@@ -66,14 +66,22 @@ def plan(scale: float, th_now, ik) -> dict:
     """The poses to run, as blocks of PER_RUN, each block's segments from where the legs stand: {poses, blocks, th} (th: each pose's theta)."""
     P = design(scale)
     th = thetas(ik, P)
-    blocks = [th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)]
+    blocks = [th[i : i + PER_RUN] for i in range(0, len(th), PER_RUN)]
     return {"poses": len(P), "blocks": len(blocks), "th": th, "first": segment(th_now, blocks[0]) if blocks else None}
 
 
 def link_doc(runs: list[dict], plan_doc: dict, scale: float, rig_sha: str | None, calib_rev, basis: str, ended: str) -> dict:
     """link JSON: the runs this record made, the plan, and how it ended (`done`, `stopped`, `aborted`, `away`)."""
-    return {"runs": runs, "plan": {"poses": plan_doc["poses"], "blocks": plan_doc["blocks"]}, "scale": scale, "rig_sha": rig_sha,
-            "calib_rev": calib_rev, "basis": basis, "ended": ended, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    return {
+        "runs": runs,
+        "plan": {"poses": plan_doc["poses"], "blocks": plan_doc["blocks"]},
+        "scale": scale,
+        "rig_sha": rig_sha,
+        "calib_rev": calib_rev,
+        "basis": basis,
+        "ended": ended,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
 
 
 def camd_post(path: str, timeout: float = 5.0) -> dict:
@@ -121,7 +129,7 @@ class Record:
                 raise _Stopped(str(e)) from e
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, name="board-record", daemon=True)
+        self._thread = threading.Thread(target=self.run, name="board-record", daemon=True)
         self._thread.start()
 
     def join(self, timeout: float = 600.0) -> str:
@@ -140,7 +148,7 @@ class Record:
             time.sleep(0.05)
         return "timeout"
 
-    def _run(self) -> None:
+    def run(self) -> None:
         self.ended = "done"
         try:
             self.camd(f"/record?name={self.name}&mode=plate&seconds={RECORD_S:g}")  # (camd stops at the end below: this only caps it)
@@ -186,9 +194,10 @@ class Record:
                 pass
             self.dir.mkdir(parents=True, exist_ok=True)
             # the record's provenance (rig, calibration rev, how it ended): evidence, written whole through the one writer
-            durable.replace_file((self.dir / "link.json"), json.dumps(link_doc(self.runs, {"poses": self.poses, "blocks": len(self.blocks)},
-                                                                             self.scale, self.rig_sha, self.calib_rev, "operator", self.ended),
-                                                                     indent=1).encode())
+            durable.replace_file(
+                (self.dir / "link.json"),
+                json.dumps(link_doc(self.runs, {"poses": self.poses, "blocks": len(self.blocks)}, self.scale, self.rig_sha, self.calib_rev, "operator", self.ended), indent=1).encode(),
+            )
 
 
 def board_dir_of(name: str) -> Path:
@@ -219,10 +228,21 @@ def start(live, msg: dict) -> dict:
     if why:
         raise ValueError("missing: " + "; ".join(why))
     epoch = live.admitted_epoch()  # (the admission: a Stop admitted after this command voids the record before it enables or runs anything)
-    rec = Record(name=name, eng=eng, lock=live.crank.lock, camd=camd_post, th_pose0=th[0],
-                          blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(poses),
-                          scale=scale, calib_rev=live.session.calib.rev, rig_sha=provenance.commit(), dir=board_dir_of(name),
-                          check_stop=lambda: live.stops.check(epoch), epoch=epoch)
+    rec = Record(
+        name=name,
+        eng=eng,
+        lock=live.crank.lock,
+        camd=camd_post,
+        th_pose0=th[0],
+        blocks=[th[i : i + PER_RUN] for i in range(0, len(th), PER_RUN)],
+        poses=len(poses),
+        scale=scale,
+        calib_rev=live.session.calib.rev,
+        rig_sha=provenance.commit(),
+        dir=board_dir_of(name),
+        check_stop=lambda: live.stops.check(epoch),
+        epoch=epoch,
+    )
     live.board = rec
     rec.start()
     return {"name": name, "poses": len(poses), "blocks": len(rec.blocks)}

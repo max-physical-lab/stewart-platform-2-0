@@ -17,7 +17,7 @@ from host.cal import zerogate
 from ..safety import certify
 from host.base.poseio import as_pose
 from host.base.rigdata import MOVE_SPEED
-from .realscripts import _ask
+from .realscripts import ask
 from host.session.scriptrun import ScriptRun
 
 
@@ -68,7 +68,7 @@ def start(live, page, msg: dict) -> None:
     live.planning = watch  # the frames' `certifying` meanwhile; a Stop from here on cancels it, even before the worker is made
     try:
         walks = watch.worker = certify.worker(p.signature)
-        plan = _ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
+        plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
         if not dry:
             live.drive(page, Go(plan), None, since, epoch)
             s.mode = "move"

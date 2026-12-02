@@ -11,7 +11,8 @@ import numpy as np
 
 from host.served import realscripts
 from host.session.host import Hold
-from tests.livestub import real_live
+from host.served.realstops import StopQueue
+from tests.livestub import double_live
 
 
 def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
@@ -21,11 +22,11 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     runner = SimpleNamespace(lock=threading.RLock())
     host = SimpleNamespace(mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
     session = SimpleNamespace(runner=runner, host=host, machine=None)
-    live = real_live(session, lambda m: None)
+    live = double_live(lambda m: None, session=session)
     live.vision = None
     live.session = session
     live.planning = SimpleNamespace(cancel=lambda: None, stopped=False)  # the start's certification Watch (set until its drive returns)
-    live.stops.queue._start = lambda fn: None  # the Stop runs on the test's thread below
+    live.stops.queue = StopQueue(run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None)  # the Stop runs on the test's thread below
     result: dict = {}
     stop_thread: list[threading.Thread] = []
 

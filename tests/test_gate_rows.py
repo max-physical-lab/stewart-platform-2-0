@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from host.calrun import calwrites, caltrim
+from host.cal import calib as calmod
 from host.cranklevel import rigengine
 from host.contract import verbs
 from host.served import realsession
@@ -44,6 +45,7 @@ def _accepted(fn, state: str) -> bool:
 def _stop_at_write(monkeypatch, module, name: str) -> None:
     def boom(*_a, **_k):
         raise Reached()
+
     monkeypatch.setattr(module, name, boom)
 
 
@@ -67,16 +69,18 @@ def _probe_restore(monkeypatch, tmp_path=None):
     def fn(state):
         live = SimpleNamespace(session=SimpleNamespace(machine=_machine(state)))
         calwrites.restore(live, {"rev": 1, "expect_rev": 1})
+
     return fn
 
 
 def _probe_current(monkeypatch, tmp_path=None):
-    _stop_at_write(monkeypatch, calwrites._calib, "store_write")
+    _stop_at_write(monkeypatch, calmod, "store_write")
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state))
         eng = SimpleNamespace(s=s, m=_machine(state), lock=threading.Lock())
         calwrites.current(cast(Any, eng), [1000.0] * 6)
+
     return fn
 
 
@@ -85,28 +89,29 @@ def _probe_zero(monkeypatch, tmp_path=None):
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state))
-        calwrites._zero(s, [0], [0.0] * 6, 1, False, "manual", 0.0)
+        calwrites.zero_from_truth(s, [0], [0.0] * 6, 1, False, "manual", 0.0)
+
     return fn
 
 
 def _probe_crank_trim(monkeypatch, tmp_path=None):
-    _stop_at_write(monkeypatch, calwrites, "_save_zero")  # the crank rig's trim: on, and the rig's theta known (move_plan)
+    _stop_at_write(monkeypatch, calwrites, "save_zero")  # the crank rig's trim: on, and the rig's theta known (move_plan)
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1), geom=None)
-        eng = SimpleNamespace(s=s, m=_machine(state), lock=threading.Lock(), c_deg=np.zeros(6), zero_deg=np.zeros(6),
-                              run_live=lambda: False, ramp_deg=None)
+        eng = SimpleNamespace(s=s, m=_machine(state), lock=threading.Lock(), c_deg=np.zeros(6), zero_deg=np.zeros(6), run_live=lambda: False, ramp_deg=None)
         calwrites.trim(cast(Any, eng), 0, 1.0)
+
     return fn
 
 
 def _probe_platform_trim(monkeypatch, tmp_path=None):
-    _stop_at_write(monkeypatch, caltrim, "_post")  # the platform rig's trim: no machine state at all
+    _stop_at_write(monkeypatch, caltrim, "post_job")  # the platform rig's trim: no machine state at all
 
     def fn(state):
-        s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()),
-                            host=SimpleNamespace(cal=None))
+        s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None))
         caltrim.trim(SimpleNamespace(session=s), 0, 1.0)
+
     return fn
 
 
@@ -115,6 +120,7 @@ def _probe_require_on(monkeypatch, tmp_path=None):
     def fn(state):
         fake = SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None))
         realsession.Session.require_on(cast(Any, fake))
+
     return fn
 
 
@@ -122,6 +128,7 @@ def _probe_run_mode(monkeypatch, tmp_path=None):
     # a run mode (stream, move, script): realcmd.mode -> live.session.require_on() (the machine on, the pose known)
     def fn(state):
         realsession.Session.require_on(cast(Any, SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None))))
+
     return fn
 
 
@@ -129,6 +136,7 @@ def _probe_idle(monkeypatch, tmp_path=None):
     # idle (realcmd.mode): no state check at all, so it is taken in every state
     def fn(state):
         return None
+
     return fn
 
 
@@ -147,8 +155,13 @@ def _real_engine(monkeypatch, tmp_path, make_run=None):
     The git commit of the code (provenance: each run's header) is not read here: a fixed value."""
     monkeypatch.setattr(rigengine.provenance, "commit", lambda: {"commit": "test"})
     m = _Machine()
-    session = SimpleNamespace(machine=m, clock=SimpleNamespace(now=lambda: 0.0), runner=SimpleNamespace(lock=threading.Lock(), attach=lambda _e: None),
-                              calib=SimpleNamespace(zero_error=np.zeros(6)), log=SimpleNamespace(add=lambda *_a, **_k: None))
+    session = SimpleNamespace(
+        machine=m,
+        clock=SimpleNamespace(now=lambda: 0.0),
+        runner=SimpleNamespace(lock=threading.Lock(), attach=lambda _e: None),
+        calib=SimpleNamespace(zero_error=np.zeros(6)),
+        log=SimpleNamespace(add=lambda *_a, **_k: None),
+    )
     return m, rigengine.Engine(cast(Any, session), runs_dir=str(tmp_path), machine="emu", make_run=make_run)
 
 
@@ -169,6 +182,7 @@ def _probe_crank_stream(monkeypatch, tmp_path):
         m, eng = _real_engine(monkeypatch, tmp_path)
         _tick_to(m, eng, state)
         eng.stream_target(np.zeros(6), 0)
+
     return fn
 
 
@@ -182,6 +196,7 @@ def _probe_crank_run(monkeypatch, tmp_path):
         m, eng = _real_engine(monkeypatch, tmp_path, make_run=made)
         _tick_to(m, eng, state)
         eng.start_run({"mode": "arrive", "to": [0.0] * 6, "peak": 5.0}, 0)
+
     return fn
 
 
@@ -190,7 +205,7 @@ PROBES = {
     ("calrun", "restore", None): _probe_restore,
     ("calrun", "current", None): _probe_current,
     ("calrun", "zero.apply", None): _probe_zero,
-    ("calrun", "vision.apply", None): _probe_zero,  # visionzero's Calibrate: calwrites._zero, both rigs (the row says off-or-stopped)
+    ("calrun", "vision.apply", None): _probe_zero,  # visionzero's Calibrate: calwrites.zero_from_truth, both rigs (the row says off-or-stopped)
     ("calrun", "trim", "crank-level"): _probe_crank_trim,
     ("calrun", "trim", "platform"): _probe_platform_trim,
     ("stream", None, "platform"): _probe_require_on,
@@ -211,6 +226,8 @@ NOT_EXPRESSIBLE = {("calrun", "board.record"): "fault refuses"}
 # the mode row is the strictest of its values: a run mode needs on, idle takes any state (realcmd.mode), and the row cannot say per value.
 # The page locks Idle while the machine is not on (as before); the host would take it. A known over-lock, reported for the user to veto.
 MODE_VALUES = {"stream": _probe_run_mode, "move": _probe_run_mode, "script": _probe_run_mode, "idle": _probe_idle}
+
+
 # the rows whose field is the host's own and not probed here: the state machine (frame.power_can) and the vision calibration's
 # Calibrate and Follow, which stop an on machine themselves (host/camera/visionzero.py: "an on machine is stopped first and left stopped")
 def _unprobed(v) -> bool:
@@ -228,7 +245,7 @@ def test_a_probed_row_names_the_states_the_host_accepts(monkeypatch, tmp_path, k
     row = _row(type_, action, rig)
     states = PROBED_STATES.get(key, STATES)
     accepted = {s for s in states if _accepted(PROBES[key](monkeypatch, tmp_path), s)}
-    for r in ((rig,) if rig else ("platform", "crank-level")):
+    for r in (rig,) if rig else ("platform", "crank-level"):
         assert row.power_for(r) == _classify(accepted), (key, r, sorted(accepted))
 
 
@@ -296,8 +313,7 @@ def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
     monkeypatch.setattr(leasing, "gui_refusal", lambda *_a: None)
     monkeypatch.setattr(leasing, "leads", lambda *_a, **_k: False)  # another page holds the lease
     monkeypatch.setattr(emuadmit, "admit", lambda *_a: paused_asked.append(1) or True)
-    live = SimpleNamespace(spec=SimpleNamespace(kind=verbs.EMU), rig_kind=verbs.CRANK, absent=False, policy=verbs.policy_for(verbs.EMU),
-                           lease=None, _out=said.append)
+    live = SimpleNamespace(spec=SimpleNamespace(kind=verbs.EMU), rig_kind=verbs.CRANK, absent=False, policy=verbs.policy_for(verbs.EMU), lease=None, _out=said.append)
     verdict = realcmd.admit(cast(Any, live), {"type": "sim", "action": "timescale", "k": 1.0}, "#2 page")
     assert verdict is False
     assert said, "the lease refusal is said to its page"

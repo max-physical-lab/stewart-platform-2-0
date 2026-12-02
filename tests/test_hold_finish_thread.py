@@ -35,7 +35,6 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     live.completed, live.recording, live.started_by = 0.0, None, None
     live.spec = SimpleNamespace(kind="real")
     live.lease = SimpleNamespace(holder=None)
-    live._out = emitted.append
     t0 = time.monotonic()
     reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
     elapsed = time.monotonic() - t0
@@ -51,12 +50,10 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     """Round 9 nit 7: the shutdown closes the finish list and joins what it holds; a hold after that finishes its trial on its own thread (no
     thread can start after the join), while a hold before it starts a tracked finish thread."""
     ran_on: list = []
-    monkeypatch.setattr(realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done:
-                        ran_on.append(threading.current_thread()))
+    monkeypatch.setattr(realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done: ran_on.append(threading.current_thread()))
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, lambda m: None)
-    live.session = SimpleNamespace(host=SimpleNamespace(mode=None, setpoint=None, t=1.0, trim=None), runner=runner, mode="trial",
-                                   log=SimpleNamespace(add=lambda *a, **k: None))
+    live.session = SimpleNamespace(host=SimpleNamespace(mode=None, setpoint=None, t=1.0, trim=None), runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
     live.spec = SimpleNamespace(kind="real")
 
     def trial_ends():
@@ -65,11 +62,11 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
         reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
 
     trial_ends()
-    assert len(live._finishers) == 1, "before the shutdown the finish is a tracked thread of its own"
-    live._finishers[0].join(3)
+    assert len(live.finish_threads) == 1, "before the shutdown the finish is a tracked thread of its own"
+    live.finish_threads[0].join(3)
     assert ran_on and ran_on[0] is not threading.current_thread(), "the finish ran on the hold's thread"
     closed = realmodes.close_finishers(live)
     assert len(closed) == 1, "the close did not hand back the finish it must join"
     trial_ends()
     assert ran_on[-1] is threading.current_thread(), "after the close a finish was started on a new thread (after the join)"
-    assert len(live._finishers) == 1, "a finish thread was tracked after the list was closed"
+    assert len(live.finish_threads) == 1, "a finish thread was tracked after the list was closed"

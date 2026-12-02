@@ -85,8 +85,8 @@ def test_shutdown_closes_the_shared_judge_last_and_once(monkeypatch, tmp_path, r
     for u in users:
         u.start()  # (their threads run: the shutdown must end them before the judge closes)
     alive_at_close = []
-    judge.on_close = lambda: alive_at_close.append([u._thread.is_alive() for u in users])
-    live._shutdown()
+    judge.on_close = lambda: alive_at_close.append([u.thread.is_alive() for u in users])
+    live.shutdown()
     assert judge.closed == 1 and alive_at_close == [[False] * len(users)]
     assert live.pending_stop == []
 
@@ -107,14 +107,14 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     live.serial_token = "tok"
     live.vision.start()
     live.vision.calibrate()
-    assert entered.wait(HANG_GUARD_S), f"the vision thread never entered the job (alive: {live.vision._thread.is_alive()})"  # (a hang guard: the wait ends on the event)
+    assert entered.wait(HANG_GUARD_S), f"the vision thread never entered the job (alive: {live.vision.thread.is_alive()})"  # (a hang guard: the wait ends on the event)
     try:
-        live._shutdown()
+        live.shutdown()
         assert live.pending_stop == ["VisionCal", "_Judge"]
         assert judge.closed == 0 and released == [] and live.serial_token == "tok"
     finally:
         hold.set()
-        live.vision._thread.join(5)
+        live.vision.thread.join(5)
     assert live.companions[-1].stop() is True and judge.closed == 1  # the user has ended: now the judge closes
 
 
@@ -126,7 +126,7 @@ def test_a_companion_that_raises_does_not_skip_the_others(monkeypatch, tmp_path)
             raise RuntimeError("boom")
 
     live.companions.insert(0, _Boom())
-    live._shutdown()
+    live.shutdown()
     assert judge.closed == 1
     assert live.pending_stop == ["_Boom (RuntimeError: boom)"]
 

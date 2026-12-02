@@ -10,28 +10,28 @@ from typing import Any
 import pytest
 
 from host.served import realmodes
-from tests.livestub import real_live
+from tests.livestub import double_live
+from host.rules import streambudget
 from host.session import streamverb
 from host.session.host import Hold
-from tests.test_real_stop_epoch import GO, _admit_and_serve, _balance_fakes, _live, _stop_and_wait
+from tests.test_real_stop_epoch import GO, admit_and_serve, balance_fakes, make_live, stop_and_wait
 
 BALANCE = {"type": "mode", "mode": "balance", "secs": 1.0}
 STREAM = {"type": "stream", "target": [0.0] * 6}
 
 
 def _setup(monkeypatch, which):
-    live, said = _live(monkeypatch, lambda live_: None)
+    live, said = make_live(monkeypatch, lambda live_: None)
     live.session.require_on = lambda *a, **k: None
     if which == "balance":
-        _balance_fakes(monkeypatch, live)
-        monkeypatch.setattr(realmodes, "plan", lambda snap, msg: SimpleNamespace(
-            request=SimpleNamespace(mode="balance", record=None, secs=1.0), stage="S1", tier="t", scale=0.25))
+        balance_fakes(monkeypatch, live)
+        monkeypatch.setattr(realmodes, "plan", lambda snap, msg: SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0), stage="S1", tier="t", scale=0.25))
         monkeypatch.setattr(realmodes, "plate_radius_mm", lambda plant: 50.0)
         monkeypatch.setattr(realmodes, "finish", lambda *a, **k: None)  # (no evidence file in a test)
         live.spec = SimpleNamespace(kind="emu")
         msg = BALANCE
     elif which == "stream":
-        monkeypatch.setattr(streamverb, "_filter", lambda session, since: None)
+        monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)))
         monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"__init__": lambda self, *a: None}))
         msg = STREAM
     else:
@@ -52,7 +52,7 @@ def _after_install_hook(live, which, monkeypatch):
 
         def add_then_stop(name, *a, **k):
             if name == "mode":
-                _stop_and_wait(live)
+                stop_and_wait(live)
             return real_add(name, *a, **k)
 
         monkeypatch.setattr(log, "add", add_then_stop)
@@ -61,7 +61,7 @@ def _after_install_hook(live, which, monkeypatch):
 
     def drive_then_stop(*a, **k):
         real_drive(*a, **k)
-        _stop_and_wait(live)
+        stop_and_wait(live)
 
     monkeypatch.setattr(live, "drive", drive_then_stop)
 
@@ -69,9 +69,9 @@ def _after_install_hook(live, which, monkeypatch):
 @pytest.mark.parametrize("which", ["go", "balance", "stream"])
 def test_a_stop_at_steady_state_holds_the_driving_mode(monkeypatch, which):
     live, said, msg = _setup(monkeypatch, which)
-    _admit_and_serve(live, msg, 1)
+    admit_and_serve(live, msg, 1)
     assert not isinstance(live.session.host.mode, Hold), "the start installed its drive"
-    _stop_and_wait(live)
+    stop_and_wait(live)
     assert isinstance(live.session.host.mode, Hold), "stopScript held it"
     assert not _refusals_to(said, 2), "the Stop is answered as done, not 'no script is running'"
 
@@ -81,7 +81,7 @@ def test_a_stop_just_after_the_install_holds_the_driving_mode(monkeypatch, which
     """The window between the install and the Watch's clearing (planning still set)."""
     live, said, msg = _setup(monkeypatch, which)
     _after_install_hook(live, which, monkeypatch)
-    _admit_and_serve(live, msg, 1)
+    admit_and_serve(live, msg, 1)
     assert isinstance(live.session.host.mode, Hold), "the mode installed in that window is held"
     assert not _refusals_to(said, 2)
 
@@ -95,7 +95,7 @@ def test_a_stop_in_the_gap_before_the_install_voids_the_start(monkeypatch, which
 
         def way_then_stop(plan=None):
             way = real_way(plan)
-            _stop_and_wait(live)
+            stop_and_wait(live)
             return way
 
         monkeypatch.setattr(live.session, "way_home", way_then_stop)
@@ -103,11 +103,11 @@ def test_a_stop_in_the_gap_before_the_install_voids_the_start(monkeypatch, which
         real_drive = live.drive
 
         def stop_then_drive(*a, **k):
-            _stop_and_wait(live)
+            stop_and_wait(live)
             real_drive(*a, **k)
 
         monkeypatch.setattr(live, "drive", stop_then_drive)
-    _admit_and_serve(live, msg, 1)
+    admit_and_serve(live, msg, 1)
     refusals = _refusals_to(said, 1)
     assert refusals and "a Stop came" in refusals[0]["why"], refusals
     assert live.session.host.mode is None or isinstance(live.session.host.mode, Hold)
@@ -117,7 +117,7 @@ def test_a_stop_holds_a_mode_installed_without_a_trial(monkeypatch):
     """Pins the Stop on what any driving mode is: a stand-in mode that is not a Hold is held, not refused."""
     live, said, _ = _setup(monkeypatch, "go")
     live.session.host.mode = SimpleNamespace(name="balance")
-    _stop_and_wait(live)
+    stop_and_wait(live)
     assert isinstance(live.session.host.mode, Hold)
     assert not _refusals_to(said, 2)
 
@@ -131,11 +131,11 @@ def test_a_stop_while_the_balance_mode_is_built_cancels_its_start(monkeypatch):
     real_build = automodes.build
 
     def build_then_stop(ctx, mode, way):
-        _stop_and_wait(live)
+        stop_and_wait(live)
         return real_build(ctx, mode, way)
 
     monkeypatch.setattr(automodes, "build", build_then_stop)
-    _admit_and_serve(live, msg, 1)
+    admit_and_serve(live, msg, 1)
     assert not _refusals_to(said, 2), "the Stop is a cancel, not refused"
     refusals = _refusals_to(said, 1)
     assert refusals and "a Stop came" in refusals[0]["why"], refusals
@@ -152,14 +152,14 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     stream_mode = object.__new__(Stream)
     wall = SimpleNamespace(mode=stream_mode, stream=wall_stream.append)
     host = SimpleNamespace(mode=stream_mode, setpoint=None)
-    live: Any = real_live(None, lambda msg: None)
+    cmd = threading.local()
+    live: Any = double_live(lambda msg: None, cmd=cmd)
     live.wall, live.session = wall, SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.RLock()))
     live.stops.epoch = 0
-    live._cmd = threading.local()
-    live._cmd.epoch = 0  # the re-target was admitted at epoch 0
+    cmd.epoch = 0  # the re-target was admitted at epoch 0
     live.stops.epoch = 1  # a Stop was admitted after it
     live.check_stop = lambda epoch: live.stops.check(epoch)
-    live.admitted_epoch = lambda: live._cmd.epoch
+    live.admitted_epoch = lambda: cmd.epoch
     with pytest.raises(ValueError, match="a Stop came"):
-        streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})
+        streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
     assert wall_stream == [], "the target did not reach the running stream"

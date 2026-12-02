@@ -16,30 +16,28 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from host.served import readypush, realframe
-from tests.livestub import real_live
+from host.served import realframe
+from tests.livestub import double_live
 from host.session import modegate
-from tests.readiness_fixtures import _live, _session, _state  # noqa: F401 (_state is autouse)
+from tests.readiness_fixtures import readiness_live, readiness_session, state_tree  # noqa: F401 (state_tree is autouse)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text())
 
 
-
 def _pose_lost(age: float, x: float) -> tuple[str, dict]:
     """host.lost and host.lost_camera as host/session/host.py writes them for a camera-seen, lost pose (the numbers move every frame)."""
-    why = (f"the crank angles have no platform pose; the camera saw the plate at {x:.2f}, 4.12, 65.57 mm, 0.00, 0.00, 0.00 deg "
-           f"({age:.2f} s ago), whose crank angles are approximately 1.00, 2.00 deg")
+    why = f"the crank angles have no platform pose; the camera saw the plate at {x:.2f}, 4.12, 65.57 mm, 0.00, 0.00, 0.00 deg ({age:.2f} s ago), whose crank angles are approximately 1.00, 2.00 deg"
     return why, {"pose": [x, 4.12, 65.57, 0.0, 0.0, 0.0], "q_deg": [1.0, 2.0], "age": age}
 
 
 def test_pose_lost_while_the_camera_moves_pushes_once_not_per_frame():
     """Finding 1: 300 frames of a moving camera and a lost pose push the readiness once: the content (the reason's words) is the same."""
     pushed: list[dict] = []
-    live = _live(None)
+    live = readiness_live(None)
     for i in range(300):
         why, cam = _pose_lost(age=i * 0.033, x=-15.0 + i * 0.01)
-        live.session = _session("on", lost=why, camera=cam)
+        live.session = readiness_session("on", lost=why, camera=cam)
         live.ready.push(live, pushed.append)
     readiness = [m for m in pushed if m["type"] == "readiness"]
     assert len(readiness) <= 2, len(readiness)  # the first document, at most one more
@@ -49,10 +47,10 @@ def test_pose_lost_while_the_camera_moves_pushes_once_not_per_frame():
 
 def test_a_reason_change_still_pushes_power_off_then_pose_lost():
     pushed: list[dict] = []
-    live = _live(_session("off"))
+    live = readiness_live(readiness_session("off"))
     live.ready.push(live, pushed.append)
     why, cam = _pose_lost(age=1.0, x=0.0)
-    live.session = _session("on", lost=why, camera=cam)
+    live.session = readiness_session("on", lost=why, camera=cam)
     live.ready.push(live, pushed.append)
     readiness = [m for m in pushed if m["type"] == "readiness"]
     assert len(readiness) == 2 and readiness[1]["rev"] > readiness[0]["rev"]
@@ -64,17 +62,14 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     """RealLive._frames: the readiness of a change goes out before the frame of the same slot (the page never sees the frame first), and
     nothing is sent between two changes."""
     state = {"power": "off"}
-    monkeypatch.setattr(modegate, "snapshot", lambda _live: modegate.Snapshot(kind="real", rig="platform", power=state["power"],
-                                                                              tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"))
-    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+    monkeypatch.setattr(modegate, "snapshot", lambda readiness_live: modegate.Snapshot(kind="real", rig="platform", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"))
+    monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
     out: list[dict] = []
-    live: Any = real_live(None, lambda msg: None)  # the loop's own attributes only (no session, no plant)
-    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
+    live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = SimpleNamespace(runner=SimpleNamespace(failed=None))
-    live._die = lambda why: out.append({"type": "fatal", "why": why})
     live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
-    thread = threading.Thread(target=live._frames, daemon=True)
+    thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + 5
@@ -84,7 +79,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
         while sum(m["type"] == "readiness" for m in out) < 2 and time.monotonic() < deadline + 5:
             time.sleep(0.01)
     finally:
-        live._stop.set()
+        live.stop_loops()
         thread.join(5)
     kinds = [m["type"] for m in out]
     assert kinds.count("readiness") == 2, kinds  # the first document, then the change: none for the frames between
@@ -98,23 +93,21 @@ def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch
     """Finding 2: a ladder JSON the host cannot read is a readiness refusal (code unreadable, the read error as the reason). The frames go
     on, nothing is fatal, and the message is printed once, not once per frame."""
     (tmp_path / "ladder.json").write_text("{not json")
-    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+    monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
     out: list[dict] = []
-    session = _session("on", sensor=SimpleNamespace(fault=None, state="live"))  # a live camera: Balance is S2, which reads the ladder
-    live: Any = real_live(None, lambda msg: None)
-    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
+    session = readiness_session("on", sensor=SimpleNamespace(fault=None, state="live"))  # a live camera: Balance is S2, which reads the ladder
+    live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = session
     live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S2"
-    live._die = lambda why: out.append({"type": "fatal", "why": why})
-    thread = threading.Thread(target=live._frames, daemon=True)
+    thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + 5
         while sum(m["type"] == "frame" for m in out) < 20 and time.monotonic() < deadline:
             time.sleep(0.01)
     finally:
-        live._stop.set()
+        live.stop_loops()
         thread.join(5)
     assert sum(m["type"] == "frame" for m in out) >= 20 and not any(m["type"] == "fatal" for m in out)
     readiness = [m for m in out if m["type"] == "readiness"]
@@ -130,8 +123,8 @@ def test_lives_keep_their_own_revisions():
     only when a live's own content changes (the module-global revision made both spam)."""
     pushed_a: list[dict] = []
     pushed_b: list[dict] = []
-    on, off = _session("on"), _session("off")
-    a, b = _live(on), _live(off)
+    on, off = readiness_session("on"), readiness_session("off")
+    a, b = readiness_live(on), readiness_live(off)
     for _ in range(3):
         a.ready.push(a, pushed_a.append)
         b.ready.push(b, pushed_b.append)
@@ -154,11 +147,11 @@ def test_revisions_move_once_per_content_under_threads():
 
 def test_the_document_revision_moves_with_its_content_only(monkeypatch):
     revs = modegate.Revisions()
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     a = modegate.report(live, revs)
     b = modegate.report(live, revs)
     assert a["rev"] == b["rev"]
-    live.session = _session("off")
+    live.session = readiness_session("off")
     c = modegate.report(live, revs)
     assert c["rev"] > b["rev"]
     assert set(c) == {"rev", "kind", "rig", "modes"}
@@ -166,12 +159,13 @@ def test_the_document_revision_moves_with_its_content_only(monkeypatch):
 
 def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeypatch, capsys):
     """ReadyPush.push: a failure building the document is printed once per distinct failure, sends nothing, and never raises (the frame goes on)."""
-    def boom(_live, _revs):
+
+    def boom(readiness_live, _revs):
         raise RuntimeError("the document broke")
 
     monkeypatch.setattr(modegate, "report", boom)
     out: list[dict] = []
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     for _ in range(3):
         live.ready.push(live, out.append)
     assert out == []
@@ -180,7 +174,7 @@ def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeyp
 
 def test_the_pushed_document_matches_the_page_schema():
     """Finding 8: the pushed message is part of the page's contract (page.schema.json readiness_msg), as the hello's document is."""
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     pushed: list[dict] = []
     live.ready.push(live, pushed.append)
     msg = pushed[0]
@@ -194,7 +188,7 @@ def test_the_pushed_document_matches_the_page_schema():
 def test_an_out_that_raises_never_escapes_and_the_rev_is_resent(exc, capsys):
     """BLOCK 1: `out` (the emit) is inside the push's guard. A failure is printed once, the revision is not marked sent, and it is sent
     again on the next push that can emit."""
-    live = _live(_session("on"))
+    live = readiness_live(readiness_session("on"))
     state = {"boom": True}
     got: list[dict] = []
 
@@ -215,7 +209,7 @@ def test_an_out_that_raises_never_escapes_and_the_rev_is_resent(exc, capsys):
 def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys):
     """BLOCK 2: the frame loop survives an emit that raises for readiness: the thread lives, no fatal, no frame error, and the document
     is resent once the emit works again."""
-    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+    monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
     state = {"boom": True}
     out: list[dict] = []
 
@@ -224,13 +218,11 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys
             raise RuntimeError("emit broke")
         out.append(m)
 
-    live: Any = real_live(None, lambda msg: None)
-    live._stop, live._out, live.late_frames, live.ready = threading.Event(), emit, 0, readypush.ReadyPush()
+    live: Any = double_live(emit, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
-    live.session = _session("on")
+    live.session = readiness_session("on")
     live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
-    live._die = lambda why: out.append({"type": "fatal", "why": why})
-    thread = threading.Thread(target=live._frames, daemon=True)
+    thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + 5
@@ -241,7 +233,7 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys
         while not any(m["type"] == "readiness" for m in out) and time.monotonic() < deadline + 5:
             time.sleep(0.01)
     finally:
-        live._stop.set()
+        live.stop_loops()
         thread.join(5)
     kinds = [m["type"] for m in out]
     assert "fatal" not in kinds and not [m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")], kinds

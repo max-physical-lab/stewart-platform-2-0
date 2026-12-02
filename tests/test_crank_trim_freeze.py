@@ -18,8 +18,7 @@ from tests.livestub import real_live
 
 def _live():
     host = SimpleNamespace(mode=None, setpoint=np.zeros(6), trim_frozen=False, cal=None, trim=None)
-    session = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock()), host=host, machine=None,
-                              calib=SimpleNamespace(rev=7), geom=None)
+    session = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock()), host=host, machine=None, calib=SimpleNamespace(rev=7), geom=None)
     live = real_live(session, lambda m: None)
     live.session, live.vision = session, None
     return live, host
@@ -40,16 +39,21 @@ def test_a_platform_trim_after_a_stop_is_refused_and_writes_nothing():
 
 def test_a_crank_trim_after_a_stop_is_refused_and_moves_nothing():
     live, host = _live()
-    eng: Any = SimpleNamespace(lock=threading.RLock(), s=live.session, zero_deg=np.zeros(6), c_deg=np.full(6, 10.0), ramp_deg=None,
-                          m=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), calib=None), run_live=lambda: False,
-                          log=lambda *a: None)
+    eng: Any = SimpleNamespace(
+        lock=threading.RLock(),
+        s=live.session,
+        zero_deg=np.zeros(6),
+        c_deg=np.full(6, 10.0),
+        ramp_deg=None,
+        m=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), calib=None),
+        run_live=lambda: False,
+        log=lambda *a: None,
+    )
     _stop(live)
     with pytest.raises(Refused, match="froze the trim"):
         calwrites.trim(eng, 0, 1.0, check=lambda: live.stops.trim_check(live.stops.epoch), admission=live.stops.lock)
     assert eng.ramp_deg is None, "a crank trim ramped a leg the Stop held"
     assert np.allclose(eng.zero_deg, 0.0)
-
-
 
 
 def test_a_stop_admitted_during_the_crank_trims_write_rolls_the_zero_back(tmp_path, monkeypatch):
@@ -59,9 +63,16 @@ def test_a_stop_admitted_during_the_crank_trims_write_rolls_the_zero_back(tmp_pa
 
     live, host = _live()
     live.session.calib = SimpleNamespace(rev=7)
-    eng: Any = SimpleNamespace(lock=threading.RLock(), s=live.session, zero_deg=np.zeros(6), c_deg=np.full(6, 10.0), ramp_deg=None,
-                               m=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), calib=None), run_live=lambda: False,
-                               log=lambda *a: None)
+    eng: Any = SimpleNamespace(
+        lock=threading.RLock(),
+        s=live.session,
+        zero_deg=np.zeros(6),
+        c_deg=np.full(6, 10.0),
+        ramp_deg=None,
+        m=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), calib=None),
+        run_live=lambda: False,
+        log=lambda *a: None,
+    )
     written: list[str] = []
 
     def save_zero(base, zero, reason, geom=None, origin=None):
@@ -70,7 +81,7 @@ def test_a_stop_admitted_during_the_crank_trims_write_rolls_the_zero_back(tmp_pa
             _stop(live)  # a Stop is admitted while the file is being written
         return base
 
-    monkeypatch.setattr(calwrites, "_save_zero", save_zero)
+    monkeypatch.setattr(calwrites, "save_zero", save_zero)
     epoch = live.stops.epoch
     with pytest.raises(Refused, match="Stop"):
         calwrites.trim(eng, 0, 1.0, check=lambda: live.stops.trim_check(epoch), admission=live.stops.lock)

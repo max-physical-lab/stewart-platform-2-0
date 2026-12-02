@@ -35,6 +35,16 @@ class StopQueue:
         self._running: _Call | None = None
         self._busy = False  # a thread runs the batch (it ends when nothing waits)
 
+    @property
+    def busy(self) -> bool:
+        """True while a thread runs the batch (it ends when nothing waits)."""
+        return self._busy
+
+    @property
+    def waiting(self) -> int:
+        """How many calls wait, not yet taken by the thread."""
+        return len(self._waiting)
+
     def submit(self, key: Any, page: Any, msg: dict) -> bool:
         """Queues a Stop of kind `key` for `page` (None: nobody to tell), or joins the waiting call of that kind (never the running one).
         True when it queued a call of its own; False when it joined one (the call's one run answers it too)."""
@@ -49,6 +59,10 @@ class StopQueue:
             self._busy = True
         self._spawn()
         return True
+
+    def run_here(self) -> None:
+        """Runs the waiting calls on this thread, as the queue's thread does (the calls it takes; the batch ends when nothing waits)."""
+        self._loop()
 
     def _spawn(self) -> None:
         """The batch's thread (`start`). A thread that cannot start (a resource limit) must not leave the batch busy with nothing to run it: the

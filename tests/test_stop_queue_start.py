@@ -21,7 +21,7 @@ def test_a_stop_still_runs_when_its_thread_cannot_start():
     q.submit("stop", 1, {"type": "power", "action": "stop"})
     assert len(ran) == 1, "the Stop never ran: its thread could not start and nothing ran it"
     assert answered == [], "a Stop that ran is not refused"
-    assert q._busy is False and q._waiting == [], "the queue is wedged busy with a call nobody runs"
+    assert q.busy is False and q.waiting == 0, "the queue is wedged busy with a call nobody runs"
 
 
 def test_the_queue_serves_the_next_stop_after_a_failed_start():

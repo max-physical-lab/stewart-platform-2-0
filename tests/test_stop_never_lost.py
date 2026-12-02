@@ -13,23 +13,28 @@ from typing import Any
 
 
 from host.served import realcmd, reallive
-from tests.livestub import real_live
+from host.served.realstops import StopQueue
+from tests.livestub import double_live
 
 STOP = {"type": "power", "action": "stop"}
 
 
-def _served(monkeypatch):
+def _served(monkeypatch, emit=None, body=None, stop=None):
+    """A live whose Stop's run is recorded in `sent` (its G474 stop), unless `body` replaces `_run`; `emit` is the emitter (default: frames)."""
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
     monkeypatch.setattr(reallive.verbs, "stop_now_keys", lambda: frozenset({"stop-key"}))
     frames: list[dict] = []
-    live: Any = real_live(None, lambda msg: None)
+    sent: list[dict] = []
+
+    def run(self, page, msg, epoch=None):  # the Stop's run: its G474 stop (realcmd.run)
+        sent.append(msg)
+        return None
+
+    live: Any = double_live(emit or frames.append, body={"_run": run, **(body or {})}, stop=stop)
     live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset())
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
-    live._wake, live._out = threading.Event(), frames.append
     live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False), machine=None)
     live.vision = SimpleNamespace(set_follow=lambda on, *a: None)
-    sent: list[dict] = []
-    live._run = lambda page, msg, epoch=None: (sent.append(msg), None)[1]  # the Stop's run: its G474 stop (realcmd.run)
     return live, frames, sent
 
 
@@ -40,7 +45,7 @@ def _told(frames: list[dict]) -> bool:
 def _settle(live) -> None:
     """The Stop's run is on the queue's thread: wait until the queue is idle (its run has returned or been answered)."""
     end = time.monotonic() + 3.0
-    while live.stops.queue._busy and time.monotonic() < end:
+    while live.stops.queue.busy and time.monotonic() < end:
         time.sleep(0.005)
 
 
@@ -81,21 +86,20 @@ def test_a_stop_whose_thread_cannot_start_still_stops(monkeypatch):
     def no_thread(fn):
         raise RuntimeError("can't start new thread")
 
-    live.stops.queue._start = no_thread
+    live.stops.queue = StopQueue(run=lambda msg: (sent.append(msg), None)[1], answer=lambda p, m, why: frames.append({"type": "refused", "to": p, "message": why}), start=no_thread)
     assert live.command(STOP, page=1) is True
     _settle(live)
     _assert_never_lost(live, frames, sent, told=False)  # the Stop ran inline: nothing failed for its page
 
 
 def test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back(monkeypatch):
-    live, frames, _ = _served(monkeypatch)
     sent: list[dict] = []
 
-    def machine_boom(page, msg, epoch=None):
+    def machine_boom(self, page, msg, epoch=None):
         sent.append(msg)
         raise RuntimeError("no pipe")
 
-    live._run = machine_boom
+    live, frames, _ = _served(monkeypatch, body={"_run": machine_boom})
     assert live.command(STOP, page=1) is True
     _settle(live)
     assert sent == [STOP], "the Stop's machine stop was not attempted"
@@ -106,18 +110,17 @@ def test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_bac
 def test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns(monkeypatch):
     """Round 11 #137: the Stop answers the drives it drops (their refusals) before it is submitted. An emit that raises there (the page's socket
     gone) must not skip the Stop's submit: the Stop reaches the machine, its token is given back, and a later drive is not refused."""
-    live, _frames, sent = _served(monkeypatch)
-    drive = {"type": "power", "action": "enable"}
-    live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset({"power"}))
-    live.inbox = SimpleNamespace(put=lambda page, msg: [(2, drive, "dropped: a Stop came after it")], empty=lambda: True)
 
     def broken_emit(msg):
         raise OSError("hub socket gone")  # the emit of the dropped drive's refusal
 
-    live._out = broken_emit
+    live, frames, sent = _served(monkeypatch, emit=broken_emit)
+    drive = {"type": "power", "action": "enable"}
+    live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset({"power"}))
+    live.inbox = SimpleNamespace(put=lambda page, msg: [(2, drive, "dropped: a Stop came after it")], empty=lambda: True)
     assert live.command(STOP, page=1) is True, "the Stop's command raised instead of going on"
     _settle(live)
-    _assert_never_lost(live, _frames, sent, told=False)
+    _assert_never_lost(live, frames, sent, told=False)
     assert live.stops.admit("later", "drive-key", False, drive, frozenset({"power"})) is None, "a later drive is refused: a token leaked"
 
 
@@ -125,17 +128,7 @@ def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told
     """Round 10 INJ4 (proof, no change needed): the watchdog's hold raises, its failure path's hold raises too. The exception leaves the watchdog
     thread, and the thread guard ends the session (`_die`): the shutdown tells the drives stop, the pages are told fatally, and no Stop token is
     left pending. Nothing a Stop admitted is lost, and no drive is left running unheld."""
-    live, frames, _sent = _served(monkeypatch)
     closed: list[str] = []
-    live._shutdown = lambda: closed.append("shutdown: drives told stop")
-    live.session = SimpleNamespace(host=SimpleNamespace(mode=object(), trim_frozen=False), machine=None,
-                                   runner=SimpleNamespace(lock=threading.RLock()), log=SimpleNamespace(add=lambda *a, **k: None))
-    live.started_by, live.lease = 1, SimpleNamespace(holder=2)  # a page no longer leads a non-Hold mode: the watchdog holds it
-
-    def boom(*a, **k):
-        raise RuntimeError("hold broke")
-
-    live.hold = boom
 
     class OneTick:  # the watchdog's loop: one pass, then its stop
         def __init__(self):
@@ -148,9 +141,19 @@ def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told
         def set(self):
             pass
 
-    live._stop = OneTick()
+    def shutdown(self):
+        closed.append("shutdown: drives told stop")
+
+    live, frames, _sent = _served(monkeypatch, body={"_shutdown": shutdown}, stop=OneTick())
+    live.session = SimpleNamespace(host=SimpleNamespace(mode=object(), trim_frozen=False), machine=None, runner=SimpleNamespace(lock=threading.RLock()), log=SimpleNamespace(add=lambda *a, **k: None))
+    live.started_by, live.lease = 1, SimpleNamespace(holder=2)  # a page no longer leads a non-Hold mode: the watchdog holds it
+
+    def boom(*a, **k):
+        raise RuntimeError("hold broke")
+
+    live.hold = boom
     with pytest.raises(RuntimeError, match="hold broke"):
-        live._guarded(live._watch, "watchdog")()  # (the guard re-raises after it ends the session, as the thread would)
+        live.watchdog_body()  # (the guard re-raises after it ends the session, as the thread would)
     end = time.monotonic() + 2.0
     while not closed and time.monotonic() < end:
         time.sleep(0.005)
@@ -162,17 +165,16 @@ def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told
 def test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token(monkeypatch):
     """Round 12 #149: the fallback (a Stop whose admission raised) submits the Stop before it answers the page; a raising answer cannot
     strand the admitted token (the same class as #137)."""
-    live, _frames, sent = _served(monkeypatch)
+
+    def broken_emit(msg):
+        raise OSError("hub socket gone")
+
+    live, _frames, sent = _served(monkeypatch, emit=broken_emit)
 
     def boom(on, *a):
         raise OSError("vision closed")
 
     live.vision = SimpleNamespace(set_follow=boom)  # the admission raises: the fallback answers and submits
-
-    def broken_emit(msg):
-        raise OSError("hub socket gone")
-
-    live._out = broken_emit
     assert live.command(STOP, page=1) is True, "the fallback's raising answer escaped the command"
     _settle(live)
     assert sent == [STOP], "the Stop never reached the machine"

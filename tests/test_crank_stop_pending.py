@@ -14,7 +14,7 @@ from host.contract import verbs
 from host.served import reallive
 from host.served.realstops import StopQueue
 from host.session import powerverb
-from tests.livestub import real_live
+from tests.livestub import double_live
 
 STOP = {"type": "power", "action": "stop"}
 
@@ -58,13 +58,12 @@ def _live(monkeypatch, eng: _Eng, start=None):
     """A RealLive built by its constructor, with the real command, the real StopQueue (its thread unless `start` says otherwise) and the real
     powerverb.power; only the rig and the crank's G474 action are stubs."""
     said: list = []
-    live = real_live(None, said.append)
+    live = double_live(said.append, body={"_guarded": lambda self, fn, name: fn})
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.crank, live.rig_kind = eng, "crank-level"
     live.vision = None
-    live.stops.queue = StopQueue(run=live.stops._run_stop, answer=lambda p, m, why: said.append({"to": p, "why": why}),
-                                 start=start or (lambda fn: threading.Thread(target=fn, daemon=True).start()))
+    live.stops.queue = StopQueue(run=live.stops.run_stop, answer=lambda p, m, why: said.append({"to": p, "why": why}), start=start or (lambda fn: threading.Thread(target=fn, daemon=True).start()))
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "run", lambda live_, page, msg: powerverb.power(live_, msg))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
@@ -125,7 +124,7 @@ def test_a_joined_stop_gives_its_token_back_at_once(monkeypatch):
     live, _ = _live(monkeypatch, _Eng(), start=lambda fn: None)  # nothing runs: the first Stop waits, the second joins it
     assert live.command(dict(STOP), page=1) is True
     assert live.command(dict(STOP), page=2) is True
-    live.stops.queue._loop()  # the waiting call runs (here, on this thread): one run, one give-back
+    live.stops.queue.run_here()  # the waiting call runs (here, on this thread): one run, one give-back
     assert live.stops.pending() is False, "a joined Stop's token was never given back"
     assert live.command(_drive_msg(), page=3) is True
 
@@ -185,8 +184,7 @@ def test_a_busy_lock_stop_whose_zero_is_not_saved_is_said_to_every_page(monkeypa
     for t in threading.enumerate():
         if t.name == "crank-stop-state":
             t.join(5)
-    assert any(m.get("type") == "error" and "was not saved" in m.get("message", "") for m in said), (
-        "the busy-lock Stop's unsaved zero was never said (a silent normal completion)")
+    assert any(m.get("type") == "error" and "was not saved" in m.get("message", "") for m in said), "the busy-lock Stop's unsaved zero was never said (a silent normal completion)"
 
 
 def test_a_stop_thread_that_does_not_start_gives_its_token_back_and_the_verb_is_refused(monkeypatch):

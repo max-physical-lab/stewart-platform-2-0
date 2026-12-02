@@ -18,8 +18,7 @@ PKGS = ("core", "kin", "hw", "host", "plant", "control", "evals", "space", "twin
 
 @functools.cache
 def _trees() -> dict[str, ast.Module]:
-    return {p.relative_to(ROOT).as_posix(): ast.parse(p.read_text(), str(p))
-            for pkg in PKGS for p in sorted((ROOT / pkg).rglob("*.py"))}
+    return {p.relative_to(ROOT).as_posix(): ast.parse(p.read_text(), str(p)) for pkg in PKGS for p in sorted((ROOT / pkg).rglob("*.py"))}
 
 
 @functools.cache
@@ -48,8 +47,7 @@ def _json_number_checks() -> set[str]:
     out = set(_defs("is_number"))
     for rel, tree in _trees().items():
         for n in tree.body:
-            if isinstance(n, ast.FunctionDef) and n.name == "_num" and any(
-                    isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", None)) == "is_number" for c in ast.walk(n)):
+            if isinstance(n, ast.FunctionDef) and n.name == "_num" and any(isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", None)) == "is_number" for c in ast.walk(n)):
                 out.add(rel)
     return out
 
@@ -65,8 +63,7 @@ def _run_writers() -> set[str]:
             elif isinstance(n, ast.Import):
                 names |= {a.asname for a in n.names if a.name == "hwc.run" and a.asname}
         for n in ast.walk(tree):
-            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in {"make", "write", "write_index"}
-                    and isinstance(n.func.value, ast.Name) and n.func.value.id in names):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in {"make", "write", "write_index"} and isinstance(n.func.value, ast.Name) and n.func.value.id in names:
                 out.add(rel)
     return out
 
@@ -95,32 +92,67 @@ def _opened_serial() -> set[str]:
 
 def _range_tables() -> set[str]:
     """Files of the control page that define a throw/aim range table (one spec, owned by the host)."""
-    return {p.relative_to(ROOT).as_posix() for p in (ROOT / "web" / "control").rglob("*.js")
-            if "RANGE = {" in p.read_text() or "ENVELOPES = {" in p.read_text()}
+    return {p.relative_to(ROOT).as_posix() for p in (ROOT / "web" / "control").rglob("*.js") if "RANGE = {" in p.read_text() or "ENVELOPES = {" in p.read_text()}
 
 
 # Constants: name -> the one module that defines it (None: the name must not be defined in production at all).
 OWNERS: dict[str, str | None] = {
-    "ASSETS": "core/paths.py", "RATE": None, "RATE_INT": "host/machine/timing.py", "CAN_BIT_RATE": "hw/can.py",
-    "TICK": None, "DRIVE_TICK": "hw/drive.py", "CLOCK_CHUNK_S": None,
+    "ASSETS": "core/paths.py",
+    "RATE": None,
+    "RATE_INT": "host/machine/timing.py",
+    "CAN_BIT_RATE": "hw/can.py",
+    "TICK": None,
+    "DRIVE_TICK": "hw/drive.py",
+    "CLOCK_CHUNK_S": None,
     "FEED_HZ": "host/shadow/feed.py",
-    "NONE_TEXT": None, "BUILTINS": None, "SAMPLE_HZ": None, "J_B_DOC": None, "J_COIN_DOC": None, "ASSUMED_D": None,  # unused, deleted
-    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/world/launch.py", "BOARD_DT": "host/calrun/boardrun.py",
-    "ZERO": "kin/crank.py", "HOME": "host/cal/calibrate.py", "HOME_TIMEOUT_S": "host/session/simulate.py", "AT_ZERO": "host/session/scripts.py",
-    "PEAK": "host/calrun/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
-    "HOLD_ERR": "host/base/rigdata.py", "RAMP_ERR": "host/base/rigdata.py", "TH_MIN": "host/base/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
-    "TH_MAX": "host/base/rigdata.py", "MOVE_PEAK_MAX": "host/base/rigdata.py", "RUN_PEAK": "host/base/rigdata.py",
-    "TRIM_PEAK": "host/base/rigdata.py", "TRAJ_TH_MAX": "host/base/rigdata.py",
-    "EASE": "host/base/rigdata.py", "READ_HZ": None,
-    "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/session/policy.py",
+    "NONE_TEXT": None,
+    "BUILTINS": None,
+    "SAMPLE_HZ": None,
+    "J_B_DOC": None,
+    "J_COIN_DOC": None,
+    "ASSUMED_D": None,  # unused, deleted
+    "REPLAY_DT": "host/tapes/tape.py",
+    "SOLVER_DT": "host/world/launch.py",
+    "BOARD_DT": "host/calrun/boardrun.py",
+    "ZERO": "kin/crank.py",
+    "HOME": "host/cal/calibrate.py",
+    "HOME_TIMEOUT_S": "host/session/simulate.py",
+    "AT_ZERO": "host/session/scripts.py",
+    "PEAK": "host/calrun/boardrun.py",
+    "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
+    "HOLD_ERR": "host/base/rigdata.py",
+    "RAMP_ERR": "host/base/rigdata.py",
+    "TH_MIN": "host/base/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
+    "TH_MAX": "host/base/rigdata.py",
+    "MOVE_PEAK_MAX": "host/base/rigdata.py",
+    "RUN_PEAK": "host/base/rigdata.py",
+    "TRIM_PEAK": "host/base/rigdata.py",
+    "TRAJ_TH_MAX": "host/base/rigdata.py",
+    "EASE": "host/base/rigdata.py",
+    "READ_HZ": None,
+    "MIN_PEAK": "host/tapes/tapestat.py",
+    "CERTIFY_S": "host/session/policy.py",
     "WAY_OUT_S": None,  # a way out was the sim session's (retired with the sim kind)
-    "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapes/tapestat.py", "FINE_STEP": "host/tapes/tapestat.py",
-    "ENABLE_TIMEOUT": "host/base/rigdata.py", "TRAJ_START_TOL": "host/base/rigdata.py", "TRAJ_DT": "host/base/rigdata.py", "TRAJ_MIN_N": "host/base/rigdata.py",
-    "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",
-    "MM": "core/units.py", "FW_TICK": "host/machine/machine.py", "REPLY_TIMEOUT": "host/link/linkcore.py",
-    "QOK_ALL": "host/link/fwcfg.py", "HOME_TOL": "host/base/rigdata.py", "CALIB_VERSION": "host/link/calmodel.py",
+    "DEG": "core/angle.py",
+    "G_M": "core/units.py",
+    "G_MM": "core/units.py",
+    "COUNT_DEG": "host/tapes/tapestat.py",
+    "FINE_STEP": "host/tapes/tapestat.py",
+    "ENABLE_TIMEOUT": "host/base/rigdata.py",
+    "TRAJ_START_TOL": "host/base/rigdata.py",
+    "TRAJ_DT": "host/base/rigdata.py",
+    "TRAJ_MIN_N": "host/base/rigdata.py",
+    "FIRST_SCALE": "host/safety/ladder.py",
+    "RUNG": "host/safety/ladder.py",
+    "MM": "core/units.py",
+    "FW_TICK": "host/machine/machine.py",
+    "REPLY_TIMEOUT": "host/link/linkcore.py",
+    "QOK_ALL": "host/link/fwcfg.py",
+    "HOME_TOL": "host/base/rigdata.py",
+    "CALIB_VERSION": "host/link/calmodel.py",
     "RECORD_NAME": "core/paths.py",
-    "FW_G474": "core/paths.py", "REPLY_LATE": "hw/drive.py",
+    "FW_G474": "core/paths.py",
+    "REPLY_LATE": "hw/drive.py",
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
 LATER: dict[str, str] = {}
@@ -164,17 +196,13 @@ WRAP_COPIES: dict[str, str] = {
     "space/nbclear.py": "numba kernel: the floor form q - 2π·floor((q+π)/2π), not atan2; cannot call core.angle.wrap",
     "kin/crankkernel.py": "numba kernel: atan2 of the two parts (@njit), cannot call core.angle.wrap",
 }
-RODRIGUES_COPIES: dict[str, str] = {
-    "space/ik.py": "numba kernel: rot_into writes the rotation into R in place (@njit), cannot call core.rot.rot",
-}
+RODRIGUES_COPIES: dict[str, str] = {"space/ik.py": "numba kernel: rot_into writes the rotation into R in place (@njit), cannot call core.rot.rot"}
 ROLES: list[tuple[str, set[str], set[str], str]] = [
-    ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/cal/calib.py"}, set(),
-     "calib-writer"),
+    ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/cal/calib.py"}, set(), "calib-writer"),
     ("serial port: one opener (host/link/linkio.py)", _opened_serial(), {"host/link/linkio.py"}, "serial-opener"),
     ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, "min-jerk"),
     ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, "smoothstep"),
-    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", *RODRIGUES_COPIES},
-     "rodrigues"),
+    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", *RODRIGUES_COPIES}, "rodrigues"),
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", *WRAP_COPIES}, "wrap"),
     ("message: one JSON-number check", _json_number_checks(), {"host/base/refused.py", "host/world/profiles.py"}, "is-number"),
     # (profiles' _num reads a field with its range through is_number)
@@ -183,16 +211,18 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/rules/planning.py"}, "move-planner"),
     ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/session/scriptrun.py"}, "script-runner"),
     ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rules/rigmap.py"}, "rig-map"),
-    ("engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate", _defs("Host", "Engine"),
-     {"host/session/host.py", "host/cranklevel/rigengine.py"}, "one-engine"),
+    (
+        "engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate",
+        _defs("Host", "Engine"),
+        {"host/session/host.py", "host/cranklevel/rigengine.py"},
+        "one-engine",
+    ),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, "tape-format"),
     ("record: hwc.run/1 is built and written in one place", _run_writers(), {"host/served/tape_export.py"}, "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, "pose-rotation"),
-    ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"},
-     "rpy-convention"),
-    ("drive: the acceleration ceiling has one reference (hw/servo.py) and one numba mirror (plant/kernel.py)", _defs("ceiling"),
-     {"hw/servo.py", "plant/kernel.py"}, "drive-ceiling"),
+    ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"}, "rpy-convention"),
+    ("drive: the acceleration ceiling has one reference (hw/servo.py) and one numba mirror (plant/kernel.py)", _defs("ceiling"), {"hw/servo.py", "plant/kernel.py"}, "drive-ceiling"),
     ("page: the throw range table is host-owned", _range_tables(), set(), "page-ranges"),
 ]
 
@@ -210,9 +240,7 @@ def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> Non
 
 # The inline angle wrap atan2(sin(x), cos(x)) with one x: core/angle.py wrap is its one owner. A numba kernel cannot call it (wrap is
 # plain Python), so each kernel that writes the form keeps its own, allow-listed here with the reason.
-INLINE_WRAP_KERNELS: dict[str, str] = {
-    "space/ik.py": "numba kernel (@njit inline): cannot call core.angle.wrap, a plain-Python function",
-}
+INLINE_WRAP_KERNELS: dict[str, str] = {"space/ik.py": "numba kernel (@njit inline): cannot call core.angle.wrap, a plain-Python function"}
 
 
 def _callee(f: ast.expr) -> str | None:
@@ -228,8 +256,15 @@ def _inline_wraps() -> set[str]:
         for n in ast.walk(tree):
             if isinstance(n, ast.Call) and _callee(n.func) in {"arctan2", "atan2"} and len(n.args) == 2:  # np.arctan2 and math.atan2
                 s, c = n.args
-                if (isinstance(s, ast.Call) and isinstance(c, ast.Call) and _callee(s.func) == "sin" and _callee(c.func) == "cos"
-                        and len(s.args) == 1 and len(c.args) == 1 and ast.dump(s.args[0]) == ast.dump(c.args[0])):
+                if (
+                    isinstance(s, ast.Call)
+                    and isinstance(c, ast.Call)
+                    and _callee(s.func) == "sin"
+                    and _callee(c.func) == "cos"
+                    and len(s.args) == 1
+                    and len(c.args) == 1
+                    and ast.dump(s.args[0]) == ast.dump(c.args[0])
+                ):
                     out.add(rel)
     return out
 
@@ -252,12 +287,11 @@ def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
 
 
 def test_the_ladder_is_one_module():
-    assert _defs("begin", "step") and all(p.startswith("host/safety/recover.py") for p in _defs("_qok"))
+    assert _defs("begin", "step") and all(p.startswith("host/safety/recover.py") for p in _defs("qok"))
 
 
 def test_one_power_handler():
     """The verb table's power dispatches to one module-level function (host/session/powerverb.py); the machines' own methods named power are
     the machine interface, not the verb."""
-    found = {rel for rel, tree in _trees().items() if rel.startswith("host/")
-             for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "power"}
+    found = {rel for rel, tree in _trees().items() if rel.startswith("host/") for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "power"}
     assert found == {"host/session/powerverb.py"}, found

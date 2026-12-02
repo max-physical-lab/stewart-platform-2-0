@@ -46,8 +46,7 @@ class LensRecord:
 
     def view(self) -> dict:
         elapsed = 0.0 if self.name is None else time.monotonic() - self.t0
-        return {"jid": f"lens-{self.name}", "state": self.state(), "stage": "recording", "fraction": min(1.0, elapsed / self.seconds) if self.seconds else 0.0,
-                "log": "", "determinate": True}
+        return {"jid": f"lens-{self.name}", "state": self.state(), "stage": "recording", "fraction": min(1.0, elapsed / self.seconds) if self.seconds else 0.0, "log": "", "determinate": True}
 
 
 LENS = LensRecord()
@@ -103,8 +102,9 @@ class Job:
         # the job's calibration writes are the hub's (CalStore._refuse_if_held: the note's pid is this hub, when it claimed the port); lane.sh
         # passes the environment on (exec env ... "$@")
         env = {**os.environ, "SP2_CAL_HUB": str(os.getpid())}
-        self.proc = subprocess.Popen(self.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, text=True,
-                                     errors="replace", cwd=self.cwd, env=env)  # (a non-UTF-8 byte is a U+FFFD, not a dead reader)
+        self.proc = subprocess.Popen(
+            self.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, text=True, errors="replace", cwd=self.cwd, env=env
+        )  # (a non-UTF-8 byte is a U+FFFD, not a dead reader)
         self.state, self.started = "running", time.monotonic()
         threading.Thread(target=self._read, args=(f,), daemon=True, name=f"caljob-{self.jid}").start()
 
@@ -143,8 +143,7 @@ class Job:
         kill_group(self.proc.pid)  # (the reader thread reaps the leader)
 
     def view(self) -> dict:
-        return {"jid": self.jid, "state": self.state, "stage": self.stage, "fraction": self.fraction, "log": str(self.log),
-                "determinate": self.determinate}
+        return {"jid": self.jid, "state": self.state, "stage": self.stage, "fraction": self.fraction, "log": str(self.log), "determinate": self.determinate}
 
 
 class Jobs:
@@ -176,7 +175,7 @@ def _no_lens_under_way(who: str) -> None:
 
 def _no_job_under_way(who: str) -> None:
     """A lens record and a calibration job are never both under way (one Stop must stop what runs): the one refuses while the other runs."""
-    job = _JOBS.current
+    job = JOBS.current
     if job is not None and job.state == "running":
         raise ValueError(f"{who}: calibration job {job.jid} is under way: wait for it, or stop it")
 
@@ -188,7 +187,7 @@ def stop() -> dict | None:
         _camd("/stop")
         LENS.ended = "stopped"
         return LENS.view()
-    _JOBS.stop()
+    JOBS.stop()
     return job_view()
 
 
@@ -198,7 +197,7 @@ FIT_STEPS = ("lens", "selfcal", "baseline", "geom")  # boardcal's lens and selfc
 FIT_MODULE = {"lens": "host.calrun.boardcal", "selfcal": "host.calrun.boardcal", "baseline": "host.calrun.skipwatch", "geom": "host.cal.geomfit"}
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
 PROGRESS_FITS = ("selfcal", "baseline", "geom")  # the fits that print PROGRESS (lens is one solve: its progress is indeterminate)
-_JOBS = Jobs()
+JOBS = Jobs()
 
 
 def fit_argv(step: str, dirs: list[str]) -> list[str]:
@@ -216,7 +215,7 @@ def fit(step: str, recs: str) -> dict:
     _no_lens_under_way("calrun.fit")
     base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/analysis/geomrec.py's records)
     dirs = [str(base / r) for r in names]
-    job = _JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT, determinate=step in PROGRESS_FITS)
+    job = JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT, determinate=step in PROGRESS_FITS)
     return job.view()
 
 
@@ -230,8 +229,22 @@ def step_argv(step: str, dossier: str) -> list[str]:
     if step not in STEP_RUNS:
         raise ValueError(f"calrun.step.run: step {step!r}: one of {', '.join(STEP_RUNS)}")
     # The one deliberate host -> ident runtime edge: the analysis runs as its own process (a job), so lint sees no import for it.
-    return ["sh", "tools/lane.sh", "1", "-m", f"{STEP_GB:g}", sys.executable, "-m", "ident.validate", "--real", dossier,
-            "--out", str(paths.logs_dir() / "validate"), "--store", str(paths.calibration_path())]
+    return [
+        "sh",
+        "tools/lane.sh",
+        "1",
+        "-m",
+        f"{STEP_GB:g}",
+        sys.executable,
+        "-m",
+        "ident.validate",
+        "--real",
+        dossier,
+        "--out",
+        str(paths.logs_dir() / "validate"),
+        "--store",
+        str(paths.calibration_path()),
+    ]
 
 
 def step_run(step: str, name: str) -> dict:
@@ -239,15 +252,14 @@ def step_run(step: str, name: str) -> dict:
     if not paths.RECORD_NAME.match(name):
         raise ValueError("calrun.step.run: name: a dossier's name")
     _no_lens_under_way("calrun.step.run")
-    job = _JOBS.start(step_argv(step, str(paths.board_dir() / name)), paths.logs_dir(), cwd=ROOT, determinate=False)
+    job = JOBS.start(step_argv(step, str(paths.board_dir() / name)), paths.logs_dir(), cwd=ROOT, determinate=False)
     return job.view()
 
 
 def job_view() -> dict | None:
     """cal.job: the current (or last) job's state and progress: what a page waits on (wait_job's `frame.cal.job`). A lens record is the
     job when it is the latest thing started."""
-    job = None if _JOBS.current is None else _JOBS.current.view()
-    if LENS.name is not None and (_JOBS.current is None or LENS.t0 >= _JOBS.current.started):
+    job = None if JOBS.current is None else JOBS.current.view()
+    if LENS.name is not None and (JOBS.current is None or LENS.t0 >= JOBS.current.started):
         return LENS.view()
     return job
-

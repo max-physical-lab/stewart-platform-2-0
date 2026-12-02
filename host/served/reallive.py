@@ -59,8 +59,7 @@ FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py mai
 
 
 class RealLive:
-    def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
-                 scripts: dict | None = None, opening: Opening | None = None):
+    def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
@@ -94,8 +93,12 @@ class RealLive:
         self._finishers: list[threading.Thread] = []  # the trial-finish threads (hold): joined, bounded, at the shutdown (FINISH_JOIN_S)
         self._finish_lock, self._finish_closed = threading.Lock(), False  # the list's lock; closed by the shutdown (realmodes.close_finishers)
         self._closing, self._closed = threading.Lock(), False
-        self.stops = StopAdmission(TrimFreeze(self), run=lambda msg: self._run(None, msg), answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
-                                   start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start())
+        self.stops = StopAdmission(
+            TrimFreeze(self),
+            run=lambda msg: self._run(None, msg),
+            answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
+            start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start(),
+        )
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
         # `pending_release`: claims whose release the store refused (release_claim); retried before each try and at the shutdown. A refusal never
@@ -107,8 +110,10 @@ class RealLive:
         self._cmd = threading.local()  # the epoch of the command this thread runs (`_run`)
         self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
-        self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
-                        threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True)]
+        self._others = [
+            threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
+            threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True),
+        ]
 
     # ---- hwc.serve.app.Session ----
     def hello(self) -> dict:
@@ -145,6 +150,7 @@ class RealLive:
         silence handling holds the drives). The host commands nothing while absent. The device is looked for again, as live.opening says
         (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""
         from .relink import Relink  # lazy: defers numba
+
         done = [c for c in self.companions if isinstance(c, Relink)]  # (an earlier one has adopted: connected now)
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
@@ -201,8 +207,7 @@ class RealLive:
         with self._pending_lock:
             self.pending_release.append(token)
             n = len(self.pending_release)
-        print(f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them",
-              file=sys.stderr, flush=True)
+        print(f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them", file=sys.stderr, flush=True)
 
     def retry_pending_release(self) -> None:
         """Retries the pending releases, once each, one retry at a time (an old relink's retry, still running after its join timed out, can run
@@ -226,6 +231,7 @@ class RealLive:
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
             from .realbuild import attach  # lazy: defers numba
+
             attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
         if not self.absent:  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
@@ -252,7 +258,37 @@ class RealLive:
             self._wake.set()
         return True
 
-    def admitted_epoch(self) -> int: return self.stops.admitted_epoch(getattr(self._cmd, "epoch", None))  # (this thread's command, or the current)
+    def shutdown(self) -> None:
+        """The session's shutdown (the same one a fatal end runs on its own thread): closes the machine's companions and drives."""
+        self._shutdown()
+
+    @property
+    def finish_threads(self) -> tuple[threading.Thread, ...]:
+        """The trial-finish threads still tracked (a finished one is dropped when the next is started)."""
+        return tuple(self._finishers)
+
+    @property
+    def frames_body(self):
+        """The frame loop's body (what `start` runs on the frame thread, unguarded here: the thread's guard is the constructor's)."""
+        return self._frames
+
+    @property
+    def commands_body(self):
+        """The command loop's body (what `start` runs on the command thread; unguarded, as the constructor's `_commands` is)."""
+        return self._commands
+
+    def stop_loops(self) -> None:
+        """Asks the frame, command and watchdog loops to end: the stop event set, the command loop woken (the shutdown's first step)."""
+        self._stop.set()
+        self._wake.set()
+
+    @property
+    def watchdog_body(self):
+        """The watchdog thread's body with its thread guard (what `start` runs on the watchdog thread)."""
+        return self._guarded(self._watch, "watchdog")
+
+    def admitted_epoch(self) -> int:
+        return self.stops.admitted_epoch(getattr(self._cmd, "epoch", None))  # (this thread's command, or the current)
 
     def command(self, msg, page=None) -> bool:
         """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more.
@@ -302,7 +338,6 @@ class RealLive:
         except Exception as e:  # noqa: BLE001 the page cannot be told; the Stop is the thing that must go on
             print(f"dropped command's refusal not sent: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
-
     # ---- the session's end ----
     def _guarded(self, fn, name: str):
         """The session's thread target under the guard (host/base/threadguard.py): a death of any kind ends the session (a thread that ends
@@ -326,6 +361,7 @@ class RealLive:
         """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
         release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives."""
         from .relink import Relink  # lazy: defers numba
+
         with self._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
             with self.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made
                 if self._closed:
@@ -343,8 +379,7 @@ class RealLive:
                     print(f"shutdown: closing the session failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
                 finally:
                     if self.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
-                        print(f"shutdown: still running after stop: {', '.join(self.pending_stop)}; the port claim is kept", file=sys.stderr,
-                              flush=True)
+                        print(f"shutdown: still running after stop: {', '.join(self.pending_stop)}; the port claim is kept", file=sys.stderr, flush=True)
                     else:
                         self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
             realmodes.join_finishers(realmodes.close_finishers(self))  # the trial finishes still running: their evidence first (bounded); none starts after

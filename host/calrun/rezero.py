@@ -83,16 +83,20 @@ def _read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndar
         if st.state in SETTLED and st.now > sent_after:
             return st.q.copy()
         if clock.now() >= end:
-            raise ValueError(f"rezero: no fresh reading {wait:g} s after ORIGIN (the last status: {st.state}"
-                             + (f", {st.fault}" if st.fault else "") + ")")
+            raise ValueError(f"rezero: no fresh reading {wait:g} s after ORIGIN (the last status: {st.state}" + (f", {st.fault}" if st.fault else "") + ")")
         clock.sleep(0.01)
 
 
 def _payload(legs: list[int], k_of: dict[int, int], want, new: Calib, floor0: dict[int, int]) -> dict:
     """What the journal says the operation is: enough for reconcile to tell, after a crash, whether the G474 took it, and where to put the
     G474 back (`floor0`: each leg's whole turn before the operation; the G474 may hold it, not the file's turn)."""
-    return {"legs": list(legs), "k_of": {str(i): k for i, k in k_of.items()}, "want": [float(x) for x in want],
-            "new": {"turns": list(new.turns), "zero": [float(z) for z in new.zero]}, "floor0": {str(i): floor0[i] for i in legs}}
+    return {
+        "legs": list(legs),
+        "k_of": {str(i): k for i, k in k_of.items()},
+        "want": [float(x) for x in want],
+        "new": {"turns": list(new.turns), "zero": [float(z) for z in new.zero]},
+        "floor0": {str(i): floor0[i] for i in legs},
+    }
 
 
 def journal_crcs(store: CalStore, calib: Calib) -> frozenset[int]:
@@ -119,12 +123,14 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
 def _set_legs(legs, new: Calib):
     """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. The zeros it makes
     are unverified until a still checks them (`zeros`: the rev this write will be, host/calrun/zerocheck.py)."""
+
     def apply(doc: dict) -> None:
         turns, zero = list(doc["turns"]), list(doc["zero"])
         for i in legs:
             turns[i], zero[i] = int(new.turns[i]), float(new.zero[i])
         doc["turns"], doc["zero"] = turns, zero
         doc["zeros"] = {"rev": int(doc.get("rev", 0)) + 1, "checked": False}
+
     return apply
 
 
@@ -135,6 +141,7 @@ def _hold(machine, store: CalStore, op_id: str, why: str, actor: str, origin: di
     def mark(doc: dict) -> None:
         if "pending" in doc:
             doc["pending"]["state"] = "unknown"
+
     with contextlib.suppress(Exception):  # (the file is busy or gone: the pending it holds stays as it is, and the hold stands)
         store.update(actor, f"{op_id} outcome unknown: {why}", mark, origin=origin)
 
@@ -158,13 +165,13 @@ def _undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict
 class _Operation:
     """One rezero call across its rounds: the journal entry it opened, whether the G474 may hold the new frame, and (set when a
     commit's outcome is not known) why the operation is held rather than undone."""
+
     op_id: str | None = None
     moved: bool = False
     unknown: str | None = None
 
 
-def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0,
-           origin: dict | None = None) -> dict:
+def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0, origin: dict | None = None) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
@@ -176,10 +183,9 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
         raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")
     truth = np.asarray(truth, float)
     m = session.machine
-    _settle_for_zero(session)
+    settle_for_zero(session)
     base = m.calib
-    store = CalStore(path if path is not None else session.calib_path, geom=session.geom,
-                     lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
+    store = CalStore(path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
     q0 = _still(session)
     floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
     op = _Operation()
@@ -206,7 +212,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
         raise
 
 
-def _settle_for_zero(session) -> None:
+def settle_for_zero(session) -> None:
     """A machine that is on is stopped first (braked and holding, the same hold as a stop); a zero is taken only off or stopped."""
     m = session.machine
     if m.status().state == "on":
@@ -223,8 +229,7 @@ def _settle_for_zero(session) -> None:
         raise ValueError(f"rezero: not while {state} (off or stopped)")
 
 
-def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict,
-                base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
+def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
     """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
     how far each leg read from its truth)."""
     m = session.machine
@@ -233,8 +238,9 @@ def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth
         have = q + m.calib.zero_error
         want = have + np.round((truth - have) / TURN) * TURN
     k_of, new = plan(m.calib, q, want, legs)
-    doc = store.begin("rezero", ACTOR, _payload(legs, k_of, want, new, floor0), expect_rev=base.rev, op_id=op.op_id,
-                      seed=None if store.path.exists() else base.to_json(), origin=origin)  # (the file's first version: the base, as it was)
+    doc = store.begin(
+        "rezero", ACTOR, _payload(legs, k_of, want, new, floor0), expect_rev=base.rev, op_id=op.op_id, seed=None if store.path.exists() else base.to_json(), origin=origin
+    )  # (the file's first version: the base, as it was)
     op_id = doc["pending"]["id"]
     op.op_id = op_id
     try:
@@ -251,8 +257,7 @@ def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth
     if not np.all(miss < TOLERANCE):
         return None, miss
     doc = _commit_zero(session, store, op, op_id, legs, new, origin)
-    return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs],
-            "rev": doc["rev"]}, miss
+    return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs], "rev": doc["rev"]}, miss
 
 
 def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, origin: dict) -> dict:

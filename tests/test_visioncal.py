@@ -29,8 +29,7 @@ class Judge:
 
     def call(self, name, store, still, geom=None):
         self.calls += 1
-        return SimpleNamespace(result=lambda: {"e_deg": list(self.e), "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [],
-                                               "q_rad": still["q"], "mono": still["mono"]})
+        return SimpleNamespace(result=lambda: {"e_deg": list(self.e), "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [], "q_rad": still["q"], "mono": still["mono"]})
 
     def close(self):
         pass
@@ -55,9 +54,14 @@ def test_a_judged_row(tmp_path, store, monkeypatch):
     assert r["rms_deg"] == pytest.approx(float(np.sqrt(np.mean(np.square([0.1, -0.2, 0, 0.3, 0, -0.1])))), abs=1e-4)
 
 
-@pytest.mark.parametrize("still, why", [({"seen": False, "corners": 0, "paired": 0}, "board not detected"),
-                                        ({"seen": True, "corners": 12, "paired": 8}, "the plate moved: no still"),
-                                        ({"seen": True, "corners": 76, "paired": 0}, visioncal.no_still({"seen": True, "paired": 0}))])
+@pytest.mark.parametrize(
+    "still, why",
+    [
+        ({"seen": False, "corners": 0, "paired": 0}, "board not detected"),
+        ({"seen": True, "corners": 12, "paired": 8}, "the plate moved: no still"),
+        ({"seen": True, "corners": 76, "paired": 0}, visioncal.no_still({"seen": True, "paired": 0})),
+    ],
+)
 def test_no_still_says_why(tmp_path, store, monkeypatch, still, why):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: still)
     r = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
@@ -106,6 +110,7 @@ class FakeStream:
         def run():
             while not self._stop.wait(0.02):
                 self.on_row({"at": time.time(), "ok": True, "e_deg": [0.0] * 6, "trusted": True, "rms_px": 0.3})
+
         threading.Thread(target=run, daemon=True).start()
 
     def stop(self):  # (the real stream's stop(): True once its thread has ended)
@@ -192,7 +197,6 @@ def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_pat
     assert VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0412, 0.0008)
 
 
-
 class _CountingJudge(Judge):
     def __init__(self):
         super().__init__()
@@ -213,6 +217,7 @@ def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monk
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
     monkeypatch.setattr(zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"})  # (the job's own check: not under test here)
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)  # no worker given: its own
+
     class _Own(_CountingJudge):
         def close(self):
             seen.append(vc._thread.is_alive())
@@ -275,7 +280,7 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     still = {"e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0], "read_deg": [0.0] * 6, "ok": True, "trusted": True}
     monkeypatch.setattr(visionzero, "trusted_still", lambda vc, label: dict(still))
     zeros = []
-    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda *a, **k: zeros.append(a))
+    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a, **k: zeros.append(a))
     live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)))
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)

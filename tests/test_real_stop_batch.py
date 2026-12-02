@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from host.contract import verbs
-from tests.livestub import real_live
+from tests.livestub import double_live
 from host.link.linkcore import REPLY_TIMEOUT
 from host.served import reallive
 from host.served.realstops import StopQueue
@@ -42,15 +42,9 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
     monkeypatch.setattr(reallive.realcmd, "run", fake_run)
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"type": "refused", "to": page, "re": msg["type"], "message": why})
-    live: Any = real_live(None, lambda msg: None)
+    live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn})  # (the constructor's own queue, Stop counts and events)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
-    live._out, live._stopped_here, live.stops.epoch, live.stops.admitted = said.append, set(), 0, {}
-    live.stops.lock, live._wake, live._stop = threading.Lock(), threading.Event(), threading.Event()
-    live._cmd = threading.local()
-    live._guarded = lambda fn, name: fn
-    live.stops.queue = StopQueue(run=lambda msg: live._run(None, msg), answer=lambda p, m, why: said.append(
-        {"type": "refused", "to": p, "re": m["type"], "message": why}), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
     live.lease = SimpleNamespace(holder=None, clock=lambda: 0.0, last=0.0)
     live.crank = None
     return live, ran, said
@@ -59,7 +53,7 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
 def _drain(live, timeout: float = 5.0) -> None:
     """Waits until the stop calls have all run (the stop thread ends when nothing waits)."""
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and live.stops.queue._busy:
+    while time.monotonic() < deadline and live.stops.queue.busy:
         time.sleep(0.005)
 
 
@@ -118,7 +112,7 @@ def test_a_stop_that_lands_while_a_stop_of_its_kind_runs_gets_a_call_of_its_own(
     state["moving"] = True  # a drive is admitted after A's check
     q.submit(("power", "stop"), 2, POWER_STOP)
     deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and q._busy:
+    while time.monotonic() < deadline and q.busy:
         time.sleep(0.005)
     assert len(calls) == 2, "B has its own call"
     assert state["moving"] is False, "B's call ran after the drive started and stopped it"
@@ -141,7 +135,7 @@ def test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold():
     assert started.wait(2)
     state["mode"] = "move"  # admitted after the stop: not refused by it
     deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and q._busy:
+    while time.monotonic() < deadline and q.busy:
         time.sleep(0.005)
     assert state["mode"] == "hold"
 
@@ -186,13 +180,12 @@ def test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once(monkeypatch):
     live, ran, said = _live(monkeypatch)
     live.command(POWER_STOP, 1)  # queued (urgent) and its call runs at once
     assert not live.inbox.empty()
-    t = threading.Thread(target=live._commands, daemon=True)
+    t = threading.Thread(target=live.commands_body, daemon=True)
     t.start()
     deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and not (live.inbox.empty() and not live.stops.queue._busy):
+    while time.monotonic() < deadline and not (live.inbox.empty() and not live.stops.queue.busy):
         time.sleep(0.01)
-    live._stop.set()
-    live._wake.set()
+    live.stop_loops()
     t.join(2)
     assert [r[1:] for r in ran] == [("power", "stop")], "run once: by its call, not again by the command thread"
 
@@ -212,11 +205,11 @@ def test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on():
     q = StopQueue(run=run, answer=lambda p, m, why: answered.append((p, why)), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
     q.submit(("power", "stop"), 1, POWER_STOP)
     deadline = time.monotonic() + 2
-    while time.monotonic() < deadline and q._busy:
+    while time.monotonic() < deadline and q.busy:
         time.sleep(0.005)
     q.submit(("power", "stop"), 2, POWER_STOP)
     deadline = time.monotonic() + 2
-    while time.monotonic() < deadline and (q._busy or len(calls) < 2):
+    while time.monotonic() < deadline and (q.busy or len(calls) < 2):
         time.sleep(0.005)
     assert len(calls) == 2, "the next Stop ran"
     assert answered == [(1, "RuntimeError: a bug in the run")]
@@ -252,7 +245,7 @@ class _HookLock:
 
     def __exit__(self, *_):
         self.inner.release()
-        if self.hook is not None and not self.owner._busy and not self.owner._waiting:
+        if self.hook is not None and not self.owner.busy and self.owner.waiting == 0:
             hook, self.hook = self.hook, None
             hook()
 
@@ -280,8 +273,12 @@ def test_a_submit_racing_a_returning_loop_never_runs_a_second_loop_beside_the_fi
         spawned.append(t)
         t.start()
 
-    q: Any = StopQueue(run, lambda p, m, w: None, start)
-    q._lock = _HookLock(q, lambda: (q.submit("A", None, {"k": "A"}), q.submit("B", None, {"k": "B"})))
+    class _Hooked(StopQueue):  # the queue whose lock fires the hook (a subclass: its own lock, set at its construction)
+        def __init__(self) -> None:
+            super().__init__(run, lambda p, m, w: None, start)
+            self._lock = _HookLock(self, lambda: (self.submit("A", None, {"k": "A"}), self.submit("B", None, {"k": "B"})))
+
+    q: Any = _Hooked()
     q.submit("P", None, {"k": "P"})
     time.sleep(0.4)  # A is running (blocked); B must wait behind it, not run beside it
     observed = peak[0]

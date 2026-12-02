@@ -25,18 +25,20 @@ class _Builds:
 
             def close(self):
                 builds.closed.append(self.signature)
+
         return FakeWorker
 
 
 def test_threads_asking_for_one_space_at_once_share_one_worker(monkeypatch):
     builds = _Builds()
     monkeypatch.setattr(certify, "Worker", builds.factory())
-    monkeypatch.setattr(certify, "_workers", {})
+    monkeypatch.setattr(certify, "WORKERS", {})
     barrier, got = threading.Barrier(8), []
 
     def ask():
         barrier.wait()
         got.append(certify.worker("space-a"))
+
     threads = [threading.Thread(target=ask) for _ in range(8)]
     for t in threads:
         t.start()
@@ -50,7 +52,7 @@ def test_threads_asking_for_one_space_at_once_share_one_worker(monkeypatch):
 def test_a_new_space_closes_the_old_worker_once(monkeypatch):
     builds = _Builds()
     monkeypatch.setattr(certify, "Worker", builds.factory())
-    monkeypatch.setattr(certify, "_workers", {})
+    monkeypatch.setattr(certify, "WORKERS", {})
     a = certify.worker("space-a")
     b = certify.worker("space-b")
-    assert a is not b and builds.closed == ["space-a"] and list(certify._workers) == ["space-b"]
+    assert a is not b and builds.closed == ["space-a"] and list(certify.WORKERS) == ["space-b"]

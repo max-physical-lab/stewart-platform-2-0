@@ -21,7 +21,7 @@ cal_file = _cal_file_fixture
 
 @pytest.fixture
 def slow_save(monkeypatch):
-    real = calwrites._save_zero
+    real = calwrites.save_zero
     state = {"hook": None, "calls": 0}
 
     def slow(base, zero, reason, geom=None, origin=None):
@@ -31,7 +31,7 @@ def slow_save(monkeypatch):
         time.sleep(0.75)  # a slow store write (a loaded disk: the fullsync median is 10-14 ms; this is the bad case)
         return real(base, zero, reason, geom, origin)
 
-    monkeypatch.setattr(calwrites, "_save_zero", slow)
+    monkeypatch.setattr(calwrites, "save_zero", slow)
     return state
 
 

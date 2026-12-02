@@ -34,10 +34,9 @@ def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypa
     crank: Any = object.__new__(Engine)  # the real Engine's stop methods, on the attributes they read
     crank.m, crank.lock, crank.log, crank.settle, crank.s = _Machine(sent), lock, lambda *a, **k: None, None, None
     crank.c_deg, crank.ramp_deg = None, None
-    live = power_live(crank)
+    live = power_live(crank, body={"_run": lambda self, page, msg, epoch=None: powerverb.power(self, msg)})  # the StopQueue's run: the real power path
     live.session = SimpleNamespace(runner=SimpleNamespace(lock=lock), host=SimpleNamespace(trim_frozen=False, cal=None))
     live.vision = None  # (no Follow in this test: the Stop's close is a no-op)
-    live._run = lambda page, msg, epoch=None: powerverb.power(live, msg)  # the StopQueue's run: the real power path
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
     monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg: applied.append(action))
@@ -85,16 +84,13 @@ def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_dri
     applies is refused (the trim's thaw would otherwise run before the trailing hold re-freezes); the token is given back once applied."""
     from host.contract import verbs
     from host.served import realcmd
-    from host.served.realstops import StopQueue
-    from tests.livestub import real_live
+    from tests.livestub import double_live
 
     gate = threading.Event()
     said: list[dict] = []
-    live = real_live(None, said.append)
+    live = double_live(said.append, body={"_run": lambda self, page, msg, epoch=None: (gate.wait(2.0), None)[1]})  # the Stop's state: applied when the test sets the gate
     live.policy = verbs.policy_for("real")
     live.vision = None
-    live.stops.queue = StopQueue(run=live.stops._run_stop, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start())
-    live._run = lambda page, msg, epoch=None: (gate.wait(2.0), None)[1]  # the Stop's state: applied when the test sets the gate
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
     assert live.command({"type": "stopScript"}, page=1) is True
     assert live.stops.pending() is True, "a stopScript took no pending token"
@@ -125,7 +121,6 @@ def test_a_thaw_is_refused_once_a_stop_came_since_the_start_or_while_a_stop_is_p
     assert host.trim_frozen is False, "a start with no Stop since did not thaw the freeze"
 
 
-
 def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch):
     """Round 10: a Stop admitted after start_trial's check and before its thaw (here inside `ready()`, a step before the thaw) keeps the
     freeze: the thaw is skipped (thaw_if_no_stop), and the Stop's trailing hold ends the trial, not a thaw that clears the Stop's freeze."""
@@ -134,7 +129,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
     import numpy as np
 
     from host.served import reallive
-    from tests.test_stop_trim_freeze import _live
+    from tests.test_stop_trim_freeze import make_live
 
     h = SimpleNamespace(trim_frozen=True, t=0.0, setpoint=np.zeros(6), trim=None, cal=None)
     holder: dict[str, Any] = {}
@@ -144,7 +139,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
         h.trim_frozen = True
         return (SimpleNamespace(home=np.zeros(6)),)
 
-    live = _live(cast(Any, h), ready=ready)
+    live = make_live(cast(Any, h), ready=ready)
     holder["live"] = live
     monkeypatch.setattr(reallive.realmodes, "plate_radius_mm", lambda plant: 1.0)
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
@@ -159,7 +154,7 @@ def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
     from typing import Any
 
     from host.served import reallive
-    from tests.test_stop_trim_freeze import _live
+    from tests.test_stop_trim_freeze import make_live
 
     h = SimpleNamespace(trim_frozen=True, mode=None, setpoint=None, trim=None, cal=None)
     holder: dict[str, Any] = {}
@@ -169,7 +164,7 @@ def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
             holder["live"].stops.epoch += 1
             host.trim_frozen = True
 
-    live = _live(cast(Any, h))
+    live = make_live(cast(Any, h))
     holder["live"] = live
     live.session.require_on = lambda: None
     reallive.RealLive.drive(cast(Any, live), "page", object(), cast(Any, _Rec()), None, None)
