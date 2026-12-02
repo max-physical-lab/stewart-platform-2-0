@@ -80,7 +80,7 @@ function build(app, link, first) {
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send);
   let pose = null, inspect = null;
-  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); cmd.run(link.send, 'move', null, { target, speed }, (e) => now.alert(String(e.message ?? e))); },
+  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); cmd.run(link.send, 'move', null, { target, speed }, (r) => refusals.refused(r)); },
     getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
   pose = posePanel({
     home: first.home, extent: first.space,
@@ -109,7 +109,7 @@ function build(app, link, first) {
   const poseCtl = poseControl(desk, { sw, pose, script });
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
-  const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (e) => now.alert(String(e.message ?? e))); // the simulated world's
+  const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed, twin }); // the sim beside the real machine (compare/shadow.js): nothing built without one
@@ -170,7 +170,7 @@ function build(app, link, first) {
     move.cancel();
     script.cancel();
     if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
-    if (send) cmd.run(link.send, 'mode', null, { mode: m }, (e) => now.alert(String(e.message ?? e)));
+    if (send) cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r));
     if (slider(m)) {
       pose.hint(targetHint(m, whyNot(gateOf())));
       pose.redraw(); // the target on the ghost and the sliders, its walls asked

@@ -159,7 +159,7 @@ def message(ns: argparse.Namespace) -> dict:
             msg.update(params(ns.params))
         elif getattr(ns, a.name, None) is not None:  # (c) argparse's dests are the args' names: computed, and an unset one is None
             msg[a.name] = getattr(ns, a.name)
-    return msg
+    return verbs.with_value_defaults(v, msg)  # the page fills the same defaults (one source: the verb row)
 
 
 def hub_url(hub: str) -> str:

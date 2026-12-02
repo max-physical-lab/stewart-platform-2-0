@@ -42,7 +42,7 @@ export function historyCard({ send, rev }) {
           }
           armed = null;
           restore.textContent = 'Restore'; restore.classList.remove('danger');
-          cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (e) => { words.textContent = String(e.message ?? e); words.hidden = false; });
+          cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (r) => { words.textContent = r.message; words.hidden = false; });
         }, { variant: 'quiet', size: 'sm', title: `the file as it was at rev ${r.rev}, as a new rev (drives off)` }), 'calrun.restore', 'cal-restore');
         const meta = [when(r.at), r.actor, `${n} key${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
         li.append(diff, el('div', { class: 'cal-what' }, el('span', { class: 'why', title: r.reason ?? '' }, r.reason ?? '—'), el('span', { class: 'meta' }, meta)), restore);

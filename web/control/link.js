@@ -12,7 +12,7 @@
 // pace by makeHandOn (playout.js). A handler that throws is logged and costs its own message only.
 import { makeLink as makeHwcLink } from 'hwc/operator/link.js';
 import { makeHandOn } from './playout.js';
-import { rowOf } from './verbmsg.js';
+import { cmd } from './proto/cmd.js';
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
@@ -45,11 +45,9 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
     },
   });
 
-  // a command refused here (down) answers as the host does: its type, its action when it has one, and its verb row's widget (the place: refusals.js route)
-  const refusedHere = (msg) => {
-    const widget = rowOf(msg.type, msg.action ?? null)?.widget;
-    return { re: msg.type, ...(msg.action !== undefined ? { action: msg.action } : {}), ...(widget ? { widget } : {}), message: 'not connected to the host: not sent' };
-  };
+  // a command refused here (down): the refusal the page shapes for a local refusal (proto/cmd.js refusalOf), so the place comes from
+  // its verb row's widget (refusals.js route), as a host refusal's does
+  const refusedHere = (msg) => cmd.refusalOf(msg.type, msg.action ?? null, 'not connected to the host: not sent');
   function send(msg) {
     if (!line.send(msg)) onRefused(refusedHere(msg)); // commands while down are refused, not queued
   }

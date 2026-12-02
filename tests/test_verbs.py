@@ -1,10 +1,13 @@
 """host/contract/verbs.py + host/contract/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
 
-from host.contract import verbs
+import pytest
+
+from host.contract import verbs, verbtable
 
 ROOT = Path(__file__).resolve().parents[1]
 STOP, REL, SS = ("power", "stop"), ("power", "release"), ("stopScript", None)
@@ -117,16 +120,28 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
     """Bug (a): the page's Balance press sends mode balance with no secs, and the host refuses it (realmodes.parse needs 0 < secs <= the
     trial bound). The mode row declares the bound and the trial's default for balance only (hello.verbs valueDefaults: the page fills it,
     any other mode is sent as it was), and the default is a message the host takes."""
-    from host.safety.trialmeter import TRIAL_MAX_S
     from host.served import realmodes
+    from host.safety.ladder import S1_MIN_SECS
     row = verbs.find({"type": "mode", "mode": "balance"})
     assert row is not None
     pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
     assert pub["valueDefaults"] == {"mode": {"balance": {"secs": 20.0}}}
-    assert pub["bounds"]["secs"] == [1.0, TRIAL_MAX_S]
-    assert [a.hi for a in row.args if a.name == "secs"] == [TRIAL_MAX_S]
+    assert "secs" not in pub.get("bounds", {})  # the (0, TRIAL_MAX_S] bound is realmodes.parse's alone (an inclusive row bound cannot say it)
     assert "defaults" not in pub  # a value default is per mode: the stream mode's message does not carry it
+    assert verbtable.BALANCE_TRIAL_S >= S1_MIN_SECS  # the default trial is one S1 can judge
     assert realmodes.parse({"mode": "balance", "secs": 20.0}).secs == 20.0
+
+
+@pytest.mark.parametrize("mode", ["balance", "stream"])
+@pytest.mark.parametrize("secs, ok", [(0.5, True), (120.0, True), (0.0, False), (-1.0, False), (120.5, False), (float("nan"), False)])
+def test_the_host_alone_bounds_secs_to_a_trial_for_every_mode(mode, secs, ok):
+    """Pins the bound's one owner: a (0, TRIAL_MAX_S] trial, on balance and on stream, from realmodes.parse (the page sends what it is given)."""
+    from host.served import realmodes
+    if ok:
+        assert realmodes.parse({"mode": mode, "secs": secs}).secs == secs
+    else:
+        with pytest.raises(ValueError, match="secs"):
+            realmodes.parse({"mode": mode, "secs": secs})
 
 
 def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
@@ -136,6 +151,16 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
     from host.session import modegate
     ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
     pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
-    msg = {"type": "mode", "mode": "balance", **pub["valueDefaults"]["mode"]["balance"]}
+    msg = json.loads((ROOT / "tests" / "fixtures" / "balance_press.json").read_text())  # the page's message (control_balance_press.test.mjs pins it)
     p = realmodes.plan(ready, msg)
     assert (p.stage, p.request.secs) == ("S1", 20.0)
+
+
+def test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone():
+    """One source for the default: `mode balance` without --secs sends the row's trial seconds, as the page's Balance press does; a
+    stream mode's message is left as it is."""
+    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance"}) == \
+        {"type": "mode", "mode": "balance", "secs": verbtable.BALANCE_TRIAL_S}
+    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "stream"}), {"type": "mode", "mode": "stream"}) == \
+        {"type": "mode", "mode": "stream"}
+    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance", "secs": 5.0})["secs"] == 5.0

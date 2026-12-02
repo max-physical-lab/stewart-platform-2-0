@@ -66,12 +66,15 @@ def _c(name: str, value: float | str | bool | None, limit: str, ok: object) -> C
     return Check(name, value, limit, bool(ok))
 
 
+S1_MIN_SECS = 10.0  # s: the shortest S1 trial that counts (its checks read the second half of a trial this long)
+
+
 def _balance_checks(s: Summary) -> list[Check]:
-    """S1's trial: ended done, at least 10 s, the second half inside 1.0 mm and 0.3° of home, no overrun, no lost reading."""
+    """S1's trial: ended done, at least S1_MIN_SECS, the second half inside 1.0 mm and 0.3° of home, no overrun, no lost reading."""
     tilt = max(s["roll_deg"], s["pitch_deg"])
     return [
         _c("ended", s["ended"], "done", s["ended"] == "done"),
-        _c("secs", s["secs"], ">= 10 s", s["secs"] >= 10),
+        _c("secs", s["secs"], f">= {S1_MIN_SECS:g} s", s["secs"] >= S1_MIN_SECS),
         _c("xyz from home", s["dev_mm"], "<= 1.0 mm", s["dev_mm"] <= 1.0),
         _c("roll, pitch", tilt, "<= 0.3 deg", tilt <= 0.3),
         _c("overrun", s["overrun"], "<= 0.5 %", s["overrun"] <= 0.005),

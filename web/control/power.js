@@ -42,7 +42,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
   const status = note();
-  const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (e) => status.set(String(e.message ?? e))); };
+  const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message)); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => twice('release', () => act('release')),
@@ -53,7 +53,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
   const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
-    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (e) => status.set(String(e.message ?? e))); }), { variant: 'primary' });
+    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message)); }), { variant: 'primary' });
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk

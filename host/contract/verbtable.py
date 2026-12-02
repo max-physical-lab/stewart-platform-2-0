@@ -13,8 +13,8 @@ from host.world.actions import BALL_ACTIONS  # the world's hand and its disturba
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
-TRIAL_MAX_S = 120.0  # s: a trial's bound (host/safety/trialmeter.py; tests/test_verbs.py pins the two equal: verbtable imports no numpy)
-BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; S1 needs 10 s or more: host/safety/ladder.py)
+BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= S1_MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
+# secs has no row bound: a row bound is inclusive and cannot say (0, TRIAL_MAX_S]; realmodes.parse is the one check for it.
 LENS_SECONDS = (1, 600)  # s: a hand-held lens recording's length (calrun.lens.record; the page and the host read it from hello.verbs)
 LENS_SECONDS_DEFAULT = 120
 GESTURE = "a continuous gesture of the page's; an agent uses move or run"
@@ -50,7 +50,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="the way out of a fault that needs no one at the machine (host/safety/recover.py)"),
     Verb("power", "reboot", rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG", summary="boot one leg's drive again (its crank angle unknown, its drive off)"),
     # ---- motion and modes ----
-    Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@ secs?:num[1,{TRIAL_MAX_S:g}] scale?:num record?:slug base?:str"), widget="bar.modes",
+    Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str"), widget="bar.modes",
          value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
          cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K]",
          summary="switch the mode; balance on the real machine is a timed trial (secs, scale, record)"),

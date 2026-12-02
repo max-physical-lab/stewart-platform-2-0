@@ -536,12 +536,6 @@
       "base?": "str"
     },
     "summary": "switch the mode; balance on the real machine is a timed trial (secs, scale, record)",
-    "bounds": {
-      "secs": [
-        1.0,
-        120.0
-      ]
-    },
     "choices": {
       "mode": [
         "idle",

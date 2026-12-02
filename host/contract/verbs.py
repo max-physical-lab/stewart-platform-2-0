@@ -220,6 +220,16 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
             for v in on(kind) if rig in v.rigs]
 
 
+def with_value_defaults(v: Verb | None, msg: dict) -> dict:
+    """msg with the row's value defaults filled where it leaves the arg out (the page does the same: web/control/verbmsg.js). One source
+    for both: the CLI's `mode balance` gets the trial seconds the page's Balance press gets."""
+    out = dict(msg)
+    for enum, value, arg, dflt in (v.value_defaults if v else ()):
+        if out.get(enum) == value and arg not in out:
+            out[arg] = dflt
+    return out
+
+
 def _value_defaults(v: Verb) -> dict:
     """hello.verbs valueDefaults: {enum arg: {its value: {arg: default}}} (a row's value_defaults, grouped)."""
     out: dict = {}

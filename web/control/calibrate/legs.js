@@ -25,7 +25,7 @@ export function legsCard({ send, rev }) {
   // value the row's bounds refuse is said here, not sent (the host would refuse it too)
   const out = (type, action, values) => {
     say.textContent = '';
-    cmd.run(send, type, action, values, (e) => { say.textContent = String(e.message ?? e); });
+    cmd.run(send, type, action, values, (r) => { say.textContent = r.message; });
   };
   // a typed value is kept as typed (snap false) and an out-of-range one reaches the host's refusal (overflow): out() says it
   const ma = numberField({ label: { text: 'run current, mA', hidden: true }, min: 100, max: 3000, step: 50, value: 1000, snap: false, overflow: true,
