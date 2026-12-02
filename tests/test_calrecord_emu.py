@@ -39,7 +39,7 @@ def cal(tmp_path, monkeypatch):
 
 def test_can_on_the_emulator_is_what_analyse_can_passes(sess, cal):
     calrecord.start(SimpleNamespace(session=sess), None, {"step": "can"})
-    o = analyse_can(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]
+    o = analyse_can(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     assert o.ok, [(c.name, c.value, c.limit) for c in o.checks if not c.ok]
 
 
@@ -72,7 +72,7 @@ def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
     for _ in range(H5_REPEATS):
         _home(sess)
         calrecord.start(SimpleNamespace(session=sess), None, {"step": "h5"})
-    o = analyse_h5(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]
+    o = analyse_h5(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     # the landing spread is the bench's to decide (docs/bringup.md H5: the sim's back-drive is 0, a free fall): released from home (z 32.5; before that, home was the rest pose and a release barely fell) the emulated plate lands in more than one resting configuration
     # (seed 3: [62.2, 48.2, 74.5, 41.3, 61.3, 55.8] deg three times in four, another the fourth). It is computed, not judged here.
     spread = [c for c in o.checks if c.name == "landing spread, worst leg (deg)"]

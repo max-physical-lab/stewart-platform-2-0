@@ -13,9 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 STOP, REL, SS = ("power", "stop"), ("power", "release"), ("stopScript", None)
 
 # host/session/policy.py before the table (3ba6e417 :20-36, :44-50), literally
-OLD_SIM = dict(urgent={STOP, REL}, coalesced={"stream", "ranges"}, drives={"mode", "stream", "move", "script", "power"},
-               free={STOP, REL, SS, ("sim", "undisturb"), ("ranges", None), ("sim", "preview")}, pausing={("sim", "pause")},
-               with_action={"power", "sim"}, refusal_action={"sim"})
+OLD_SIM = dict(
+    urgent={STOP, REL},
+    coalesced={"stream", "ranges"},
+    drives={"mode", "stream", "move", "script", "power"},
+    free={STOP, REL, SS, ("sim", "undisturb"), ("ranges", None), ("sim", "preview")},
+    pausing={("sim", "pause")},
+    with_action={"power", "sim"},
+    refusal_action={"sim"},
+)
 OLD_REAL = dict(OLD_SIM, drives=OLD_SIM["drives"] | {"record"}, free={STOP}, pausing=set(), refusal_action=set())
 OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STOP, REL, SS}
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
@@ -26,12 +32,42 @@ READY = ("readiness", "get")  # every page's, paused too
 VISION, VISION_LIVE, VISION_MEASURE = ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure")  # 11-30: the machines', free (host/camera/visioncal.py)
 VISION_TAU = ("cal", "vision.tau")  # 12-01: the camera's offset from the motion Live streamed (free: it reads the camera and the encoders)
 JOB_STOP = ("calrun", "job.stop")  # 12-02: a Stop of the calibration job or the lens record, every page's (host/calrun/caljobs.py stop)
-REC = (("rec", "start"), ("rec", "end"), ("runs", "list"))  # 12-02: the session recording and the runs' list, every page's (passive: they tap or read, move nothing: host/served/realsessionrec.py, host/served/realruns.py)
+REC = (
+    ("rec", "start"),
+    ("rec", "end"),
+    ("runs", "list"),
+)  # 12-02: the session recording and the runs' list, every page's (passive: they tap or read, move nothing: host/served/realsessionrec.py, host/served/realruns.py)
 VISION_STILL = ("cal", "vision.still")  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
 DELIBERATE = {
-    ("free", "real"): ({SS, TAKE, READY, ("ranges", None), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status"), VISION, VISION_LIVE, VISION_MEASURE, VISION_TAU, VISION_STILL, JOB_STOP, *REC}, set()),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
+    ("free", "real"): (
+        {
+            SS,
+            TAKE,
+            READY,
+            ("ranges", None),
+            ("cal", "status"),
+            ("cal", "history"),
+            ("cal", "diff"),
+            ("cal", "job"),
+            ("cal", "next"),
+            SHADOW_ON,
+            SHADOW_OFF,
+            ("ladder", "status"),
+            VISION,
+            VISION_LIVE,
+            VISION_MEASURE,
+            VISION_TAU,
+            VISION_STILL,
+            JOB_STOP,
+            *REC,
+        },
+        set(),
+    ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive
-    ("with_action", "real"): ({"claim", "readiness", "script", "calrun", "fw", "cal", "shadow", "ladder", "rec", "runs"}, {"sim"}),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; shadow; ladder
+    ("with_action", "real"): (
+        {"claim", "readiness", "script", "calrun", "fw", "cal", "shadow", "ladder", "rec", "runs"},
+        {"sim"},
+    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; shadow; ladder
 }
 
 
@@ -47,7 +83,11 @@ def test_derived_policy_equals_previous_except_listed():
     assert emu.pausing == {("sim", "pause")} and not real.pausing and emu.with_action - real.with_action == {"sim"}
     assert emu.free - real.free == {("sim", "undisturb"), ("sim", "preview")} and real.free <= emu.free  # (every page may end a disturbance, as on the SIM)
     assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)
-    assert verbs.taken("emu") - OLD_TAKEN == {("claim", None), READY, ("ladder", "status"), ("calrun", "job.stop"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "vision"), ("rec", "end"), ("runs", "list")} and OLD_TAKEN <= verbs.taken("emu")  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
+    assert (
+        verbs.taken("emu") - OLD_TAKEN
+        == {("claim", None), READY, ("ladder", "status"), ("calrun", "job.stop"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "vision"), ("rec", "end"), ("runs", "list")}
+        and OLD_TAKEN <= verbs.taken("emu")
+    )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
     assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {"readiness", "calrun", "fw", "cal", "shadow", "ladder", "rec", "runs"}  # (no legs type; no rally or return type)
 
 
@@ -64,6 +104,7 @@ def test_every_verb_has_a_handler_on_its_kind():
     """The registry is the dispatch (host/served/realcmd.py REAL_HANDLERS, one table for emu and real): every row on a kind has one, and
     every handler names a verb (tests/test_handler_registry.py checks the handlers themselves)."""
     from host.served import realcmd
+
     acted = {"claim", "claim.take", "sim.pause"}  # acted on at admission (the lease; a simulated machine's pause): no handler
     table, kinds = realcmd.REAL_HANDLERS, ("emu", "real")
     for kind in kinds:
@@ -76,7 +117,7 @@ def test_every_verb_has_a_handler_on_its_kind():
 
 def test_allowed_names_where_a_verb_is():
     pause = verbs.find({"type": "sim", "action": "pause", "on": True})
-    assert pause is not None and verbs.allowed(pause, "real", "platform").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]
+    assert pause is not None and verbs.allowed(pause, "real", "platform").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]  # allowed() is None for an allowed verb; the assertion wants the refusal text, so None fails here
     assert verbs.allowed(pause, "emu", "platform") is None
     stream = verbs.find({"type": "stream", "target": [0] * 6})
     assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu", "crank-level") is None  # every kind, both rigs
@@ -96,9 +137,11 @@ def test_hello_verbs_filtered_by_kind_and_rig():
 
 
 def test_verbs_imports_nothing_heavy():
-    code = ("import sys; sys.path.insert(0, %r)\nimport host.contract.verbs, host.contract.verbtable\nhost.contract.verbs.rows()\n"
-            "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.safety.powerrules\n"
-            "print(a, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))") % str(ROOT)
+    code = (
+        "import sys; sys.path.insert(0, %r)\nimport host.contract.verbs, host.contract.verbtable\nhost.contract.verbs.rows()\n"
+        "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.safety.powerrules\n"
+        "print(a, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))"
+    ) % str(ROOT)
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[] []", r.stdout  # (powerrules reads wiremsg, which has numpy: no simulator)
@@ -124,6 +167,7 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
     any other mode is sent as it was), and the default is a message the host takes."""
     from host.served import realmodes
     from host.safety.ladder import S1_MIN_SECS
+
     row = verbs.find({"type": "mode", "mode": "balance"})
     assert row is not None
     pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
@@ -139,6 +183,7 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
 def test_the_host_alone_bounds_secs_to_a_trial_for_every_mode(mode, secs, ok):
     """Pins the bound's one owner: a (0, TRIAL_MAX_S] trial, on balance and on stream, from realmodes.parse (the page sends what it is given)."""
     from host.served import realmodes
+
     if ok:
         assert realmodes.parse({"mode": mode, "secs": secs}).secs == secs
     else:
@@ -151,6 +196,7 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
     machine that passes the gate: the host starts the S1 trial (before the fix the host refused it: 'secs None')."""
     from host.served import realmodes
     from host.session import modegate
+
     ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
     msg = json.loads((ROOT / "tests" / "fixtures" / "balance_press.json").read_text())  # the page's message (control_balance_press.test.mjs pins it)
     p = realmodes.plan(ready, msg)
@@ -160,10 +206,8 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
 def test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone():
     """One source for the default: `mode balance` without --secs sends the row's trial seconds, as the page's Balance press does; a
     stream mode's message is left as it is."""
-    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance"}) == \
-        {"type": "mode", "mode": "balance", "secs": verbtable.BALANCE_TRIAL_S}
-    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "stream"}), {"type": "mode", "mode": "stream"}) == \
-        {"type": "mode", "mode": "stream"}
+    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance"}) == {"type": "mode", "mode": "balance", "secs": verbtable.BALANCE_TRIAL_S}
+    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "stream"}), {"type": "mode", "mode": "stream"}) == {"type": "mode", "mode": "stream"}
     assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance", "secs": 5.0})["secs"] == 5.0
 
 

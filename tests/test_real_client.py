@@ -128,7 +128,7 @@ def test_power_stop_does_not_claim():
             a = await off_loop(hc.Client, client_url(c))
             claims = []
             real_claim = hc.Client.claim
-            hc.Client.claim = lambda self, *x, **k: claims.append(self) or real_claim(self, *x, **k)  # pyright: ignore[reportAttributeAccessIssue]
+            hc.Client.claim = lambda self, *x, **k: claims.append(self) or real_claim(self, *x, **k)
             try:
                 await off_loop(real_claim, a)
                 with pytest.raises(SystemExit):  # (the cold machine's G474 refuses the Stop itself: a refusal, not the lease's)

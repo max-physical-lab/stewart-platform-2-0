@@ -45,8 +45,7 @@ def _stepped(R, base=10.0004):
     z 30, turned by R; a triangle soup of the two boxes, faces outward."""
     box = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float)
     h = ConvexHull(box)
-    f = np.array([s if np.cross(*box[s[1:]] - box[s[0]]) @ (box[s].mean(0) - 0.5) > 0 else s[::-1]
-                  for s in h.simplices])
+    f = np.array([s if np.cross(*box[s[1:]] - box[s[0]]) @ (box[s].mean(0) - 0.5) > 0 else s[::-1] for s in h.simplices])
     lower, upper = box * [40, 20, base], box * [10, 20, 30 - base] + [0, 0, base]
     return np.vstack([lower, upper]) @ R.T, np.vstack([f, f + 8])
 
@@ -55,7 +54,7 @@ def _stepped(R, base=10.0004):
 def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
     """Any turn (float noise on the step's face), its face off the 0.001 grid,
     the step facing up or down (the L upside down)."""
-    R = Rotation.random(random_state=seed).as_matrix()  # pyright: ignore[reportCallIssue]  # the legacy RandomState stream: not in scipy's stubs (rng= draws another)
+    R = Rotation.random(random_state=seed).as_matrix()  # the legacy RandomState stream: rng= draws another
     pts, faces = _stepped(R)
     for w in (R[:, 2], -R[:, 2]):
         cut = steps(pts, faces, w)
@@ -66,13 +65,14 @@ def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
         assert max(float(np.ptp(p @ R[:, 2])) for p in cut) < 30 - 10.0004 + 2e-3  # the prong's piece: the prong
 
 
-@pytest.mark.parametrize("name", ["legs/leg_0/rod_yoke/clamp_a", "legs/leg_0/rod_yoke/clamp_b",
-                                  "legs/leg_1/crank_yoke/clamp_a", "legs/leg_1/rod/end_plate_a",
-                                  "legs/leg_1/drive/motor_block"])  # an odd leg's: its drive mirrored
+@pytest.mark.parametrize(
+    "name", ["legs/leg_0/rod_yoke/clamp_a", "legs/leg_0/rod_yoke/clamp_b", "legs/leg_1/crank_yoke/clamp_a", "legs/leg_1/rod/end_plate_a", "legs/leg_1/drive/motor_block"]
+)  # an odd leg's: its drive mirrored
 def test_a_parts_tessellation_faces_out(name):
     """The CAD's own parts (reversed faces were inward, and twin/cuts.py's step
     side flipped): the signed volume of the triangles is the solid's."""
     from twin.proxies import tessellation
+
     part = _part(name)
     V, F = tessellation(part)
     a, b, c = (V[F[:, i]] for i in range(3))
@@ -89,6 +89,7 @@ def _part(name):
 
     from space.scene import ASSETS
     from twin.model import load_model  # OCP and the STEP only here
+
     if not _MODEL:
         _MODEL.extend(load_model())
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
@@ -101,6 +102,7 @@ def test_end_plate_a_is_three_slabs_that_hold_the_part(name):
     the sampled interior of every triangle, the ungrown hulls summing to well under the one hull's 2.4x."""
     from twin.outer import outer
     from twin.proxies import PAD, RULES, tessellation
+
     rule, part = RULES["end_plate_a"], _part(name)
     V, F = tessellation(part)
     cut = split(V, F, rule.split)
@@ -119,14 +121,14 @@ def _lattice_box(nx, ny, nz):
 
     def v(p):
         return ids.setdefault(p, len(ids))
+
     n = (nx, ny, nz)
     for ax in range(3):
         u, w = (ax + 1) % 3, (ax + 2) % 3
         for side in (0, n[ax]):
             for i in range(n[u]):
                 for j in range(n[w]):
-                    q = [[side if k == ax else (i + a if k == u else j + b) for k in range(3)]
-                         for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+                    q = [[side if k == ax else (i + a if k == u else j + b) for k in range(3)] for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
                     a, b, c, d = (v(tuple(p)) for p in q)
                     tri += [[a, b, c], [a, c, d]]
     pts = np.array(sorted(ids, key=ids.__getitem__), float)
@@ -176,6 +178,7 @@ def test_a_face_on_a_cut_plane_keeps_its_vertices():
 
 def test_fatness_is_the_hulls_volume_over_the_parts():
     from twin.proxies import fatness
+
     assert fatness(*_box([0, 0, 0], [2, 3, 4])) == pytest.approx(1.0)
     pts, faces = _stepped(np.eye(3), base=10.0)  # an L: 40×20×10 base, 10×20×20 prong (the hull adds a wedge)
     assert fatness(pts, faces) == pytest.approx((40 * 20 * 10 + 10 * 20 * 20 + 0.5 * 30 * 20 * 20) / (40 * 20 * 10 + 10 * 20 * 20))
@@ -188,6 +191,7 @@ def test_a_whole_hull_past_the_limit_says_why_and_one_within_it_says_nothing():
     """The rules' fat_ok marks (twin/proxies.py): a part whose hull is past FAT is marked, one within it is not
     (a stale mark hides the next growth). The parts the plain STEP has (LATER come over it)."""
     from twin.proxies import FAT, RULES, fatness, tessellation
+
     seen = 0
     for role, rule in RULES.items():
         if rule.shape != "hull" or rule.split > 1 or rule.axis or role in LATER:

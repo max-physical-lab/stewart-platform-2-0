@@ -52,11 +52,12 @@ def _fma_intrinsic(typingctx, a, b, c):
         f64 = ir.DoubleType()
         llvm_fma = builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64]))
         return builder.call(llvm_fma, args)
+
     return types.float64(types.float64, types.float64, types.float64), codegen
 
 
 # a·b + c rounded once (llvm.fma: the fmadd BLAS's dgemm and numpy's einsum issue); numba drops the typingctx argument
-fma: Callable[[float, float, float], float] = _fma_intrinsic  # pyright: ignore[reportAssignmentType]
+fma: Callable[[float, float, float], float] = _fma_intrinsic  # pyright: ignore[reportAssignmentType]  # numba's intrinsic takes a typingctx argument this Callable type leaves out
 
 
 # inputs are read-only types: a read-only array (a frozen constant) is accepted as numpy accepted it
@@ -86,9 +87,7 @@ def rpy_matrix(roll, pitch, yaw):
     sr, cr = _sincos(roll * DEG)
     sp, cp = _sincos(pitch * DEG)
     sy, cy = _sincos(yaw * DEG)
-    return (cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr,
-            sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr,
-            -sp, cp * sr, cp * cr)
+    return (cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr, sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr, -sp, cp * sr, cp * cr)
 
 
 @_njit(cache=True, error_model="numpy", nogil=True)
@@ -110,9 +109,9 @@ def fill_candidates(pose, center, K, cand, ok):
     for i in range(K.shape[0]):
         k = K[i]
         w0, w1, w2 = k[0], k[1], k[2]
-        u0 = ((fma(w2, r02, fma(w1, r01, w0 * r00)) + t0) - k[3])  # mount i at Tp·M_i: its upper center
-        u1 = ((fma(w2, r12, fma(w1, r11, w0 * r10)) + t1) - k[4])
-        u2 = ((fma(w2, r22, fma(w1, r21, w0 * r20)) + t2) - k[5])
+        u0 = (fma(w2, r02, fma(w1, r01, w0 * r00)) + t0) - k[3]  # mount i at Tp·M_i: its upper center
+        u1 = (fma(w2, r12, fma(w1, r11, w0 * r10)) + t1) - k[4]
+        u2 = (fma(w2, r22, fma(w1, r21, w0 * r20)) + t2) - k[5]
         a = fma(u2, k[8], u0 * k[6]) + u1 * k[7]
         b = fma(u2, k[11], u0 * k[9]) + u1 * k[10]
         h = math.hypot(a, b)

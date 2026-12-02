@@ -33,16 +33,23 @@ TRY = 8  # samples between two tries of the in-space route from where the line i
 MAX_SAMPLES = 3000  # 450 mm / deg of travel at most
 
 
-def by_cranks(mover: Space, ik: CrankIK, start: ArrayLike, target: ArrayLike, margin: float,
-              cancelled: Callable[[], bool], progress: Callable[[str, float], None],
-              route_from: Callable[[NDArray[np.float64]], list[NDArray[np.float64]]]) -> list[NDArray[np.float64]]:
+def by_cranks(
+    mover: Space,
+    ik: CrankIK,
+    start: ArrayLike,
+    target: ArrayLike,
+    margin: float,
+    cancelled: Callable[[], bool],
+    progress: Callable[[str, float], None],
+    route_from: Callable[[NDArray[np.float64]], list[NDArray[np.float64]]],
+) -> list[NDArray[np.float64]]:
     """Waypoints [start, …, target]: along the crank line (start's angles to target's, each on the pose-0
     branch) while the rule holds, then the in-space route `route_from(c)` (its waypoints after c, ending at
     the target) from the first point c it certifies. ValueError: refused (why)."""
     a, b = np.asarray(start, float), np.asarray(target, float)
     # kin/crank.py is untyped (outside the strict set): its two calls typed here
-    solve = cast(Callable[[NDArray[np.float64]], NDArray[np.float64]], ik.solve)  # pyright: ignore[reportUnknownMemberType]
-    forward = cast(Callable[..., NDArray[np.float64]], ik.forward)  # pyright: ignore[reportUnknownMemberType]
+    solve = cast(Callable[[NDArray[np.float64]], NDArray[np.float64]], ik.solve)
+    forward = cast(Callable[..., NDArray[np.float64]], ik.forward)
     qa, qb = solve(a), solve(b)
     rule, step = Exit(margin), np.array([WAY_STEP[0]] * 3 + [WAY_STEP[1]] * 3)
     m = mover

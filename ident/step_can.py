@@ -24,14 +24,18 @@ from host.safety.powerrules import REST
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
 H5_PASS, H5_WARN, H5_FELL = 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
 
-RECIPE_CAN = ("Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/machine/realmachine.py):\n"
-              "  from host.calrun.canpoll import poll_can; import time, json\n"
-              "  json.dump(poll_can(m, time.sleep, tec=…, rec=…, addresses=[…6 CAN ids…], firmware='…'), open('<dir>/runs/can.json','w'))\n"
-              "(TEC/REC from the G474's CAN peripheral; one unanswered request per drive: lessons-from-1.0 A)")
-RECIPE_H5 = ("H5, plate at home, drives enabled: move to home, record 0x35->crank deg of all six, cut the drives' power (`release`),\n"
-             "wait until the plate rests, record the six again; 10 repeats (vary the start pose a little). Write\n"
-             "  <dir>/runs/h5.json = {\"home_deg\": [[6]x10], \"landing_deg\": [[6]x10], \"creep_deg_per_h\": null | [6]}\n"
-             "Hand on the supply; a power-down only from home.")
+RECIPE_CAN = (
+    "Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/machine/realmachine.py):\n"
+    "  from host.calrun.canpoll import poll_can; import time, json\n"
+    "  json.dump(poll_can(m, time.sleep, tec=…, rec=…, addresses=[…6 CAN ids…], firmware='…'), open('<dir>/runs/can.json','w'))\n"
+    "(TEC/REC from the G474's CAN peripheral; one unanswered request per drive: lessons-from-1.0 A)"
+)
+RECIPE_H5 = (
+    "H5, plate at home, drives enabled: move to home, record 0x35->crank deg of all six, cut the drives' power (`release`),\n"
+    "wait until the plate rests, record the six again; 10 repeats (vary the start pose a little). Write\n"
+    '  <dir>/runs/h5.json = {"home_deg": [[6]x10], "landing_deg": [[6]x10], "creep_deg_per_h": null | [6]}\n'
+    "Hand on the supply; a power-down only from home."
+)
 
 
 def cold(zero=None, ball=None):
@@ -42,6 +46,7 @@ def cold(zero=None, ball=None):
     from plant.plant import Plant  # lazy: defers coal/mujoco/numba/scipy
     from host.session.host import Host  # lazy: defers numba
     from host.session.runner import Runner  # lazy: defers numba
+
     p = Plant(ball, powered=False)
     p.advance(1.5)
     land = p.cranks()[0] - p.q0
@@ -79,8 +84,7 @@ def analyse_can(ctx: Ctx) -> Outcome:
         else:
             o.check(f"bus {k.upper()}", v, "== 0", v == 0)
     o.values = {"state": last["state"], "q_deg": q[-1].tolist(), "firmware": d.get("firmware")}
-    o.sections = {"can": {"addresses": ids, "firmware": d.get("firmware"), "tec": d.get("tec"), "rec": d.get("rec"),
-                          "landing_q_deg": q[-1].tolist()}}
+    o.sections = {"can": {"addresses": ids, "firmware": d.get("firmware"), "tec": d.get("tec"), "rec": d.get("rec"), "landing_q_deg": q[-1].tolist()}}
     o.next = ["Next: h5 (the power-off back-drive test, hand on the supply). The CAN address <-> leg mapping is still the user's: legmap reports it."]
     return o
 
@@ -89,6 +93,7 @@ def record_h5(ctx: Ctx) -> None:
     from host.session.host import Follow  # lazy: defers numba
 
     from host.cal.calibrate import HOME  # lazy: defers numba
+
     p, host, run, _ = cold(ctx.world.zero)
     machine: Any = run.machine  # the C machine (power), not only Runner's Stepped
     run.advance(p.t + 0.1)
@@ -99,7 +104,7 @@ def record_h5(ctx: Ctx) -> None:
         run.advance(p.t + 0.2)
         start = host.setpoint.copy()
         target = HOME + np.r_[rng.uniform(-3, 3, 2), rng.uniform(-2, 2), rng.uniform(-0.5, 0.5, 2), 0.0]  # a repeat of "home" to a few mm
-        host.mode = Follow(lambda s, a=start, b=target: a + (b - a) * smoothstep(s / 1.5), 1.5)  # pyright: ignore[reportAttributeAccessIssue]
+        host.mode = Follow(lambda s, a=start, b=target: a + (b - a) * smoothstep(s / 1.5), 1.5)
         run.advance(p.t + 2.2)
         home.append(np.degrees(run.machine.status().q))
         machine.power("release")
@@ -109,8 +114,7 @@ def record_h5(ctx: Ctx) -> None:
                 break
             run.advance(p.t + 0.25)
         landed.append(np.degrees(run.machine.status().q))
-    durable.replace_file(ctx.path("h5.json"), json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(),
-                                                          "creep_deg_per_h": None}).encode())
+    durable.replace_file(ctx.path("h5.json"), json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(), "creep_deg_per_h": None}).encode())
 
 
 def analyse_h5(ctx: Ctx) -> Outcome:
@@ -120,16 +124,17 @@ def analyse_h5(ctx: Ctx) -> Outcome:
     spread = float(np.ptp(land, axis=0).max())
     fell = float(np.abs(land - home).max(1).mean())
     o.check("repeats", len(land), f">= {H5_REPEATS}", len(land) >= H5_REPEATS)
-    o.check("plate fell to the blocks (deg of crank, mean)", fell, f">= {H5_FELL}", fell >= H5_FELL,
-            note="it did not fall: back-drive holds it up -> homing B/D/E (the user's call), not A")
-    o.under("landing spread, worst leg (deg)", spread, H5_PASS, warn_at=H5_WARN,
-            note=f"the window is +-{WINDOW_DEG:g} deg; above half of it the blocks are not repeatable enough for A")
+    o.check("plate fell to the blocks (deg of crank, mean)", fell, f">= {H5_FELL}", fell >= H5_FELL, note="it did not fall: back-drive holds it up -> homing B/D/E (the user's call), not A")
+    o.under("landing spread, worst leg (deg)", spread, H5_PASS, warn_at=H5_WARN, note=f"the window is +-{WINDOW_DEG:g} deg; above half of it the blocks are not repeatable enough for A")
     creep = d.get("creep_deg_per_h")
     if creep is not None:
         o.under("creep unpowered (deg/h)", float(np.abs(creep).max()), 1.0, note="decides B only if it did not fall")
     o.values = {"spread_deg": spread, "fell_deg": fell, "landing_mean_deg": land.mean(0).tolist()}
-    o.sections = {"homing": {"option": "A+C", "landing_deg": land.mean(0).tolist(), "landing_spread_deg": spread,
-                             "h5": {"repeats": len(land), "fell_deg": fell, "creep_deg_per_h": creep}, "backdrive_nm": None}}
-    o.next = ["Back-drive friction per crank is still the sim's 0 (a placeholder): the fall's dynamics are not mined yet.",
-              "Next: legmap (marker camera on, plate at home; others held, <= 1 A, +-3 deg)."]
+    o.sections = {
+        "homing": {"option": "A+C", "landing_deg": land.mean(0).tolist(), "landing_spread_deg": spread, "h5": {"repeats": len(land), "fell_deg": fell, "creep_deg_per_h": creep}, "backdrive_nm": None}
+    }
+    o.next = [
+        "Back-drive friction per crank is still the sim's 0 (a placeholder): the fall's dynamics are not mined yet.",
+        "Next: legmap (marker camera on, plate at home; others held, <= 1 A, +-3 deg).",
+    ]
     return o

@@ -22,10 +22,10 @@ def _defs(tree: ast.Module) -> dict[str, ast.stmt | list[str]]:
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             out[node.name] = node
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and all(
-                isinstance(t, ast.Name) for t in (node.targets if isinstance(node, ast.Assign) else [node.target])):
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and all(isinstance(t, ast.Name) for t in (node.targets if isinstance(node, ast.Assign) else [node.target])):
             for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
-                out[t.id] = node  # type: ignore[union-attr]
+                if isinstance(t, ast.Name):  # the guard above: every target is a Name
+                    out[t.id] = node
         elif not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)):  # (the module's docstring: no effect)
             rest.append(ast.dump(node))
     out[MODULE] = rest
@@ -48,8 +48,7 @@ def changed(old: str | None, new: str | None) -> set[str] | None:
         return None
     dump = lambda d, k: None if k not in d else ast.dump(d[k])
     diff = {k for k in (a.keys() | b.keys()) - {MODULE} if dump(a, k) != dump(b, k)}
-    names = {k: {n.id for n in ast.walk(v) if isinstance(n, ast.Name)} | {x.arg for x in ast.walk(v) if isinstance(x, ast.arg)}
-             for k, v in b.items() if k != MODULE and isinstance(v, ast.AST)}
+    names = {k: {n.id for n in ast.walk(v) if isinstance(n, ast.Name)} | {x.arg for x in ast.walk(v) if isinstance(x, ast.arg)} for k, v in b.items() if k != MODULE and isinstance(v, ast.AST)}
     grew = True
     while grew:  # a definition that names a changed one is changed
         more = {k for k, ns in names.items() if k not in diff and ns & diff}

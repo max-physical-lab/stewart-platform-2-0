@@ -47,10 +47,10 @@ from fnmatch import fnmatchcase
 from typing import NamedTuple
 
 import numpy as np
-from OCP.BRep import BRep_Tool  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
-from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
-from OCP.TopExp import TopExp_Explorer  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
-from OCP.TopLoc import TopLoc_Location  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
+from OCP.BRep import BRep_Tool
+from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
 
@@ -121,13 +121,11 @@ RULES = {
 }
 # role -> Rule; a part matched by a `*` pattern gets a proxy of its own,
 # named after it (frame/walls/wall_0: px_wall_0)
-FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/cover"], "hull"),
-         "wall": Rule(["frame/walls/*"], "slab")}
+FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/cover"], "hull"), "wall": Rule(["frame/walls/*"], "slab")}
 # every proxy contact: as stiff as the R1 stop (space/constrain.py LIMIT_SOLREF,
 # MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium). The ball's
 # geom has priority 1 (hw/ball.py): its own parameters win where it hits a proxy
-CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
-           "friction": "0.3 0.005 0.0001"}
+CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001", "friction": "0.3 0.005 0.0001"}
 DYN = 4  # the proxies' contype and conaffinity bit (the plate cylinder's too): the ball's is 1, the
 # parts' and table's for the ball PARTS 2 (plant/hit.py), so neither meets a proxy through it
 RGBA = "1 0.4 0.1 0.3"
@@ -165,7 +163,7 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
     ex = TopExp_Explorer(part.solid.wrapped, TopAbs_FACE)
     while ex.More():
         loc = TopLoc_Location()
-        tri = BRep_Tool.Triangulation_s(TopoDS.Face(ex.Current()), loc)  # pyright: ignore[reportAttributeAccessIssue]  # TopoDS.Face: the stubs miss the static cast
+        tri = BRep_Tool.Triangulation_s(TopoDS.Face(ex.Current()), loc)
         if tri is not None:
             tr, base = loc.Transformation(), len(pts)
             # OCCT orders a face's nodes by its surface's normal: a reversed face (or a mirroring Location)
@@ -225,8 +223,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
 def _jobs(rig: dict, names: dict) -> list:
     """(geom name, its leg or None, rule, the catalog names of its parts): every leg's rules, then the frame's (a wildcard rule
     covers each matching part on its own)."""
-    jobs = [(name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts])
-            for g in rig["legs"] for role, rule in RULES.items()]
+    jobs = [(name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts]) for g in rig["legs"] for role, rule in RULES.items()]
     for role, rule in FRAME.items():
         each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
         jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
@@ -282,10 +279,8 @@ def geoms(parent: ET.Element, body: str, proxies: dict) -> None:
         at = parent
         if body == "world":
             want = static(px)
-            at = next((b for b in parent.findall("body") if b.get("name") == want), None) \
-                or ET.SubElement(parent, "body", name=want)
-        ET.SubElement(at, "geom", {"type": "mesh", "mesh": nm, "name": nm, "contype": str(DYN),
-                                   "conaffinity": str(DYN), "group": "3", "rgba": RGBA, **CONTACT})
+            at = next((b for b in parent.findall("body") if b.get("name") == want), None) or ET.SubElement(parent, "body", name=want)
+        ET.SubElement(at, "geom", {"type": "mesh", "mesh": nm, "name": nm, "contype": str(DYN), "conaffinity": str(DYN), "group": "3", "rgba": RGBA, **CONTACT})
 
 
 def static(px: dict) -> str:

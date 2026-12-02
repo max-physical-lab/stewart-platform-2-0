@@ -76,7 +76,7 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
     """The pose (mm, deg) the plate stands at when the host holds setpoint sp, after a min-jerk move of `move` s."""
     sp = np.asarray(sp, float)
     t = _trial(plant_of(w), w, lambda _, e: np.zeros(6), np.zeros(6), cal)  # (the ball stays parked)
-    t.host.mode = Follow(lambda u: sp * smoothstep(u / move))  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
+    t.host.mode = Follow(lambda u: sp * smoothstep(u / move))
     log = t.run(move + SETTLE + read)
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
 
@@ -106,7 +106,7 @@ def run_stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), ke
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     sim = assemble(np.random.default_rng(0), plant=p, usb=False, sensor=sensor, events=[(t0 + t, fn) for t, fn in taps], zero=w.zero, cam_off=w.cam, host_cal=cal, keep=keep)
     machine, host = sim.machine, sim.host
-    host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
+    host.mode = Follow(pose_of_t)
     rec = Recorder().attach(host, machine)
     sim.runner.advance(t0 + seconds)
     run = rec.run(latency=w.camera.latency)

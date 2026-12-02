@@ -240,7 +240,7 @@ def snapshot(live: LiveLike) -> Snapshot:
 def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
     """The session's facts and the calibration's (read by _calibration); raises on a read that fails (snapshot says why)."""
     doc, steps = _calibration(kind)
-    twin: Sequence[TiltPlant] | None = s._twin  # pyright: ignore[reportPrivateUsage] (the built twin; None before the first Balance, not a lazy build)
+    twin: Sequence[TiltPlant] | None = s._twin  # the built twin; None before the first Balance, not a lazy build
     cap, why = _cap(twin)
     sensor = s.runner.sensor
     return replace(

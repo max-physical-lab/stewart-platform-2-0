@@ -104,9 +104,9 @@ def _run(host) -> None:
 
     st = SimpleNamespace(state="on", q=np.zeros(6))
     m = SimpleNamespace(status=lambda: st, send=lambda q, t: None)
-    r = RealRunner(host, m, SimpleNamespace(now=lambda: 0.0))  # pyright: ignore[reportArgumentType]
+    r = RealRunner(host, m, SimpleNamespace(now=lambda: 0.0))  # pyright: ignore[reportArgumentType]  # SimpleNamespace stands in for the machine and the clock (a test double)
     for i in range(12):
-        r._tick(i / HOST_HZ)  # pyright: ignore[reportPrivateUsage]
+        r._tick(i / HOST_HZ)
 
 
 def test_a_host_that_lets_go_sends_the_reads_without_tripping_the_guard():

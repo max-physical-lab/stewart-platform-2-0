@@ -90,7 +90,7 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
         def close(self):
             pass
 
-    d = camd.Camd(lambda p: Src(), Target())  # type: ignore[arg-type]
+    d = camd.Camd(lambda p: Src(), Target())  # type: ignore[arg-type]  # Src is a test stand-in for Source (duck-typed)
     with pytest.raises(camd.BadRequest):
         d.record("a b", "plate", 1)
     with pytest.raises(camd.BadRequest):
@@ -108,8 +108,7 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
 
 def test_retime_takes_theta_from_the_ticks_inside_a_run(tmp_path):
     f = tmp_path / "run.jsonl"
-    f.write_text("\n".join(json.dumps(r) for r in [{"kind": "header", "wall": 0.0}] + [
-        {"kind": "tick", "wall": 100 + 0.005 * k, "theta_read": [16 + 0.01 * k] * 6} for k in range(201)]))
+    f.write_text("\n".join(json.dumps(r) for r in [{"kind": "header", "wall": 0.0}] + [{"kind": "tick", "wall": 100 + 0.005 * k, "theta_read": [16 + 0.01 * k] * 6} for k in range(201)]))
     rows = BC.retime([{"wall": 100.5025, "theta": [9] * 6}, {"wall": 99.0, "theta": [9] * 6}, {"theta": [9] * 6}], *BC.ticks([f]))
     assert abs(rows[0]["theta"][0] - 17.005) < 1e-9 and "theta" not in rows[1] and "theta" not in rows[2]
 
@@ -121,7 +120,7 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
     th = BR.thetas(CrankIK(rig_json), P)
     assert np.allclose(th[0], 16) and np.allclose(th[-1], 16) and len({tuple(p) for p in P[1:-1].round(6)}) == len(P) - 2
     seg = BR.segment(th[0] + 0.3, th[1:5])
-    assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.BOARD_DT):], th[4])  # from where it stands; held
+    assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.BOARD_DT) :], th[4])  # from where it stands; held
     assert np.abs(np.diff(seg, axis=0)).max() / BR.BOARD_DT < BR.PEAK_SOFT and seg.min() > 0
 
 
@@ -130,8 +129,7 @@ def _store_with_lens(tmp_path, intr):
     from host.cal import boardstore as BS
 
     calib = tmp_path / "calibration.json"
-    CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}),
-                                          create=True)
+    CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}), create=True)
     return calib
 
 
@@ -183,8 +181,7 @@ def test_selfcal_reports_its_iteration_budget_monotone_and_ends_at_one(rig_json)
     never back, and the fit is reported over (1.0) whether it converged early or ran out."""
     rows, _, intr = _recording(rig_json, 1)
     seen: list[tuple[str, float]] = []
-    BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(BC.rows_q(rows)), intr, iters=12,
-               report=lambda stage, f: seen.append((stage, f)))
+    BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(BC.rows_q(rows)), intr, iters=12, report=lambda stage, f: seen.append((stage, f)))
     fs = [f for _, f in seen]
     assert len(fs) >= 2 and fs[0] < 1.0 and fs == sorted(fs) and fs[-1] == 1.0, fs  # (a loop report, then the end)
     assert {s for s, _ in seen} == {"selfcal"}

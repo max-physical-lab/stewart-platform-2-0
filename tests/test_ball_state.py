@@ -14,16 +14,15 @@ def _by_name(p) -> dict:
     R, x = p.plate_frame()
     j = p.m.joint("ball")
     rd = p.view()
-    q = rd.qpos[j.qposadr[0]:j.qposadr[0] + 3]
-    v = rd.qvel[j.dofadr[0]:j.dofadr[0] + 3]
+    q = rd.qpos[j.qposadr[0] : j.qposadr[0] + 3]
+    v = rd.qvel[j.dofadr[0] : j.dofadr[0] + 3]
     local = R.T @ (q - x) / MM
     local[2] -= p.plate_top + p.ball.radius / MM
     vp = np.zeros(6)
-    mujoco.mj_objectVelocity(p.m, rd, mujoco.mjtObj.mjOBJ_XBODY, p.m.body("plate").id, vp, 0)  # pyright: ignore[reportAttributeAccessIssue]  # in the bindings, not their stubs
+    mujoco.mj_objectVelocity(p.m, rd, mujoco.mjtObj.mjOBJ_XBODY, p.m.body("plate").id, vp, 0)
     w_plate, v_plate = vp[:3], vp[3:] + np.cross(vp[:3], q - x)
-    w_ball = rd.body("ball").xmat.reshape(3, 3) @ rd.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
-    return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate),
-            "world": q / MM, "world_vel": v / MM}
+    w_ball = rd.body("ball").xmat.reshape(3, 3) @ rd.qvel[j.dofadr[0] + 3 : j.dofadr[0] + 6]
+    return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate), "world": q / MM, "world_vel": v / MM}
 
 
 def test_ball_state_is_its_lookup_by_name():
@@ -37,6 +36,6 @@ def test_ball_state_is_its_lookup_by_name():
         got, ref = p.ball_state(), _by_name(p)
         assert {k: v.tobytes() for k, v in got.items()} == {k: v.tobytes() for k, v in ref.items()}, k
         vp = np.zeros(6)
-        mujoco.mj_objectVelocity(p.m, p.view(), mujoco.mjtObj.mjOBJ_XBODY, p.m.body("plate").id, vp, 0)  # pyright: ignore[reportAttributeAccessIssue]  # in the bindings, not their stubs
+        mujoco.mj_objectVelocity(p.m, p.view(), mujoco.mjtObj.mjOBJ_XBODY, p.m.body("plate").id, vp, 0)
         moved = max(moved, float(np.abs(vp[:3]).max()))
     assert moved > 0.05 and np.abs(got["spin"]).max() > 0  # the plate turned (rad/s): the cross product mattered

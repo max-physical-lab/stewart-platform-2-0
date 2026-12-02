@@ -40,10 +40,10 @@ def primed(state="on", drives=("on",) * 6, qok=wire.QOK_ALL, pipe=None, log=None
 
 def full_log(tmp_path, raw=False):
     log = EventLog(tmp_path / "ev.jsonl", raw=raw)
-    log.file = Full()  # pyright: ignore[reportAttributeAccessIssue]
+    log.file = Full()  # pyright: ignore[reportAttributeAccessIssue]  # Full/Slow: fault-injecting file stand-ins (the test's point)
     if raw:
         assert log.raw is not None
-        log.raw.file = Full()  # pyright: ignore[reportAttributeAccessIssue]
+        log.raw.file = Full()  # pyright: ignore[reportAttributeAccessIssue]  # Full/Slow: fault-injecting file stand-ins (the test's point)
     return log
 
 
@@ -68,7 +68,7 @@ def test_the_logs_never_raise_count_what_they_lost_and_say_it_once(tmp_path, cap
 
 def test_a_loss_still_writes_the_stop_and_lets_the_pipe_go_when_the_log_is_full(tmp_path):
     m, pipe = primed("on", log=full_log(tmp_path, raw=True))
-    m.log.raw.file = Full()  # type: ignore[union-attr]
+    m.log.raw.file = Full()  # type: ignore[union-attr]  # m.log.raw is typed Optional; this test's machine has a raw log
     m.supervisor._lose("no status for 80 ms")
     assert len(stops(pipe)) == 1 and pipe.closed and m.link.tp is None
 
@@ -77,6 +77,7 @@ def test_a_log_that_raises_whatever_the_contract_still_costs_neither_the_stop_no
     class Boom(EventLog):
         def add(self, kind, **fields):
             raise OSError(errno.EIO, "gone")
+
     m, pipe = primed("on", log=Boom())
     with pytest.raises(OSError):
         m.supervisor._lose("x")
@@ -91,6 +92,7 @@ def test_the_reader_survives_a_reader_error_with_a_dead_log():
     class Bad(StubPipe):
         def read(self, timeout):
             raise RuntimeError("a bug")
+
     pipe = Bad()
     m, _ = primed("on", pipe=pipe, log=Boom())
     m.link.connect = lambda: (_ for _ in ()).throw(LinkError("down"))  # (reconnects fail: the loop just keeps going)
@@ -114,6 +116,7 @@ def test_a_command_is_written_before_it_is_logged(monkeypatch):
         def add(self, kind, **fields):
             seen.append((kind, len(pipe.written)))
             return super().add(kind, **fields)
+
     m, pipe = primed("on", log=Order())
     with pytest.raises(LinkError):
         m.power("stop")
@@ -209,8 +212,9 @@ def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_droppe
 
         def close(self):
             pass
+
     raw = RawLog(tmp_path / "r", Clock(), queued=64)
-    raw.file = Slow()  # pyright: ignore[reportAttributeAccessIssue]
+    raw.file = Slow()  # pyright: ignore[reportAttributeAccessIssue]  # Full/Slow: fault-injecting file stand-ins (the test's point)
     t0 = time.monotonic()
     for _ in range(500):
         raw.down(b"x" * 40)
@@ -222,7 +226,7 @@ def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_droppe
 def test_a_frame_is_written_to_the_pipe_before_the_raw_log_sees_it(tmp_path):
     m, pipe = primed("on", log=EventLog(tmp_path / "e", raw=True))
     seen = []
-    m.log.raw.down = lambda data: seen.append(len(pipe.written))  # type: ignore[union-attr]
+    m.log.raw.down = lambda data: seen.append(len(pipe.written))  # type: ignore[union-attr]  # m.log.raw is typed Optional; this test's machine has one
     m.send(np.zeros(6), 1.0)
     assert seen == [1]
     m.log.close()
@@ -244,7 +248,7 @@ def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_
     assert len(stops(pipe)) == 1
     m, pipe = primed("off", drives=("off",) * 6)
     m.link.enable_seq = 7
-    m.link._on(wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]
+    m.link._on(wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]  # m.link.msg is typed Optional; this test's link has one
     assert m.link.enable_seq is None
     m.supervisor._lose("no status for 80 ms")
     assert stops(pipe) == []  # off, and the enable is accounted for
@@ -258,6 +262,7 @@ def test_close_writes_its_stop_before_it_sets_closing():
         def write(self, data):
             flags.append(m.supervisor.closing)
             super().write(data)
+
     m, pipe = primed("on", pipe=Watch())
     m.close()
     assert flags == [False] and len(stops(pipe)) == 1

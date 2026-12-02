@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 REGION = "ap-northeast-1"
 STACK = os.environ.get("SP2_CLOUD_STACK", "max-physical-lab-cloud")
@@ -24,7 +25,7 @@ def run(*args: str, stdin: bytes | None = None) -> subprocess.CompletedProcess[b
     return subprocess.run(["aws", "--region", REGION, *args], input=stdin, capture_output=True)
 
 
-def call_json(*args: str) -> object:
+def call_json(*args: str) -> Any:  # the CLI's JSON, untyped
     r = run(*args, "--output", "json")
     if r.returncode:
         raise AwsError(r.stderr.decode(errors="replace").strip() or f"aws {args[0]} {args[1]} failed")
@@ -35,7 +36,7 @@ def stack_outputs() -> dict[str, str]:
     rows = call_json("cloudformation", "describe-stacks", "--stack-name", STACK, "--query", "Stacks[0].Outputs")
     if not rows:
         raise AwsError(f"stack {STACK} has no outputs: run deploy/cloud/up.sh first")
-    return {r["OutputKey"]: r["OutputValue"] for r in rows}  # type: ignore[index]
+    return {r["OutputKey"]: r["OutputValue"] for r in rows}
 
 
 def object_exists(bucket: str, key: str) -> bool:
@@ -62,30 +63,26 @@ def _total(resp: object) -> float:
 def month_to_date(today: dt.date) -> dict[str, float]:
     """net: UnblendedCost with credits applied (Credit records are negative lines); gross: the same without Credit records."""
     start, end = month_window(today)
-    base = ("ce", "get-cost-and-usage", "--time-period", f"Start={start},End={end}", "--granularity", "MONTHLY",
-            "--metrics", "UnblendedCost")
+    base = ("ce", "get-cost-and-usage", "--time-period", f"Start={start},End={end}", "--granularity", "MONTHLY", "--metrics", "UnblendedCost")
     no_credit = '{"Not":{"Dimensions":{"Key":"RECORD_TYPE","Values":["Credit","Refund"]}}}'
-    return {"net_usd": round(_total(call_json(*base)), 4),
-            "gross_usd": round(_total(call_json(*base, "--filter", no_credit)), 4)}
+    return {"net_usd": round(_total(call_json(*base)), 4), "gross_usd": round(_total(call_json(*base, "--filter", no_credit)), 4)}
 
 
 def describe_ce(name: str) -> dict:
     rows = call_json("batch", "describe-compute-environments", "--compute-environments", name)
-    return rows["computeEnvironments"][0]  # type: ignore[index]
+    return rows["computeEnvironments"][0]
 
 
 def running_instances() -> list[dict]:
-    res = call_json("ec2", "describe-instances", "--filters", "Name=tag:lab,Values=max-physical-lab",
-                    "Name=instance-state-name,Values=pending,running", "--query", "Reservations[].Instances[]")
-    return [{"id": i["InstanceId"], "type": i["InstanceType"], "state": i["State"]["Name"]} for i in res or []]  # type: ignore[union-attr]
+    res = call_json("ec2", "describe-instances", "--filters", "Name=tag:lab,Values=max-physical-lab", "Name=instance-state-name,Values=pending,running", "--query", "Reservations[].Instances[]")
+    return [{"id": i["InstanceId"], "type": i["InstanceType"], "state": i["State"]["Name"]} for i in res or []]
 
 
 def spot_prices(now: dt.datetime) -> dict[str, float]:
     """The cheapest current Linux spot price per instance type, over the zones."""
-    rows = call_json("ec2", "describe-spot-price-history", "--instance-types", *INSTANCE_TYPES,
-                     "--product-descriptions", "Linux/UNIX", "--start-time", now.isoformat(timespec="seconds"))
+    rows = call_json("ec2", "describe-spot-price-history", "--instance-types", *INSTANCE_TYPES, "--product-descriptions", "Linux/UNIX", "--start-time", now.isoformat(timespec="seconds"))
     out: dict[str, float] = {}
-    for r in rows["SpotPriceHistory"]:  # type: ignore[index]
+    for r in rows["SpotPriceHistory"]:
         p = float(r["SpotPrice"])
         out[r["InstanceType"]] = min(p, out.get(r["InstanceType"], p))
     return out

@@ -76,7 +76,7 @@ def test_an_invalid_leg_does_not_hold_a_release():
     a release over unknown legs itself, FW_RELEASE_CONFIRM)."""
     s = Session(StubMachine(), IDENTITY, Clock(), EventLog())
     _read(s, [0, 0, 0, 0, 0, 0])
-    s.machine.qok = 0x2F  # type: ignore[attr-defined]
+    s.machine.qok = 0x2F
     s.drive_power("release")
-    assert s.machine.powered == ["release"]  # type: ignore[attr-defined]
+    assert s.machine.powered == ["release"]
     time.sleep(0)

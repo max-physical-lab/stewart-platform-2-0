@@ -17,9 +17,15 @@ import pytest
 from space.scene import ASSETS
 from twin.tessellation import SLACK_MAX
 
-PARTS = ["legs/leg_0/rod_yoke/clamp_b", "legs/leg_3/crank_yoke/clamp_a", "legs/leg_3/rod/end_plate_a",
-         "frame/top_plate", "legs/leg_2/drive/motor_block",  # names: the space's binding pairs
-         "frame/camera/board", "legs/leg_3/crank/hub"]  # the largest slacks (B-spline; cylinders and tori)
+PARTS = [
+    "legs/leg_0/rod_yoke/clamp_b",
+    "legs/leg_3/crank_yoke/clamp_a",
+    "legs/leg_3/rod/end_plate_a",
+    "frame/top_plate",
+    "legs/leg_2/drive/motor_block",  # names: the space's binding pairs
+    "frame/camera/board",
+    "legs/leg_3/crank/hub",
+]  # the largest slacks (B-spline; cylinders and tori)
 CHECK, CHECK_ANGLE = 0.001, 0.05  # mm, rad: the sampling tessellation (not the build's FINE)
 VOLUME = 1e-2  # a part's mesh volume off its B-rep's, relative: the chords cut ≤ 0.45 % (threaded screws), median 0.06 %; a face inward: its whole share
 
@@ -37,15 +43,14 @@ def point_triangle(p, A, B, C) -> np.ndarray:
         e1 = np.clip(d1 / np.where(d1 == d3, 1, d1 - d3), 0, 1)
         e2 = np.clip(d2 / np.where(d2 == d6, 1, d2 - d6), 0, 1)
         e3 = np.clip((d4 - d3) / np.where((d4 - d3) + (d5 - d6) == 0, 1, (d4 - d3) + (d5 - d6)), 0, 1)
-    edge = np.minimum.reduce([np.linalg.norm(p - (A + e1[..., None] * ab), axis=-1),
-                              np.linalg.norm(p - (A + e2[..., None] * ac), axis=-1),
-                              np.linalg.norm(p - (B + e3[..., None] * (C - B)), axis=-1)])
+    edge = np.minimum.reduce([np.linalg.norm(p - (A + e1[..., None] * ab), axis=-1), np.linalg.norm(p - (A + e2[..., None] * ac), axis=-1), np.linalg.norm(p - (B + e3[..., None] * (C - B)), axis=-1)])
     inside = (va >= 0) & (vb >= 0) & (vc >= 0) & (va + vb + vc > 0)  # a degenerate triangle: its edges
     return np.where(inside, np.minimum(np.linalg.norm(p - q, axis=-1), edge), edge)
 
 
 def test_the_kernels_nearest_triangle_is_numpys():
     from twin.deflection import covered
+
     rng = np.random.default_rng(3)
     X = rng.normal(size=(60, 3))
     T = rng.integers(0, 60, size=(80, 3))
@@ -84,8 +89,7 @@ def test_the_leaves_bound_a_fine_triangle_past_its_nodes():
     _, dn = covered(X, T, Y)
     assert (d - dn[Tf].max(1).repeat(40)).max() > 0.01  # the nodes' argument fails here (0.013 mm past them)
     W = X[T]
-    over = max(float((point_triangle(c[:, None], W[:, 0], W[:, 1], W[:, 2]) - w).min(1).max())
-               for c in np.array_split(P, 64))
+    over = max(float((point_triangle(c[:, None], W[:, 0], W[:, 1], W[:, 2]) - w).min(1).max()) for c in np.array_split(P, 64))
     assert over <= 1e-12, f"a fine triangle's point {over:.5f} mm past every triangle's bound"
 
 
@@ -94,9 +98,10 @@ def lifted(face, nodes, rng) -> np.ndarray:
     (u, v), mapped by the surface (the triangle's chord can lie off it: OCCT's torus at CHECK records 0.0069 mm
     on the camera board)."""
     # OCP exports these, its stubs do not
-    from OCP.BRep import BRep_Tool  # pyright: ignore[reportAttributeAccessIssue]
-    from OCP.BRepAdaptor import BRepAdaptor_Surface  # pyright: ignore[reportAttributeAccessIssue]
-    from OCP.TopLoc import TopLoc_Location  # pyright: ignore[reportAttributeAccessIssue]
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.TopLoc import TopLoc_Location
+
     tri = BRep_Tool.Triangulation_s(face, TopLoc_Location())
     assert tri.HasUVNodes()
     UV = np.array([(q.X(), q.Y()) for q in (tri.UVNode(i) for i in range(1, tri.NbNodes() + 1))])
@@ -112,6 +117,7 @@ def lifted(face, nodes, rng) -> np.ndarray:
 @pytest.fixture(scope="module")
 def solids():
     from twin.model import load_model  # OCP and the STEP only here
+
     names = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     by_id = {p.id: p for p in load_model()}
     return {n: by_id[names[n]].solid.wrapped for n in PARTS if names.get(n) in by_id}
@@ -120,6 +126,7 @@ def solids():
 @pytest.mark.slow  # 496 s in CI run 46650451303 (the finer tessellation of the sampled parts)
 def test_every_true_point_lies_within_its_triangles_slack(solids):
     from twin.deflection import _faces, _nodes, collision_mesh, meshed
+
     assert len(solids) >= 6, sorted(solids)
     rng, worst, checked = np.random.default_rng(5), -np.inf, 0
     for name, solid in solids.items():
@@ -131,7 +138,7 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
             if got is None:  # no triangles (the build skips it too)
                 continue
             n = len(got[1])
-            T, s = V[F[at:at + n]], S[at:at + n]
+            T, s = V[F[at : at + n]], S[at : at + n]
             at += n
             if fine is None or not n:
                 continue
@@ -148,6 +155,7 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
 
 def test_the_collision_meshes_load_whole_and_within_slack_max():
     from space.scene import load_collision
+
     meshes = load_collision(ASSETS / "collision.npz")
     parts = json.loads((ASSETS / "catalog.json").read_text())["parts"]
     assert set(meshes) == {e["id"] for e in parts if e.get("collide", True) is not False}  # the ones the space tests
@@ -158,9 +166,9 @@ def test_the_collision_meshes_load_whole_and_within_slack_max():
 
 def test_a_stale_collision_mesh_is_refused(tmp_path):
     from space.scene import load_collision
+
     (tmp_path / "model.glb").write_bytes(b"another build")
-    np.savez(tmp_path / "collision.npz", stamp=np.array("old"), ids=np.array(["a"]), voff=np.array([0, 0]),
-             foff=np.array([0, 0]), V=np.zeros((0, 3)), F=np.zeros((0, 3), np.int64), S=np.zeros(0))
+    np.savez(tmp_path / "collision.npz", stamp=np.array("old"), ids=np.array(["a"]), voff=np.array([0, 0]), foff=np.array([0, 0]), V=np.zeros((0, 3)), F=np.zeros((0, 3), np.int64), S=np.zeros(0))
     with pytest.raises(ValueError, match="stale"):
         load_collision(tmp_path / "collision.npz")
     with pytest.raises(FileNotFoundError, match="npm run build"):
@@ -169,6 +177,7 @@ def test_a_stale_collision_mesh_is_refused(tmp_path):
 
 def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
     from space.scene import load_collision  # the reversed faces turned
+
     meshes = load_collision(ASSETS / "collision.npz")
     vol = {e["id"]: e["volume"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     worst = 0.0
@@ -184,6 +193,7 @@ def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
 def test_the_stamp_hashes_the_meshing_code_it_imports():
     from source.closure import imports
     from twin.tessellation import GENERATOR
+
     assert set(GENERATOR) == {f for f in imports(["twin/deflection.py"]) if not f.startswith("source/")}
 
 
@@ -193,6 +203,7 @@ def test_every_collision_point_lies_within_its_certificates_eps():
     sampled here inside the triangles, not at the nodes the build measured."""
     from space.scene import load_collision
     from twin.deflection import covered
+
     rng, worst, certified = np.random.default_rng(7), -np.inf, 0
     for m in load_collision(ASSETS / "collision.npz").values():
         cV, cF, eps = m.cert

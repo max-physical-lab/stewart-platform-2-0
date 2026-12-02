@@ -109,7 +109,7 @@ def test_no_platform_session_is_refused(cal):
 def test_can_writes_the_poll_ident_reads(cal):
     out = calrecord.start(live_of(FakeSession()), None, {"step": "can"})
     assert out["file"].endswith("can.json")
-    o = analyse_can(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]
+    o = analyse_can(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     assert [c.ok for c in o.checks if not c.warn] and all(c.ok for c in o.checks if not c.warn)
 
 
@@ -119,7 +119,7 @@ def test_h5_appends_one_repeat_per_call_and_ident_reads_the_file(cal):
         out = calrecord.start(live_of(sess), None, {"step": "h5"})
         assert out["repeats"] == k and out["of"] == H5_REPEATS
     assert sess.state == "off"  # released after each repeat
-    o = analyse_h5(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]
+    o = analyse_h5(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     assert [c.name for c in o.checks if c.name == "repeats"] and not next(c for c in o.checks if c.name == "repeats").ok  # two of ten
 
 

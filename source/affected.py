@@ -231,7 +231,7 @@ def _global_reach(base: str, now: set[str], gone: set[str], extra, why: bool) ->
     if conf not in now:
         return False, set()
     olds, news = versions(base, (conf,))
-    takes = conftest_changed(olds[conf], news[conf])  # type: ignore[assignment]
+    takes = conftest_changed(olds[conf], news[conf])
     if takes is None:
         if why:
             print(f"{conf}: a hook, an autouse fixture or module-level code: every test", file=sys.stderr)

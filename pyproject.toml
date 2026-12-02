@@ -101,6 +101,7 @@ extend-immutable-calls = [
 
 [tool.basedpyright]
 typeCheckingMode = "basic"
+reportUnnecessaryTypeIgnoreComment = "error"
 # the strict set (#160 ratchet, tools/strict_gate.py): every listed path must stay strict-clean, and a changed module that
 # passes strict must be listed. It only grows; a module is listed once basedpyright strict reports 0 diagnostics for it.
 strict = [

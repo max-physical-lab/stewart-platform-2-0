@@ -77,7 +77,7 @@ def test_the_stream_thread_survives_a_failing_row_and_keeps_reading(monkeypatch)
             polled.set()
 
     monkeypatch.setattr(visionstream, "RETRY_S", 0.001)
-    vs.collect = flaky_collect  # type: ignore[method-assign]
+    vs.collect = flaky_collect
     vs.start()
     assert polled.wait(5), "the stream stopped reading after a failing row"
     assert vs.thread.is_alive(), "the stream thread died"

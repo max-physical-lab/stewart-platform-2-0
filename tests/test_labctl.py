@@ -32,9 +32,16 @@ class Lab:
         (self.bin / "ssh").chmod(0o755)
         (tmp / "avail").write_text("12.0\n")
         (tmp / "down").write_text("")
-        self.env = lane_env(tmp, slots, SP2_PLAT_MACHINE="oscar", SP2_PLAT_AVAIL_FILE=str(tmp / "avail"),
-                            SP2_STATE_DIR=str(tmp / "state"), HOME=str(tmp / "home"),
-                            PATH=f"{self.bin}:{os.environ['PATH']}", FAKE_SSH_DOWN=str(tmp / "down"))
+        self.env = lane_env(
+            tmp,
+            slots,
+            SP2_PLAT_MACHINE="oscar",
+            SP2_PLAT_AVAIL_FILE=str(tmp / "avail"),
+            SP2_STATE_DIR=str(tmp / "state"),
+            HOME=str(tmp / "home"),
+            PATH=f"{self.bin}:{os.environ['PATH']}",
+            FAKE_SSH_DOWN=str(tmp / "down"),
+        )
         (tmp / "home").mkdir()
 
     def labctl(self, *args: str) -> subprocess.CompletedProcess[str]:
@@ -77,18 +84,37 @@ def test_jobs_merges_lane_run_and_stage_records(tmp_path):
     run_id = f"abc123-{os.getpid()}"
     try:
         assert first_value(lambda: lab.running(lane_p.pid), 30, "the lane job to run") is not None
-        start = subprocess.run(["sh", str(FELIX_JOB), "start", run_id, "/tmp/labctl-test-run", "abc123", "abc1", "1", "", "sleep 30",
-                                "sleep 30", "", ""], env=lab.env, cwd=ROOT, capture_output=True, text=True)
+        start = subprocess.run(
+            ["sh", str(FELIX_JOB), "start", run_id, "/tmp/labctl-test-run", "abc123", "abc1", "1", "", "sleep 30", "sleep 30", "", ""], env=lab.env, cwd=ROOT, capture_output=True, text=True
+        )
         assert start.returncode == 0, start.stderr
         stage_dir = tmp_path / "state" / "jobs"
         stage_dir.mkdir(parents=True)
-        (stage_dir / "build-abc123-1.json").write_text(json.dumps({
-            "id": "build-abc123-1", "name": "build", "sha": "abc123", "cwd": str(ROOT), "status": str(tmp_path / "nope.json"),
-            "argv": [], "lane": None, "from": 1, "state": "running", "pid": 1, "pid_started": "x", "boot": "x", "started": time.time(),
-            "resume_of": None, "resumed_by": None, "current": 1, "note": None,
-            "stages": [{"n": 1, "cmd": "sleep 1", "log": "stage.log", "state": "running"}]}))
-        jobs = first_value(lambda: (lambda js: js if {"lane", "run", "stage"} <= {j["kind"] for j in js} else None)(lab.jobs()), 30,
-                           "lane, run and stage jobs listed")
+        (stage_dir / "build-abc123-1.json").write_text(
+            json.dumps(
+                {
+                    "id": "build-abc123-1",
+                    "name": "build",
+                    "sha": "abc123",
+                    "cwd": str(ROOT),
+                    "status": str(tmp_path / "nope.json"),
+                    "argv": [],
+                    "lane": None,
+                    "from": 1,
+                    "state": "running",
+                    "pid": 1,
+                    "pid_started": "x",
+                    "boot": "x",
+                    "started": time.time(),
+                    "resume_of": None,
+                    "resumed_by": None,
+                    "current": 1,
+                    "note": None,
+                    "stages": [{"n": 1, "cmd": "sleep 1", "log": "stage.log", "state": "running"}],
+                }
+            )
+        )
+        jobs = first_value(lambda: (lambda js: js if {"lane", "run", "stage"} <= {j["kind"] for j in js} else None)(lab.jobs()), 30, "lane, run and stage jobs listed")
         by_kind = {j["kind"]: j for j in jobs}
         assert by_kind["lane"]["id"] == f"lane:oscar:{lane_p.pid}" and by_kind["lane"]["machine"] == "oscar"
         assert by_kind["run"]["id"] == run_id and by_kind["run"]["state"] == "running"
@@ -112,9 +138,13 @@ def test_manual_pause_is_held_by_the_watchdog_until_resume(tmp_path):
         kids = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
         assert kids and all("T" in stat_of(int(k)) for k in kids), "the job tree is not stopped"
         assert (lab.running(p.pid) or {}).get("state") == "paused"
-        dog = subprocess.Popen(["sh", str(LANE), "--memguard"], env=lab.env | {"SP2_LANE_WATCH_TICK": "0.2", "SP2_LANE_SETTLE_S": "0",
-                                                                             "SP2_LANE_WATCH_IDLE_S": "60"},
-                               cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        dog = subprocess.Popen(
+            ["sh", str(LANE), "--memguard"],
+            env=lab.env | {"SP2_LANE_WATCH_TICK": "0.2", "SP2_LANE_SETTLE_S": "0", "SP2_LANE_WATCH_IDLE_S": "60"},
+            cwd=ROOT,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         try:
             time.sleep(2.0)
             assert all("T" in stat_of(int(k)) for k in kids), "the watchdog resumed a manually paused job"
@@ -139,6 +169,7 @@ def test_prio_moves_a_queued_request_to_the_front(tmp_path):
     second = lab.lane("-m", "0.5", "1", "sleep", "1")
     try:
         first_value(lambda: lab.running(holder.pid), 30, "the holder to take both slots")
+
         def queue_pids() -> list[int]:
             return [q["pid"] for q in lab.status()["oscar"]["queue"]]
 
@@ -174,15 +205,14 @@ def test_move_reports_a_refused_resubmission_instead_of_moved(tmp_path, monkeypa
     run.sh says `place: felix` on the dry run and refuses the real one (exit 69)."""
     sys.path.insert(0, str(ROOT / "tools"))  # (labctl's modules sit beside it, not in a package)
     from labctl_hosts import MacHost  # pyright: ignore[reportMissingImports]  (tools/ is on sys.path above)
-    from labctl_ctl import move  # pyright: ignore[reportMissingImports]
+    from labctl_ctl import move  # pyright: ignore[reportMissingImports]  # tools/ is on sys.path above (not a package)
 
     lane_dir = tmp_path / "lane"
     (lane_dir / "queue").mkdir(parents=True)
     monkeypatch.setenv("SP2_LANE_DIR", str(lane_dir))
     repo = tmp_path / "repo"
     (repo / "tools").mkdir(parents=True)
-    (repo / "tools" / "run.sh").write_text('case " $* " in *" --dry "*) echo "place: felix — forced"; exit 0;; esac\n'
-                                           'echo "run: felix refused" >&2; exit 69\n')
+    (repo / "tools" / "run.sh").write_text('case " $* " in *" --dry "*) echo "place: felix — forced"; exit 0;; esac\necho "run: felix refused" >&2; exit 69\n')
     (lane_dir / "queue" / "5-999999-1").write_text(f"{repo}\n4\n1\necho\nhi\n")
     job = {"kind": "lane", "state": "queued", "pid": 999999, "ticket": "5-999999-1"}
     res = move(MacHost("oscar", None), job, "felix")
@@ -196,11 +226,10 @@ def test_rerun_runs_felix_run_in_this_checkout_not_in_the_callers_directory(tmp_
     import types
 
     sys.path.insert(0, str(ROOT / "tools"))
-    import labctl  # pyright: ignore[reportMissingImports]
+    import labctl  # pyright: ignore[reportMissingImports]  # tools/ is on sys.path above (not a package)
 
     seen = {}
-    monkeypatch.setattr(labctl, "find_job", lambda ident: (types.SimpleNamespace(name="felix", target=None),
-                                                           {"kind": "run", "state": "lost", "rerunnable": True, "id": ident}))
+    monkeypatch.setattr(labctl, "find_job", lambda ident: (types.SimpleNamespace(name="felix", target=None), {"kind": "run", "state": "lost", "rerunnable": True, "id": ident}))
     monkeypatch.setattr(labctl.subprocess, "call", lambda argv, cwd=None, env=None: seen.update(cwd=cwd, argv=argv) or 0)
     monkeypatch.chdir(tmp_path)  # not a git checkout
     assert labctl.cmd_rerun(types.SimpleNamespace(id="job-1")) == 0

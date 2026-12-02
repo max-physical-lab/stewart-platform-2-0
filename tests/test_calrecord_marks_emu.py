@@ -48,7 +48,7 @@ def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_iden
                 await off_loop(lambda: cl.record("legmap_probe", "pose-hold", poses=offsets, dwell=2.0, move=1.5))
                 await off_loop(cl.wait_recorded, "legmap_probe", 180.0)
                 out = calmarks.collect_holds(str(_tape("legmap_probe")), tmp_path / "legmap_probe.npz")
-                ctx = Ctx(dir=tmp_path, mode="real", cal=None)  # type: ignore[arg-type]
+                ctx = Ctx(dir=tmp_path, mode="real", cal=None)  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
                 o = analyse_legmap_probe(ctx, out)
                 assert o.values["leg_of_address"] == list(range(6)), o.values  # the emulator's wiring is the identity
                 assert o.values["margin"] >= legmap_pose.MARGIN_MIN

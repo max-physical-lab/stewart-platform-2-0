@@ -52,21 +52,21 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def submit_payload(name: str, queue: str, jobdef: str, bucket: str, key: str, script: str, vcpus: int, mem_mb: int,
-                   timeout_s: int = TIMEOUT_S, n_outputs: int = 0) -> dict:
+def submit_payload(name: str, queue: str, jobdef: str, bucket: str, key: str, script: str, vcpus: int, mem_mb: int, timeout_s: int = TIMEOUT_S, n_outputs: int = 0) -> dict:
     return {
         "jobName": name,
         "jobQueue": queue,
         "jobDefinition": jobdef,
         "containerOverrides": {
             "command": ["sh", "-c", script],
-            "environment": [{"name": "CLOUD_BUCKET", "value": bucket}, {"name": "CLOUD_BUNDLE", "value": key},
-                            {"name": "CLOUD_OUTPUTS", "value": str(n_outputs)}],  # fetch checks out/ against it (describe-jobs)
+            "environment": [
+                {"name": "CLOUD_BUCKET", "value": bucket},
+                {"name": "CLOUD_BUNDLE", "value": key},
+                {"name": "CLOUD_OUTPUTS", "value": str(n_outputs)},
+            ],  # fetch checks out/ against it (describe-jobs)
             "resourceRequirements": [{"type": "VCPU", "value": str(vcpus)}, {"type": "MEMORY", "value": str(mem_mb)}],
         },
-        "retryStrategy": {"attempts": ATTEMPTS, "evaluateOnExit": [
-            {"action": "RETRY", "onStatusReason": "Host EC2*"},
-            {"action": "EXIT", "onExitCode": "*"}]},
+        "retryStrategy": {"attempts": ATTEMPTS, "evaluateOnExit": [{"action": "RETRY", "onStatusReason": "Host EC2*"}, {"action": "EXIT", "onExitCode": "*"}]},
         "timeout": {"attemptDurationSeconds": timeout_s},
         "tags": aws.LAB_TAG,
         "propagateTags": True,
@@ -99,19 +99,31 @@ def cmd_submit(a: argparse.Namespace) -> None:
             bundle.build_bundle(repo, local)
             aws.upload(local, f"s3://{out['BucketName']}/{key}")
         uploaded = True
-    payload = submit_payload(f"mpl-{sha[:7]}-{int(dt.datetime.now().timestamp())}", out["JobQueue"], out["JobDefinition"],
-                             out["BucketName"], key, bundle.job_script(cmd, outputs), a.vcpus, a.mem_gb * 1024, a.timeout_s,
-                             n_outputs=len(outputs))
+    payload = submit_payload(
+        f"mpl-{sha[:7]}-{int(dt.datetime.now().timestamp())}",
+        out["JobQueue"],
+        out["JobDefinition"],
+        out["BucketName"],
+        key,
+        bundle.job_script(cmd, outputs),
+        a.vcpus,
+        a.mem_gb * 1024,
+        a.timeout_s,
+        n_outputs=len(outputs),
+    )
     res = aws.call_json("batch", "submit-job", "--cli-input-json", json.dumps(payload))
-    print(json.dumps({"id": res["jobId"], "name": res["jobName"], "bundle": key, "bundle_uploaded": uploaded,  # type: ignore[index]
-                      "vcpus": a.vcpus, "mem_gb": a.mem_gb, "timeout_s": a.timeout_s, "outputs": outputs}, indent=1))
+    print(
+        json.dumps(
+            {"id": res["jobId"], "name": res["jobName"], "bundle": key, "bundle_uploaded": uploaded, "vcpus": a.vcpus, "mem_gb": a.mem_gb, "timeout_s": a.timeout_s, "outputs": outputs}, indent=1
+        )
+    )
 
 
 def describe(job_id: str) -> dict:
     if not JOB_ID.match(job_id):
         die(f"not a Batch job id: {job_id}")
     res = aws.call_json("batch", "describe-jobs", "--jobs", job_id)
-    jobs = res["jobs"] if isinstance(res, dict) else []  # type: ignore[index]
+    jobs = res["jobs"] if isinstance(res, dict) else []
     if not jobs:
         die(f"no job {job_id} (jobs are kept for a while; `cloud.py status` lists the recent ones)")
     return jobs[0]
@@ -120,9 +132,16 @@ def describe(job_id: str) -> dict:
 def summarize(job: dict) -> dict:
     c = job.get("container", {})
     started, stopped = job.get("startedAt"), job.get("stoppedAt")
-    return {"id": job["jobId"], "name": job.get("jobName"), "status": job["status"], "reason": job.get("statusReason", ""),
-            "attempts": len(job.get("attempts", [])), "exit_code": c.get("exitCode"), "log_stream": c.get("logStreamName"),
-            "wall_s": round((stopped - started) / 1000, 1) if started and stopped else None}
+    return {
+        "id": job["jobId"],
+        "name": job.get("jobName"),
+        "status": job["status"],
+        "reason": job.get("statusReason", ""),
+        "attempts": len(job.get("attempts", [])),
+        "exit_code": c.get("exitCode"),
+        "log_stream": c.get("logStreamName"),
+        "wall_s": round((stopped - started) / 1000, 1) if started and stopped else None,
+    }
 
 
 def cmd_status(a: argparse.Namespace) -> None:
@@ -133,7 +152,7 @@ def cmd_status(a: argparse.Namespace) -> None:
     rows = []
     for st in (*ACTIVE, "SUCCEEDED", "FAILED"):
         res = aws.call_json("batch", "list-jobs", "--job-queue", queue, "--job-status", st, "--max-results", "10")
-        rows += [{"id": j["jobId"], "name": j.get("jobName"), "status": st} for j in res["jobSummaryList"]]  # type: ignore[index]
+        rows += [{"id": j["jobId"], "name": j.get("jobName"), "status": st} for j in res["jobSummaryList"]]
     print(json.dumps(rows, indent=1))
 
 
@@ -141,8 +160,7 @@ def cmd_log(a: argparse.Namespace) -> None:
     stream = summarize(describe(a.id))["log_stream"]
     if not stream:
         die(f"job {a.id} has no log stream yet (not started)")
-    argv = ["aws", "--region", aws.REGION, "logs", "tail", aws.LOG_GROUP, "--log-stream-names", stream, "--since", "14d",
-            "--format", "short"]
+    argv = ["aws", "--region", aws.REGION, "logs", "tail", aws.LOG_GROUP, "--log-stream-names", stream, "--since", "14d", "--format", "short"]
     sys.exit(subprocess.call(argv + (["--follow"] if a.follow else [])))
 
 
@@ -171,8 +189,7 @@ def cmd_fetch(a: argparse.Namespace) -> None:
     want = declared_outputs(job)
     if want and files == 0:
         die(f"fetch: the job declared {want} output(s) but out/ is empty (the command wrote none, or it was killed first)")
-    print(json.dumps({"dest": str(dest), "files": files, "exit_code_saved": True, "exit_code": job.get("container", {}).get("exitCode")},
-                     indent=1))
+    print(json.dumps({"dest": str(dest), "files": files, "exit_code_saved": True, "exit_code": job.get("container", {}).get("exitCode")}, indent=1))
 
 
 def cmd_cancel(a: argparse.Namespace) -> None:
@@ -189,14 +206,24 @@ def cmd_capacity(a: argparse.Namespace) -> None:
     ce_name = aws.stack_outputs()["ComputeEnvironment"]
     ce = aws.describe_ce(ce_name)
     cr = ce.get("computeResources", {})
-    print(json.dumps({
-        "compute_environment": {"status": ce.get("status"), "state": ce.get("state"), "min_vcpus": cr.get("minvCpus"),
-                                "desired_vcpus": cr.get("desiredvCpus"), "max_vcpus": cr.get("maxvCpus"),
-                                "status_reason": ce.get("statusReason", "")},
-        "instances": aws.running_instances(),
-        "spot_usd_per_hour_now": aws.spot_prices(now),
-        "month_to_date_usd": aws.month_to_date(now.date()),
-    }, indent=1))
+    print(
+        json.dumps(
+            {
+                "compute_environment": {
+                    "status": ce.get("status"),
+                    "state": ce.get("state"),
+                    "min_vcpus": cr.get("minvCpus"),
+                    "desired_vcpus": cr.get("desiredvCpus"),
+                    "max_vcpus": cr.get("maxvCpus"),
+                    "status_reason": ce.get("statusReason", ""),
+                },
+                "instances": aws.running_instances(),
+                "spot_usd_per_hour_now": aws.spot_prices(now),
+                "month_to_date_usd": aws.month_to_date(now.date()),
+            },
+            indent=1,
+        )
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -221,8 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str]) -> int:
     a = build_parser().parse_args(argv)
-    handlers = {"submit": cmd_submit, "status": cmd_status, "log": cmd_log, "fetch": cmd_fetch, "cancel": cmd_cancel,
-                "capacity": cmd_capacity}
+    handlers = {"submit": cmd_submit, "status": cmd_status, "log": cmd_log, "fetch": cmd_fetch, "cancel": cmd_cancel, "capacity": cmd_capacity}
     try:
         handlers[a.verb](a)
     except aws.AwsError as e:

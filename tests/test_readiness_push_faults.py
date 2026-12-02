@@ -292,7 +292,7 @@ class _StrNotStr(Exception):
     """A __str__ that returns no str at all (str() raises TypeError)."""
 
     def __str__(self) -> str:
-        return 42  # type: ignore[return-value]
+        return 42  # type: ignore[return-value]  # a fault-injected __str__ that returns a non-str (the test's point)
 
 
 @pytest.mark.parametrize(("exc", "line"), [(_FmtHostile(), "readiness: _FmtHostile: detail"), (_StrNotStr(), "readiness: _StrNotStr: (no text)")])
