@@ -398,9 +398,9 @@ test('B1 script card: a Stop unanswered past its wait, then a re-press: the cue 
   } finally { restore(); }
 });
 
-// M5: the legs list rebuilds (a leg joins or leaves) keep each listed leg's own button: its node, its busy wait and its focus. The
+// The legs list rebuilds (a leg joins or leaves) keep each listed leg's own button: its node, its busy wait and its focus. The
 // rebuild moves nodes only where their order changed; a gone leg's node is removed; a new leg is made in leg order.
-test('M5: a legs rebuild keeps a listed leg\'s button (node, busy wait, focus); a gone leg leaves; a new leg is made in leg order', () => {
+test('a legs rebuild keeps a listed leg\'s button (node, busy wait, focus); a gone leg leaves; a new leg is made in leg order', () => {
   const { c, sent } = card();
   document.body.append(c.root);
   try {

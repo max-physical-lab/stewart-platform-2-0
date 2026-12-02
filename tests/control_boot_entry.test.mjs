@@ -1,4 +1,4 @@
-// The page's entry (M6 survivor): web/control/main.js must call the page's start with the real build (web/control/page.js), and start.js must hand the
+// The page's entry: web/control/main.js must call the page's start with the real build (web/control/page.js), and start.js must hand the
 // hello to that build and tell the page the hello. The live page itself is built by control_window_api's real build() (buildPage).
 import assert from 'node:assert/strict';
 import test from 'node:test';

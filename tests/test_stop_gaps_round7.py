@@ -1,4 +1,4 @@
-"""Round 7 test gaps: M3 (a Stop's freeze and Follow close come before its epoch bump in command()), M7/M11/h (a crank power Stop
+"""Stop ordering and trim settling: a Stop's freeze and Follow close come before its epoch bump in command(), and a crank power Stop
 settles a trim ramp under way to the applied zero, on the fast path and on the thread that waits for a busy lock), and the pinned
 VisionCal.set_follow signature (the real method, not a double)."""
 
@@ -24,7 +24,7 @@ from tests.test_settle_failure import _engine
 
 
 def test_a_stop_freezes_and_closes_before_its_epoch_is_bumped(monkeypatch):
-    """M3: command() runs the Stop's freeze and Follow close (_stop_everything_trim) before the bump of the epoch. A Follow turned on by
+    """command() runs the Stop's freeze and Follow close (_stop_everything_trim) before the bump of the epoch. A Follow turned on by
     a command admitted between them would see the new epoch with Follow still open; the order is the admission's."""
     stop_msg = {"type": "power", "action": "stop"}
     policy = verbs.policy_for("real")
@@ -57,7 +57,7 @@ def _ramping(eng, applied_deg: float):
 
 
 def test_a_power_stop_settles_a_trim_ramp_under_way_on_the_fast_path(monkeypatch):
-    """M7: the power Stop, on a lock that is free, settles the zero to the applied one before the stop (in the Stop's own section)."""
+    """The power Stop, on a lock that is free, settles the zero to the applied one before the stop (in the Stop's own section)."""
     calls: list = []
     _store_ok(monkeypatch)
     eng = _ramping(_engine(calls), 2.0)
@@ -70,7 +70,7 @@ def test_a_power_stop_settles_a_trim_ramp_under_way_on_the_fast_path(monkeypatch
 
 
 def test_a_power_stop_that_waits_for_a_busy_lock_settles_the_trim_on_its_own_thread(monkeypatch):
-    """M11: a zero holds the engine's lock: the power Stop returns after STOP_WAIT_S, and the thread that applies the state settles the zero
+    """A zero holds the engine's lock: the power Stop returns after STOP_WAIT_S, and the thread that applies the state settles the zero
     to the applied one, then stops (the stop is never skipped)."""
     calls: list = []
     _store_ok(monkeypatch)

@@ -1,4 +1,4 @@
-// The real policy.every is periodic (M2): each page caller that starts a repeating wait (the lease renewal, the hub poll, the loader's
+// The real policy.every is periodic: each page caller that starts a repeating wait (the lease renewal, the hub poll, the loader's
 // redraw, the calibration poll, the gesture's beat) fires once per its period under node's fake clock, with no injected `every`. The other
 // tests inject their own `every` fake, so they never ran the real one; this file does. A one-shot every (setTimeout) goes red here.
 import assert from 'node:assert/strict';

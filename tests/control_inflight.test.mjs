@@ -379,7 +379,7 @@ test('a post-press frame in a transitional state keeps an unanswered Stop; fault
 });
 
 // F2: every outcome of a Stop that is not shown (its wait lapsed, the host refused it, it was never sent) leaves a sticky cue in its kind's
-// words. A re-press keeps it; a shown answer clears it; a refusal never clears a cue that already stands (mutant M1).
+// words. A re-press keeps it; a shown answer clears it; a refusal never clears a cue that already stands.
 const STOP_KINDS = [['power.stop', 'power', 'stop', { host: { power: { state: 'off' } } }], ['stopScript', 'stopScript', null, { host: { script: null } }]];
 const KIND_WORD = { 'power.stop': 'E-stop', stopScript: 'Script Stop' };
 function stopRig() {
@@ -408,7 +408,7 @@ for (const [key, type, action, shows] of STOP_KINDS) {
   }
 }
 
-test('a refusal never clears a cue that already stands (M1): a re-press refused after a lapse replaces the words, the cue stays', () => {
+test('a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays', () => {
   const r = stopRig();
   pressStop(r.I, 'power.stop', 1);
   r.clk.advance(policy.inflight.ask + 1);

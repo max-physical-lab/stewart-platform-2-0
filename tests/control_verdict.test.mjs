@@ -1,4 +1,4 @@
-// The question's timeout is the policy value (M7 survivor): a question gives up at TIMEOUT_MS (5000 ms), in its deadline and in the
+// The question's timeout is the policy value: a question gives up at TIMEOUT_MS (5000 ms), in its deadline and in the
 // words a timeout leaves ("none in 5 s"). Pinned by behaviour: the deadline the target asks for, and the verdict a timeout gives.
 import assert from 'node:assert/strict';
 import test from 'node:test';

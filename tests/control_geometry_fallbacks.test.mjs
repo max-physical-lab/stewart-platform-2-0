@@ -1,4 +1,4 @@
-// The geometry stylesheet's fallbacks (M7): web/look/geometry.css holds the page's dynamic values, each var(--name, fallback). The fallback is the
+// The geometry stylesheet's fallbacks: web/look/geometry.css holds the page's dynamic values, each var(--name, fallback). The fallback is the
 // value the stylesheet had before Phase 7, when the call site wrote the inline style: an unset custom property (no call has set it yet)
 // leaves the page exactly as it was. This test pins the file, row by row, to the table below: a changed fallback, a new or removed row, a
 // reordered rule goes red. The rows with fallback null are a kit token read (var(--amber) and the like: the token is always defined by

@@ -364,7 +364,7 @@ def test_an_adopt_hold_does_not_freeze_an_unfrozen_trim(rig_json):
 
 
 def test_a_start_trial_that_fails_keeps_the_freeze_it_had_and_creates_none(rig_json):
-    """Round 9 M3: start_trial's failure leaves the freeze as it was (the re-freeze applies only where a Stop had frozen it). Before the thaw
+    """start_trial's failure leaves the freeze as it was (the re-freeze applies only where a Stop had frozen it). Before the thaw
     (the last step) nothing changed; a failed start on an unfrozen trim must not create a freeze (realmodes' hold does not either)."""
     from host.served import reallive
 
@@ -444,7 +444,7 @@ def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeyp
 
 
 def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_was(rig_json):
-    """Round 9 M2: a drive's thaw is its last step (after the recording's attach, the mode's install): a drive that fails before it leaves
+    """A drive's thaw is its last step (after the recording's attach, the mode's install): a drive that fails before it leaves
     the freeze as it was, frozen or not, and the machine keeps its Stop's freeze."""
     h, drive = _drive_host(rig_json, 0.05)
     h.trim_frozen = True

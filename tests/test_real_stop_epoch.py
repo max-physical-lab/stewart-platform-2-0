@@ -265,7 +265,7 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
 
 
 def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial():
-    """M9: realmodes checks under the runner lock, then installs the mode, then start_trial checks again under the same lock. The Stop
+    """Realmodes checks under the runner lock, then installs the mode, then start_trial checks again under the same lock. The Stop
     count is bumped outside that lock, so a Stop can land between the two: start_trial must refuse (ValueError) and install no trial,
     and realmodes' except holds the installed Balance. Pinned here, deterministic: the stale epoch is what the second check sees."""
     from types import SimpleNamespace
