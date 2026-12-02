@@ -48,10 +48,6 @@ export const PINNED = [
   [".eyeview", "--aspect", "auto"],
   [".ramp", "--ramp", "transparent"],
   [".heat-legend .ticks span", "--tick-x", "auto"],
-  [".gauge-band", "--band-top", "auto"],
-  [".gauge-band", "--band-bottom", "auto"],
-  [".gauge-tgt", "--tgt-top", "auto"],
-  [".gauge-now", "--now-top", "auto"],
   [".viewcube .cube", "--cube-t", "none"],
   [".viewcube .face", "--face-t", "none"],
 ];
