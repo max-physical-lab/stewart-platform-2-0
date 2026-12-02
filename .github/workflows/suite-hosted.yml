@@ -109,9 +109,12 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           mkdir -p test-results
-          # the default tier and the repo's own timeout (pyproject.toml: 600 s per test); no durations file yet, so pytest-split
-          # splits by count (its duration-based algorithm falls back to the average for every test)
-          uv run pytest --splits "$SHARDS" --group "$GROUP" --junitxml="test-results/junit-$GROUP.xml" -q
+          # the default tier; each test has the repo's own timeout (pyproject.toml: 600 s, pytest-timeout), which names a hung test
+          # with its stack. A hang outside every test's timer (collection, a session fixture's teardown: shard 5 on 12-02 ran 29 min
+          # after its last test with no report) is bounded here: 1500 s is under the job's 30 min, SIGINT makes pytest write its
+          # JUnit report on the way out (checked: exit 124, report written), and -k 120 kills it if that does not finish.
+          # No durations file yet, so pytest-split splits by count (its duration-based algorithm falls back to the average)
+          timeout --signal=INT --kill-after=120 1500 uv run pytest --splits "$SHARDS" --group "$GROUP" --junitxml="test-results/junit-$GROUP.xml" -q
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ !cancelled() }}
