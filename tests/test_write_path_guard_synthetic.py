@@ -1,0 +1,44 @@
+"""Round 18 #214: the write-path guard's verdict on synthetic sources. Each case pins one thing the scanner must see (a same-module helper, a
+self./eng. method call, an alias, functools.partial, a store receiver) and one it must NOT take as a guard (a `.check(` that is not the
+admission helper's `commit`, or an epoch that is not handed on). The scanner's limits are documented in test_write_path_guard.py."""
+
+from __future__ import annotations
+
+import ast
+
+import pytest
+
+from tests.test_write_path_guard import _closed, _direct, _unit_defs
+
+
+def _verdict(src: str, name: str) -> tuple[bool, bool]:
+    units = {n.name: n for n in _unit_defs(ast.parse(src))}
+    direct = {n: _direct(node) for n, node in units.items()}
+    return _closed(name, direct, frozenset())
+
+
+@pytest.mark.parametrize(
+    "src, expect",
+    [
+        # a same-module helper's primitive is the caller's write (closure over callees)
+        ("def w():\n    helper()\ndef helper():\n    save_zero()\n", (True, False)),
+        # the guard reached through a helper the caller hands its epoch to
+        ("def w(epoch):\n    g(epoch)\ndef g(epoch):\n    stops.commit(epoch, lambda: 0)\n    save_zero()\n", (True, True)),
+        # a caller that passes no epoch is not guarded by its callee's commit
+        ("def w(epoch):\n    g()\ndef g(epoch):\n    stops.commit(epoch, lambda: 0)\n    save_zero()\n", (True, False)),
+        # self./eng. method calls resolve to the persisting primitive by name
+        ("class C:\n    def w(self):\n        self.save_zero()\n", (True, False)),
+        ("def w(eng):\n    eng.zero_apply()\n", (True, False)),
+        # aliases and functools.partial of a primitive
+        ("def w():\n    f = save_zero\n    f()\n", (True, False)),
+        ("import functools\ndef w():\n    functools.partial(save_zero, 1)()\n", (True, False)),
+        # a store write needs a store receiver: dict.update is not a write
+        ("def w(d):\n    d.update({})\n", (False, False)),
+        ("def w(store):\n    store.update('a', 'b', f)\n", (True, False)),
+        # `.check(` is not a guard: only the admission helper's `commit` guards
+        ("def w(stops, epoch):\n    stops.check(epoch)\n    save_zero()\n", (True, False)),
+        ("def w(stops, epoch):\n    stops.commit(epoch, lambda: 0)\n", (False, True)),
+    ],
+)
+def test_the_guard_verdict_on_synthetic_sources(src, expect):
+    assert _verdict(src, "w") == expect, src
