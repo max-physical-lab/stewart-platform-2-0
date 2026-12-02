@@ -11,16 +11,17 @@ import { WINDOWS } from './registry.js';
 const MEMBERS = Object.freeze(['gate', 'refused', 'cancel', 'status']);
 const fn = (f) => typeof f === 'function';
 
-// the status slot: set(text, kind) and clear(); sink(text, kind) (null: the words are kept, shown by nothing yet)
-export function statusSlot(sink = null) {
+// the status slot for a test (a window's own status is its sink, a notice line): set(text, kind) and clear(); sink(text, kind) is required
+export function statusSlot(sink) {
+  if (typeof sink !== 'function') throw new Error('statusSlot: a sink(text, kind) is required (a status with no sink is a no-op: nothing shows it)');
   let text = '', kind = undefined;
-  const set = (t, k) => { text = String(t ?? ''); kind = k; sink?.(text, kind); };
+  const set = (t, k) => { text = String(t ?? ''); kind = k; sink(text, kind); };
   return { set, clear: () => set('', undefined), text: () => text };
 }
 
 const isPrefix = (k) => k.endsWith('.') || k.endsWith('-');
 // an exact key and a prefix of it (x and x. / x-) are one window's, or two windows' clash
-const related = (a, b) => b === `${a}.` || b === `${a}-` || a === `${b}.` || a === `${b}-`;
+const related = (a, b) => b === `${a}.` || b === `${a}-` || a === `${b}.` || a === `${b}-` || (isPrefix(b) && a.startsWith(b)) || (isPrefix(a) && b.startsWith(a));
 
 /**
  * The owner index of a registry (`windows`: {id: {owns}}): an exact key (type or type.action) → id; a prefix key (ends in `.` or `-`) → id,

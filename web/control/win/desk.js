@@ -22,7 +22,7 @@ const NO_DRAG = '.lights, button, input, select, textarea, label, a'; // a head'
 
 // plan: {left, right, bottom: [ids] (the default columns and row, in order),
 // fill: the bottom row's id that takes the room left, narrow: the narrow view's
-// columns (win/plan.js). Each window's size, min, shrink, squeeze, safety and strip
+// columns (web/control/plan.js). Each window's size, min, shrink, squeeze, safety and strip
 // are its layout (window/registry.js); obstacles():
 // elements to snap to besides the windows (the top bar, the view cube); band():
 // the elements that hang under the top bar (the view's top is under them); key:

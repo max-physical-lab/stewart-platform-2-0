@@ -155,7 +155,8 @@ test('the cancel: the target window\'s cancel drops a pending Go (the router\'s 
 });
 
 // ---- the desk layout is the registry's (window/registry.js layout): the pinned values, and the windows the page opened at them ----
-import { DESK_IDS, layoutOf, shrinkIds, squeezeIds, stripIds, safetyIds } from '../web/control/window/registry.js';
+import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../web/control/window/registry.js';
+const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 import { PLAN } from '../web/control/plan.js';
 
 test('the desk\'s columns, bottom fill and narrow view are the plan (derived from the registry\'s columns)', () => {
@@ -171,7 +172,7 @@ test('the shrink list, the instrument strip, the squeeze and the safety windows 
   assert.deepEqual(shrinkIds(true), ['pitcher', 'collision', 'now']);
   assert.deepEqual(stripIds(), ['drives', 'tracking', 'time', 'ball', 'camera', 'compare']);
   assert.deepEqual(squeezeIds(), ['disturb']);
-  assert.deepEqual(safetyIds(), ['power']);
+  assert.deepEqual(WINDOW_IDS.filter((id) => layoutOf(id)?.safety), ['power']);
   assert.equal(layoutOf('disturb').squeeze, 160);
   assert.deepEqual(DESK_IDS.filter((id) => !layoutOf(id).size), [], 'every desk window opens at a size');
   assert.equal(layoutOf('console'), undefined, 'the top bar is not a desk window');
@@ -240,10 +241,11 @@ test('the owner index is a pure builder: a key two windows own throws (exact, pr
   assert.throws(() => ownerIndex({ a: { owns: ['x'] }, b: { owns: ['x'] } }), /owns "x", which "[ab]" owns too/);
   assert.throws(() => ownerIndex({ a: { owns: ['p.'] }, b: { owns: ['p.'] } }), /owns "p\.", which "[ab]" owns too/);
   assert.throws(() => ownerIndex({ a: { owns: ['x-'] }, b: { owns: ['x-'] } }), /owns "x-"/);
-  const idx = ownerIndex({ a: { owns: ['x', 'p.'] }, b: { owns: ['x.y', 'p.q.'] } });
+  // nested prefixes are one window's (a second window's prefix under another's is a clash): the longest of them answers first
+  const idx = ownerIndex({ a: { owns: ['x', 'p.', 'p.q.'] }, b: { owns: ['x.y'] } });
   assert.equal(routeIn(idx, 'x', null, null), 'a');
   assert.equal(routeIn(idx, 'x', 'y', null), 'b', 'type.action beats type');
-  assert.equal(routeIn(idx, 'z', null, 'p.q.r'), 'b', 'the longest widget prefix first');
+  assert.equal(routeIn(idx, 'z', null, 'p.q.r'), 'a', 'the longest widget prefix first');
   assert.equal(routeIn(idx, 'z', null, null), null);
 });
 
@@ -277,7 +279,35 @@ test('ownerIndex: an exact key next to another window\'s prefix of it (x and x.)
 
 test('the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library', () => {
   const { defineWindow: d } = makeBinder();
-  const w = d('power', { gate() {}, refused() {}, status: statusSlot() });
+  const w = d('power', { gate() {}, refused() {}, status: statusSlot(() => {}) });
   assert.deepEqual(Object.keys(w).sort(), ['cancel', 'gate', 'id', 'owns', 'refused', 'status']);
   assert.throws(() => makeBinder().defineWindow('target', { gate() {}, refused() {}, status: {} }), /status is \{set, clear\}/);
+});
+
+test('widget calrun is not matched by the prefix cal- (calibrate owns the exact type calrun, not the widget prefix)', () => {
+  assert.equal(route('nowhere', undefined, 'calrun'), null, 'a widget calrun is not calibrate\'s prefix');
+  assert.equal(route('nowhere', undefined, 'cal-run'), 'calibrate', 'the prefix cal- is');
+  assert.equal(route('calrun', 'job', null), 'calibrate', 'the exact type calrun is calibrate\'s');
+});
+
+test('ownerIndex: an exact key under another window\'s prefix (x.y under x.) throws, either way round, order-independent', () => {
+  assert.throws(() => ownerIndex({ a: { owns: ['x.y'] }, b: { owns: ['x.'] } }), /one window's/);
+  assert.throws(() => ownerIndex({ a: { owns: ['x.'] }, b: { owns: ['x.y'] } }), /one window's/);
+  assert.doesNotThrow(() => ownerIndex({ a: { owns: ['x.y', 'x.'] } }), 'one window owns both');
+});
+
+test('statusSlot requires a sink: a status with no sink is a no-op, so it is not made', () => {
+  assert.throws(() => statusSlot(), /a sink\(text, kind\) is required/);
+  assert.throws(() => statusSlot(null), /sink\(text, kind\) is required/);
+});
+
+test('a refusal reaches the window\'s own status line: the status sink is called with the words (not a no-op)', () => {
+  // disturb is not here: its ghost HUD shows a popover (showPopover), which this DOM does not have; its status is the same contract
+  const cases = [['power', ['no power']], ['compare', ['no shadow']], ['calibrate', ['no cal']]];
+  for (const [id, args] of cases) {
+    const st = W.get(id).status, orig = st.set, heard = [];
+    st.set = (t, k) => { heard.push(t); orig(t, k); };
+    try { W.get(id).refused(...args); } finally { st.set = orig; }
+    assert.ok(heard.includes(args[0]), `${id}: its status line got the refusal (heard: ${JSON.stringify(heard)})`);
+  }
 });

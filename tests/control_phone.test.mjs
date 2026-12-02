@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLICK, cover, detents, dragged, settle } from '../web/control/win/sheet.js';
 import { PLAN, phoneGroups } from '../web/control/plan.js';
-import { DESK_IDS } from '../web/control/window/registry.js';
+import { layoutOf, WINDOW_IDS } from '../web/control/window/registry.js';
+const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 
 const d = detents(812); // a 375 × 812 phone
 

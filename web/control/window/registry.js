@@ -3,7 +3,7 @@
 // type and action ('sim.pause'), or a prefix of the verb row's widget (a key ending in `.` or `-`: 'power.' owns widget 'power.reboot').
 // A refusal's owner: its widget's prefix first, then type.action, then type (route). No owner: the Now panel (the page's fallback).
 //
-// layout (win/desk.js lays the desk out from it; win/plan.js keeps the columns):
+// layout (win/desk.js lays the desk out from it; web/control/plan.js keeps the columns):
 //   column   'left' | 'right' | 'bottom': the plan's column the window starts in (its order in the column: this list's order)
 //   size     the size it opens at (its sizes are the desk's: a card or panel's add())
 //   min      the smallest size a fitted desk may give it (undefined: its first size)
@@ -55,8 +55,6 @@ export const groupsOf = (windows = WINDOWS) => {
 export const defaultOf = (windows = WINDOWS) => Object.keys(windows).filter((id) => windows[id].library?.default);
 
 const desk = () => WINDOW_IDS.filter((id) => WINDOWS[id].layout);
-/** the desk's windows, in the registry order */
-export const DESK_IDS = Object.freeze(desk());
 /** the desk window's layout (undefined: none, the window is not on the desk) */
 export const layoutOf = (id) => WINDOWS[id]?.layout;
 /** the ids in a column, in the registry's order */
@@ -68,7 +66,6 @@ export const shrinkIds = (narrow = false) => desk().filter((id) => rank(id, narr
 const rank = (id, narrow) => (narrow ? WINDOWS[id].layout.narrow?.shrink : WINDOWS[id].layout.shrink);
 /** the windows with a squeeze (px), and the safety windows */
 export const squeezeIds = () => desk().filter((id) => WINDOWS[id].layout.squeeze != null);
-export const safetyIds = () => desk().filter((id) => WINDOWS[id].layout.safety);
 
 // The bus (bus.js busFrom): each registration of the page's windows' steps, in the order they run. A stage is a key of bus.js's HELLO or FRAME
 // (`hello`, `frame`); ties in a stage run in this list's order. The 24 entries are the page's registrations, in the page's order (the
