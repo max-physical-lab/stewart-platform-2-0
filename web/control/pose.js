@@ -28,6 +28,8 @@ import { button, el, lockNode, note, put, retitle, slider } from './ui.js';
 // space's certified extremes (hello.space, motion_space.json extents), from home.
 const AXES = [['x', 'mm'], ['y', 'mm'], ['z', 'mm'], ['roll', '°'], ['pitch', '°'], ['yaw', '°']];
 const ADOPT_MS = 250; // an adopted target asks for its walls once it has rested this long
+// a reach the tracks can take: two ends, each one finite number per axis (a missing or null entry is not one)
+const usableReach = (r) => Array.isArray(r) && r.length === 2 && r.every((v) => Array.isArray(v) && v.length === AXES.length && v.every(Number.isFinite));
 const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES[k][0]}-ink)` });
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
@@ -43,7 +45,8 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   stream = () => false, onDecided = () => {},
   onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [] }) {
   let home = [...start]; // the host's rest pose
-  let extent = reach0.map((v) => [...v]); // the machine's reach per axis [lo, hi], absolute
+  // the machine's reach per axis [lo, hi], absolute; until a usable reach comes (a first hello without one): a zero-width track at home
+  let extent = usableReach(reach0) ? reach0.map((v) => [...v]) : [[...start], [...start]];
   const ends = (k) => [Math.ceil((extent[0][k] - home[k]) * 100) / 100, Math.floor((extent[1][k] - home[k]) * 100) / 100];
   const pose = [...home]; // the sliders' pose (absolute)
   let good = [...pose]; // the target (target.js decides it)
@@ -161,7 +164,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       target.forget(); // and its answers (asked anew when main.js sets the mode again: redraw)
       // a reach with a missing or non-finite extreme keeps the last one: a span needs finite ends (the slider refuses NaN, and so would the ranges box)
-      const usable = reach.every((v) => v.length === AXES.length && v.every(Number.isFinite));
+      const usable = usableReach(reach);
       if (h.every((x, k) => x === home[k]) && (!usable || reach.every((v, i) => v.every((x, k) => x === extent[i][k])))) return;
       home = [...h];
       if (usable) extent = reach.map((v) => [...v]);

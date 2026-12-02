@@ -33,3 +33,37 @@ test('a complete reach after a partial one moves the box', () => {
   p.redraw();
   assert.deepEqual(asks.at(-1), [WIDER[0], WIDER[1]]);
 });
+
+// A partial or null reach at BOOT (the first hello, main.js) must not throw either: the panel starts on a zero-width track at home
+// until a usable reach comes, and the ranges box stays finite (no NaN slider span).
+const NULL_AXIS = [FULL[0], null];
+const NAN_END = [[-10, -5, -5, -5, -5, NaN], FULL[1]];
+test('a first hello with a partial, null-entry or NaN-end reach constructs without throwing', () => {
+  for (const reach of [PARTIAL, NULL_AXIS, NAN_END, undefined]) {
+    const asks = [];
+    let p = null;
+    assert.doesNotThrow(() => { p = posePanel({ home: HOME, extent: reach, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) }); }, String(reach));
+    p.redraw();
+    assert.ok(asks.at(-1).flat().every(Number.isFinite), 'the box is finite');
+  }
+});
+
+test('a usable reach after an unusable first one moves the box', () => {
+  const asks = [];
+  const p = posePanel({ home: HOME, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  p.home(HOME, FULL);
+  p.redraw();
+  assert.deepEqual(asks.at(-1), [FULL[0], FULL[1]]);
+});
+
+test('a changed home with a usable reach moves the box; the same home with a partial one keeps the last reach', () => {
+  const asks = [];
+  const H2 = [1, 2, 3, 0, 0, 0];
+  const p = posePanel({ home: HOME, extent: FULL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  p.home(H2, WIDER);
+  p.redraw();
+  assert.deepEqual(asks.at(-1), [WIDER[0], WIDER[1]], 'a changed home with a complete reach takes the reach');
+  p.home(H2, [FULL[0], null]);
+  p.redraw();
+  assert.deepEqual(asks.at(-1), [WIDER[0], WIDER[1]], 'a null-entry reach keeps the last one, no throw');
+});
