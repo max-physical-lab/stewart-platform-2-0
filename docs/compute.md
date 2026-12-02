@@ -77,6 +77,12 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第�
 - 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。venv 在 worktree 裡 `uv sync --frozen --group rl`，`node_modules` 連到 felix main 的。
 - `sh tools/felix-gc.sh [-n]`：清 felix 上 cleanup 沒到的殘留（沒人持有的 run worktree、`refs/runs/*`、舊鎖）；跑著的 run 持有 `/tmp/sp2-lock-<id>`，不會被掃。`sh tools/where.sh` 同時看兩台的空槽與可用記憶體。
 
+## `tools/labctl.py`：agent 手動調度（2026-12-02）
+
+- 一個指令看／控兩台（oscar、felix）的運算，JSON 輸出（非終端機或 `--json`）：`status`（RAM、load、lane 槽、排隊、執行中的 lane 工作；連不上的一台 `{reachable: false, why}`）、`jobs`（lane、stage、detached run 三來源合併，含 id、機器、stage、最後一行 log）、`log <id> [--follow]`。
+- 控制一律呼叫擁有者：`run --on felix|oscar|local` = `SP2_PLACE=… sh tools/run.sh`；`pause`／`resume` = `lane.sh --pause/--resume`（手動暫停的 hold 讓 memguard 不自動續跑，`tools/lane-mem.sh` `manual_hold`）；`cancel` = `felix-job.sh cancel`、stage runner 的 tree、lane tree；`prio` 把排隊 ticket 改名為 key 0（lane.sh 每輪跟著 pid 走）；`move` 只動未開始的排隊請求（讀 ticket 裡的 cwd、GB、命令，乾跑通過才撤回、以 `SP2_PLACE` 重投）。`cloud` 為佔位。
+- 讀取：`lane.sh --report`（機器與 lane 事實，格式即 `tools/lane-mem.sh` `report` 的契約）；遠端時把 lane 四個檔 tar 過去，不需要該版 checkout。實作：`tools/labctl_hosts.py`（讀）、`tools/labctl_ctl.py`（控）、`tools/labctl.py`（CLI）；測試 `tests/test_labctl.py`。
+
 ## 重運算只在 felix（使用者 2026-10-29）
 
 oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起先看 felix，felix 滿了才用 oscar 的 lane（見〈放置〉；使用者 2026-11-30、2026-12-02）；計時與 serving 指令從 oscar 一律送 felix（`SP2_PLACE=local` 仍可強制在 oscar 跑）；`tools/plat.sh` `plat_laneslots` 讓 oscar 的 lane 最多 `SP2_OSCAR_SLOTS`（4）槽，`SP2_OSCAR_UNCAPPED=1` 解除；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類與可能跑 `timing` 測試的 pytest 留在本機（`tools/lane-pin.sh`，見上〈不搬〉）；要量精確 RTF 用 `sh tools/rtf.sh`。即時 sim hub 常駐 felix，優先權高於批次（Interactive vs nice 10）。

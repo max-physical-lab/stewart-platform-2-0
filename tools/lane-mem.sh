@@ -178,8 +178,8 @@ cont_recorded() {  # cont_recorded <lane pid> <snapshot>: SIGCONT each pid of th
   done 2>/dev/null <"$paused/$1"
   [ -z "$_unsure" ]
 }
-mg_release() {  # every stopped job
-  for _f in "$paused"/*; do [ -e "$_f" ] || continue; job_resume "${_f##*/}" && mg_log "RELEASE job=${_f##*/} ($1)"; done
+mg_release() {  # every stopped job the watchdog stopped (a manual pause is held until `lane.sh --resume`)
+  for _f in "$paused"/*; do [ -e "$_f" ] || continue; manual_hold "${_f##*/}" && continue; job_resume "${_f##*/}" && mg_log "RELEASE job=${_f##*/} ($1)"; done
 }
 swap_growth() {  # swap_growth <now> <MB>: sets grew = MB grown over the window (0 when under the threshold), keeps the samples
   samples=$(printf '%s\n%s %s\n' "$samples" "$1" "$2" | awk -v now="$1" -v win="$win" 'NF == 2 && now - $1 <= win')
@@ -221,7 +221,7 @@ memguard() {
       if [ "$settled" = 1 ] && [ -n "$_p" ] && job_pause "$_p" "$reason"; then last=$(plat_now) samples= stopped_now=1; fi
     fi
     if [ "$settled" = 1 ] && [ -z "$stopped_now" ]; then
-      _p=$(echo "$live" | while read -r p _; do [ ! -e "$paused/$p" ] || { echo "$p"; break; }; done)  # the oldest stopped
+      _p=$(echo "$live" | while read -r p _; do if [ -e "$paused/$p" ] && ! manual_hold "$p"; then echo "$p"; break; fi; done)  # the oldest stopped by the watchdog (a manual pause is not its to resume)
       if [ -n "$_p" ] && read -r _t0 _kb _ 2>/dev/null <"$paused/$_p" && [ -n "$_kb" ]; then  # the record can vanish meanwhile (job_del, DROP): set -u
         _now=$(plat_tree_rss "$_p")
         _back=$(awk -v a="$_kb" -v b="$_now" 'BEGIN { d = a - b; printf "%.2f", ((d > 0) ? d : 0) / 1048576 }')  # what must be faulted back from the compressor
@@ -233,6 +233,50 @@ memguard() {
       fi
     fi
     sleep "$tick" & wait $!
+  done
+}
+manual_hold() {  # manual_hold <lane pid>: the stop was asked by hand (`lane.sh --pause`, tools/labctl.py pause): its record's line 1 says "manual"
+  awk 'NR == 1 && $3 == "manual" { f = 1 } END { exit !f }' "$paused/$1" 2>/dev/null
+}
+manual_pause() {  # lane.sh --pause <pid>: SIGSTOP a registered lane job's tree and hold it until `--resume`
+  [ -e "$jobs/$1" ] || { echo "lane: $1 is not a running lane job on this Mac" >&2; return 1; }
+  avail=$(plat_availgb) sw=$(plat_swapping) grew=0  # (what the record's log line says)
+  job_pause "$1" "manual (labctl pause)" || { echo "lane: $1: nothing to stop (gone, or the process list cannot be read)" >&2; return 1; }
+  echo "lane: $1 paused (held: the watchdog will not resume it)"
+}
+manual_resume() {  # lane.sh --resume <pid>: the hold goes and the tree is continued
+  [ -e "$paused/$1" ] || { echo "lane: $1 is not paused" >&2; return 1; }
+  job_resume "$1" || { echo "lane: $1: its record cannot be judged (the process list is unreadable): still paused" >&2; return 1; }
+  echo "lane: $1 resumed"
+}
+report() {  # lane.sh --report: this lane's facts, one line each, changing nothing (tools/labctl.py reads them; the format is its contract)
+  #   machine <name>
+  #   mem total_gb <n> avail_gb <n> swap_mb <n> swapping <0|1> load <n> cores <n>
+  #   slots total <N> held <n> free <n>
+  #   job <pid> slots <n> admitted <epoch> rss_kb <n> paused <0|1> reason <words_joined_by_underscores|-> cmd <…>
+  #   wait <ticket> prio <n> slots <n> pid <pid> alive <0|1> age_s <n>
+  local _h=0 _i=0 _snap _st _pid _slots _adm _kb _pd _rs _pz _cmd _t _key _prio _rest _wp _wsl _a _now _t0
+  echo "machine $(plat_machine)"
+  echo "mem total_gb $(plat_memgb) avail_gb $(plat_availgb) swap_mb $(plat_swapused) swapping $(plat_swapping) load $(plat_loadavg) cores $(plat_ncpu)"
+  while [ $_i -lt "$N" ]; do lane_slot_free "$dir/$_i.lock" || _h=$((_h + 1)); _i=$((_i + 1)); done
+  echo "slots total $N held $_h free $((N - _h))"
+  _snap=$(jobs_snap); _st=$?
+  if [ "$_st" = 2 ]; then echo "jobs unreadable (ps failed)"; else
+    printf '%s\n' "$_snap" | while read -r _pid _slots _adm _kb; do
+      [ -n "$_pid" ] || continue
+      _pz=0 _rs=-; _pd="$paused/$_pid"
+      if [ -e "$_pd" ]; then _pz=1; _rs=$(sed -n 1p "$_pd" | cut -d' ' -f3- | tr ' ' _); fi
+      _cmd=$(ps -o command= -p "$_pid" 2>/dev/null | cut -c1-200)
+      echo "job $_pid slots $_slots admitted $_adm rss_kb $_kb paused $_pz reason $_rs cmd $_cmd"
+    done
+  fi
+  _now=$(date +%s)
+  for _t in $(ls "$dir/queue" 2>/dev/null); do
+    _key=${_t%%-*} _rest=${_t#*-} _wp=${_rest%-*} _wsl=${_t##*-}
+    _prio=$(awk -v k="$_key" 'BEGIN { printf "%d", k / 10000000000 }')
+    _t0=$(awk -v k="$_key" -v p="$_prio" 'BEGIN { printf "%d", k - p * 10000000000 }')
+    _a=0; kill -0 "$_wp" 2>/dev/null && _a=1
+    echo "wait $_t prio $_prio slots $_wsl pid $_wp alive $_a age_s $((_now - _t0))"
   done
 }
 memguard_up() {  # one watchdog: in its own session, like guard_up

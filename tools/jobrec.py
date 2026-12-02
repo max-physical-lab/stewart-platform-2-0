@@ -230,7 +230,7 @@ def _row(rec: dict, boot: str, now: float) -> dict:
     cur = next((s for s in st.get("stages", []) if s.get("state") == "running"), None)
     n = len(rec["stages"])
     return {
-        "id": rec["id"], "name": rec["name"], "sha": rec["sha"][:12], "state": rec["state"],
+        "id": rec["id"], "name": rec["name"], "sha": rec["sha"][:12], "state": rec["state"], "pid": rec.get("pid"),
         "runner": "alive" if alive(rec, boot) else "dead", "stage": f"{cur['n']}/{n}" if cur else (f"{rec.get('current') or '-'}/{n}"),
         "stage_name": cur["cmd"] if cur else "", "elapsed_s": round(now - cur["started"], 1) if cur and cur.get("started") else None,
         "heartbeat_age_s": round(now - st["heartbeat"], 1) if st.get("heartbeat") else None,
