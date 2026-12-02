@@ -93,6 +93,12 @@ def shared_clock() -> str:
     return path
 
 
+def _pinned(lin: float, cap: float | None) -> bool:
+    """The cap is binding: the segment's line is at or past it. At equality the time is the cap itself, so a rebase that restarts the
+    segment at the cap (now) leaves it pinned: now() and held() read the same state, whatever the instant they are asked at."""
+    return cap is not None and lin >= cap
+
+
 class Clock:
     """Link time. Two records in one small mapped file (`path`), each with exactly one writer; each record is read and written under the file's
     lock (host/link/clockfile.py):
@@ -168,7 +174,7 @@ class Clock:
             lin = link0 + (m - wall0) * scale
             cap = self._cap(m)
             t = lin if cap is None else min(lin, cap)
-            holding = cap is not None and lin > cap
+            holding = _pinned(lin, cap)
             if self.owner and cap is None and self._held:  # released: the segment restarts at the held time, so the release does not jump
                 t = self._last
                 holding = not self._recs.write(0, (t, m, scale))  # (a restart the lock kept out is retried on the next call)
@@ -183,8 +189,7 @@ class Clock:
         """The emulator's world holds link time (the segment is ahead of the cap): time stands still while the machine catches up."""
         m = self._mono()
         link0, wall0, scale = self._segment()
-        cap = self._cap(m)
-        return cap is not None and link0 + (m - wall0) * scale > cap
+        return _pinned(link0 + (m - wall0) * scale, self._cap(m))
 
     def publish(self, world: float) -> bool:
         """The emulator's world in link time (its plant time mapped by base and c0). Emulator only. The advance instant moves only when the world
