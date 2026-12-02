@@ -1,35 +1,52 @@
-// The page's one gate: why a control waits, or null (go). A control is asked by its verb row (hello.verbs, the host's policy:
-// lease, drives, pausedOk, stopNow) or by a named kind ('mode:balance': the mode's readiness). The page keeps no copy of the host's
-// policy: each reason follows from the row's fields, in the host's own order (down, paused, lease, off). Every window reads it through
-// gate.why(key); the words are the reasons table below, one place. Pure apart from the store: facts() is read on each ask (fresh).
+// The page's one gate: why a control waits, or null (go). A control is asked by its verb row (hello.verbs: lease, drives, pausedOk, stopNow,
+// power) or by a named kind ('mode:balance': the mode's readiness). The page keeps no copy of the host's policy: each reason follows from
+// the row's published fields, in the host's own order: the link, then the lease (admit_common), then the pause (emuadmit), then the
+// machine's state (the handler's own check). Every window reads it through gate.why(key); the words are the reasons table below.
+// Pure apart from the store: facts() is read on each ask (fresh).
 //
-// facts() -> {up, paused, off, lead, readiness, row(type, action)}
-//   up: the link; paused: the simulation (Pause, or asked); off: the power is not on (the page's frame, hello.gate);
-//   lead: who else drives (lease.js view().lead, null when this page may); readiness: hello.readiness (modereg, the modes that may run);
-//   row(type, action): the verb row on this machine, or null.
+// facts() -> {up, paused, off, state, lead, readiness, row(type, action)}
+//   up: the link; paused: the simulation (Pause, or asked); state: the power ('on' | 'off' | 'stopped' | …; hello.gate, the frame's
+//   host.power); off: state is not 'on' (kept for the callers that asked it); lead: who else drives (lease.js view().lead, null when this
+//   page may); readiness: hello.readiness (modereg, the modes that may run); row(type, action): the verb row on this machine, or null.
+//
+// Decisions (the review of the gate store, 2026-12-02; each is a row field or a rule below, not a table of exceptions):
+// - a stop (power.stop, stopScript, calrun.job.stop: stopNow, or drives with lease free) is locked by the link only, never by a state or
+//   a pause (every stop row is pausedOk: tests/control_gate_table.test.mjs pins it). E-stop and the script's Stop are locked while the link
+//   is down, as the other controls are: a press that cannot reach the host would only say so (the decision is the user's to veto).
+// - not verb rows, so not gated here: the Collision check (inspect.js: an /api geometry query, app.collision.report), the playground's
+//   loads (the world's own controls); a card's own switches (a toggle, its state is the host's frame) bind only where they send a verb.
+// - calrun.vision.follow is locked by the pause and the lease (the emulator's admit refuses it while paused), not by the power: the host
+//   stops an on machine itself (visionzero), so its row says power any.
 import { gate as modeReadiness } from '../modebar.js';
 
-// the reasons, one table: the words a locked control shows (its title, its line), the host's own words are not translated here
+// the reasons, one table: the words a locked control shows (its title, its line); the host's own words are not translated here
 export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off' };
 export const LEASED = (who) => `Another page drives (${who}): Take control`;
 
 // a stop: a verb every page may send that drives (power.stop, calrun.job.stop) or a Stop that runs at once (stopScript). The host
 // refuses a stop by nothing but the link: it is never locked by a state (the operator must always be able to stop the machine)
 export const isStop = (row) => !!row && (!!row.stopNow || (!!row.drives && row.lease === 'free'));
-// the power's own verbs: their state machine is the host's (frame.power_can), not the page's "off"
-const POWER_OWN = new Set(['power', 'calrun']); // calibration runs with the drives off too (calrun.current is off-only)
 
-// the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
-export function reasonOf(f, row) {
-  if (!f.up) return WHY.down;
-  if (isStop(row)) return null;
-  if (row && !row.pausedOk && f.paused) return WHY.paused;
-  if (row && row.lease !== 'free' && f.lead) return LEASED(f.lead);
-  if (row && row.drives && !POWER_OWN.has(row.type) && f.off) return WHY.off;
+// the machine's state a row needs (its `power` field, per rig: hello.verbs): the handler's own check, as the probes pin it
+// (tests/test_gate_rows.py): on, off (calrun.current, restore: the drives off), off-or-stopped (zero.apply), any
+function stateReason(f, row) {
+  const need = row?.power ?? 'any', state = f.state ?? (f.off ? 'off' : 'on');
+  if (need === 'on') return state === 'on' ? null : (state === 'off' ? WHY.off : `Power is ${state}`);
+  if (need === 'off') return state === 'off' ? null : `Power is ${state}: Release first`;
+  if (need === 'off-or-stopped') return state === 'off' || state === 'stopped' ? null : `Power is ${state}: Stop first`;
   return null;
 }
 
-/** @typedef {{ why: (key: any) => string | null, facts: () => any, on: (fn: () => void) => () => void, changed: () => void }} Gate */
+// the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
+export function reasonOf(f, row) {
+  if (!f.up) return WHY.down; // the link: nothing reaches the host (a stop included)
+  if (isStop(row)) return null; // a stop: the link alone (above)
+  if (row && row.lease !== 'free' && f.lead) return LEASED(f.lead); // another page leads (admit_common, before the pause)
+  if (row && !row.pausedOk && f.paused) return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)
+  return stateReason(f, row); // the machine's state, by the row's own field
+}
+
+/** @typedef {{ why: (key: any) => string | null, facts: () => any, on: (fn: () => void) => () => void, changed: () => void, subscribers: () => number }} Gate */
 // the gate: why(key) with key a verb row, {type, action}, 'type' / 'type.action', or 'mode:NAME' (a mode's readiness, after the rest)
 export function createGate(facts) {
   const subs = new Set();
@@ -48,11 +65,12 @@ export function createGate(facts) {
       return reasonOf(f, rowFor(key));
     },
     facts,
-    // on(fn): called by changed(), which the page calls when a fact moves (lock)
+    // on(fn): called by changed(), which the page calls when a fact moves (lock); the returned function removes fn
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
     changed() { for (const fn of subs) fn(); },
+    subscribers: () => subs.size,
   };
 }
 
 // a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
-export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness: null, row: () => null }));
+export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => null }));

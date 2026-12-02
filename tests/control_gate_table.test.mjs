@@ -1,90 +1,118 @@
-// The page's one gate (web/control/gate/gate.js) against the host's verb policy, row by row: for every verb row the host publishes
-// (tests/verb_rows.json: lease, drives, pausedOk, stopNow) and every state (link × paused × another page's lease × power off), the
-// reason the gate gives is the host's own refusal order (link, pause, lease, power), and a stop never waits for a state.
-// The expectation is written from the host's policy words (verbs.py: lease "free", paused_ok, drives, stop_now), not from the code.
+// The page's one gate (web/control/gate/gate.js) against the host's verb policy, row by row. The expectation is written from the
+// host's own order (admit_common: the link, the lease; emuadmit: the pause; the handler: the machine's state) and from the published
+// row fields only (tests/verb_rows.json: the crank-level rig's rows; tests/verb_rows_platform.json: the platform rig's): never from
+// gate.js. A drift test fails if gate.js reads a row field the host does not publish.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 useVerbRows();
 
 const { createGate, isStop, LEASED, WHY } = await import('../web/control/gate/gate.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
+const PLATFORM_ROWS = JSON.parse(readFileSync(new URL('./verb_rows_platform.json', import.meta.url), 'utf8'));
+const lookup = (rows) => (type, action) => rows.find((r) => r.type === type && (r.action ?? null) === (action ?? null)) ?? null;
 
 const STATES = [];
-for (const up of [true, false]) for (const paused of [false, true]) for (const lead of [null, '#7 agent']) for (const off of [false, true]) STATES.push({ up, paused, lead, off });
-const gateIn = (s, readiness = null) => createGate(() => ({ ...s, readiness, row: rowOf }));
+for (const up of [true, false]) for (const paused of [false, true]) for (const lead of [null, '#7 agent']) for (const state of ['on', 'off', 'stopped']) STATES.push({ up, paused, lead, state });
+const gateIn = (rows, s, readiness = null) => createGate(() => ({ ...s, off: s.state !== 'on', readiness, row: lookup(rows) }));
 
-// the host's order: no link; the pause (a row not taken while paused); another page's lease (a lease row); power off (a drives row,
-// not the power's own verbs nor calibration: those are the host's state machine); a stop (free, stopNow, or drives+free) is none of these
+// the host's refusal order, from the published fields: no link; a stop (stopNow, or drives with lease free) is the link's alone; another
+// page's lease (lease not free); the pause (not pausedOk); the machine's state (power: any | on | off | off-or-stopped)
 function hostSays(row, s) {
   if (!s.up) return WHY.down;
   if (row.stopNow || (row.drives && row.lease === 'free')) return null;
-  if (!row.pausedOk && s.paused) return WHY.paused;
   if (row.lease !== 'free' && s.lead) return LEASED(s.lead);
-  if (row.drives && row.type !== 'power' && row.type !== 'calrun' && s.off) return WHY.off;
+  if (!row.pausedOk && s.paused) return WHY.paused;
+  const power = row.power ?? 'any';
+  if (power === 'on' && s.state !== 'on') return s.state === 'off' ? WHY.off : `Power is ${s.state}`;
+  if (power === 'off' && s.state !== 'off') return `Power is ${s.state}: Release first`;
+  if (power === 'off-or-stopped' && s.state !== 'off' && s.state !== 'stopped') return `Power is ${s.state}: Stop first`;
   return null;
 }
 
-test('every host row, every state: the gate gives the host\'s own refusal and its order', () => {
-  let checked = 0;
-  for (const row of VERB_ROWS) for (const s of STATES) {
-    assert.equal(gateIn(s).why(row), hostSays(row, s), `${row.type}.${row.action ?? ''} ${JSON.stringify(s)}`);
-    checked += 1;
+for (const [name, rows] of [['crank-level rig', VERB_ROWS], ['platform rig', PLATFORM_ROWS]]) {
+  test(`${name}: every host row, every state: the gate gives the host's own refusal, in the host's order`, () => {
+    let checked = 0;
+    for (const row of rows) for (const s of STATES) {
+      assert.equal(gateIn(rows, s).why({ type: row.type, action: row.action }), hostSays(row, s), `${row.type}.${row.action ?? ''} ${JSON.stringify(s)}`);
+      checked += 1;
+    }
+    assert.equal(checked, rows.length * STATES.length);
+  });
+}
+
+test('a stop is never locked by a state or a pause: only the link refuses it, and every stop row is pausedOk', () => {
+  for (const rows of [VERB_ROWS, PLATFORM_ROWS]) {
+    const stops = rows.filter((r) => isStop(r));
+    assert.deepEqual(stops.map((r) => `${r.type}.${r.action ?? ''}`).sort(), ['calrun.job.stop', 'power.stop', 'stopScript.']);
+    for (const row of stops) {
+      assert.equal(row.pausedOk, true, `${row.type}.${row.action ?? ''} is a stop: a paused simulation must take it`);
+      for (const s of STATES) assert.equal(gateIn(rows, s).why({ type: row.type, action: row.action }), s.up ? null : WHY.down);
+    }
   }
-  assert.equal(checked, VERB_ROWS.length * 16);
 });
 
-test('a stop is never locked by a state: only the link can refuse it (power.stop, stopScript, calrun.job.stop)', () => {
-  const stops = VERB_ROWS.filter((r) => isStop(r));
-  assert.deepEqual(stops.map((r) => `${r.type}.${r.action ?? ''}`).sort(), ['calrun.job.stop', 'power.stop', 'stopScript.']);
-  for (const row of stops) for (const s of STATES) {
-    const why = gateIn(s).why(row);
-    assert.equal(why, s.up ? null : WHY.down, `${row.type} ${JSON.stringify(s)}`);
-  }
+test('the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)', () => {
+  const off = { up: true, paused: false, lead: null, state: 'off' };
+  const on = { ...off, state: 'on' };
+  // calrun.current and restore need the drives off; zero.apply off or stopped; the crank rig's trim needs on, the platform's any
+  assert.equal(gateIn(VERB_ROWS, on).why('calrun.current'), `Power is on: Release first`);
+  assert.equal(gateIn(VERB_ROWS, off).why('calrun.restore'), null);
+  assert.equal(gateIn(VERB_ROWS, on).why('calrun.restore'), `Power is on: Release first`);
+  assert.equal(gateIn(VERB_ROWS, on).why('calrun.zero.apply'), `Power is on: Stop first`);
+  assert.equal(gateIn(VERB_ROWS, { ...on, state: 'stopped' }).why('calrun.zero.apply'), null);
+  assert.equal(gateIn(VERB_ROWS, off).why('calrun.trim'), WHY.off, 'the crank rig: the trim moves the rig, which must be on');
+  assert.equal(gateIn(PLATFORM_ROWS, off).why('calrun.trim'), null, 'the platform rig: a trim is any state');
+  assert.equal(gateIn(PLATFORM_ROWS, { ...off, paused: true }).why('calrun.trim'), WHY.paused, 'and waits for the pause');
 });
 
-test('the named controls the gate now locks: Script, Calibrate writes, bench moves, Disturb Apply, timescale, Collision check', () => {
-  const off = { up: true, paused: false, lead: null, off: true };
-  const paused = { up: true, paused: true, lead: null, off: false };
-  const led = { up: true, paused: false, lead: '#7 agent', off: false };
-  // Script: Run waits for the power and the pause; its Stop never does
-  assert.equal(gateIn(off).why('script'), WHY.off);
-  assert.equal(gateIn(paused).why('script'), WHY.paused);
-  assert.equal(gateIn(led).why('script'), LEASED('#7 agent'));
-  assert.equal(gateIn(off).why('stopScript'), null, 'Stop stays available while a script runs');
-  // Calibrate writes: a trim, a fit, a zero are the calibration's (the drives may be off: calrun.current is off-only), and wait on the pause
-  assert.equal(gateIn(off).why('calrun.trim'), null);
-  assert.equal(gateIn(paused).why('calrun.trim'), WHY.paused);
-  assert.equal(gateIn(led).why('calrun.zero.apply'), LEASED('#7 agent'));
-  // Disturb Apply (sim.disturb: not taken while paused); timescale is taken while paused (lease only); End loads (sim.undisturb) never
-  assert.equal(gateIn(paused).why('sim.disturb'), WHY.paused);
-  assert.equal(gateIn(paused).why('sim.timescale'), null);
-  assert.equal(gateIn(led).why('sim.timescale'), LEASED('#7 agent'));
-  assert.equal(gateIn(led).why('sim.undisturb'), null);
-  // Collision check and Move's Go: a move, drives: power and pause hold it
-  assert.equal(gateIn(off).why('move'), WHY.off);
-  assert.equal(gateIn(paused).why('move'), WHY.paused);
+test('Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on', () => {
+  const off = { up: true, paused: false, lead: null, state: 'off' };
+  const paused = { up: true, paused: true, lead: null, state: 'on' };
+  const led = { up: true, paused: false, lead: '#7 agent', state: 'on' };
+  assert.equal(gateIn(VERB_ROWS, off).why('script'), WHY.off);
+  assert.equal(gateIn(VERB_ROWS, paused).why('script'), WHY.paused);
+  assert.equal(gateIn(VERB_ROWS, led).why('script'), LEASED('#7 agent'));
+  assert.equal(gateIn(VERB_ROWS, off).why('stopScript'), null, 'Stop stays available while a script runs');
+  assert.equal(gateIn(VERB_ROWS, off).why('move'), WHY.off);
+  assert.equal(gateIn(VERB_ROWS, paused).why('move'), WHY.paused);
 });
 
-test('power: Enable is the power\'s own (no power reason), Release is taken paused, Release is not the lease\'s when free', () => {
-  const off = { up: true, paused: false, lead: null, off: true };
-  assert.equal(gateIn(off).why('power.enable'), null);
-  assert.equal(gateIn({ up: true, paused: true, lead: null, off: false }).why('power.enable'), WHY.paused);
-  assert.equal(gateIn({ up: true, paused: true, lead: null, off: false }).why('power.release'), null);
+test('Disturb Apply waits for the pause; the timescale is taken while paused (the lease only)', () => {
+  const paused = { up: true, paused: true, lead: null, state: 'on' };
+  const led = { up: true, paused: false, lead: '#7 agent', state: 'on' };
+  assert.equal(gateIn(VERB_ROWS, paused).why('sim.disturb'), WHY.paused);
+  assert.equal(gateIn(VERB_ROWS, paused).why('sim.timescale'), null);
+  assert.equal(gateIn(VERB_ROWS, led).why('sim.timescale'), LEASED('#7 agent'));
+  assert.equal(gateIn(VERB_ROWS, led).why('sim.undisturb'), null);
 });
 
-test('mode readiness: a mode waits for its row first, then for what the host says it misses (hello.readiness)', () => {
+test('power: Enable is the power\'s own (any state), Release is taken paused', () => {
+  const off = { up: true, paused: false, lead: null, state: 'off' };
+  assert.equal(gateIn(VERB_ROWS, off).why('power.enable'), null);
+  assert.equal(gateIn(VERB_ROWS, { ...off, paused: true, state: 'on' }).why('power.enable'), WHY.paused);
+  assert.equal(gateIn(VERB_ROWS, { ...off, paused: true, state: 'on' }).why('power.release'), null);
+});
+
+test('the vision Follow is locked by the pause and the lease, not by the power (the host stops an on machine itself)', () => {
+  const on = { up: true, paused: false, lead: null, state: 'on' };
+  assert.equal(gateIn(VERB_ROWS, { ...on, state: 'off' }).why('calrun.vision.follow'), null);
+  assert.equal(gateIn(VERB_ROWS, { ...on, paused: true }).why('calrun.vision.follow'), WHY.paused);
+  assert.equal(gateIn(VERB_ROWS, { ...on, lead: '#2 agent' }).why('calrun.vision.follow'), LEASED('#2 agent'));
+});
+
+test('mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses', () => {
   const readiness = { rev: 3, modes: { balance: { ok: false, missing: [{ code: 'calib', why: 'no calibration' }] }, idle: { ok: true, missing: [] } } };
-  const ok = { up: true, paused: false, lead: null, off: false };
-  assert.equal(gateIn(ok, readiness).why('mode:balance'), 'no calibration');
-  assert.equal(gateIn(ok, readiness).why('mode:idle'), null);
-  assert.equal(gateIn(ok, readiness).why('mode:nowhere'), 'nowhere: not on this machine');
-  assert.equal(gateIn({ ...ok, paused: true }, readiness).why('mode:balance'), WHY.paused, 'the row\'s reason first');
+  const ok = { up: true, paused: false, lead: null, state: 'on' };
+  assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:balance'), 'no calibration');
+  assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:idle'), null);
+  assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:nowhere'), 'nowhere: not on this machine');
+  assert.equal(gateIn(VERB_ROWS, { ...ok, paused: true }, readiness).why('mode:balance'), WHY.paused, 'the row\'s reason first');
 });
 
-test('the gate reads its facts fresh at each ask, and subscribers hear changed()', () => {
-  let s = { up: true, paused: false, lead: null, off: false };
-  const g = createGate(() => ({ ...s, row: rowOf }));
+test('the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing', () => {
+  let s = { up: true, paused: false, lead: null, state: 'on' };
+  const g = createGate(() => ({ ...s, off: s.state !== 'on', row: lookup(VERB_ROWS) }));
   const heard = [];
   const off = g.on(() => heard.push(g.why('move')));
   assert.equal(g.why('move'), null);
@@ -95,4 +123,13 @@ test('the gate reads its facts fresh at each ask, and subscribers hear changed()
   off();
   g.changed();
   assert.equal(heard.length, 1);
+  assert.equal(g.subscribers(), 0);
+});
+
+test('drift: gate.js reads only the row fields the host publishes (hello.verbs)', () => {
+  const src = readFileSync(new URL('../web/control/gate/gate.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  const read = new Set([...src.matchAll(/\b(?:row|r)\??\.([A-Za-z]+)/g)].map((m) => m[1]));
+  const published = new Set(Object.keys(VERB_ROWS[0]));
+  for (const f of read) assert.ok(published.has(f), `gate.js reads row.${f}, which hello.verbs does not publish`);
+  assert.ok(read.has('power') && read.has('pausedOk') && read.has('lease') && read.has('drives') && read.has('stopNow'));
 });

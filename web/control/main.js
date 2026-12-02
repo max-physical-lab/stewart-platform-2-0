@@ -76,12 +76,12 @@ function build(app, link, first) {
     band: () => [bar?.root, hubs.root, lib?.fab] })); // the console, the switcher, Components: fixed, nothing laid over them
   // mode: the page's; lead: whether its sliders are the host's target (what it asked the host: proto/inflight.js)
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
-  let off = false, ready = first.readiness; // the power is not on (hello, then frames); which modes may run (hello, readiness)
+  let powerState = 'on', off = false, ready = first.readiness; // the power as the host reports it (hello, then frames): off is not on; which modes may run (hello, readiness)
   const lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
   // ---- windows, in the order a phone stacks them ----
   // the one gate (gate/gate.js; facts read at each ask, lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
-  const gate = createGate(() => ({ up: link.up(), paused: pause.paused(), off, lead: lease.view().lead, readiness: ready, row: rowOf }));
+  const gate = createGate(() => ({ up: link.up(), paused: pause.paused(), off, state: powerState, lead: lease.view().lead, readiness: ready, row: rowOf }));
   const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send, gate);
@@ -217,7 +217,7 @@ function build(app, link, first) {
   bus.add('stage', { hello: [P, (m) => { script.configure(m.scripts); pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); }] });
   bus.add('sim-windows', { hello: [P, (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); }] });
   bus.add('gate', { hello: [HELLO.gate, (m) => { // the power as the host says it is before the first frame; then the gate, the ball, the mode
-    off = !!m.power && m.power !== 'on';
+    powerState = m.power || 'on'; off = powerState !== 'on';
     lock();
     if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
       ball?.dispose(); plateTop = m.sim?.plateTop ?? null;
@@ -243,7 +243,7 @@ function build(app, link, first) {
       if (wanted.take()) pose.ask();
     }
   }] });
-  bus.add('gate', { frame: [F.gate, (f) => { off = !isOn(f); lock(); }] });
+  bus.add('gate', { frame: [F.gate, (f) => { powerState = f.host.power ? f.host.power.state : 'on'; off = powerState !== 'on'; lock(); }] });
   bus.add('refusals', { frame: [F.refusals, () => refusals.frame()] });
   bus.add('world', { frame: [F.world, (f) => { if (f.sim && built.see(f)) rebuilt(); }] });
   bus.add('sim-frames', { frame: [F.sim, (f) => { catcher.frame(f); shadow.frame(f); disturbs.frame(f); }] });

@@ -115,7 +115,7 @@ _ROWS: tuple[Verb, ...] = (
          cli="cal vision-follow --on|--no-on",
          summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "
                  "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow"),
-    Verb("calrun", "job.stop", rigs=BOTH, drives=True, lease="free", cli="cal job-stop",
+    Verb("calrun", "job.stop", rigs=BOTH, drives=True, lease="free", paused_ok=True, cli="cal job-stop",
          summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped"),
     Verb("calrun", "step.run", rigs=BOTH, drives=True, args=args("step:enum(host.calrun.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store"),

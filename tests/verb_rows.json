@@ -460,7 +460,7 @@
     "widget": null,
     "cli": "cal job-stop",
     "drives": true,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "power": "any",
     "args": {},

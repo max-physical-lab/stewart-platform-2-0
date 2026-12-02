@@ -20,7 +20,7 @@ export const SNAPSHOT = {
   'disturbs': ['failed:function', 'frame:function', 'hello:function', 'sample:function', 'stopAll:function'],
   'drives': ['configure:function', 'update:function'],
   'dropped': ['arm:function', 'cancel:function', 'see:function'],
-  'gate': ['changed:function', 'facts:function', 'on:function', 'why:function'],
+  'gate': ['changed:function', 'facts:function', 'on:function', 'subscribers:function', 'why:function'],
   'feed': ['add:function', 'clear:function', 'hist:object', 'onSpan:function', 'push:function', 'redraw:function', 'remove:function', 'setSpan:function', 'span:function'],
   'ghost': ['alpha:function', 'place:function', 'show:function', 'shown:function', 'visible:function'],
   'hubs': ['paint:function', 'root:object'],
@@ -56,7 +56,7 @@ export const SNAPSHOT = {
 // the top-level names of build() that are data, not windows (not snapshotted)
 // top-level names of build() that are not windows: data, and functions (sample: instruments.js's). twin and ball are null here (the Both
 // view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
-export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'off'];
+export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'off', 'powerState'];
 
 export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'refused', 'error', 'down'];
 
@@ -232,7 +232,7 @@ export const UNITS = {
     frame: ['pause.paused', 'bar.frame', 'pause.frame', 'pause.paused', 'pose.retell', 'wanted.take', 'pose.ask'],
   } },
   'bus:gate#2': { calls: {
-    frame: ['isOn', 'lock'],
+    frame: ['lock'],
   } },
   'bus:refusals': { calls: {
     frame: ['refusals.frame'],

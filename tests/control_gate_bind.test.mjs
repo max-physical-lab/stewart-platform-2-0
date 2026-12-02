@@ -16,12 +16,12 @@ const { disturbCard } = await import('../web/control/disturb/card.js');
 const { legsCard } = await import('../web/control/calibrate/legs.js');
 
 // the page's facts, set per test; gate.changed() is what lock() does after a change
-const facts = { up: true, paused: false, off: false, lead: null, readiness: null };
-const gate = createGate(() => ({ ...facts, row: rowOf }));
+const facts = { up: true, paused: false, state: 'on', lead: null, readiness: null };
+const gate = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 const reason = (b) => b.title ?? '';
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
-const apply = (f) => { Object.assign(facts, { up: true, paused: false, off: false, lead: null }, f); gate.changed(); };
+const apply = (f) => { Object.assign(facts, { up: true, paused: false, state: 'on', lead: null }, f); gate.changed(); };
 
 test('bindLock: the node waits with the gate\'s reason and is free when the gate is open; it paints at the next change', () => {
   const node = document.createElement('button');
@@ -40,7 +40,7 @@ test('Script: Run waits for the pause and the power; Stop waits for nothing but 
   assert.equal(locked(byLabel(card.root, 'Run')), true);
   assert.equal(reason(byLabel(card.root, 'Run')), WHY.paused);
   assert.equal(locked(byLabel(card.root, 'Stop')), false, 'Stop is pressable while paused');
-  apply({ off: true });
+  apply({ state: 'off' });
   assert.equal(reason(byLabel(card.root, 'Run')), WHY.off);
   assert.equal(locked(byLabel(card.root, 'Stop')), false, 'and while the power is off');
   apply({ up: false });
@@ -62,13 +62,14 @@ test('Disturb Apply waits while paused (sim.disturb is not taken while paused)',
   assert.equal(locked(b), false);
 });
 
-test('Calibrate writes: a trim waits for the lease (another page drives), a restore for the pause; the drives being off is no reason', () => {
+test('Calibrate writes: a crank-level trim waits for the power on and the lease; a platform trim waits for the lease only', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 1, gate });
   const trim = card.root.querySelectorAll('button').find((b) => b.textContent === '+');
-  apply({ off: true });
-  assert.equal(locked(trim), false, 'calibration runs with the drives off');
-  apply({ lead: '#2 agent' });
+  apply({ state: 'off' });
+  assert.equal(locked(trim), true, 'the crank rig trim moves the rig: it needs the power on (calrun.trim, power on)');
+  assert.equal(reason(trim), WHY.off);
+  apply({ state: 'on', lead: '#2 agent' });
   assert.equal(locked(trim), true);
   assert.equal(reason(trim), LEASED('#2 agent'));
   apply({});
