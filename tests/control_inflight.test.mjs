@@ -40,7 +40,7 @@ const CASE = {
   'cal.job': { values: {} },
   'cal.history': { values: { limit: 50 } },
   'cal.vision': { values: { since: 3 } },
-  'power.stop': { values: {} },
+  'power.stop': { values: {}, shows: { host: { power: { state: 'stopped' } } }, notYet: { host: { power: { state: 'on' } } } },
   'calrun.job.stop': { values: {} },
   'cal.diff': { values: { a: 1, b: 2 } },
   'cal.vision.measure': { values: {} },
@@ -228,4 +228,61 @@ test('policy.inflight.reboot outlasts the host\'s give-up (recover.py TIMEOUT, t
   const { recover_timeout_ms } = JSON.parse(readFileSync(new URL('./host_timeouts.json', import.meta.url), 'utf8'));
   assert.ok(policy.inflight.reboot > recover_timeout_ms, `reboot ${policy.inflight.reboot} ms must exceed the host's ${recover_timeout_ms} ms give-up`);
   assert.ok(policy.inflight.reboot - recover_timeout_ms <= 5000, 'and by a margin, not a guess: at most 5 s more');
+});
+
+test('calrun.job.stop is a stop: within stopRepeat a repeat while it asks is the same press (collapsed); at stopRepeat it is sent again (M10)', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  assert.equal(s.begin('calrun.job.stop', {}), true);
+  clk.advance(10);
+  assert.equal(s.begin('calrun.job.stop', {}), false, 'a burst press within stopRepeat: collapsed');
+  clk.advance(policy.inflight.stopRepeat);
+  assert.equal(s.begin('calrun.job.stop', {}), true, 'a repeat at stopRepeat while it asks: sent again (the host brakes again)');
+});
+
+test('a Stop the frame shows after its wait lapsed is shown late: the page says so (the cue clears), and a frame before the press does not', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  s.begin('power.stop', {});
+  clk.advance(policy.inflight.ask + 1);
+  assert.equal(s.get('power.stop').state, 'timeout', 'the ask wait lapsed');
+  s.arrive?.(null);
+  const late = { host: { power: { state: 'stopped' } } };
+  s.frame(late); // no stamp (a test's frame): a new frame, so it shows the stop
+  assert.equal(s.get('power.stop').state, 'shown', 'a frame that shows the stop after the lapse: shown');
+  const again = makeInflight(clk);
+  again.begin('stopScript', {});
+  clk.advance(policy.inflight.ask + 1);
+  assert.equal(again.get('stopScript').state, 'timeout');
+  again.frame({ host: { script: { name: 'sway', elapsed: 1, T: 10 } } });
+  assert.equal(again.get('stopScript').state, 'timeout', 'a frame that still shows the script running shows nothing');
+});
+
+test('a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  s.begin('stopScript', {});
+  clk.advance(100);
+  s.frame({ host: { script: null, certifying: { kind: 'script', name: 'sway' } } });
+  clk.advance(policy.inflight.ask + 1000);
+  assert.equal(s.get('stopScript').state, 'asking', 'past the ask wait, but the wind-down is shown: still asking');
+  clk.advance(policy.inflight.planning - policy.inflight.ask - 1000 - 100 - 1);
+  assert.equal(s.get('stopScript').state, 'asking', 'one ms before the planning wait from the press');
+  clk.advance(1);
+  assert.equal(s.get('stopScript').state, 'timeout', 'at the planning wait from the press: the lapse');
+});
+
+test('a Stop waiting on a wind-down is confirmed by the frame that no longer shows the certification', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  s.begin('power.stop', {});
+  s.frame({ host: { power: { state: 'on' }, certifying: { kind: 'move' } } });
+  assert.equal(s.get('power.stop').state, 'asking', 'a frame still on: not shown');
+  s.frame({ host: { power: { state: 'stopped' }, certifying: null } });
+  assert.equal(s.get('power.stop').state, 'shown');
+});
+
+test('an E-stop is not shown by a frame that shows the drives enabling (on or enabling is not stopped)', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  s.begin('power.stop', {});
+  s.frame({ host: { power: { state: 'enabling' } } });
+  assert.equal(s.get('power.stop').state, 'asking', 'enabling: not stopped');
+  s.frame({ host: { power: { state: 'stopped' } } });
+  assert.equal(s.get('power.stop').state, 'shown');
 });

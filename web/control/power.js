@@ -2,7 +2,7 @@
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
-// E-stop is never disabled (DV8). Its wording, corrected: refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent, and flagged "sent — no answer from the host" when nothing answers within the ask wait (policy.inflight.ask, 2 s). Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
+// E-stop is never disabled (DV8). Its wording, corrected: refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent; a frame that shows the drives stopped confirms it (inflight), and when no frame or reply shows it within the ask wait (policy.inflight.ask, 2 s) the cue "sent — no answer from the host" is said in its own assertive node. Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
@@ -12,7 +12,7 @@ import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
-import { askKey, endWord, inflight } from './proto/inflight.js';
+import { askKey, endWord, inflight, STOP_UNANSWERED } from './proto/inflight.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -45,8 +45,10 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
-  const status = inlineNote(); // the last command's words: a refusal, or the E-stop's cue (sent, no answer); the gate's reason has its own line (lockLine)
+  const status = inlineNote(); // the last command's words: a refusal (the gate's reason has its own line: lockLine)
   const lockLine = reasonLine(); // the card's one reason line (form 5)
+  // the E-stop unanswered: its own assertive node (role=alert), not the polite status line (hwc note() is not live without { live: true })
+  const stopCue = el('p', { class: 'note warn', role: 'alert' });
   const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message)); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
@@ -63,7 +65,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, lockLine.root, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, lockLine.root, stopCue, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false;
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
@@ -91,7 +93,6 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const relBlock = no('release') !== null || !!held;
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
     busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release', 'Release');
-    lockNode(landBtn, why || null);
     landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
     const r = can?.reboot;
     reboot.hidden = !legs || !r || typeof r !== 'object';
@@ -119,9 +120,9 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
   inflight.on((key, c) => {
     if (key.startsWith('power.')) paint();
-    // the E-stop unanswered past the ask wait: said, in the status line (never a busy label: a Stop is never busy-painted). A dead link
-    // sends nothing back; a refused one says so at once (cmd.run); a frame that shows the stop clears it with the state (frame())
-    if (key === 'power.stop' && c?.state === 'timeout') status.refuse('sent — no answer from the host', 'warn');
+    // the E-stop's cue: shown only when the ask wait lapsed with no frame showing the stop (a silent dead socket; never a busy label). A frame
+    // that shows it stopped after the lapse ends the timeout (inflight.frame: shown), so the cue clears; a new press or a refusal clears it too
+    if (key === 'power.stop') stopCue.textContent = c?.state === 'timeout' ? STOP_UNANSWERED : '';
   });
 
   return {

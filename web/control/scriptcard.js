@@ -5,7 +5,7 @@
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
 import { bindReason, inlineNote, reasonLine } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
-import { endWord, inflight } from './proto/inflight.js';
+import { endWord, inflight, STOP_UNANSWERED } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
@@ -20,6 +20,7 @@ export function scriptCard(send, gate = openGate()) {
   const describe = inlineNote(), status = inlineNote();
   const reason = reasonLine(); // the card's one reason line: Run's gate reason (a refusal of the loop is status's)
   bindReason(reason, gate, ['script']);
+  const stopCue = el('p', { class: 'note warn', role: 'alert' }); // the Stop unanswered (assertive; status stays polite)
   const pick = select('script', [], null, (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
@@ -52,12 +53,13 @@ export function scriptCard(send, gate = openGate()) {
   }
 
   const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop is never locked (DV8)
-  // a Stop unanswered past the ask wait: said in the status line (no busy label); the host's frame that shows the script gone clears it
-  inflight.on((key, c) => { if (key === 'stopScript' && c?.state === 'timeout') status.refuse('sent — no answer from the host', 'warn'); });
+  // a Stop unanswered past the ask wait: said in its own assertive node (no busy label); a frame that shows the script gone ends the timeout (inflight)
+  // and clears it, as does a new press or a refusal
+  inflight.on((key, c) => { if (key === 'stopScript') stopCue.textContent = c?.state === 'timeout' ? STOP_UNANSWERED : ''; });
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, runBtn, stopBtn), reason.root, status.root),
+      el('div', { class: 'cells two' }, runBtn, stopBtn), reason.root, stopCue, status.root),
     mini,
     // hello.scripts: name -> label
     configure(list) {

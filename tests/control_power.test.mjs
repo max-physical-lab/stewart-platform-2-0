@@ -11,7 +11,7 @@ install();
 const { ARM_MS, powerCard } = await import('../web/control/power.js');
 const { createGate } = await import('../web/control/gate/gate.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
-const { inflight } = await import('../web/control/proto/inflight.js');
+const { inflight, STOP_UNANSWERED } = await import('../web/control/proto/inflight.js');
 const { rowOf } = await import('../web/control/verbmsg.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
@@ -162,4 +162,165 @@ test('silent-dead socket: a Stop on the script card is said after the ask wait (
   assert.deepEqual(sent, [{ type: 'stopScript' }]);
   await sleep(2100);
   assert.ok(card.root.all().some((n) => n.textContent === 'sent — no answer from the host'), 'the Stop is said unanswered');
+});
+
+// a clock the test moves by hand (the store's waits): a timer fires when the clock passes its time
+function fakeClock() {
+  let t = 0;
+  const timers = [];
+  return {
+    now: () => t,
+    after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; },
+    advance(ms) { t += ms; for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); } },
+  };
+}
+// the assertive nodes (role=alert) of a card, and the text they say
+const alertText = (root) => [root, ...root.all()].filter((n) => n.getAttribute?.('role') === 'alert').map((n) => n.textContent).join('');
+const frameOf = (state) => ({ host: { power: P(state) } });
+
+test('E-stop: a frame that shows the drives stopped (received after the press) confirms it: no cue, even past the ask wait', () => {
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const { c, sent } = card();
+    c.frame(P('on'), ON);
+    byLabel(c.root, 'E-stop').dispatch('click');
+    assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
+    fk.advance(100);
+    const f = frameOf('stopped');
+    inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
+    fk.advance(2500);
+    assert.equal(inflight.get('power.stop').state, 'shown');
+    assert.equal(alertText(c.root), '', 'a successful E-stop is not said unanswered');
+  } finally { restore(); }
+});
+
+test('E-stop: nothing answers within the ask wait: the cue is said in its own assertive node; a frame that shows it stopped later clears it', () => {
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const { c } = card();
+    c.frame(P('on'), ON);
+    byLabel(c.root, 'E-stop').dispatch('click');
+    fk.advance(2500);
+    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue is in an role=alert node');
+    const polite = [c.root, ...c.root.all()].filter((n) => n.nodeType !== 3 && n.getAttribute?.('role') !== 'alert' && n.textContent === STOP_UNANSWERED);
+    assert.deepEqual(polite, [], 'the polite status line never carries it');
+    const f = frameOf('stopped');
+    inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
+    assert.equal(inflight.get('power.stop').state, 'shown', 'the late frame shows the stop: the wait ends as shown');
+    assert.equal(alertText(c.root), '', 'the cue clears');
+  } finally { restore(); }
+});
+
+test('E-stop: a frame received before the press confirms nothing (its stamp is not after the press); the dead socket still shows the cue', () => {
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const { c } = card();
+    c.frame(P('on'), ON);
+    const pre = frameOf('stopped');
+    inflight.arrive(pre); // received before the press, handed on after it (playout holds frames)
+    byLabel(c.root, 'E-stop').dispatch('click');
+    fk.advance(100);
+    inflight.frame(pre);
+    assert.equal(inflight.get('power.stop').state, 'asking', 'a pre-press frame does not confirm the press');
+    fk.advance(2500);
+    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the dead socket: the cue');
+  } finally { restore(); }
+});
+
+test('Stop on the script card: a frame showing nothing running and nothing certifying confirms it (no cue); a dead socket is said in its own assertive node', async () => {
+  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
+    const sent = [];
+    const sc = scriptCard((m) => { sent.push(m); return true; }, gate);
+    sc.configure({});
+    const stop = () => sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
+    stop().dispatch('click');
+    fk.advance(100);
+    const f = { host: { script: null, certifying: null } };
+    inflight.arrive(f); inflight.frame(f); sc.frame(f);
+    fk.advance(2500);
+    assert.equal(alertText(sc.root), '', 'a confirmed Stop is not said unanswered');
+    stop().dispatch('click');
+    fk.advance(2500);
+    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the dead socket: the cue, in the assertive node');
+  } finally { restore(); }
+});
+
+test('Stop during planning: a frame still showing the cancelled certification keeps the Stop waiting (no cue at the ask wait); the frame with the certification gone confirms it', async () => {
+  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
+    const sc = scriptCard(() => true, gate);
+    sc.configure({});
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+    fk.advance(100);
+    const winding = { host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'checking', percent: 40 } } };
+    inflight.arrive(winding); inflight.frame(winding); sc.frame(winding);
+    fk.advance(2500);
+    assert.equal(inflight.get('stopScript').state, 'asking', 'the cancelled certification is still winding down: the Stop waits');
+    assert.equal(alertText(sc.root), '', 'no cue while the wind-down runs');
+    const done = { host: { script: null, certifying: null } };
+    fk.advance(100);
+    inflight.arrive(done); inflight.frame(done); sc.frame(done);
+    assert.equal(inflight.get('stopScript').state, 'shown');
+    fk.advance(200000);
+    assert.equal(alertText(sc.root), '', 'and no cue later');
+  } finally { restore(); }
+});
+
+test('Stop during planning that never clears: the cue shows at the planning wait, not at the ask wait', async () => {
+  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
+    const sc = scriptCard(() => true, gate);
+    sc.configure({});
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+    fk.advance(100);
+    const winding = { host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'checking', percent: 40 } } };
+    inflight.arrive(winding); inflight.frame(winding);
+    fk.advance(2500);
+    assert.equal(alertText(sc.root), '', 'the ask wait is not the end of a wind-down');
+    fk.advance(120000 - 2600 - 1);
+    assert.equal(alertText(sc.root), '', 'one ms short of the planning wait from the press: no cue');
+    fk.advance(2);
+    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the planning wait from the press: the cue');
+  } finally { restore(); }
+});
+
+test('Confirm landing on an on machine stays locked: the card repaints without unlocking what bindLock locks (calrun.zero.apply needs off or stopped)', () => {
+  const facts = { up: true, paused: false, lead: null, readiness: null, state: 'on' };
+  const gate = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
+  const sent = [];
+  const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0, gate });
+  c.hello(HELLO);
+  c.failed('no last_q: the host has no reference'); // shows the landing row
+  c.frame(P('on'), ON);
+  const land = byLabel(c.root, 'Confirm landing');
+  assert.equal(locked(land), true, 'locked by the gate at creation');
+  c.gate(null); // the card's own reasons clear: the paint must not unlock the landing button
+  assert.equal(locked(land), true, 'still locked: the card does not overwrite bindLock');
+  land.dispatch('click');
+  land.dispatch('click');
+  assert.deepEqual(sent, [], 'a locked landing sends nothing');
+});
+
+test('Stop on the script card: the dead-socket cue clears when a frame shows the script gone after the lapse (a late confirmation)', async () => {
+  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
+    const sc = scriptCard(() => true, gate);
+    sc.configure({});
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+    fk.advance(2500);
+    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'nothing answered: the cue');
+    const gone = { host: { script: null, certifying: null } };
+    inflight.arrive(gone); inflight.frame(gone); sc.frame(gone);
+    assert.equal(inflight.get('stopScript').state, 'shown', 'the frame shows the script gone: the wait ends as shown');
+    assert.equal(alertText(sc.root), '', 'the cue clears');
+  } finally { restore(); }
 });

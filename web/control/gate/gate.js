@@ -25,13 +25,13 @@ import { gate as modeReadiness } from '../modebar.js';
 export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off' };
 export const LEASED = (who) => `Another page drives (${who}): Take control`;
 
-// a stop: a verb every page may send that drives (power.stop, calrun.job.stop) or a Stop that runs at once (stopScript). The host
-// refuses a stop by nothing: it is never locked (the operator must always be able to stop the machine; a press with no link is refused where shown)
+// a stop is the host row's `stop` field (power.stop, calrun.job.stop, stopScript). It is never locked: the operator must always be able to
+// stop the machine, so a press with no link is refused where it is shown, and a silent one is flagged by its cue (inflight)
 export const isStop = (row) => !!row && row.stop === true; // the host's own field (hello.verbs `stop`: a stop, never locked by the page)
 
 // the machine's state a row needs (its `power` field, per rig: hello.verbs): the handler's own check, as the probes pin it
-// (tests/test_gate_rows.py): on, off (calrun.current, restore: the drives off), off-or-stopped (zero.apply), on-or-stopped (the crank rig's
-// run and stream: a stopped machine is taken and enabled), any
+// (tests/test_gate_rows.py): on (the crank rig's stream: a stopped tick drops the pose), off (calrun.current, restore: the drives off),
+// off-or-stopped (zero.apply), on-or-stopped (the crank rig's script and run: a stopped machine is taken and enabled), any
 function stateReason(f, row) {
   const need = row?.power ?? 'any', state = f.state ?? (f.off ? 'off' : 'on');
   if (need === 'on') return state === 'on' ? null : (state === 'off' ? WHY.off : `Power is ${state}`);

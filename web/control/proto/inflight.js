@@ -8,6 +8,9 @@
 // A frame confirms only what was received after the command was sent: playout.js holds frames for the host's pace, so a frame received
 // before the press can be handed on after it. link.js stamps each received frame (arrive), and begin records the last stamp it had
 // (seen): a frame with a stamp at or below it is older than the command and confirms nothing. A frame without a stamp is new (a test's).
+// A Stop (stop: true) is confirmed by the frame that shows it stopped (power.stop, stopScript); a Stop a frame shows after its wait lapsed is
+// shown late (frame()), so its cue clears. A Stop whose certification is winding down (the frame shows `certifying`) waits for the wind-down,
+// up to policy.inflight.planning from its press. STOP_UNANSWERED is the cue a Stop shows when nothing answers within its ask wait.
 // The commands cmd.run sends are all here. Two sends are not: Disturb's hand sends its sim stream and undisturb messages through its own
 // builder (disturb/gmodel.js sendBuilt), a continuous hand with no per-message answer; its refusals still reach the card (refusals.js).
 // A busy control (ui.js busyAnnounce while its command asks) swallows its clicks until the ask resolves, so a second press with other
@@ -17,6 +20,9 @@
 // (verbs.refusal), so it ends exactly that leg's ask. A same-name Run is confirmed only by the run that
 // began after the press (its pre is the run live at the press). A busy control's text wins over its owner's edit of it (hwc busy.js).
 import { policy } from '../policy.js';
+
+/** The cue a Stop shows when nothing answers within its ask wait (power.js, scriptcard.js: in their own assertive node). */
+export const STOP_UNANSWERED = 'sent — no answer from the host';
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 export const CONFIRM = Object.freeze({
@@ -37,11 +43,15 @@ export const CONFIRM = Object.freeze({
     }
     return e.ran === true && !s;
   } },
-  stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script, rearm: true, stop: true }, // Stop is never dropped (a repeat is sent, see stopRepeat)
+  // a Stop is shown when nothing runs and nothing is being certified: a certification the Stop cancels stays on the frame (`certifying`)
+  // until its worker call returns, so the frame shows the cancel's end (frame() waits for it, up to policy.inflight.planning)
+  stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => !f.host?.script && !f.host?.certifying }, // Stop is never dropped (a repeat is sent, see stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
-  'power.stop': { by: 'none', timeout: 'ask', rearm: true, stop: true },
-  'calrun.job.stop': { by: 'none', timeout: 'ask', stop: true }, // a stop: never dropped while it asks (its burst guard, stopRepeat) // E-stop: never dropped; a repeat is sent (the host brakes again)
+  // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the drives are no longer on or enabling (a stopped machine).
+  'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => { const s = f.host?.power?.state; return s != null && s !== 'on' && s !== 'enabling'; } },
+  // a stop: never dropped while it asks (its burst guard, stopRepeat); no frame shows it (a success is not seen on the wire)
+  'calrun.job.stop': { by: 'none', timeout: 'ask', rearm: true, stop: true },
   // the leg booted: frame.power_can.reboot is the legs a reboot takes (host/safety/powerrules.py reboot_legs: the angle unknown, the drive off);
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other
@@ -119,6 +129,11 @@ export function makeInflight(clock = realClock) {
     changed(key);
     return true;
   };
+  // a Stop whose certification is winding down (the frame shows it): its wait runs to the planning wait from its press, not the ask wait
+  const windTo = (key, e) => {
+    e.stop?.();
+    e.stop = clk.after(Math.max(0, policy.inflight.planning - (clk.now() - e.t0)), () => { if (map.get(key) === e) end(key, 'timeout'); });
+  };
   const get = (key) => { const e = map.get(key); return e ? { key, state: e.state, values: e.values, t0: e.t0 } : null; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -144,11 +159,18 @@ export function makeInflight(clock = realClock) {
     /** The frame's confirmations: every asking command the frame shows is shown (a frame received before the command was sent is not). */
     frame(f) {
       const sc = f?.host?.script;
+      const rx = stamps.get(f);
       for (const [key, e] of [...map]) {
         const c = confirmOf(key);
-        const rx = stamps.get(f);
-        if (e.state !== 'asking' || c.by !== 'frame' || (rx != null && rx <= e.seen)) continue;
-        if (c.shown(f, e.values, e, clk.now())) end(key, 'shown');
+        if (c.by !== 'frame' || (rx != null && rx <= e.seen)) continue; // a frame received before the command was sent confirms nothing
+        if (e.state === 'asking') {
+          // a Stop that the frame shows winding down a certification: its wait runs to the planning wait from its press (windTo)
+          if (c.stop && f?.host?.certifying != null) windTo(key, e);
+          if (c.shown(f, e.values, e, clk.now())) end(key, 'shown');
+        } else if (e.state === 'timeout' && c.stop && c.shown(f, e.values, e, clk.now())) {
+          e.state = 'shown'; // a stop the host shows after its wait lapsed: the page says so (its cue clears), it was not lost
+          changed(key);
+        }
       }
       lastScript = sc ? { name: sc.name, elapsed: sc.elapsed, T: sc.T } : null; // after the asks: a press's pre is the run before its frame
     },
