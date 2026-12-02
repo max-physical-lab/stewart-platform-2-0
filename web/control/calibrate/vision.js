@@ -20,7 +20,7 @@ import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, tag, toggle } from '../ui.js';
-import { inlineNote, liveNode, progress, stateWord } from '../notice/index.js';
+import { inlineNote, progress, stateWord } from '../notice/index.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
 
@@ -40,7 +40,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   timeChart(px.canvas, feed, { unit: 'px', range: { floor: 1 }, gap: policy.calibrate.liveGapS, dots: true, get bands() { return [[trustPx, 1e9]]; },
     series: [{ get: (s) => s.px, color: '--panel-ink', label: (s) => `rms ${num(s.px, 2)}` }] });
 
-  const board = liveNode(el('p', { class: 'cal-board' }, '–'), 'polite');
+  const board = el('p', { class: 'cal-board' }, '–'); // a state word (notice/ form 3): its words are read where the operator looks, no role
   // a refused press is said on this card's own line; each press clears its own refusal only. The poll's refusal (onRefuse: the panel's
   // reads, say) stays on the line until a reply to it: a press does not blank it
   const said = inlineNote();
@@ -57,7 +57,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
     onChange: (on) => { follow.set(following); pressClear(); cmd.run(send, 'calrun', 'vision.follow', { on }, pressRefuse); } });
   bindLock(tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow'), gate, 'calrun.vision.follow');
-  const followLine = liveNode(el('p', { class: 'cal-note', hidden: '' }, ''), 'polite');
+  const followLine = el('p', { class: 'cal-note', hidden: '' }, ''); // the Follow line: a state word (form 3)
   const measure = bindLock(tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure'), gate, 'cal.vision.measure');
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
@@ -74,12 +74,15 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
 
   const calib = bindLock(tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply'), gate, 'calrun.vision.apply');
-  const tauLine = liveNode(el('p', { class: 'cal-note' }, 'τ –'), 'polite');
+  const tauLine = el('p', { class: 'cal-note' }, 'τ –'); // a state word (form 3)
   const tauBtn = bindLock(tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau'), gate, 'cal.vision.tau');
-  const rowNote = liveNode(el('p', { class: 'cal-note' }, ''), 'polite');
+  const rowNote = inlineNote(1); // the last row's line (form 1): a result, not announced; a refusal of the stream is the one alert it says
+  rowNote.root.classList.add('cal-note');
   const busy = progress();
-  const outcome = liveNode(el('p', { class: 'cal-note', hidden: '' }, ''), 'polite');
+  const outcome = inlineNote(1); // the job's outcome (form 1): a result, not announced
+  outcome.root.classList.add('cal-note');
+  outcome.root.hidden = true;
   const cells = LEGS.map((i) => ({ e: el('td', {}, '–'), tr: null, i }));
   const table = el('table', { class: 'cal-legtable' }, el('thead', {}, el('tr', {}, el('th', {}, 'leg'), el('th', {}, 'true − read °'))),
     el('tbody', {}, ...cells.map((c) => (c.tr = el('tr', {}, el('td', {}, `leg ${c.i}`), c.e)))));
@@ -87,13 +90,13 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   const off = el('section', { class: 'cal-vision-off' }, table, when);
   const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
   const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, follow.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
-    board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome, live, rowNote, said.root, off);
+    board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome.root, live, rowNote.root, said.root, off);
 
   const paintBoard = (r, busy) => {
-    if (!r) { put(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
+    if (!r) { stateWord(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
     const t = r.ok ? `board seen · ${r.corners} corners · rms ${num(r.rms_px, 2)} px${r.trusted ? '' : ` · not trusted (> ${trustPx} px)`}`
       : r.why === 'board not detected' ? 'Board not detected: the camera sees no corner of it' : r.why;
-    put(board, t + (busy ? ' · measuring…' : ''));
+    stateWord(board, t + (busy ? ' · measuring…' : ''));
     board.dataset.tone = r.ok && r.trusted ? 'ok' : r.ok ? 'warn' : 'bad';
   };
   const paintLast = (r) => {
@@ -111,15 +114,14 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     if (lag?.ok) text += ` · from ${lag.n} rows`;
     else if (lag) text += ` · last try: ${lag.why}`;
     if (t.store_error) text += ` · not stored: ${t.store_error}`;
-    put(tauLine, text);
+    stateWord(tauLine, text);
     tauLine.dataset.tone = t.store_error || (lag && !lag.ok) ? 'warn' : t.sd_s == null ? '' : 'ok';
   };
   const paintRow = (r) => {
-    if (!r) { put(rowNote, ''); return; }
-    if (!r.ok) { put(rowNote, `last row: ${r.why}`); rowNote.dataset.tone = 'bad'; return; }
+    if (!r) { rowNote.clear(); return; }
+    if (!r.ok) { rowNote.set(`last row: ${r.why}`, 'warn'); return; }
     const why = r.rms_px > trustPx ? `rms ${num(r.rms_px, 2)} px > ${trustPx}` : `σ ${num(r.sigma_deg, 3)}° > the limit (too fast for ${r.tau_known ? 'τ' : 'an unmeasured τ'})`;
-    put(rowNote, `last row · ${r.corners} corners · ${num(r.speed_deg_s, 1)} °/s · σ ${num(r.sigma_deg, 3)}° · ${r.trusted ? 'trusted' : `not trusted: ${why}`}`);
-    rowNote.dataset.tone = r.trusted ? 'ok' : 'warn';
+    rowNote.set(`last row · ${r.corners} corners · ${num(r.speed_deg_s, 1)} °/s · σ ${num(r.sigma_deg, 3)}° · ${r.trusted ? 'trusted' : `not trusted: ${why}`}`, r.trusted ? 'ok' : 'warn');
   };
   const sgn = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}°`;
   const paintFollow = (f) => {
@@ -129,7 +131,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     if (followLine.hidden) return;
     const ev = f.events?.[f.events.length - 1];
     const last = !ev ? 'no leg off yet' : `${new Date(ev.at * 1000).toLocaleTimeString()} · ${ev.legs.map((l, k) => `L${l} ${sgn(ev.deg[k])}`).join(' ')}`;
-    put(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
+    stateWord(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
     followLine.dataset.tone = following ? 'ok' : '';
   };
   const read = () => { if (!gate.why('cal.vision')) cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, haveRows() ? onRefuse : quietBeforeHello); }; // (a read the gate holds is not sent: the last reply stands) // (no row before the hello: quiet; after it, the window's own line)
@@ -152,7 +154,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       }
       if (rows.length) feed.setSpan(Math.max(MIN_SPAN, rows[rows.length - 1].at - rows[0].at));
       sw.show(d.live);
-      live.hidden = rowNote.hidden = tauBtn.hidden = !d.live;
+      live.hidden = rowNote.root.hidden = tauBtn.hidden = !d.live;
       off.hidden = !!d.live;
       // a measurement the host is running: Measure and Calibrate wait for it (the host has no words of its own for it)
       const busyWhy = d.busy ? 'a measurement is running' : null;
@@ -168,10 +170,9 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       busy.show(p && Number.isFinite(n) && n > 0 ? { value: Number.isFinite(p.k) ? Math.min(n, Math.max(0, p.k)) : null, max: n,
         text: `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${n > 1 ? ` · ${p.k}/${n}` : ''}` } : null);
       const res = d.result;
-      outcome.hidden = !res;
+      outcome.root.hidden = !res;
       if (res) {
-        put(outcome, `${new Date(res.at * 1000).toLocaleTimeString()} · ${res.ok ? 'calibrated' : 'not calibrated'}: ${res.msg}`);
-        outcome.dataset.tone = res.ok ? 'ok' : 'bad';
+        outcome.set(`${new Date(res.at * 1000).toLocaleTimeString()} · ${res.ok ? 'calibrated' : 'not calibrated'}: ${res.msg}`, res.ok ? 'ok' : 'warn');
       }
       clearTimeout(fast);
       if (d.busy) fast = setTimeout(read, policy.calibrate.fast); // (the progress, at its pace: the window's poll is slower)
@@ -180,7 +181,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       paintTau(d.tau);
       paintFollow(d.follow);
       if (d.live) paintRow(d.last);
-      if (d.live && d.stream?.error) { put(rowNote, `the stream: ${d.stream.error}`); rowNote.dataset.tone = 'bad'; }
+      if (d.live && d.stream?.error) rowNote.set(`the stream: ${d.stream.error}`, 'warn');
     },
   };
 }

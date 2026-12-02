@@ -125,7 +125,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
       const newest = d.events[d.events.length - 1];
       if (newest?.cmd && newest.say) {
         last = newest.cmd;
-        put(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`);
+        stateWord(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`); // the said line: a readout (form 3)
         lockNode(copy, null);
       }
       const live = d.events.filter((e) => e.live).length;

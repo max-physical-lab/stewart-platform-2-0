@@ -1,53 +1,75 @@
-// the guard's walker: the hits of one module, each with its enclosing named function (the timer ratchet is per site)
+// the guard's walker: the hits of one module, each with its enclosing named function (the timer ratchet is per site, the text writes are
+// recorded by their target expression). Acorn reads the code as written; a dynamic key or a markup value that is not a literal is a hit
+// by itself (the walker cannot tell what it holds), so it has to be recorded or routed through notice/.
 import { parse } from 'acorn';
 
 const LIVE_ROLES = new Set(['status', 'alert']);
 const KIT_FEEDBACK = new Set(['note', 'progressRow']);
 const KIT_SOURCE = (s) => (/(^|\/)ui(\/index)?\.js$|hwc\/ui\//.test(s) && !/busy/.test(s)) || /hwc\/ui\/status\.js$/.test(s);
-const WRITE_PROPS = new Set(['textContent', 'innerHTML', 'innerText', 'outerHTML']);
+// a write of one of these puts text (or markup) into a node: a message, a label, a data cell (recorded per site in ALLOW_TEXT)
+const TEXT_PROPS = new Set(['textContent', 'innerText']);
+const MARKUP_PROPS = new Set(['innerHTML', 'outerHTML']);
+const ROLE_PROPS = new Set(['role', 'ariaLive', 'aria-live']);
+// a call that adds text or nodes; a string literal among its arguments is text
+const TEXT_CALLS = new Set(['replaceChildren', 'append', 'prepend', 'before', 'after']);
+// the message writers of the page's own modules (a call on any object): a timer that makes one of these writes is not a timer
 const WRITE_CALLS = new Set(['set', 'clear', 'refuse', 'show', 'result', 'say', 'failed', 'alert', 'clearSay', 'put', 'stateWord', 'busy', 'busyAnnounce']);
+// a bare call (put(), showRefusal()) in a timer's callback that names a message writer
+const MESSAGE_FN = /^(put|say|show|refus|alert|note|notice|message|failed|paint|write|text|flash|announce)/i;
+// the timers: each site is recorded (ALLOW_TIMERS); a deferred callback of any of these may not write a message (ratchet, below)
 const TIMERS = new Set(['setTimeout', 'setInterval']);
+const DEFERRED = new Set([...TIMERS, 'queueMicrotask', 'requestAnimationFrame']);
 
 const nameOf = (n) => (!n ? null : n.type === 'Identifier' ? n.name : n.type === 'Literal' ? String(n.value) : null);
+// the property a member reads or writes: its name, or the literal of a computed key; null for a key the walker cannot read
 const propName = (m) => (m.computed ? (m.property.type === 'Literal' ? String(m.property.value) : null) : m.property.name);
+const kids = (n, f) => { for (const k of Object.keys(n)) { if (k === 'type' || k === 'loc' || k === 'start' || k === 'end') continue; const v = n[k]; if (Array.isArray(v)) v.forEach((c) => c && typeof c.type === 'string' && f(c)); else if (v && typeof v.type === 'string') f(v); } };
 
 // may the value of a role-like write be a live role? a literal: its word; a conditional or logical: either branch; anything else: yes (unknown)
-export function mayLive(n) {
+// unknownLive: what an unknown value (an identifier, a call) counts as; a role key or a role write takes it live (true), a dynamic key
+// (a computed key, whose value is taken as a write already) does not (false)
+export function mayLive(n, unknownLive = true) {
   if (!n) return false;
   if (n.type === 'Literal') return typeof n.value === 'string' && LIVE_ROLES.has(n.value);
   if (n.type === 'TemplateLiteral') return n.expressions.length > 0 || LIVE_ROLES.has(n.quasis[0].value.cooked);
-  if (n.type === 'ConditionalExpression') return mayLive(n.consequent) || mayLive(n.alternate);
-  if (n.type === 'LogicalExpression') return mayLive(n.left) || mayLive(n.right);
+  if (n.type === 'ConditionalExpression') return mayLive(n.consequent, unknownLive) || mayLive(n.alternate, unknownLive);
+  if (n.type === 'LogicalExpression') return mayLive(n.left, unknownLive) || mayLive(n.right, unknownLive);
+  return unknownLive;
+}
+
+// is a markup value a literal with no live attribute? (an unknown value may carry one)
+const markupLive = (n) => {
+  if (!n) return true;
+  if (n.type === 'Literal' && typeof n.value === 'string') return /\brole\s*=|aria-live/i.test(n.value);
+  if (n.type === 'TemplateLiteral') return n.expressions.length > 0 || n.quasis.some((q) => /\brole\s*=|aria-live/i.test(q.value.cooked ?? ''));
   return true;
-}
+};
+const isOff = (n) => n && n.type === 'Literal' && n.value === 'off';
+// a value that reads as words (a letter run): a message, a label; a dynamic key's write of one is a text write
+const isWords = (n) => (n.type === 'Literal' && typeof n.value === 'string' && /[a-z]{2,}/i.test(n.value)) || (n.type === 'TemplateLiteral' && n.quasis.some((q) => /[a-z]{2,}/i.test(q.value.cooked ?? '')));
+// words of a put()'s value: a words literal, a template with a letter run, or either branch of a conditional or a logical
+const wordsOf = (n) => (n.type === 'ConditionalExpression' ? wordsOf(n.consequent) || wordsOf(n.alternate) : n.type === 'LogicalExpression' ? wordsOf(n.left) || wordsOf(n.right) : isWords(n));
+// a CSS property write (node.style[side] = …): its values are styles, not text
+const isCss = (m) => m.type === 'MemberExpression' && m.object.type === 'MemberExpression' && propName(m.object) === 'style';
+// a string the call adds as text: a literal, a template, or a concatenation with one
+const isText = (n) => !!n && (n.type === 'TemplateLiteral' || (n.type === 'Literal' && typeof n.value === 'string') || (n.type === 'BinaryExpression' && n.operator === '+' && (isText(n.left) || isText(n.right))));
 
-// every string literal and template text under n (the markup of an innerHTML write)
-function textOf(n, out = []) {
-  if (!n || typeof n.type !== 'string') return out;
-  if (n.type === 'Literal' && typeof n.value === 'string') out.push(n.value);
-  if (n.type === 'TemplateElement') out.push(n.value.cooked ?? '');
-  for (const k of Object.keys(n)) {
-    if (k === 'type' || k === 'loc') continue;
-    const v = n[k];
-    if (Array.isArray(v)) v.forEach((c) => textOf(c, out));
-    else if (v && typeof v === 'object' && typeof v.type === 'string') textOf(v, out);
-  }
-  return out;
-}
-
-// does a timer callback write a message (a text, a hidden flag, or a notice-like call)? the ratchet's repurposing check
+// does a deferred callback make a message write? the ratchet's repurposing check: a text, a markup, a live role, a hidden flag, a message
+// writer's call (member or bare), a role-carrying object, or a dynamic key (unknown: taken as a write)
 function writesMessage(fnNode) {
   let found = false;
   const walk = (n) => {
     if (found || !n || typeof n.type !== 'string') return;
-    if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && WRITE_PROPS.has(propName(n.left))) found = true;
-    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && WRITE_CALLS.has(propName(n.callee))) found = true;
-    for (const k of Object.keys(n)) {
-      if (k === 'type' || k === 'loc') continue;
-      const v = n[k];
-      if (Array.isArray(v)) v.forEach(walk);
-      else if (v && typeof v === 'object' && typeof v.type === 'string') walk(v);
+    if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression') {
+      const p = propName(n.left);
+      if (p === null || TEXT_PROPS.has(p) || MARKUP_PROPS.has(p) || ROLE_PROPS.has(p) || p === 'hidden') found = true;
     }
+    if (n.type === 'CallExpression') {
+      const c = n.callee;
+      if (c.type === 'MemberExpression' && (WRITE_CALLS.has(propName(c)) || TEXT_CALLS.has(propName(c)) || /setAttribute|insertAdjacentHTML/.test(propName(c) ?? ''))) found = true;
+      if (c.type === 'Identifier' && MESSAGE_FN.test(c.name)) found = true;
+    }
+    kids(n, walk);
   };
   walk(fnNode);
   return found;
@@ -56,60 +78,88 @@ function writesMessage(fnNode) {
 export function hitsOf(src) {
   const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
   const hits = [];
-  const kitNs = new Set();
-  // first pass: namespace imports of the kit (import * as ui from …)
+  const kitNs = new Set(); // namespace imports (import * as x): their members named like a kit builder are kit feedback, from any source
   const pre = (n) => {
     if (!n || typeof n.type !== 'string') return;
-    if (n.type === 'ImportDeclaration' && KIT_SOURCE(n.source.value)) for (const s of n.specifiers) if (s.type === 'ImportNamespaceSpecifier') kitNs.add(s.local.name);
-    for (const k of Object.keys(n)) { if (k === 'type' || k === 'loc') continue; const v = n[k]; if (Array.isArray(v)) v.forEach(pre); else if (v && typeof v === 'object' && typeof v.type === 'string') pre(v); }
+    if (n.type === 'ImportDeclaration') for (const s of n.specifiers) if (s.type === 'ImportNamespaceSpecifier') kitNs.add(s.local.name);
+    kids(n, pre);
   };
   pre(ast);
+  const handled = new Set(); // the member of a direct setAttribute(…) call (the rest are references: a hit)
   const at = (n, kind, what, extra = {}) => hits.push({ kind, line: n.loc.start.line, what, ...extra });
+  const srcOf = (n) => src.slice(n.start, n.end);
   const visit = (n, fn) => {
     if (!n || typeof n.type !== 'string') return;
     let f = fn;
     if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression') f = n.id?.name ?? fn;
     if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && n.init && /Function|Arrow/.test(n.init.type)) f = n.id.name;
     if (n.type === 'Property' && !n.computed && n.key.type === 'Identifier' && n.value && /Function|Arrow/.test(n.value.type)) f = n.key.name;
-    if (n.type === 'Property' && !n.computed) {
-      const k = nameOf(n.key);
+    // object keys: role, aria-live, ariaLive (literal or computed); a computed key the walker cannot read takes a live value as a role
+    if (n.type === 'Property') {
+      const k = n.computed ? (n.key.type === 'Literal' ? String(n.key.value) : null) : nameOf(n.key);
+      if (k === null && mayLive(n.value, false)) at(n, 'role', 'computed key with a live value (unknown key)');
       if (k === 'role' && mayLive(n.value)) at(n, 'role', `role: ${n.value.type === 'Literal' ? `'${n.value.value}'` : '<computed>'}`);
-      if (k === 'aria-live' && !(n.value.type === 'Literal' && n.value.value === 'off')) at(n, 'aria-live', 'aria-live');
+      if ((k === 'aria-live' || k === 'ariaLive') && !isOff(n.value)) at(n, 'aria-live', 'aria-live');
     }
-    if (n.type === 'Property' && n.computed && n.key.type === 'Literal' && n.key.value === 'role' && mayLive(n.value)) at(n, 'role', 'role (computed key)');
     if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression') {
       const p = propName(n.left);
-      if (p === 'role' && mayLive(n.right)) at(n, 'role', '.role = …');
-      if (p === 'ariaLive' && !(n.right.type === 'Literal' && n.right.value === 'off')) at(n, 'aria-live', '.ariaLive = …');
-      if (p === 'aria-live' && !(n.right.type === 'Literal' && n.right.value === 'off')) at(n, 'aria-live', `[aria-live] = …`);
-      if (n.left.computed && !['Literal'].includes(n.left.property.type) && n.right.type === 'Literal' && LIVE_ROLES.has(n.right.value)) at(n, 'role', 'computed member = live role');
-      if (WRITE_PROPS.has(p) && textOf(n.right).some((t) => /\brole\s*=|aria-live/i.test(t))) at(n, 'role', `${p} with a live attribute`);
-    }
-    if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && !n.left.computed && n.left.property.name === 'textContent') at(n, 'text-write', 'textContent =', { fn: f });
-    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression') {
-      const m = propName(n.callee);
-      if (m === 'setAttribute') {
-        const name = n.arguments[0]?.type === 'Literal' ? n.arguments[0].value : null;
-        if (name === null) at(n, 'role', 'setAttribute(<computed name>, …)');
-        else if (name === 'role' && mayLive(n.arguments[1])) at(n, 'role', "setAttribute('role', live)");
-        else if (name === 'aria-live' && !(n.arguments[1]?.type === 'Literal' && n.arguments[1].value === 'off')) at(n, 'aria-live', 'setAttribute aria-live');
+      if (p === null && !isCss(n.left)) { // a dynamic key (a map's or an array's write is none of these): a words value may be a text, a live word a role
+        if (isWords(n.right)) at(n, 'text-write', `${srcOf(n.left)} = (words, dynamic key)`, { fn: f, lhs: srcOf(n.left) });
+        if (n.right.type === 'Literal' && LIVE_ROLES.has(n.right.value)) at(n, 'role', 'dynamic key = live word');
       }
-      if (m === 'insertAdjacentHTML' && textOf(n.arguments[1]).some((t) => /\brole\s*=|aria-live/i.test(t))) at(n, 'role', 'insertAdjacentHTML with a live attribute');
-      if (kitNs.size && n.callee.object.type === 'Identifier' && kitNs.has(n.callee.object.name) && KIT_FEEDBACK.has(m)) at(n, 'kit-feedback', `${n.callee.object.name}.${m}()`);
+      if (p === 'role' && mayLive(n.right)) at(n, 'role', '.role = …');
+      if (p === 'ariaLive' && !isOff(n.right)) at(n, 'aria-live', '.ariaLive = …');
+      if (p === 'aria-live' && !isOff(n.right)) at(n, 'aria-live', '[aria-live] = …');
+      if (TEXT_PROPS.has(p)) at(n, 'text-write', `${p} =`, { fn: f, lhs: srcOf(n.left) });
+      if (MARKUP_PROPS.has(p) && markupLive(n.right)) at(n, 'role', `${p} with markup that may carry a live role`);
     }
+    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression') {
+      const c = n.callee, m = propName(c);
+      if (m === 'setAttribute' || m === 'setAttributeNS') {
+        handled.add(c);
+        const ai = m === 'setAttribute' ? 0 : 1;
+        const name = n.arguments[ai]?.type === 'Literal' ? n.arguments[ai].value : null;
+        if (name === null) at(n, 'role', `${m}(<computed name>, …)`);
+        else if (name === 'role' && mayLive(n.arguments[ai + 1])) at(n, 'role', `${m}('role', live)`);
+        else if (name === 'aria-live' && !isOff(n.arguments[ai + 1])) at(n, 'aria-live', `${m} aria-live`);
+      }
+      if (m === 'insertAdjacentHTML' && markupLive(n.arguments[1])) at(n, 'role', 'insertAdjacentHTML with markup that may carry a live role');
+      if (TEXT_CALLS.has(m) && n.arguments.some(isText)) at(n, 'text-write', `${m}(a message string)`, { fn: f, lhs: `${m}(…)` });
+      if (kitNs.size && c.object.type === 'Identifier' && kitNs.has(c.object.name) && KIT_FEEDBACK.has(m)) at(n, 'kit-feedback', `${c.object.name}.${m}()`);
+      // Object.assign(node, { textContent }) and Object.defineProperty(node, 'role', …): the keys written, read as writes
+      if (c.object.type === 'Identifier' && c.object.name === 'Object' && m === 'assign') {
+        for (const a of n.arguments.slice(1)) if (a.type === 'ObjectExpression') for (const pr of a.properties) {
+          const k = pr.type === 'Property' && !pr.computed ? nameOf(pr.key) : (pr.computed && pr.key.type === 'Literal' ? String(pr.key.value) : null);
+          if (k === null || TEXT_PROPS.has(k) || MARKUP_PROPS.has(k) || ROLE_PROPS.has(k)) at(n, TEXT_PROPS.has(k) || k === null ? 'text-write' : 'role', `Object.assign writes ${k ?? '(a dynamic key)'}`, { fn: f, lhs: 'Object.assign' });
+        }
+      }
+    }
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'defineProperty' || (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && propName(n.callee) === 'defineProperty')) {
+      const k = n.arguments[1]?.type === 'Literal' ? String(n.arguments[1].value) : null;
+      if (k === null || TEXT_PROPS.has(k) || MARKUP_PROPS.has(k) || ROLE_PROPS.has(k)) at(n, k !== null && !TEXT_PROPS.has(k) ? 'role' : 'text-write', `defineProperty(${k ?? 'dynamic key'})`, { fn: f, lhs: 'defineProperty' });
+    }
+    // a setAttribute read as a value (Element.prototype.setAttribute.call, const set = el.setAttribute): not a direct call
+    if (n.type === 'MemberExpression' && !handled.has(n) && (propName(n) === 'setAttribute' || propName(n) === 'setAttributeNS')) at(n, 'role', `${propName(n)} read as a value (not a direct call)`);
     if (n.type === 'MemberExpression' && kitNs.size && n.object.type === 'Identifier' && kitNs.has(n.object.name) && KIT_FEEDBACK.has(propName(n))) at(n, 'kit-feedback', `${n.object.name}.${propName(n)}`);
-    if (n.type === 'ImportDeclaration' && KIT_SOURCE(n.source.value)) {
-      for (const s of n.specifiers) if (s.type === 'ImportSpecifier' && KIT_FEEDBACK.has(s.imported.name)) at(s, 'kit-feedback', `import ${s.imported.name}`);
+    // kit feedback builders: imported by name from any source (a re-export module too), or re-exported from a kit source
+    if (n.type === 'ImportDeclaration') {
+      for (const s of n.specifiers) if (s.type === 'ImportSpecifier' && KIT_FEEDBACK.has(s.imported.name)) at(s, 'kit-feedback', `import ${s.imported.name} from ${n.source.value}`);
+      if (KIT_SOURCE(n.source.value) && /hwc\/ui\/status\.js$/.test(n.source.value)) at(n, 'kit-feedback', `import from ${n.source.value}`);
     }
-    if (n.type === 'ImportDeclaration' && /hwc\/ui\/status\.js$/.test(n.source.value)) at(n, 'kit-feedback', `import from ${n.source.value}`);
+    if (n.type === 'ExportNamedDeclaration' && n.source) {
+      for (const s of n.specifiers) if (KIT_FEEDBACK.has(s.local.name) || KIT_FEEDBACK.has(s.exported.name)) at(s, 'kit-feedback', `re-export ${s.exported.name} from ${n.source.value}`);
+    }
+    if (n.type === 'ExportAllDeclaration') at(n, 'kit-feedback', `export * from ${n.source.value} (its names are unknown)`);
+    // the kit's text setter, put(node, text): a words value is a text write (its node is the lhs); a number or a dash is a data cell
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'put' && n.arguments[1] && wordsOf(n.arguments[1])) at(n, 'text-write', 'put(node, words)', { fn: f, lhs: `put(${srcOf(n.arguments[0])})` });
     if (n.type === 'CallExpression') {
       const c = n.callee;
-      const timer = (c.type === 'Identifier' && TIMERS.has(c.name)) || (c.type === 'MemberExpression' && TIMERS.has(propName(c)));
-      if (timer && n.arguments[0] && writesMessage(n.arguments[0])) at(n, 'timer-writes', 'a timer whose callback writes a message (notice show(ms) is the form)', { fn: f });
+      const deferred = (c.type === 'Identifier' && DEFERRED.has(c.name)) || (c.type === 'MemberExpression' && DEFERRED.has(propName(c)));
+      if (deferred && n.arguments[0] && writesMessage(n.arguments[0])) at(n, 'timer-writes', 'a deferred callback that writes a message (notice show(ms) is the form)', { fn: f });
     }
     if (n.type === 'Identifier' && TIMERS.has(n.name)) at(n, 'timer', n.name, { fn: f }); // every reference: a call or a default parameter (later = setTimeout)
     if (n.type === 'MemberExpression' && !n.computed && TIMERS.has(n.property.name)) at(n, 'timer', n.property.name, { fn: f });
-    for (const k of Object.keys(n)) { if (k === 'type' || k === 'loc') continue; const v = n[k]; if (Array.isArray(v)) v.forEach((c) => visit(c, f)); else if (v && typeof v === 'object' && typeof v.type === 'string') visit(v, f); }
+    kids(n, (c) => visit(c, f));
   };
   visit(ast, '<module>');
   return hits;

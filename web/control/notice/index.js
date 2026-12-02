@@ -1,7 +1,7 @@
 // The page's feedback in five legal forms (Phase 3c). Nothing else under web/control writes a message's role, a live region or a
 // message's timer: tests/control_notice_ast.test.mjs holds that. A card, the console, the Now panel and the desk speak through these.
-//   1 note      inlineNote(lines): a card's line of its last command's words. set(text, tone): a result, not announced.
-//               refuse(text, tone): a refusal or an emergency cue: role=alert until the next set() or clear().
+//   1 note      inlineNote(lines): a card's line of its last command's words. set(text, tone): a result, not announced; tone 'bad' is a
+//               refusal (or the E-stop cue's words): role=alert until the next set() or clear().
 //   2 progress  progress({ live }): a host job's bar and its words (the kit's progressRow). Not live by default: a job's words change per
 //               frame (a percent, the seconds), and a live region would read each one. live: true only where the words are milestones (a stage,
 //               no percent: the bar carries it).
@@ -9,7 +9,8 @@
 //               stateWord(node, text): a readout's state word (a Now word, a badge), plain text.
 //   4 notice    notice({ level, ms }): a transient message. level polite (role=status) or assertive (role=alert). ms: it clears after that
 //               long; 0 holds until the next show or clear. The console's status row, the Now alarm and the desk's toast are notices.
-//   5 reason    reasonLine(): the one persistent line that says why a control waits (the gate's reason). A card has one; none when it may run.
+//   5 reason    reasonSlot(): the one persistent line per window that says why a control waits (the gate's reason), its cards ranked by lane.
+//               reasonLine(): the same line for a window with one card that holds a gate (Catch, Disturb). None is shown when the controls may run.
 // The timings are policy.notice (policy.js), passed by each caller. The live regions are the nodes' own role attribute, set here only (setRole).
 import { arming, busyAnnounce, busy, isBusy, el, note, progressRow, put } from '../ui.js';
 
@@ -34,15 +35,13 @@ function levelRole(level) {
 }
 
 /**
- * Form 1: a card's inline note of `lines` (0–3 kept lines, the kit's note). A refusal is role=alert: a tone 'bad' is a refusal (the
- * host's words, or the page's own "not sent"). Any other line is not a live region: a result is read when the operator looks at it,
- * and a note that changed with every frame would flood a reader. The emergency cue (refuse) holds: a generic 'warn' line does not
- * replace it, only a refusal, an emergency cue or an empty set (the next press) does.
+ * Form 1: a card's inline note of `lines` (0–3 kept lines, the kit's note). set(text, tone) shows a result, not announced. A refusal is
+ * tone 'bad' (the host's words, or the page's own "not sent"): role=alert until the next set() or clear(). A generic line (any other tone)
+ * takes no role, so a result is read when the operator looks at it (a note that changed with every frame would flood a reader).
  * @param {0 | 1 | 2 | 3} [lines]
  */
 export function inlineNote(lines = 1) {
   const n = note(lines);
-  let held = false; // an emergency cue (refuse with a warn tone) holds against generic lines
   let shown = ''; // the text the line shows (text(): a caller clears only its own words)
   const paint = (text, tone, role) => {
     setRole(n.root, role);
@@ -51,20 +50,12 @@ export function inlineNote(lines = 1) {
   };
   return {
     root: n.root,
-    /** a line: bad is a refusal (role=alert); other tones take no role. An emergency cue holds against them (see the header). */
+    /** a line: bad is a refusal (role=alert); other tones take no role. */
     set(text, tone = '') {
       if (!TONES.includes(tone)) throw new TypeError(`inlineNote.set: tone must be '', 'ok', 'warn' or 'bad', got ${String(tone)}; fix: set('saved', 'ok')`);
-      if (held && text !== '' && tone !== 'bad') return;
-      held = false;
       paint(text, tone, tone === 'bad' ? 'alert' : null);
     },
-    /** an emergency cue, e.g. the E-stop unanswered (warn): role=alert, and it holds until a refusal, an empty set or a clear */
-    refuse(text, tone = 'bad') {
-      if (!TONES.includes(tone) || tone === '') throw new TypeError(`inlineNote.refuse: tone must be 'ok', 'warn' or 'bad', got ${String(tone)}; fix: refuse('not sent', 'bad')`);
-      held = true;
-      paint(text, tone, 'alert');
-    },
-    clear() { held = false; paint('', '', null); },
+    clear() { paint('', '', null); },
     text: () => shown,
   };
 }

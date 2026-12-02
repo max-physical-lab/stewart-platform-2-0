@@ -17,30 +17,19 @@ test('a card note: a result carries no role; a refusal (tone bad) is role=alert;
   const n = inlineNote(1);
   n.set('saved', 'ok');
   assert.equal(n.root.getAttribute('role'), null, 'a result is not announced');
-  n.refuse('the host refused: out of reach', 'bad');
+  n.set('the host refused: out of reach', 'bad');
   assert.equal(n.root.getAttribute('role'), 'alert');
   assert.equal(n.root.textContent, 'the host refused: out of reach');
-  n.set('', '');
-  assert.equal(n.root.getAttribute('role'), null, 'an empty set clears the refusal and its role');
-});
-
-test('an emergency cue holds against a generic warn line; a refusal or an empty set replaces it', () => {
-  const n = inlineNote(1);
-  n.refuse('sent — no answer from the host', 'warn');
-  assert.equal(n.root.getAttribute('role'), 'alert', 'the E-stop cue is assertive');
   n.set('moving: 40 %', 'warn');
-  assert.equal(n.root.textContent, 'sent — no answer from the host', 'a generic warn never overwrites the cue');
-  n.set('not sent: out of reach', 'bad');
-  assert.equal(n.root.textContent, 'not sent: out of reach', 'a refusal is the next word');
-  n.refuse('sent — no answer from the host', 'warn');
-  n.set('', '');
-  assert.equal(n.root.textContent, '', 'an empty set (the next press) clears the cue');
+  assert.equal(n.root.getAttribute('role'), null, 'the next result takes the role back');
+  n.clear();
+  assert.equal(n.root.textContent, '', 'clear empties the line');
 });
 
-test('a note refuses an unknown tone, naming the fix', () => {
+test('a note refuses an unknown tone, naming the fix (the refuse path is gone: a refusal is set(text, bad))', () => {
   const n = inlineNote(1);
   assert.throws(() => n.set('x', 'loud'), /tone must be/);
-  assert.throws(() => n.refuse('x', ''), /tone must be/);
+  assert.equal(typeof n.refuse, 'undefined', 'no second writer of a refusal');
 });
 
 test('a transient message is role-set at creation and at each show, and clears when its time is up; onEnd runs only then', async () => {

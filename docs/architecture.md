@@ -216,9 +216,9 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 ### 通知政策（notice/，Phase 3c）
 
-頁面的所有回饋只經 `web/control/notice/`，五種形式：① 卡片的一行註記（`inlineNote`，拒絕＝alert，其餘不是 live）② 工作進度列（`progress`，只有里程碑才 live）③ 狀態字（`stateWord`，無 role）④ 短暫訊息（`notice`，時間由 `policy.notice` 定）⑤ 原因行（`reasonLine`，每張卡一行，綁 gate 的 key）。緊急路徑（E-stop 未回應）是 assertive，獨立節點；控制台的底欄是兩個節點（鎖定／就緒為 polite，拒絕的話為 assertive），不靠翻轉 role。
+頁面的所有回饋只經 `web/control/notice/`，五種形式：① 卡片的一行註記（`inlineNote`：`set(text, tone)`，tone bad 是拒絕＝role=alert，其餘不是 live；沒有另一條 refuse 路徑）② 工作進度列（`progress`，只有里程碑才 live）③ 狀態字（`stateWord`，無 role）④ 短暫訊息（`notice`，時間由 `policy.notice` 定；`sticky` 持有到下一次 show／clear）⑤ 原因行：每個視窗一行（`reasonSlot`）。各卡依由上而下的順序取一條 lane（Target 視窗：姿態搖桿 0、Go 1、腳本選單 2、Auto 3），最上面持有理由的那條說話；其餘鎖定只保留 disabled 與 title。緊急路徑（E-stop 未回應）是 `notice` 的 assertive、sticky：超過等待且沒有 shown 答覆就出現，重按與拒絕都不清，只有一個 shown 的答覆才清。控制台的底欄兩條 status 節點從載入起就在 DOM（鎖定／就緒為 polite，拒絕的話為 assertive）；收起用 `.collapsed`（無盒、無點、無間距），不用 hidden，因為 hidden 會離開無障礙樹。拒絕到已關閉的視窗同時顯示在 Now（Now 釘住、不可關）。
 
-守衛 `tests/control_notice_ast.test.mjs`（walker：`tests/control_notice_walk.mjs`）禁止 notice/ 以外出現 role、aria-live、kit 的 note／progressRow（含命名空間 import）、以及 setTimeout/setInterval 的逐站紀錄（檔案＋包住它的函式＋用途）；會寫入訊息的 timer 直接失敗。
+守衛 `tests/control_notice_ast.test.mjs`（walker：`tests/control_notice_walk.mjs`）禁止 notice/ 以外出現：role 與 aria-live（含計算鍵、Object.assign、defineProperty、setAttributeNS、setAttribute 的間接引用、非字面 markup）；kit 的 note／progressRow（命名、命名空間、re-export；`ui.js` 是記錄在案的 kit 入口）；文字寫入（`.textContent`／`innerText`、動態鍵的字句值、replaceChildren／append 的字串、`put()` 的字句值），每站以函式＋目標表達式記錄於 ALLOW_TEXT，目標換了就失敗；setTimeout／setInterval 逐站紀錄（檔案＋函式＋用途）；timer、queueMicrotask、rAF 的回呼若寫訊息（文字、hidden、bare put() 或 showRefusal()）直接失敗。`web/control.html` 的載入列 `role="status"` 寫在標記裡（loader 先於 notice/ 載入）。固定樣本表（MUST_FAIL／LOOKALIKES）釘住每一個曾經漏網的探針。
 
 ## 實機與模擬機（`--machine`）
 
