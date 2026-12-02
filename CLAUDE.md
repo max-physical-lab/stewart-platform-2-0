@@ -42,7 +42,7 @@
 
 ## 運算資源
 
-- **重運算預設在 felix**（使用者 2026-10-29；felix 滿了可在 oscar 跑，2026-11-30）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（felix 優先：felix 有空就去 felix，否則 oscar 有空就在 oscar 跑，都滿才排 felix；不需任何環境變數，`--dry` 會說明原因）。沒有雲端（2026-11-30 移除）。
+- **重運算預設在 felix**（使用者 2026-10-29；felix 滿了可在 oscar 跑，2026-11-30）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（felix 優先：felix 有空就去 felix，否則 oscar 有空就在 oscar 跑，都滿才排 felix；不需任何環境變數，`--dry` 會說明原因）。雲端（使用者 2026-12-02，只用 AWS 抵免額、實付必須 0）：先用公開 repo 的 GitHub Actions 免費 runner；AWS Batch（`tools/cloud.py`、`deploy/cloud/`，spot、閒置 0 台、單工作 1 h 時限）只在 GitHub 不夠時手動用，開機前工作量要能填滿整台；見 [`docs/compute.md`](docs/compute.md)。
 - 槽數、記憶體閘、計時（`tools/rtf.sh`）：[`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑
