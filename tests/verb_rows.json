@@ -173,7 +173,7 @@
     "args": {
       "target": "pose|deg6|num"
     },
-    "summary": "the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet). Crank rig: a stopped machine streams (the drives are on again at the next tick is not claimed; c_deg kept); refused while a move or a run is under way (rigengine.stream_target: press-then-refuse, known gap)"
+    "summary": "the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet). Crank rig: a stopped machine is streamed to (its pose is kept); refused while a move or a run is under way (rigengine.stream_target: press-then-refuse, known gap)"
   },
   {
     "type": "move",

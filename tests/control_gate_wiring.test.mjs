@@ -84,7 +84,7 @@ const EXEMPT = {
   'disturb/card.js:29': 'sim.undisturb (End loads): free and taken while paused, so only the link holds it (the gate gives null but the link)',
   'disturb/pins.js:47': 'sim.undisturb (a pin\'s ✕): free and taken while paused, so only the link holds it',
   'lease.js:36': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
-  'lease.js:56': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
+  'lease.js:58': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
   'main.js:91': 'Go: move.gate(gate.why(\'move\')) locks the Go button (move.js lockNode); the send is the move panel\'s go',
   'main.js:117': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
   'main.js:154': 'a streamed target: the sliders are locked by pose.lock(gate.why(\'stream\')); the drag streams while it is allowed',
