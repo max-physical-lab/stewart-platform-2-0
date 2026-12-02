@@ -329,5 +329,5 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 - 指令全表與旗標見 [`workflow.md`](workflow.md)；`npm run build` 約 70 s，一律背景跑。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需先 build）+ `sh tools/node-test.sh tests/*.test.mjs`（node --test 加 hwc 的 resolver hook）。kin 測試需要先 build 出 `rig.json`。推送閘規則見 `workflow.md`。
-- 驅動模擬 live session 的測試共用 `tests/simworld.py` 的 `World`（`advance(s)`）；控制頁與回放頁的 JS 測試用 `tests/fake_dom.mjs`。
+- 驅動模擬 live session 的測試共用 `tests/simworld.py` 的 `World`（`advance(s)`）；控制頁與回放頁的 JS 測試用 `tests/dom.mjs`（happy-dom）。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`。
