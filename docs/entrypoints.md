@@ -26,7 +26,7 @@
 
 ## launchd 與 felix 部署（意圖布局）
 
-模板在 `deploy/launchd/*.plist.in`，`sh deploy/install.sh <svc>` 渲染並 bootstrap；服務殼 `deploy/sp2-host.sh <sim|real|camd>` 讀 `~/sp2-state/env/<svc>.env`，等 tailnet IP，再 exec `host.server`（camd 則 exec `vision.camd`）。
+模板在 `deploy/launchd/*.plist.in`，`sh deploy/install.sh <svc>` 渲染並 bootstrap；服務殼 `deploy/sp2-host.sh <sim|real|camd>` 讀 `~/sp2-state/env/<svc>.env`，等 tailnet IP，再以子行程跑 `host.server`（camd 則跑 `vision.camd`）；非零結束會崩潰回報，見下。
 
 | label | 模板 | 跑什麼 | 目錄 |
 |---|---|---|---|
@@ -44,6 +44,7 @@
   - 不存在的 `<ref>`（打錯或標籤已刪）回傳 exit 64；切換後等待超時仍會自動切回切換前的目錄（exit 6）。
   - 查前一個版本：`git -C ~/project/max-physical-lab/stewart-platform-2-0 tag -l 'deploy/*' --sort=-creatordate | head`，或 `grep '"phase":"live"' ~/sp2-state/deploy.log`。
 - **camd**：相機的 TCC 授權只給 Terminal，launchd 拿不到（`camd.plist.in` 註解；app-bundle 變體尚未實作）。現行 `deploy/camd.command`（登入項目）在 Terminal 中 `cd ~/deploy/real && sh deploy/sp2-host.sh camd`，迴圈重啟。
+- **崩潰回報**（#154）：服務殼 `sp2-host.sh` 以子行程跑 host（不再 exec），非零結束（非 launchd 的停止）即呼叫 `deploy/crashreport.sh`：同一服務 1 小時滾動視窗內計數，第 1 次與每第 10 次，以崩潰簽章（致命行去掉數字）在 GitHub 開 issue 或留言（`crash`＋`severity:high`，`gh issue list --search` 去重）；內容含致命行（`"event": "fatal"`）、最後 50 行 log、host sha、機器。`gh` 不在或連不上時寫 `~/sp2-state/crashes/report-<utc>-<svc>.md` 並在 launchd 的 err log 說明。退出碼仍原樣交給 launchd 重啟。
 - **felix 現況**（2026-11-30 14:xx）：與意圖布局一致：8730＝`com.stewart2.sim`（`~/deploy/sim`）、8731＝`com.stewart2.real`、`com.stewart2.backup`（每日 04:20）、`com.stewart2.lanewatch` 皆已載入；`com.stewart2.twin` 已退役（plist 在 `~/sp2-state/legacy/`，`~/deploy/sp2-live` 留作回滾 7 天）。唯一例外是 camd：經 `camd.command` 在 Terminal 跑（相機 TCC），啟動時 `cd ~/deploy/real`，所以重啟才會換成新部署的程式碼。以 `launchctl print` 與 `ls -l ~/deploy` 為準。
 
 ## 互斥（同一顆 G474）

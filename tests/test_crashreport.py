@@ -1,0 +1,165 @@
+"""deploy/crashreport.sh and the launchd wrapper's crash path (deploy/sp2-host.sh; issue #154). A fake `gh` on PATH records every call and
+answers the way the calls are used (`issue list` prints the number its --jq filter would pick); no test touches GitHub or the real repo
+(CRASH_REPO points at a fake name). The wrapper's shims are the tests' own (deploy shims: tests/test_deploy_scripts.py style)."""
+
+import os
+import shutil
+import signal
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+DEPLOY = ROOT / "deploy"
+CRASH = DEPLOY / "crashreport.sh"
+FATAL = '{{"ts": "2026-12-03T10:00:00.000+00:00", "level": "CRITICAL", "event": "fatal", "logger": "host.served.reallive", "msg": "fatal: {msg}"}}'
+
+GH = """#!/bin/sh
+echo "gh $*" >> "$FAKE_CALLS"
+[ "$FAKE_GH_MODE" = offline ] && exit 1
+case "$1 $2" in
+  "issue list") cat "$FAKE_LIST" 2>/dev/null; exit 0 ;;
+  "issue create") echo "https://github.com/fake/crash-repo/issues/9"; exit 0 ;;
+  "issue comment") exit 0 ;;
+  "label create") exit 0 ;;
+esac
+exit 2
+"""
+
+
+@pytest.fixture
+def world(tmp_path):
+    """A state dir with the real service's error log (one fatal line), a fake gh first on PATH, and the calls it records."""
+    state = tmp_path / "state"
+    (state / "logs").mkdir(parents=True)
+    (state / "logs" / "real.err.log").write_text("boot line\n" + FATAL.format(msg="the motor 1 stalled at 12.5 mm") + "\nlast line\n")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    gh = bindir / "gh"
+    gh.write_text(GH)
+    gh.chmod(0o755)
+    calls, listing = tmp_path / "calls", tmp_path / "list"
+    listing.write_text("")  # no issue for the signature yet
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "FAKE_CALLS": str(calls), "FAKE_LIST": str(listing), "CRASH_REPO": "fake/crash-repo"}
+    env.pop("FAKE_GH_MODE", None)
+    return {"state": state, "env": env, "calls": calls, "list": listing, "tmp": tmp_path}
+
+
+def report(world, status=75):
+    env = world["env"]
+    return subprocess.run(["sh", str(CRASH), "real", str(status), str(world["state"]), str(world["tmp"])], env=env, capture_output=True, text=True, timeout=60)
+
+
+def calls(world) -> list[str]:
+    return world["calls"].read_text().splitlines() if world["calls"].exists() else []
+
+
+def reports(world) -> list[Path]:
+    return sorted((world["state"] / "crashes").glob("report-*.md"))
+
+
+def test_the_first_crash_opens_one_issue_with_the_crash_labels(world):
+    r = report(world)
+    assert r.returncode == 0, r.stderr
+    created = [c for c in calls(world) if c.startswith("gh issue create")]
+    assert len(created) == 1 and "--label crash" in created[0] and "--label severity:high" in created[0], calls(world)
+    assert not [c for c in calls(world) if c.startswith("gh issue comment")]
+    text = reports(world)[0].read_text()  # the report the issue body is cut from: the fatal line, the signature, the tail
+    assert "the motor 1 stalled at 12.5 mm" in text and "crash-signature:" in text and "Last 50 lines" in text
+    assert "issues/9" in r.stderr
+
+
+def test_a_repeat_comments_on_the_issue_it_finds(world):
+    world["list"].write_text("7\n")
+    r = report(world)
+    assert r.returncode == 0, r.stderr
+    assert [c for c in calls(world) if c.startswith("gh issue comment 7")], calls(world)
+    assert not [c for c in calls(world) if c.startswith("gh issue create")]
+
+
+def test_every_tenth_crash_comments_and_the_others_only_count(world):
+    report(world)  # the 1st: opens the issue
+    world["list"].write_text("9\n")
+    texts = [report(world).stderr for _ in range(9)]  # crashes 2..10 of the window
+    assert sum(c.startswith("gh issue create") for c in calls(world)) == 1
+    assert sum(c.startswith("gh issue comment 9") for c in calls(world)) == 1, calls(world)  # the 10th
+    assert "counted, reported on the 1st and every 10th" in texts[0] and "opened" not in texts[0]
+
+
+def test_one_signature_whatever_the_numbers_say(world):
+    report(world)
+    (world["state"] / "logs" / "real.err.log").write_text(FATAL.format(msg="the motor 4 stalled at 99.1 mm") + "\n")
+    report(world)
+    sigs = {line.split()[1] for line in (world["state"] / "crashes" / "real.crashes").read_text().splitlines()}
+    assert len(sigs) == 1, sigs
+
+
+def test_offline_writes_the_report_to_the_state_dir(world):
+    world["env"]["FAKE_GH_MODE"] = "offline"
+    r = report(world)
+    assert r.returncode == 0, r.stderr
+    assert len(reports(world)) == 1 and "the report is" in r.stderr
+    assert not [c for c in calls(world) if c.startswith("gh issue create")]
+
+
+def test_no_gh_on_the_path_writes_the_report(world):
+    jq = shutil.which("jq")
+    if jq is None:
+        pytest.skip("jq is the wrapper's own prerequisite; the reporter reads the fatal line with it")
+    only = world["tmp"] / "onlyjq"
+    only.mkdir()
+    (only / "jq").symlink_to(jq)
+    world["env"]["PATH"] = f"{only}:/usr/bin:/bin"
+    r = report(world)
+    assert r.returncode == 0 and len(reports(world)) == 1, r.stderr
+    assert "gh is not on PATH" in r.stderr
+
+
+# ---- the launchd wrapper (deploy/sp2-host.sh) ----
+
+UP = "echo 'inet 100.118.39.104 netmask 0xffffffff'"
+
+
+def wrapper_env(world, uv_body: str) -> dict:
+    """The wrapper's environment: its state dir and env file, shims for ifconfig and uv (the uv body is the service's exit), the gh fake."""
+    tmp = world["tmp"]
+    (world["state"] / "env").mkdir(exist_ok=True)
+    (world["state"] / "env" / "real.env").write_text("SP2_MACHINE=real:/dev/x\nSP2_RIG=crank-level\n")
+    bindir = tmp / "shims"
+    bindir.mkdir(exist_ok=True)
+    for name, body in {"ifconfig": UP, "uv": f'echo "uv $*" >> "{world["calls"]}"\n{uv_body}'}.items():
+        f = bindir / name
+        f.write_text(f"#!/bin/sh\n{body}\n")
+        f.chmod(0o755)
+    return {**world["env"], "PATH": f"{bindir}:{world['env']['PATH']}", "SP2_STATE_DIR": str(world["state"]), "SP2_WAIT_S": "1"}
+
+
+def test_an_abnormal_exit_is_reported_and_its_status_passed_on(world):
+    env = wrapper_env(world, "exit 75")
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 75, r.stderr  # launchd's KeepAlive restarts on it
+    assert [c for c in calls(world) if c.startswith("gh issue create")], calls(world)
+
+
+def test_a_clean_exit_reports_nothing(world):
+    env = wrapper_env(world, "exit 0")
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert not reports(world) and not [c for c in calls(world) if c.startswith("gh ")]
+
+
+def test_a_stop_from_launchd_is_no_crash(world):
+    """launchd's SIGTERM reaches the wrapper, which passes it on; the child's status after the stop is no crash."""
+    env = wrapper_env(world, "trap 'exit 143' TERM\nwhile :; do sleep 0.1; done")
+    p = subprocess.Popen(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    for _ in range(300):  # wait until the child (the uv shim) has started
+        if calls(world):
+            break
+        time.sleep(0.1)
+    assert calls(world), "the child never started"
+    p.send_signal(signal.SIGTERM)
+    out, err = p.communicate(timeout=60)
+    assert p.returncode == 143, err
+    assert not reports(world) and not [c for c in calls(world) if c.startswith("gh ")]

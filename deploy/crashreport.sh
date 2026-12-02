@@ -1,0 +1,75 @@
+#!/bin/sh
+# deploy/crashreport.sh <svc> <status> <state dir> <checkout dir>: the crash reporter. deploy/sp2-host.sh runs it after a service exits
+# abnormally (a status other than 0, and not a stop from launchd). It counts the service's crashes in a rolling window
+# (CRASH_WINDOW_S, default 3600 s) in <state>/crashes/<svc>.crashes. On the 1st crash of a window and on every 10th it opens a GitHub
+# issue for the crash's signature, or comments on the one already there (`gh issue list --search <signature>`, open or closed; labels
+# crash and severity:high). The report: the fatal line (host/served/reallive.py _die: the log line whose event is "fatal"), the
+# signature's basis with its numbers taken out, the last 50 lines of the service's error log, the host sha, the machine and the count.
+# No gh on PATH, or GitHub not answering: the report is written to <state>/crashes/report-<utc>-<svc>.md and this says so on stderr.
+# CRASH_REPO: the repository (default max-physical-lab/stewart-platform-2-0; the tests point it at a fake). Always exits 0: the
+# reporter never changes the restart (launchd's status is the wrapper's, not this script's).
+set -u
+svc=${1:?svc} rc=${2:-?} state=${3:?state dir} root=${4:?checkout dir}
+repo=${CRASH_REPO:-max-physical-lab/stewart-platform-2-0}
+window=${CRASH_WINDOW_S:-3600}
+dir="$state/crashes"
+errlog="$state/logs/$svc.err.log"
+mkdir -p "$dir" || exit 0
+now=$(date +%s)
+utc=$(date -u +%Y%m%dT%H%M%SZ)
+machine="$(hostname -s 2>/dev/null || echo unknown)/${SP2_MACHINE:-?}"
+sha=$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+
+fatal=$(grep -F '"event": "fatal"' "$errlog" 2>/dev/null | tail -n 1)
+basis=$(printf '%s\n' "$fatal" | jq -r '.msg // empty' 2>/dev/null)
+[ -n "$basis" ] || basis=$(tail -n 1 "$errlog" 2>/dev/null)
+[ -n "$basis" ] || basis="exit status $rc"
+norm=$(printf '%s' "$basis" | sed 's/[0-9][0-9.e+-]*/#/g')
+if command -v shasum >/dev/null 2>&1; then hash="shasum -a 256"; else hash="sha256sum"; fi
+sig=$(printf '%s %s\n' "$svc" "$norm" | $hash | cut -c1-12)
+
+cf="$dir/$svc.crashes"  # one line a crash: "<epoch> <signature>"
+touch "$cf"
+awk -v keep=$((now - window)) '$1 > keep' "$cf" > "$cf.tmp" && mv "$cf.tmp" "$cf"
+printf '%s %s\n' "$now" "$sig" >> "$cf"
+n=$(wc -l < "$cf" | tr -d ' ')
+if [ "$n" -ne 1 ] && [ $((n % 10)) -ne 0 ]; then
+  echo "crashreport: $svc crash $n in ${window} s (signature $sig): counted, reported on the 1st and every 10th" >&2
+  exit 0
+fi
+
+report="$dir/report-$utc-$svc.md"
+{
+  printf '<!-- crash-signature: %s -->\n' "$sig"
+  printf 'Service `%s` on `%s` exited with status %s: crash %s in the last %s s.\n\n' "$svc" "$machine" "$rc" "$n" "$window"
+  printf -- '- signature: `%s` (the basis with its numbers taken out: `%s`)\n' "$sig" "$norm"
+  printf -- '- host sha: `%s`, checkout `%s`\n- time: %s\n\n' "$sha" "$root" "$utc"
+  printf 'Fatal line:\n```\n%s\n```\n\n' "${fatal:-(none: the status came without a fatal line)}"
+  printf 'Last 50 lines of %s:\n```\n' "$errlog"
+  tail -n 50 "$errlog" 2>/dev/null
+  printf '```\n'
+} > "$report"
+title="host crash: $svc: $(printf '%s' "$basis" | cut -c1-90)"
+
+offline=
+if ! command -v gh >/dev/null 2>&1; then
+  offline="gh is not on PATH"
+elif ! found=$(gh issue list -R "$repo" --label crash --state all --search "$sig in:body" --json number --jq '.[0].number // empty' 2>/dev/null); then
+  offline="gh could not list the issues (offline?)"
+fi
+done=
+if [ -z "$offline" ]; then
+  if [ -n "$found" ]; then
+    gh issue comment "$found" -R "$repo" --body-file "$report" >/dev/null 2>&1 && done="comment on #$found"
+  else
+    gh label create crash -R "$repo" --force --color B60205 >/dev/null 2>&1
+    url=$(gh issue create -R "$repo" --title "$title" --body-file "$report" --label crash --label severity:high 2>/dev/null) && done="opened $url"
+  fi
+  [ -n "$done" ] || offline="gh could not write the issue (offline?)"
+fi
+if [ -n "$done" ]; then
+  echo "crashreport: $svc crash $n (signature $sig): $done" >&2
+else
+  echo "crashreport: $svc crash $n (signature $sig): $offline; the report is $report" >&2
+fi
+exit 0

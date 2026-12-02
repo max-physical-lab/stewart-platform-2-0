@@ -10,11 +10,13 @@
 #      up in time -> exit 75 (EX_TEMPFAIL): launchd retries after ThrottleInterval (KeepAlive SuccessfulExit=false);
 #   3. its logs: ~/sp2-state/logs/<svc>.{out,err}.log over 50 MB are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds
 #      them open, O_APPEND: a rename would leave it writing into .1);
-#   4. exec (the plist's SIGTERM reaches Python: the hub stops the drives and closes): host.server <port> <ip> --machine M
-#      [--camera C: SP2_CAMERA, e.g. emu for the SIM hub's emulator] (the rig: SP2_RIG in the environment, which host/session/machsel.py
-#      rig_kind reads; host.server has no --rig) [--log <links>/link-<utc>.jsonl: the real machine's only, the bench's record; an
-#      emulator's run is reproduced, not kept: an always-on SIM hub's raw wire at 800 Hz would only fill the disk];
-#      camd: vision.camd --bind <ip> --port <port>.
+#   4. run as a child (not exec: the crash reporter runs after it). launchd's TERM/INT/HUP are passed on to it (the hub stops the drives
+#      and closes), and a stop this way is no crash. host.server <port> <ip> --machine M [--camera C: SP2_CAMERA, e.g. emu for the SIM
+#      hub's emulator] (the rig: SP2_RIG in the environment, which host/session/machsel.py rig_kind reads; host.server has no --rig)
+#      [--log <links>/link-<utc>.jsonl: the real machine's only, the bench's record; an emulator's run is reproduced, not kept: an
+#      always-on SIM hub's raw wire at 800 Hz would only fill the disk]; camd: vision.camd --bind <ip> --port <port>.
+#      Any other status but 0 is a crash: deploy/crashreport.sh counts it and reports it to GitHub (crash / severity:high). The status
+#      itself is passed on unchanged: launchd's KeepAlive {SuccessfulExit = false} restarts it.
 set -u
 svc=${1:-}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -57,14 +59,27 @@ done
 
 machine=${SP2_MACHINE:-emu}
 if [ "$svc" = camd ]; then
-  exec uv run --frozen python -m vision.camd --bind "$ip" --port "$port"
+  set -- --bind "$ip" --port "$port"
+  module=vision.camd
+else
+  set -- "$port" "$ip" --machine "$machine"
+  [ -z "${SP2_CAMERA:-}" ] || set -- "$@" --camera "$SP2_CAMERA"
+  case $machine in
+  real*)
+    mkdir -p "$state/links"
+    set -- "$@" --log "$state/links/link-$(date -u +%Y%m%d-%H%M%S).jsonl"
+    ;;
+  esac
+  module=host.server
 fi
-set -- "$port" "$ip" --machine "$machine"
-[ -z "${SP2_CAMERA:-}" ] || set -- "$@" --camera "$SP2_CAMERA"
-case $machine in
-real*)
-  mkdir -p "$state/links"
-  set -- "$@" --log "$state/links/link-$(date -u +%Y%m%d-%H%M%S).jsonl"
-  ;;
-esac
-exec uv run --frozen python -m host.server "$@"
+child=
+stopping=
+trap 'stopping=1; [ -z "$child" ] || kill -TERM "$child" 2>/dev/null' TERM INT HUP
+uv run --frozen python -m "$module" "$@" &
+child=$!
+wait "$child"; rc=$?
+while kill -0 "$child" 2>/dev/null; do wait "$child"; rc=$?; done  # (a trapped stop returns from wait while the child still runs)
+if [ "$rc" -ne 0 ] && [ -z "$stopping" ]; then
+  sh "$here/crashreport.sh" "$svc" "$rc" "$state" "$root" || true
+fi
+exit "$rc"
