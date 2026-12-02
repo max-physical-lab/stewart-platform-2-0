@@ -211,3 +211,42 @@ def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeyp
     with pytest.raises(realscripts.CertifyTimeout, match="not certified within") as e:
         realscripts._ask(Silent(), "plan_home")
     assert isinstance(e.value, ValueError) and str(e.value)
+
+
+def _stop_and_wait(live):
+    """A stopScript admitted by the hub (`command`) and run to its end on the stop thread, as the hub does it."""
+    live.command(STOP, 2)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and live._stop_queue._busy:
+        time.sleep(0.005)
+
+
+def test_a_stop_in_the_gap_between_the_certification_and_the_install_is_a_cancel_not_a_refusal(monkeypatch):
+    """The gap after a start's certification (its Watch is still the frames' `certifying` until the drive returns): a stopScript there
+    cancels the start, and the start is refused with the Stop's words, not 'no script is running' followed by a silent void."""
+    live, said = _live(monkeypatch, lambda live_: None)
+    monkeypatch.setattr(realscripts.scriptmath, "stretched", lambda s, k: (_stop_and_wait(live), s)[1])
+    _admit_and_serve(live, START, 1)
+    refusals = [m for m in said if m.get("to") == 1]
+    assert refusals and "a Stop came" in refusals[0]["why"], refusals
+    assert not any("no script is running" in str(m) for m in said), "the Stop is not refused: it cancelled the start"
+    assert live.session.host.mode is None and live.planning is None
+
+
+def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
+    """A Stop that lands after the drive installed the script (the Watch is still set until the drive returns) holds the script: a cancel
+    of a finished certification alone would leave it running."""
+    live, said = _live(monkeypatch, lambda live_: None)
+    monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "over": lambda self, t: False,
+                                                                       "scale": 0.25}))
+    real_drive = live.drive
+
+    def drive_then_stop(page, mode, recording=None, since=None, epoch=None):
+        real_drive(page, mode, recording, since, epoch)
+        _stop_and_wait(live)
+
+    monkeypatch.setattr(live, "drive", drive_then_stop)
+    from host.session.host import Hold
+
+    _admit_and_serve(live, START, 1)
+    assert isinstance(live.session.host.mode, Hold), "the script that was installed is held, not left running"

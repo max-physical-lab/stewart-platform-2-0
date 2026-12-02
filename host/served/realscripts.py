@@ -178,23 +178,26 @@ def start(live, page, name, msg: dict, recording=None) -> None:
             raise ValueError(f"{name}: not run: a Stop came while it was certified")
         plan, got = certified(walks, name, pr, p.home, s.runner.rate, p.rig, watch)
         way = s.way_home(plan)
-    finally:
+        script = scriptmath.stretched(script, got["k"])  # the speed and acceleration caps (scriptmath.speed): the same path, slower
+        t0 = s.runner.next
+        if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
+            recording.meta["script_t0"] = t0 + way.T
+        live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch)
+        s.mode = "script"
+        s.log.add("script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3), accel=round(got.get("accel", 0.0)))
+    finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the start, see stop)
         live.planning = None
-    script = scriptmath.stretched(script, got["k"])  # the speed and acceleration caps (scriptmath.speed): the same path, slower
-    t0 = s.runner.next
-    if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
-        recording.meta["script_t0"] = t0 + way.T
-    live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch)
-    s.mode = "script"
-    s.log.add("script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3), accel=round(got.get("accel", 0.0)))
 
 
 def stop(live) -> None:
     """stopScript: a certification under way (a start's, or a Go's) is cancelled: its worker call stops at its next sample and what it
-    returns is not installed (`_ask` refuses the command); a running script ends in a Hold where the host is. Nothing of either: refused."""
-    if (watch := live.planning) is not None:
+    returns is not installed (`_ask` refuses the command); a running script ends in a Hold where the host is. Nothing of either: refused.
+    A Watch still set (a start's or a Go's, until its drive returns) is cancelled and the Stop is answered: the start is then voided by its
+    Stop epoch (`drive`), even when the drive has already installed the script, which the Stop holds here."""
+    watch = live.planning
+    if watch is not None:
         watch.cancel()
-        return
-    if not isinstance(live.session.host.mode, ScriptRun):
+    if isinstance(live.session.host.mode, ScriptRun):
+        live.hold(keep_label=True)
+    elif watch is None:
         raise ValueError("Stop: no script is running")
-    live.hold(keep_label=True)
