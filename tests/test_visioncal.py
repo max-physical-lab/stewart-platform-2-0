@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from host.base import stopthread
+from host.calrun import zerocheck
 from host.camera import visioncal, visiondelay, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
@@ -107,9 +108,13 @@ class FakeStream:
                 self.on_row({"at": time.time(), "ok": True, "e_deg": [0.0] * 6, "trusted": True, "rms_px": 0.3})
         threading.Thread(target=run, daemon=True).start()
 
-    def stop(self):
+    def stop(self):  # (the real stream's stop(): True once its thread has ended)
         self._stop.set()
         self.stopped = True
+        return True
+
+    def ended(self):
+        return self.stopped
 
     def estimate_tau(self):
         return visiondelay.Lag(False, "fake stream: no motion seen")
@@ -200,12 +205,13 @@ class _CountingJudge(Judge):
 def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monkeypatch):
     entered, hold, seen = threading.Event(), threading.Event(), []
 
-    def calibrate(vc):  # the thread is inside a job until the test lets it go
+    def calibrate(vc, issuer=None):  # the thread is inside a job until the test lets it go
         entered.set()
         hold.wait(5)
         return {"ok": True, "msg": "held"}
 
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
+    monkeypatch.setattr(zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"})  # (the job's own check: not under test here)
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)  # no worker given: its own
     class _Own(_CountingJudge):
         def close(self):
@@ -226,12 +232,13 @@ def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_pa
     monkeypatch.setattr(stopthread, "STOP_S", 0.05)
     entered, hold = threading.Event(), threading.Event()
 
-    def calibrate(vc):
+    def calibrate(vc, issuer=None):
         entered.set()
         hold.wait(5)
         return {"ok": True, "msg": "held"}
 
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
+    monkeypatch.setattr(zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"})
     own = _CountingJudge()
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)
     vc._worker = own
