@@ -80,8 +80,8 @@ test('registry property: a widget under an owned prefix routes to the prefix\'s 
   for (const { id, key } of prefixes) assert.equal(route('nowhere', undefined, `${key}probe`), id, `${key}probe routes to ${id}`);
 });
 
-const MEMBERS = ['hello', 'frame', 'gate', 'refused', 'cancel', 'status'];
-const full = () => ({ hello: null, frame: null, gate: () => {}, refused: () => {}, cancel: null, status: { set() {}, clear() {} } });
+const MEMBERS = ['gate', 'refused', 'cancel', 'status']; // the bus steps (hello, frame) are the registry's BUS, not the contract's
+const full = () => ({ gate: () => {}, refused: () => {}, cancel: null, status: { set() {}, clear() {} } });
 test('registry property: a binding missing one required member (gate or refused) throws; one with all members defines', () => {
   for (const id of WINDOW_IDS) {
     assert.doesNotThrow(() => defineWindow(id, full()), `${id} with every member`);
@@ -94,7 +94,7 @@ test('registry property: a binding missing one required member (gate or refused)
 
 test('registry property: an extra member the contract does not have throws, for every window', () => {
   for (const id of WINDOW_IDS) assert.throws(() => defineWindow(id, { ...full(), bogus: () => {} }), /not a contract member: bogus/, id);
-  assert.equal(MEMBERS.length, 6);
+  assert.equal(MEMBERS.length, 4);
 });
 
 // ---- the in-flight store: a frame received before a command was sent confirms nothing (every frame-confirmed command of CONFIRM) ----

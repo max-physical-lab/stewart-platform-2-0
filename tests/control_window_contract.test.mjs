@@ -37,7 +37,9 @@ test('a binding that misses a member, or has an extra one, does not define (the 
   assert.throws(() => defineWindow('power', { refused() {} }), /gate is missing/);
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, nope() {} }), /not a contract member: nope/);
   assert.throws(() => defineWindow('nosuch', { gate() {}, refused() {} }), /not in the registry/);
-  assert.throws(() => defineWindow('power', { gate() {}, refused() {}, hello: () => {} }), /hello is \[stage, fn\] or null/);
+  // the bus steps are the registry's (BUS) and main.js's steps: a window's contract does not take them
+  assert.throws(() => defineWindow('power', { gate() {}, refused() {}, hello: [999, () => {}] }), /not a contract member: hello/);
+  assert.throws(() => defineWindow('power', { gate() {}, refused() {}, frame: [10, () => {}] }), /not a contract member: frame/);
   const { defineWindow: bindFresh } = makeBinder(); // the page's binder bound power already (once per page)
   const seen = []; // the sink the window was handed: the conformance spy
   const sink = { set: (t, k) => seen.push(['set', t, k]), clear: () => seen.push(['clear']) };
@@ -129,7 +131,8 @@ test('every verb row\'s refusal reaches its owner: the exact owner, and the exac
       const m = `probe ${row.type}${row.action ? `.${row.action}` : ''}${row.widget ? ` [${row.widget}]` : ''}`;
       const owner = ownerOfRow(row);
       assert.equal(route(row.type, row.action ?? null, row.widget), owner, `route: ${row.type}.${row.action} → ${owner}`);
-      // a stream's refusal is judged by the next frame or LATE_MS (refusals.js): its owner's sink is checked on the window itself
+      // BY DESIGN: a stream refusal is judged on the next frame or after LATE_MS (refusals.js), so this test calls W.get(owner).refused
+      // directly and checks the owner and its sink; the route (owner) is still asserted above for every row, stream included
       if (row.type === 'stream') W.get(owner).refused(m, row.action ?? null, row.type);
       else win.refusals.refused({ re: row.type, action: row.action ?? null, widget: row.widget ?? null, message: m });
       assert.deepEqual(log.splice(0), sinkOf(owner, row, m), `${row.type}.${row.action ?? ''} [${row.widget ?? ''}] owned by ${owner}`);
@@ -234,8 +237,8 @@ test('a window is bound once per page: a second bind of its id throws; handlers 
 });
 
 test('the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)', () => {
-  assert.throws(() => ownerIndex({ a: { owns: ['x'] }, b: { owns: ['x'] } }), /owns "x", which "a" owns too/);
-  assert.throws(() => ownerIndex({ a: { owns: ['p.'] }, b: { owns: ['p.'] } }), /owns "p\.", which "a" owns too/);
+  assert.throws(() => ownerIndex({ a: { owns: ['x'] }, b: { owns: ['x'] } }), /owns "x", which "[ab]" owns too/);
+  assert.throws(() => ownerIndex({ a: { owns: ['p.'] }, b: { owns: ['p.'] } }), /owns "p\.", which "[ab]" owns too/);
   assert.throws(() => ownerIndex({ a: { owns: ['x-'] }, b: { owns: ['x-'] } }), /owns "x-"/);
   const idx = ownerIndex({ a: { owns: ['x', 'p.'] }, b: { owns: ['x.y', 'p.q.'] } });
   assert.equal(routeIn(idx, 'x', null, null), 'a');
@@ -262,4 +265,19 @@ test('the console\'s refusals: a rate (timescale) refusal is said on the bar and
   } finally {
     win.pause.failed = real;
   }
+});
+
+test('ownerIndex: an exact key next to another window\'s prefix of it (x and x.) throws, either way round; one window\'s pair is fine', () => {
+  assert.throws(() => ownerIndex({ a: { owns: ['x'] }, b: { owns: ['x.'] } }), /owns "x"/);
+  assert.throws(() => ownerIndex({ a: { owns: ['x.'] }, b: { owns: ['x'] } }), /one window's/);
+  assert.throws(() => ownerIndex({ a: { owns: ['x-'] }, b: { owns: ['x'] } }), /one window's/);
+  assert.doesNotThrow(() => ownerIndex({ a: { owns: ['x', 'x.'] } }), 'one window owns both');
+  assert.doesNotThrow(() => ownerIndex({ a: { owns: ['x'] }, b: { owns: ['x.y'] } }), 'x.y is not x.');
+});
+
+test('the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library', () => {
+  const { defineWindow: d } = makeBinder();
+  const w = d('power', { gate() {}, refused() {}, status: statusSlot() });
+  assert.deepEqual(Object.keys(w).sort(), ['cancel', 'gate', 'id', 'owns', 'refused', 'status']);
+  assert.throws(() => makeBinder().defineWindow('target', { gate() {}, refused() {}, status: {} }), /status is \{set, clear\}/);
 });

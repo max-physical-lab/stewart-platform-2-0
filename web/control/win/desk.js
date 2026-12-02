@@ -208,9 +208,9 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     const i = w.sizes.indexOf(w.size), j = Math.max(0, Math.min(w.sizes.length - 1, i + d));
     if (i === j) return;
     if (strip() && isTile(w)) { // a tile expands above the strip if the columns can end above it, else it says so
-      const was = w.size;
+      const was = w.size, sizes = shown().map((x) => [x, x.size]); // a refused grow leaves every window as it was (the fit may have stepped some down)
       setSize(w, w.sizes[j]);
-      if (d > 0 && !arrange()) { setSize(w, was); arrange(); say(`no room: ${w.title}`); }
+      if (d > 0 && !arrange()) { setSize(w, was); for (const [x, s] of sizes) setSize(x, s); arrange(); say(`no room: ${w.title}`); }
       else if (d < 0) arrange();
       return;
     }

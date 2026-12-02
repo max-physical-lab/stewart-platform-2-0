@@ -14,7 +14,8 @@ import { defaultOf, groupsOf, WINDOWS } from './window/registry.js';
 const fragment = (...nodes) => { const f = document.createDocumentFragment(); f.append(...nodes.filter((n) => n != null)); return f; };
 
 export const GROUPS = groupsOf(WINDOWS); // the menu's groups, from the registry's library fields (window/registry.js)
-export const DEFAULT = defaultOf(WINDOWS); // a first visit's desk
+// a first visit's desk. Order: the registry's (it was the Control group's, then the rest): the set is the same, and the set is all a visit reads
+export const DEFAULT = defaultOf(WINDOWS);
 const KEY = 'stewart.library';
 const load = () => { const v = store.get(KEY); return Array.isArray(v) ? v : null; };
 const keep = (ids) => store.set(KEY, ids);

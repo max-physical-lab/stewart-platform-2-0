@@ -60,6 +60,9 @@ export function busFrom(units, steps) {
     if (!spec.hello && !spec.frame) throw new Error(`bus: ${u.name} declares no stage`);
     bus.add(u.name, spec);
   }
-  for (const name of Object.keys(steps)) for (const side of Object.keys(steps[name])) if (!used.has(`${name}.${side}`)) throw new Error(`bus: ${name}.${side} is not declared`);
+  for (const name of Object.keys(steps)) {
+    if (!Object.keys(steps[name]).length) throw new Error(`bus: steps.${name} is empty (no hello or frame step)`);
+    for (const side of Object.keys(steps[name])) if (!used.has(`${name}.${side}`)) throw new Error(`bus: ${name}.${side} is not declared`);
+  }
   return bus;
 }

@@ -150,5 +150,6 @@ test('busFrom throws on a missing step, an undeclared step, an unknown stage, no
   assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], { a: { hello: noop, frame: noop } }), /a\.frame is not declared/);
   assert.throws(() => busFrom([{ name: 'a', hello: 'nope' }], { a: { hello: noop } }), /at no stage nope/);
   assert.throws(() => busFrom([{ name: 'a' }], { a: {} }), /declares no stage/);
+  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], { a: { hello: noop }, b: {} }), /steps\.b is empty/, 'an empty steps entry is an error');
   assert.throws(() => busFrom([{ name: 'a', hello: 'page' }, { name: 'a', hello: 'page' }], { a: { hello: noop } }), /declared twice/);
 });

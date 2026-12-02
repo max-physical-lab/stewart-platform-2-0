@@ -126,3 +126,42 @@ test('a strip tile grows in place: its press changes its size and saves nothing 
     assert.ok(desk, 'the desk is still there');
   } finally { done(); }
 });
+
+test('the safety window stays above the others after they are lifted (the z of a lifted window is 1000 + its own only for power)', () => {
+  const { wins, done } = deskWith(['power', 'target', 'collision']);
+  const press = (w) => w.root.dispatchEvent(new Event('pointerdown'));
+  try {
+    press(wins.power); press(wins.target); press(wins.collision);
+    const z = (w) => Number(w.root.style.zIndex);
+    assert.ok(z(wins.power) >= 1000, `power ${z(wins.power)}`);
+    assert.ok(z(wins.power) > z(wins.target) && z(wins.power) > z(wins.collision), 'power is above every lifted window');
+  } finally { done(); }
+});
+
+const rect = (w) => ['left', 'top', 'width', 'height'].map((k) => w.root.style[k]).join(',');
+const grow = (w) => w.root.querySelector('.grow').click();
+const alarms = () => document.body.textContent.match(/no room: [a-z]+/g) ?? [];
+test('a strip tile grows where there is room: its size is set, the column window keeps its rectangle, and the tile sits below it in the strip', () => {
+  window.innerHeight = 1600; // room for a 600 px tile under a 340 px column window
+  const { wins, done } = deskWith(['power', 'drives'], true);
+  try {
+    const before = rect(wins.power);
+    grow(wins.drives);
+    assert.equal(wins.drives.size(), 'l', 'the grow sets the largest size');
+    assert.equal(rect(wins.power), before, 'the column window keeps its rectangle');
+    assert.ok(num(wins.drives.root.style.top) > num(wins.power.root.style.top) + HEIGHT.m, 'the tile is under the column, in the strip');
+    assert.deepEqual(alarms(), [], 'no alarm');
+  } finally { window.innerHeight = 800; done(); }
+});
+
+test('a strip tile whose grow has no room is restored (its size and the column windows\' sizes) and the desk says so', () => {
+  const { wins, done } = deskWith(['power', 'drives'], true);
+  try {
+    const before = rect(wins.power), sizeBefore = wins.power.size();
+    grow(wins.drives);
+    assert.equal(wins.drives.size(), 'c', 'the tile is collapsed again');
+    assert.equal(wins.power.size(), sizeBefore, 'the column window is not shrunk by the refused grow');
+    assert.equal(rect(wins.power), before, 'the column rectangle is unchanged');
+    assert.ok(alarms().includes('no room: drives'), `the desk says so: ${alarms()}`);
+  } finally { done(); }
+});

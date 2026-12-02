@@ -1,15 +1,14 @@
 // The window contract (Phase 4). A window is bound once to its registry entry (window/registry.js) with the handlers the page calls:
-//   hello   [stage, fn(hello)] | null   the bus's hello step (bus.js stage)
-//   frame   [stage, fn(frame)] | null   the bus's frame step
 //   gate    fn()                        applies the gate's reasons (why(kind), gate/gate.js) to the window's locks; every window has one
 //   refused fn(text, action, type)      a refusal of a command it owns (route): its words, where the operator sees them; every window has one
 //   cancel  fn() | null                 Escape / a dropped draft (the router's cancel), where the window has one
 //   status  {set(text, kind), clear()}  the window's one status slot (notice policy consumes it through this interface only)
+// The bus steps (hello, frame) are declared once, in the registry (window/registry.js BUS) and wired by main.js's steps: not members here.
 // A binding that misses a member, or names one the contract does not have, throws: the page does not start with a window half-declared.
 // A window is bound once: a second bind of its id throws (makeBinder keeps the set; the page has one binder).
 import { WINDOWS } from './registry.js';
 
-const MEMBERS = Object.freeze(['hello', 'frame', 'gate', 'refused', 'cancel', 'status']);
+const MEMBERS = Object.freeze(['gate', 'refused', 'cancel', 'status']);
 const fn = (f) => typeof f === 'function';
 
 // the status slot: set(text, kind) and clear(); sink(text, kind) (null: the words are kept, shown by nothing yet)
@@ -19,21 +18,26 @@ export function statusSlot(sink = null) {
   return { set, clear: () => set('', undefined), text: () => text };
 }
 
+const isPrefix = (k) => k.endsWith('.') || k.endsWith('-');
+// an exact key and a prefix of it (x and x. / x-) are one window's, or two windows' clash
+const related = (a, b) => b === `${a}.` || b === `${a}-` || a === `${b}.` || a === `${b}-`;
+
 /**
  * The owner index of a registry (`windows`: {id: {owns}}): an exact key (type or type.action) → id; a prefix key (ends in `.` or `-`) → id,
- * longest first. A key two windows own is a bug: it throws. Pure: the page's index is ownerIndex(WINDOWS).
+ * longest first. A key two windows own is a bug, and so is an exact key next to another window's prefix of it: it throws. Pure: the page's
+ * index is ownerIndex(WINDOWS).
  */
 export function ownerIndex(windows) {
-  const exact = new Map(), prefix = [];
-  const ownerOf = (key) => exact.get(key) ?? prefix.find(([k]) => k === key)?.[1];
-  for (const [id, { owns }] of Object.entries(windows)) {
-    for (const key of owns) {
-      const other = ownerOf(key);
-      if (other !== undefined) throw new Error(`window "${id}" owns "${key}", which "${other}" owns too`);
-      if (key.endsWith('.') || key.endsWith('-')) prefix.push([key, id]);
-      else exact.set(key, id);
+  const all = Object.entries(windows).flatMap(([id, { owns }]) => owns.map((key) => [key, id]));
+  for (const [key, id] of all) {
+    for (const [k2, o] of all) {
+      if (o === id) continue;
+      if (k2 === key) throw new Error(`window "${id}" owns "${key}", which "${o}" owns too`);
+      if (related(key, k2)) throw new Error(`window "${id}" owns "${key}", which "${o}" owns "${k2}": an exact key and its prefix are one window's`);
     }
   }
+  const exact = new Map(), prefix = [];
+  for (const [key, id] of all) { if (isPrefix(key)) prefix.push([key, id]); else exact.set(key, id); }
   prefix.sort((a, b) => b[0].length - a[0].length);
   return { exact, prefix };
 }
@@ -61,17 +65,12 @@ export function makeBinder(windows = WINDOWS) {
     if (extra.length) throw new Error(`defineWindow "${id}": not a contract member: ${extra.join(', ')}`);
     if (!fn(handlers.gate)) throw new Error(`defineWindow "${id}": gate is missing (every window says why its controls wait: () => {} if none)`);
     if (!fn(handlers.refused)) throw new Error(`defineWindow "${id}": refused is missing (a refusal of its commands must land somewhere)`);
-    for (const k of ['hello', 'frame']) {
-      const s = handlers[k];
-      if (s != null && !(Array.isArray(s) && s.length === 2 && Number.isFinite(s[0]) && fn(s[1]))) throw new Error(`defineWindow "${id}": ${k} is [stage, fn] or null`);
-    }
     if (handlers.cancel != null && !fn(handlers.cancel)) throw new Error(`defineWindow "${id}": cancel is a function or null`);
     const status = handlers.status; // required: the window's one status line (notice/ inlineNote); no default sink
     if (!status || !fn(status.set) || !fn(status.clear)) throw new Error(`defineWindow "${id}": status is {set, clear}: its sink (a notice line) is required`);
     if (bound.has(id)) throw new Error(`defineWindow "${id}": bound twice (a window is bound once per page)`);
     bound.add(id);
-    return Object.freeze({ id, owns: windows[id].owns, hello: handlers.hello ?? null, frame: handlers.frame ?? null, gate: handlers.gate,
-      refused: handlers.refused, cancel: handlers.cancel ?? null, status });
+    return Object.freeze({ id, owns: windows[id].owns, gate: handlers.gate, refused: handlers.refused, cancel: handlers.cancel ?? null, status });
   }
   /** binds every registry entry: `handlers` {id: members}; a missing or extra window throws. -> Map id → window, in registry order */
   function bindAll(handlers) {
