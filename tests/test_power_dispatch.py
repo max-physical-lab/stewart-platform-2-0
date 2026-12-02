@@ -20,7 +20,7 @@ from host.link.wiremsg import QOK_ALL
 class Machine:
     def __init__(self, state="off", qok=QOK_ALL):
         self.st = SimpleNamespace(state=state, drives=("off",) * 6, clearable=False, q=np.zeros(6))
-        self.qok, self.lost, self.calls = qok, None, []
+        self.qok, self.lost, self.hold_enable, self.calls = qok, None, None, []
 
     def status(self):
         return self.st

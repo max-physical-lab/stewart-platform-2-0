@@ -7,12 +7,14 @@ import pytest
 
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
-from host.link.wiremsg import Status
+from host.link.wiremsg import QOK_ALL, Status
 from host.served.realsession import Session
 
 
 class StubMachine:
     lost = None
+    qok = QOK_ALL
+    hold_enable = None
 
     def __init__(self):
         self.powered, self.closed, self.stop_on_close, self.state = [], False, None, "on"
@@ -52,9 +54,9 @@ def test_release_is_taken_whatever_the_pose(session):
     s.drive_power("release")
     _read(s, [0, 0, 0, 20.0, 0, 0])
     s.drive_power("release")
-    m.link.lost = "no status for 80 ms"
+    m.lost = "no status for 80 ms"
     s.drive_power("release")
-    m.link.lost, s.host.lost = None, "legs 1 are folded"
+    m.lost, s.host.lost = None, "legs 1 are folded"
     s.drive_power("release")
     assert m.powered == ["release"] * 5
 
