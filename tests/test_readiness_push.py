@@ -7,6 +7,7 @@ the same words; the frame's host.lost carries the numbers). Every fixture is a r
 rules, not a patched document, decide."""
 
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -262,6 +263,105 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys
         live._stop.set()
         thread.join(5)
     kinds = [m["type"] for m in out]
-    assert "fatal" not in kinds and "error" not in kinds, kinds
+    assert "fatal" not in kinds and not [m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")], kinds
     assert kinds.count("readiness") == 1 and sum(k == "frame" for k in kinds) >= 10
     assert capsys.readouterr().err.count("readiness: RuntimeError: emit broke") == 1
+
+
+class _BrokenStderr:
+    """A stderr that cannot be written (full disk, closed pipe): every write raises."""
+
+    def write(self, _s: str) -> int:
+        raise OSError(28, "No space left on device")
+
+    def flush(self) -> None:
+        raise OSError(28, "No space left on device")
+
+
+def test_a_stderr_that_cannot_be_written_never_escapes_the_push(monkeypatch):
+    """BLOCK 1: the print is part of the failure path and must not raise: push returns, and the frame loop lives (no frame failure)."""
+    monkeypatch.setattr(sys, "stderr", _BrokenStderr())
+
+    def boom(_live, _revs):
+        raise RuntimeError("the document broke")
+
+    monkeypatch.setattr(modegate, "report", boom)
+    live = _live(_session("on"))
+    live.ready.push(live, [].append)  # must not raise
+
+
+def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
+    monkeypatch.setattr(sys, "stderr", _BrokenStderr())
+    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+    monkeypatch.setattr(modegate, "report", lambda _live, _revs: (_ for _ in ()).throw(RuntimeError("broke")))
+    out: list[dict] = []
+    live: Any = object.__new__(reallive.RealLive)
+    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
+    live.gate = SimpleNamespace(watched=True)
+    live.session = _session("on")
+    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
+    live._die = lambda why: out.append({"type": "fatal", "why": why})
+    thread = threading.Thread(target=live._frames, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 5
+        while sum(m["type"] == "frame" for m in out) < 10 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert thread.is_alive()
+    finally:
+        live._stop.set()
+        thread.join(5)
+    kinds = [m["type"] for m in out]
+    assert "fatal" not in kinds and not [m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")], kinds
+    assert kinds.count("frame") >= 10, kinds
+
+
+def test_fail_succeed_fail_prints_twice(monkeypatch, capsys):
+    """A failure is printed once while it persists; a success in between ends the streak, so the same failure again is printed again."""
+    state = {"boom": True}
+    live = _live(_session("on"))
+
+    def report(_live, _revs):
+        if state["boom"]:
+            raise RuntimeError("the document broke")
+        return {"rev": 1, "kind": "real", "rig": "platform", "modes": {}}
+
+    monkeypatch.setattr(modegate, "report", report)
+    live.ready.push(live, [].append)  # A
+    live.ready.push(live, [].append)  # A again: once
+    state["boom"] = False
+    live.ready.push(live, [].append)  # success
+    state["boom"] = True
+    live.ready.push(live, [].append)  # A after a success: printed again
+    assert capsys.readouterr().err.count("readiness: RuntimeError: the document broke") == 2
+
+
+def test_a_varying_message_prints_once_and_is_capped(monkeypatch, capsys):
+    """A failure whose text changes every call (numbers) prints once per distinct shape, and a long text is capped."""
+    counter = {"n": 0}
+
+    def report(_live, _revs):
+        counter["n"] += 1
+        raise RuntimeError(f"leg {counter['n']} at {counter['n'] * 0.5} deg " + "x" * 400)
+
+    monkeypatch.setattr(modegate, "report", report)
+    live = _live(_session("on"))
+    for _ in range(20):
+        live.ready.push(live, [].append)
+    err = capsys.readouterr().err.splitlines()
+    assert len(err) == 1, err
+    assert len(err[0]) <= readypush.MSG_MAX
+
+
+def test_a_persistent_failure_tells_the_pages_once_after_a_streak(monkeypatch):
+    """After READY_FAILS consecutive failures the pages get one error message (the Balance lock may be stale); not one per frame."""
+    def boom(_live, _revs):
+        raise RuntimeError("the document broke")
+
+    monkeypatch.setattr(modegate, "report", boom)
+    out: list[dict] = []
+    live = _live(_session("on"))
+    for _ in range(readypush.READY_FAILS + 15):
+        live.ready.push(live, out.append)
+    errors = [m for m in out if m["type"] == "error"]
+    assert len(errors) == 1 and "readiness" in errors[0]["message"], out
