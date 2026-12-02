@@ -55,7 +55,7 @@ class VisionStream:
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
-        self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0}
+        self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0, "errors": 0}
         self._worker = worker  # the judge child: its owner (VisionCal, or the session through realbuild) closes it, never this stream
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
         self._samples: deque[tuple[float, np.ndarray]] = deque(maxlen=SAMPLES)  # (arrival, the camera's crank angles, rad) of the ok rows
@@ -69,6 +69,8 @@ class VisionStream:
 
     def start(self) -> None:
         self.reads.start()
+        if self._thread.ident is not None and not self._thread.is_alive():  # ended: a thread starts once, so a new one takes its place (round 7 P7)
+            self._thread = threading.Thread(target=self._run, name="vision-stream", daemon=True)
         if not self._thread.is_alive():
             self._thread.start()
 
@@ -96,12 +98,17 @@ class VisionStream:
                 self.error = f"{type(e).__name__}: {e}"
                 self._stop.wait(RETRY_S)
                 continue
-            self.counts["gap"] += int(got.get("gap", 0))
-            for d in got["dets"]:
-                self.counts["detections"] += 1
-                since = d["seq"]
-                self.submit(d)
-            self.collect()
+            try:
+                self.counts["gap"] += int(got.get("gap", 0))
+                for d in got["dets"]:
+                    self.counts["detections"] += 1
+                    since = d["seq"]
+                    self.submit(d)
+                self.collect()
+            except Exception as e:  # noqa: BLE001 a row's failure (a voided increment, a judge's, a log's) is counted and said; the thread lives on (round 7 P7)
+                self.counts["errors"] += 1
+                self.error = f"{type(e).__name__}: {e}"
+                self._stop.wait(RETRY_S)
 
     def submit(self, d: dict) -> None:
         t_exp = d["mono"] - self.tau

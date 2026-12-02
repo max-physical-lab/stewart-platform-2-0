@@ -40,7 +40,7 @@ class VisionTrim:
         self.on = False
         self.since = -math.inf  # the last increment's instant (monotonic): rows exposed before it + SETTLE wait
         self.events: deque[dict] = deque(maxlen=EVENTS)  # {at, legs, deg}: the increments applied
-        self.counts = {"rows": 0, "used": 0, "estimates": 0, "applied": 0}
+        self.counts = {"rows": 0, "used": 0, "estimates": 0, "applied": 0, "voided": 0}
         self.issuer: tuple = (None, None)  # (who, client) of the page that turned the follow on (set_on)
         self._rows: list[np.ndarray] = []
         self._batch_epoch = 0  # the Stop count when the batch's first row was accepted (consume)
@@ -91,7 +91,11 @@ class VisionTrim:
             self.since = self.clock()
             self._rows = []
         for i in fix:
-            caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), check=lambda: self.live.check_stop(epoch))
+            try:
+                caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), check=lambda: self.live.check_stop(epoch))
+            except ValueError:  # a Stop since this batch's first row voided it (check_stop): the estimate is dropped and counted, never raised
+                self.counts["voided"] += 1
+                return
         self.counts["applied"] += 1
         self.events.append({"at": at, "legs": fix, "deg": [round(-float(med[i]), 3) for i in fix]})
 
