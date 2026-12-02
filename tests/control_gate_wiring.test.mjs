@@ -4,7 +4,9 @@
 //  - every cmd.run (the object's run, or a destructured or aliased one) is bound: its verb key is asked of the gate by a gate.why('key')
 //    in its own function or an enclosing one, or it sits in a bindLock whose verb it is (EXEMPT pins the rest, by file, function, verb);
 //  - every bindLock's key is the verb of the command it guards (the tag's verb, or the cmd.run's), or pinned as unverifiable (UNVERIFIED);
-//  - bindLock is called at exactly the pinned sites per file; every raw send( is pinned (RAW_SENDS) with its reason.
+//  - bindLock is called at exactly the pinned sites per file; every raw send( is pinned (RAW_SENDS) with its reason;
+//  - every bindLock takes the page's gate (the identifier gate, never a fresh openGate()); openGate() is a parameter default only;
+//  - main.js gives the power card its two reasons, Enable's and Release's (power.enable, power.release).
 // Pins are by file, enclosing function and verb, never by line: an edit that moves code does not break the suite.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -296,4 +298,34 @@ test('the E-stop is never locked, the link down included (DV8): a press with no 
   up = true;
   gate.changed();
   assert.equal(stop.getAttribute('aria-disabled'), null, 'up, paused, off, led by another page: still pressable');
+});
+
+// the literal key of a gate.why('…') call (the page's gate), else null
+const whyKeyOf = (a) => (ts.isCallExpression(a) && calleeOf(a) === 'gate.why' && a.arguments[0] && ts.isStringLiteral(a.arguments[0]) ? a.arguments[0].text : null);
+
+test('every bindLock takes the page\'s gate (its second argument is the identifier gate), and openGate() is made only as a default parameter (M2)', () => {
+  const bad = [];
+  for (const { file, node } of calls('bindLock')) {
+    const g = node.arguments[1];
+    if (!g || !ts.isIdentifier(g) || g.text !== 'gate') bad.push(`${file}: bindLock takes ${g ? g.getText() : 'no gate'}, not the page's gate`);
+  }
+  for (const [file, sf] of parsed) {
+    const visit = (n) => {
+      const p = n.parent;
+      const dflt = !!p && (ts.isParameter(p) || ts.isBindingElement(p)) && p.initializer === n; // gate = openGate() in a parameter
+      if (ts.isCallExpression(n) && calleeOf(n) === 'openGate' && !dflt) bad.push(`${file}: openGate() outside a default parameter (a fresh open gate, not the page's)`);
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('main.js gives the power card its two reasons: Enable\'s (power.enable) and Release\'s (power.release: taken paused) (M11)', () => {
+  const main = parsed.find(([file]) => file === 'main.js')[1];
+  const found = [];
+  const visit = (n) => { if (ts.isCallExpression(n) && calleeOf(n) === 'power.gate') found.push(n); ts.forEachChild(n, visit); };
+  visit(main);
+  assert.equal(found.length, 1, 'one power.gate call in main.js');
+  assert.deepEqual(found[0].arguments.map(whyKeyOf), ['power.enable', 'power.release'], 'Enable\'s reason, then Release\'s');
 });

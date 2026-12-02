@@ -16,12 +16,12 @@ const STATES = [];
 for (const up of [true, false]) for (const paused of [false, true]) for (const lead of [null, '#7 agent']) for (const state of ['on', 'off', 'stopped']) STATES.push({ up, paused, lead, state });
 const gateIn = (rows, s, readiness = null) => createGate(() => ({ ...s, off: s.state !== 'on', readiness, row: lookup(rows) }));
 
-// the host's refusal order, from the published fields: a stop (stopNow, or drives with lease free) is never refused by the page (DV8: a press
+// the host's refusal order, from the published fields: a stop (the row's stop field) is never refused by the page (DV8: a press
 // with no link is refused where it is shown); else no link; another page's lease (lease not free); the pause (not pausedOk); the machine's
 // state (power: any | on | off | off-or-stopped)
 const KNOWN_POWER = ['any', 'on', 'off', 'off-or-stopped', 'on-or-stopped'];
 function hostSays(row, s) {
-  if (row.stopNow || (row.drives && row.lease === 'free')) return null;
+  if (row.stop === true) return null; // the row's own field: a stop is never locked (gate.js isStop)
   if (!s.up) return WHY.down;
   if (row.lease !== 'free' && s.lead) return LEASED(s.lead);
   if (!row.pausedOk && s.paused) return WHY.paused;
@@ -158,4 +158,11 @@ test('drift: gate.js reads only the row fields the host publishes (hello.verbs)'
   const published = new Set([...VERB_ROWS, ...PLATFORM_ROWS].flatMap((r) => Object.keys(r)));
   for (const f of read) assert.ok(published.has(f), `gate.js reads a row's ${f}, which hello.verbs does not publish`);
   assert.ok(read.has('power') && read.has('pausedOk') && read.has('lease') && read.has('stop'));
+});
+
+test('a stop is the row\'s stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)', () => {
+  const row = { type: 'probe', action: null, stop: true, stopNow: false, drives: false, lease: 'other', pausedOk: false, power: 'on', rigs: 'both' };
+  const down = { up: false, paused: true, lead: '#2', state: 'off' };
+  assert.equal(gateIn([row], down).why('probe'), null, 'the gate: a stop is never locked');
+  assert.equal(hostSays(row, down), null, 'the expectation reads row.stop too');
 });
