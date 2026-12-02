@@ -3,7 +3,7 @@
 # the build products are felix main's (never rebuilt in CI) and are judged for this commit by source.assetsfresh, the way
 # tools/test-changed.sh judges them; the shards run the default tier (pyproject.toml addopts, -m 'not slow') split by pytest-split.
 #
-#   gh workflow run suite-hosted.yml --ref <branch> -f shards=10
+#   gh workflow run suite-hosted.yml --ref <branch> -f shards=23
 #
 # A shard that times out or crashes leaves no JUnit file: the report names it missing, it does not pass silently.
 name: suite-hosted
@@ -14,7 +14,7 @@ on:
       shards:
         description: "number of pytest shards, one ubuntu-24.04-arm runner each (1-50)"
         required: false
-        default: "10"
+        default: "23"
         type: string
       ref:
         description: "commit or branch to test (default: the ref the run starts on)"
@@ -39,7 +39,7 @@ jobs:
       - name: Shard numbers
         id: plan
         env:
-          SHARDS: ${{ inputs.shards || '10' }}
+          SHARDS: ${{ inputs.shards || '23' }}
         run: |
           case "$SHARDS" in
             ''|*[!0-9]*) echo "shards must be a number, got '$SHARDS'" >&2; exit 1 ;;
