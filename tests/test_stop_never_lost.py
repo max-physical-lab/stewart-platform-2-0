@@ -177,3 +177,27 @@ def test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_tok
     _settle(live)
     assert sent == [STOP], "the Stop never reached the machine"
     assert live.stops.tokens == 0, "the admitted token is pending for ever"
+
+
+def test_a_stop_fallback_submits_the_stop_before_it_answers_the_page(monkeypatch):
+    """Round 12 #149, pinned by order: the fallback's Stop submit is called before the page's refusal is emitted, so an answer that raises
+    (or blocks) can never be ahead of the Stop that must go on."""
+    live, _frames, sent = _served(monkeypatch)
+    order: list[str] = []
+
+    def boom(on, *a):
+        raise OSError("vision closed")
+
+    live.vision = SimpleNamespace(set_follow=boom)  # the admission raises: the fallback answers and submits
+    real_submit = live.stops.submit_stop
+
+    def submit(kind, page, msg):
+        order.append("submit")
+        real_submit(kind, page, msg)
+
+    live.stops.submit_stop = submit
+    live._out = lambda msg: order.append("answer")
+    assert live.command(STOP, page=1) is True
+    _settle(live)
+    assert order == ["submit", "answer"], f"the page was answered before the Stop was submitted: {order}"
+    assert sent == [STOP]
