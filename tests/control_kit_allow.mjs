@@ -65,10 +65,12 @@ export const ALLOW = {
   "web/control/viewcube.js": [
     { kind: "role", text: "tabindex: 0",
       why: "the cube's keyboard focus stop: the root takes the arrow keys (turn by 45°) and Home (the starting view), its keydown below; the root's role is group (not a control role) for the cube's named focus region, and its arrows are the documented keyboard path (the cells are pointer targets; the kit has no 3D picker)" },
-    { kind: "clickable", text: "root.addEventListener('keydown', (e) => {\n    if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;\n    if (e.key === 'Home') orbit.home();\n    else if (KEYS[e.key]) {\n      // a step from where the turn under way ends (quick presses add up); a held key\n      // steps once each turn has ended, not on every repeat\n      if (!(e.repeat && orbit.turning())) {\n        const n = orbit.aim();\n        orbit.look(...nextView(n.az, n.el, ...KEYS[e.key]));\n      }\n    } else return;\n    e.preventDefault(); // the arrows would scroll\n  })",
-      why: "the cube's keyboard path: the root's keydown takes the arrow keys (turn by 45°) and Home; the cells are pointer targets (click turns, drag orbits), so no hand-made node is clickable by key" },
     { kind: "attr key", text: "title: cellName(f, i, j)",
       why: "pointer/keyboard cube widget: its 3x3 cells are pointer targets (click turns to the cell's view, drag orbits) and the kit has no 3D picker; the root's arrow keys and Home are its keyboard path" },
+  ],
+  "web/control/viewcube-input.js": [
+    { kind: "clickable", text: "root.addEventListener('keydown', (e) => {\n    if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;\n    if (e.key === 'Home') orbit.home();\n    else if (KEY_STEP[e.key]) {\n      // a step from where the turn under way ends (quick presses add up); a held key\n      // steps once each turn has ended, not on every repeat\n      if (!(e.repeat && orbit.turning())) {\n        const n = orbit.aim();\n        orbit.look(...nextView(n.az, n.el, ...KEY_STEP[e.key]));\n      }\n    } else return;\n    e.preventDefault(); // the arrows would scroll\n  })",
+      why: "the cube's keyboard path: the root's keydown takes the arrow keys (turn by 45°) and Home; the cells are pointer targets (click turns, drag orbits), so no hand-made node is clickable by key" },
   ],
   "web/control/win/desk.js": [
     { kind: "attr key", text: "title: 'drag to move · hold Shift to snap'",

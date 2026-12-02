@@ -121,13 +121,14 @@ test('a cancel or a lost capture ends the press without a turn; a right button d
   assert.deepEqual(r.log, [['stop']], 'the right button neither presses nor turns');
 });
 
-test('the keyboard: arrows step the 26 views from the view shown; Home goes home; a modifier or a child target is ignored', () => {
+test('the keyboard: arrows step the 26 views from where the turn ends (aim), Home goes home; a modifier or a child target is ignored', () => {
   const r = rig(-90, 30);
   r.setView(-90, 30);
+  r.orbit.aim = () => ({ az: -45, el: 10 }); // a turn under way: the step is from where it ends, not from what is shown
   r.root.dispatchEvent(ev('keydown', { key: 'ArrowLeft' }));
-  assert.deepEqual(r.log.at(-1), ['look', ...nextView(-90, 30, -1, 0), null]);
+  assert.deepEqual(r.log.at(-1), ['look', ...nextView(-45, 10, -1, 0), null]);
   r.root.dispatchEvent(ev('keydown', { key: 'ArrowUp' }));
-  assert.deepEqual(r.log.at(-1), ['look', ...nextView(-90, 30, 0, 1), null]);
+  assert.deepEqual(r.log.at(-1), ['look', ...nextView(-45, 10, 0, 1), null]);
   r.root.dispatchEvent(ev('keydown', { key: 'Home' }));
   assert.deepEqual(r.log.at(-1), ['home']);
   const n = r.log.length;
@@ -139,9 +140,12 @@ test('the keyboard: arrows step the 26 views from the view shown; Home goes home
   assert.equal(e.defaultPrevented, true, 'the arrows do not scroll the page');
 });
 
-test('a held arrow key steps once per turn: a repeat while the turn is under way does nothing', () => {
+test('a held arrow key steps once per turn: a repeat while the turn is under way does nothing; a repeat after it ended steps', () => {
   const r = rig(-90, 30);
   r.orbit.turning = () => true;
   r.root.dispatchEvent(ev('keydown', { key: 'ArrowLeft', repeat: true }));
   assert.equal(r.log.filter((x) => x[0] === 'look').length, 0);
+  r.orbit.turning = () => false;
+  r.root.dispatchEvent(ev('keydown', { key: 'ArrowLeft', repeat: true }));
+  assert.equal(r.log.filter((x) => x[0] === 'look').length, 1, 'the turn has ended: the held key steps');
 });
