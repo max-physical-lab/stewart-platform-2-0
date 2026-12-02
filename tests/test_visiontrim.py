@@ -2,8 +2,6 @@
 loop on the C machine: a leg knocked off its zero during a move is brought back by the camera's rows alone; the estimate's deadband
 keeps the noise out; a row exposed before an increment is not counted against it; a slip of any size the rows agree on is applied."""
 
-import threading
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
