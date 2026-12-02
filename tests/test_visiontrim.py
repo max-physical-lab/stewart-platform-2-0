@@ -14,7 +14,7 @@ from host.camera import visiontrim as VT
 from host.emu.cmachine import CMachine
 from host.session.host import Follow, Host
 from host.session.runner import Runner
-from tests.livestub import live_stub
+from tests.livestub import live_stub, real_live
 
 RATE = 15.0  # camd's detections, Hz
 
@@ -35,7 +35,7 @@ def _sweep(knock: float | None, follow: bool, seed: int = 5, noise: float = 0.1)
     m.calibrate_host(host)
     truth = np.array(host.cal, float)
     run = Runner(host, m)
-    vt = VT.VisionTrim(live_stub(session=_session(host)), clock=lambda: m.plant.t)
+    vt = VT.VisionTrim(real_live(_session(host), lambda m: None), clock=lambda: m.plant.t)  # (a real session's trim commits through live.stops)
     vt.set_on(follow)
     rng = np.random.default_rng(seed)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * np.sin(np.pi * min(t, 2.0) / 2)], 1.0)
