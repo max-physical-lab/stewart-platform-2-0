@@ -24,9 +24,14 @@ function withFrames(fn) {
   try { fn(); } finally { [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = had; }
 }
 
+// the tokens the marks are coloured by: happy-dom reads the custom properties the page sets on the root
+for (const [k, c] of [['--accent', '#0000ff'], ['--pose-roll', '#00ff00'], ['--sky', '#ffff00'], ['--red', '#ff0000']]) document.documentElement.style.setProperty(k, c);
 const { makeHud, plainWords } = await import('../web/control/disturb/ghud.js');
 
 // a plate of radius 60 mm on the table, with one frame mesh of the table (lit by the table hover) and the view's three members
+// two rotations are the same (q and -q are one rotation)
+const sameQ = (a, b) => { const x = a.toArray(), y = b.toArray(); return x.every((c, i) => Math.abs(Math.abs(c) - Math.abs(y[i])) < 1e-9); };
+
 function rig({ ball = () => null } = {}) {
   document.body.querySelectorAll('.gest-line').forEach((n) => n.remove()); // each hud appends its line: one per test
   const frame = { isMesh: true, userData: { name: 'frame/rail' }, material: { emissive: new THREE.Color(0x000000), emissiveIntensity: 0 } };
@@ -46,10 +51,13 @@ test('the lit target: the plate lights its disc and rim, the rim its band, the b
   const vis = () => [r.disc, r.rim, r.band, r.orb].map((o) => o.visible);
   r.hud.hover('plate');
   assert.deepEqual(vis(), [true, true, false, false]);
+  assert.ok(Math.abs(r.disc.position.z - 10.6) < 1e-9, 'the plate’s marks lie on its top, lifted 0.6 mm');
+  assert.equal(r.disc.material.color.getHexString(), '0000ff', 'the plate takes --accent');
   r.hud.hover('rim');
   assert.deepEqual(vis(), [false, true, true, false]);
   r.hud.hover('ball');
   assert.deepEqual(vis(), [false, false, false, true]);
+  assert.equal(r.orb.material.color.getHexString(), '00ff00', 'the ball takes its target colour (--pose-roll)');
   assert.equal(r.orb.scale.x, 6, 'the ball’s radius times 1.2');
   assert.deepEqual(r.orb.position.toArray(), [10, 20, 30]);
   r.hud.hover(null);
@@ -73,6 +81,11 @@ test('the charge ring: shown at the press, its sweep as a share of the turn (at 
   assert.deepEqual(r.ringM.position.toArray(), [1, 2, 3 + 1.2]);
   r.hud.ring(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1), 0, false, 'plate');
   assert.equal(r.ringM.geometry.drawRange.count, 6 * Math.round(48 * 0.02), 'never less than the 2 % sliver: the press is visible');
+  r.hud.ring(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1), 2 * Math.PI, true, 'plate');
+  assert.equal(r.ringM.material.color.getHexString(), 'ff0000', 'a full ring is red');
+  assert.equal(r.ringM.material.opacity, 0.95);
+  r.hud.ring(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1), 1, false, 'plate');
+  assert.equal(r.ringM.material.color.getHexString(), '0000ff', 'a ring under the cap takes its target colour');
   r.hud.ring(null);
   assert.equal(r.ringM.visible, false);
 });
@@ -86,6 +99,13 @@ test('the drag arrow: from P to Q, pointing along it, its head as long as 0.4 of
   assert.ok(Math.abs(shaft.scale.x - 2.5) < 1e-12, 'the shaft is thick/2 across');
   assert.ok(Math.abs(head.scale.y - 16) < 1e-12, 'head = min(18, 0.4 × 40)');
   assert.ok(Math.abs(head.position.y - (40 - 8)) < 1e-12, 'the head sits at the arrow’s end');
+  assert.deepEqual(new THREE.Vector3(0, 1, 0).applyQuaternion(r.arrow.quaternion).toArray().map((x) => Math.round(x * 1e9) / 1e9), [0, 1, 0], 'the arrow points from P to Q');
+  assert.equal(shaft.material.color.getHexString(), '0000ff', 'a plate arrow takes its target colour');
+  assert.equal(shaft.material.opacity, 0.9);
+  r.hud.arrow(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 40), 'plate', { red: true, ghost: true });
+  assert.equal(shaft.material.color.getHexString(), 'ff0000', 'a red arrow is --red');
+  assert.equal(shaft.material.opacity, 0.35, 'a ghost is dim');
+  assert.deepEqual(new THREE.Vector3(0, 1, 0).applyQuaternion(r.arrow.quaternion).toArray().map((x) => Math.round(x * 1e9) / 1e9), [0, 0, 1], 'the arrow turns with its end');
   r.hud.arrow(new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1));
   assert.equal(r.arrow.visible, false);
   r.hud.arrow(null);
@@ -101,6 +121,18 @@ test('the twist arc: its geometry is rebuilt only when its sweep moves by half a
   assert.equal(r.arc.children[0].geometry, g1);
   r.hud.twist(0.7, 1.5);
   assert.notEqual(r.arc.children[0].geometry, g1, 'a larger sweep is rebuilt');
+  const R = 60 * 0.94, L = Math.min(1.9 * Math.PI, Math.max(0.25, 1.5 * 1.3));
+  assert.equal(r.arc.children[0].geometry.parameters.radius, R, 'the arc at 94 % of the plate’s radius');
+  assert.equal(r.arc.children[0].geometry.parameters.arc, L, 'the arc sweeps the sweep × 1.3 (capped at 1.9 turns’ half)');
+  const tip = r.arc.children[1];
+  assert.ok(Math.abs(tip.position.x - R * Math.cos(L)) < 1e-9 && Math.abs(tip.position.y - R * Math.sin(L)) < 1e-9, 'a positive sweep ends at the arc’s end');
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.7));
+  assert.ok(sameQ(r.arc.quaternion, q), 'the arc is turned about the plate’s normal from its start angle');
+  r.hud.twist(0.7, -1.5); // a negative sweep: the arc runs back from its start, the tip at the start
+  const Lneg = Math.min(1.9 * Math.PI, Math.max(0.25, 1.5 * 1.3));
+  const qneg = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.7 - Lneg);
+  assert.ok(sameQ(r.arc.quaternion, qneg), 'a negative sweep turns the arc from a0 − L');
+  assert.ok(Math.abs(tip.position.x - R) < 1e-9 && Math.abs(tip.position.y) < 1e-9, 'a negative sweep’s tip sits at the start');
   r.hud.twist(null, null);
   assert.equal(r.arc.visible, false);
 });
@@ -112,6 +144,11 @@ test('the ripples: shown while the table shakes, out from the machine’s centre
   const ripples = r.ripples;
   assert.ok(ripples.every((o) => o.visible && o.position.z === 0.5 && o.position.x === 0), 'three ripples, each at the centre on the floor');
   assert.ok(ripples.every((o) => o.scale.x >= 40 && o.scale.x <= 40 + 120 + 260 * 0.5 + 1e-9), 'the radius grows with the level');
+  for (const o of ripples) { // each ripple: its own phase (the i/3 offset), its opacity fading with its travel
+    const k = (o.scale.x - 40) / 250;
+    assert.ok(Math.abs(o.material.opacity - (1 - k) * 0.5) < 1e-9, 'the opacity fades with the travel (level 0.5)');
+  }
+  assert.equal(new Set(ripples.map((o) => o.scale.x)).size, 3, 'three phases, three radii');
   r.hud.ripple(false);
   assert.ok(ripples.every((o) => o.visible === false));
   assert.ok(r.renders.n > 0);
@@ -132,6 +169,17 @@ test('the line: a live reading shows with its meter; a result shows in plain wor
   assert.ok(line.textContent.includes('at rest after 1.2 s, 3 %'), `text: ${line.textContent}`);
   r.hud.clearSay();
   assert.equal(line.hasAttribute('data-open'), false);
+  r.hud.say('x', 'live', 1.4);
+  assert.equal(line.querySelector('.fill').style.getPropertyValue('--bar-w'), '100%', 'the meter is held to 100 %');
+  r.hud.say('x', 'live', -0.2);
+  assert.equal(line.querySelector('.fill').style.getPropertyValue('--bar-w'), '0%', 'and to 0');
+  r.hud.result('refused', 'bad');
+  assert.equal(line.dataset.tone, 'bad');
+  assert.equal(line.firstElementChild.getAttribute('role'), 'alert', 'a refusal is announced');
+  r.hud.result('done', 'ok');
+  assert.equal(line.firstElementChild.getAttribute('role'), null, 'a result is not announced');
+  r.hud.say('x', 'nonsense', 0.2);
+  assert.equal(line.dataset.tone, '', 'an unknown tone is no tone');
 });
 
 test('plainWords: the engine’s words become plain English (not settled → not at rest; settled X s → at rest after X s; · → ,)', () => {
