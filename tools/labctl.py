@@ -61,7 +61,7 @@ def cmd_status(a) -> int:
 def jobs_table(rows: list[dict]) -> list[str]:
     return [f"{j['id']:<40} {j['machine']:<7} {j['kind']:<6} {j['state']:<8} {str(j.get('stage') or '-'):<6} "
             f"{(j.get('last_line') or j.get('cmd') or '')[:70]}"
-            + (f"  OVER: rss {j['rss_gb']} GB > declared {j['gb']} GB" if j.get("over_declared") else "") for j in rows]
+            + (f"  OVER: unique {j['unique_gb']} GB > declared {j['gb']} GB" if j.get("over_declared") else "") for j in rows]
 
 
 def cmd_jobs(a) -> int:

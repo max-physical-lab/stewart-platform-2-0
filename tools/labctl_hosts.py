@@ -16,7 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ENDPOINTS = ROOT / "deploy" / "endpoints.json"
 REPO = "project/max-physical-lab/stewart-platform-2-0"  # the main checkout on each Mac (felix-lib.sh's $repo)
-LANE_FILES = ["tools/lane.sh", "tools/lane-mem.sh", "tools/plat.sh", "tools/lane-lib.sh"]  # shipped to the other Mac: no checkout needed there
+# the lane files shipped to the other Mac (no checkout needed there): the one list, tools/lane-files, that run.sh and where.sh read too
+LANE_FILES = ["tools/" + line.strip() for line in (ROOT / "tools" / "lane-files").read_text().splitlines() if line.strip() and not line.startswith("#")]
 PATH_PRE = "PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH"
 LIVE_STAGE = ("running", "queued")
 
@@ -197,6 +198,17 @@ def last_lines(h: MacHost, paths: list[str]) -> list[str]:
     return (lines + [""] * len(paths))[: len(paths)] if rc == 0 else [""] * len(paths)
 
 
+def unique_kb(job: dict) -> float:
+    """The KB a job's process tree holds, each page once (tools/lane-mem.sh job_unique_kb); the RSS sum when the report has none."""
+    return job.get("unique_kb", job["rss_kb"])
+
+
+def over_declared(job: dict) -> bool:
+    """The run needs more than its lane declaration (slots/2 GB), by its unique memory. The RSS sum is not the measure: a page a forked
+    child shares is in each process's RSS, so a legitimate fork-based job read as over (#133). Admission keeps the RSS sum (the safe side)."""
+    return unique_kb(job) / 1048576 > job["slots"] / 2
+
+
 def collect(machines: list[MacHost]) -> dict:
     """Every Mac's facts: {"<name>": {"reachable", "why"?, "machine", "mem", "slots", "jobs", "queue", "errors"}}."""
     now = time.time()
@@ -213,8 +225,7 @@ def collect(machines: list[MacHost]) -> dict:
             state = "paused" if j["paused"] == 1 else "running"
             jobs.append({"id": f"lane:{h.name}:{j['pid']}", "machine": h.name, "kind": "lane", "state": state, "pid": j["pid"],
                          "gb": round(j["slots"] / 2, 1), "rss_gb": round(j["rss_kb"] / 1048576, 2),
-                         # the lane's declaration (gb) against what the job's process tree measured: over = the run needs more than it declared
-                         "over_declared": j["rss_kb"] / 1048576 > j["slots"] / 2,
+                         "unique_gb": round(unique_kb(j) / 1048576, 2), "over_declared": over_declared(j),
                          "elapsed_s": round(now - j["admitted"]) if j.get("admitted") else None, "cmd": j["cmd"],
                          "reason": None if j["paused"] == 0 else j["reason"], "stage": None, "last_line": "", "log": None})
         for q in rep["queue"]:
