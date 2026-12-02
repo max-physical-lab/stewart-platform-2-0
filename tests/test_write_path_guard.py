@@ -117,19 +117,19 @@ PROVEN = {
     ("host/tools/calcli.py", "cmd_restamp"): "offline",
     ("host/tools/calcli.py", "cmd_trim_discard"): "offline",
 }
-PENDING = {
-    ("host/calrun/calwrites.py", "save_zero"),
-    ("host/calrun/calwrites.py", "settle_trim"),
-    ("host/calrun/zerocheck.py", "run"),
-    ("host/calrun/zerocheck.py", "_mark"),
-    ("host/calrun/rezero.py", "_hold"),
-    ("host/calrun/rezero.py", "reconcile"),
-    ("host/cal/calfile.py", "record"),
-    ("host/cal/calfile.py", "set_section"),
-    ("host/cal/calfile.py", "_write"),
-    ("host/cal/calib.py", "store_write"),
-    ("host/cal/calib.py", "write_host"),
-    ("host/cal/geomstore.py", "write"),
+PENDING = {  # reason (a reviewer's check, named as `check: path:line`; the test below confirms each path and line exist)
+    ("host/calrun/calwrites.py", "save_zero"): "trim is a commit; the settle's call runs under the engine lock taken by the Stop (check: host/session/powerverb.py:37)",
+    ("host/calrun/calwrites.py", "settle_trim"): "the Stop's settle: _stop_state takes live.crank.lock (check: host/session/powerverb.py:37); scriptverb takes it before _stop_script_locked (check: host/session/scriptverb.py:45)",
+    ("host/calrun/zerocheck.py", "run"): "runs on the vision thread (check: host/camera/visioncal.py:236), moves no leg; its only store write is _mark (check: host/calrun/zerocheck.py:81)",
+    ("host/calrun/zerocheck.py", "_mark"): "writes only the zeros' verified marker, rev-guarded by Conflict; no zero or current key (check: host/calrun/zerocheck.py:81)",
+    ("host/calrun/rezero.py", "_hold"): "journal hold after an unknown outcome: reached from rezero (a commit) and from reconcile at startup (check: host/calrun/rezero.py:12)",
+    ("host/calrun/rezero.py", "reconcile"): "startup recovery: called before any session accepts a command (check: host/served/realsession.py:112)",
+    ("host/cal/calfile.py", "record"): "bring-up writer with no caller in host/, run by hand (check: host/cal/calfile.py:200)",
+    ("host/cal/calfile.py", "set_section"): "bring-up writer with no caller in host/, run by hand (check: host/cal/calfile.py:206)",
+    ("host/cal/calfile.py", "_write"): "the bring-up file's store path, reached only from record and set_section (check: host/cal/calfile.py:158)",
+    ("host/cal/calib.py", "store_write"): "the store helper; its callers are the guarded writers (check: host/calrun/calwrites.py:128)",
+    ("host/cal/calib.py", "write_host"): "no caller in host/: test-only helper (check: tests/test_calstore.py:76)",
+    ("host/cal/geomstore.py", "write"): "written by the geometry fit's child process, which a Stop kills (check: host/cal/geomfit.py:345)",
 }
 
 
@@ -144,10 +144,15 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
         assert key in EXEMPT, f"{key} is proven but not exempt"
         assert gp.proven(kind, *key, guarded, done), f"{key}: the {kind} proof does not hold"
         done.add(key)
-    assert set(EXEMPT) == set(PROVEN) | PENDING, f"exempt without a proof or a pending entry: {sorted(set(EXEMPT) - set(PROVEN) - PENDING)}"
-    for key in PENDING:
+    assert set(EXEMPT) == set(PROVEN) | set(PENDING), f"exempt without a proof or a pending entry: {sorted(set(EXEMPT) - set(PROVEN) - set(PENDING))}"
+    for key, reason in PENDING.items():
         assert not any(gp.proven(k, *key, guarded, done) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine")), (
             f"{key} now has a proof: move it from PENDING to PROVEN")
+        refs = re.findall(r"([\w/.-]+\.py):(\d+)", reason)
+        assert refs, f"{key}: the pending reason names no check (path:line)"
+        for path, line in refs:
+            lines = (ROOT / path).read_text().splitlines()
+            assert 1 <= int(line) <= len(lines), f"{key}: the check {path}:{line} is not a line of the file"
 
 
 def _writers() -> dict[tuple[str, str], bool]:
