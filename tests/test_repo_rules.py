@@ -331,7 +331,8 @@ def _golden_patterns(tree: ast.Module) -> list[re.Pattern[str]]:
             if isinstance(a, ast.Constant) and isinstance(a.value, str):
                 parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", a.value))]
             elif isinstance(a, ast.JoinedStr):
-                parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) else ".+" for v in a.values]
+                parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) and isinstance(v.value, str) else ".+"
+                         for v in a.values]
             else:
                 continue
             pats.append(re.compile("".join(parts)))
