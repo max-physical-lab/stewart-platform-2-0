@@ -163,3 +163,13 @@ def test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_a
     assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "stream"}), {"type": "mode", "mode": "stream"}) == \
         {"type": "mode", "mode": "stream"}
     assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance", "secs": 5.0})["secs"] == 5.0
+
+
+def test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alone():
+    """Through the CLI's own parser (cli.message → with_value_defaults): `mode balance` without --secs carries the row's trial seconds, as
+    the page's Balance press does; `mode stream` is sent as it is."""
+    from host.client import cli
+
+    ap = cli.parser()
+    assert cli.message(ap.parse_args(["mode", "balance"])) == {"type": "mode", "mode": "balance", "secs": verbtable.BALANCE_TRIAL_S}
+    assert cli.message(ap.parse_args(["mode", "stream"])) == {"type": "mode", "mode": "stream"}

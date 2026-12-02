@@ -133,3 +133,31 @@ def test_the_store_is_written_through_the_durable_writer_and_reads_back(tmp_path
     assert lad.done("S2", "abc") == 0.25 and lad.passed("S1", "abc")
     assert [e["stage"] for e in json.loads(store.read_bytes())["entries"]] == ["S2", "S1"]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["ladder.json", "ladder.json.lock"]  # (no temporary left)
+
+
+def test_s1_keeps_a_ten_second_trial_as_evidence_and_refuses_a_nine_point_five(tmp_path):
+    """The S1 minimum (ladder.S1_MIN_SECS = 10 s) is the shortest trial whose evidence counts: the real planner still runs a 9.5 s
+    balance (realmodes.plan), but its judged evidence fails the secs check, so the ladder does not pass S1 on it; a 10 s trial passes.
+    The path is the one a finished trial takes: trialmeter.judge, then Ladder.add and passed."""
+    from host.served import realmodes
+    from host.session import modegate
+    from host.safety.trialmeter import Trial, judge
+
+    assert ladder.S1_MIN_SECS == 10.0
+
+    def summary(secs: float) -> ladder.Summary:
+        return {"ended": "done", "tier": "bring-up", "secs": secs, "dev_mm": 0.5, "roll_deg": 0.1, "pitch_deg": 0.1, "overrun": 0.0,
+                "lost": False, "seen_frac": 1.0, "lost_resets": 0, "est_margin_mm": 5.0}
+
+    snap = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc", camera="none",
+                             ladder=Ladder(tmp_path / "l.json", "real"))
+    assert realmodes.plan(snap, {"mode": "balance", "secs": 9.5}).request.secs == 9.5  # planned and run: the evidence is what counts
+    short = judge(Trial(mode="balance", stage="S1", tier="bring-up", scale=0.25, t0=0.0, secs=9.5), summary(9.5), machine="real", sig="abc")
+    assert short.ok is False and any(c["name"] == "secs" and not c["ok"] for c in short.checks)
+    Ladder(tmp_path / "l.json", "real").add(short)
+    assert not Ladder(tmp_path / "l.json", "real").passed("S1", "abc")
+
+    full = judge(Trial(mode="balance", stage="S1", tier="bring-up", scale=0.25, t0=0.0, secs=10.0), summary(10.0), machine="real", sig="abc")
+    assert full.ok is True
+    Ladder(tmp_path / "l.json", "real").add(full)
+    assert Ladder(tmp_path / "l.json", "real").passed("S1", "abc")
