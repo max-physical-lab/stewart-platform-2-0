@@ -64,7 +64,7 @@ export const stripIds = () => desk().filter((id) => WINDOWS[id].layout.strip != 
 /** the shrink list, in rank order: the desk's, or the narrow view's (narrow: a window is in it by its narrow rank) */
 export const shrinkIds = (narrow = false) => desk().filter((id) => rank(id, narrow) != null).sort((a, b) => rank(a, narrow) - rank(b, narrow));
 const rank = (id, narrow) => (narrow ? WINDOWS[id].layout.narrow?.shrink : WINDOWS[id].layout.shrink);
-/** the windows with a squeeze (px), and the safety windows */
+/** the windows with a squeeze (px) */
 export const squeezeIds = () => desk().filter((id) => WINDOWS[id].layout.squeeze != null);
 
 // The bus (bus.js busFrom): each registration of the page's windows' steps, in the order they run. A stage is a key of bus.js's HELLO or FRAME

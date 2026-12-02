@@ -13,6 +13,7 @@
 //               reasonLine(): the same line for a window with one card that holds a gate (Catch, Disturb). None is shown when the controls may run.
 // The timings are policy.notice (policy.js), passed by each caller. The live regions are the nodes' own role attribute, set here only (setRole).
 import { arming, busyAnnounce, busy, isBusy, el, note, progressRow, put } from '../ui.js';
+import { isAbsent } from '../gate/gate.js';
 
 export const FORMS = Object.freeze(['note', 'progress', 'state', 'notice', 'reason']);
 export const LEVEL_ROLE = Object.freeze({ polite: 'status', assertive: 'alert' });
@@ -147,7 +148,7 @@ export function liveNode(node, level) {
  * @param {any[]} keys
  */
 export function bindReason(line, gate, keys) {
-  const paint = () => { let w = null; for (const k of keys) { w = gate.why(k); if (w) break; } line.set(w); };
+  const paint = () => { let w = null; for (const k of keys) { const x = gate.why(k); if (x && !isAbsent(x)) { w = x; break; } } line.set(w); }; // a key not on this rig is no line
   paint();
   return gate.on(paint);
 }

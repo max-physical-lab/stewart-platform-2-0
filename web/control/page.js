@@ -115,7 +115,7 @@ export function build(app, link, first) {
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(link.send, gate, targetReason.lane(2));
-  const sw = modeSwitch({ modes: modeList(first), onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control
+  const sw = modeSwitch({ modes: has(first, 'mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
   const poseCtl = poseControl(desk, { sw, pose, script, slot: targetReason });
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)

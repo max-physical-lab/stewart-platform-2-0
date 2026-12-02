@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // The controls the gate now locks (commit: Script, Calibrate writes, Legs bench, Disturb Apply, timescale): each is bound to the page's
 // gate (gate/bind.js bindLock) by its verb row, so a state the host refuses is shown as the lock's reason before it is pressed.
 // Stop stays pressable whatever the state (only the link locks it). A card built alone (no page) is open (gate.js openGate).
@@ -172,4 +173,29 @@ test('bindLock with a key function: the verb is asked at each change (the toggle
   verb = 'sim.undisturb'; // paused-ok: the same node, asking the verb it now names, is free
   apply({ paused: true });
   assert.equal(locked(node), false, 'sim.undisturb is taken paused: the node follows the key it is given');
+});
+
+// a control whose row is not on this rig is hidden (its absence is not a lock), and shown again on a rig that has the row; only what
+// bindLock hid is shown again (a node the page hides itself keeps its own state)
+test('a control with no row on this rig is hidden, not locked; a rig that has the row shows it again', async () => {
+  const { setVerbs } = await import('../web/control/verbmsg.js');
+  const { VERB_ROWS } = await import('./control_rows.mjs');
+  const crank = JSON.parse(readFileSync(new URL('./verb_rows_crank.json', import.meta.url), 'utf8'));
+  const b = document.createElement('button');
+  b.hidden = false;
+  setVerbs(crank);
+  const g = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
+  bindLock(b, g, 'mode');
+  assert.equal(b.hidden, true);
+  assert.equal(locked(b), false, 'hidden, not shown as locked');
+  assert.equal(reason(b), '', 'no reason title on a control that is not here');
+  setVerbs(VERB_ROWS);
+  g.changed();
+  assert.equal(b.hidden, false);
+  assert.equal(b.dataset.absent, undefined);
+  const own = document.createElement('button');
+  own.hidden = true; // the page's own hide
+  setVerbs(VERB_ROWS);
+  bindLock(own, g, 'mode');
+  assert.equal(own.hidden, true, 'a node the page hid stays hidden when its row is here');
 });

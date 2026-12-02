@@ -12,7 +12,7 @@
 // (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { bindLock, relock } from './gate/bind.js';
-import { openGate } from './gate/gate.js';
+import { isAbsent, openGate } from './gate/gate.js';
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
 import { slider } from 'hwc/ui/index.js';
@@ -133,7 +133,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     loads(on) { acting = on; relock(endLoads); },
     // why the controls wait (null: none): the status line (the mode pills are Pose control's: modeswitch.js)
     lock(w) {
-      why = w;
+      why = isAbsent(w) ? null : w; // a control not on this rig is hidden where it is, no lock here
       paintStatus();
     },
     say,

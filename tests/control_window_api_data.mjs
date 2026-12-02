@@ -138,6 +138,7 @@ export const UNITS = {
     'scriptCard',
     'targetReason.lane',
     'modeSwitch',
+    'has',
     'modeList',
     'setMode',
     'poseControl',

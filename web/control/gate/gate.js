@@ -2,8 +2,8 @@
 // power) or by a named kind ('mode:balance': the mode's readiness). The page keeps no copy of the host's policy: each reason follows from
 // the row's published fields, in the host's own order: the link, then the lease (admit_common), then the pause (emuadmit), then the
 // machine's state (the handler's own check). Every window reads it through gate.why(key); the words are the reasons table below.
-// A key with no verb row on this machine is gated as the strictest row (STRICT_ROW: a lease and a pause apply, its power need is unknown:
-// it locks, fail closed); a stop key with no row is a stop (STOP_ROW: never locked). The row is never absent past this point.
+// A key with no verb row on this machine is not here (its kind or rig does not have the verb): its reason is WHY.absent, the control is
+// hidden where it is bound (gate/bind.js), and it is no lock anywhere; a stop key with no row is still a stop (STOP_ROW: never locked).
 // Pure apart from the store: facts() is read on each ask (fresh).
 //
 // facts() -> {up, paused, off, state, lead, readiness, row(type, action)}
@@ -24,7 +24,9 @@
 import { gate as modeReadiness } from '../modebar.js';
 
 // the reasons, one table: the words a locked control shows (its title, its line); the host's own words are not translated here
-export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off' };
+export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off', absent: 'Not available on this rig' };
+// a reason that says the control is not on this machine: it is hidden, not locked (bind.js, console.js, notice/index.js)
+export const isAbsent = (w) => w === WHY.absent;
 export const LEASED = (who) => `Another page drives (${who}): Take control`;
 
 // a stop is the host row's `stop` field (power.stop, calrun.job.stop, stopScript). It is never locked: the operator must always be able to
@@ -41,19 +43,16 @@ function stateReason(f, row) {
   if (need === 'off-or-stopped') return state === 'off' || state === 'stopped' ? null : `Power is ${state}: Stop first`;
   if (need === 'on-or-stopped') return state === 'on' || state === 'stopped' ? null : (state === 'off' ? WHY.off : `Power is ${state}`);
   if (need === 'any') return null;
-  return need === 'unknown' ? 'No verb row for this control on this machine' : `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
+  return `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
 }
 
-// the strictest row: a control whose verb row is absent on this machine waits for what the host's most cautious row waits for. Its
-// power need is not one the page knows, so it locks ("Power state need unknown")
-export const STRICT_ROW = Object.freeze({ lease: 'mine', pausedOk: false, stop: false, power: 'unknown' });
 // a stop with no row on this machine (the host publishes its row in hello.verbs; a stop is never locked whether or not it is there)
 export const STOP_ROW = Object.freeze({ lease: 'free', pausedOk: true, stop: true, power: 'any' });
 const STOP_NAME = /(^|\.)stop$|^stopScript$/; // power.stop, calrun.job.stop, stopScript (the names the host's stop rows carry)
 
 // the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
-export function reasonOf(f, row0) {
-  const row = row0 ?? STRICT_ROW; // an absent row is the strictest one, never open by default
+export function reasonOf(f, row) {
+  if (!row) return WHY.absent; // no row on this machine: not here (hidden, see isAbsent); fail closed, never open
   if (isStop(row)) return null; // a stop is never locked (DV8): a press with no link is refused where it is shown; a silent one is flagged
   if (!f.up) return WHY.down; // the link: nothing reaches the host
   if (row.lease !== 'free' && f.lead) return LEASED(f.lead); // another page leads (admit_common, before the pause)
@@ -63,25 +62,28 @@ export function reasonOf(f, row0) {
 
 /** @typedef {{ why: (key: any) => string | null, facts: () => any, on: (fn: () => void) => () => void, changed: () => void, subscribers: () => number }} Gate */
 // a key that names a stop (no row on this machine): 'power.stop', 'stopScript', or {type, action} of one
-const stopKey = (key) => (key && typeof key === 'object' ? key.action === 'stop' || key.type === 'stopScript' : STOP_NAME.test(String(key)));
+const stopKey = (name) => STOP_NAME.test(name);
+// a key in either spelling, as one [type, action]: {type, action} or 'type' / 'type.action' (an action may have dots: calrun.job.stop)
+const keyOf = (key) => {
+  if (key && typeof key === 'object') return [key.type, key.action ?? null];
+  const s = String(key), dot = s.indexOf('.');
+  return dot < 0 ? [s, null] : [s.slice(0, dot), s.slice(dot + 1)];
+};
+const nameOf = ([type, action]) => (action == null ? type : `${type}.${action}`);
 // the gate: why(key) with key a verb row, {type, action}, 'type' / 'type.action', or 'mode:NAME' (a mode's readiness, after the rest)
 export function createGate(facts) {
   const subs = new Set();
-  const rowFor = (key) => {
-    if (key && typeof key === 'object') return facts().row(key.type, key.action ?? null) ?? key; // a row given: the one on this machine
-    const dot = String(key).indexOf('.'); // the type has no dot; an action may (zero.apply)
-    return dot < 0 ? facts().row(String(key), null) ?? null : facts().row(String(key).slice(0, dot), String(key).slice(dot + 1)) ?? null;
-  };
   return {
     why(key) {
       const f = facts();
       if (typeof key === 'string' && key.startsWith('mode:')) {
         const name = key.slice(5);
-        // the mode row is the strictest of its values; its power is the mode's own readiness (below), so an absent row keeps the lease and the pause and leaves power to readiness; Idle has no state check on the host (realcmd.mode)
-        const row = rowFor('mode') ?? { ...STRICT_ROW, power: 'any' };
-        return reasonOf(f, name === 'idle' ? { ...row, power: 'any' } : row) ?? modeReadiness(f.readiness, name).why;
+        // the mode row is the strictest of its values; its power is the mode's readiness; Idle has no state check on the host (realcmd.mode)
+        const row = facts().row('mode', null);
+        return reasonOf(f, row && name === 'idle' ? { ...row, power: 'any' } : row) ?? modeReadiness(f.readiness, name).why;
       }
-      const row = rowFor(key) ?? (stopKey(key) ? STOP_ROW : null);
+      const [type, action] = keyOf(key), name = nameOf([type, action]);
+      const row = f.row(type, action) ?? (stopKey(name) ? STOP_ROW : null);
       return reasonOf(f, row);
     },
     facts,

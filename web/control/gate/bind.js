@@ -4,12 +4,18 @@
 // Returns the node, so a build can wrap its button in it. also(): a reason of the page's own, asked after the gate's (null: none), for a
 // control that also waits for something the gate does not hold (End loads: no load acts); relock(node) asks again when that moves.
 import { lockNode } from '../ui.js';
+import { isAbsent } from './gate.js';
 
 const unbinds = new WeakMap(); // node -> its gate subscription's remover
 const paints = new WeakMap(); // node -> its paint (relock)
 
 export function bindLock(node, gate, key, also = null) {
-  const paint = () => lockNode(node, gate.why(typeof key === 'function' ? key() : key) ?? also?.() ?? null, 'bindLock()'); // key(): a verb that depends on the control's state (the shadow toggle)
+  const paint = () => { // key(): a verb that depends on the control's state (the shadow toggle)
+    const why = gate.why(typeof key === 'function' ? key() : key);
+    if (isAbsent(why)) { node.dataset.absent = ''; node.hidden = true; lockNode(node, null, 'bindLock()'); return; } // not on this rig: hidden, no lock
+    if (node.dataset.absent !== undefined) { delete node.dataset.absent; node.hidden = false; } // only what bindLock hid is shown again
+    lockNode(node, why ?? also?.() ?? null, 'bindLock()');
+  };
   paint();
   unbindLock(node); // a node bound again keeps one subscription
   unbinds.set(node, gate.on(paint));
