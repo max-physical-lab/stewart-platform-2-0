@@ -206,6 +206,7 @@ export const UNITS = {
     'gate.why',
     'poseCtl.readiness',
     'store.get',
+    'consoleRefusal', // the console's refusal (refusals.js): its say, alert and pauseFailed are the arrows below
     'bar.say',
     'now.alert',
     'pause.failed',

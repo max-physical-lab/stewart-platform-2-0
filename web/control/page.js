@@ -34,7 +34,7 @@ import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
-import { makeRefusals } from './refusals.js';
+import { consoleRefusal, makeRefusals } from './refusals.js';
 import { reasonSlot } from './notice/index.js';
 import { bindAll } from './window/defineWindow.js';
 import { rowOf, setVerbs } from './verbmsg.js';
@@ -169,11 +169,11 @@ export function build(app, link, first) {
   });
   bar.tools(router); // ✥ Drag | ✋ Disturb: the tool of a press on the view
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)
-    console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(store.get().ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
+    console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(store.get().ready); }, refused: consoleRefusal({ say: (t) => bar.say(t), alert: (t) => now.alert(t), pauseFailed: () => pause.failed() }) }, // a mode refusal: Now only; a rate (timescale) refusal: the bar only (refusals.js consoleRefusal)
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
     target: { status: poseCtl.status, gate: () => { pose.lock(modeOf() === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(modeOf())) pose.hint(targetHint(modeOf(), sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { status: shadow.status, gate: () => {}, refused: (t) => shadow.refused(t) },
-    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => now.alert(t) }])),
+    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => now.alert(t) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on Now too
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)

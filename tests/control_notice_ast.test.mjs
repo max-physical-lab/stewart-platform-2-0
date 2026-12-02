@@ -85,7 +85,6 @@ const ALLOW_TEXT = {
   ],
   'catch/pitcher.js': [
     { fn: 'preview', lhs: 'put(outs.where)', rhs: "l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down'", why: 'the aim preview\'s landing output: a readout of the computed landing, a data cell' },
-    { fn: 'preview', lhs: 'put(badge)', rhs: "t.verified ? 'verified for Balance' : 'beyond Balance\\'s verified drops'", why: 'the verified badge (on the plate or beyond the drops): a state word of the preview' },
   ],
   'compare/window.js': [
     { fn: 'frame', lhs: 'put(delay)', rhs: "m.delay == null ? '–' : `${num(m.delay, 1)} ms`", why: 'the shadow delay readout (ms): a data cell of the comparison' },

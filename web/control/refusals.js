@@ -42,3 +42,14 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
   cmd.setRefusalSink((r) => api.refused(r)); // the page's refusal path for a command with no onRefused of its own (proto/cmd.js)
   return api;
 }
+
+// The top bar's own refusals (it owns the mode, the claim, the rate, the pause: registry `console`): one announcement path each. A refused
+// mode is said on Now only (one assertive line that says why the mode did not change); the bar keeps the mode's state, polite, by its lock.
+// Any other refusal is said on the bar's own line, and a refused pause is shown by the pause control.
+export function consoleRefusal({ say, alert, pauseFailed }) {
+  return (/** @type {string} */ t, /** @type {string | null} */ a, /** @type {string | null} */ re) => {
+    if (re === 'mode') { alert(`mode refused: ${t}`); return; }
+    say(t);
+    if (a === 'pause') pauseFailed();
+  };
+}

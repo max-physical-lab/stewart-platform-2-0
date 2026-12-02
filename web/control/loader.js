@@ -46,6 +46,7 @@ function render() {
   root.setAttribute('aria-valuenow', String(Math.round(100 * v.total)));
   root.dataset.state = v.error ? 'failed' : v.stalled ? 'stalled' : 'loading';
   const c = v.current;
+  // the failure words go to the loader's own line: control.html marks it role="status" (polite), so a failure is said politely, never assertive
   line.textContent = v.error ? `${v.error.label} failed: ${v.error.message}`
     : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}`
       : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : '';

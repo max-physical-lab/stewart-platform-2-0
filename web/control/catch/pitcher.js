@@ -228,7 +228,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       put(outs.time, l ? `${num(l.t, 2)} s` : '–');
       put(outs.impact, l ? `${num(Math.hypot(...l.v) / 1000, 1)} m/s` : '–');
       put(outs.where, l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down');
-      put(badge, t.verified ? 'verified for Balance' : 'beyond Balance\'s verified drops');
+      stateWord(badge, t.verified ? 'verified for Balance' : 'beyond Balance\'s verified drops');
       badge.className = `badge ${t.verified ? 'good' : 'warn'}`;
       onPreview(t);
     },

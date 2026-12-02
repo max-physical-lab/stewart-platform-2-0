@@ -102,7 +102,7 @@ const sinkOf = (owner, row, m) => {
   switch (owner) {
     case null: return [call('now', 'alert', m)];
     case 'console':
-      if (row.type === 'mode') return [call('bar', 'say', m), call('now', 'alert', `mode refused: ${m}`)];
+      if (row.type === 'mode') return [call('now', 'alert', `mode refused: ${m}`)]; // one path: Now only (refusals.js consoleRefusal)
       return row.action === 'pause' ? [call('bar', 'say', m), call('pause', 'failed')] : [call('bar', 'say', m)];
     case 'pitcher': return [call('catcher', 'failed', m, row.action ?? null)];
     case 'power': return [call('power', 'failed', m)];
