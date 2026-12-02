@@ -10,7 +10,7 @@
 ## 快速開始
 
 ```bash
-npm run bootstrap      # 一條指令：uv sync --frozen + npm ci + 從另一台 Mac 取回新鮮的生成物（取不到就印出要跑的建置指令）；tools/bootstrap.sh
+npm run bootstrap      # 一條指令：uv sync --frozen + npm ci + 生成物（先從公開 release `products` 下載、sha256 驗證、判定新鮮；再從 felix 取；取不到就印出要跑的建置指令）；tools/bootstrap.sh，發布見 `.github/workflows/products.yml`
 uv sync --frozen       # （bootstrap 已做）Python 3.13 環境，照 uv.lock 不解析新版本
 npm ci                 # （bootstrap 已做）前端／viewer 依賴，照 package-lock.json
 make -C firmware/g474 test  # G474 韌體 core 的主機單元測試（C99，無 HAL；build/fwtest）

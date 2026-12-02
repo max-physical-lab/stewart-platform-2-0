@@ -4,6 +4,7 @@
 
 ## 生成物
 
+- `npm run bootstrap` — 乾淨 checkout 一條指令到可跑測試：`uv sync --frozen`、`npm ci`，生成物不新鮮時依序試 `tools/products-fetch.sh`（felix main 發布到公開 release `products` 的最新歸檔，HTTPS、sha256 驗證、在暫存區先判定新鮮才放入；由 `.github/workflows/products.yml` 在 felix main 新鮮時發布）、`tools/assets-pull.sh felix`，都不行才印出建置指令（約 101 分鐘）。
 - `npm run assets` — 背景跑，管線 `tools/stages.py` 的 `assets`：`build` → `servo` → 〈space 段〉 → `delivery`，全部生成物（乾淨 checkout 跑測試前必跑）。每階段 log 與心跳在 `design/out/stages/`；`uv run python tools/stages.py status assets` 看進度；卡死（無輸出、無 CPU 30 分）自動殺。
 - `npm run build` — 背景跑：顯示網格 model.glb、MJCF、與 space/ 判定用的碰撞網格 collision.npz（只存參與碰撞的零件；每片三角形量過的 slack，一對以兩件各自的最大 slack 判；每件另帶 0.1 mm 的憑證網格與 eps，`twin/deflection.py`）。網格不變的產生器改動只需 `uv run python -m twin.restamp` 重蓋戳記，key 不變、動作空間不重算。規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產。
 - `npm run servo` — bench 數據 → SERVO42D 模型擬合（`mech/servo_fit.py`）→ web/assets/servo.json。
