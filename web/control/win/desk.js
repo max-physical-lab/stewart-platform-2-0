@@ -1,4 +1,4 @@
-// Size: 247 lines, over the 150 target (kept whole, with evidence): makeDesk is one closure that owns the state the desk writes: the windows,
+// Size: 238 lines, over the 150 target (kept whole, with evidence): makeDesk is one closure that owns the state the desk writes: the windows,
 // the saved layout, z, and the relayout queue (queued, missed, resizing, unclear). arrange, add, step and the observers write that queue and z,
 // so they cannot leave the closure without passing the state as mutable getters and setters. The planners moved out (web/control/win/arrange.js) and the
 // saved layout's persistence (web/control/win/saved.js): both are stateless and take this closure's values through a ctx.
@@ -10,7 +10,7 @@
 // browser; the others move aside for it. The fixed cards (band()) are obstacles; each column starts under the ones over its edge.
 // A narrow view (web/control/win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
 import { setVar } from '../style.js';
-import { button, el, retitle } from '../ui.js';
+import { el, retitle } from '../ui.js';
 import { store } from 'hwc/ui/dom.js';
 import { G, M, anchorOf, fromAnchor, keep, stepped } from './geometry.js';
 import { clashes } from './layout.js';
@@ -18,6 +18,7 @@ import { dragging } from './drag.js';
 import { STRIP_MAX, stripLayout } from './strip.js';
 import { PHONE } from './phone.js';
 import { box, fit, lay, placeTiles, resolve as resolveIn } from './arrange.js';
+import { windowNodes } from './addopts.js';
 import { loadPlan, persist, savePlan } from './saved.js';
 import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../window/registry.js';
 import { notice } from '../notice/index.js';
@@ -182,18 +183,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // end: nodes at the title's right (mark them data-c to keep them collapsed);
   // body: the content; sized(size): its own layout per size (a chart's height).
   function add({ id, kind, title = null, nameWhenOpen = true, sizes, widths, head = [], end = [], body = [], sized = undefined, onClose = null }) {
-    // the size: the smallest open one ⇄ the largest (its click steps it, below)
-    const grow = button('⤢', () => { const i = w.sizes.indexOf(w.size), top = w.sizes.length - 1; step(w, i === top ? 1 - i : top - i); },
-      { attrs: { class: 'grow' } }); // its title and name are setSize's (every window gets one at add)
-    const close = button('×', () => onClose?.(), { title: 'take it off the desk (Components puts it back)', attrs: { class: 'close', 'aria-label': 'close' } });
-    close.hidden = !onClose;
-    const name = title == null ? null : el('span', { class: 'name', ...(nameWhenOpen ? {} : { 'data-c': 'only' }) }, title);
-    const grip = el('span', { class: 'grip', title: 'drag to move · hold Shift to snap' });
-    const content = el('div', { class: 'body' }, ...body);
-    const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, close, grow), name, ...head,
-      el('span', { class: 'end', 'data-c': 'also' }, ...end));
-    const r = el('section', { class: `win ${kind}`, id: `win-${id}` }, hd, content, grip);
-    const w = { id, kind, title: title ?? id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, grow, close, size: null, anchor: null };
+    const w = windowNodes({ id, kind, title, nameWhenOpen, sizes, widths, head, end, body, sized, onClose }, { step });
+    const { root: r, head: hd, grip } = w;
     wins.set(id, w);
     grip.addEventListener('pointerdown', (e) => dragger.grab(w, grip, e));
     // the head's blank room drags too; a drag's moves reach the window (pointer capture), so it hears them all
@@ -213,7 +204,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     ro.observe(r);
     observers.push(ro);
     return {
-      root: r, body: content,
+      root: r, body: w.body,
       size: () => w.size,
       show(on) {
         if (r.hidden === !on) return;
