@@ -8,16 +8,13 @@ import { stateWord } from './notice/index.js';
 import { ESC, onEscape } from './pointer.js';
 import { el, toggle } from './ui.js';
 import { store } from 'hwc/ui/dom.js';
+import { defaultOf, groupsOf, WINDOWS } from './window/registry.js';
 
 // a node made of several children (an icon, a label): the kit's button takes one node as its label
 const fragment = (...nodes) => { const f = document.createDocumentFragment(); f.append(...nodes.filter((n) => n != null)); return f; };
 
-export const GROUPS = {
-  Control: ['power', 'target', 'pitcher', 'disturb', 'legs'],
-  Calibration: ['calibrate', 'collision'],
-  Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'compare'],
-};
-export const DEFAULT = [...GROUPS.Control, 'collision', 'now', 'time']; // a first visit's desk
+export const GROUPS = groupsOf(WINDOWS); // the menu's groups, from the registry's library fields (window/registry.js)
+export const DEFAULT = defaultOf(WINDOWS); // a first visit's desk
 const KEY = 'stewart.library';
 const load = () => { const v = store.get(KEY); return Array.isArray(v) ? v : null; };
 const keep = (ids) => store.set(KEY, ids);

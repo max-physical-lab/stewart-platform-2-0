@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const { makeBus, FRAME, HELLO } = await import('../web/control/bus.js');
+const { makeBus, busFrom, FRAME, HELLO } = await import('../web/control/bus.js');
+const { BUS } = await import('../web/control/window/registry.js');
 const { ARM_MS, arming, put } = await import('../web/control/ui.js');
 const { has } = await import('../web/control/status.js');
 
@@ -107,5 +108,47 @@ test('the main page is under the 300-line limit and registers its windows on the
   const src = readFileSync(join(ROOT, 'main.js'), 'utf8');
   assert.ok(src.split('\n').length <= 300, 'main.js is over 300 lines');
   assert.ok(!/\bhello\(m\) \{/.test(src) && !/\bframe\(f\) \{/.test(src), 'main.js keeps a hand-written hello or frame body');
-  assert.ok((src.match(/bus\.add\(/g) ?? []).length >= 15);
+  assert.equal((src.match(/bus\.add\(/g) ?? []).length, 0, 'main.js hand-registers no bus unit: window/registry.js BUS declares them');
+  assert.ok(/busFrom\(BUS, steps\)/.test(src), 'main.js builds the bus from BUS and its steps');
+});
+
+// The page's registrations as main.js declared them before BUS (name, hello stage, frame stage): the order the page runs, snapshotted.
+const OLD_BUS = [
+  ['reload', 'page', null], ['words', 'page', null], ['lead', 'page', null], ['modes', 'page', null], ['verbs', 'page', null],
+  ['lease', 'page', 'lease'], ['power', 'page', 'power'], ['inflight', null, 'inflight'], ['pitcher', 'page', null], ['tabs', 'page', null],
+  ['forget', 'page', null], ['stage', 'page', null], ['sim-windows', 'page', null], ['gate', 'gate', null], ['mode', null, 'mode'],
+  ['pause', null, 'pause'], ['gate', null, 'gate'], ['refusals', null, 'refusals'], ['world', null, 'world'], ['sim-frames', null, 'sim'],
+  ['kin', null, 'pose'], ['adopt', null, 'pose'], ['ball', null, 'ball'], ['instruments', null, 'instruments'],
+];
+
+test('the registry declares the 24 bus registrations in the page\'s old order and stages', () => {
+  assert.equal(BUS.length, 24);
+  assert.deepEqual(BUS.map((u) => [u.name, u.hello ?? null, u.frame ?? null]), OLD_BUS);
+  assert.ok(Object.isFrozen(BUS) && BUS.every((u) => Object.isFrozen(u)), 'BUS and its entries are frozen');
+});
+
+test('busFrom runs the hellos and frames in the old order (the stage, then the registration)', () => {
+  const log = [], steps = {};
+  for (const u of BUS) {
+    const s = (steps[u.name] ??= {});
+    if (u.hello) s.hello = () => log.push(`hello:${u.name}`);
+    if (u.frame) s.frame = () => log.push(`frame:${u.name}`);
+  }
+  const bus = busFrom(BUS, steps);
+  bus.hello({});
+  const hellos = log.splice(0);
+  bus.frame({});
+  assert.deepEqual(hellos, ['hello:reload', 'hello:words', 'hello:lead', 'hello:modes', 'hello:verbs', 'hello:lease', 'hello:power',
+    'hello:pitcher', 'hello:tabs', 'hello:forget', 'hello:stage', 'hello:sim-windows', 'hello:gate']);
+  assert.deepEqual(log, ['frame:power', 'frame:lease', 'frame:inflight', 'frame:mode', 'frame:pause', 'frame:gate', 'frame:refusals',
+    'frame:world', 'frame:sim-frames', 'frame:kin', 'frame:adopt', 'frame:ball', 'frame:instruments']);
+});
+
+test('busFrom throws on a missing step, an undeclared step, an unknown stage, no stage, or a duplicate', () => {
+  const noop = () => {};
+  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], {}), /a has no hello step/);
+  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], { a: { hello: noop, frame: noop } }), /a\.frame is not declared/);
+  assert.throws(() => busFrom([{ name: 'a', hello: 'nope' }], { a: { hello: noop } }), /at no stage nope/);
+  assert.throws(() => busFrom([{ name: 'a' }], { a: {} }), /declares no stage/);
+  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }, { name: 'a', hello: 'page' }], { a: { hello: noop } }), /declared twice/);
 });

@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildPage } from './control_window_api.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
-import { defineWindow, route, statusSlot } from '../web/control/window/defineWindow.js';
-import { WINDOWS, WINDOW_IDS } from '../web/control/window/registry.js';
+import { defineWindow, makeBinder, ownerIndex, route, routeIn, statusSlot } from '../web/control/window/defineWindow.js';
+import { defaultOf, groupsOf, WINDOWS, WINDOW_IDS } from '../web/control/window/registry.js';
 import { makeRefusals } from '../web/control/refusals.js';
 
 const { win } = await buildPage();
@@ -38,7 +38,8 @@ test('a binding that misses a member, or has an extra one, does not define (the 
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, nope() {} }), /not a contract member: nope/);
   assert.throws(() => defineWindow('nosuch', { gate() {}, refused() {} }), /not in the registry/);
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, hello: () => {} }), /hello is \[stage, fn\] or null/);
-  const w = defineWindow('power', { gate() {}, refused() {} });
+  const { defineWindow: bindFresh } = makeBinder(); // the page's binder bound power already (once per page)
+  const w = bindFresh('power', { gate() {}, refused() {} });
   assert.equal(w.cancel, null);
   assert.equal(typeof w.status.set, 'function');
   w.status.set('kept', 'bad'); // the default slot keeps its words (statusSlot)
@@ -62,32 +63,59 @@ test('every command row the page sends has an owner, or is one no window sends (
   assert.deepEqual(orphans, [], 'a row with no owner: add it to a window\'s owns (window/registry.js)');
 });
 
-test('a refusal reaches the window that owns it: the page\'s own windows, spied where they say it', () => {
+// The owner of a verb row's refusal, from the registry alone (widget prefix, then type.action, then type): independent of route()
+const ownerOfRow = (row) => {
+  const ids = WINDOW_IDS;
+  if (row.widget) {
+    const hit = ids.find((id) => WINDOWS[id].owns.some((k) => (k.endsWith('.') || k.endsWith('-')) && String(row.widget).startsWith(k)));
+    if (hit) return hit;
+  }
+  if (row.action) { const hit = ids.find((id) => WINDOWS[id].owns.includes(`${row.type}.${row.action}`)); if (hit) return hit; }
+  return ids.find((id) => WINDOWS[id].owns.includes(row.type)) ?? null;
+};
+// the call each owner's refusal makes on the page's own objects (`obj.method(args)`, args as JSON), for the row's message m
+const sinkOf = (owner, row, m) => {
+  const call = (obj, method, ...args) => `${obj}.${method}(${args.map((x) => JSON.stringify(x)).join(', ')})`;
+  switch (owner) {
+    case null: return [call('now', 'alert', m)];
+    case 'console':
+      if (row.type === 'mode') return [call('bar', 'say', m), call('now', 'alert', `mode refused: ${m}`)];
+      return row.action === 'pause' ? [call('bar', 'say', m), call('pause', 'failed')] : [call('bar', 'say', m)];
+    case 'pitcher': return [call('catcher', 'failed', m, row.action ?? null)];
+    case 'power': return [call('power', 'failed', m)];
+    case 'target':
+      if (row.type === 'move') return [call('move', 'failed', m)];
+      return [/script/.test(row.type) ? call('script', 'failed', m) : call('pose', 'failed', m)];
+    case 'disturb': return [call('disturbs', 'failed', m)];
+    case 'compare': return [call('shadow', 'refused', m)];
+    case 'calibrate': return [call('calib', 'refused', m)];
+    default: throw new Error(`no sink for owner ${owner}`);
+  }
+};
+
+test('every verb row\'s refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)', () => {
   const log = [];
-  const spy = (obj, key) => { const orig = obj[key]; obj[key] = (...a) => { log.push([key, ...a.slice(0, 2)]); }; return () => { obj[key] = orig; }; };
-  const undo = [spy(win.bar, 'say'), spy(win.pause, 'failed'), spy(win.now, 'alert'), spy(win.move, 'failed'), spy(win.script, 'failed'),
-    spy(win.pose, 'failed'), spy(win.catcher, 'failed'), spy(win.shadow, 'refused'), spy(win.calib, 'refused'), spy(win.power, 'failed')];
+  const SPIES = [['bar', 'say'], ['pause', 'failed'], ['now', 'alert'], ['move', 'failed'], ['script', 'failed'], ['pose', 'failed'],
+    ['catcher', 'failed'], ['shadow', 'refused'], ['calib', 'refused'], ['power', 'failed'], ['disturbs', 'failed']];
+  const undo = SPIES.map(([obj, method]) => {
+    const o = win[obj], orig = o[method];
+    o[method] = (...a) => { log.push(`${obj}.${method}(${a.map((x) => JSON.stringify(x)).join(', ')})`); };
+    return () => { o[method] = orig; };
+  });
+  let checked = 0;
   try {
-    const W_ = (id) => W.get(id).refused;
-    W_('console')('the host holds Balance', undefined, 'mode');
-    assert.deepEqual(log.splice(0), [['say', 'the host holds Balance'], ['alert', 'mode refused: the host holds Balance']]);
-    W_('console')('paused', 'pause', 'sim');
-    assert.deepEqual(log.splice(0), [['say', 'paused'], ['failed']]);
-    W_('target')('no move', 'go', 'move');
-    assert.deepEqual(log.splice(0), [['failed', 'no move']]);
-    W_('target')('no run', 'run', 'script');
-    assert.deepEqual(log.splice(0), [['failed', 'no run']]);
-    W_('target')('out of reach', 'stream', 'stream');
-    assert.deepEqual(log.splice(0), [['failed', 'out of reach']]);
-    W_('pitcher')('no ball', 'throw');
-    assert.deepEqual(log.splice(0), [['failed', 'no ball', 'throw']]);
-    W_('compare')('shadow refused');
-    assert.deepEqual(log.splice(0), [['refused', 'shadow refused']]);
-    W_('calibrate')('cal refused');
-    assert.deepEqual(log.splice(0), [['refused', 'cal refused']]);
-    W_('power')('no power');
-    assert.deepEqual(log.splice(0), [['failed', 'no power']]);
+    for (const row of VERB_ROWS) {
+      const m = `probe ${row.type}${row.action ? `.${row.action}` : ''}${row.widget ? ` [${row.widget}]` : ''}`;
+      const owner = ownerOfRow(row);
+      assert.equal(route(row.type, row.action ?? null, row.widget), owner, `route: ${row.type}.${row.action} → ${owner}`);
+      // a stream's refusal is judged by the next frame or LATE_MS (refusals.js): its owner's sink is checked on the window itself
+      if (row.type === 'stream') W.get(owner).refused(m, row.action ?? null, row.type);
+      else win.refusals.refused({ re: row.type, action: row.action ?? null, widget: row.widget ?? null, message: m });
+      assert.deepEqual(log.splice(0), sinkOf(owner, row, m), `${row.type}.${row.action ?? ''} [${row.widget ?? ''}] owned by ${owner}`);
+      checked += 1;
+    }
   } finally { undo.forEach((u) => u()); }
+  assert.ok(checked >= 50, `every verb row is checked (${checked})`);
 });
 
 test('a refusal of a command no window owns is shown on the Now panel (the fallback), and the owner\'s wait ends in the store', () => {
@@ -134,9 +162,83 @@ test('the page\'s desk windows take a size from their layout (the fit may step o
   for (const w of [win.collision, win.catcher.card.win]) assert.ok(['s', 'm', 'l'].includes(w.size()), `size ${w.size()}`);
 });
 
-test('win/desk.js reads each window\'s layout from the registry (no plan.sizes / min / shrink / strip / safety / squeeze left)', () => {
-  const src = readFileSync(new URL('../web/control/win/desk.js', import.meta.url), 'utf8');
-  assert.match(src, /from '\.\.\/window\/registry\.js'/);
-  assert.doesNotMatch(src, /plan\.(sizes|min|shrink|strip|safety|squeeze|narrow\.(min|shrink))\b|c\.squeeze|cur\(\)\.squeeze/, 'the desk reads a layout field from the plan: it is the registry\'s');
-  for (const fn of ['layoutOf', 'shrinkIds', 'stripIds', 'squeezeIds']) assert.match(src, new RegExp(`\\b${fn}\\(`), `desk.js uses ${fn}`);
+test('lock() calls every window\'s gate, in the registry order (each gate spied: W\'s entries are replaced by wrapped copies, then restored)', () => {
+  const calls = [], originals = [...W];
+  try {
+    for (const [id, w] of originals) W.set(id, { ...w, gate: () => { calls.push(id); w.gate(); } });
+    win.lock();
+  } finally {
+    for (const [id, w] of originals) W.set(id, w);
+  }
+  assert.deepEqual(calls, WINDOW_IDS);
+});
+
+// the component menu before it was derived from the registry (library.js GROUPS and DEFAULT): the snapshot the derivation keeps
+const OLD_GROUPS = {
+  Control: ['power', 'target', 'pitcher', 'disturb', 'legs'],
+  Calibration: ['calibrate', 'collision'],
+  Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'compare'],
+};
+const OLD_DEFAULT = ['power', 'target', 'pitcher', 'disturb', 'legs', 'collision', 'now', 'time'];
+
+test('the component menu is the registry\'s: library.js GROUPS and DEFAULT are derived, and equal the old menu', async () => {
+  assert.deepEqual(groupsOf(), OLD_GROUPS);
+  assert.deepEqual([...defaultOf()].sort(), [...OLD_DEFAULT].sort());
+  const lib = await import('../web/control/library.js');
+  assert.deepEqual(lib.GROUPS, OLD_GROUPS);
+  assert.deepEqual([...lib.DEFAULT].sort(), [...OLD_DEFAULT].sort());
+});
+
+test('a new registry window appears in the menu, in its group at its rank (a fake window)', () => {
+  const fake = { ...WINDOWS, fakecam: { owns: [], library: { group: 'Monitor', rank: 9 }, layout: { column: 'right', size: 'm' } },
+    fakecal: { owns: [], library: { group: 'Calibration', rank: 0 } } };
+  const g = groupsOf(fake);
+  assert.deepEqual(g.Monitor, [...OLD_GROUPS.Monitor, 'fakecam']);
+  assert.deepEqual(g.Calibration, ['calibrate', 'fakecal', 'collision'], 'a tie in rank keeps the registry order');
+  assert.deepEqual(groupsOf({ ...WINDOWS }), OLD_GROUPS, 'no fake, no change');
+  assert.ok(!defaultOf(fake).includes('fakecam'), 'a window is not on a first visit\'s desk unless it says so');
+});
+
+test('a window in a group the menu does not have throws (it would be on no menu)', () => {
+  assert.throws(() => groupsOf({ ...WINDOWS, x: { owns: [], library: { group: 'Nope', rank: 0 } } }), /no menu group Nope/);
+});
+
+test('a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error', () => {
+  assert.throws(() => defineWindow('power', { gate() {}, refused() {} }), /bound twice/);
+  const { defineWindow: d } = makeBinder();
+  assert.throws(() => d('power', undefined), /handlers is an object of the contract's members/);
+  assert.throws(() => d('power', null), /handlers is an object/);
+  d('power', { gate() {}, refused() {} });
+  assert.throws(() => d('power', { gate() {}, refused() {} }), /bound twice/);
+});
+
+test('the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)', () => {
+  assert.throws(() => ownerIndex({ a: { owns: ['x'] }, b: { owns: ['x'] } }), /owns "x", which "a" owns too/);
+  assert.throws(() => ownerIndex({ a: { owns: ['p.'] }, b: { owns: ['p.'] } }), /owns "p\.", which "a" owns too/);
+  assert.throws(() => ownerIndex({ a: { owns: ['x-'] }, b: { owns: ['x-'] } }), /owns "x-"/);
+  const idx = ownerIndex({ a: { owns: ['x', 'p.'] }, b: { owns: ['x.y', 'p.q.'] } });
+  assert.equal(routeIn(idx, 'x', null, null), 'a');
+  assert.equal(routeIn(idx, 'x', 'y', null), 'b', 'type.action beats type');
+  assert.equal(routeIn(idx, 'z', null, 'p.q.r'), 'b', 'the longest widget prefix first');
+  assert.equal(routeIn(idx, 'z', null, null), null);
+});
+
+test('the registry\'s owns lists and layouts are frozen (a window cannot change what it owns)', () => {
+  assert.ok(Object.isFrozen(WINDOWS.power.owns) && Object.isFrozen(WINDOWS.power.layout.narrow) && Object.isFrozen(WINDOWS), 'frozen all the way down');
+  assert.throws(() => { WINDOWS.power.owns.push('x'); }, TypeError);
+  assert.throws(() => { WINDOWS.power.layout.size = 'l'; }, TypeError);
+  assert.equal(route('mode', null, null), 'console', 'the page route is the owner index of the registry');
+});
+
+test('the console\'s refusals: a rate (timescale) refusal is said on the bar and never fails the Pause; a Pause refusal does', () => {
+  const calls = [], real = win.pause.failed;
+  win.pause.failed = (...a) => calls.push(a);
+  try {
+    W.get('console').refused('rate refused', 'timescale', 'sim');
+    assert.deepEqual(calls, [], 'a rate refusal does not call pause.failed');
+    W.get('console').refused('pause refused', 'pause', 'sim');
+    assert.equal(calls.length, 1, 'a Pause refusal calls pause.failed once');
+  } finally {
+    win.pause.failed = real;
+  }
 });

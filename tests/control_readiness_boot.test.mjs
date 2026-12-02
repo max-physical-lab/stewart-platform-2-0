@@ -166,8 +166,9 @@ function startWiring(text) {
 function mainWiring(text) {
   const build = fnNamed(parseText(text), 'build');
   if (!build || shadowed(build)) return false;
-  const add = direct(build.body).find((s) => stmtCall(s) === 'bus.add' && s.expression.arguments[0]?.value === 'modes');
-  const handler = propOf(add?.expression.arguments[1], 'hello')?.elements?.[1];
+  // the windows' steps (main.js `const steps`): the modes' hello is its fn (the order and stage are window/registry.js BUS)
+  const steps = direct(build.body).find((s) => s.type === 'VariableDeclaration' && s.declarations[0]?.id?.name === 'steps');
+  const handler = propOf(propOf(steps?.declarations[0].init, 'modes'), 'hello');
   return fnStmts(handler).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'AssignmentExpression'
     && s.expression.left.name === 'ready' && callee(s.expression.right) === 'adoptHello');
 }
@@ -186,7 +187,7 @@ test('wiring (main.js): the modes hello adopts the document (adoptHello), as a r
 const ACCEPTED = "export async function start(build) { const link = makeLink({ onHello: function (h) { readiness?.hello(); }, onReadiness: (r) => { readiness.push(r); } }); ui.hello(hello); readiness.built(ui); }";
 test('accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring', () => {
   assert.deepEqual(startWiring(ACCEPTED), { hello: true, push: true, built: true });
-  const main = "export async function build() { const bus = {}; bus.add('modes', { hello: [P, function (m) { modes = modeNames(m); ready = adoptHello(m); }] }); }";
+  const main = "export async function build() { const steps = { modes: { hello: function (m) { modes = modeNames(m); ready = adoptHello(m); } } }; }";
   assert.ok(mainWiring(main));
 });
 
@@ -215,6 +216,6 @@ test('a second makeLink (a dummy first, the real one unwired) is no wiring at al
   assert.deepEqual(startWiring(text), { hello: false, push: false, built: true });
 });
 test('main.js: a local `let ready` shadowing the adoption fails the pin', () => {
-  const main = "export async function build() { let ready = null; bus.add('modes', { hello: [P, (m) => { let ready = 0; modes = modeNames(m); ready = adoptHello(m); }] }); }";
+  const main = "export async function build() { let ready = null; const steps = { modes: { hello: (m) => { let ready = 0; modes = modeNames(m); ready = adoptHello(m); } } }; }";
   assert.equal(mainWiring(main), false);
 });

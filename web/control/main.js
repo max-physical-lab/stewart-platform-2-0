@@ -41,6 +41,7 @@ import { bindAll } from './window/defineWindow.js';
 import { rowOf, setVerbs } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { modeNames, PLAN } from './plan.js';
+import { BUS } from './window/registry.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
 import { shadowTwin } from './compare/shadow.js';
@@ -65,7 +66,7 @@ import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { legsPanel } from './panels/legs.js';
-import { FRAME, HELLO, makeBus } from './bus.js';
+import { busFrom } from './bus.js';
 const BOTH = new URLSearchParams(location.search).get('view') === 'both'; // the real machine and its shadow side by side (host/tools/hubs.py views)
 function build(app, link, first) {
   const twin = BOTH ? twinBeside(app) : null; // Both: the shadow as a whole machine beside this one (compare/twin.js)
@@ -139,7 +140,7 @@ function build(app, link, first) {
     } });
 
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
-  const lock = () => { for (const id of ['console', 'pitcher', 'power', 'target']) W.get(id).gate(); router.sync(); gate.changed(); }; // in this order
+  const lock = () => { for (const w of W.values()) w.gate(); router.sync(); gate.changed(); }; // every window's locks, in the registry's order (WINDOW_IDS)
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
   const stream = (p) => {
@@ -185,7 +186,7 @@ function build(app, link, first) {
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)
-    console: { gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready); }, refused: (t, a, re) => { if (re === 'mode') { bar.say(t); now.alert(`mode refused: ${t}`); } else { bar.say(t); if (a === 'pause') pause.failed(); } } },
+    console: { gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
     pitcher: { gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
     target: { gate: () => { pose.lock(mode === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { gate: () => {}, refused: (t) => shadow.refused(t) },
@@ -200,78 +201,77 @@ function build(app, link, first) {
   const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() });
   refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
-  // ---- the windows on the bus (bus.js): what each does on a hello and on a frame, and at which stage. Registration order is the page's ----
-  const bus = makeBus(), P = HELLO.page, F = FRAME;
   const isOn = (f) => !f.host.power || f.host.power.state === 'on'; // off: no target to show, nothing to drive
-  bus.add('reload', { hello: [P, (m) => reload.hello(m.build)] });
-  bus.add('words', { hello: [P, (m) => { h = m; setWords(m); sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`); poseCtl.hello(m.modes); }] });
-  bus.add('lead', { hello: [P, (m) => lead.hello(m.you)] });
-  bus.add('modes', { hello: [P, (m) => { modes = modeNames(m); ready = adoptHello(m); }] }); // hello.modes: the host's registry (host/contract/modereg.py MODES)
-  bus.add('verbs', { hello: [P, (m) => setVerbs(m.verbs)] }); // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
-  bus.add('lease', { hello: [P, (m) => { lease.hello(m); pill.hello(m); }], frame: [F.lease, (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); }] });
-  bus.add('power', { hello: [P, (m) => power.hello(m)], frame: [F.power, (f) => power.frame(f.host.power, f.power_can)] }); // host/safety/powerrules.py
-  bus.add('inflight', { frame: [F.inflight, (f) => inflight.frame(f)] }); // the commands the frame shows are confirmed before the windows read them
-  bus.add('pitcher', { hello: [P, (m) => catcher.card.win.show(!!has(m, 'sim', 'drop'))] }); // the Pitcher only where the hub has a simulated world
-  bus.add('tabs', { hello: [P, (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow })] }); // Components
-  bus.add('forget', { hello: [P, () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); }] }); // a stopped session's alarm ends with the new one
-  bus.add('stage', { hello: [P, (m) => { script.configure(m.scripts); pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); }] });
-  bus.add('sim-windows', { hello: [P, (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); }] });
-  bus.add('gate', { hello: [HELLO.gate, (m) => { // the power as the host says it is before the first frame; then the gate, the ball, the mode
-    powerState = m.power || 'on'; off = powerState !== 'on';
-    lock();
-    if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
-      ball?.dispose(); plateTop = m.sim?.plateTop ?? null;
-      ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
-    }
-    const want = modes.includes(m.mode) ? m.mode : 'idle'; // the host's: a page never picks one on connect
-    sw.show(want);
-    mode = null; // the host may hold another mode than this page last chose: set it again
-    setMode(want, false);
-  }] });
-  bus.add('mode', { frame: [F.mode, (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
-    const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);
-    if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
-    if (modes.includes(m) && m !== mode) { sw.show(m); setMode(m, false); }
-  }] });
-  bus.add('pause', { frame: [F.pause, (f) => {
-    if (!f.sim) return;
-    const was = pause.paused();
-    bar.frame(f.k, f.sim.rtMax ?? null);
-    pause.frame(f);
-    if (was && !pause.paused()) { // resumed: the target again (target.js tells it if the page leads), the walls asked meanwhile
-      if (mode === 'stream') pose.retell();
-      if (wanted.take()) pose.ask();
-    }
-  }] });
-  bus.add('gate', { frame: [F.gate, (f) => { powerState = f.host.power ? f.host.power.state : 'on'; off = powerState !== 'on'; lock(); }] });
-  bus.add('refusals', { frame: [F.refusals, () => refusals.frame()] });
-  bus.add('world', { frame: [F.world, (f) => { if (f.sim && built.see(f)) rebuilt(); }] });
-  bus.add('sim-frames', { frame: [F.sim, (f) => { catcher.frame(f); shadow.frame(f); disturbs.frame(f); }] });
-  bus.add('kin', { frame: [F.pose, (f) => {
-    const drawn = f.base.pose, joints = byLeg(f.q, app.rig.legs.length); // drawn as q says, no IK here (host/session/hostframe.py envelope)
-    if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6) || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {
-      app.kin.place(drawn, joints);
-      shown = { pose: drawn, joints };
-    }
-  }] });
-  bus.add('adopt', { frame: [F.pose, (f) => {
-    const host = f.host, on = isOn(f);
-    // this page's sliders are the target (in Move also before any page's Go: the host's own is only where it holds, and "at target" there
-    // said a collapsed machine had arrived); else the host's
-    const mine = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
-    const took = slider(mode) && on ? adopt.see(host, mine) : null;
-    if (took) pose.adopt(took);
-    const settled = mode === 'stream' && on ? dropped.see(host.walking ? null : host.target) : null;
-    if (settled && settled.some((x, k) => Math.abs(x - pose.pose()[k]) > 1e-6)) pose.adopt(settled);
-    if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
-  }] });
-  bus.add('ball', { frame: [F.ball, (f) => { if (ball && f.sim) { ball.set(f.sim.ball, f.sim.kind, f.sim.radius); ball.estimate(f.host.est, f.base.pose); } }] });
-  bus.add('instruments', { frame: [F.instruments, (f) => {
-    const host = f.host;
-    sample(f, host, slider(mode) ? pose.pose() : host.target, mode, h); // the feed, then the instruments' numbers
-    move.progress(host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)
-    script.frame(f);
-  }] });
+  // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
+  const steps = {
+    reload: { hello: (m) => reload.hello(m.build) },
+    words: { hello: (m) => { h = m; setWords(m); sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`); poseCtl.hello(m.modes); } },
+    lead: { hello: (m) => lead.hello(m.you) },
+    modes: { hello: (m) => { modes = modeNames(m); ready = adoptHello(m); } }, // hello.modes: the host's registry (host/contract/modereg.py MODES)
+    verbs: { hello: (m) => setVerbs(m.verbs) }, // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
+    lease: { hello: (m) => { lease.hello(m); pill.hello(m); }, frame: (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); } },
+    power: { hello: (m) => power.hello(m), frame: (f) => power.frame(f.host.power, f.power_can) }, // host/safety/powerrules.py
+    inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them
+    pitcher: { hello: (m) => catcher.card.win.show(!!has(m, 'sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
+    tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow }) }, // Components
+    forget: { hello: () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); } }, // a stopped session's alarm ends with the new one
+    stage: { hello: (m) => { script.configure(m.scripts); pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); } },
+    'sim-windows': { hello: (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
+    gate: { // the power as the host says it is before the first frame; then the gate, the ball, the mode
+      hello: (m) => {
+        powerState = m.power || 'on'; off = powerState !== 'on'; lock();
+        if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
+          ball?.dispose(); plateTop = m.sim?.plateTop ?? null; ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
+        }
+        const want = modes.includes(m.mode) ? m.mode : 'idle'; sw.show(want); // the host's: a page never picks one on connect
+        mode = null; // the host may hold another mode than this page last chose: set it again
+        setMode(want, false);
+      },
+      frame: (f) => { powerState = f.host.power ? f.host.power.state : 'on'; off = powerState !== 'on'; lock(); },
+    },
+    mode: { frame: (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
+      const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);
+      if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
+      if (modes.includes(m) && m !== mode) { sw.show(m); setMode(m, false); }
+    } },
+    pause: { frame: (f) => {
+      if (!f.sim) return;
+      const was = pause.paused();
+      bar.frame(f.k, f.sim.rtMax ?? null);
+      pause.frame(f);
+      if (was && !pause.paused()) { // resumed: the target again (target.js tells it if the page leads), the walls asked meanwhile
+        if (mode === 'stream') pose.retell();
+        if (wanted.take()) pose.ask();
+      }
+    } },
+    refusals: { frame: () => refusals.frame() },
+    world: { frame: (f) => { if (f.sim && built.see(f)) rebuilt(); } },
+    'sim-frames': { frame: (f) => { catcher.frame(f); shadow.frame(f); disturbs.frame(f); } },
+    kin: { frame: (f) => {
+      const drawn = f.base.pose, joints = byLeg(f.q, app.rig.legs.length); // drawn as q says, no IK here (host/session/hostframe.py envelope)
+      if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6) || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {
+        app.kin.place(drawn, joints);
+        shown = { pose: drawn, joints };
+      }
+    } },
+    adopt: { frame: (f) => {
+      const host = f.host, on = isOn(f);
+      // this page's sliders are the target (in Move also before any page's Go: the host's own is only where it holds; "at target" there said a collapsed machine had arrived)
+      const mine = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
+      const took = slider(mode) && on ? adopt.see(host, mine) : null;
+      if (took) pose.adopt(took);
+      const settled = mode === 'stream' && on ? dropped.see(host.walking ? null : host.target) : null;
+      if (settled && settled.some((x, k) => Math.abs(x - pose.pose()[k]) > 1e-6)) pose.adopt(settled);
+      if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
+    } },
+    ball: { frame: (f) => { if (ball && f.sim) { ball.set(f.sim.ball, f.sim.kind, f.sim.radius); ball.estimate(f.host.est, f.base.pose); } } },
+    instruments: { frame: (f) => {
+      sample(f, f.host, slider(mode) ? pose.pose() : f.host.target, mode, h); // the feed, then the instruments' numbers
+      move.progress(f.host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)
+      script.frame(f);
+    } },
+  };
+  const bus = busFrom(BUS, steps); // the order and stages: BUS (window/registry.js)
 
   return {
     hello: (m) => bus.hello(m), // every (re)connect: the session may be new, or another page's

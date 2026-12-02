@@ -1,0 +1,128 @@
+// The desk's layout on happy-dom (win/desk.js), behaviourally: a window's floor is its layout's min (the narrow view's own), a squeezed
+// window's body scrolls (its max height), the safety window stays above the others, and in the narrow view the instruments are tiles in
+// the strip. happy-dom has no layout, so a window's box is synthetic: its height from its size, its width from its inline style (the stub
+// below); ready() runs the desk's arrange pass synchronously, so each test reads the layout it made.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { install } from './dom.mjs';
+
+install();
+// the prototype that owns getBoundingClientRect (a section inherits it from the element base, not the div's class)
+let proto = Object.getPrototypeOf(document.createElement('section'));
+while (!Object.hasOwn(proto, 'getBoundingClientRect')) proto = Object.getPrototypeOf(proto);
+const HEIGHT = { c: 40, s: 200, m: 400, l: 600 };
+const num = (v) => parseFloat(v) || 0;
+// a `.win` section is as tall as its size and as wide as its inline width; any other node measures nothing
+proto.getBoundingClientRect = function () {
+  const isWin = this.classList?.contains('win');
+  const x = num(this.style?.left), y = num(this.style?.top);
+  const w = isWin ? num(this.style.width) || 300 : 0;
+  const h = isWin ? HEIGHT[this.dataset?.size] ?? 300 : 0;
+  return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y };
+};
+let narrowView = false;
+const SAVED = []; // the keys the desk saves (a window the user moved or sized is saved; a strip tile is not)
+// the strip's query only (the phone's is another max-width query: phone.js PHONE)
+const mq = (q) => ({ matches: narrowView && q === `(max-width: ${STRIP_MAX - 1}px)`, addEventListener() {}, removeEventListener() {} });
+class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
+Object.assign(globalThis, { ResizeObserver: ResizeObserverStub,
+  window: { innerWidth: 1280, innerHeight: 800, matchMedia: mq, addEventListener() {}, removeEventListener() {} },
+  localStorage: { getItem: () => null, setItem: (k) => SAVED.push(k), removeItem() {} } });
+const { makeDesk } = await import('../web/control/win/desk.js');
+const { STRIP_MAX } = await import('../web/control/win/strip.js');
+const { PLAN } = await import('../web/control/plan.js');
+const { layoutOf } = await import('../web/control/window/registry.js');
+
+const WIDTH = { s: 260, m: 340, l: 420 };
+let seq = 0;
+// a desk with the registry's plan, the given windows added (their registry sizes and kinds), and laid out once
+function deskWith(ids, narrow = false) {
+  narrowView = narrow;
+  const desk = makeDesk({ plan: PLAN, key: `test.desk.${seq++}` });
+  const wins = {};
+  for (const id of ids) {
+    const l = layoutOf(id);
+    wins[id] = desk.add({ id, kind: 'card', title: id, sizes: ['s', 'm', 'l'], widths: WIDTH, body: [] });
+    if (l?.size === 's') wins[id].root.dataset.size = 's';
+  }
+  desk.ready();
+  return { desk, wins, done: () => { desk.dispose(); narrowView = false; } };
+}
+const LEFT = ['power', 'target', 'collision', 'pitcher', 'disturb'];
+
+test('the desk floor is the layout\'s min: a window with a min is never fitted below it, one without steps down to its first size', () => {
+  const { wins, done } = deskWith([...LEFT, 'legs']);
+  try {
+    // six windows of the registry\'s size (m) in a column of an 800 px view: the fit steps the shrink list down, then the columns from the bottom up
+    assert.equal(wins.pitcher.size(), 's', 'pitcher (no min, shrink rank 1) steps down to its first size');
+    assert.equal(wins.target.size(), 'm', 'target (min m) keeps its min');
+    assert.equal(wins.power.size(), 'm', 'power (min m) keeps its min');
+    assert.equal(wins.disturb.size(), 'm', 'disturb (min m) keeps its min');
+    assert.equal(wins.legs.size(), 's', 'legs (no min) steps down to its first size once the shrink list is spent');
+  } finally { done(); }
+});
+
+test('a squeezed window (disturb, squeeze 160) gets a max height and a scrolling body in a fitted column; the others do not', () => {
+  // power (m) then disturb (m) in a column of 800 px: disturb gets the 378 px left, above its 160 px squeeze
+  const { wins, done } = deskWith(['power', 'disturb']);
+  try {
+    assert.ok(wins.disturb.root.style.maxHeight.endsWith('px'), `disturb max height: "${wins.disturb.root.style.maxHeight}"`);
+    assert.equal(wins.disturb.body.style.overflowY, 'auto', 'its body scrolls');
+    assert.equal(wins.power.root.style.maxHeight, '', 'power has no squeeze');
+    assert.equal(wins.power.body.style.overflowY, '', 'power\'s body does not scroll');
+  } finally { done(); }
+});
+
+test('the safety window (power) is above every other window: its z-index is the safety band, the others are below it', () => {
+  const { wins, done } = deskWith(['power', 'target', 'collision']);
+  try {
+    assert.equal(wins.power.root.style.zIndex, '1000');
+    assert.ok(Number(wins.target.root.style.zIndex) < 1000, `target z ${wins.target.root.style.zIndex}`);
+  } finally { done(); }
+});
+
+test('the narrow view: the instruments are tiles collapsed in the strip (below the columns), and the columns keep their windows', () => {
+  const { wins, done } = deskWith(['power', 'target', 'drives', 'tracking', 'time'], true);
+  try {
+    for (const t of ['drives', 'tracking', 'time']) {
+      assert.equal(wins[t].size(), 'c', `${t} is a tile: collapsed`);
+      assert.notEqual(wins[t].root.style.top, '', `${t} is placed in the strip`);
+    }
+    const colBottom = Math.max(num(wins.power.root.style.top) + HEIGHT[wins.power.root.dataset.size], num(wins.target.root.style.top) + HEIGHT[wins.target.root.dataset.size]);
+    assert.ok(num(wins.drives.root.style.top) >= colBottom - 1, 'the strip is under the columns');
+  } finally { done(); }
+});
+
+test('the narrow view has its own floor: target (narrow min s) fits down to s where the desk keeps it at m', () => {
+  // six windows: the column is still over the view once the shrink list has done what it can, so the fit reaches the columns' windows
+  const SIX = [...LEFT, 'legs'];
+  const desk = deskWith(SIX);
+  const desktop = desk.wins.target.size();
+  desk.done();
+  const narrow = deskWith(SIX, true);
+  try {
+    assert.equal(desktop, 'm', 'desk: target keeps m');
+    assert.equal(narrow.wins.target.size(), 's', 'narrow: target fits down to its narrow min');
+    assert.equal(narrow.wins.disturb.size(), 'm', 'disturb keeps its narrow min (m)');
+  } finally { narrow.done(); }
+});
+
+test('a strip tile takes no room in a column: with the instruments in the strip, a window that fits its column keeps its size', () => {
+  // six collapsed tiles would be 300 px more under the column if they stacked in it: the power window (m) would then be fitted down
+  const { wins, done } = deskWith(['power', 'drives', 'tracking', 'time', 'ball', 'camera', 'compare'], true);
+  try {
+    assert.equal(wins.power.size(), 'm', 'power keeps m');
+    assert.equal(wins.camera.size(), 'c', 'a tile is collapsed');
+  } finally { done(); }
+});
+
+test('a strip tile grows in place: its press changes its size and saves nothing (the user\'s layout is for the columns)', () => {
+  const { wins, desk, done } = deskWith(['drives'], true);
+  try {
+    SAVED.length = 0;
+    wins.drives.root.querySelector('.grow').click();
+    assert.equal(wins.drives.size(), 'l', 'the grow press from collapsed goes to the largest size');
+    assert.deepEqual(SAVED.filter((k) => k.startsWith('test.desk.')), [], 'a tile\'s size is not the user\'s saved layout');
+    assert.ok(desk, 'the desk is still there');
+  } finally { done(); }
+});

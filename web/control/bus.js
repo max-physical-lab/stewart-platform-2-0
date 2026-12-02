@@ -30,3 +30,36 @@ export function makeBus() {
     frame(f) { for (const s of frames) s.fn(f); },
   };
 }
+
+const stageOf = (table, key, name) => {
+  if (!Object.hasOwn(table, key)) throw new Error(`bus: ${name} is at no stage ${key}`);
+  return table[key];
+};
+const fnOf = (steps, name, side) => {
+  const f = steps[name]?.[side];
+  if (typeof f !== 'function') throw new Error(`bus: ${name} has no ${side} step`);
+  return f;
+};
+
+/**
+ * The bus declared by a list of `{ name, hello?, frame? }` (window/registry.js BUS: the stage keys of HELLO/FRAME) and the steps `{ [name]: { hello?, frame? } }`.
+ * A declared side without its step, a step no declaration names, an unknown stage, or a declaration with no stage throws.
+ */
+export function busFrom(units, steps) {
+  const bus = makeBus(), used = new Set();
+  /** @param {any} u @param {'hello' | 'frame'} side @param {Record<string, number>} table @returns {[number, Function]} */
+  const take = (u, side, table) => {
+    if (used.has(`${u.name}.${side}`)) throw new Error(`bus: ${u.name}.${side} is declared twice`);
+    used.add(`${u.name}.${side}`);
+    return [stageOf(table, u[side], u.name), fnOf(steps, u.name, side)];
+  };
+  for (const u of units) {
+    const spec = /** @type {{ hello?: [number, Function], frame?: [number, Function] }} */ ({});
+    if (u.hello !== undefined) spec.hello = take(u, 'hello', HELLO);
+    if (u.frame !== undefined) spec.frame = take(u, 'frame', FRAME);
+    if (!spec.hello && !spec.frame) throw new Error(`bus: ${u.name} declares no stage`);
+    bus.add(u.name, spec);
+  }
+  for (const name of Object.keys(steps)) for (const side of Object.keys(steps[name])) if (!used.has(`${name}.${side}`)) throw new Error(`bus: ${name}.${side} is not declared`);
+  return bus;
+}

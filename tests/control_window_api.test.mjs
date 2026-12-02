@@ -107,6 +107,7 @@ test('every call of build()\'s units resolves to a function on the page\'s objec
     const calls = u.stages ? Object.values(u.calls).flat() : u.calls;
     for (const c of calls) {
       const [root, method] = c.split('.');
+      if (c === 'w.gate') continue; // lock()'s loop over W: each window's gate (the contract test spies every one)
       if (LOCAL_ROOTS.has(root)) {
         assert.equal(typeof Array.prototype[method], 'function', `${name}: ${c} is not an Array method (a local array of build())`);
         continue;
