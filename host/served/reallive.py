@@ -217,7 +217,7 @@ class RealLive:
         verdict = realcmd.admit(self, msg, page)
         if verdict is True:
             key = id(msg)
-            if is_stop := self.policy.key(msg) == ("power", "stop"):
+            if is_stop := self.policy.key(msg) in verbs.stop_now_keys():
                 self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
                 with self._stops:
                     self._stop_epoch += 1  # (a drive command already taken off the queue is older than this Stop: _commands)

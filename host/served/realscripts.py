@@ -171,7 +171,11 @@ def start(live, page, name, msg: dict, recording=None) -> None:
 
 
 def stop(live) -> None:
-    """stopScript: a running script ends in a Hold where the host is (nothing running: refused)."""
+    """stopScript: a certification under way (a start's, or a Go's) is cancelled: its worker call stops at its next sample and what it
+    returns is not installed (`_ask` refuses the command); a running script ends in a Hold where the host is. Nothing of either: refused."""
+    if (watch := live.planning) is not None:
+        watch.cancel()
+        return
     if not isinstance(live.session.host.mode, ScriptRun):
         raise ValueError("Stop: no script is running")
     live.hold(keep_label=True)

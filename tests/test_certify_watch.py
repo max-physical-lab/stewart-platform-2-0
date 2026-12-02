@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
+import pytest
 
 from host.rules.excite import home as stream_home
 from host.safety import certify
@@ -155,3 +156,90 @@ def test_within_one_call_the_percent_never_goes_back():
     assert "percent" not in w.state(), "a new call has reported nothing yet"
     w.progress("checking", 0.1)
     assert w.state()["percent"] == 10
+
+
+# ---- a Stop during a certification: the worker call is cancelled, nothing it certified is installed, no half state is left ----
+
+
+class SlowWorker(FakeWorker):
+    """script_check blocks until it is cancelled, then answers as the real walk does when it is stopped (a `bad` at the sample it stopped)."""
+
+    def __init__(self):
+        super().__init__({})
+        self.release: dict[int, threading.Event] = {}
+
+    def call(self, name, *args, progress=None):
+        f = _Call()
+        f.id = next(self.ids)
+        self.calls.append((name, args))
+        gate = self.release[f.id] = threading.Event()
+
+        def run():
+            gate.wait(10)
+            try:
+                f.set_result({"bad": (0.0, [0.0] * 6), "peak": 0.0, "cap": 0.0, "k": 1.0, "accel": 0.0})
+            except Exception as e:  # a test's fake: whatever the call ends with, the test sees
+                f.set_exception(e)
+        threading.Thread(target=run, daemon=True).start()
+        return f
+
+    def cancel(self, f):
+        super().cancel(f)
+        self.release[f.id].set()
+
+
+def test_a_stop_during_the_check_cancels_the_call_and_leaves_nothing_behind(monkeypatch):
+    worker = SlowWorker()
+    frames: list = []
+    live, ref = _live(monkeypatch, frames, worker)
+    worker.work = _work(frames, ref)
+    box: dict = {}
+
+    def start():
+        try:
+            realscripts.start(live, "page", "excite", {"type": "script", "name": "excite"})
+        except ValueError as e:
+            box["refused"] = str(e)
+    t = threading.Thread(target=start)
+    t.start()
+    for _ in range(500):  # (the start is certifying: its watch is up)
+        if live.planning is not None and worker.calls:
+            break
+        threading.Event().wait(0.01)
+    realscripts.stop(live)  # the Stop comes while the check waits: it does not queue behind the start
+    t.join(10)
+    assert not t.is_alive() and "a Stop came" in box.get("refused", ""), box
+    assert worker.cancelled == [1], "the worker's call was cancelled"
+    assert live.planning is None and not ref.get("driven") and live.session.host.mode is None, "no half state"
+    worker.calls.clear()
+    worker.cancelled.clear()
+    worker.release.clear()
+    live2, ref2 = _live(monkeypatch, [], FakeWorker({}))  # a fresh session: a Run after the Stop works
+    live2.planning = None
+    realscripts.start(live2, "page", "excite", {"type": "script", "name": "excite"})
+    assert ref2.get("driven") and live2.planning is None
+
+
+def test_a_stop_with_nothing_running_or_certifying_is_refused_as_before(monkeypatch):
+    live, _ = _live(monkeypatch, [], FakeWorker({}))
+    with pytest.raises(ValueError, match="no script is running"):
+        realscripts.stop(live)
+
+
+def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_before_it(monkeypatch):
+    """The stop verbs go around the command thread (it waits on a certification): RealLive.command starts them at once and counts them."""
+    from host.served import reallive
+    from host.contract import verbs
+
+    assert verbs.stop_now_keys() == {("power", "stop"), ("stopScript", None)}
+    live: Any = object.__new__(reallive.RealLive)  # (a stub: the attributes command reads, set here)
+    started: list = []
+    live.policy, live._stop_epoch, live._stopped_here = verbs.policy_for("real"), 0, set()
+    live._stops, live._wake = threading.Lock(), threading.Event()
+    live.inbox = SimpleNamespace(put=lambda page, msg: [])
+    live._stop_soon = lambda page, msg: started.append(msg["type"])
+    monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
+    assert live.command({"type": "stopScript"}, 1) is True
+    assert started == ["stopScript"] and live._stop_epoch == 1
+    assert live.command({"type": "script", "name": "excite"}, 1) is True
+    assert started == ["stopScript"] and live._stop_epoch == 1, "a start is queued, not a Stop"

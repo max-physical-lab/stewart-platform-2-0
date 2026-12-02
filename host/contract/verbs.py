@@ -70,6 +70,7 @@ class Verb:
     rigs: frozenset = frozenset({PLATFORM})
     lease: str = "lease"  # "free": every page's; "lease": the holder's (or nobody's: the first command takes it)
     urgent: bool = False  # around the queue (hwc Inbox)
+    stop_now: bool = False  # a Stop: on its own thread at once, even while the command thread waits on a certification (host/served/reallive.py)
     drives: bool = False  # dropped when an urgent one comes after it (type-level)
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
@@ -193,6 +194,11 @@ def policy_for(kind: str) -> Policy:
 
 def on(kind: str) -> tuple[Verb, ...]:
     return tuple(v for v in rows() if kind in v.kinds)
+
+
+def stop_now_keys() -> frozenset[tuple[str, str | None]]:
+    """The Stops that run at once on their own thread (host/served/reallive.py command): Stop, and a script's Stop."""
+    return frozenset(v.key for v in rows() if v.stop_now)
 
 
 def taken(kind: str) -> set:

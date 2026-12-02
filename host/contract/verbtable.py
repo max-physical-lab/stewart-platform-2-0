@@ -44,7 +44,7 @@ _ROWS: tuple[Verb, ...] = (
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand"),
     _power("release", urgent=True, paused_ok=True, summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"),
-    _power("stop", lease="free", urgent=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
+    _power("stop", lease="free", urgent=True, stop_now=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
     Verb("power", "recover", rigs=frozenset({CRANK}), drives=True, cli="power recover",
          summary="the way out of a fault that needs no one at the machine (host/safety/recover.py)"),
@@ -68,7 +68,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="pause the run (holds where it stands; the one script clock on both rigs)"),
     Verb("script", "resume", drives=True, rigs=BOTH, cli="script resume",
          summary="resume the run (the one script clock on both rigs)"),
-    Verb("stopScript", None, lease="free", paused_ok=True, widget="script.stop", cli="stop-script", summary="end the running script"),
+    Verb("stopScript", None, lease="free", paused_ok=True, stop_now=True, widget="script.stop", cli="stop-script", summary="end the running script"),
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose box?:vec"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes"),
     # ---- the simulated world ----
