@@ -404,3 +404,31 @@
 | 448 | ![](448-real-collapse-recovered-home.jpg) | 同日 18:52 回收：同一個 hub 的 dry-run 改為可行（出路對 FK 姿態雜訊敏感），以 speed 0.2 開回 home，3.48 s，主機 FK 說終點 [0.03, 0.02, 32.52, -0.01°, -0.06°, 0.02°]。**更正**：主機 FK 用的是錯誤的 rev 90 零點，相機量到實際停在 [−28, 47, 47, −12°, 30°, −16°]（快照中棋盤仍傾斜即是此故）；見 `docs/pitfalls.md#collapse-near-singular` |
 | 449 | — | 無圖（numbers only）。[Run／Go 認證延遲](449-run-latency.md)（felix，0d8ada52）：冷 worker 首次呼叫多約 7.7–9.9 s（組成未拆分；預熱 `7b396b97` 未量）；Run 做 2 次認證，script_check 占大宗（中位數 99.8 %）；Go 的非零長度規劃因缺 `delivery.json` 無法量到 |
 | 450 | ![](smoke-20261202-ccb992af/run-feedback.jpg) | 瀏覽器煙霧測試（felix，ccb992af，PASS）：桌面表列出 14 個窗口與隱藏原因（8 個隱藏）；Run 首次可見回饋在第 +0 幀（4 ms）；page errors 0。**限制**：只看載入當下的窗口狀態，單一 rig；截圖時 loading 遮罩仍在。紀錄見 [smoke-20261202-ccb992af](smoke-20261202-ccb992af/)。|
+
+## 2026-12-02 控制頁模組化：驗收量測（control-modularization §4）
+
+基線＝`8593b2eb`（第一個縫 `f51f5f29` 的父提交）；之後＝`origin/main` `b6eb0cbe`（量測時的程式）。之後到 `681df4e3` 之間 `web/control` 與 `tests/control_*` 無變更（`git diff --stat b6eb0cbe origin/main -- web/control tests/control_*` 為空），故數字仍成立；量測時只改文件。每列附量測命令；「ad hoc」指當次寫的 acorn 語法樹掃描，腳本未入庫。
+
+| 指標（計畫 §4 或 §3 的目標） | 之前 | 之後 | 量測命令／方法 | 結果 |
+|---|---|---|---|---|
+| 手寫 `{type:…}` 送出 | 25 | 0 | ad hoc：`Property` 鍵為 `type` 的物件，`web/control/**/*.js`；之後的 2 處是 `verbmsg.js` 建構子與 `calibrate/vision.js` 的 Blob MIME 參數（非訊息） | 達成 |
+| 進行中實作 | 4 | 1 | `grep -rn 'pending(' web/control \| wc -l`（只量到 `pending()` 一套；其餘三套未單獨計數） | 達成（以 `proto/inflight.js` 為唯一 store） |
+| 回饋機制 | 17 | 5 | 之前：計畫盤點，未重量；之後：`grep -n 'FORMS = ' web/control/notice/index.js` | 達成（形式數） |
+| 拒絕路由表 | 2 | 0 | `grep -rnE '^const (ROUTE\|WIDGET)' web/control \| wc -l` | 達成 |
+| 視窗 API 變體 | ≥ 8 | 1 契約 | 之前：計畫盤點，未重量；之後：`MEMBERS = gate, refused, cancel, status`（`window/defineWindow.js`） | 達成（契約） |
+| 「可按但被拒」控件類 | 6 | 未量測 | 需執行期掃描，靜態無法計數；代理：`why(` 呼叫 18（之前 `whyNot(` 9） | **未量測** |
+| `main.js` 行數 | 294 | 9 | `wc -l web/control/main.js` | 達成（≤ 90） |
+| 模組層 `let` | 3 | 0 | `grep -rnE '^let ' web/control \| wc -l` | 達成 |
+| `build()` 頂層 `let` | 6 行（main.js） | 5 行（page.js） | `grep -cE '^  let '`；12 個名稱列於 `tests/control_lets_ast.test.mjs` `ALLOW_BUILD`，各附理由 | 達成（有理由者留）；「閉包變數 ≥ 10」的之前數字未逐一重量 |
+| 重複 verb 控件 | End loads 3 處；Hand 1；Move 工具 1 | End loads 1 處；Hand 0；Move 工具 0（工具改名 Drag） | `grep -rn "'End loads'" web/control`、`grep -rn "'Hand'"`、`grep -rn "'Move'"` | 達成 |
+| `fake_dom` 測試 | 43 檔參照 | 0（`tests/fake_dom.mjs` 已刪） | `grep -rl fake_dom tests \| wc -l` | 達成（計畫寫 41，量得 43） |
+| ≥ 150 行檔（js＋css，`wc -l`） | 13（js 11、css 2）；有 Size 說明 0 | 10（js 8、css 2）；有 Size 說明 9 | `find web/control -name '*.js'`、`find web/look -name '*.css'` 逐檔 `wc -l`；Size 說明看檔頭 600 bytes | **未達**：10 ＞ 目標 ≤ 4；`disturb/gesture.js` 226 行無 Size 說明 |
+| 螢幕閱讀器會播報的回饋 | 2 種（計畫盤點） | 拒絕全部播報；進度只有 `progress({live:true})` 的 2 處里程碑 | `grep -rn 'live: true' web/control`；role 只由 `notice/role.js` 寫 | 部分達成（進度預設不播報，屬設計） |
+| 計時器呼叫（`setTimeout`／`setInterval`） | 17 | 2（皆在 `policy.js`） | `grep -rnE 'set(Timeout\|Interval)\(' web/control \| wc -l` | 達成（Phase 7） |
+| inline style 寫入（`.style.x =`） | 39 | 0（唯一寫入者 `style.js` 用 `setProperty`） | `grep -rnE '\.style\.[a-zA-Z]+ = ' web/control \| wc -l` | 達成（Phase 7） |
+| 色碼字面量（js） | 7 | 0 | `grep -rhoE '#[0-9a-fA-F]{6}\b\|#[0-9a-fA-F]{3}\b' web/control --include='*.js' \| wc -l` | 達成（Phase 7） |
+
+**未達與未量測的說明**
+- ≥ 150 行檔：10 個（js 8、css 2），目標 ≤ 4。有 Size 說明的 9 個是「經檢查、保留完整」；`disturb/gesture.js`（226 行）沒有 Size 說明，需要補一行或拆分，本次只改文件，未動程式。
+- 「可按但被拒」控件：沒有靜態量法，未量測，只能靠 `tests/control_gate_table.test.mjs` 的表格式測試保證 gate 規則。
+- 「之前」欄標註「計畫盤點」的三列（回饋 17、視窗 API ≥ 8、螢幕閱讀器 2）是 2026-12-02 計畫的盤點數字，當時未重新量測。
