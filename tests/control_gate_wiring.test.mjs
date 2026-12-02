@@ -140,14 +140,13 @@ test('pause: its changed() is called on each repaint (the gate reads paused from
   assert.ok(n > after, 'a frame that changes the pause repaints and tells the gate');
 });
 
-test('the E-stop is locked while the link is down, and only then (a stop is the link\'s alone)', () => {
+test('the E-stop is never locked, the link down included (DV8): a press with no link is refused where it is shown', () => {
   let up = false;
   const gate = createGate(() => ({ up, paused: true, off: true, state: 'off', lead: '#2 agent', readiness: null, row: rowOf }));
   const card = { body: [] };
   powerCard({ add: (c) => { Object.assign(card, c); return { root: document.createElement('section') }; } }, () => {}, { gate });
   const stop = [...card.body.flatMap((n) => [n, ...n.all()])].find((n) => n.textContent === 'E-stop');
-  assert.equal(stop.getAttribute('aria-disabled'), 'true', 'down: locked');
-  assert.equal(stop.title, WHY.down);
+  assert.equal(stop.getAttribute('aria-disabled'), null, 'down: still pressable (DV8)');
   up = true;
   gate.changed();
   assert.equal(stop.getAttribute('aria-disabled'), null, 'up, paused, off, led by another page: still pressable');

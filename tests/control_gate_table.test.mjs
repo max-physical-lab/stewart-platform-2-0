@@ -16,11 +16,12 @@ const STATES = [];
 for (const up of [true, false]) for (const paused of [false, true]) for (const lead of [null, '#7 agent']) for (const state of ['on', 'off', 'stopped']) STATES.push({ up, paused, lead, state });
 const gateIn = (rows, s, readiness = null) => createGate(() => ({ ...s, off: s.state !== 'on', readiness, row: lookup(rows) }));
 
-// the host's refusal order, from the published fields: no link; a stop (stopNow, or drives with lease free) is the link's alone; another
-// page's lease (lease not free); the pause (not pausedOk); the machine's state (power: any | on | off | off-or-stopped)
+// the host's refusal order, from the published fields: a stop (stopNow, or drives with lease free) is never refused by the page (DV8: a press
+// with no link is refused where it is shown); else no link; another page's lease (lease not free); the pause (not pausedOk); the machine's
+// state (power: any | on | off | off-or-stopped)
 function hostSays(row, s) {
-  if (!s.up) return WHY.down;
   if (row.stopNow || (row.drives && row.lease === 'free')) return null;
+  if (!s.up) return WHY.down;
   if (row.lease !== 'free' && s.lead) return LEASED(s.lead);
   if (!row.pausedOk && s.paused) return WHY.paused;
   const power = row.power ?? 'any';
@@ -41,13 +42,13 @@ for (const [name, rows] of [['crank-level rig', VERB_ROWS], ['platform rig', PLA
   });
 }
 
-test('a stop is never locked by a state or a pause: only the link refuses it, and every stop row is pausedOk', () => {
+test('a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk', () => {
   for (const rows of [VERB_ROWS, PLATFORM_ROWS]) {
     const stops = rows.filter((r) => isStop(r));
     assert.deepEqual(stops.map((r) => `${r.type}.${r.action ?? ''}`).sort(), ['calrun.job.stop', 'power.stop', 'stopScript.']);
     for (const row of stops) {
       assert.equal(row.pausedOk, true, `${row.type}.${row.action ?? ''} is a stop: a paused simulation must take it`);
-      for (const s of STATES) assert.equal(gateIn(rows, s).why({ type: row.type, action: row.action }), s.up ? null : WHY.down);
+      for (const s of STATES) assert.equal(gateIn(rows, s).why({ type: row.type, action: row.action }), null, `${row.type}.${row.action ?? ''} ${JSON.stringify(s)}`);
     }
   }
 });

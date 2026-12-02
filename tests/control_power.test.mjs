@@ -9,6 +9,10 @@ useVerbRows(); // the page's rows: its commands are built from them
 
 install();
 const { ARM_MS, powerCard } = await import('../web/control/power.js');
+const { createGate } = await import('../web/control/gate/gate.js');
+const { cmd } = await import('../web/control/proto/cmd.js');
+const { inflight } = await import('../web/control/proto/inflight.js');
+const { rowOf } = await import('../web/control/verbmsg.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
 // a lock is aria-disabled (the kit's button stays focusable); the reason sits outside the button, so textContent is the label
@@ -58,6 +62,20 @@ test('no Force… on the card: a release has no pose guard to force', () => {
   c.frame(P('on'), { ...ON, release: 'moving' });
   assert.equal(byLabel(c.root, 'Force…'), undefined);
   assert.equal(byLabel(c.root, 'Force release'), undefined);
+});
+
+test('E-stop with the link down: pressable, the refusal is shown where it is pressed, nothing is queued (DV8)', () => {
+  const sent = [];
+  const down = createGate(() => ({ up: false, paused: false, off: true, state: 'off', lead: null, readiness: null, row: rowOf }));
+  const c = powerCard(desk, (m) => { sent.push(m); return false; }, { clock: () => 0, later: () => 0, gate: down });
+  c.hello(HELLO);
+  c.frame(P('off'), ON);
+  const stop = byLabel(c.root, 'E-stop');
+  assert.ok(!locked(stop) && !stop.disabled, 'never disabled, whatever the link');
+  stop.dispatch('click');
+  assert.deepEqual(sent, [{ type: 'power', action: 'stop' }], 'the press reaches the send, which refuses it (no link)');
+  assert.ok(c.root.all().some((n) => n.textContent === cmd.NOT_CONNECTED), 'the refusal is shown on the card');
+  assert.equal(inflight.asking('power.stop'), false, 'nothing is left asking: nothing queued');
 });
 
 test('E-stop is never disabled: no frame, any state, any code, any gate', () => {

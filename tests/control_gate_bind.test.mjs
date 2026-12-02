@@ -33,7 +33,7 @@ test('bindLock: the node waits with the gate\'s reason and is free when the gate
   assert.equal(locked(node), false);
 });
 
-test('Script: Run waits for the pause and the power; Stop waits for nothing but the link', () => {
+test('Script: Run waits for the pause and the power; Stop is never locked (DV8)', () => {
   const sent = [];
   const card = scriptCard((m) => sent.push(m), gate);
   apply({ paused: true });
@@ -44,7 +44,7 @@ test('Script: Run waits for the pause and the power; Stop waits for nothing but 
   assert.equal(reason(byLabel(card.root, 'Run')), WHY.off);
   assert.equal(locked(byLabel(card.root, 'Stop')), false, 'and while the power is off');
   apply({ up: false });
-  assert.equal(reason(byLabel(card.root, 'Stop')), WHY.down, 'the link is the one reason that holds a stop');
+  assert.equal(locked(byLabel(card.root, 'Stop')), false, 'the link down included: a Stop is pressable (DV8)');
   apply({});
   assert.equal(locked(byLabel(card.root, 'Run')), false);
   assert.deepEqual(sent, [], 'a locked Run sends nothing');

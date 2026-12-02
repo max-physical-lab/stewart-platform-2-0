@@ -37,7 +37,7 @@ test('the gate: a move is open when linked, running, powered and nobody else dri
   assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), 'Another page drives (#7 agent): Take control');
   assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('stopScript'), null, 'a free verb (a script\'s Stop) is every page\'s');
   assert.equal(gateOf({ ...up, up: false, paused: true }).why('move'), WHY.down, 'no link is the first reason');
-  assert.equal(gateOf({ ...up, up: false, paused: true }).why('stopScript'), WHY.down, 'and a stop waits for nothing else');
+  assert.equal(gateOf({ ...up, up: false, paused: true }).why('stopScript'), null, 'a stop is never locked (DV8): with no link it is refused where it is pressed');
 });
 
 test('has: whether this hub takes a verb (hello.verbs), not a kind flag', () => {
