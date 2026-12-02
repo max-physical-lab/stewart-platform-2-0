@@ -47,8 +47,16 @@ class StopQueue:
             if self._busy:
                 return True
             self._busy = True
-        self._start(self._loop)
+        self._spawn()
         return True
+
+    def _spawn(self) -> None:
+        """The batch's thread (`start`). A thread that cannot start (a resource limit) must not leave the batch busy with nothing to run it: the
+        batch runs here, on the caller's thread (round 10 B4). The caller's Stop is then applied before its command returns."""
+        try:
+            self._start(self._loop)
+        except Exception:  # noqa: BLE001 no thread of its own: the waiting calls run here
+            self._loop()
 
     def _loop(self) -> None:
         """Runs the waiting calls in order on this thread, until none waits. A call whose run raises is refused to its pages (the same as a
@@ -64,7 +72,7 @@ class StopQueue:
                 if not more:
                     self._busy = False
             if more:
-                self._start(self._loop)
+                self._spawn()
 
     def _drain(self) -> None:
         while True:
