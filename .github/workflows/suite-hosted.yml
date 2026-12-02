@@ -111,7 +111,7 @@ jobs:
         id: regen
         run: |
           uv run pytest -q -p no:cacheprovider --force-regen tests/test_g474c_app.py tests/test_g474c_dsp.py tests/test_g474c_scenarios.py
-          key=$(uv run python -I -c "from source import float_env; print(float_env.key())")
+          key=$(uv run python -c "from source import float_env; print(float_env.key())")
           echo "key=$key" >> "$GITHUB_OUTPUT"
           ls "tests/goldens/$key"
 

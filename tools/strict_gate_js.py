@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = "tsconfig.strict.json"
 TMP_CONFIG = ROOT / "tsconfig.strict.tmp.json"  # written and removed by this script (candidates run)
-ERROR_HEAD = re.compile(r"^(\S.*?)\(\d+,\d+\): error ")  # tsc --pretty false: "web/x.js(12,3): error TS…"
+ERROR_HEAD = re.compile(r"^(\S.*?)\(\d+,\d+\): error ")  # tsc --pretty false: "<file>(12,3): error TS…"
 
 
 def listed() -> list[str]:

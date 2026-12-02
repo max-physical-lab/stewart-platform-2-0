@@ -10,7 +10,7 @@ from datetime import datetime
 import pytest
 
 from host import jsonlog
-from host.link.linklog import EventLog, _io_error
+from host.link.linklog import EventLog, io_error
 from host.served import readypush
 
 
@@ -33,7 +33,7 @@ def _lines(buf: io.StringIO) -> list[dict]:
 def test_every_server_log_line_is_json_with_ts_level_and_event(stream):
     jsonlog.event(logging.getLogger("host.test"), logging.WARNING, "thing_failed", "a thing failed", why="x", n=3)
     logging.getLogger("host.test.plain").error("plain stdlib call, no event name")
-    _io_error("the event log", "cannot write", OSError(28, "No space left on device"))  # a converted call site (host/link/linklog.py)
+    io_error("the event log", "cannot write", OSError(28, "No space left on device"))  # a converted call site (host/link/linklog.py)
     readypush.say("readiness: RuntimeError: x")  # a converted call site (host/served/readypush.py)
     rows = _lines(stream)
     assert [r["event"] for r in rows] == ["thing_failed", "host.test.plain", "log_write_failed", "readiness_failed"]

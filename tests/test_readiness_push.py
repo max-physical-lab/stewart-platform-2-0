@@ -89,7 +89,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     assert out[second]["modes"]["balance"]["ok"] is True and not any(m["type"] == "fatal" for m in out)
 
 
-def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch, tmp_path, capsys):
+def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch, tmp_path, caplog):
     """Finding 2: a ladder JSON the host cannot read is a readiness refusal (code unreadable, the read error as the reason). The frames go
     on, nothing is fatal, and the message is printed once, not once per frame."""
     (tmp_path / "ladder.json").write_text("{not json")
@@ -115,7 +115,7 @@ def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch
     balance = readiness[0]["modes"]["balance"]
     assert balance["ok"] is False and [x["code"] for x in balance["missing"]] == ["unreadable"]
     assert "ladder.json" in balance["missing"][0]["why"]  # the read error, named
-    assert capsys.readouterr().err == ""  # a rule's read error is the document's words (unreadable), not a printed failure
+    assert caplog.text == ""  # a rule's read error is the document's words (unreadable), not a printed failure
 
 
 def test_lives_keep_their_own_revisions():
@@ -157,7 +157,7 @@ def test_the_document_revision_moves_with_its_content_only(monkeypatch):
     assert set(c) == {"rev", "kind", "rig", "modes"}
 
 
-def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeypatch, capsys):
+def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeypatch, caplog):
     """ReadyPush.push: a failure building the document is printed once per distinct failure, sends nothing, and never raises (the frame goes on)."""
 
     def boom(readiness_live, _revs):
@@ -169,7 +169,7 @@ def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeyp
     for _ in range(3):
         live.ready.push(live, out.append)
     assert out == []
-    assert capsys.readouterr().err.count("readiness: RuntimeError: the document broke") == 1
+    assert caplog.text.count("readiness: RuntimeError: the document broke") == 1
 
 
 def test_the_pushed_document_matches_the_page_schema():
@@ -185,7 +185,7 @@ def test_the_pushed_document_matches_the_page_schema():
 
 
 @pytest.mark.parametrize("exc", [RuntimeError("emit broke"), TypeError("not serialisable")])
-def test_an_out_that_raises_never_escapes_and_the_rev_is_resent(exc, capsys):
+def test_an_out_that_raises_never_escapes_and_the_rev_is_resent(exc, caplog):
     """BLOCK 1: `out` (the emit) is inside the push's guard. A failure is printed once, the revision is not marked sent, and it is sent
     again on the next push that can emit."""
     live = readiness_live(readiness_session("on"))
@@ -200,13 +200,13 @@ def test_an_out_that_raises_never_escapes_and_the_rev_is_resent(exc, capsys):
     live.ready.push(live, out)  # must not raise
     live.ready.push(live, out)  # the same content, still failing: printed once
     assert got == []
-    assert capsys.readouterr().err.count(f"readiness: {type(exc).__name__}: {exc}") == 1
+    assert caplog.text.count(f"readiness: {type(exc).__name__}: {exc}") == 1
     state["boom"] = False
     live.ready.push(live, out)  # not marked sent when out failed: the document goes out now
     assert [m["type"] for m in got] == ["readiness"]
 
 
-def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys):
+def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, caplog):
     """BLOCK 2: the frame loop survives an emit that raises for readiness: the thread lives, no fatal, no frame error, and the document
     is resent once the emit works again."""
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
@@ -238,4 +238,4 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys
     kinds = [m["type"] for m in out]
     assert "fatal" not in kinds and not [m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")], kinds
     assert kinds.count("readiness") == 1 and sum(k == "frame" for k in kinds) >= 10
-    assert capsys.readouterr().err.count("readiness: RuntimeError: emit broke") == 1
+    assert caplog.text.count("readiness: RuntimeError: emit broke") == 1

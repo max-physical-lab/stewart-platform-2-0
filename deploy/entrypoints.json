@@ -61,6 +61,8 @@
     "tools/complexity_gate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/regression_test_check.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/strict_gate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "tools/strict_gate_js.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "tools/suppression_gate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "docs/process/449-run-latency.raw/probe.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "tools/stages.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/pyright_scope.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},

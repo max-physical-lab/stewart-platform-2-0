@@ -41,7 +41,7 @@ QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming lin
 _LOG = logging.getLogger("host.link")
 
 
-def _io_error(owner: str, what: str, e: Exception) -> None:
+def io_error(owner: str, what: str, e: Exception) -> None:
     """The one error line a log that cannot write says (a log never raises into the safety path: see `Log`). The counts (errors,
     dropped) record the same drop when the stderr is gone too."""
     try:
@@ -97,7 +97,7 @@ class RawLog:
         except Exception as e:  # noqa: BLE001 a full disk, a volume that went away: the writer thread must outlive it
             self.errors += 1
             self.dropped += 1
-            _io_error("the raw log", "cannot write", e)
+            io_error("the raw log", "cannot write", e)
             try:
                 self.file.close()
             except OSError:  # the file failed on the write above (its error is said there): a close that fails too changes nothing
@@ -143,7 +143,7 @@ def pin(raw: RawLog, name: str) -> list[str]:
         except FileExistsError:
             out.append(dst.name)
         except OSError as e:
-            _io_error("the raw log", f"cannot pin {seg.name}", e)
+            io_error("the raw log", f"cannot pin {seg.name}", e)
     sets = sorted({p.name.split(".pin")[1].split(".")[0] for p in base.parent.glob(f"{base.name}.pin*.*")}, key=lambda s: int(s) if s.isdigit() else 0)
     for old in sets[:-PIN_SETS]:
         for p in base.parent.glob(f"{base.name}.pin{old}.*"):
@@ -208,7 +208,7 @@ class EventLog:
                 except Exception as e:  # noqa: BLE001 a full disk, a volume that went away (or a file closed under us)
                     self.errors += 1
                     self.failed = True
-                    _io_error("the event log", "cannot write", e)
+                    io_error("the event log", "cannot write", e)
                     try:
                         self.file.close()
                     except OSError:  # the file failed on the write above (said there): a close that fails too changes nothing

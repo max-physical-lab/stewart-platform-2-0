@@ -52,7 +52,7 @@ def stops(pipe):
 
 
 # ---- H-1: a log that cannot write ----
-def test_the_logs_never_raise_count_what_they_lost_and_say_it_once(tmp_path, capsys):
+def test_the_logs_never_raise_count_what_they_lost_and_say_it_once(tmp_path, caplog):
     log = full_log(tmp_path, raw=True)
     for i in range(5):
         log.add("x", i=i)  # (ENOSPC: no OSError out of the safety path)
@@ -62,7 +62,7 @@ def test_the_logs_never_raise_count_what_they_lost_and_say_it_once(tmp_path, cap
     assert [e["i"] for e in log.events("x")] == list(range(5)) and log.errors == 5
     assert log.raw is not None and log.raw.errors == 1 and log.raw.dropped == 5
     assert log.health() == {"log_errors": 5, "raw_dropped": 5}
-    err = capsys.readouterr().err
+    err = caplog.text
     assert err.count("the event log cannot write") == 1 and err.count("the raw log cannot write") == 1
 
 

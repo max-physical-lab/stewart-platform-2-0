@@ -74,7 +74,7 @@ def test_the_first_certification_gets_the_warmed_worker(monkeypatch):
     assert len(_Worker.instances) == 1
 
 
-def test_a_failed_warm_up_is_printed_and_does_not_stop_the_session(monkeypatch, capsys):
+def test_a_failed_warm_up_is_printed_and_does_not_stop_the_session(monkeypatch, caplog):
     _fresh(monkeypatch)
 
     def ready():
@@ -83,7 +83,7 @@ def test_a_failed_warm_up_is_printed_and_does_not_stop_the_session(monkeypatch, 
     live = _live(ready)
     live.start()  # no exception
     for _ in range(500):
-        if "warm-up" in capsys.readouterr().err:
+        if "warm-up" in caplog.text:
             break
         time.sleep(0.01)
     else:

@@ -64,7 +64,7 @@ def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
     assert kinds.count("frame") >= 10, kinds
 
 
-def test_fail_succeed_fail_prints_once_per_shape_per_live(monkeypatch, capsys):
+def test_fail_succeed_fail_prints_once_per_shape_per_live(monkeypatch, caplog):
     """A shape is printed once for the live's life: a success in between ends the streak, but not the print (bounded stderr)."""
     state = {"boom": True}
     live = readiness_live(readiness_session("on"))
@@ -81,10 +81,10 @@ def test_fail_succeed_fail_prints_once_per_shape_per_live(monkeypatch, capsys):
     live.ready.push(live, [].append)  # success
     state["boom"] = True
     live.ready.push(live, [].append)  # A after a success: printed again
-    assert capsys.readouterr().err.count("readiness: RuntimeError: the document broke") == 1
+    assert caplog.text.count("readiness: RuntimeError: the document broke") == 1
 
 
-def test_a_varying_message_prints_once_and_is_capped(monkeypatch, capsys):
+def test_a_varying_message_prints_once_and_is_capped(monkeypatch, caplog):
     """A failure whose text changes every call (numbers) prints once per distinct shape, and a long text is capped."""
     counter = {"n": 0}
 
@@ -96,7 +96,7 @@ def test_a_varying_message_prints_once_and_is_capped(monkeypatch, capsys):
     live = readiness_live(readiness_session("on"))
     for _ in range(20):
         live.ready.push(live, [].append)
-    err = capsys.readouterr().err.splitlines()
+    err = caplog.text.splitlines()
     assert len(err) == 1, err
     assert len(err[0]) <= readypush.MSG_MAX
 
@@ -244,14 +244,14 @@ def test_say_drops_any_stderr_failure(exc, monkeypatch):
     readypush.say("readiness: x")  # BLOCK 1 direct: must not raise
 
 
-def test_a_hostile_exception_is_named_by_type(monkeypatch, capsys):
+def test_a_hostile_exception_is_named_by_type(monkeypatch, caplog):
     live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(_Hostile()))
     live.ready.push(live, [].append)  # BLOCK 2 effect: printed, not dropped
-    assert "readiness: _Hostile: (no text)" in capsys.readouterr().err
+    assert "readiness: _Hostile: (no text)" in caplog.text
 
 
-def test_a_bug_in_the_failure_path_is_counted_printed_and_told(monkeypatch, capsys):
+def test_a_bug_in_the_failure_path_is_counted_printed_and_told(monkeypatch, caplog):
     """BLOCK 1: an AttributeError injected into _failed is not swallowed: one stderr line, counted each frame, the pages told at READY_FAILS."""
     live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(RuntimeError("the document broke")))
@@ -270,7 +270,7 @@ def test_a_bug_in_the_failure_path_is_counted_printed_and_told(monkeypatch, caps
     assert [m["type"] for m in out] == ["error"] and "AttributeError: injected bug" in out[0]["message"]
     for _ in range(40):
         live.ready.push(live, out.append)
-    assert capsys.readouterr().err.count("readiness: AttributeError: injected bug") == 1, "printed once per shape"
+    assert caplog.text.count("readiness: AttributeError: injected bug") == 1, "printed once per shape"
     assert len(out) == 1, "told once per streak"
 
 
@@ -296,19 +296,19 @@ class _StrNotStr(Exception):
 
 
 @pytest.mark.parametrize(("exc", "line"), [(_FmtHostile(), "readiness: _FmtHostile: detail"), (_StrNotStr(), "readiness: _StrNotStr: (no text)")])
-def test_a_text_that_cannot_be_formatted_is_still_printed_and_told(exc, line, monkeypatch, capsys):
+def test_a_text_that_cannot_be_formatted_is_still_printed_and_told(exc, line, monkeypatch, caplog):
     """BLOCK 2: _text is guarded whole: a str subclass whose __format__ raises, or a __str__ returning no str, is printed and told."""
     live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(exc))
     out: list[dict] = []
     for _ in range(readypush.READY_FAILS):
         live.ready.push(live, out.append)
-    assert line in capsys.readouterr().err
+    assert line in caplog.text
     assert live.ready.fails == readypush.READY_FAILS and out[-1]["type"] == "error" and out[-1]["message"].startswith(line)
 
 
 @pytest.mark.parametrize("texts", ["letters", "alternating"])
-def test_stderr_is_bounded_whatever_the_text_does(texts, monkeypatch, capsys):
+def test_stderr_is_bounded_whatever_the_text_does(texts, monkeypatch, caplog):
     """BLOCK 1: 2000 frames whose letters vary, or two messages alternating: at most SHAPES_MAX lines (alternating: one per message)."""
     rng = random.Random(0)
     calls = iter(range(10**6))
@@ -323,7 +323,7 @@ def test_stderr_is_bounded_whatever_the_text_does(texts, monkeypatch, capsys):
     out: list[dict] = []
     for _ in range(2000):
         live.ready.push(live, out.append)
-    lines = capsys.readouterr().err.splitlines()
+    lines = caplog.text.splitlines()
     assert len(lines) <= readypush.SHAPES_MAX, len(lines)
     if texts == "alternating":
         assert len(lines) == 2
@@ -338,7 +338,7 @@ def test_no_stderr_means_no_print_not_a_print_to_stdout(monkeypatch, capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_the_last_resort_fallback_cannot_raise_and_the_frames_go_on(monkeypatch, capsys):
+def test_the_last_resort_fallback_cannot_raise_and_the_frames_go_on(monkeypatch, caplog):
     """Final: a failure path broken twice (_failed and _print raising) still returns, with the fixed line on stderr."""
     live = readiness_live(readiness_session("on"))
     monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(RuntimeError("x")))
@@ -352,4 +352,4 @@ def test_the_last_resort_fallback_cannot_raise_and_the_frames_go_on(monkeypatch,
 
     live.ready = _BrokenTwice()
     live.ready.push(live, [].append)  # must not raise
-    assert "readiness: (no text)" in capsys.readouterr().err
+    assert "readiness: (no text)" in caplog.text
