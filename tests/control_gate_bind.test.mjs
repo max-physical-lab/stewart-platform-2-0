@@ -161,3 +161,15 @@ test('the Calibrate panel\'s poll sends the reads the gate lets through: the sta
   assert.equal(actions.includes('job'), false, 'cal.job is not taken while paused: not sent');
   apply({});
 });
+
+test('bindLock with a key function: the verb is asked at each change (the toggle names a verb by its state)', () => {
+  let verb = 'sim.disturb'; // not paused-ok: a paused page waits
+  const node = document.createElement('button');
+  bindLock(node, gate, () => verb);
+  apply({ paused: true });
+  assert.equal(locked(node), true, 'sim.disturb: a paused page waits');
+  assert.equal(reason(node), WHY.paused);
+  verb = 'sim.undisturb'; // paused-ok: the same node, asking the verb it now names, is free
+  apply({ paused: true });
+  assert.equal(locked(node), false, 'sim.undisturb is taken paused: the node follows the key it is given');
+});
