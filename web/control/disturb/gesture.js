@@ -28,7 +28,6 @@ const BALL_ARROW = 30; // mm: the length of the ghost arrow over the ball or the
 //   state() -> {kind, lift, pct, dir, twist} (live), set(patch) (the view's: the dock and card follow),
 //   ui(state | null) (guia.js: {phase: charge | drag | loop, key, frac, level?, f?, f1?})}
 export function attachGesture(v, loads, hud, picker, router, ctx) {
-  const ac = new AbortController(), opt = { signal: ac.signal };
   const ui = (s) => ctx.ui?.(s);
   const S = () => ctx.state();
   let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0, refusals = 0;
@@ -245,5 +244,5 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   }, ESC.ladder);
 
   router.add({ name: 'hands', tool: 'disturb', prio: 1, claim, hover, leave: unhover });
-  return { cancel: () => endPress(false), unhover, dispose() { offEscape(); ac.abort(); endPress(false); } };
+  return { cancel: () => endPress(false), unhover, dispose() { offEscape(); router.remove('hands'); endPress(false); } };
 }

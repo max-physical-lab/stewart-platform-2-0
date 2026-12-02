@@ -276,3 +276,15 @@ test('hover is the tool\'s: the cursor comes from its owners only, and leaves wh
   r.move({ target: {} }); // off the canvas
   assert.equal(r.canvas.dataset.cur, undefined);
 });
+
+test('remove(name) takes the named owner out: its press goes to the owner left, or to the orbit when none is left', () => {
+  const r = rig(), keep = owner(r.router, 'move', 1), gone = owner(r.router, 'move', 2);
+  r.router.remove(gone.name);
+  r.press();
+  r.move(); r.up();
+  assert.equal(gone.claimed, 0, 'the removed owner is never asked to claim');
+  assert.deepEqual(keep.heard, ['move', 'up'], 'the owner left takes the press');
+  r.router.remove(keep.name);
+  const e = r.press();
+  assert.ok(e.stopped === false && r.controls.enabled, 'with no owner left the press is the orbit’s');
+});

@@ -174,6 +174,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
   emit();
   return {
     add(o) { owners.push(o); owners.sort((a, b) => b.prio - a.prio); },
+    remove(name) { for (let i = owners.length - 1; i >= 0; i--) if (owners[i].name === name) owners.splice(i, 1); }, // the owner gone (dispose)
     tap: (f) => { taps.add(f); },
     tool, use, sync, cancel, busy: () => !!active, reason,
     onCancel: (f) => onEscape(() => { f(); return false; }, ESC.cancel), // f() on Escape, after the press is cancelled (move.js: the pending Go)
