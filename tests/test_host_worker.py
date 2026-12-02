@@ -192,10 +192,16 @@ def test_the_gate_never_waits_on_a_dead_child(worker):
     """mp.Event.set() waits for every parked waiter to wake: a child killed while parked hung the
     server's event loop in it. The gate is a flag the child polls: setting it waits on nothing."""
     samples: list = []
+    begun = threading.Event()
+
+    def progress(stage, n):
+        samples.append(n)
+        begun.set()
+
     worker.gate.clear()
     try:
-        f = worker.call("spin", 5.0, progress=lambda stage, n: samples.append(n))
-        assert holds_within(lambda: samples)  # the call has begun
+        f = worker.call("spin", 5.0, progress=progress)
+        assert begun.wait(60), "the spin call sent no progress sample"  # a hang guard only: no timing is asserted
         settled(samples)  # held at the gate: it takes no further sample
         worker.proc.kill()
         worker.proc.join(5)
