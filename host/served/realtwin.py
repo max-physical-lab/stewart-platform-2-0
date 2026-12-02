@@ -2,6 +2,8 @@
 needs (nothing simulated)."""
 
 from __future__ import annotations
+import logging
+from host import jsonlog
 
 
 def twin_of(ball: str):
@@ -16,6 +18,8 @@ def twin_of(ball: str):
     safety = Safety(plant.signature, background=True)  # the stream walks and the sliders' ranges in the wall's child (host/served/realwall.py)
     try:
         lag(ball)
-    except RuntimeError as e:  # the simulated plant it is fitted on is not stamped for these assets (npm run space unfinished): moves do not need it; Balance asks for it and is refused with this reason
-        print(f"ball lag not fitted ({e}): Balance is unavailable until it is", flush=True)
+    except (
+        RuntimeError
+    ) as e:  # the simulated plant it is fitted on is not stamped for these assets (npm run space unfinished): moves do not need it; Balance asks for it and is refused with this reason
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "ball_lag_not_fitted", f"ball lag not fitted ({e}): Balance is unavailable until it is")
     return plant, safety

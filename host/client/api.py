@@ -12,14 +12,15 @@ as they come, and a fatal error from the server (its host died) raises in whatev
 
 from __future__ import annotations
 
+import logging
 import asyncio
 import json
-import sys
 import threading
 import time
 from collections.abc import Callable
 from typing import Any
 
+from host import jsonlog
 import aiohttp
 
 from core import paths
@@ -30,8 +31,6 @@ RENEW = 1.0  # s between claims that keep the lease, when the hello does not say
 START = 2 * CERTIFY_S + 15.0  # s a script may take to start: its two certifications (the server refuses past that) and the first frame
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
-
-
 
 
 class Client:
@@ -160,8 +159,7 @@ class Client:
 
     def take(self, timeout: float = 5.0) -> None:
         """`claim.take`: a person's takeover: refused to this client (`take_gui_only`); here for the tests and the record."""
-        self.command({"type": "claim", "action": "take"}, until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
-                     timeout=timeout)
+        self.command({"type": "claim", "action": "take"}, until=lambda: self._frame is not None and self._frame.get("driver") == self.you, timeout=timeout)
 
     async def _renew(self) -> None:
         while True:
@@ -217,8 +215,7 @@ class Client:
         ({T, Tmin, binding, dry})."""
         with self._cv:
             mark = len(self.planned)
-        self.command({"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})},
-                     lambda: len(self.planned) > mark, timeout)
+        self.command({"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})}, lambda: len(self.planned) > mark, timeout)
         return self.planned[mark]
 
     def move_legs(self, msg: dict) -> str:
@@ -278,7 +275,7 @@ class Client:
             if self._session is not None:
                 self._call(self._session.close())
         except Exception as e:  # noqa: BLE001 closing a socket that is already gone
-            print(f"client: close failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            jsonlog.event(logging.getLogger(__name__), logging.WARNING, "close_failed", f"client: close failed: {type(e).__name__}: {e}")
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join(3.0)
         if not self._thread.is_alive() and not self._loop.is_closed():  # its kqueue and self-pipe: 3 fds held until GC otherwise
@@ -289,4 +286,3 @@ class Client:
 
     def __exit__(self, *exc) -> None:
         self.close()
-

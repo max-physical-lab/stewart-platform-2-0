@@ -5,11 +5,12 @@ numbers only; the child runs the simulator. No simulator is imported here."""
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
-import sys
 import time
 
+from host import jsonlog
 import numpy as np
 
 from host.contract.verbs import PLATFORM
@@ -156,7 +157,7 @@ class ShadowFeed:
             why = f"{type(e).__name__}: {e}"
             if why != self._off_why:
                 self._off_why = why
-                print(f"shadow: status unreadable, guard armed ({why})", file=sys.stderr, flush=True)
+                jsonlog.event(logging.getLogger(__name__), logging.WARNING, "status_unreadable", f"shadow: status unreadable, guard armed ({why})")
             return False
         self._off_why = None
         return off
@@ -167,8 +168,7 @@ class ShadowFeed:
             return
         if self.lateness is not None:
             r = self.live.session.runner.recent()
-            ev = (self.lateness.disarm(r["overruns"]) if self._off()
-                  else self.lateness.update(time.perf_counter(), r["p99_ms"], r["overruns"]))
+            ev = self.lateness.disarm(r["overruns"]) if self._off() else self.lateness.update(time.perf_counter(), r["p99_ms"], r["overruns"])
             if ev == "pause":
                 self.live.session.machine.tap = None
                 self.worker.gate.clear()
@@ -191,8 +191,14 @@ class ShadowFeed:
         gap = self.gap or dropped != self.dropped_seen
         self.gap, self.dropped_seen = False, dropped
         host = self.live.session.host
-        info = {"theta": float(host.sync.theta or 0.0), "paused": False, "cal": None if host.cal is None else np.array(host.cal, float),
-                "gap": gap, "recent": self.live.session.runner.recent(), "tap_dropped": dropped}
+        info = {
+            "theta": float(host.sync.theta or 0.0),
+            "paused": False,
+            "cal": None if host.cal is None else np.array(host.cal, float),
+            "gap": gap,
+            "recent": self.live.session.runner.recent(),
+            "tap_dropped": dropped,
+        }
         self.sent_at = time.perf_counter()
         self.pending = self.worker.call("feed", recs, info)
         self.pending.add_done_callback(self._answer)

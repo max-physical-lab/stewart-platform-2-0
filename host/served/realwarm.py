@@ -15,8 +15,10 @@ and skipped: the first use builds it then, as before."""
 
 from __future__ import annotations
 
+import logging
 import traceback
 
+from host import jsonlog
 import numpy as np
 
 from host.base import progress
@@ -38,6 +40,7 @@ def models(rig: dict, rate: float) -> None:
         f = stream_filter(rig, rate)
         f.set(np.zeros(6))
         f.at(1.0 / rate)
+
     _try("stream filter", step_once)
 
 
@@ -49,12 +52,14 @@ def planner(session):
         p = session.ready()[0]
         home = np.asarray(p.home, float).tolist()
         first.append(certify.worker(p.signature).call("plan_home", home, home, session.runner.rate, p.rig, 0.5))
+
     _try("planner", start)
 
     def wait() -> None:
         progress.step(progress.PLANNER)
         if first:
             _try("planner", lambda: first[0].result(PLAN_S))
+
     return wait
 
 
@@ -62,5 +67,5 @@ def _try(what: str, fn) -> None:
     try:
         fn()
     except Exception as e:  # noqa: BLE001 a warm-up only: the first use builds it (and says why it cannot)
-        print(f"warm-up: {what} not built ({type(e).__name__}: {e}); its first use builds it", flush=True)
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: {what} not built ({type(e).__name__}: {e}); its first use builds it")
         traceback.print_exc()

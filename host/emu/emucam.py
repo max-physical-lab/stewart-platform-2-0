@@ -10,14 +10,15 @@ not a ball that is never seen; the queue is bounded (the oldest dropped, counted
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 import select
-import sys
 import threading
 from collections import deque
 from collections.abc import Callable
 
+from host import jsonlog
 import numpy as np
 
 from hw.camera import Frame
@@ -29,8 +30,7 @@ QUEUE = 64  # frames: half a second at 120 fps
 
 
 class EmuCam:
-    def __init__(self, fd: int, cam, theta: Callable[[], float], now: Callable[[], float], truth: bool = False,
-                 autostart: bool = True):
+    def __init__(self, fd: int, cam, theta: Callable[[], float], now: Callable[[], float], truth: bool = False, autostart: bool = True):
         """fd: the pipe's read end; cam: hw.camera.Camera (the host's model of the camera); theta(): G474 − host s;
         now(): the host's clock; truth: rows carry the ball's true x, y (the emulator ran with --camera-truth)."""
         self.fd, self.cam, self.theta, self.now, self.truth = fd, cam, theta, now, truth
@@ -103,8 +103,8 @@ class EmuCam:
                     raise EOFError("the emulator's camera pipe closed")
                 buf += data
                 n = len(buf) // size
-                frames = [self.frame(buf[i * size:(i + 1) * size]) for i in range(n)]
-                buf = buf[n * size:]
+                frames = [self.frame(buf[i * size : (i + 1) * size]) for i in range(n)]
+                buf = buf[n * size :]
                 with self.lock:
                     over = len(self.queue) + len(frames) - QUEUE
                     self.stats["dropped"] += max(0, over)
@@ -114,4 +114,4 @@ class EmuCam:
             if not self.stop_flag.is_set():
                 self.error = e
             else:
-                print(f"emucam: reader ended while stopping ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
+                jsonlog.event(logging.getLogger(__name__), logging.WARNING, "reader_ended", f"emucam: reader ended while stopping ({type(e).__name__}: {e})")

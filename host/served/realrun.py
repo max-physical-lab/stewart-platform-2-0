@@ -13,10 +13,12 @@ death: the drives are told `stop` (braked and holding) and the loop ends; `faile
 
 from __future__ import annotations
 
+import logging
 import sys
 import threading
 import time
 
+from host import jsonlog
 import numpy as np
 
 from host.base.threadguard import guarded
@@ -47,7 +49,7 @@ def tick_thread_qos() -> None:
 
     rc = ctypes.CDLL("libSystem.B.dylib").pthread_set_qos_class_self_np(0x21, 0)  # QOS_CLASS_USER_INTERACTIVE
     if rc != 0:  # not fatal (the tick still runs, at default QoS), but said: the scheduling the tick was measured with is not in place
-        print(f"realrun: pthread_set_qos_class_self_np failed ({rc}): the tick runs at default QoS", file=sys.stderr, flush=True)
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "qos_failed", f"realrun: pthread_set_qos_class_self_np failed ({rc}): the tick runs at default QoS")
 
 
 def tick_thread_time_constraint(period: float, computation: float, constraint: float) -> None:
@@ -71,7 +73,7 @@ def tick_thread_time_constraint(period: float, computation: float, constraint: f
     THREAD_TIME_CONSTRAINT_POLICY = 2
     kr = lib.thread_policy_set(lib.mach_thread_self(), THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(pol), 4)
     if kr != 0:  # KERN_SUCCESS is 0; as above, said and not fatal
-        print(f"realrun: thread_policy_set(time constraint) failed (kern {kr}): the tick has no real-time policy", file=sys.stderr, flush=True)
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "time_constraint_failed", f"realrun: thread_policy_set(time constraint) failed (kern {kr}): the tick has no real-time policy")
 
 
 class RealRunner:
@@ -161,8 +163,10 @@ class RealRunner:
             gap = np.abs(np.asarray(q, float) - ref).max()
             ticks = min(max(1.0, (t - self._sent_t) * self.rate), FW_HOLD * self.rate) if self._sent is not None else 1.0
             if not gap <= (JUMP * ticks if self._sent is not None else ENABLE_GAP):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
-                raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
-                                   f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})")
+                raise RuntimeError(
+                    f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
+                    f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})"
+                )
             self._sent, self._sent_t = np.asarray(q, float).copy(), t
             if (n := self.host.rebased) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them
@@ -226,8 +230,7 @@ class RealRunner:
         if n == 0:
             return {"n": 0}
         late = self.late[:n] * 1e3
-        return {"n": self.ticks, "p50_ms": float(np.median(late)), "p99_ms": float(np.percentile(late, 99)),
-                "max_ms": float(late.max()), "overruns": self.overruns, "skipped": self.skipped}
+        return {"n": self.ticks, "p50_ms": float(np.median(late)), "p99_ms": float(np.percentile(late, 99)), "max_ms": float(late.max()), "overruns": self.overruns, "skipped": self.skipped}
 
 
 # ---- the tick's statistics (one timing model: folded in from the former looptime module, P1.14b2): the period between ticks, histogram and p99, life and
@@ -268,8 +271,7 @@ class _Acc:
         raise AssertionError("histogram count disagrees with n")
 
     def out(self) -> dict:
-        return {"loop_ms_max": 1e3 * self.peak, "loop_ms_mean": 1e3 * self.total / self.n if self.n else 0.0,
-                "overruns": self.over, "loops": self.n, "p99_ms": self.p99(), "p99_samples": self.n}
+        return {"loop_ms_max": 1e3 * self.peak, "loop_ms_mean": 1e3 * self.total / self.n if self.n else 0.0, "overruns": self.over, "loops": self.n, "p99_ms": self.p99(), "p99_samples": self.n}
 
 
 class LoopStats:

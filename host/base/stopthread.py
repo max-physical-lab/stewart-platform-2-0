@@ -6,7 +6,8 @@ said on stderr (the caller then decides what it may close). A thread that stops 
 
 from __future__ import annotations
 
-import sys
+import logging
+from host import jsonlog
 import threading
 
 STOP_S = 5.0  # s: a stop waits this long for its thread: a camd call waits its poll plus up to 2 s (camdfeed), a cold judge build takes seconds
@@ -18,6 +19,6 @@ def join(thread: threading.Thread, name: str) -> bool:
         return True
     thread.join(STOP_S)
     if thread.is_alive():
-        print(f"{name}: the thread did not stop within {STOP_S:g} s; what it uses stays open", file=sys.stderr, flush=True)
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "thread_not_stopped", f"{name}: the thread did not stop within {STOP_S:g} s; what it uses stays open")
         return False
     return True

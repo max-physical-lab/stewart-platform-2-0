@@ -15,6 +15,7 @@ the camera never drives a motor: the verbs are free (host/contract/verbtable.py 
 
 from __future__ import annotations
 
+import logging
 import json
 import math
 import threading
@@ -22,6 +23,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+from host import jsonlog
 import numpy as np
 
 from core import paths
@@ -71,7 +73,7 @@ class VisionCal:
         try:  # the child and its board model built now, in the background: a Live started later had no row for the build's seconds
             self._judge().call("warm", self.store_path, applied_geom(self.live))
         except Exception as e:  # noqa: BLE001 (a warm-up only: the first still builds it)
-            print(f"vision: the judge not warmed ({type(e).__name__}: {e})", flush=True)
+            jsonlog.event(logging.getLogger(__name__), logging.WARNING, "judge_not_warmed", f"vision: the judge not warmed ({type(e).__name__}: {e})")
 
     def _judge(self) -> Worker:
         if self._worker is None:

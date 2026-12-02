@@ -15,14 +15,15 @@ direction) into (t, dir, message).
 from __future__ import annotations
 
 import json
+import logging
 import queue
 import struct
-import sys
 import threading
 from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator
 
+from .. import jsonlog
 from . import wire
 
 if TYPE_CHECKING:
@@ -37,9 +38,16 @@ KEEP = 16
 QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
 
 
+_LOG = logging.getLogger("host.link")
+
+
 def _io_error(owner: str, what: str, e: Exception) -> None:
-    """The one stderr line a log that cannot write says (a log never raises into the safety path: see `Log`)."""
-    print(f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on", file=sys.stderr, flush=True)
+    """The one error line a log that cannot write says (a log never raises into the safety path: see `Log`). The counts (errors,
+    dropped) record the same drop when the stderr is gone too."""
+    try:
+        jsonlog.event(_LOG, logging.ERROR, "log_write_failed", f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on", owner=owner)
+    except OSError:  # the stderr is gone: the counts record the drop
+        pass
 
 
 class RawLog:
@@ -64,7 +72,7 @@ class RawLog:
             self.file.close()
         self.file, self.size = open(self.base.with_name(f"{self.base.name}.{self.n}"), "wb", buffering=0), 0
         self.n += 1
-        for old in segments(self.base)[:-self.keep]:
+        for old in segments(self.base)[: -self.keep]:
             old.unlink(missing_ok=True)
 
     def add(self, direction: int, data: bytes) -> None:
@@ -92,7 +100,7 @@ class RawLog:
             _io_error("the raw log", "cannot write", e)
             try:
                 self.file.close()
-            except OSError:
+            except OSError:  # the file failed on the write above (its error is said there): a close that fails too changes nothing
                 pass
             self.file = None
 
@@ -112,7 +120,7 @@ class RawLog:
         if self.file is not None:
             try:
                 self.file.close()
-            except OSError:
+            except OSError:  # close after a failed write (said where it failed): nothing more to record
                 pass
             self.file = None
 
@@ -124,6 +132,7 @@ def pin(raw: RawLog, name: str) -> list[str]:
     """Hard-link every segment now on disk (the one being written too: its link keeps growing until it rotates) to `<base>.pin<name>.<n>`: the
     rotation unlinks only the `.raw.<n>` names, so the data stays, with no copy. Beyond PIN_SETS the oldest sets are deleted. Returns the names."""
     import os
+
     base = Path(str(raw.base).removesuffix(".raw"))
     out = []
     for seg in segments(raw.base):
@@ -158,7 +167,7 @@ def read_raw(base: str | Path) -> Iterator[tuple[float, int, bytes]]:
             at += HEAD.size
             if at + n > len(data):
                 break  # (the last record of a crashed host: cut)
-            yield t, direction, data[at:at + n]
+            yield t, direction, data[at : at + n]
             at += n
 
 
@@ -170,10 +179,10 @@ def replay(base: str | Path) -> Iterator[tuple[float, int, object]]:
 
 
 class EventLog:
-    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False,
-                 raw_segment: int = SEGMENT, raw_keep: int = KEEP):
+    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False, raw_segment: int = SEGMENT, raw_keep: int = KEEP):
         if clock is None:
             from .linkio import Clock  # linkio re-exports this module's classes: it cannot be imported at the top  # lazy: breaks import cycle
+
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file, self.raw, self.errors, self.failed = None, None, 0, False
@@ -202,7 +211,7 @@ class EventLog:
                     _io_error("the event log", "cannot write", e)
                     try:
                         self.file.close()
-                    except OSError:
+                    except OSError:  # the file failed on the write above (said there): a close that fails too changes nothing
                         pass
                     self.file = None
             elif self.failed:
@@ -212,10 +221,7 @@ class EventLog:
             try:
                 seen(ev)
             except Exception as e:  # noqa: BLE001 the safety path logs: an observer's failure is never the logger's
-                try:
-                    print(f"host.link: the event log's observer failed: {e!r}", file=sys.stderr, flush=True)
-                except OSError:  # (a closed stderr says nothing: the failure is still not the logger's)
-                    pass
+                jsonlog.event(_LOG, logging.ERROR, "observer_failed", f"host.link: the event log's observer failed: {e!r}")
         return ev
 
     def pin_raw(self, name: str) -> list[str]:
@@ -240,7 +246,7 @@ class EventLog:
             if self.file is not None:
                 try:
                     self.file.close()
-                except OSError:
+                except OSError:  # closing at shutdown: a file that failed was said when it failed
                     pass
                 self.file = None
         if self.raw is not None:

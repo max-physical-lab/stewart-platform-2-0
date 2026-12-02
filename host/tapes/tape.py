@@ -7,6 +7,7 @@ hash of the run it replays (`cmd_sha1`, `replay_of`); `command_hash` is the hash
 
 from __future__ import annotations
 
+import logging
 import gzip
 import hashlib
 import json
@@ -15,13 +16,13 @@ import os
 import queue
 import re
 import socket
-import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
 
+from host import jsonlog
 import numpy as np
 
 from core import paths
@@ -103,7 +104,7 @@ class RunWriter:
             try:
                 self._on_error(err)
             except Exception as e:  # noqa: BLE001 a callback never stops the writer
-                print(f"run writer: on_error failed ({type(e).__name__}: {e}); the first write error is {err!r}", file=sys.stderr, flush=True)
+                jsonlog.event(logging.getLogger(__name__), logging.ERROR, "on_error_failed", f"run writer: on_error failed ({type(e).__name__}: {e}); the first write error is {err!r}")
 
     def _emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
         if self.error and not final:  # after a failed write the lines are dropped and counted; the end line is still tried
@@ -202,6 +203,7 @@ def command_hash(traj, dt: float = REPLAY_DT) -> str:
 
 # ---- the header: one builder, the provenance every tape carries ----
 
+
 def _role() -> str | None:
     """The host this process runs on: the deploy table's host whose address is bound here (felix, oscar), else None."""
     for name, h in paths.endpoints()["hosts"].items():
@@ -224,8 +226,13 @@ def static_provenance() -> dict:
     except FileNotFoundError:  # a tree never built: the header says so (None), it does not fail
         raw = None
     hw = json.loads(paths.hardware_json().read_text())
-    return {"git": code.commit(), "host_role": _role(), "rig_sha": hashlib.sha256(raw).hexdigest() if raw else None,
-            "robot_hash": robotjson.robot_hash(json.loads(raw)) if raw else None, "crank_mm": hw["crank_len"]}
+    return {
+        "git": code.commit(),
+        "host_role": _role(),
+        "rig_sha": hashlib.sha256(raw).hexdigest() if raw else None,
+        "robot_hash": robotjson.robot_hash(json.loads(raw)) if raw else None,
+        "crank_mm": hw["crank_len"],
+    }
 
 
 def calibration_identity() -> dict:
@@ -241,22 +248,18 @@ def sha1_label(v: object) -> bool:
 _SHA1_LABEL = re.compile("[0-9a-f]{40}")
 
 
-def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None,
-               calibration_sha: str | None = None) -> dict:
+def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None, calibration_sha: str | None = None) -> dict:
     """The flat provenance keys of a header: the static part, the calibration's, and what this run ran on (`rig`: SP2_RIG if not given).
     `calibration_sha` is the calibration the run used, as read when it armed (a run's calibration is the one it started with, not the
     file's at write time); None reads the file now, for a caller that arms nothing."""
     cal = calibration_identity()["calibration_sha"] if calibration_sha is None else calibration_sha
-    return {**static_provenance(), "calibration_sha": cal, "machine": machine, "scale": scale, "hz": hz, "fw": fw, "cfg": cfg,
-            "rig": rig if rig is not None else os.environ.get("SP2_RIG")}
+    return {**static_provenance(), "calibration_sha": cal, "machine": machine, "scale": scale, "hz": hz, "fw": fw, "cfg": cfg, "rig": rig if rig is not None else os.environ.get("SP2_RIG")}
 
 
-def header(run_kind: str, *, channels: dict, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None,
-           rig: str | None = None, calibration_sha: str | None = None, **fields) -> dict:
+def header(run_kind: str, *, channels: dict, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None, calibration_sha: str | None = None, **fields) -> dict:
     """The first line of a tape (the writer adds its `kind`): the schema, the run's kind and channels, the provenance, the caller's fields
     (a script recording's `meta`: the run's own meta, see run_meta)."""
-    return {"schema": SCHEMA, "run_kind": run_kind, "channels": channels,
-            **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig, calibration_sha=calibration_sha), **fields}
+    return {"schema": SCHEMA, "run_kind": run_kind, "channels": channels, **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig, calibration_sha=calibration_sha), **fields}
 
 
 RUN_KEYS_BEFORE_META = ("script", "params", "script_t0")  # what a script tape written before the header's `meta` kept at the top level

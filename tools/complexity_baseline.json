@@ -71,10 +71,6 @@
   "cc": 18,
   "stmts": 0
  },
- "host/emu/emulator.py::main": {
-  "cc": 0,
-  "stmts": 54
- },
  "host/emu/world.py::World._arrive.fn": {
   "cc": 18,
   "stmts": 0

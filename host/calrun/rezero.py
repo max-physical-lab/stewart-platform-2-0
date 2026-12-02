@@ -22,13 +22,14 @@ done (no answer, a refused rollback), `pending` stays, `state` says "unknown", a
 
 from __future__ import annotations
 
+import logging
 import contextlib
 import math
-import sys
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
+from host import jsonlog
 import numpy as np
 
 from host.link import calmodel
@@ -208,7 +209,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
             if op.moved and op.op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
                 _hold(m, store, op.op_id, f"rollback failed ({undo_err})", ACTOR, origin)
             else:
-                print(f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open", file=sys.stderr, flush=True)
+                jsonlog.event(logging.getLogger(__name__), logging.ERROR, "rollback_failed", f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open")
         raise
 
 

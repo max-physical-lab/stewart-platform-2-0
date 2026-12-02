@@ -22,7 +22,7 @@ The construction is host/served/realbuild.py's (`build`, re-exported here)."""
 
 from __future__ import annotations
 
-import sys
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -36,6 +36,7 @@ from host.base.threadguard import guarded
 from host.session import machsel
 from host.contract import verbs
 from core import paths
+from host import jsonlog
 from . import readypush, realcmd, realframe, realhold, realmodes, realmove, realrecord, realscripts, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
@@ -64,6 +65,9 @@ class _CommandEpoch(threading.local):
     epoch: int | None = None
 
 
+_LOG = logging.getLogger("host.served.reallive")
+
+
 class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -84,7 +88,7 @@ class RealLive:
         self.skip = None  # the skip monitor (host/calrun/skipmonitor.py): the crank rig's only (host/served/realbuild.py attach); None on a platform rig
         self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
         self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
-        self.ready = readypush.ReadyPush()  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
+        self.ready = readypush.ReadyPush(None if session is None else session.log)  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
@@ -143,7 +147,7 @@ class RealLive:
         try:
             certify.worker(self.session.ready()[0].signature)  # (a new worker's child builds in its own process: this returns at once)
         except Exception as e:  # noqa: BLE001 a warm-up only: the first certification starts the worker again and reports why it cannot
-            print(f"warm-up: the certify worker did not start: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            jsonlog.event(_LOG, logging.WARNING, "warmup_failed", f"warm-up: the certify worker did not start: {type(e).__name__}: {e}", worker="certify")
 
     @property
     def absent(self) -> bool:
@@ -164,7 +168,7 @@ class RealLive:
             try:  # (a recording under way is written with what it has: its worker is the old session's; best effort, as in the shutdown)
                 realsessionrec.finish(self, "closed")
             except Exception as e:  # noqa: BLE001 (said, not raised: the swap and the port's release below still follow)
-                print(f"demote: ending the recording failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                jsonlog.event(_LOG, logging.ERROR, "recording_end_failed", f"demote: ending the recording failed: {type(e).__name__}: {e}")
             old, self.session = self.session, Session.absent(why)
             self.stops.bind(self.session)  # (the freeze outlives the session: round 12 #145)
             try:
@@ -213,7 +217,7 @@ class RealLive:
         with self._pending_lock:
             self.pending_release.append(token)
             n = len(self.pending_release)
-        print(f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them", file=sys.stderr, flush=True)
+        jsonlog.event(_LOG, logging.WARNING, "release_pending", f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them", pending=n)
 
     def retry_pending_release(self) -> None:
         """Retries the pending releases, once each, one retry at a time (an old relink's retry, still running after its join timed out, can run
@@ -342,7 +346,7 @@ class RealLive:
         try:
             self._out(realcmd.refused(msg, why, page))
         except Exception as e:  # noqa: BLE001 the page cannot be told; the Stop is the thing that must go on
-            print(f"dropped command's refusal not sent: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            jsonlog.event(_LOG, logging.WARNING, "refusal_not_sent", f"dropped command's refusal not sent: {type(e).__name__}: {e}")
 
     # ---- the session's end ----
     def _guarded(self, fn, name: str):
@@ -355,7 +359,7 @@ class RealLive:
         if self.fatal:
             return
         self.fatal = True
-        print(f"fatal: {message}", file=sys.stderr, flush=True)  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
+        jsonlog.event(_LOG, logging.CRITICAL, "fatal", f"fatal: {message}")  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
         # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
         self._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
         self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
@@ -382,10 +386,10 @@ class RealLive:
                     realsessionrec.finish(self, "closed")  # (best effort: the process may end before its worker has written)
                     self.session.close(stop=True)
                 except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
-                    print(f"shutdown: closing the session failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                    jsonlog.event(_LOG, logging.ERROR, "shutdown_close_failed", f"shutdown: closing the session failed: {type(e).__name__}: {e}")
                 finally:
                     if self.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
-                        print(f"shutdown: still running after stop: {', '.join(self.pending_stop)}; the port claim is kept", file=sys.stderr, flush=True)
+                        jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.pending_stop)}; the port claim is kept")
                     else:
                         self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
             realmodes.join_finishers(realmodes.close_finishers(self))  # the trial finishes still running: their evidence first (bounded); none starts after

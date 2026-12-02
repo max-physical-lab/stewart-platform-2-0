@@ -22,6 +22,7 @@ question is refused (400 {error}); anything else that fails is the host's
 
 from __future__ import annotations
 
+import logging
 import asyncio
 import json
 import threading
@@ -29,6 +30,7 @@ import traceback
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from host import jsonlog
 from aiohttp import web
 from host.base.poseio import body_pose, number
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
@@ -37,7 +39,6 @@ from host.base.worker import Worker  # (host.base is a leaf: the worker's proces
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
     from space.heat import Heat
     from space.report import Inspector
-
 
 
 class Failed(RuntimeError):
@@ -53,10 +54,12 @@ class Answers:
 
     def _get(self) -> tuple[Inspector, Heat]:
         from space.scene import read_scene, stamp  # the meshes load on the first question
+
         now = stamp()
         if self._inspector is None or self._heat is None or now != self._built:
             from space.heat import Heat  # lazy: defers numba
             from space.report import Inspector  # lazy: defers coal/numba
+
             self._inspector = Inspector(read_scene())  # read anew: the process's cache may hold the old
             self._heat, self._built = Heat(self._inspector), now
         return self._inspector, self._heat
@@ -128,6 +131,7 @@ INSPECTOR = web.AppKey("inspector", Remote)
 def handler(what: str, answer):
     """/api/<what>: answer(app, body) on a worker thread, as JSON; a refused
     question (not JSON, not an object, Refused) is the page's: 400 {error}."""
+
     async def handle(request: web.Request) -> web.Response:
         try:
             try:
@@ -143,9 +147,9 @@ def handler(what: str, answer):
             raise
         except Exception as e:  # noqa: BLE001 the host's: the page is told why, the log gets the trace
             traceback.print_exc()
-            return web.json_response({"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"},
-                                     status=500)
+            return web.json_response({"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"}, status=500)
         return web.Response(text=json.dumps(out, allow_nan=False), content_type="application/json")
+
     return handle
 
 
@@ -156,11 +160,13 @@ async def _close(app: web.Application) -> None:
 async def _warm(app: web.Application) -> None:
     """The worker started with the server and its collision meshes built by one question, in the background (the server serves
     meanwhile): on a cold hub the first target check took 5.80 s, the next ones 0.015 s (felix 11-30; host/served/realwarm.py)."""
+
     def first() -> None:
         try:
             app[INSPECTOR].ask("report", {"pose": [0.0] * 6})
         except Exception as e:  # noqa: BLE001 a warm-up only: the first question builds it, and says why it cannot
-            print(f"warm-up: the inspect worker not built ({type(e).__name__}: {e}); the first question builds it", flush=True)
+            jsonlog.event(logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: the inspect worker not built ({type(e).__name__}: {e}); the first question builds it")
+
     asyncio.get_running_loop().run_in_executor(None, first)
 
 
@@ -170,5 +176,4 @@ def handlers(app: web.Application) -> dict[tuple[str, str], Callable]:
     app.on_startup.append(_warm)
     app.on_cleanup.append(_close)
     ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)
-    return {("/api/inspect", "GET"): handler("inspect", ask("inspect")),
-            **{(f"/api/{what}", "POST"): handler(what, ask(what)) for what in ("report", "joint", "heat")}}
+    return {("/api/inspect", "GET"): handler("inspect", ask("inspect")), **{(f"/api/{what}", "POST"): handler(what, ask(what)) for what in ("report", "joint", "heat")}}

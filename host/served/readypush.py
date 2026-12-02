@@ -22,13 +22,19 @@ _frames), the page shows its `message` and nothing else reads it."""
 
 from __future__ import annotations
 
+import logging
 import re
 import sys
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from host import jsonlog
 from host.session import modegate
 
+if TYPE_CHECKING:
+    from host.link.linklog import EventLog
+
+_LOG = logging.getLogger("host.served.readypush")
 READY_FAILS = 10  # consecutive failures before the pages are told (once per streak)
 MSG_MAX = 200  # a printed or sent failure's length cap (characters)
 SUFFIX = " (the readiness is not updated; Balance may show its last state)"  # kept whole: the cut is before it
@@ -36,14 +42,16 @@ _NUMBERS = re.compile(r"[-+]?\d[\d.e+-]*")  # what varies from call to call in a
 SHAPES_MAX = 16  # the distinct failure shapes printed for one live: beyond it a failure is counted, not printed
 
 
-def say(msg: str) -> None:
-    """The failure's print. A stderr that cannot take it (full, closed, broken in any way) is no reason to stop the frames: dropped."""
+def say(msg: str, log: EventLog | None = None) -> None:
+    """The failure's log line (host/jsonlog.py). A stream that cannot take it (full, closed, broken in any way) is no reason to stop the
+    frames: the reason is recorded in the event log when one is given (`log`), and the frames go on."""
+    if sys.stderr is None:  # no stream: no line, and no fallback to stdout
+        return
     try:
-        if sys.stderr is None:  # print(file=None) would go to stdout: no stream, no print
-            return
-        print(msg, file=sys.stderr, flush=True)
-    except Exception:  # noqa: BLE001 any failure of the stream, RecursionError included
-        pass
+        jsonlog.event(_LOG, logging.WARNING, "readiness_failed", msg)
+    except Exception as e:  # noqa: BLE001 any failure of the stream, RecursionError included: recorded where it can be, else nothing is left to tell
+        if log is not None:
+            log.add("readiness_print_failed", why=_text(e))
 
 
 def _text(e: Exception) -> str:
@@ -63,7 +71,8 @@ def _text(e: Exception) -> str:
 class ReadyPush:
     """This live's readiness state: the revisions every stamp goes through (hello, requests, pushes) and the revision last sent."""
 
-    def __init__(self) -> None:
+    def __init__(self, log: EventLog | None = None) -> None:
+        self.log = log  # the live's event log: where a failure the stream cannot take is recorded (`say`)
         self.revs = modegate.Revisions()
         self.sent: int | None = None  # the revision last emitted (frame thread only: see the module docstring)
         self.shapes: set[str] = set()  # the failure shapes printed for this live (at most SHAPES_MAX)
@@ -107,7 +116,7 @@ class ReadyPush:
         shape = _NUMBERS.sub("#", full)[:MSG_MAX]
         if shape not in self.shapes and len(self.shapes) < SHAPES_MAX:
             self.shapes.add(shape)
-            say(full[:MSG_MAX])
+            say(full[:MSG_MAX], self.log)
 
     def _told(self, full: str, out: Callable[[dict], None]) -> None:
         if self.fails >= READY_FAILS and not self.told:

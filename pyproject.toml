@@ -131,6 +131,7 @@ strict = [
     "host/contract/__init__.py",
     "host/cranklevel/__init__.py",
     "host/emu/__init__.py",
+    "host/jsonlog.py",
     "host/link/__init__.py",
     "host/link/wireframe.py",
     "host/machine/__init__.py",
@@ -345,6 +346,6 @@ layers = [
     "cal : contract : rules : safety : tapes",
     "emu : machine : sense : world",
     "link",
-    "base",
+    "base : jsonlog",
 ]
 exhaustive = true

@@ -23,6 +23,7 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 
 from __future__ import annotations
 
+import logging
 import asyncio
 import json
 import os
@@ -33,6 +34,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from host import jsonlog
 from aiohttp import web
 from aiohttp.web_runner import GracefulExit
 from hwc.serve import gzipped, qos
@@ -86,8 +88,10 @@ def fatal_exit(flush_s: float = 0.5) -> None:
 
 async def _hangup(app: web.Application) -> None:
     """SIGHUP ends the server as SIGTERM does (aiohttp handles only SIGINT and SIGTERM): the session closes, the drives are told stop."""
+
     def graceful() -> None:
         raise GracefulExit
+
     asyncio.get_running_loop().add_signal_handler(signal.SIGHUP, graceful)
 
 
@@ -142,7 +146,7 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
 }
 # a mount that serves a folder (its files are not table rows: the rows name the prefix's routes, host/tools/routetable.py)
 STATIC_MOUNTS: dict[str, Callable[[MountCtx], object]] = {
-    "runs": lambda c: c.app.router.add_static("/runs/", c.runs),  # /runs/: the recorded runs' folder
+    "runs": lambda c: c.app.router.add_static("/runs/", c.runs)  # /runs/: the recorded runs' folder
 }
 
 
@@ -157,8 +161,7 @@ def _register(app: web.Application, rows: tuple[routetable.Route, ...], handlers
         adders[method](path, handlers[(path, method)])
 
 
-def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None = None, machine: machsel.MachineSpec | None = None,
-             opening: Opening | None = None) -> web.Application:
+def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None = None, machine: machsel.MachineSpec | None = None, opening: Opening | None = None) -> web.Application:
     """prewarm: build the session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
@@ -181,16 +184,18 @@ def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None =
 
 
 def main() -> None:
+    jsonlog.configure()  # the host's one log format (host/jsonlog.py): every log line from here on is a JSON object on stderr
     check = "--check" in sys.argv  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit
     port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
     if check:
         from host.tools import preflight  # lazy: keeps host.server startup unchanged
+
         result = preflight.check(spec, camera=opening.camera)  # (the camera spec the hub opens with)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)
     reallive.FATAL_EXIT = fatal_exit
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
-    print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
+    jsonlog.event(logging.getLogger(__name__), logging.INFO, "serving", f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)")
     run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening), host=host, port=port, print=None)
 
 

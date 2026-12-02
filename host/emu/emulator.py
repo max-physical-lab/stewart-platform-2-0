@@ -23,6 +23,7 @@ bus-off and error frames (the buses are hw/can.py's), a wiring other than the id
 
 from __future__ import annotations
 
+import logging
 import argparse
 import fcntl
 import json
@@ -40,6 +41,7 @@ import time
 import tty
 
 
+from host import jsonlog
 from host.emu import board as B
 from host.emu import geomsim
 from host.emu.plants import MujocoPlant
@@ -62,6 +64,7 @@ UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ri
 # (11-30, a session at scale 1, 40 power commands with the ring's per-frame refusals in: ungated 2 lost their REPLY, 3 bad frames, 2 links
 # lost; gated at 512, none)
 PTY_HELD = 512
+
 
 class Emulator:
     def __init__(self, board: B.Board, clock: Clock, cam=None, world=None, room=lambda: UP_HELD):
@@ -110,7 +113,6 @@ class Emulator:
         elif a[0] == "reboot":
             self.board.reboot(int(a[1]))
         elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
-
             act, msg = parse_ball(line)
             try:
                 if self.cam is None:
@@ -124,8 +126,7 @@ class Emulator:
             reply = {"refused": "the crude plant has no world to disturb (--plant mujoco)"} if self.world is None else self.world.command(msg)
             print("EMU_DISTURB " + json.dumps(reply), flush=True)
         else:
-            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | reboot <cause> | ball <act> [json] "
-                             "(--camera-fd) | disturb <json>")
+            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>")
 
     def _plant_now(self) -> float:
         """The plant s the segment's line is at (where the world should be). Uncapped on purpose: a world that the cap holds back still paces
@@ -170,7 +171,7 @@ class Emulator:
             if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then the ring (set_room above)
                 if self.board.ghost is not None:
                     try:
-                        n = 0 if self.pending else tp.write_some(out[:self.room()])
+                        n = 0 if self.pending else tp.write_some(out[: self.room()])
                     except LinkClosed:
                         n = 0
                     self.stats["up"] += n
@@ -207,7 +208,6 @@ class Emulator:
                 w._emit()
                 self.stats["down"] += len(data)
 
-
     def _usb_rx(self, tp: FdTransport, stop: threading.Event) -> queue.SimpleQueue:
         """The G474's USB receive: on the board an interrupt puts the PC's packets in a ring while the main loop runs, so a write from the
         PC never waits on it. Here a thread drains the pty into a queue the serving loop takes from at its plant time (read in that loop,
@@ -225,6 +225,7 @@ class Emulator:
                 except (LinkClosed, OSError, ValueError) as e:  # (the serving loop raises it, as its own read did)
                     rx.put(e if isinstance(e, LinkClosed) else LinkClosed(str(e)))
                     return
+
         threading.Thread(target=run, name="emu-usb-rx", daemon=True).start()
         return rx
 
@@ -238,8 +239,8 @@ class Emulator:
                 got = self._plant_now()
                 self._rx_buf += data
                 while (i := self._rx_buf.find(0)) >= 0:
-                    frame = bytes(self._rx_buf[:i + 1])
-                    del self._rx_buf[:i + 1]
+                    frame = bytes(self._rx_buf[: i + 1])
+                    del self._rx_buf[: i + 1]
                     rx.put((self._stamp(frame[:-1], got), frame))
                 if len(self._rx_buf) > 2 * wire.MAX_FRAME:  # (no delimiter in a frame's length: noise, passed on as it came)
                     rx.put((self._stamp(b"", got), bytes(self._rx_buf)))
@@ -280,8 +281,10 @@ class Emulator:
 
 def pty_room(slave: int):
     """What the pty's input queue has left of PTY_HELD, now (the host's unread bytes: FIONREAD on the slave)."""
+
     def room() -> int:
         return max(0, PTY_HELD - struct.unpack("i", fcntl.ioctl(slave, termios.FIONREAD, b"\0\0\0\0"))[0])
+
     return room
 
 
@@ -293,7 +296,8 @@ def open_pty() -> tuple[FdTransport, str, int]:
     return FdTransport(master, drop_when_full=True), os.ttyname(slave), slave
 
 
-def main(argv=None) -> None:
+def _parse(argv) -> argparse.Namespace:
+    """The emulator's command line."""
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--ball", default="golf")
     ap.add_argument("--plant", default="mujoco", choices=("mujoco", "crude"))
@@ -304,14 +308,22 @@ def main(argv=None) -> None:
     ap.add_argument("--camera-fd", type=int, default=None, help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)")
     ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
     ap.add_argument("--camera-marks", action="store_true", help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball")
-    ap.add_argument("--geometry", default="identified", choices=("identified", "cad"),
-                    help="the legs the machine is built on: identified (host/emu/geomsim.py, when the real machine's fit has exported one) or cad")
-    args = ap.parse_args(argv)
+    ap.add_argument(
+        "--geometry",
+        default="identified",
+        choices=("identified", "cad"),
+        help="the legs the machine is built on: identified (host/emu/geomsim.py, when the real machine's fit has exported one) or cad",
+    )
+    return ap.parse_args(argv)
+
+
+def main(argv=None) -> None:
+    jsonlog.configure()  # the host's one log format (host/jsonlog.py): the emulator's stderr lines are JSON too
+    args = _parse(argv)
     ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]
     lash = None if ident is None else ident["lash"]
-    print(f"emulator geometry: {'identified' if mech is not None else 'CAD'}"
-          f"{'' if lash is None else ', with the drives backlash'}", file=sys.stderr, flush=True)
+    jsonlog.event(logging.getLogger(__name__), logging.INFO, "geometry", f"emulator geometry: {'identified' if mech is not None else 'CAD'}{'' if lash is None else ', with the drives backlash'}")
     board = B.build(args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash, keep=KEEP)  # runs for days: bounded records
     clock = Clock(args.timescale, args.clock)
     cam = None
@@ -335,6 +347,7 @@ def main(argv=None) -> None:
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     signal.signal(signal.SIGUSR1, lambda *_: setattr(emu, "mute", not emu.mute))
     signal.signal(signal.SIGUSR2, lambda *_: setattr(emu, "deaf", not emu.deaf))
+
     def commands() -> None:
         try:
             for line in sys.stdin:
