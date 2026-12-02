@@ -4,7 +4,7 @@
 // sliders' or the host's target), the page's mode and the host's words (hello: h).
 import { cameraPanel } from './camera.js';
 import { drivesPanel, trackingPanel } from './drives.js';
-import { legLag } from './legbars.js';
+import { legLag } from '../chart/legbars.js';
 import { timelinePanel } from './timeline.js';
 import { balanceInputs, progress, status } from '../status.js';
 import { ang, dist } from '../units.js';

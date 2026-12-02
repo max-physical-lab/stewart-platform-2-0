@@ -1,11 +1,11 @@
-// Each leg's crank lag (web/control/panels/legbars.js): the host's crank command minus the encoders',
+// Each leg's crank lag (web/control/chart/legbars.js): the host's crank command minus the encoders',
 // in degrees, the same for a simulated frame and a real one; none while either side is unknown.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
 
 install();
-const { legBars, legLag } = await import('../web/control/panels/legbars.js');
+const { legBars, legLag } = await import('../web/control/chart/legbars.js');
 
 const R = Math.PI / 180;
 const Q = [0.1, -0.2, 0.3, 0, 0.05, -0.05];

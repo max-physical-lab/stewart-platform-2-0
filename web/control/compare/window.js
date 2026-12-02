@@ -1,12 +1,12 @@
 // The Compare window: the shadow's numbers on the desk, beside the instruments. Small: the state chip, the
-// window's rms and its delay. Medium: each leg's residual (res.now, web/control/panels/legbars.js), the window's max and bias, the pose residual,
+// window's rms and its delay. Medium: each leg's residual (res.now, web/control/chart/legbars.js), the window's max and bias, the pose residual,
 // the anchor's age, coverage and lag, what the shadow does not model, a 10 s chart of the shadow's residual and the command lag, and
 // Shadow on/off (the `shadow` verb, free). Shown only where the host has a shadow (configure); a sim page never builds it.
 // Angles arrive in radians (the metrics module) and are shown in degrees.
 import { setVar } from '../style.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
 import { timeChart } from '../chart/timechart.js';
-import { legBars, legLag } from '../panels/legbars.js';
+import { legBars, legLag } from '../chart/legbars.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, put } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
