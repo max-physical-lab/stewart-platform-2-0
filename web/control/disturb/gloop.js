@@ -1,15 +1,15 @@
+import { policy } from '../policy.js';
 // A wiggle read as a frequency (no DOM; tests/disturb_gesture.test.mjs): the last seconds of the level the hand
 // streams, projected on the axis it moves along, are an oscillation if the level crosses its own mean enough times.
 // L while dragging loops it as a periodic load at that frequency; holding L and speeding up reads a second frequency
 // and makes it a chirp.
-export const WINDOW_MS = 2500; // the stretch of the hand that counts
 const MIN_CROSSINGS = 3; // 1.5 cycles
 const MIN_SPAN = 0.15; // peak-to-peak, against the stream's cap, below which the hand is only shaking a little
 
 // samples: [{t (ms), v: [x, y, z]}] in time order; cap: the stream's top. {f (Hz), amp, axis (unit, world)} | null
 export function analyse(samples, cap) {
   const t1 = samples.length ? samples[samples.length - 1].t : 0;
-  const w = samples.filter((s) => t1 - s.t <= WINDOW_MS);
+  const w = samples.filter((s) => t1 - s.t <= policy.gesture.window);
   if (w.length < 8 || t1 - w[0].t < 400) return null;
   // the principal axis of the level (2-D power iteration on the covariance; a torque is all z)
   const z = w.every((s) => Math.hypot(s.v[0], s.v[1]) < 1e-9);

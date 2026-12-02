@@ -6,9 +6,10 @@
 // frequency; Wind sends a gust on release. Shift on release holds in any kind. Every command is a host primitive
 // (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
 // the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (drag.js) never gets it.
-import { BEAT_MS, DIRS, SEND_MS, axisWord, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
+import { policy } from '../policy.js';
+import { DIRS, axisWord, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
   sendBuilt, streamMsg } from './gmodel.js';
-import { analyse, WINDOW_MS } from './gloop.js';
+import { analyse } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
 import { ESC, onEscape } from '../pointer.js';
 import { num } from 'hwc/ui/format.js';
@@ -45,9 +46,9 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     timer = 0;
     if (queued) { hand(() => streamMsg(queued)); queued = null; lastSent = performance.now(); }
   }
-  function stream(vec) { // at most one a SEND_MS, the last one always; repeated while the hand rests (the host lets a
+  function stream(vec) { // at most one a policy.gesture.send, the last one always; repeated while the hand rests (the host lets a
     press.last = queued = vec; // stream go after TTL of silence: the page that stopped, not the one that holds still)
-    const wait = SEND_MS - (performance.now() - lastSent);
+    const wait = policy.gesture.send - (performance.now() - lastSent);
     if (wait <= 0) flush();
     else if (!timer) timer = setTimeout(flush, wait);
   }
@@ -136,7 +137,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (S().kind === 'wind') return true;
     if (!hand(() => startMsg(p.T, p.hit.xy))) { if (press === p) endPress(false); return false; }
     p.streaming = true;
-    beat = setInterval(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, BEAT_MS);
+    beat = setInterval(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, policy.gesture.beat);
     return true;
   }
   function drag(p, e) {
@@ -148,7 +149,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     const Q = p.T.kind === 'torque' ? null : picker.flat(e, p.hit.P.z); // the cursor's projection on the plate's plane
     const t = performance.now();
     p.samples.push({ t, v: vec });
-    while (p.samples.length && t - p.samples[0].t > 1.5 * WINDOW_MS) p.samples.shift();
+    while (p.samples.length && t - p.samples[0].t > 1.5 * policy.gesture.window) p.samples.shift();
     const wave = analyse(p.samples, cap);
     if (s.kind === 'sine' && wave && !p.loop) enterLoop(p, wave); // a wiggle is a loop by itself
     if (p.loop) { // the hand's frequency now is the loop's: shown, not sent

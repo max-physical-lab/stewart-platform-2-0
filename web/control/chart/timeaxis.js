@@ -1,4 +1,5 @@
 // The time charts' arithmetic (chart/timechart.js draws): pure, no DOM.
+import { policy } from '../policy.js';
 import { num } from 'hwc/ui/format.js';
 
 // Every time chart shows the same history (one sample per host frame, by
@@ -6,7 +7,7 @@ import { num } from 'hwc/ui/format.js';
 // the WINDOW slider on a log scale from SPAN_MIN to SPAN_MAX, continuously.
 export const SPAN_MIN = 1; // s
 export const SPAN_MAX = 60; // s: the history kept
-export const HOLD = 1; // s of data time an auto scale stays bigger than needed before it shrinks
+ // s of data time an auto scale stays bigger than needed before it shrinks
 
 // The WINDOW slider, 0..1 <-> span s, log.
 export const spanOf = (u) => SPAN_MIN * (SPAN_MAX / SPAN_MIN) ** Math.min(1, Math.max(0, u));
@@ -53,7 +54,7 @@ export const stride = (n, px) => Math.max(1, Math.floor(n / Math.max(1, px)));
 
 // The y range of a chart. range: [lo, hi] fixed; {floor}: 0 to an automatic
 // top; {sym}: −top to top (top ≥ floor/sym, 1-2-5 steps). An automatic top
-// grows at once and shrinks only after the data have needed less for HOLD s.
+// grows at once and shrinks only after the data have needed less for policy.chart.holdS s.
 // -> scale(values iterable, now) -> [lo, hi]
 export function scaler(range) {
   if (Array.isArray(range)) return () => range;
@@ -65,7 +66,7 @@ export function scaler(range) {
     const want = nice(Math.max(m, 1e-9)); // nothing above 0: a tiny scale, never an empty one
     if (want >= top) { top = want; under = null; } else {
       under ??= now;
-      if (now - under >= HOLD || now < under) { top = want; under = null; }
+      if (now - under >= policy.chart.holdS || now < under) { top = want; under = null; }
     }
     return both ? [-top, top] : [0, top];
   };

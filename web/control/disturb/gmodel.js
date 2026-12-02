@@ -3,13 +3,12 @@
 // and the policy says which tool, pause and key take a press. The caps are the host's (hello.sim.disturb.gesture),
 // scaled by the card's percentage (view.js); the page only turns a hand into numbers and a mode into a message.
 
+import { policy } from '../policy.js';
 import { round, sig } from 'hwc/ui/format.js';
 import { cmd } from '../proto/cmd.js';
 
 export const CHARGE_S = 1.2; // s held for the full hit
 export const MIN_PX = 4; // px a drag must travel to have a direction
-export const SEND_MS = 33; // the stream is sent at most this often
-export const BEAT_MS = 200; // ...and repeated this often while the hand rests (the host's TTL is 1 s)
 export const MOUSE_PX = 10; // px of travel that makes a mouse press a drag
 export const TOUCH_PX = 14; // ...and a finger's (less exact)
 

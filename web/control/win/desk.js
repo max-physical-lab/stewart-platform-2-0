@@ -191,7 +191,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       // the windows as the DOM now measures them: a clash left (heights that settled after the plan was made) lays out again, a few times
       unclear = arrange(r) ? 0 : unclear + 1;
       if (unclear && unclear <= 4) later(true);
-    }, unclear ? 250 : 0);
+    }, unclear ? policy.desk.relayout : policy.desk.coalesce);
   };
 
   // the user's windows: the one just moved or sized (id) and those already theirs (their anchor and size follow);

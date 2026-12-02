@@ -12,10 +12,11 @@
 // the drawing buffer is still valid, then the main view clears over it. The
 // pass may be the draw that refreshes the shadow map, without what it hides:
 // fine while nothing outside the model casts a shadow (ghost, heat: none).
+import { policy } from './policy.js';
 import { el } from './ui.js';
 import { token } from 'hwc/shared/tokens.js';
 
-const SHOT_MS = 29; // a moving model is shot at most this often: every other frame at 60 Hz
+ // a moving model is shot at most this often: every other frame at 60 Hz
 
 // -> {canvas, show(on) (drawn only while shown), fit() (after its box changed), mark(px), spec (rig.json camera)}
 export function eyeView(app) {
@@ -65,7 +66,7 @@ export function eyeView(app) {
   // Inside every main draw. The camera is fixed to the frame, so its picture
   // only changes when the model moved (look/stage.js version()), the mark
   // did, the window or the theme changed, or it opened. A moving model is
-  // shot at most every SHOT_MS, and not in a draw that also redraws the
+  // shot at most every policy.eyeview.shot, and not in a draw that also redraws the
   // shadow map (the two share out the frames); a held-back shot asks for a
   // later draw, so the last pose is always shown, with its shadow.
   const vp = new THREE.Vector4(), sc = new THREE.Vector4(), px = new THREE.Vector4();
@@ -79,7 +80,7 @@ export function eyeView(app) {
     const version = v.stage.version(), now = performance.now(), since = now - last;
     if (!dirty) {
       if (!stale && version === shot) return;
-      const hold = since < SHOT_MS ? SHOT_MS - since : renderer.shadowMap.needsUpdate && since < 2 * SHOT_MS ? 1 : 0;
+      const hold = since < policy.eyeview.shot ? policy.eyeview.shot - since : renderer.shadowMap.needsUpdate && since < 2 * policy.eyeview.shot ? 1 : 0;
       if (hold) { v.later(hold); return; }
     }
     dirty = false;

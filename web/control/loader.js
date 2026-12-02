@@ -4,13 +4,13 @@
 // steps, each stage's time, a failure in red, a stall in amber. Page code:
 // the files the browser has fetched so far, counted and summed (resource
 // timing; no total: the module graph is not known ahead). Drawn once per
-// animation frame, and every POLL_MS (a stall's clock runs while nothing
+// animation frame, and every policy.loader.poll (a stall's clock runs while nothing
 // arrives); finish() logs each stage's time and takes the bar away.
+import { policy } from './policy.js';
 import { el } from 'hwc/ui/dom.js'; // the kit's plumbing only (dom.js, format.js; never ui.js): this file draws before the page's own code loads
 import { num } from 'hwc/ui/format.js';
 import { makeStartup, mb } from './startup.js';
 
-const POLL_MS = 500;
 export const startup = makeStartup();
 const root = document.getElementById('loading');
 const fill = /** @type {HTMLElement} */ (root.querySelector('.ld-bar i')), line = root.querySelector('.ld-now'), list = root.querySelector('.ld-stages');
@@ -36,7 +36,7 @@ seen.observe({ entryTypes: ['resource'] });
 export function draw() {
   if (!queued) { queued = true; requestAnimationFrame(render); }
 }
-const poll = setInterval(render, POLL_MS);
+const poll = setInterval(render, policy.loader.poll);
 
 function render() {
   queued = false;

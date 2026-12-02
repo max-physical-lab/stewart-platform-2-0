@@ -17,6 +17,7 @@
 // along its axis with them fixed): otherwise it is stale, dimmed and not
 // clamped to (the host's walk stops at the wall) until the new ones come.
 // What the target does to the machine is the mode's business (main.js).
+import { policy } from './policy.js';
 import { SOFT, current } from './band.js';
 import { makeTarget } from './target.js';
 import { AXES, usableReach } from './poseaxes.js';
@@ -27,7 +28,7 @@ import { button, el, lockNode, put, retitle, slider } from './ui.js';
 import { inlineNote, reasonSlot, stateWord } from './notice/index.js';
 
 const NO_REACH = 'the machine reports no usable reach: the sliders wait for it';
-const ADOPT_MS = 250; // an adopted target asks for its walls once it has rested this long
+ // an adopted target asks for its walls once it has rested this long
 const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES[k][0]}-ink)` });
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
@@ -127,7 +128,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     place(p);
     apply(true);
     clearTimeout(adopting); // its walls once it rests (another page's drag moves it every frame)
-    adopting = setTimeout(() => owe('ask'), ADOPT_MS);
+    adopting = setTimeout(() => owe('ask'), policy.pose.adopt);
   }
   place(pose); // the sliders read 0: home
   readout();

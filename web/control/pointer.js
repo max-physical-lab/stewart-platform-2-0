@@ -1,3 +1,4 @@
+import { policy } from './policy.js';
 // The one owner of a press on the 3D view. Every handler that wants the canvas — the plate drag (drag.js), the hands
 // (disturb/gesture.js) — registers here as an owner of one tool and nothing else
 // listens on the canvas. Two tools, one always on: Move (the pose handles: the plate drag) and Disturb (the force
@@ -16,8 +17,7 @@
 // why() -> the reason Move cannot be used (null: no reason given); say(text) shows a reason the user asked for (a key).
 // A press travelling more than TAP px is a drag (drag.js); at most TAP px is a tap. Both sides use this one test.
 export const TAP = 5;
-const HOLD_MS = 350; // a key held this long is borrowed, not chosen
-const HOVER_MS = 50;
+ // a key held this long is borrowed, not chosen
 
 // The Escape stack, highest prio first (equal prio: registration order). fn() returns true when it claimed the key
 // (the walk stops there); false lets the next one run. Subscribe with onEscape; the returned function unsubscribes.
@@ -84,7 +84,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
   // the window lost the keyboard or the pointer (alt-tab, a dialog): no release or key-up will come
   function lost() {
     cancel();
-    if (borrowed) { const b = borrowed; borrowed = null; if (performance.now() - b.t0 >= HOLD_MS) use(b.back); } // a held key goes back
+    if (borrowed) { const b = borrowed; borrowed = null; if (performance.now() - b.t0 >= policy.pointer.hold) use(b.back); } // a held key goes back
     down = null;
   }
 
@@ -124,7 +124,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
     if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP) down = null;
     if (e.target !== canvas || e.buttons) { if (over) leaveHover(); return; }
     const now = performance.now();
-    if (now - lastHover < HOVER_MS) return;
+    if (now - lastHover < policy.pointer.hover) return;
     lastHover = now;
     let cur = null, who = null;
     for (const o of owners) if (o.tool === tool() && (cur = o.hover?.(e) ?? null)) { who = o; break; }
@@ -164,7 +164,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
   });
   window.addEventListener('keyup', (e) => {
     if (!borrowed || e.key.toLowerCase() !== borrowed.key) return;
-    if (performance.now() - borrowed.t0 < HOLD_MS) { borrowed = null; return; } // a tap: the pick stays
+    if (performance.now() - borrowed.t0 < policy.pointer.hold) { borrowed = null; return; } // a tap: the pick stays
     borrowed.done = true; // a hold: back to the tool it was, now or when the press ends
     if (!active) finish();
   });

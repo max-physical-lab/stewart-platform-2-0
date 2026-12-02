@@ -4,6 +4,7 @@
 // Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:
 // a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
+import { policy } from './policy.js';
 import { ARM_MS, arming, busyAnnounce, button, el, num, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
@@ -32,14 +33,14 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
   const take = tag(button('Take control', () => {
     const m = takeMsg(view);
     if (!m) return;
-    if (m.action === 'take' && !arm.press('take')) { paint(); later(paint, ARM_MS); return; } // the first press arms; its label reverts at ARM_MS (one shot)
+    if (m.action === 'take' && !arm.press('take')) { paint(); later(paint, policy.notice.arm); return; } // the first press arms; its label reverts at ARM_MS (one shot)
     arm.disarm();
     cmd.run(send, 'claim', m.action ?? null, { who: WHO, you }, refused); // you: the page's id, which the lease frame names its holder by // the send begins the wait (inflight: a frame that shows this page holding it, a refusal, or the lapse)
     paint();
   }, { shape: 'pill', title: 'take control of the machine from the page that drives it', attrs: { hidden: '' } }), 'claim.take', 'lease.take');
   const root = el('div', { class: 'sec lease' }, el('b', {}, 'DRIVER'), word, take);
   // renewMs is 1000 until the hello sets it; renew() does nothing before a hello (`you` is null, so view.mine is false): the 1000 is never used
-  let you = null, renewMs = 1000, view = leaseView(null, null), lastClaim = -Infinity, timer = 0;
+  let you = null, renewMs = policy.lease.renew, view = leaseView(null, null), lastClaim = -Infinity, timer = 0;
   let takeKey = 'claim.take'; // the command the take's busy asks (its end's words)
   const arm = arming(clock); // a hand-over's two presses (ui.js)
 
@@ -68,7 +69,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
       // a paused session sends no frames: the renewals go on without them (each renewal checks its own gap). The tick is a quarter of the
       // interval, so a renewal due between two ticks is at most a quarter late (a tick at the interval could land just before the due time
       // and wait a whole interval more)
-      timer = every(renew, renewMs / 4);
+      timer = every(renew, renewMs / policy.lease.ticksPerRenewal);
     },
     frame(f) { view = leaseView(f, you); paint(); renew(); },
     renew,

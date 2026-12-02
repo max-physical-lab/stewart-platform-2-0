@@ -4,6 +4,7 @@
 // [x, y, z mm, roll, pitch, yaw deg] about pose 0 (twin.setPose's); the
 // world is the scene's (mm, z up); yaw turns about the platform's center
 // (rig.platform.center moved by the pose's xyz: kin/math.js poseT).
+import { policy } from './policy.js';
 import { DEG_PER_RAD } from '../shared/units.js';
 
 const PARALLEL = 1e-6; // |ray·normal| below this: the ray runs along the plane, no hit
@@ -48,7 +49,7 @@ export const dragKind = (e) => (e.shiftKey ? 'z' : e.altKey ? 'yaw' : 'xy');
 // settler(ms): after a drop, the host's target once it has stopped changing
 // for `ms` (its walks along the wall come back corner by corner): arm() at
 // the drop, see(target) every frame -> the target to take, once, or null.
-export function settler(ms = 300, now = () => performance.now()) {
+export function settler(ms = policy.drag.settle, now = () => performance.now()) {
   let since = null, last = null;
   return {
     arm() { since = now(); last = null; },

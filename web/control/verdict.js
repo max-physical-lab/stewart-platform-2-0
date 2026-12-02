@@ -1,13 +1,13 @@
 // The verdict protocol (target.js's): one question to the host about a pose (POST /api/place), its answer, and the note a verdict
 // leaves. No state and no clock here: target.js holds what the answers mean. A verdict is {ok, joints} | {refused, failed, why} |
 // {noAnswer, error}; no answer is never a refusal.
+import { policy } from './policy.js';
 import { outOfReach } from './status.js';
 
-export const TIMEOUT_MS = 5000; // a question's deadline, both its tries
 export const SURE = { ok: true }; // a sure input's standing until its answer
 export const same = (a, b) => a.length === b.length && a.every((x, k) => Math.abs(x - b[k]) < 1e-9);
 const noAnswer = (e) => ({ noAnswer: true,
-  error: e?.name === 'TimeoutError' ? `none in ${TIMEOUT_MS / 1000} s` : (e?.message ?? String(e)) });
+  error: e?.name === 'TimeoutError' ? `none in ${policy.verdict.timeout / 1000} s` : (e?.message ?? String(e)) });
 
 // One question about `pose`: from the last pose that closed (its branch); if
 // that way is refused, from pose 0 (as rig.js and the host's report). A

@@ -1,4 +1,5 @@
 import { cmd } from './proto/cmd.js';
+import { policy } from './policy.js';
 import { inflight } from './proto/inflight.js';
 import { route } from './window/defineWindow.js';
 export { route };
@@ -7,13 +8,13 @@ export { route };
 // shows the words (the host's, as sent: it strips the command's own prefix); a command no window owns goes to the Now panel (`fallback`).
 // A refused mode is followed (the page takes the host's mode again). A refused stream is moot when this page is no longer in Stream
 // (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on the next frame, or
-// LATE_MS on when no frame comes (paused).
+// policy.refusals.late on when no frame comes (paused).
 // windows: Map id → window (defineWindow); fallback(text): the Now panel's alarm; mode(): this page's mode; shown(id): the window is on the
 // desk and its panel wants it. A refusal of a window that is not shown is said on Now as well: the owner records it too (for when it shows).
 export function makeRefusals({ windows, fallback, mode, shown = (/** @type {string} */ _id) => true }) {
-  const LATE_MS = 300; // no frame comes (paused): judged anyway
+   // no frame comes (paused): judged anyway
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
-  let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
+  let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or policy.refusals.late on)
   const judge = () => {
     clearTimeout(lateTimer);
     const r = lateStream;
@@ -33,7 +34,7 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
       if (r.re !== 'stream') { report(r); return; }
       lateStream = r;
       clearTimeout(lateTimer);
-      lateTimer = setTimeout(judge, LATE_MS);
+      lateTimer = setTimeout(judge, policy.refusals.late);
     },
     frame() { if (lateStream) judge(); }, // the mode is this frame's now
     forget() { lateStream = null; }, // a new session (hello): a stream refused before it is not its business

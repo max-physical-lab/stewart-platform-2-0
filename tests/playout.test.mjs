@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_DELAY, makeHandOn } from '../web/control/playout.js';
+import { makeHandOn } from '../web/control/playout.js';
+import { policy } from '../web/control/policy.js';
 
 const FRAME = 1 / 60;
 
@@ -34,7 +35,7 @@ test('a bursty link: handed on FRAME apart, in order, after the second it takes 
   assert.deepEqual(got.map((g) => g[1]), [...Array(600).keys()]);
   const gaps = got.slice(120).map((g, j) => g[0] - got[119 + j][0]); // past the first 2 s
   assert.ok(Math.max(...gaps) < FRAME + 0.002, `max gap ${Math.max(...gaps)}`);
-  assert.ok(p.delay() > 0.1 && p.delay() <= MAX_DELAY);
+  assert.ok(p.delay() > 0.1 && p.delay() <= policy.playout.maxDelayS);
 });
 
 test('tick() reports whether frames are still held: true while some are, false once none is', () => {

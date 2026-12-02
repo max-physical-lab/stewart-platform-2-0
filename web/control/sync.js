@@ -1,3 +1,4 @@
+import { policy } from './policy.js';
 import { cmd } from './proto/cmd.js';
 
 // Agreeing with the host on shared state (control/main.js): pure, no DOM.
@@ -6,7 +7,7 @@ import { cmd } from './proto/cmd.js';
 // target is this page's (frame host.targetBy === hello.you), or for `ms`
 // after it sent one (until the host has taken it); otherwise the host's
 // target is drawn, whoever set it.
-export function leader(ms = 500, now = () => performance.now()) {
+export function leader(ms = policy.sync.leader, now = () => performance.now()) {
   let me = null, sent = -Infinity;
   return {
     hello(you) { me = you; sent = -Infinity; },

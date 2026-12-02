@@ -5,6 +5,7 @@
 // The bring-up's step list is the agent's (cal next, ident.bringup), not on the page. This module only reads while the window is on the
 // desk (active(on)): the mode's reads poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in
 // through reply(m) (link.js).
+import { policy } from '../policy.js';
 import { openGate } from '../gate/gate.js';
 import { has } from '../status.js';
 import { el, seg } from '../ui.js';
@@ -16,7 +17,6 @@ import { jobCard } from './job.js';
 import { legsCard } from './legs.js';
 import { visionCal } from './vision.js';
 
-const POLL_MS = 1500;
 const KEY = 'stewart.calibrate.mode';
 
 /** @param {object} desk (the library's desk: win/desk.js, library.js) @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
@@ -60,7 +60,7 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
     if (!on) return;
     reads();
     if (shown() === 'manual') read('history', { limit: 50 });
-    timer = setInterval(reads, POLL_MS);
+    timer = setInterval(reads, policy.calibrate.poll);
   };
   const paint = () => {
     modes.set(shown());

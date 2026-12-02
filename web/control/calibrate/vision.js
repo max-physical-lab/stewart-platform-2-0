@@ -12,6 +12,7 @@
 //             increments in any state (a move, Stream, Balance, Auto); the line under it says its last increments
 //   Download  every row this page has seen, as JSON or CSV
 // The page computes nothing: the rows are the host's (cal.vision {since}), polled while the window shows this mode.
+import { policy } from '../policy.js';
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { LEGS } from '../common.js';
@@ -24,8 +25,8 @@ import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
 
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
-const FAST_MS = 250; // the reads while the host is busy (its progress), instead of the window's poll
-const GAP = 5; // s: Live measures every ~1 s (FRAMES at 10 Hz and a judge); rows further apart are separate measurements, not one line
+ // the reads while the host is busy (its progress), instead of the window's poll
+ // s: Live measures every ~1 s (FRAMES at 10 Hz and a judge); rows further apart are separate measurements, not one line
 const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
 
 /** @param {{ send: (m: object) => void, onRefuse?: (r: { message: string }) => void, gate?: import('../gate/gate.js').Gate }} o (onRefuse: a poll the host's rows refuse; gate: the page's) */
@@ -34,9 +35,9 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   let since = null, trustPx = 2, limit = 0.6, fast = 0;
   const feed = makeFeed(MIN_SPAN, Infinity); // every row this page has seen (the host keeps the last hour; its log keeps all)
   const legs = chart(), px = chart();
-  timeChart(legs.canvas, feed, { unit: '°', range: { sym: 0.5 }, gap: GAP, dots: true, series: LEGS.map((i) => ({
+  timeChart(legs.canvas, feed, { unit: '°', range: { sym: 0.5 }, gap: policy.calibrate.liveGapS, dots: true, series: LEGS.map((i) => ({
     get: (s) => s.e?.[i] ?? null, color: `--leg${i}`, label: (s) => `L${i} ${num(s.e?.[i], 2)}` })) });
-  timeChart(px.canvas, feed, { unit: 'px', range: { floor: 1 }, gap: GAP, dots: true, get bands() { return [[trustPx, 1e9]]; },
+  timeChart(px.canvas, feed, { unit: 'px', range: { floor: 1 }, gap: policy.calibrate.liveGapS, dots: true, get bands() { return [[trustPx, 1e9]]; },
     series: [{ get: (s) => s.px, color: '--panel-ink', label: (s) => `rms ${num(s.px, 2)}` }] });
 
   const board = liveNode(el('p', { class: 'cal-board' }, '–'), 'polite');
@@ -61,7 +62,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 0);
+    setTimeout(() => URL.revokeObjectURL(a.href), policy.calibrate.revoke);
   };
   const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
   const csv = () => ['at,ok,why,' + LEGS.map((i) => `leg${i}_deg`).join(',') + ',rms_deg,rms_px,corners,trusted']
@@ -173,7 +174,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
         outcome.dataset.tone = res.ok ? 'ok' : 'bad';
       }
       clearTimeout(fast);
-      if (d.busy) fast = setTimeout(read, FAST_MS); // (the progress, at its pace: the window's poll is slower)
+      if (d.busy) fast = setTimeout(read, policy.calibrate.fast); // (the progress, at its pace: the window's poll is slower)
       paintBoard(d.last, d.busy);
       paintLast(d.last);
       paintTau(d.tau);

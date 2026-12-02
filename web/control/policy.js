@@ -1,5 +1,6 @@
-// The page's timing policy (Phase 3a): the one table of the page's waits. A timer the page starts takes its length from here; a new wait
-// is a new entry with the reason it is that long. Phase 7 moves the page's other timers in.
+// The page's timing policy: the one table of the page's time constants. A wait the page starts (a timer, a poll, a hold, a settle, a
+// window of data) takes its length from here; a new wait is a new entry with the reason it is that long. Units: ms unless the name says s.
+// tests/control_timing_ast.test.mjs fails a literal delay or a timing constant anywhere else in web/control.
 export const policy = Object.freeze({
   inflight: Object.freeze({
     // a command the host's next frame shows (a mode, the pause, the timescale, a Run's frame) — past this it lapsed and the page shows the host's again
@@ -16,6 +17,40 @@ export const policy = Object.freeze({
     reboot: 27000,
   }),
   // the notice timings (notice/index.js): how long a transient message holds. A refusal's words say for SAY, a Now alarm for ALARM (a sticky one's
-  // until the next), the desk's toast for TOAST. Each is the length the operator needs to read one line.
+  // until the next), the desk's toast for TOAST. Each is the length the operator needs to read one line. ARM: the two-press window (= hwc ui's ARM_MS, pinned equal by tests/control_timing_ast.test.mjs).
   notice: Object.freeze({ say: 4000, alarm: 8000, toast: 2600, arm: 3000 }),
+  // the desk's relayout: a queued arrangement waits this long when the last one left a clash (a late relayout), else runs as a task (0)
+  desk: Object.freeze({ relayout: 250, coalesce: 0 }),
+  // the lease: the page's renewal period before the host says it (hello.leaseRenewS, in s), and the renewal tick: a quarter of the interval,
+  // so a renewal due between two ticks is at most a quarter late
+  lease: Object.freeze({ renew: 1000, ticksPerRenewal: 4 }),
+  // the hub switcher's poll of /api/hubs: each machine's hub answers now or not
+  hub: Object.freeze({ poll: 3000 }),
+  // the start-up loader's redraw poll, and the stall cue (no progress for this long while a stage is active)
+  loader: Object.freeze({ poll: 500 }),
+  startup: Object.freeze({ stall: 15000 }),
+  // the calibration panel's poll of the vision reads; the reads while the host is busy (its progress) at their faster pace; the revoke of a
+  // download's object URL (0: after the download started); the live measure's gap in s (Live measures every ~1 s; rows further apart are separate)
+  calibrate: Object.freeze({ poll: 1500, fast: 250, revoke: 0, liveGapS: 5 }),
+  // the aim preview: asked at most this often while a slider moves (the host solves it: ~10–300 ms)
+  pitcher: Object.freeze({ preview: 120 }),
+  // an adopted target asks for its walls once it has rested this long
+  pose: Object.freeze({ adopt: 250 }),
+  // a stream refusal with no frame after it (paused): judged anyway
+  refusals: Object.freeze({ late: 300 }),
+  // the target's question: at most one every gap (≤ 30 Hz); a question's deadline (both its tries, verdict.js)
+  target: Object.freeze({ gap: 1000 / 30 }),
+  verdict: Object.freeze({ timeout: 5000 }),
+  // the gesture: the host stream at most every send, repeated every beat while the hand rests (the host's TTL is 1 s); the hand's window
+  gesture: Object.freeze({ send: 33, beat: 200, window: 2500 }),
+  // a moving model is shot at most every this (every other frame at 60 Hz)
+  eyeview: Object.freeze({ shot: 29 }),
+  // a key held this long is borrowed, not chosen; a hover is redrawn at most this often
+  pointer: Object.freeze({ hold: 350, hover: 50 }),
+  // the drop's settle (dragmath settler: the host's target once it has stopped changing for this long) and the leader's grace (sync.js)
+  drag: Object.freeze({ settle: 300 }),
+  sync: Object.freeze({ leader: 500 }),
+  // the chart: an auto scale stays bigger than needed for hold s before it shrinks; the playout's arrival window s and its delay cap s
+  chart: Object.freeze({ holdS: 1 }),
+  playout: Object.freeze({ windowS: 3, maxDelayS: 0.25 }),
 });

@@ -10,11 +10,11 @@
 // its next hello ends it again). The total is the
 // stages' fractions weighted by their durations measured on felix (STAGES),
 // and never goes back (a host build that restarts counts its steps again).
-// Stalled: active stages and no progress for STALL_MS.
+// Stalled: active stages and no progress for policy.startup.stall.
 
+import { policy } from './policy.js';
 import { num } from 'hwc/ui/format.js';
 
-const STALL_MS = 15000;
 // [id, label, weight: ms], a cold load of felix's page from oscar (2026-10-19, docs/process 272): the
 // page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request
 // compresses ~1 s), the host's cold build 3.0 s (after a deploy or restart; a reload finds it built:
@@ -30,7 +30,7 @@ const STAGES = [
   ['frame', 'first frame', 100],
 ];
 
-export function makeStartup({ stages = STAGES, now = () => performance.now(), stallMs = STALL_MS } = {}) {
+export function makeStartup({ stages = STAGES, now = () => performance.now(), stallMs = policy.startup.stall } = {}) {
   const all = stages.map(([id, label, weight]) => ({ id, label, weight, state: 'pending', frac: 0, detail: '',
     t0: null, t1: null }));
   const byId = new Map(all.map((s) => [s.id, s]));

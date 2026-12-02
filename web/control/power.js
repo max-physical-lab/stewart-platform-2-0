@@ -4,6 +4,7 @@
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
 // E-stop is never disabled (DV8). Its wording, corrected: refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent; a frame that shows the drives stopped confirms it (inflight), and when no frame or reply shows it within the ask wait (policy.inflight.ask, 2 s) the cue "sent — no answer from the host" is said in its own assertive node. Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
+import { policy } from './policy.js';
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { ARM_MS, arming, busyAnnounce, button, el, lockNode, retitle, tag } from './ui.js';
@@ -72,7 +73,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
     if (arm.press(what)) { go(); paint(); return; }
     paint();
-    later(paint, ARM_MS);
+    later(paint, policy.notice.arm);
   };
   const live = (what) => arm.live(what);
   // the node says busyText while its command asks (inflight), else its label

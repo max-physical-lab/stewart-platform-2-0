@@ -1,3 +1,4 @@
+import { policy } from './policy.js';
 // The control page's playout buffer: the host's frames drawn at the pace the
 // host sent them (FRAME apart), not the network's. Over WiFi to felix the
 // frames arrive in bursts (ping 19–245 ms: gaps up to 0.8 s, then a burst
@@ -5,7 +6,7 @@
 // w, the host's clock when it was sent; a frame is handed on at
 // w + base + delay of this page's clock, where base is the least lag
 // (arrival − w: the clocks' offset plus the fastest trip) of the last WINDOW s
-// and delay the Q quantile of the lags above it, at most MAX_DELAY (latency
+// and delay the Q quantile of the lags above it, at most policy.playout.maxDelayS (latency
 // past it costs more than the smoothness buys). Each moves at once the way
 // that keeps frames from being late (base down, delay up) and back at most
 // EASE s per s (a spike leaving the window would otherwise jump every frame
@@ -14,9 +15,7 @@
 // the walls) is queued in its place by after(fn): it runs once every frame the
 // host sent before it has been handed on, never ahead of them. Pure: the clock
 // and the hand-on are injected (tests/playout.test.mjs).
-const WINDOW = 3; // s of arrivals the base and delay are read from
 const Q = 0.99; // quantile of the lag spread the delay covers (1 % of frames may come late)
-export const MAX_DELAY = 0.25; // s
 const EASE = 0.01; // s per s: how fast base rises and delay falls
 const MAX_QUEUE = 120; // frames held at most (2 s): past it, all are handed on
 
@@ -28,10 +27,10 @@ export function makeHandOn(deliver, now) {
     const t = now(), ease = last === null ? 0 : EASE * (t - last);
     last = t;
     lags.push([t, t - f.w]);
-    while (lags[0][0] < t - WINDOW) lags.shift();
+    while (lags[0][0] < t - policy.playout.windowS) lags.shift();
     const ls = lags.map((l) => l[1]).sort((a, b) => a - b);
     base = base === null ? ls[0] : Math.min(ls[0], base + ease);
-    const want = Math.min(MAX_DELAY, Math.max(0, ls[Math.floor(Q * (ls.length - 1))] - base));
+    const want = Math.min(policy.playout.maxDelayS, Math.max(0, ls[Math.floor(Q * (ls.length - 1))] - base));
     delay = Math.max(want, delay - ease);
     q.push(f);
     if (q.length > MAX_QUEUE) flush();

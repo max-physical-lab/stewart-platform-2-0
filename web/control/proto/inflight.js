@@ -65,7 +65,7 @@ export const CONFIRM = Object.freeze({
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)
   stream: { by: 'none', timeout: 'ask', rearm: true }, // a drag's target: each one supersedes (the host's walk decides)
   ranges: { by: 'none', timeout: 'ask', rearm: true }, // the walls of a pose: asked again for the same pose on a redraw
-  // the reads the page repeats on a timer (calibrate/panel.js POLL_MS, shorter than the lapse): a repeat is the next read, not a double send
+  // the reads the page repeats on a timer (calibrate/panel.js policy.calibrate.poll, shorter than the lapse): a repeat is the next read, not a double send
   'cal.status': { by: 'none', timeout: 'ask', rearm: true },
   'cal.job': { by: 'none', timeout: 'ask', rearm: true },
   'cal.history': { by: 'none', timeout: 'ask', rearm: true },

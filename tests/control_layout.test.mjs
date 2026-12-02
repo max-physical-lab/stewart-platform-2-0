@@ -8,8 +8,9 @@ import test from 'node:test';
 import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
 import { clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
 import { stripLayout } from '../web/control/win/strip.js';
-import { HOLD, SPAN_MAX, SPAN_MIN, crankSense, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
+import { SPAN_MAX, SPAN_MIN, crankSense, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
   from '../web/control/chart/timeaxis.js';
+import { policy } from '../web/control/policy.js';
 import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';
 import { stateOf } from '../web/control/status.js';
 
@@ -107,7 +108,7 @@ test('scale: fixed, or automatic in 1-2-5 steps that grow at once and shrink aft
   const s = scaler({ floor: 0.05 });
   assert.deepEqual(s([0.3], 0), [0, 0.5]);
   assert.deepEqual(s([0.01], 0.5), [0, 0.5]); // not yet
-  assert.deepEqual(s([0.01], 0.5 + HOLD), [0, 0.05]);
+  assert.deepEqual(s([0.01], 0.5 + policy.chart.holdS), [0, 0.05]);
   assert.deepEqual(s([3], 2), [0, 5]); // at once
   assert.deepEqual(scaler({ floor: 0 })([], 0)[0], 0);
   assert.ok(scaler({ floor: 0 })([-3], 0)[1] > 0); // never an empty range

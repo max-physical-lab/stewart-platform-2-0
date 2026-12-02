@@ -40,10 +40,10 @@
 // Nothing else streams: an older input closing late never leads, a target
 // taken while another led is sent once the user's input leads again. Pure: the question, the clock and the timer are
 // injected (tests/control_target.test.mjs: invariants over random event orders).
-import { TIMEOUT_MS, SURE, same, question, noteOf } from './verdict.js';
+import { policy } from './policy.js';
+import { SURE, same, question, noteOf } from './verdict.js';
 export { question, noteOf }; // the protocol's: tests and the callers that read a verdict take them from here
 
-const GAP_MS = 1000 / 30;
 
 // start: the target at first (home); place(body, signal): the host's /api/place;
 // onTarget(good, {adopted, back}) when the target changes or changes owner (adopted: the host's own; back: a
@@ -52,7 +52,7 @@ const GAP_MS = 1000 / 30;
 // onDecided() after any change once the latest input is decided (sure, or answered).
 export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = (..._a) => false, onShow = (..._a) => {}, onNote = (..._a) => {},
   onDecided = (..._a) => {}, now = () => performance.now(), later = setTimeout,
-  deadline = () => AbortSignal.timeout(TIMEOUT_MS) }) {
+  deadline = () => AbortSignal.timeout(policy.verdict.timeout) }) {
   let n = 0;
   let good = [...start], at = 0, vGood = null; // the target, its input's number, its verdict
   let goodAdopted = false; // whose the target is: the host's own (adopted) or the user's
@@ -127,7 +127,7 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
     if (!active || flying || timer !== null) return;
     const q = need();
     if (!q) return;
-    const wait = sentAt + GAP_MS - now();
+    const wait = sentAt + policy.target.gap - now();
     if (wait > 0) timer = later(() => { timer = null; update(); }, wait);
     else send(q);
   }

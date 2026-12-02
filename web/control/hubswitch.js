@@ -4,9 +4,9 @@
 // there (⌘/Ctrl-click: a new tab), a hub that does not answer is not a link. The choice is this tab's, never shared: another
 // browser stays on the machine it watches; every page on one hub sees the same machine (its one host). A hub's views are more
 // segments on it (h.view: BOTH, the real machine with its shadow beside it, ?view=both): this tab is the one whose view it shows.
+import { policy } from './policy.js';
 import { el, put } from './ui.js';
 
-export const POLL_MS = 3000;
 
 // a hub (/api/hubs row) -> {label, state, tone}: pure
 export function hubView(h) {
@@ -49,7 +49,7 @@ export function hubSwitch({ get = () => fetch('/api/hubs').then((r) => r.json())
     get().then(paint, () => {}); // this hub unreachable: the page's own link says so
   };
   poll();
-  every(poll, POLL_MS);
+  every(poll, policy.hub.poll);
   document.body.append(root);
   return { root, paint };
 }

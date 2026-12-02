@@ -13,6 +13,7 @@
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
+import { policy } from '../policy.js';
 import { num, round, show } from 'hwc/ui/format.js';
 import { svg } from 'hwc/ui/dom.js';
 import { slider as kitSlider } from 'hwc/ui/controls.js';
@@ -39,7 +40,7 @@ export const fmt = (mm) => {
   if (!Number.isFinite(mm)) return num(mm);
   return mm >= 1000 ? `${num(mm / 1000, mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`;
 };
-const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
+ // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 
 // A slider over a physical value, log or linear: {root, range(r), set(x), get(), lock(why)}; onInput(x) as it moves. Its range is
 // the host's (hello.sim.launch: {lo, hi, log, zero, fix, unit}, from range(r) in configure); none (null) hides it. The kit's
@@ -159,9 +160,9 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     kind.set(k);
     put(mini, k ?? '');
   }
-  function ask() { // the host's preview of this shot, at most every PREVIEW_MS
+  function ask() { // the host's preview of this shot, at most every policy.pitcher.preview
     if (!world || timer) return;
-    timer = setTimeout(() => { timer = 0; sim('preview', command(shot)); }, PREVIEW_MS);
+    timer = setTimeout(() => { timer = 0; sim('preview', command(shot)); }, policy.pitcher.preview);
   }
   function roll() {
     status.set('');
