@@ -21,7 +21,9 @@ Only while it is "on" does the mode drive the setpoint; otherwise the host
 follows the encoders (setpoint = the measured pose, crank angles = the reads:
 what it sends is ignored, and a host that resumes starts from the truth).
 On every transition into "on" the mode becomes Hold(the measured pose)
-(`resynced` counts them, so the caller can tell its own mode was dropped).
+(`resynced` counts them). A running motion that such a transition drops is not silent: `cancelled` says which one and why, until a
+motion runs again (a status gap does not resume it: the G474 holds its last frame ~25 ms after its last target, so the machine stops,
+and a resumed trajectory would start from a pose it no longer has; the operator re-issues the motion).
 
 Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
 as it is, Balance (host/session/modes.py), Stream and Go (host/session/streammode.py, realmove.py). Units: mm, deg, s; crank angles rad.
@@ -137,6 +139,8 @@ class Host:
         self.rebased = 0  # times the command was let go (a stop, a release); only the crank rig's Engine counts them (host/cranklevel/rigengine.py)
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
+        self.cancelled: str | None = None  # the running motion a transition into "on" dropped, and why (`resynced`); cleared by the next motion
+        self._cut: tuple[str, str] | None = None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
         self.unsolved = 0  # solves in a row that found no pose
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
@@ -175,6 +179,8 @@ class Host:
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
         self.t = t
         was, self.power = self.power, status.state
+        if was == "on" and self.power != "on" and not isinstance(self.mode, Hold):
+            self._cut = (type(self.mode).__name__, status.fault or status.state)
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
             now = self.enc.at(self.sync.local(t))
             self._seen = None
@@ -187,9 +193,15 @@ class Host:
             self.lost, self.lost_camera, self.q, self.setpoint = None, None, now, pose
             self.unreachable = False
             if self.power == "on":  # on again, or found again: hold there
+                if self._cut is not None:
+                    name, cause = self._cut
+                    self.cancelled = f"{name} cancelled at t={t:.3f} s: the machine was {cause}; it holds where it is, re-issue the motion"
+                    self._cut = None
                 self.mode = Hold(self.setpoint)
                 self.resynced += 1
             return self._keep(t)
+        if not isinstance(self.mode, Hold):
+            self.cancelled = None  # a motion runs: the one a gap cut (if any) is no longer what the machine is doing
         pose = np.asarray(self.mode.pose(t, self), float)
         q, ok = self._reach(pose)
         self.unreachable = not ok.all()

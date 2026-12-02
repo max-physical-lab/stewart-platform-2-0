@@ -420,6 +420,7 @@
         "lost",
         "lostCamera",
         "folded",
+        "cancelled",
         "target",
         "targetJoints",
         "move",
@@ -554,6 +555,13 @@
         "folded": {
           "type": [
             "boolean",
+            "null"
+          ]
+        },
+        "cancelled": {
+          "description": "the running motion a status gap or a loss dropped (host/session/host.py cancelled): what it was and why; null when none is cut.",
+          "type": [
+            "string",
             "null"
           ]
         },

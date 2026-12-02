@@ -89,7 +89,7 @@ def block(h, st) -> dict:
     return {"power": {"state": st.state, "drives": list(st.drives), "fault": st.fault, "clearable": st.clearable},
             "pose": h.measured().tolist(), "setpoint": h.setpoint.tolist(), "qTarget": known(h.q),
             "q": None if enc is None else known(enc.q), "qd": None if enc is None else known(enc.qd),
-            "unreachable": h.unreachable, "lost": h.lost, "lostCamera": h.lost_camera, "folded": h.folded}
+            "unreachable": h.unreachable, "lost": h.lost, "lostCamera": h.lost_camera, "folded": h.folded, "cancelled": h.cancelled}
 
 
 # what only a running mode has (the frame: a move's progress, a script, Balance's estimate, the stream's limit and
