@@ -71,7 +71,7 @@ def _vt(monkeypatch):
     calls = []
     monkeypatch.setattr(caltrim, "trim", lambda live, leg, deg: calls.append((leg, deg)))
     clock = [0.0]
-    vt = VT.VisionTrim(None, clock=lambda: clock[0])
+    vt = VT.VisionTrim(live_stub(), clock=lambda: clock[0])
     vt.set_on(True)
     return vt, calls, clock
 
