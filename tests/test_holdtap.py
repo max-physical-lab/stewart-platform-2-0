@@ -8,14 +8,22 @@ import pytest
 
 from host.calrun import calrecord
 from host.session import holdtap
+from host.session.modes import Balance
 from core import paths
 from host.cal.levelhold import START, WINDOW
+
+
+def balance_with(est_x):
+    """A Balance whose estimate is `est_x` (holdtap reads the estimate only from a Balance, the only mode that has one)."""
+    b = Balance.__new__(Balance)  # (no camera or filter: only the estimate is read here)
+    b.est = SimpleNamespace(x=est_x)  # pyright: ignore[reportAttributeAccessIssue] (a stand-in: holdtap reads only its .x)
+    return b
 
 
 class Host:
     def __init__(self, est_x=None):
         self.setpoint = np.zeros(6)
-        self.mode = SimpleNamespace(est=SimpleNamespace(x=est_x))
+        self.mode = balance_with(est_x)
         self.n = 0
 
     def tick(self, t, status):
@@ -64,17 +72,17 @@ def test_the_level_recorder_asks_a_balance_trial_of_the_recipes_length(tmp_path,
     def start(live, page, msg):
         asked.update(msg)
     hub = calrecord.Hub(script=_unused, mode=start, tape_path=_unused)
-    out = calrecord.start(SimpleNamespace(session=object()), "page-1", {"step": "level"}, hub)
+    out = calrecord.start(SimpleNamespace(session=SimpleNamespace(runner=None)), "page-1", {"step": "level"}, hub)
     assert asked == {"mode": "balance", "secs": START + WINDOW + 0.2, "record": "hold_level_0"}
     assert out["record"] == "hold_level_0"
-    calrecord.start(SimpleNamespace(session=object()), "page-1", {"step": "level-final"}, hub)
+    calrecord.start(SimpleNamespace(session=SimpleNamespace(runner=None)), "page-1", {"step": "level-final"}, hub)
     assert asked["record"] == "hold_final_0"
 
 
 def test_a_plan_base_other_than_home_is_refused_with_the_reason(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "calibration_path", lambda: tmp_path / "calibration.json")
     with pytest.raises(ValueError, match="only home"):
-        calrecord.start(SimpleNamespace(session=object()), "p", {"step": "level", "k": 3})
+        calrecord.start(SimpleNamespace(session=SimpleNamespace(runner=None)), "p", {"step": "level", "k": 3})
 
 
 
@@ -83,7 +91,7 @@ def test_the_release_is_proposed_at_the_first_settled_tick_and_the_file_counts_f
     tap = holdtap.HoldTap().attach(h)
     speeds = [40.0, 30.0, 10.0, 5.0]  # mm/s: the ball still fast, then settling below 20 mm/s at the third tick
     for k, vx in enumerate(speeds):
-        h.mode = SimpleNamespace(est=SimpleNamespace(x=np.array([[1.0 + k, vx, 0.0], [0.0, 0.0, 0.0]])))
+        h.mode = balance_with(np.array([[1.0 + k, vx, 0.0], [0.0, 0.0, 0.0]]))
         h.tick(1.0 + 0.005 * k, None)
     tap.detach()
     t_rel = tap.release_time()
