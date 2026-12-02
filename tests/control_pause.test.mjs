@@ -38,7 +38,7 @@ test('the Pause toggle: pressed is aria-pressed; a failed ask returns it to the 
   assert.equal(p.button.getAttribute('aria-pressed'), 'false');
   assert.equal(p.button.classList.contains('on'), false, 'no manual .on class');
   fail = true;
-  p.button.dispatchEvent(new Event('click')); // the send throws: a listener's error is reported, not thrown to the press (as in a browser)
+  assert.throws(() => p.button.dispatchEvent(new Event('click')), /link down/);
   assert.equal(p.button.getAttribute('aria-pressed'), 'false', 'back to the host\'s running state');
   fail = false;
   p.button.dispatchEvent(new Event('click'));

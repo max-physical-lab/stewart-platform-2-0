@@ -2,8 +2,11 @@
 // globals. install() makes a fresh window, so each test file starts with an empty body. LISTENED records every event type a
 // listener is registered for, in order (window, document and elements; control_window_env.mjs pins the set).
 //
-// Two shapes are the helper's, not the browser's, and the tests were written against them: querySelectorAll and children return
-// arrays (a snapshot, so Array methods work on them). Nothing else about the DOM is changed.
+// Deviations from a browser, all deliberate and all here: (1) querySelectorAll and children return arrays, so Array methods work;
+// (2) they are snapshots: a live NodeList/HTMLCollection in a browser updates after a mutation, these do not, so a test that holds
+// one across a mutation reads the old list; (3) a listener's exception is not swallowed: errorCapture is disabled, so
+// dispatchEvent throws it as a browser's own call would (happy-dom's default reports it and returns); (4) a range value is
+// sanitized and a hidden or disabled node is not focused (happy-dom does neither). Nothing else about the DOM is changed.
 import { Window } from 'happy-dom';
 
 export const LISTENED = [];
@@ -25,11 +28,19 @@ function patchListeners(win) {
   if (base[PATCHED]) return;
   const add = base.addEventListener;
   base.addEventListener = function (type, fn, opts) { record(this, type, fn); return add.call(this, type, fn, opts); };
+  const rm = base.removeEventListener;
+  base.removeEventListener = function (type, fn, opts) { unrecord(this, type, fn); return rm.call(this, type, fn, opts); };
   base[PATCHED] = true;
 }
 function record(target, type, fn) {
   LISTENED.push(type);
   ((LISTENERS.get(target) ?? LISTENERS.set(target, {}).get(target))[type] ??= []).push(fn);
+}
+// a removal drops the listener from the record, so listeners() shows what is still registered (a test can see a leaked one)
+function unrecord(target, type, fn) {
+  const list = LISTENERS.get(target)?.[type];
+  const i = list ? list.indexOf(fn) : -1;
+  if (i >= 0) list.splice(i, 1);
 }
 
 const num = (a, d) => (a == null || !Number.isFinite(+a) ? d : +a);
@@ -43,10 +54,13 @@ function rangeValue(n, raw) {
 }
 
 export function install() {
-  const win = new Window({ url: 'http://localhost/', width: 1280, height: 800 });
+  // errorCapture disabled: a throwing listener makes dispatchEvent throw (the old fake rethrew; the default would hide it)
+  const win = new Window({ url: 'http://localhost/', width: 1280, height: 800, settings: { errorCapture: 'disabled' } });
   patchListeners(win);
   const wadd = win.addEventListener; // the window is its own target, not a node
   win.addEventListener = function (type, fn, opts) { record(this, type, fn); return wadd.call(this, type, fn, opts); };
+  const wrm = win.removeEventListener;
+  win.removeEventListener = function (type, fn, opts) { unrecord(this, type, fn); return wrm.call(this, type, fn, opts); };
   for (const P of [win.Element.prototype, win.Document.prototype, win.DocumentFragment.prototype]) {
     const qsa = P.querySelectorAll;
     P.querySelectorAll = function (sel) { return [...qsa.call(this, sel)]; };

@@ -4,7 +4,7 @@
 // option when none is picked, and an unknown value selects none; removing the hidden attribute shows the element again.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install, listeners } from './dom.mjs';
 
 install();
 const make = (tag, attrs = {}) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
@@ -160,4 +160,20 @@ test('lastChild is the last child node, null when none', () => {
   const a = document.createElement('i');
   p.append(a, 'tail');
   assert.equal(p.lastChild.textContent, 'tail');
+});
+
+test('a listener that throws makes dispatchEvent throw (errorCapture disabled: a failing handler fails the test, as a browser call would)', () => {
+  const b = make('button');
+  document.body.append(b);
+  b.addEventListener('click', () => { throw new Error('handler boom'); });
+  assert.throws(() => b.dispatchEvent(new Event('click')), /handler boom/);
+});
+
+test('removeEventListener drops the listener from the record: a removed handler is no longer registered', () => {
+  const b = make('button');
+  const fn = () => {};
+  b.addEventListener('click', fn);
+  assert.equal(listeners(b, 'click').length, 1);
+  b.removeEventListener('click', fn);
+  assert.equal(listeners(b, 'click').length, 0, 'the removed listener is gone from the record');
 });
