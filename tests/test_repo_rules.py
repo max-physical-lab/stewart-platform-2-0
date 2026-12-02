@@ -315,3 +315,36 @@ def test_no_test_skips_on_a_missing_package() -> None:
         isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip"
         for n in ast.walk(ast.parse((ROOT / f).read_text())))]
     assert not hits, f"importorskip hides a missing required package (import it directly): {hits}"
+
+
+GOLDENS = ROOT / "tests" / "goldens"
+
+
+def _golden_patterns(tree: ast.Module) -> list[re.Pattern[str]]:
+    """The names a module's golden(...) calls record: a literal, or an f-string whose holes match anything (estop_{seed})."""
+    pats = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "golden" and n.args:
+            a = n.args[0]
+            if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", a.value))]
+            elif isinstance(a, ast.JoinedStr):
+                parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) else ".+" for v in a.values]
+            else:
+                continue
+            pats.append(re.compile("".join(parts)))
+    return pats
+
+
+def test_every_golden_has_a_reader() -> None:
+    """Each recorded golden tests/goldens/<platform>/<module>.<name>.json is read by its module: a golden(...) call of that module
+    records that name. A record whose test was deleted compares nothing, so it is removed, not kept (12-01: two wire digests)."""
+    orphans = []
+    for f in sorted(GOLDENS.glob("*/*.json")):
+        module, _, rest = f.name.partition(".")
+        name = rest.removesuffix(".json")
+        src = ROOT / "tests" / f"{module}.py"
+        pats = _golden_patterns(ast.parse(src.read_text())) if src.is_file() else []
+        if not any(p.fullmatch(name) for p in pats):
+            orphans.append(f.relative_to(ROOT).as_posix())
+    assert not orphans, f"golden records with no reader (delete them, or restore the test): {orphans}"
