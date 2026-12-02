@@ -31,29 +31,30 @@ def test_run_writer_lines_are_byte_identical_to_the_old_format(tmp_path):
     assert text == head + tick + end
 
 
-@pytest.mark.timing  # a latency claim: the tick never waits on the disk (a speed; oscar's clock)
 def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch):
     monkeypatch.setattr(tape, "QUEUE", 4)
     gate = threading.Event()
     real_emit = tape.RunWriter._emit
 
     def stalled(self, kind, fields, **kw):  # a disk that does not answer until released (the close's `final` passes through)
-        gate.wait(30)
+        gate.wait(30)  # (a deadlock guard only: the producer never waits on this)
         real_emit(self, kind, fields, **kw)
 
     monkeypatch.setattr(tape.RunWriter, "_emit", stalled)
     w = tape.RunWriter(str(tmp_path / "run.jsonl"))
-    t0 = time.monotonic()
     for i in range(50):  # the tick queues 50 lines against a queue of 4 and a stalled writer
         w.line("tick", i=i)
-    assert time.monotonic() - t0 < 1.0  # never waited on the disk
-    assert w.dropped >= 40
+    # the loop returned while the disk was still stalled: the tick never waited on the writer
+    assert not gate.is_set()
+    # the writer holds at most one line (taken before it stalled) and the queue 4: 45 or 46 are dropped, never fewer
+    assert w.dropped >= 45
     dropped_before_close = w.dropped
     gate.set()
     w.close("end", phase="aborted", why="test")
     assert w.join(10) == ""  # the file is whole: no write error
     rows = [json.loads(x) for x in open(tmp_path / "run.jsonl")]
-    assert rows[-1]["kind"] == "end" and rows[-1]["dropped"] == dropped_before_close
+    assert rows[-1]["kind"] == "end", (rows[-3:], w.error, w.done)  # the failure shows the file's tail and the writer's state
+    assert rows[-1]["dropped"] == dropped_before_close
     assert len(rows) - 1 + dropped_before_close == 50  # every tick line is written or counted as dropped
 
 
