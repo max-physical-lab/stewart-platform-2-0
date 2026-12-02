@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cmd } from '../web/control/proto/cmd.js';
+import { makeRefusals } from '../web/control/refusals.js';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows();
 
@@ -30,6 +31,17 @@ test('a command with no row on this machine is refused with its type, and its ac
   assert.equal(refused[0].action, 'act');
 });
 
-test('with no onRefused, a refused command throws (no silent drop)', () => {
+test('after makeRefusals, a refused command with no onRefused reaches the page path and shows on the Now panel', () => {
+  const alerts = [];
+  const nothing = {};
+  makeRefusals({ now: { alert: (t) => alerts.push(t) }, pose: nothing, move: nothing, script: nothing, catcher: nothing, power: nothing,
+    disturbs: nothing, modeAsked: nothing, bar: nothing, pause: nothing, mode: () => 'stream' });
+  assert.equal(cmd.run(() => assert.fail('must not send'), 'nosuch', 'act', {}), false);
+  assert.equal(alerts.length, 1, 'the refusal is shown, not dropped');
+  assert.match(alerts[0], /not on this machine/);
+});
+
+test('with no sink installed, a refused command with no onRefused throws (no silent drop)', () => {
+  cmd.setRefusalSink(null);
   assert.throws(() => cmd.run(() => {}, 'nosuch'), RangeError);
 });
