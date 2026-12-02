@@ -83,16 +83,26 @@ test('after a reconnect a hello with a lower rev replaces the stale document (ad
   assert.equal(newer(stale, helloOff.readiness).rev, 9, 'the hazard: newer would keep rev 9, so the hello must adopt');
 });
 
-test('wiring: main.js adopts the hello document and keeps newer for pushes', () => {
-  const main = src('../web/control/main.js');
-  assert.match(main, /ready = adoptHello\(m\)/, 'the hello is adopted');
+// the page's source with its comments removed (a commented-out call is not a call); a URL's "//" is kept
+const code = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+
+test('wiring: main.js adopts the hello document (the statement, not a comment) and merges pushes with newer', () => {
+  const main = code(src('../web/control/main.js'));
+  assert.match(main, /modes = modeNames\(m\); ready = adoptHello\(m\); \}\]/, 'the modes hello statement adopts the document');
   assert.doesNotMatch(main, /ready = newer\(ready, m\.readiness\)/, 'a hello must not be merged with newer');
   assert.match(main, /readiness: \(r\) => \{ ready = newer\(ready, r\); lock\(\); \}/, 'a push is merged with newer');
 });
 
-test('wiring: start.js routes every push through the router, hello resets it, the panels get the kept push at build', () => {
-  const start = src('../web/control/start.js');
-  assert.match(start, /onReadiness: \(r\) => readiness\.push\(r\)/, 'every push goes through the router');
-  assert.match(start, /readiness\.hello\(\);/, 'a new session resets it');
+test('wiring: start.js routes every push through the router, resets it on hello, and applies the kept push right after the build', () => {
+  const start = code(src('../web/control/start.js'));
+  assert.match(start, /onReadiness: \(r\) => readiness\.push\(r\),/, 'every push goes through the router');
+  assert.match(start, /onHello: \(h\) => \{\s*hello = h;[\s\S]*?\breadiness\.hello\(\);/, 'a new session resets it, inside the onHello handler');
   assert.match(start, /ui\.hello\(hello\);\s*readiness\.built\(ui\);/, 'the kept push is applied right after the panels are built');
+});
+
+test('the pins read the code, not the comments: a commented-out wiring does not match', () => {
+  const commented = code('// readiness.hello();\nconst x = 1; /* ui.hello(hello); readiness.built(ui); */');
+  assert.doesNotMatch(commented, /readiness\.hello\(\)/);
+  assert.doesNotMatch(commented, /readiness\.built/);
+  assert.ok(code("const u = 'http://x'; // note").includes('http://x'));
 });
