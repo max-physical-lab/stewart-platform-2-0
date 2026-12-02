@@ -84,9 +84,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) ->
     Written through core/durable.py as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
     (a recording is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
     path = Path(path)
-    if path.exists():
-        raise FileExistsError(f"{path}: a recording of that name is there")
-    end = {"kind": "end", "ended": ended, "trim": None if trim is None else _row(trim), "loop": loop, "ticks": len(run.tick_t),
+    end ={"kind": "end", "ended": ended, "trim": None if trim is None else _row(trim), "loop": loop, "ticks": len(run.tick_t),
            "frames": len(run.frame_t), "dropped": 0, "sent_samples": None if sent is None else len(sent)}  # (null: no sender was tapped)
 
     def body(raw: IO[bytes]) -> None:
@@ -97,5 +95,5 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) ->
             for line in itertools.chain(_frames(run), _health(run), _sent(sent), (end,)):
                 f.write(json.dumps(line, allow_nan=False) + "\n")
 
-    durable.write_file(path, body)
+    durable.write_file(path, body, exclusive=True)  # the commit is an atomic create: FileExistsError when <path> is there
     return path
