@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
+import { VERB_ROWS } from './control_rows.mjs';
 
 install();
 // happy-dom nodes lack the few DOM calls the console makes on placement and hit tests
@@ -61,7 +62,9 @@ test('End loads sends its stop, and its room stays while no load acts', () => {
 // console's own (no load acts), the gate's reason first
 test('End loads is the one sim.undisturb control, locked by the gate\'s link as well as by no load acting', () => {
   appended.length = 0;
-  const down = createGate(() => ({ up: false, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => null }));
+  // the real sim.undisturb row: an absent row now hides (cb214cc3), so the link-down case reads the row this machine has
+  const rowOf = (type, action = null) => VERB_ROWS.find((v) => v.type === type && (v.action ?? null) === action) ?? null;
+  const down = createGate(() => ({ up: false, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
   const b = makeBar({ onGhost: noop, onRate: noop, onEndLoads: noop, feed, onReset: noop, show: [], pause: document.createElement('button'), gate: down });
   const end = button('End loads');
   assert.equal(end.getAttribute('data-verb'), 'sim.undisturb');
