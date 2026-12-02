@@ -1,0 +1,30 @@
+/* The console on a phone (body.phone, win/phone.js): the card across the top, its ⋯ opening the rest. Split from console.css: every
+ * selector here is scoped to body.phone (or to the console's own range), so it wins by specificity over the rules it used to sit after;
+ * it loads right after console.css (control.html). */
+/* ---------- a phone (body.phone, win/phone.js): across the top; head · ⋯, then the status line;
+   ⋯ opens the rest under them (over the view). Touch targets ≥ 38 px. ---------- */
+body.phone .console { top: max(var(--space-3), env(safe-area-inset-top)); left: var(--space-3); right: var(--space-3); width: auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding: 0; }
+body.phone .console > * { grid-column: 1 / -1; }
+body.phone .console > .head { grid-row: 1; grid-column: 1; min-height: 44px; padding-right: var(--space-2); border: 0; }
+body.phone .console > .more { grid-row: 1; grid-column: 3; display: block; width: 40px; min-height: 38px; align-self: center; font-size: var(--text-big); line-height: 1; padding: 0; }
+body.phone .console .msub { display: none; }
+body.phone .console .endloads[aria-disabled="true"] { display: none; }
+body.phone .modesw button, body.phone .console .tools button { min-height: 36px; }
+body.phone .modesw button { font-size: var(--text-ui); }
+body.phone .console:not(.open) > :is(.driver, .link, .time, .world) { display: none; }
+body.phone .console:not(.open) .foot > :not(.status) { display: none; } /* closed: the status line stays */
+body.phone .console.open { box-shadow: inset 3px 0 0 var(--kind), var(--shadow-raised); }
+body.phone .console .opt { min-height: 36px; }
+body.phone .console input[type=range] { --thumb-size: 22px; }
+.console input[type=range]:disabled { cursor: default; }
+body.phone .console .libbtn { display: inline-flex; } body.phone .console .foot > :last-child { display: none; } /* a phone: no ⌘K */
+body.phone .console .foot { flex-wrap: wrap; row-gap: var(--space-1); padding-top: var(--space-2); padding-bottom: var(--space-2); }
+@media (orientation: portrait) {
+  body.phone .paused-badge { top: calc(var(--bar-bottom, 120px) + var(--space-2)); }
+  body.phone .viewcube { top: calc(var(--bar-bottom, 120px) + var(--space-2)); }
+}
+@media (orientation: landscape) {
+  body.phone .console { right: auto; width: min(420px, calc(100vw - min(360px, 46vw) - 2 * var(--space-3))); }
+}
+

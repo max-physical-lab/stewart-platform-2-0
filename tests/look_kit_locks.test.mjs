@@ -21,7 +21,7 @@ globalThis.document = win.document;
 const read = (dir, f) => readFileSync(join(dir, f), 'utf8');
 // the sheets a control page loads: the kit's (components.css, desk.css, phone.css) then the page's (gestui.css, panes.css, console.css)
 const SHEETS = ['components.css', 'desk.css', 'phone.css'].map((f) => read(KIT_LOOK, f)).join('\n')
-  + '\n' + ['gestui.css', 'panes.css', 'console.css', 'workspace.css'].map((f) => read(LOOK, f)).join('\n');
+  + '\n' + ['gestui.css', 'panes.css', 'console.css', 'viewmenu.css', 'console-phone.css', 'workspace.css'].map((f) => read(LOOK, f)).join('\n');
 
 // the specificity of one selector: ids, classes (attributes, pseudo-classes), types; :where adds nothing, :is/:not/:has take their
 // most specific argument; a pseudo-element is a type
@@ -208,7 +208,7 @@ test('reduced motion: the tile transform and transition are none, the hover incl
 // the :disabled selectors left in web/look (stewart's sheets), each with the reason it stays. A new one fails this test until it is
 // reviewed here. Native-disabled controls (inputs, selects, checkboxes) are the only ones the kit disables natively.
 const ALLOW = {
-  'console.css': {
+  'console-phone.css': {
     '.console input[type=range]:disabled': 'a native range (the kit slider): disabled natively, so :disabled is its state',
   },
 };
