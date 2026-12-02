@@ -15,7 +15,10 @@ from host.safety import powerrules
 from host.session.backends import rig_kind_of
 
 
-STOP_WAIT_S = 0.2  # the most a power Stop waits for the engine's lock before the state follows on its own thread (its G474 stop is already sent)
+# A crank power Stop returns after: the G474 has answered its stop (request_stop: up to the link's REPLY_TIMEOUT, 0.5 s, before any lock wait),
+# then at most STOP_WAIT_S for the engine's lock, then (when it gets the lock) the settle's store write and the stop. A busy lock hands the
+# state to a thread (`_stop_state`), so the verb returns after the G474's answer and the wait, never after the zero that holds the lock.
+STOP_WAIT_S = 0.2
 
 
 def _settle_then_stop(eng, leg) -> None:
@@ -26,10 +29,14 @@ def _settle_then_stop(eng, leg) -> None:
         rigverbs.crank_power(eng, "stop", leg)
 
 
-def _stop_state(eng, leg) -> None:
-    """A crank power Stop's engine state, applied when the lock frees (the zero that held it ends): settle, then the stop."""
-    with eng.lock:
-        _settle_then_stop(eng, leg)
+def _stop_state(live, leg) -> None:
+    """A crank power Stop's engine state, applied when the lock frees (the zero that held it ends): settle, then the stop. Until it is
+    applied the Stop is pending (`live.stop_pending`): RealLive.command refuses a start, so none runs before the stop (round 7 review f)."""
+    with live.crank.lock:
+        try:
+            _settle_then_stop(live.crank, leg)
+        finally:
+            live.stop_pending = False
 
 
 def power(live, msg: dict) -> None:
@@ -50,16 +57,17 @@ def power(live, msg: dict) -> None:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == powerrules.CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
         if action == "stop":
+            live.stop_pending = True  # (before the G474 is told: a start admitted from here on is refused until the state is applied)
             live.crank.request_stop("operator (page)")  # the G474 is told before any wait on the engine's lock (request_stop)
             if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
-                eng = live.crank  # (under the session guard: a death of this thread ends the session, it is not silent)
-                threading.Thread(target=live._guarded(lambda: _stop_state(eng, leg), "crank-stop-state"), daemon=True,
+                threading.Thread(target=live._guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True,
                                  name="crank-stop-state").start()
                 return
             try:
                 _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
             finally:
                 live.crank.lock.release()
+                live.stop_pending = False
             live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
             return
         with live.crank.lock:

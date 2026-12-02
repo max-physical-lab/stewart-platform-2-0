@@ -55,11 +55,11 @@ if TYPE_CHECKING:
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 WATCH_HZ = 20  # the watchdog (`_watch`) looks this many times a second
 RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration store's lock; past it the release stays pending (RealLive.release_claim)
-FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial finishes still running (a finish: ~260 ms measured, the Ladder's fsync)
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
 class RealLive(StopGate):
+    stop_pending: bool = False  # a crank power Stop whose state is not applied yet (powerverb): its starts are refused (command)
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -237,6 +237,8 @@ class RealLive(StopGate):
         A Stop voids only the starts admitted before it (admitted_epoch); a start admitted after a power Stop is still held by that Stop's
         trailing hold, which runs after the G474's reply (realstops.py, pinned by tests/test_real_stop_batch.py)."""
         verdict = realcmd.admit(self, msg, page)
+        if verdict is True and realcmd.refused_while_stopping(self, msg, page):
+            return False
         if verdict is True:
             key, kind = id(msg), self.policy.key(msg)
             is_stop = kind in verbs.stop_now_keys()
@@ -304,7 +306,7 @@ class RealLive(StopGate):
                               flush=True)
                     else:
                         self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
-            self._join_finishers()  # the trial finishes still running: their evidence first (bounded)
+            realmodes.join_finishers(self._finishers)  # the trial finishes still running: their evidence first (bounded)
             self.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()
@@ -461,13 +463,6 @@ class RealLive(StopGate):
         if why is not None:
             s.log.add("watchdog_hold", why=why)
             self._out({"type": "error", "message": f"holding: {why}"})
-
-    def _join_finishers(self) -> None:
-        """The trial-finish threads still running at the shutdown get FINISH_JOIN_S together, so their evidence is written before the port is
-        let go (round 7 review: a finish is not a daemon's to lose)."""
-        end = time.monotonic() + FINISH_JOIN_S
-        for t in list(self._finishers):
-            t.join(max(0.0, end - time.monotonic()))
 
     def _watch(self) -> None:
         h = self.session.host

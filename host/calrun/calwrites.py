@@ -135,7 +135,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
                 origin or origin_of(source, verb="calrun.zero.apply"))
     eng.zero_deg = np.degrees(eng.s.calib.zero_error)
     if eng.ramp_deg and eng.ramp_deg.get("trim"):  # a trim ramp under way (a Stop or a fault left it): the zero just written is the truth, the
-        eng.ramp_deg = None  # ramp's remainder must not resume on it later (item 7: the trim's rest is dropped, not replayed on the new zero)
+        eng.ramp_deg = None  # ramp's remainder must not resume on it later. Defensive: the tick's do_stop drops a ramp too, but a tick may not run
     eng.log(f"zero.apply source={source}: legs {legs}")
     return f"zeroed {legs}: turns {out['turns']}"
 

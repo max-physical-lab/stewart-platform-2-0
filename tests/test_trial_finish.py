@@ -83,13 +83,11 @@ def test_a_trial_done_writes_its_level_hold_file(monkeypatch, tmp_path):
 
 
 def test_a_finish_still_running_at_the_shutdown_is_joined_within_the_bound(monkeypatch):
-    monkeypatch.setattr(reallive, "FINISH_JOIN_S", 2.0)
+    monkeypatch.setattr(realmodes, "FINISH_JOIN_S", 2.0)
     done = threading.Event()
     t = threading.Thread(target=lambda: (time.sleep(0.3), done.set()), daemon=True)
     t.start()
-    live: Any = object.__new__(reallive.RealLive)
-    live._finishers = [t]
-    reallive.RealLive._join_finishers(live)
+    realmodes.join_finishers([t])
     assert done.is_set() and not t.is_alive(), "the shutdown did not wait for the trial's finish"
 
 

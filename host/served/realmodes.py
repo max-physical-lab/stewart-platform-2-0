@@ -8,6 +8,7 @@ refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -148,6 +149,17 @@ def ladder_status(live) -> dict:
 
     snap = modegate.snapshot(live)
     return status(snap.ladder, snap.sig) if snap.ladder is not None else {"sig": snap.sig, "machine": snap.kind, "stages": {}}
+
+
+FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial finishes still running (a finish: ~260 ms measured, the Ladder's fsync)
+
+
+def join_finishers(threads) -> None:
+    """The trial-finish threads still running at the shutdown get FINISH_JOIN_S together, so their evidence is written before the port is let
+    go (round 7 review: a finish is not a daemon's to lose)."""
+    end = time.monotonic() + FINISH_JOIN_S
+    for t in list(threads):
+        t.join(max(0.0, end - time.monotonic()))
 
 
 def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, ht, trim, trial_done: bool) -> None:
