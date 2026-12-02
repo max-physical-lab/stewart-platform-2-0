@@ -3,6 +3,7 @@
 none here). A test passes its own fields beside them; a test that needs a Stop builds its own check_stop."""
 
 from types import SimpleNamespace
+import threading
 from typing import Any, cast
 
 
@@ -27,6 +28,12 @@ def power_live(crank: Any, body: dict | None = None, **fields: Any) -> Any:
     for k, v in fields.items():
         setattr(live, k, v)
     return live
+
+
+class CommandEpoch(threading.local):
+    """The command thread-local a RealLive reads (`_cmd.epoch`, host/served/reallive.py): None on a thread that runs no command."""
+
+    epoch: int | None = None
 
 
 def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:

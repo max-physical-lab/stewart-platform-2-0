@@ -18,10 +18,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def pair_into(tmp: Path) -> Path:
-    """An assets dir holding a copy of the built rig JSON and stewart XML (a missing one fails the test: `npm run build`, never skips)."""
+    """An assets dir holding a copy of the built rig JSON, stewart XML and the drive fit the model loads beside it (#215; a missing one fails
+    the test: `npm run build`, never skips)."""
     assets = tmp / "assets"
     assets.mkdir()
-    for name in ("rig.json", "stewart.xml"):
+    for name in ("rig.json", "stewart.xml", "servo.json"):
         (assets / name).write_bytes(_built(name).read_bytes())
     return assets
 
@@ -63,7 +64,7 @@ def test_the_pair_command_refuses_a_mixed_pair_and_names_it(tmp_path, monkeypatc
     assets = pair_into(tmp_path)
     monkeypatch.setattr(paths, "ASSETS", assets)
     monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)  # the provenance and motion-space checks are not this test's
-    monkeypatch.setattr(provenance, "report", lambda: {})
+    monkeypatch.setattr(provenance, "report", lambda assets=None: {})
     monkeypatch.setattr(provenance, "stale_lines", lambda report: [])
     monkeypatch.setattr(assetspair, "pair_fault", lambda d: "rig.json and stewart.xml are a mixed pair: fixture")
     assert assetspair.main([]) == 1
@@ -75,7 +76,7 @@ def test_the_leaf_judge_does_not_load_the_pair(monkeypatch):
     """The leaf judge's refusals() never import host/tools/assetspair.py (MuJoCo is behind it)."""
     monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)
     monkeypatch.setattr(provenance, "stale_lines", lambda report: [])
-    monkeypatch.setattr(provenance, "report", lambda: {})
+    monkeypatch.setattr(provenance, "report", lambda assets=None: {})
     sys.modules.pop("host.tools.assetspair", None)
     assert assetsfresh.refusals() == []
     assert "host.tools.assetspair" not in sys.modules
@@ -83,10 +84,8 @@ def test_the_leaf_judge_does_not_load_the_pair(monkeypatch):
 
 def test_the_judge_stays_a_leaf_in_a_fresh_process():
     """source/assetsfresh.py imports no simulator and not the pair module (host/tools/assetspair.py is its own command)."""
-    code = ("import sys\nfrom source import assetsfresh\n"
-            "print(int('mujoco' in sys.modules), int('host.tools.assetspair' in sys.modules), int('coal' in sys.modules))")
-    out = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"],
-                         capture_output=True, text=True, check=True, cwd=ROOT).stdout.split()
+    code = "import sys\nfrom source import assetsfresh\nprint(int('mujoco' in sys.modules), int('host.tools.assetspair' in sys.modules), int('coal' in sys.modules))"
+    out = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"], capture_output=True, text=True, check=True, cwd=ROOT).stdout.split()
     assert out == ["0", "0", "0"]
 
 

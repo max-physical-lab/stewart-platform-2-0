@@ -19,7 +19,7 @@ from host.contract import verbs
 from host.served import reallive, realmodes, realmove, realscripts
 from host.rules import streambudget
 from host.session import streamverb
-from tests.livestub import double_live
+from tests.livestub import CommandEpoch, double_live
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
 
@@ -52,7 +52,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     """A RealLive with the queues, admission and the real command path; `build_hook(live)` runs inside the start's build step. `cmd`: the
     command thread-local a test drives (its `epoch`), default a fresh one."""
     said: list = []
-    live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn}, cmd=cmd or threading.local())  # (the constructor's own queues,
+    live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn}, cmd=cmd or CommandEpoch())  # (the constructor's own queues,
     # Stop counts and events: none can lag the class)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
@@ -141,7 +141,7 @@ def balance_fakes(monkeypatch, live):
 
 
 def test_a_command_admitted_before_a_stop_is_voided_and_one_after_it_is_not(monkeypatch):
-    cmd = threading.local()
+    cmd = CommandEpoch()
     live, _ = make_live(monkeypatch, lambda live_: None, cmd=cmd)
     live.stops.epoch = 0
     live.stops.admitted[id(START)] = 0

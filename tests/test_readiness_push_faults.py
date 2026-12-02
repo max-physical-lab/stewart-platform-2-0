@@ -96,7 +96,7 @@ def test_a_varying_message_prints_once_and_is_capped(monkeypatch, caplog):
     live = readiness_live(readiness_session("on"))
     for _ in range(20):
         live.ready.push(live, [].append)
-    err = caplog.text.splitlines()
+    err = [r.getMessage() for r in caplog.records]  # (the messages: caplog.text adds its own level and location prefix)
     assert len(err) == 1, err
     assert len(err[0]) <= readypush.MSG_MAX
 

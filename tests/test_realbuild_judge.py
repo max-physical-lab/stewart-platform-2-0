@@ -44,6 +44,8 @@ class _Session:
     def __init__(self):
         self.closes = []
         self.applied = SimpleNamespace(geom=None)  # (the served session always has its applied calibration; the warm-up reads it)
+        self.log = SimpleNamespace(add=lambda *a, **k: None)  # (the served session's event log: the readiness push records into it)
+        self.host = None  # (no trim to bind)
 
     def close(self, stop):
         self.closes.append(stop)
@@ -95,7 +97,7 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     monkeypatch.setattr(stopthread, "STOP_S", 0.05)
     entered, hold = threading.Event(), threading.Event()
 
-    def calibrate(vc, issuer=None):  # the vision thread is inside a job (a re-zero's stills take seconds) until the test lets it go
+    def calibrate(vc, *a, **k):  # the vision thread is inside a job (a re-zero's stills take seconds) until the test lets it go
         entered.set()
         hold.wait(5)
         return {"ok": True, "msg": "held"}

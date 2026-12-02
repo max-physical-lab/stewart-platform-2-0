@@ -19,19 +19,19 @@ def crank_live(calls):
     crank = SimpleNamespace(lock=threading.Lock(), note=None, script_stop=lambda why: calls.append(("script_stop", why)) or True)
     crank.settle_trim = lambda: False  # (the Engine's Stop writer: no trim ramp in these stubs)
     crank.settle_refusal = lambda: None  # (a zero not saved: never in these stubs)
-    return SimpleNamespace(rig_kind="crank-level", crank=crank, session=None, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    return SimpleNamespace(rig_kind="crank-level", crank=crank, stops=SimpleNamespace(check=lambda epoch: None), session=None, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
 
 
 def test_a_crank_script_goes_to_the_engine_and_is_filed_there(monkeypatch):
     seen = []
-    monkeypatch.setattr(scriptverb.rigverbs, "script", lambda eng, msg: seen.append(msg["name"]) or "ran")
+    monkeypatch.setattr(scriptverb.rigverbs, "script", lambda eng, msg, epoch=None: seen.append(msg["name"]) or "ran")
     live = crank_live([])
     scriptverb.script(live, 1, {"type": "script", "name": "arrive"})
     assert seen == ["arrive"] and live.crank.note == "ran"
 
 
 def test_a_crank_script_refuses_a_record_before_anything_runs(monkeypatch):
-    monkeypatch.setattr(scriptverb.rigverbs, "script", lambda eng, msg: pytest.fail("the engine must not be told"))
+    monkeypatch.setattr(scriptverb.rigverbs, "script", lambda eng, msg, epoch=None: pytest.fail("the engine must not be told"))
     with pytest.raises(ValueError, match="record is the platform's"):
         scriptverb.script(crank_live([]), 1, {"type": "script", "name": "arrive", "record": "x"})
 

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from host.served import realmodes
-from tests.livestub import double_live
+from tests.livestub import CommandEpoch, double_live
 from host.rules import streambudget
 from host.session import streamverb
 from host.session.host import Hold
@@ -152,7 +152,7 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     stream_mode = object.__new__(Stream)
     wall = SimpleNamespace(mode=stream_mode, stream=wall_stream.append)
     host = SimpleNamespace(mode=stream_mode, setpoint=None)
-    cmd = threading.local()
+    cmd = CommandEpoch()
     live: Any = double_live(lambda msg: None, cmd=cmd)
     live.wall, live.session = wall, SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.RLock()))
     live.stops.epoch = 0

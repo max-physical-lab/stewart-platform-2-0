@@ -59,7 +59,7 @@ def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):
         except StopIteration:
             return machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 
-    fresh = SimpleNamespace(machine=SimpleNamespace(), close=lambda stop=True: None)
+    fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=SimpleNamespace(), close=lambda stop=True: None)
     monkeypatch.setattr(machsel, "resolve", resolve)
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)

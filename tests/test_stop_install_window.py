@@ -21,7 +21,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     monkeypatch.setattr(realhold.realrecord, "save_soon", lambda *a, **k: None)  # the recording's save is not what this test is about
     runner = SimpleNamespace(lock=threading.RLock())
     host = SimpleNamespace(mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
-    session = SimpleNamespace(runner=runner, host=host, machine=None)
+    session = SimpleNamespace(runner=runner, host=host, machine=None, log=SimpleNamespace(add=lambda *a, **k: None))
     live = double_live(lambda m: None, session=session)
     live.vision = None
     live.session = session

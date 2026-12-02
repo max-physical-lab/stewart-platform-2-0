@@ -1,5 +1,5 @@
-"""#215: Dynamics reads the drive fit beside the stewart.xml it is given, so a copy judged elsewhere (tools/assets-pull.sh, products-fetch)
-is judged with its own servo.json, not this checkout's."""
+"""#215: Dynamics reads the drive fit beside the model file it is given, so a copy judged elsewhere (tools/assets-pull.sh, products-fetch)
+is judged with its own drive fit, not this checkout's."""
 
 from __future__ import annotations
 

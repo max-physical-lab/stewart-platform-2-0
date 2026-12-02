@@ -24,8 +24,15 @@ from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +52,7 @@ class FakeMachine:
 
 
 def connected_live(machine: FakeMachine, closed: list):
-    session = SimpleNamespace(machine=machine, close=lambda stop=True: closed.append(("old", stop)))
+    session = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=machine, close=lambda stop=True: closed.append(("old", stop)))
     spec = machsel.MachineSpec("real", "/dev/cu.usbmodem11301", "D6B0C1")
     return RealLive(cast(Any, session), spec, {}, lambda m: None, None, 1.0)
 
@@ -83,7 +90,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     # replugged under another path: the relink takes it over and holds it; the frames say connected
     monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
-    fresh = SimpleNamespace(machine=FakeMachine(), close=lambda stop=True: None)
+    fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: None)
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)
     relinks[0]._run()
@@ -94,8 +101,9 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
 
 def _calcli_trim_discard(path) -> subprocess.CompletedProcess:
     """calcli as an operator's shell runs it: a process of its own (not this one, whose note would be allowed)."""
-    return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(path), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
-                          capture_output=True, text=True, timeout=120, env={**os.environ})
+    return subprocess.run(
+        [sys.executable, "-m", "host.tools.calcli", "--path", str(path), "trim-discard", "--by", "agent"], cwd=paths.ROOT, capture_output=True, text=True, timeout=120, env={**os.environ}
+    )
 
 
 def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, monkeypatch):
@@ -136,7 +144,7 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     closed: list = []
     live = connected_live(FakeMachine(), closed)
     relink = relink_mod.Relink(live, live.spec, first=0.0)
-    fresh = SimpleNamespace(machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop)))
+    fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop)))
 
     def open_then_stop(cls, spec, *a, **kw):
         relink._halt.set()  # stop() arrives during the open

@@ -13,7 +13,9 @@ def platform_live():
 
 
 def crank_live():
-    return SimpleNamespace(rig_kind="crank-level", crank=SimpleNamespace(lock=threading.Lock(), note=None), admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    return SimpleNamespace(
+        rig_kind="crank-level", crank=SimpleNamespace(lock=threading.Lock(), note=None), stops=SimpleNamespace(check=lambda epoch: None), admitted_epoch=lambda: 0, check_stop=lambda epoch: None
+    )
 
 
 def test_the_rig_is_one_definition_for_every_verb():
@@ -23,7 +25,7 @@ def test_the_rig_is_one_definition_for_every_verb():
 
 def test_a_crank_stream_goes_to_the_engine_under_its_lock(monkeypatch):
     seen = []
-    monkeypatch.setattr(streamverb.rigverbs, "stream", lambda eng, msg: seen.append(msg["target"]) or "streamed")
+    monkeypatch.setattr(streamverb.rigverbs, "stream", lambda eng, msg, epoch=None: seen.append(msg["target"]) or "streamed")
     live = crank_live()
     streamverb.stream(live, 1, {"type": "stream", "target": 40.0})
     assert seen == [40.0] and live.crank.note == "streamed"
@@ -46,7 +48,7 @@ def test_a_retarget_of_a_running_stream_walks_under_the_runner_lock(monkeypatch)
     lock = threading.Lock()
     wall = SimpleNamespace(mode=mode, stream=lambda target: seen.append(lock.locked()))
     s = SimpleNamespace(runner=SimpleNamespace(lock=lock), host=SimpleNamespace(mode=mode))
-    live = SimpleNamespace(wall=wall, session=s, crank=None, admitted_epoch=lambda: 0, check_stop=lambda e: None)
+    live = SimpleNamespace(wall=wall, session=s, crank=None, stops=SimpleNamespace(check=lambda epoch: None), admitted_epoch=lambda: 0, check_stop=lambda e: None)
     monkeypatch.setattr(streamverb, "as_pose", lambda t: t)
     streamverb.stream(live, "page", {"target": [0.0]})
     assert seen == [True], "the retarget walked without the runner's lock"

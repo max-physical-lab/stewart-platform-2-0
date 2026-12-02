@@ -11,7 +11,7 @@ import time
 import pytest
 
 from host.safety import recover as recover_mod
-from tests.livestub import double_live
+from tests.livestub import CommandEpoch, double_live
 from host.served import realcmd
 from host.session import powerverb, scriptverb, streamverb
 
@@ -48,7 +48,7 @@ class FakeCrank:
 
 def _live(crank):
     """A RealLive on the crank rig, and the command thread-local its tests drive (`cmd.epoch`: the epoch the command was admitted under)."""
-    cmd = threading.local()
+    cmd = CommandEpoch()
     live = double_live(lambda msg: None, cmd=cmd)
     live.crank, live.stops.epoch = crank, 0
     return live, cmd

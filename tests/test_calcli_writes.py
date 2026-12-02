@@ -27,8 +27,15 @@ from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 
 
 @pytest.fixture(autouse=True)
@@ -40,8 +47,9 @@ def state(tmp_path, monkeypatch):
 
 def _hub_holds_the_port(path, pid: int | None = None) -> None:
     """Another live process (this one's parent, or `pid`) is the hub for `path`: its marker beside the calibration names it."""
-    CalStore(path).held_path().write_text(json.dumps({"pid": os.getppid() if pid is None else pid, "label": "host.server real:/dev/x",
-                                                      "device": "/dev/x", "since": time.time(), "token": "t-held-by-another", "git": None}))
+    CalStore(path).held_path().write_text(
+        json.dumps({"pid": os.getppid() if pid is None else pid, "label": "host.server real:/dev/x", "device": "/dev/x", "since": time.time(), "token": "t-held-by-another", "git": None})
+    )
 
 
 def _with_trim_pending(path) -> None:
@@ -73,8 +81,7 @@ def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, caps
     _with_trim_pending(path)  # rev 2: each verb below has a write to make
     _hub_holds_the_port(path)
     rig = str(paths.ROOT / "web/assets/rig.json")  # the built rig: restamp takes its geometry
-    for argv in (["--rig", rig, "restamp", "--by", "agent"], ["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "2"],
-                 ["trim-discard", "--by", "agent"]):
+    for argv in (["--rig", rig, "restamp", "--by", "agent"], ["restore", "1", "--by", "agent", "--reason", "r", "--expect-rev", "2"], ["trim-discard", "--by", "agent"]):
         assert calcli.main(["--path", str(path), *argv]) == 2, argv
     foreign = {**GOOD, "turns": [0, 1, -2, 0, 0, 4]}  # a program without the store rewrote it (no rev)
     path.write_text(json.dumps(foreign), encoding="utf-8")
@@ -112,6 +119,7 @@ def test_adopt_refuses_a_file_that_changed_between_the_review_and_the_adopt(tmp_
     def review_then_another_write(d: dict) -> None:
         shown(d)  # the operator reads the diff of what the file holds
         path.write_text(json.dumps({**GOOD, "turns": [0, 1, -2, 0, 0, 5]}), encoding="utf-8")  # an unseen write lands before the adopt
+
     monkeypatch.setattr(calcli, "_print_diff", review_then_another_write)
     assert calcli.main(["--path", str(path), "adopt", "--by", "agent"]) == 2
     assert "changed since it was reviewed" in capsys.readouterr().err
@@ -135,8 +143,7 @@ REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 
 def _calcli_in_another_process(path, *argv, env: dict | None = None) -> subprocess.CompletedProcess:
     """calcli as an operator's shell runs it: its own process (in this one the note's pid would be its own, which calcli allows)."""
-    return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(path), *argv], cwd=paths.ROOT, capture_output=True,
-                          text=True, timeout=120, env={**os.environ, **(env or {})})
+    return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(path), *argv], cwd=paths.ROOT, capture_output=True, text=True, timeout=120, env={**os.environ, **(env or {})})
 
 
 def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released(tmp_path, monkeypatch):
@@ -174,7 +181,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
     _with_trim_pending(path)  # rev 2
-    fresh = SimpleNamespace(machine=SimpleNamespace(), close=lambda stop=True: None)
+    fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=SimpleNamespace(), close=lambda stop=True: None)
     refused: list = []
 
     def open_then_ready(cls, spec, *a, **kw):  # the first try is refused, the second opens
@@ -375,8 +382,8 @@ def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
     bare = {k: v for k, v in os.environ.items() if k not in ("SP2_STATE_DIR", "SP2_CALIBRATION")}
 
     def calcli_trim(p) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(p), "trim-discard", "--by", "agent"], cwd=paths.ROOT,
-                              capture_output=True, text=True, timeout=120, env=bare)
+        return subprocess.run([sys.executable, "-m", "host.tools.calcli", "--path", str(p), "trim-discard", "--by", "agent"], cwd=paths.ROOT, capture_output=True, text=True, timeout=120, env=bare)
+
     try:
         refused = calcli_trim(path)
         assert refused.returncode == 2 and "held by host.server real:/dev/x" in refused.stderr

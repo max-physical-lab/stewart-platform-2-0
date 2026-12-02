@@ -62,8 +62,9 @@ def shims(tmp: Path, **scripts: str) -> dict:
 def host_env(tmp: Path, svc: str, lines: str, **scripts: str) -> dict:
     state = tmp / "state"
     (state / "env").mkdir(parents=True)
-    (state / "env" / f"{svc}.env").write_text(lines)
-    return {**shims(tmp, **scripts), "SP2_STATE_DIR": str(state), "SP2_WAIT_S": "1"}
+    # the knobs go in the env file: sp2-host.sh drops the caller's SP2_* (deploy/svc-env.sh: launchd gives a service none)
+    (state / "env" / f"{svc}.env").write_text(lines + "SP2_WAIT_S=1\n")
+    return {**shims(tmp, **scripts), "SP2_STATE_DIR": str(state)}
 
 
 UV_RECORD = 'env | grep "^SP2_" > "$(dirname "$0")/../uv-env"; for a in "$@"; do echo "$a"; done > "$(dirname "$0")/../uv-argv"'
@@ -90,11 +91,11 @@ def test_sp2_host_execs_with_env(tmp_path):
 
 
 def test_sp2_host_sim_has_no_log_and_rotates(tmp_path):
-    env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
+    env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\nSP2_LOG_MAX_MB=0\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
     logs = tmp_path / "state" / "logs"
     logs.mkdir()
     (logs / "sim.err.log").write_bytes(b"x" * 2048)
-    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env={**env, "SP2_LOG_MAX_MB": "0"}, capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "emu"]
     assert (logs / "sim.err.log").stat().st_size == 0 and (logs / "sim.err.log.1").stat().st_size == 2048
