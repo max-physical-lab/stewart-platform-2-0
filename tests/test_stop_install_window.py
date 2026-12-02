@@ -16,6 +16,7 @@ from tests.livestub import real_live
 
 def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
     from host.served import realhold
+
     monkeypatch.setattr(realhold.realrecord, "save_soon", lambda *a, **k: None)  # the recording's save is not what this test is about
     runner = SimpleNamespace(lock=threading.RLock())
     host = SimpleNamespace(mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
@@ -29,7 +30,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     stop_thread: list[threading.Thread] = []
 
     class Recording:  # attach runs inside drive's locked section, after its check and before its install
-        def attach(self, h, machine, runner_):
+        def attach(self, h, machine, _runner):
             live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # admitted now (the admission lock only)
 
             def stop_run():

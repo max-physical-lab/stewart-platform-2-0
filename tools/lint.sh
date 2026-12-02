@@ -5,6 +5,7 @@
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B, BLE, C901 at the ratchet max-complexity)
 #   ruff format --check     the .py files changed since origin/main are formatted (line-length: pyproject.toml); the rest of the repo is adopted file by file, never swept (#158)
+#   vulture                 dead code at >= 80 % (pyproject [tool.vulture]; the whitelist tools/vulture_whitelist.py, #161)
 #   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
 #   lint-imports            the package layers kept (pyproject.toml [tool.importlinter]: a lower package never imports a higher one), ~2 s
 #   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
@@ -56,6 +57,8 @@ if [ -n "$pyfiles" ]; then
   # shellcheck disable=SC2086 — paths in this repo have no spaces
   step ruff-format uv run ruff format --check $pyfiles
 fi
+# vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
+step vulture uv run vulture
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
 # strict typing: the listed paths stay clean and a changed module that passes strict is listed (tools/strict_gate.py, #160)

@@ -57,9 +57,12 @@ def block_of(f) -> dict:
 
 def fake_live(sim_kind="emu"):
     machine = SimpleNamespace(tap=None)
-    session = SimpleNamespace(clock=SimpleNamespace(now=lambda: 1.0), machine=machine,
-                              host=SimpleNamespace(sync=SimpleNamespace(theta=0.25), cal=None),
-                              runner=SimpleNamespace(recent=lambda n=800: {"p99_ms": 1.0, "max_ms": 2.0, "overruns": 0}))
+    session = SimpleNamespace(
+        clock=SimpleNamespace(now=lambda: 1.0),
+        machine=machine,
+        host=SimpleNamespace(sync=SimpleNamespace(theta=0.25), cal=None),
+        runner=SimpleNamespace(recent=lambda n=800: {"p99_ms": 1.0, "max_ms": 2.0, "overruns": 0}),
+    )
     return SimpleNamespace(session=session, rig={"robot": "x"}, companions=[], shadow=None, spec=SimpleNamespace(kind=sim_kind))
 
 
@@ -79,7 +82,8 @@ def test_off_by_default_and_never_on_the_crank_rig(monkeypatch):
         feed.enabled("emu", "platform")
 
 
-def test_attach_adds_a_companion_only_when_enabled(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_attach_adds_a_companion_only_when_enabled(monkeypatch):
     live = fake_live()
     monkeypatch.setenv("SP2_SHADOW", "0")
     assert attach.attach(live, "emu", "platform") is None and live.shadow is None and live.companions == []
@@ -88,7 +92,8 @@ def test_attach_adds_a_companion_only_when_enabled(monkeypatch, fake_worker):
     assert f is live.shadow and live.companions == [f]
 
 
-def test_the_tap_is_on_the_machine_while_on_and_off_costs_nothing(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_the_tap_is_on_the_machine_while_on_and_off_costs_nothing(monkeypatch):
     live = fake_live()
     f = feed.ShadowFeed(live)
     f.start()
@@ -99,7 +104,8 @@ def test_the_tap_is_on_the_machine_while_on_and_off_costs_nothing(monkeypatch, f
     assert f.worker is None
 
 
-def test_one_call_at_a_time_carries_the_records_and_the_facts(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_one_call_at_a_time_carries_the_records_and_the_facts(monkeypatch):
     live = fake_live()
     f = feed.ShadowFeed(live)
     f.start()
@@ -116,7 +122,8 @@ def test_one_call_at_a_time_carries_the_records_and_the_facts(monkeypatch, fake_
     f.stop()
 
 
-def test_block_is_lost_when_no_answer_for_the_stale_window(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_block_is_lost_when_no_answer_for_the_stale_window(monkeypatch):
     live = fake_live()
     f = feed.ShadowFeed(live)
     f.start()
@@ -131,7 +138,8 @@ def test_block_is_lost_when_no_answer_for_the_stale_window(monkeypatch, fake_wor
     f.stop()
 
 
-def test_frame_and_hello_carry_the_shadow_or_none(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_frame_and_hello_carry_the_shadow_or_none(monkeypatch):
     live = fake_live()
     assert realframe._shadow_block(live) is None and realframe._shadow_hello(live) is None
     live.shadow = feed.ShadowFeed(live)
@@ -148,7 +156,8 @@ def test_the_shadow_verb_is_a_free_row_on_every_machine():
     assert "shadow" in verbs.with_action()
 
 
-def test_realcmd_shadow_refuses_without_a_shadow_and_toggles_with_one(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_realcmd_shadow_refuses_without_a_shadow_and_toggles_with_one(monkeypatch):
     live = fake_live()
     with pytest.raises(ValueError, match="SP2_SHADOW=0"):
         realcmd.shadow(live, {"action": "on"})
@@ -199,7 +208,8 @@ def test_lateness_decides_nothing_without_readings_and_its_limit_has_a_floor():
     assert g.update(0.0, 0.5, 0) is None and g.update(2.0, 0.5, 0) == "pause"
 
 
-def test_the_feed_pauses_its_tap_and_gate_on_lateness_and_says_so(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_the_feed_pauses_its_tap_and_gate_on_lateness_and_says_so(monkeypatch):
     live = fake_live()
     late = {"p99": 0.4, "over": 0}
     live.session.runner.recent = lambda n=800: {"p99_ms": late["p99"], "max_ms": 1.0, "overruns": late["over"]}
@@ -225,7 +235,8 @@ def test_the_feed_pauses_its_tap_and_gate_on_lateness_and_says_so(monkeypatch, f
     f.stop()
 
 
-def test_lateness_is_disarmed_while_the_machine_is_off(monkeypatch, fake_worker):
+@pytest.mark.usefixtures("fake_worker")
+def test_lateness_is_disarmed_while_the_machine_is_off(monkeypatch):
     """A late tick drives nothing while the G474 says off: overruns then (the host's load, measured on felix 11-30: 3.3/s with the shadow
     paused and p99 0.13 ms) do not pause it, and a feed paused while on resumes, re-anchored, once the machine is off."""
     live = fake_live()

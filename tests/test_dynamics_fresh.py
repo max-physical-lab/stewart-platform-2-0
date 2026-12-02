@@ -29,7 +29,7 @@ def test_a_copy_costs_a_copy(monkeypatch):
     rig = rig_of()
     model_for(rig)  # the process's one compile of this rig
 
-    def no_compile(self, *args, **kwargs):
+    def no_compile(self, *_args, **_kwargs):
         raise AssertionError("model_for compiled the model again")
 
     monkeypatch.setattr(Dynamics, "__init__", no_compile)

@@ -37,11 +37,10 @@ class Fake:
 def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, tmp_path):
     off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
     calls = []
-    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda s, legs, truth, rev, kf, src, lt, origin=None: calls.append((legs, truth, rev, kf)) or
-                        {"rev": 8, "turns": {4: 1}})
+    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda s, legs, truth, rev, kf, src, _lt, origin=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}})
     vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
-    (legs, truth, rev, kf), = calls
+    ((legs, truth, rev, kf),) = calls
     assert legs == [4, 5] and rev == 7 and not kf  # (|e| ≥ LIMIT only; the rev the job started from; the full truth, not a whole turn)
     assert truth[4] == pytest.approx(10.0 - 21.7) and truth[5] == pytest.approx(-10.0 - 1.2)
     assert r["ok"] and r["rev"] == 8 and "every leg now within" in r["msg"] and len(vc.recorded) == 3

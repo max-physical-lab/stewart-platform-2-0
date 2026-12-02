@@ -72,7 +72,7 @@ def test_a_still_within_the_threshold_verifies_the_zeros(tmp_path, monkeypatch):
     s, path = _rezero_once(tmp_path, monkeypatch)
     try:
         vc, row = _vc(s, [0.05, -0.1, 0.0, 0.02, 0.0, -0.08])
-        monkeypatch.setattr(zerocheck, "trusted_still", lambda vc_, label: row)
+        monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)
         out = zerocheck.run(vc)
         assert out["ok"] and s.machine.zeros_unverified is None
         z = CalStore(path).read()["zeros"]
@@ -86,7 +86,7 @@ def test_a_leg_past_the_threshold_keeps_the_zeros_unverified(tmp_path, monkeypat
     s, path = _rezero_once(tmp_path, monkeypatch)
     try:
         vc, row = _vc(s, [0.05, zerocheck.threshold() + 0.1, 0.0, 0.0, 0.0, 0.0])
-        monkeypatch.setattr(zerocheck, "trusted_still", lambda vc_, label: row)
+        monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)
         out = zerocheck.run(vc)
         assert not out["ok"] and out["legs"] == [1]
         assert s.machine.zeros_unverified is not None
@@ -110,7 +110,7 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
         assert not env_path.exists()
         assert CalStore(own).read()["zeros"]["checked"] is False
         vc, row = _vc(s, [0.0] * 6)
-        monkeypatch.setattr(zerocheck, "trusted_still", lambda vc_, label: row)
+        monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)
         assert zerocheck.run(vc)["ok"] is True
         assert CalStore(own).read()["zeros"]["checked"] is True and not env_path.exists()
     finally:

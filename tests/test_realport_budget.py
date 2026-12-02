@@ -45,7 +45,7 @@ class _RecordingSerial:
 class _OpenOnly:
     """Stands in for RealMachine: `open` builds the transport the way the machine does, and nothing more."""
 
-    def __init__(self, transport_factory, *args, **kwargs):
+    def __init__(self, transport_factory, *args, **_kwargs):
         self.transport_factory, self.adoptable, self.transport = transport_factory, None, None
 
     def open(self):
@@ -83,5 +83,3 @@ def _buf(n: int = 400, delay: int = 10) -> list:
     cmd = np.stack([np.degrees(0.3 * np.sin(2 * np.pi * 1.0 * t + k)) for k in range(6)], axis=1)
     read = np.vstack([np.repeat(cmd[:1], delay, axis=0), cmd[:-delay]])
     return [(float(t[i]), cmd[i].tolist(), read[i].tolist()) for i in range(n)]
-
-

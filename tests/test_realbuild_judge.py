@@ -21,7 +21,7 @@ class _Child:
     def __init__(self):
         self.closed, self.on_close = 0, lambda: None
 
-    def call(self, name, *args, **kwargs):
+    def call(self, name, *args, **_kwargs):
         return SimpleNamespace(result=lambda: None)  # (VisionCal.start's warm-up)
 
     def close(self):
@@ -30,7 +30,7 @@ class _Child:
 
 
 class _Stub:
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, **_kwargs):
         pass
 
     def start(self):
@@ -135,7 +135,7 @@ def test_a_failed_attach_closes_the_judge_it_made(monkeypatch, tmp_path):
     made = _patch(monkeypatch, tmp_path)
 
     class _NoEngine:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args, **_kwargs):
             raise RuntimeError("no engine")
 
     monkeypatch.setattr("host.cranklevel.rigengine.Engine", _NoEngine)

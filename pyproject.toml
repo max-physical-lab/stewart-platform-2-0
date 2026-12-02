@@ -97,6 +97,7 @@ typeCheckingMode = "basic"
 # passes strict must be listed. It only grows; a module is listed once basedpyright strict reports 0 diagnostics for it.
 strict = [
     "host/safety",
+    "tools/vulture_whitelist.py",
     "bench/__init__.py",
     "control/__init__.py",
     "core/__init__.py",
