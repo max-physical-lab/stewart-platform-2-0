@@ -22,7 +22,8 @@
 // (verbs.refusal), so it ends exactly that leg's ask. A same-name Run is confirmed only by the run that
 // began after the press (its pre is the run live at the press). A busy control's text wins over its owner's edit of it (hwc busy.js).
 import { policy } from '../policy.js';
-import { CONFIRM, STOPPED_STATES, askKey, confirmOf, keyOf } from './confirm.js';
+import { CONFIRM, askKey, confirmOf, keyOf } from './confirm.js';
+import { STOPPED, stateValue } from '../gate/powerstate.js';
 
 /** The words of the command that just ended, for its busy control's end (busyAnnounce): 'done' (the host showed it), 'refused', or
  *  'timed out'. Of several keys, the one asked last (its entry's t0 is the latest) that is no longer asking; done when none is. An entry
@@ -114,7 +115,7 @@ export function makeInflight(clock = realClock) {
         }
         // a post-press frame that shows the machine not stopped yet (a transitional state): the Stop is answered, not confirmed. Its cue says so
         const ps = f?.host?.power?.state;
-        if (c.stop && e.state !== 'shown' && ps != null && !STOPPED_STATES.includes(ps) && e.answered !== ps) {
+        if (c.stop && e.state !== 'shown' && ps != null && !STOPPED.includes(stateValue(ps)) && e.answered !== ps) {
           e.answered = ps;
           if (e.state !== 'asking') changed(key);
         }

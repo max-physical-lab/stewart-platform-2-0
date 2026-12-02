@@ -12,7 +12,7 @@ import { SPAN_MAX, SPAN_MIN, crankSense, first, history, nice, scaler, sliderOf,
   from '../web/control/chart/timeaxis.js';
 import { policy } from '../web/control/policy.js';
 import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';
-import { stateOf } from '../web/control/status.js';
+import { kindOf } from '../web/control/status.js';
 
 const view = { w: 1400, h: 900 };
 
@@ -147,8 +147,9 @@ test('state colors: moving, holding, stopped, off, fault', () => {
     [{ text: 'waiting for Go', tone: 'cool' }, 'stopped'], [{ text: 'off', tone: 'cool' }, 'off'],
     [{ text: 'fault', tone: 'alarm' }, 'fault'], [{ text: 'holding', tone: 'alarm' }, 'fault'],
     [{ text: 'tracking', tone: 'cool' }, 'moving'], [{ text: 'booting', tone: 'cool' }, 'off'],
-    [{ text: '–', tone: '' }, 'off'], [{ text: 'at the limit', tone: 'hot' }, 'stopped']];
-  for (const [s, want] of cases) assert.equal(stateOf(s), want, s.text);
+    [{ text: '–', tone: '' }, 'off'], [{ text: 'at the limit', tone: 'hot' }, 'stopped'],
+    [{ text: 'a line no kind names', tone: 'cool' }, 'unknown']]; // not drawn as stopped: the default says nothing it does not know
+  for (const [s, want] of cases) assert.equal(kindOf(s), want, s.text);
 });
 
 test('keep: a window that fits keeps its bottom M px above the view; one taller keeps its title in view', () => {

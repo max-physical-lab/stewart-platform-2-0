@@ -22,7 +22,7 @@ const same = (a, b) => {
 
 /** @param {Partial<Record<(typeof FIELDS)[number], any>>} init */
 export function createPageState(init = {}) {
-  let state = { mode: null, power: 'on', lease: null, paused: false, link: false, ready: null, hello: null, session: 0, ...init };
+  let state = { mode: null, power: 'unknown', lease: null, paused: false, link: false, ready: null, hello: null, session: 0, ...init };
   const subs = [];
   // set(patch): the fields that change; the subscribers whose selected value changed are called after the write
   const set = (patch) => {

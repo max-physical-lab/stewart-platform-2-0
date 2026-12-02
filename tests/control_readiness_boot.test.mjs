@@ -29,7 +29,7 @@ function panels() {
     readiness: (r) => { ready = newer(ready, r); },
     lockOf: () => {
       let reason = null;
-      const gate = createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness: ready, row: rowOf }));
+      const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: ready, row: rowOf }));
       lockModes({ lock: (fn) => { reason = fn; } }, gate.why);
       return reason('balance');
     },

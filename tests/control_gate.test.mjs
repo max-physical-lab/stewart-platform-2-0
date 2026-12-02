@@ -21,8 +21,8 @@ const { powerCard } = await import('../web/control/power.js');
 const { movePanel } = await import('../web/control/move.js');
 
 // the gate over a set of facts: why(key) asks the verb row (stream, move, sim.drop, stopScript, power.release …) as the page does
-const gateOf = (f) => createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness: null, row: rowOf, ...f }));
-const up = { up: true, paused: false, off: false, lead: null };
+const gateOf = (f) => createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf, ...f }));
+const up = { up: true, paused: false, off: false, state: 'on', lead: null };
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const POWER = (state, o = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...o });
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
@@ -33,8 +33,8 @@ test('the gate: a move is open when linked, running, powered and nobody else dri
   assert.equal(gateOf(up).why('move'), null);
   assert.equal(gateOf({ ...up, paused: true }).why('move'), WHY.paused);
   assert.equal(gateOf({ ...up, paused: true }).why('power.release'), null, 'Release: taken while paused');
-  assert.equal(gateOf({ ...up, off: true }).why('move'), WHY.off);
-  assert.equal(gateOf({ ...up, off: true }).why('sim.drop'), null, 'the Pitcher: its world runs without the drives');
+  assert.equal(gateOf({ ...up, off: true, state: 'off' }).why('move'), WHY.off);
+  assert.equal(gateOf({ ...up, off: true, state: 'off' }).why('sim.drop'), null, 'the Pitcher: its world runs without the drives');
   assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), LEASED('#7 agent'));
   assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), 'Another page drives (#7 agent): Take control');
   assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('stopScript'), null, 'a free verb (a script\'s Stop) is every page\'s');

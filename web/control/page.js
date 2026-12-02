@@ -31,6 +31,7 @@ import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from './modebar.js';
 import { createGate, gateFacts } from './gate/gate.js';
+import { stateOf, stateValue } from './gate/powerstate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
@@ -203,14 +204,14 @@ export function build(app, link, first) {
     'sim-windows': { hello: (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
     gate: { // the power as the host says it is before the first frame; then the gate, the ball, the mode
       hello: (m) => {
-        store.setPower(m.power || 'on'); store.setHello(m); // a session is a change: the locks follow (the gate's subscriber)
+        store.setPower(stateValue(m.power)); store.setHello(m); // a session is a change: the locks follow (the gate's subscriber)
         if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
           ball?.dispose(); plateTop = m.sim?.plateTop ?? null; ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
         }
         const want = modes.includes(m.mode) ? m.mode : 'idle'; sw.show(want); // the host's: a page never picks one on connect
         modeCtl.hello(want); // the host may hold another mode than this page last chose: set it again
       },
-      frame: (f) => { store.setPower(f.host.power ? f.host.power.state : 'on'); },
+      frame: (f) => { store.setPower(stateOf(f)); }, // a frame with no power state is 'unknown' (it locks the rows that need one), never 'on'
     },
     mode: { frame: (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
       const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);

@@ -20,7 +20,7 @@ function paint(ready, facts) {
   lockModes({ lock: (fn) => { reason = fn; } }, createGate(() => ({ ...facts, readiness: ready, row: rowOf })).why);
   return reason('balance');
 }
-const link = (off) => ({ up: true, paused: false, off, lead: null });
+const link = (off) => ({ up: true, paused: false, off, state: off ? 'off' : 'on', lead: null });
 
 test('hello with the power off locks Balance with the host\'s words (the page\'s own gate is open)', () => {
   assert.equal(paint(helloReady, link(false)), OFF);

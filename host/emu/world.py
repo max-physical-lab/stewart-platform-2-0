@@ -17,6 +17,7 @@ import numpy as np
 from hw.can import buses
 
 from . import lib as c
+from ..link.wiremsg import POWER_STATES
 from .drivelink import Q
 from .plants import N, CrudePlant, Plant
 from .record import Record, record
@@ -178,7 +179,7 @@ class World:
         fw, g = self.fw, self.fw.get
         st = fw.status(self.p.t)
         rng = range(N)
-        return {"state": ["booting", "off", "enabling", "on", "stopped", "fault", "clearing"][st["state"]],
+        return {"state": POWER_STATES[st["state"]],
                 "fault": st["fault"] if st["has_fault"] else "", "drives": [["off", "on", "tripped", "clearing"][d] for d in st["drives"]],
                 "c": np.array([g(5, i) for i in rng]), "q": np.array([g(2, i) for i in rng]),
                 "t_read": np.array([g(4, i) for i in rng]), "target": np.array([g(6, i) for i in rng]),

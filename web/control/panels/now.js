@@ -1,18 +1,18 @@
 // The Now panel (dark, the desk's): what the machine is doing, in one word
-// colored by the kind of state (web/control/status.js stateOf: moving amber, holding
+// colored by the kind of state (web/control/status.js kindOf: moving amber, holding
 // green, stopped sky, off grey, fault red) — on the word, the ring and the
 // collapsed title alike. The ring is a move's or a script's progress (full
 // otherwise); under it how far the machine is from its target. Larger: the
 // host's sentence, the simulation's speed and clock. An alarm (an error, a
 // refused command) shows in every size for a while (sticky: until the next).
 import { setVar } from '../style.js';
-import { stateOf } from '../status.js';
+import { kindOf } from '../status.js';
 import { svg } from 'hwc/ui/dom.js';
 import { el, num, put, round } from '../ui.js';
 import { notice, stateWord } from '../notice/index.js';
 import { policy } from '../policy.js';
 
-const COLOR = { moving: '--amber', holding: '--green', stopped: '--sky', off: '--panel-muted', fault: '--red' };
+const COLOR = { moving: '--amber', holding: '--green', stopped: '--sky', off: '--panel-muted', fault: '--red', unknown: '--panel-muted' };
 const told = (node, text) => { stateWord(node, text); node.title = text; };
 
 export function nowPanel(desk) {
@@ -35,7 +35,7 @@ export function nowPanel(desk) {
 
   // s: {status {text, say, detail, tone}, progress {f, label} | null, dist mm | null, deg (the largest angle off), t s}
   function update(s) {
-    const st = stateOf(s.status);
+    const st = kindOf(s.status);
     if (st !== state) { state = st; setVar(w.root, '--state', `var(${COLOR[st]})`); }
     const text = s.status.text.toUpperCase();
     if (word.textContent !== text) { // a long word set smaller: it stays inside the ring

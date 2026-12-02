@@ -41,6 +41,9 @@ RATIO = 16  # the gearbox's ratio (rig JSON gearbox.ratio, built by twin/gearbox
 QREF_MAX = (MAX_TURNS + 1) * 2 * math.pi / RATIO  # CONFIG q_ref: within MAX_TURNS + 1 turns of the crank, what fw_config_ref accepts
 STATES = tuple(n for n, _ in enum("fw_core.h", "FW_BOOTING", "FW_"))  # the firmware's states (fw_state), the code is the index
 DRIVES = ("on", "off", "tripped", "clearing")  # the drives' (fw_dv's names in the wire's own order: fw_wire.c; tests/test_wire.py pins the names)
+# The machine's power states in the firmware's own order (fw_state: firmware/g474/core/fw_core.h): the one vocabulary the page reads
+# (web/control/gate/powerstate.js); tests/test_power_states.py pins them to the firmware and to tests/power_states.json.
+POWER_STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
 
 
 @dataclass(frozen=True)

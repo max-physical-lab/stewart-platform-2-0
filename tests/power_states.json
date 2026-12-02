@@ -1,0 +1,30 @@
+{
+  "states": [
+    "booting",
+    "off",
+    "enabling",
+    "on",
+    "stopped",
+    "fault",
+    "clearing"
+  ],
+  "guards": {
+    "enable": [
+      "off",
+      "stopped"
+    ],
+    "release": [
+      "on",
+      "stopped",
+      "fault"
+    ],
+    "clear": [
+      "fault",
+      "off"
+    ],
+    "reboot": [
+      "off",
+      "fault"
+    ]
+  }
+}

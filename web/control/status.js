@@ -104,11 +104,13 @@ export function progress(f) {
 // waiting: sky), off (not driven: grey), fault (red). The tone says most of
 // it; the power states say the rest (a stop is waiting, not under way).
 const OFF = new Set(['off', 'offline', 'idle', '…', '–', 'booting']); // nothing drives it (yet)
-export function stateOf({ text, tone }) {
+// The display kind of a status line (text and tone, as powerView and the page's words say them: not the power state, which is
+// powerstate.js). A line the kinds do not name is 'unknown': it is not drawn as stopped (the color says nothing it does not know).
+export function kindOf({ text, tone }) {
   if (tone === 'alarm') return 'fault';
   if (OFF.has(text)) return 'off';
-  if (text === 'stopped' || text === 'at the limit') return 'stopped'; // braked; held at the motion space's edge
+  if (text === 'stopped' || text === 'at the limit' || /^waiting/.test(text)) return 'stopped'; // braked; held at the motion space's edge; waiting (for Go, for a Run)
   if (text === 'holding' || tone === 'fine') return 'holding';
   if (tone === 'hot' || text === 'tracking') return 'moving'; // tracking: following the streamed target
-  return 'stopped';
+  return 'unknown';
 }

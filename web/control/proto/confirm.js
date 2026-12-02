@@ -5,12 +5,7 @@
 /** The cue text a Stop's lapsed wait gets (stopcue.js: the Power window's cue area). */
 export const STOP_UNANSWERED = 'sent — no answer from the host';
 
-/** The power states in which the machine is not driving: a Stop is answered by a frame in one of them. The host's enable guard is
- *  ("off", "stopped") (host/safety/powerrules.py STATES). "fault" is added here on purpose: the firmware's STOP on a fault keeps the state
- *  fault and brakes the drives (firmware/g474/core/fw_power.c: braked = true, state unchanged), so a fault frame after a Stop means the
- *  machine stopped. Transitional states (booting, enabling, on, clearing) are not stopped. Pinned against both sources by the
- *  stopped-states test (tests/control_inflight.test.mjs). */
-export const STOPPED_STATES = Object.freeze(['off', 'stopped', 'fault']);
+import { stateOf, STOPPED } from '../gate/powerstate.js'; // the power-state vocabulary's one owner (the Stop set: powerstate.js)
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 export const CONFIRM = Object.freeze({
@@ -37,8 +32,8 @@ export const CONFIRM = Object.freeze({
   stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => (f.host ? !f.host.script && !f.host.certifying : undefined) }, // a repeat is sent (stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
-  // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the frame shows the machine stopped (STOPPED_STATES).
-  'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => STOPPED_STATES.includes(f.host?.power?.state) },
+  // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the frame shows the machine stopped (powerstate.js STOPPED).
+  'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => STOPPED.includes(stateOf(f)) },
   // the leg booted: frame.power_can.reboot is the legs a reboot takes (host/safety/powerrules.py reboot_legs: the angle unknown, the drive off);
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other
