@@ -68,6 +68,7 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   }, opt);
   icon.addEventListener('pointercancel', end, opt);
   const offEscape = onEscape(() => { if (drag) end(); return false; }, ESC.dismiss);
-  // the ± keys wait with the dock's reason (guia.js gate): a lock is the kit's, its reason the title (Move, paused)
+  // the ± keys wait with the dock's reason (guia.js gate): a lock is the kit's, its reason the title (Drag, paused). They relock only on a pause and a
+  // tool change (guia.js gate() runs there): they edit a local value and send nothing, so a link drop does not lock them by design
   return { cancel: end, lock: (why) => { lockNode(minus, why); lockNode(plus, why); }, dispose() { offEscape(); ac.abort(); ghost.remove(); step.remove(); } };
 }
