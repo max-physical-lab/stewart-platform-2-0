@@ -23,6 +23,8 @@ const TYPE_ALLOW = {
   'verbmsg.js': 'the one builder: msg = { type: row.type, ... } copies the verb row\'s own type (an expression, never a literal)',
 };
 // the legitimate dynamic keys, by file and the exact source of the member or key (a reason of 20+ characters each; a stale entry fails)
+const REASON_MIN = 40; // a reason says why, in a sentence: shorter is refused (the allowances' check below)
+const reasonOk = (r) => typeof r === 'string' && r.length >= REASON_MIN;
 const DYNAMIC_ALLOW = {
   'catch/pitcher.js': {
     'out[moved]': 'a local vector by axis index (0 or 1); the pitcher\'s geometry, never a message',
@@ -68,6 +70,10 @@ const isStr = (v) => (v.type === 'Literal' && typeof v.value === 'string') || (v
 const isLit = (v) => (v.type === 'Literal' && (typeof v.value === 'string' || typeof v.value === 'number')) || (v.type === 'TemplateLiteral' && v.expressions.length === 0);
 const strOf = (v) => (v.type === 'Literal' && typeof v.value === 'string' ? v.value : v.type === 'TemplateLiteral' && v.expressions.length === 0 ? v.quasis[0].value.cooked : null);
 const JSON_TYPE_KEY = /["']type["']\s*[:\u0000]/; // a string spelling a quoted key (\u0000: a dynamic piece, which may be the colon)
+// JSON text decodes its \\uXXXX escapes before a key is read: JSON.parse('{"\\u0074ype":1}') has the key type
+const unescapeJson = (t) => t.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+const CODE_NAMES = new Set(['eval', 'Function']); // code built from text: any reference to them, by any name or member
+const TIMERS = new Set(['setTimeout', 'setInterval', 'setImmediate', 'execScript']); // a timer runs its text as code when given text
 const memberName = (m) => (m.computed ? strOf(m.property) : m.property.name);
 // the member targets a pattern or a for head writes: [m.type] = x, ({ a: m[k] } = y), for (m.type of xs), m.type++
 const targetsOf = (pat) => (!pat ? [] : pat.type === 'MemberExpression' ? [pat]
@@ -89,7 +95,7 @@ export function rawMessages(src, file = '') {
   const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
   // full: the exact source a DYNAMIC_ALLOW entry names (the node's own, or the bracketed key of a computed property)
   const add = (node, why, full = src.slice(node.start, node.end)) => {
-    const key = `${node.start}:${why}`;
+    const key = `${node.start}:${why}:${full}`; // (a swap writes two members of one node: each is its own hit)
     if (seen.has(key)) return;
     seen.add(key);
     hits.push({ line: node.loc.start.line, text: full.slice(0, 120), full, why });
@@ -126,10 +132,10 @@ export function rawMessages(src, file = '') {
       add(node, 'a [type, value] pair');
     } else if (node.type === 'CallExpression' || node.type === 'NewExpression') {
       const callee = node.callee;
-      const name = callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' ? callee.property.name : '';
+      const name = callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' ? memberName(callee) : '';
       if ((name === 'defineProperty' || name === 'set') && node.arguments[1] && strOf(node.arguments[1]) === 'type') add(node, 'defines a type key by name');
-      // code built from text (eval, Function) and JSON.parse of text that is not a literal (a key may be a variable) are not read: forbidden
-      if (name === 'eval' || name === 'Function') add(node, 'code built from text (eval, Function): a message can be made as code');
+      // a timer given text (its code is a string), and JSON.parse of text that is not a literal (a key may be a variable): forbidden
+      if (TIMERS.has(name) && node.arguments[0] && (node.arguments[0].type === 'TemplateLiteral' || (node.arguments[0].type === 'Literal' && typeof node.arguments[0].value === 'string') || (node.arguments[0].type === 'BinaryExpression' && node.arguments[0].operator === '+'))) add(node, 'a timer given text (its code runs as a string)');
       if (node.type === 'CallExpression' && callee.type === 'MemberExpression' && callee.object.name === 'JSON' && memberName(callee) === 'parse'
         && !isStr(node.arguments[0] ?? { type: 'Identifier' })) add(node, 'JSON.parse of text that is not a literal (a key may be a variable)');
       const reflective = callee.type === 'MemberExpression' && ['Reflect', 'Object'].includes(callee.object.name) && ['set', 'defineProperty'].includes(callee.property.name);
@@ -144,11 +150,15 @@ export function rawMessages(src, file = '') {
       for (const l of leaves) inChain.add(l);
       // every '+' inside the chain is part of it: its pieces are read once, from the top
       (function mark(n) { if (n.type === 'BinaryExpression' && n.operator === '+') { doneChain.add(n); mark(n.left); mark(n.right); } })(node);
-      if (JSON_TYPE_KEY.test(spelled(leaves))) add(node, 'JSON text with a type key (a string chain)');
+      if (JSON_TYPE_KEY.test(unescapeJson(spelled(leaves)))) add(node, 'JSON text with a type key (a string chain)');
+    } else if (node.type === 'Identifier' && CODE_NAMES.has(node.name)) {
+      add(node, 'code built from text (eval, Function): a reference to it can make a message as code');
+    } else if (node.type === 'MemberExpression' && CODE_NAMES.has(memberName(node))) {
+      add(node, 'code built from text (eval, Function): a member that names it can make a message as code');
     } else if (node.type === 'Literal' && typeof node.value === 'string' && !inChain.has(node)) {
-      if (JSON_TYPE_KEY.test(node.value)) add(node, 'JSON text with a type key');
+      if (JSON_TYPE_KEY.test(unescapeJson(node.value))) add(node, 'JSON text with a type key');
     } else if (node.type === 'TemplateLiteral' && !inChain.has(node)) {
-      if (JSON_TYPE_KEY.test(spelled([node]))) add(node, 'JSON text with a type key');
+      if (JSON_TYPE_KEY.test(unescapeJson(spelled([node])))) add(node, 'JSON text with a type key');
     }
     for (const k of Object.keys(node)) {
       const v = node[k];
@@ -191,7 +201,7 @@ const wrap = (body) => `export const f = () => {\n${body}\n};`;
 const hitsOf = (body, file = 'x.js') => rawMessages(wrap(body), file);
 
 // the page's hits, minus the allowed dynamic keys; `used` records which allowances matched a form (a stale one fails below)
-const DYNAMIC = /a computed key that is not|a key that is not a literal|a key by a name that is not|a \[key, value\] pair with a key/;
+const DYNAMIC = /a computed key that is not|a key that is not a literal|a key by a name that is not|a \[key, value\] pair with a key|JSON\.parse of text that is not a literal/;
 function pageHits() {
   const out = [], used = new Set();
   for (const p of modules(CONTROL)) {
@@ -265,14 +275,15 @@ test('a dynamic type key is allowed only in the one message builder (TYPE_ALLOW)
   assert.equal(hitsOf('send({ type });', 'verbmsg.js').length, 1, 'the shorthand is a key the allowance does not cover');
 });
 
-test('the allowances have reasons of 20+ characters, and each TYPE_ALLOW module exists', () => {
+test('the allowances have reasons of 40+ characters, and each TYPE_ALLOW module exists', () => {
+  assert.ok(!reasonOk('x'.repeat(39)) && reasonOk('x'.repeat(40)), 'the threshold is 40 characters'); // (literal: a mutated constant must fail here)
   for (const [file, reason] of Object.entries(TYPE_ALLOW)) {
-    assert.ok(reason.length >= 40, `${file}: a reason of 40+ characters`);
+    assert.ok(reasonOk(reason), `${file}: a reason of ${REASON_MIN}+ characters`);
     assert.doesNotThrow(() => readFileSync(join(CONTROL, file)), file);
   }
   for (const [file, byText] of Object.entries(DYNAMIC_ALLOW)) {
     assert.doesNotThrow(() => readFileSync(join(CONTROL, file)), file);
-    for (const [text, reason] of Object.entries(byText)) assert.ok(reason.length >= 20, `${file} ${text}: a reason of 20+ characters`);
+    for (const [text, reason] of Object.entries(byText)) assert.ok(reasonOk(reason), `${file} ${text}: a reason of ${REASON_MIN}+ characters`);
   }
 });
 
@@ -340,4 +351,37 @@ test('the premise of the verbmsg allowance: the host verb table declares no arg 
   }
   assert.ok(declared.length > 40, `the scan read the declarations (${declared.length})`);
   assert.deepEqual(declared.filter((n) => n === 'type' || n === 'action'), []);
+});
+
+// The evasions a review found (round 5): a code reference by any name or member, a timer given text, and a JSON key spelled by \u escapes
+test('the scan reads the code-from-text evasions: an eval or Function by alias, computed member, sequence or Reflect; a timer given text', () => {
+  const evasions = [
+    "window['eval']('send(1)');", // a computed member
+    "(0, eval)('send(1)');", // a sequence callee
+    "const E = eval; E('send(1)');", // an alias
+    "const F = Function; new F('return 1');", // an alias constructed
+    "Reflect.construct(Function, ['return 1']);", // passed to Reflect
+    "globalThis.eval('send(1)');", // a member, non-computed
+    "setTimeout('send(1)', 0);", // a timer given text
+    "window.setInterval(`send(${x})`, 9);", // a template, through a member
+    "setImmediate('send(1)');",
+    "window['setTimeout']('send(1)', 0);", // a timer by a computed member
+  ];
+  for (const f of evasions) assert.ok(hitsOf(f).length >= 1, `not read: ${f}`);
+});
+
+test('a JSON key spelled by \\u escapes is a type key: the escapes decode before the key test', () => {
+  assert.ok(hitsOf(String.raw`const o = JSON.parse('{"\\u0074ype":"x"}');`).length >= 1, 'a \\u-escaped key');
+  assert.ok(hitsOf(String.raw`const s = '{"\\u0074ype"' + ':"x"}';`).length >= 1, 'a \\u-escaped key split across a string chain');
+  assert.deepEqual(hitsOf(String.raw`const o = JSON.parse('{"\\u006eame":"x"}');`), [], 'a \\u-escaped key that is not type');
+});
+
+test('the three false-positive forms (a swap, a counter, JSON of storage) are dynamic-key forms: each allowance by its exact text', () => {
+  const swap = hitsOf('[a[i], a[j]] = [a[j], a[i]];');
+  assert.deepEqual(swap.map((h) => h.full).sort(), ['a[i]', 'a[j]'], 'the swap writes two members');
+  const count = hitsOf('counts[k]++;');
+  assert.deepEqual(count.map((h) => h.full), ['counts[k]']);
+  const stored = hitsOf('const v = JSON.parse(localStorage.getItem(KEY));');
+  assert.deepEqual(stored.map((h) => h.full), ['JSON.parse(localStorage.getItem(KEY))']);
+  for (const h of [...swap, ...count, ...stored]) assert.ok(DYNAMIC.test(h.why), `${h.why} is a route DYNAMIC_ALLOW can take by its text`);
 });
