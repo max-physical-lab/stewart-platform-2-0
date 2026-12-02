@@ -9,9 +9,10 @@ import { policy } from '../web/control/policy.js';
 // the judge the host sends (tests/hello_rows.json, pinned by tests/test_hello_rows.py), so no test hardcodes settle
 const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8'));
 
+// the machine on by default (a running fixture: power is the host's, and a frame with none reads unknown); a test that means another state sets it
 const frame = (host = {}, sim = { rt: 1, behind: false, ball: null }) => ({
   host: { mode: 'stream', pose: [0, 0, 0, 0, 0, 0], setpoint: [0, 0, 0, 0, 0, 0], unreachable: false,
-    move: null, script: null, est: null, ...host }, rt: sim?.rt, sim: sim && (({ rt, ...rest }) => rest)(sim) }); // rt: a top-level key (hwc/1)
+    move: null, script: null, est: null, power: { state: 'on', drives: [], fault: null }, ...host }, rt: sim?.rt, sim: sim && (({ rt, ...rest }) => rest)(sim) }); // rt: a top-level key (hwc/1)
 
 test('a refused setpoint outranks everything', () => {
   assert.equal(status(frame({ unreachable: true, move: { progress: 0.5, T: 1 } }), { mode: 'move' }).tone, 'alarm');

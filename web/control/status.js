@@ -15,6 +15,7 @@ import { words } from './hostwords.js';
 import { powerView } from './power.js';
 import { ang, dist } from './units.js';
 import { WHY } from './gate/gate.js';
+import { machineOn, stateOf } from './gate/powerstate.js';
 
 // hello → status's balance inputs (the page passes them where it passes the mode and goal)
 export function balanceInputs(h) {
@@ -36,7 +37,7 @@ export function status(f, { mode, goal = null, target, settle }) {
     say: `${h.lost}. The host holds the cranks and refuses Enable` };
   if (h.lost) return { text: 'pose unknown', tone: 'alarm', detail: d,
     say: `the encoders' crank angles fit no platform pose: the host holds the cranks and refuses Enable (${h.lost})` };
-  if (h.power && h.power.state !== 'on') return { ...powerView(h.power), detail: d }; // no mode drives it
+  if (!machineOn(f)) return { ...powerView({ drives: [], ...h.power, state: stateOf(f) }), detail: d }; // no mode drives it; no state: unknown, never driving
   if (h.certifying) return { text: `planning…${h.certifying.percent == null ? '' : ` ${h.certifying.percent} %`}`, tone: 'hot', detail: d,
     say: `${h.certifying.stage ?? 'starting'}: the way is certified on the motion space's meshes and planned, off the host's tick `
       + '(~0.1 s; seconds for a way out of where it rests); the host holds meanwhile' };

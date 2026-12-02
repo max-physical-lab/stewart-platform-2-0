@@ -103,4 +103,4 @@ export function createGate(facts) {
 export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session });
 
 // a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
-export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => ({ lease: 'free', pausedOk: true, power: 'any' }) }));
+export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, state: UNKNOWN, lead: null, readiness: null, row: () => ({ lease: 'free', pausedOk: true, power: 'any' }) }));

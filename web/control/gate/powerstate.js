@@ -16,6 +16,8 @@ const NEEDS = Object.freeze({ on: Object.freeze(['on']), off: Object.freeze(['of
 export const stateValue = (v) => (STATES.includes(v) ? v : UNKNOWN);
 // the state a frame reports: frame.host.power.state (host/session/hostframe.py), or 'unknown' when the frame has none
 export const stateOf = (frame) => stateValue(frame?.host?.power?.state);
+// whether the machine is on (its drives driven): only a frame that says 'on'. A frame with no state is not on: nothing to drive, no target (fail closed)
+export const machineOn = (frame) => stateOf(frame) === 'on';
 // whether a row's need admits a state: any admits every state (unknown included); a need the page does not know admits nothing (fail closed)
 export const needKnown = (need) => need === 'any' || Object.hasOwn(NEEDS, need);
 export const needMet = (need, state) => (need === 'any' ? true : Object.hasOwn(NEEDS, need) && NEEDS[need].includes(state));

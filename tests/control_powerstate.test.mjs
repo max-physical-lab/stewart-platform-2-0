@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createGate } from '../web/control/gate/gate.js';
-import { STATES, STOPPED, UNKNOWN, needKnown, needMet, stateOf, stateValue } from '../web/control/gate/powerstate.js';
+import { STATES, STOPPED, UNKNOWN, machineOn, needKnown, needMet, stateOf, stateValue } from '../web/control/gate/powerstate.js';
+import { kindOf, status } from '../web/control/status.js';
 import { CONFIRM } from '../web/control/proto/confirm.js';
-import { kindOf } from '../web/control/status.js';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./power_states.json', import.meta.url), 'utf8'));
 const GARBAGE = ['Stopped', 'on ', 'running', '', 42, null];
@@ -92,4 +92,24 @@ test('the page reads the power state from the frame and the hello, never a defau
 test('a gate whose facts carry no power state at all locks a constrained need (no default of on)', () => {
   const g = createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness: null, row: () => ({ lease: 'free', pausedOk: true, power: 'on' }) }));
   assert.notEqual(g.why('drive'), null, 'an on need with no state is locked');
+});
+
+// The page's "machine on" reads the frame's state through the one owner (machineOn), and a frame with no state is not on: a missing power
+// block never reads as the machine driving (the page's old `!f.host.power ||` fallback, and status.js's `h.power &&` one).
+test('the machine is on only when the frame says on: no power block, or a state the page does not know, is not on', () => {
+  assert.equal(machineOn({ host: {} }), false, 'no power block: not on');
+  assert.equal(machineOn({ host: { power: {} } }), false, 'no state: not on');
+  assert.equal(machineOn({ host: { power: { state: 'Stopped' } } }), false, 'a state the page does not know: not on');
+  assert.equal(machineOn({ host: { power: { state: 'on' } } }), true);
+});
+
+test('status: a frame with no power state says unknown, never the mode driving', () => {
+  const v = status({ host: {}, paused: false }, { mode: 'hold', target: null, settle: null });
+  assert.equal(v.text, UNKNOWN, `the status says ${v.text}, not a state the host did not send`);
+});
+
+// a card built without the page (openGate) reads no state: unknown, never 'on' by default (its rows are power any, so no lock depends on it)
+test('the open gate has no default power state: unknown', async () => {
+  const { openGate } = await import('../web/control/gate/gate.js');
+  assert.equal(openGate().facts().state, UNKNOWN);
 });

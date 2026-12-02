@@ -31,7 +31,7 @@ import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from './modebar.js';
 import { createGate, gateFacts } from './gate/gate.js';
-import { stateOf, stateValue } from './gate/powerstate.js';
+import { machineOn, stateOf, stateValue } from './gate/powerstate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
@@ -186,7 +186,6 @@ export function build(app, link, first) {
   let refit = () => {};
   const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() }); refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
-  const isOn = (f) => !f.host.power || f.host.power.state === 'on'; // off: no target to show, nothing to drive
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
   const steps = {
     reload: { hello: (m) => reload.hello(m.build) },
@@ -214,7 +213,7 @@ export function build(app, link, first) {
       frame: (f) => { store.setPower(stateOf(f)); }, // a frame with no power state is 'unknown' (it locks the rows that need one), never 'on'
     },
     mode: { frame: (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
-      const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);
+      const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = machineOn(f); // off: no target to show, nothing to drive
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
       if (modes.includes(m) && modeCtl.follow(m)) sw.show(m);
     } },
@@ -237,7 +236,7 @@ export function build(app, link, first) {
     } },
     // the sliders' target from the host's frame (state/targetController.js frame: whose it is, a settled drop, the ghost); applied here
     adopt: { frame: (f) => {
-      const d = target.frame(f.host, { mode: modeOf(), on: isOn(f), current: pose.pose() });
+      const d = target.frame(f.host, { mode: modeOf(), on: machineOn(f), current: pose.pose() });
       if (d.adopt) pose.adopt(d.adopt);
       if (d.settle) pose.adopt(d.settle);
       if (d.ghost) ghost.place(d.ghost[0], d.ghost[1]); // in Stream and Move the sliders are the target (adopted when the host's)
