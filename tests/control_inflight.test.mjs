@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { CONFIRM, askKey, confirmOf, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
+import { CONFIRM, STOPPED_STATES, askKey, confirmOf, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
@@ -341,5 +341,36 @@ test('E-stop: "stopped" is the host set (off, stopped); transitional states do n
     clk.advance(policy.inflight.ask + 1);
     I.frame(I.arrive({ host: { power: { state } } }));
     assert.equal(I.get('power.stop').state === 'shown', confirms, `state ${state}`);
+  }
+});
+
+// Round 4 (F1): the stopped set is pinned to its two sources. The host's enable guard (host/safety/powerrules.py STATES, "enable") is
+// off/stopped; fault is added on purpose: the firmware's STOP on a fault keeps the state fault and brakes (fw_power.c), so it is stopped.
+// Every name must be a firmware state (fw_core.h fw_state); the host guard is a subset; "fault" is the only extra, by decision.
+test('the stopped states are the host\'s enable guard plus fault (a deliberate, pinned decision), all firmware states', () => {
+  const root = new URL('../', import.meta.url);
+  const rules = readFileSync(new URL('host/safety/powerrules.py', root), 'utf8');
+  const enable = rules.match(/"enable": \(([^)]*)\)/);
+  assert.ok(enable, 'the host\'s enable guard is in powerrules.py');
+  const hostStopped = [...enable[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+  const fw = readFileSync(new URL('firmware/g474/core/fw_core.h', root), 'utf8');
+  const enumm = fw.match(/typedef enum \{ (FW_BOOTING[^}]*) \} fw_state;/);
+  assert.ok(enumm, 'the firmware state enum is in fw_core.h');
+  const fwStates = enumm[1].split(',').map((s) => s.trim().replace(/^FW_/, '').toLowerCase());
+  for (const s of STOPPED_STATES) assert.ok(fwStates.includes(s), `${s} is a firmware state`);
+  assert.deepEqual(hostStopped.filter((s) => !STOPPED_STATES.includes(s)), [], 'the host guard is inside the stopped set');
+  assert.deepEqual(STOPPED_STATES.filter((s) => !hostStopped.includes(s)), ['fault'], 'fault is the one extra, by decision');
+  const power = readFileSync(new URL('firmware/g474/core/fw_power.c', root), 'utf8');
+  assert.match(power, /FW_POWER_STOP[\s\S]{0,260}s == FW_FAULT[\s\S]{0,600}f->braked = true/, 'the firmware brakes on a Stop from fault (the basis of the decision)');
+});
+
+test('a post-press frame in a transitional state keeps an unanswered Stop; fault, off and stopped answer it', () => {
+  for (const [state, answered] of [['enabling', false], ['on', false], ['clearing', false], ['booting', false], ['fault', true], ['off', true], ['stopped', true]]) {
+    const clk = fakeClock();
+    const I = makeInflight(clk);
+    I.begin('power.stop', {}, 1);
+    clk.advance(policy.inflight.ask + 1);
+    I.frame(I.arrive({ host: { power: { state } } }));
+    assert.equal(I.get('power.stop').state === 'shown', answered, `state ${state}`);
   }
 });

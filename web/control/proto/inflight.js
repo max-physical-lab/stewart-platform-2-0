@@ -24,9 +24,12 @@ import { policy } from '../policy.js';
 /** The cue a Stop shows when nothing answers within its ask wait (power.js, scriptcard.js: in their own assertive node). */
 export const STOP_UNANSWERED = 'sent — no answer from the host';
 
-/** The power states a machine stops in: the host's own set (host/safety/powerrules.py STATES, enable: "off", "stopped"). A transitional
- *  state (booting, enabling, clearing) is not stopped, and "fault" is not a stop the host made. */
-export const STOPPED_STATES = Object.freeze(['off', 'stopped']);
+/** The power states in which the machine is not driving: a Stop is answered by a frame in one of them. The host's enable guard is
+ *  ("off", "stopped") (host/safety/powerrules.py STATES). "fault" is added here on purpose: the firmware's STOP on a fault keeps the state
+ *  fault and brakes the drives (firmware/g474/core/fw_power.c: braked = true, state unchanged), so a fault frame after a Stop means the
+ *  machine stopped. Transitional states (booting, enabling, on, clearing) are not stopped. Pinned against both sources by the
+ *  stopped-states test (tests/control_inflight.test.mjs). */
+export const STOPPED_STATES = Object.freeze(['off', 'stopped', 'fault']);
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 export const CONFIRM = Object.freeze({
