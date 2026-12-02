@@ -20,6 +20,11 @@ on:
         description: "commit or branch to test (default: the ref the run starts on)"
         required: false
         type: string
+      regen_goldens:
+        description: "record this runner's goldens (tests/goldens/<float_env key>, --force-regen) instead of running the shards (#81)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -77,8 +82,52 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  goldens:
+    # #81: the per-platform goldens (tests/goldens.py) for the hosted arm64 runner, recorded where they are compared. Commit the uploaded
+    # directory as tests/goldens/<key>/. The crankkernel bit-for-bit test runs with -s beside it: its output gives the Linux gap.
+    needs: [products]
+    if: ${{ inputs.regen_goldens }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: products
+          path: .
+
+      - name: Install the locked environment
+        run: uv sync --frozen
+
+      - name: Record the goldens
+        id: regen
+        run: |
+          uv run pytest -q -p no:cacheprovider --force-regen tests/test_g474c_app.py tests/test_g474c_dsp.py tests/test_g474c_scenarios.py
+          key=$(uv run python -I -c "from source import float_env; print(float_env.key())")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          ls "tests/goldens/$key"
+
+      - name: The crankkernel gap on this platform (informational)
+        run: uv run pytest -q -s -p no:cacheprovider tests/test_crankkernel.py -k bit_for_bit || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: goldens-${{ steps.regen.outputs.key }}
+          path: tests/goldens/${{ steps.regen.outputs.key }}
+          retention-days: 7
+          if-no-files-found: error
+
   shard:
     needs: [plan, products]
+    if: ${{ !inputs.regen_goldens }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40  # the step cap (1800 s) + its kill-after (120 s) + setup (~20 s) and upload, with 5+ min to spare: see the step
     strategy:
@@ -130,7 +179,7 @@ jobs:
 
   report:
     needs: [plan, shard]
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.regen_goldens }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
