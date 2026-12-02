@@ -148,7 +148,7 @@ def _names(tree: ast.Module) -> set[str]:
     return {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)} | set(_strings(tree))
 
 
-def _declared(tree: ast.Module) -> tuple[str, ...]:
+def declared(tree: ast.Module) -> tuple[str, ...]:
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SELECTED_BY" for t in node.targets):
             return tuple(ast.literal_eval(node.value))
@@ -256,7 +256,7 @@ def _near(t: str, touched: set[str], takes: set[str], ix, fx, memo) -> dict[str,
     dist = deps(t, ix, fx, memo)
     near = {f: dist[f] for f in touched if f in dist}
     tree = ast.parse((ROOT / t).read_text())
-    decl = _declared(tree)
+    decl = declared(tree)
     near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
     if takes & _names(tree):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
         near[GLOBAL[0]] = 1

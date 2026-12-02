@@ -29,7 +29,7 @@ class StopQueue:
     `start(fn)` runs fn on a thread of its own (the session's guard)."""
 
     def __init__(self, run: Callable[[dict], str | None], answer: Callable[[Any, dict, str], None], start: Callable[[Callable[[], None]], None]):
-        self._run, self._answer, self._start = run, answer, start
+        self._run, self._answer, self.start_fn = run, answer, start
         self._lock = threading.Lock()
         self._waiting: list[_Call] = []  # not yet taken by the thread, in order
         self._running: _Call | None = None
@@ -68,7 +68,7 @@ class StopQueue:
         """The batch's thread (`start`). A thread that cannot start (a resource limit) must not leave the batch busy with nothing to run it: the
         batch runs here, on the caller's thread (round 10 B4). The caller's Stop is then applied before its command returns."""
         try:
-            self._start(self._loop)
+            self.start_fn(self._loop)
         except Exception:  # noqa: BLE001 no thread of its own: the waiting calls run here
             self._loop()
 

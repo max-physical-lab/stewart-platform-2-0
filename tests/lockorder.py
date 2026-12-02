@@ -13,7 +13,7 @@ class Recorder:
         self._mu = threading.Lock()
         self._local = threading.local()
 
-    def _stack(self) -> list[str]:
+    def stack(self) -> list[str]:
         if not hasattr(self._local, "held"):
             self._local.held = []
         return self._local.held
@@ -21,9 +21,9 @@ class Recorder:
     def wrap(self, name: str, lock: Any) -> "Recorded":
         return Recorded(self, name, lock)
 
-    def _taking(self, name: str) -> None:
+    def taking(self, name: str) -> None:
         with self._mu:
-            for held in self._stack():
+            for held in self.stack():
                 if held != name:
                     self.edges.add((held, name))
 
@@ -37,14 +37,14 @@ class Recorded:
         self._rec, self._name, self._lock = rec, name, lock
 
     def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
-        self._rec._taking(self._name)
+        self._rec.taking(self._name)
         ok = self._lock.acquire(blocking, timeout)
         if ok:
-            self._rec._stack().append(self._name)
+            self._rec.stack().append(self._name)
         return ok
 
     def release(self) -> None:
-        held = self._rec._stack()
+        held = self._rec.stack()
         held.reverse()
         held.remove(self._name)
         held.reverse()

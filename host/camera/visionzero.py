@@ -83,7 +83,7 @@ def _run(vc, issuer: tuple, epoch: int | None = None) -> dict:
 def _voided(vc, epoch: int | None) -> None:
     """The job's Stop check before each of its steps: a Stop admitted since the command (`epoch`) cancels the job (ValueError, caught by
     calibrate: the answer says so, nothing is written). The same check every writer makes (RealLive.stops.check)."""
-    stops = getattr(vc.live, "stops", None)
+    stops = vc.live.stops
     if stops is not None:
         stops.check(epoch)
 

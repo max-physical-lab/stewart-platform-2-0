@@ -14,6 +14,7 @@ from host.cal import calib
 from host.cal.calstore import CalStore, origin_of
 from host.calrun import caltrim
 from tests.calfixtures import cal_file as _cal_file_fixture
+from tests.livestub import session_stub
 
 cal_file = _cal_file_fixture
 
@@ -33,7 +34,8 @@ def test_an_operator_zero_during_the_save_waits_for_it_and_is_not_overwritten(ca
     monkeypatch.setattr(CalStore, "update", slow_update)
     snapshot = np.full(6, 0.1)
     host = SimpleNamespace(cal=snapshot.copy(), trim_frozen=False)
-    psess = SimpleNamespace(runner=SimpleNamespace(lock=R), host=host, calib=calib.load(cal_file), geom=None, machine=SimpleNamespace(), log=SimpleNamespace(add=lambda *a, **k: None))
+    psess = session_stub(host=host, calib=calib.load(cal_file), geom=None)
+    psess.runner.lock = R  # the runner's lock the operator's zero takes too
 
     def operator():
         writing.wait(2)
@@ -43,7 +45,7 @@ def test_an_operator_zero_during_the_save_waits_for_it_and_is_not_overwritten(ca
 
     th = threading.Thread(target=operator)
     th.start()
-    caltrim._save(psess, "trim", origin_of("trim", verb="calrun.trim"))
+    caltrim.save_snapshot(psess, "trim", origin_of("trim", verb="calrun.trim"))
     th.join(5)
     assert events == ["save written", "operator zero"], f"the operator's zero was not ordered after the save: {events}"
     assert np.allclose(np.asarray(CalStore(cal_file).read()["zero"], float), snapshot), "the file does not hold the snapshot the save began with"

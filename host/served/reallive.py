@@ -32,7 +32,6 @@ import numpy as np
 
 from hwc.serve.inbox import Inbox
 
-from host.base.threadguard import guarded
 from host.session import machsel
 from host.contract import verbs
 from core import paths
@@ -48,6 +47,7 @@ from host.session.scriptrun import ScriptRun
 from host.session.host import Hold
 from ..safety import certify
 from host.served.stopadmission import StopAdmission, TrimFreeze
+from .realend import SessionEnd
 
 if TYPE_CHECKING:
     from .realwall import RealWall
@@ -68,7 +68,7 @@ class _CommandEpoch(threading.local):
 _LOG = logging.getLogger("host.served.reallive")
 
 
-class RealLive:
+class RealLive(SessionEnd):
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
@@ -105,7 +105,7 @@ class RealLive:
         self._closing, self._closed = threading.Lock(), False
         self.stops = StopAdmission(
             TrimFreeze(self),
-            run=lambda msg: self._run(None, msg),
+            run=lambda msg: self.run_command(None, msg),
             answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
             start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start(),
             cancel=self._cancel_jobs,
@@ -118,7 +118,7 @@ class RealLive:
         self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
         self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
         self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
-        self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`_run`)
+        self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`run_command`)
         self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [
@@ -349,69 +349,7 @@ class RealLive:
         except Exception as e:  # noqa: BLE001 the page cannot be told; the Stop is the thing that must go on
             jsonlog.event(_LOG, logging.WARNING, "refusal_not_sent", f"dropped command's refusal not sent: {type(e).__name__}: {e}")
 
-    # ---- the session's end ----
-    def _cancel_jobs(self) -> None:
-        """A Stop's cancel of the calibration work under way (StopAdmission.run_stop: on its own thread, after the token is given back): the
-        page is told which job was stopped and what the calibration file took (round 18 #213); a failure is logged, never raised."""
-        from host.calrun import caljobs  # lazy: defers aiohttp/numba
-
-        try:
-            report = caljobs.cancel_report()
-        except Exception as e:  # noqa: BLE001 (a job or camd that cannot be cancelled is said; the Stop is not undone by it)
-            jsonlog.event(_LOG, logging.ERROR, "job_cancel_failed", f"the Stop could not cancel the calibration job: {type(e).__name__}: {e}")
-            return
-        if report is not None:
-            jsonlog.event(_LOG, logging.WARNING, "job_stopped", report)
-            self._out({"type": "job_stopped", "message": report})
-
-    def _guarded(self, fn, name: str):
-        """The session's thread target under the guard (host/base/threadguard.py): a death of any kind ends the session (a thread that ends
-        silently is a safety function gone)."""
-        return guarded(fn, lambda e: self._die(f"the {name} thread died: {type(e).__name__}: {e}"))
-
-    def _die(self, message: str) -> None:
-        """The session is over: told fatally, the other threads stopped, the machine braked and let go now (the hub's stop() finds it done)."""
-        if self.fatal:
-            return
-        self.fatal = True
-        jsonlog.event(_LOG, logging.CRITICAL, "fatal", f"fatal: {message}")  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
-        # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
-        self._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
-        self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
-        self._stop.set()
-        self._wake.set()
-        threading.Thread(target=self._shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
-
-    def _shutdown(self) -> None:
-        """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
-        release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives."""
-        from .relink import Relink  # lazy: defers numba
-
-        with self._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
-            with self.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made
-                if self._closed:
-                    return
-                self._closed = True
-                tries = [c for c in self.companions if isinstance(c, Relink)]
-                for c in tries:
-                    c.request_stop()
-            self.pending_stop = self._stop_companions()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
-            with self.swap:
-                try:
-                    realsessionrec.finish(self, "closed")  # (best effort: the process may end before its worker has written)
-                    self.session.close(stop=True)
-                except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
-                    jsonlog.event(_LOG, logging.ERROR, "shutdown_close_failed", f"shutdown: closing the session failed: {type(e).__name__}: {e}")
-                finally:
-                    if self.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
-                        jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.pending_stop)}; the port claim is kept")
-                    else:
-                        self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
-            realmodes.join_finishers(realmodes.close_finishers(self))  # the trial finishes still running: their evidence first (bounded); none starts after
-            self.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
-        if self.fatal and FATAL_EXIT is not None:
-            FATAL_EXIT()
-
+    # ---- the session's end: host/served/realend.py (SessionEnd) ----
     # ---- threads ----
     def _frames(self) -> None:
         period, nxt, fails = 1 / realframe.FRAME_HZ, time.monotonic(), 0
@@ -440,7 +378,7 @@ class RealLive:
                 self.late_frames += 1
             nxt = max(nxt, now - period)
 
-    def _run(self, page, msg, epoch: int | None = None) -> str | None:
+    def run_command(self, page, msg, epoch: int | None = None) -> str | None:
         """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page (none: nobody to tell).
         `epoch`: the Stop count it was admitted under (admitted_epoch). Returns the refusal's words, or None when it went."""
         self._cmd.epoch = epoch
@@ -472,7 +410,7 @@ class RealLive:
                     # admitted before a Stop: it never runs after that Stop (#198: the enable queued in the gap between admission and the put)
                     self._out(realcmd.refused(msg, "a Stop came after it was admitted: not run", page))
                     continue
-                self._run(page, msg, epoch)
+                self.run_command(page, msg, epoch)
                 if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") != "stop":
                     # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again
                     stop = {"type": "power", "action": "stop"}

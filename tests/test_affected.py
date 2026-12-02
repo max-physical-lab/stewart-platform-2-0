@@ -307,4 +307,4 @@ def test_the_page_contract_declares_the_control_page_scripts():
     import fnmatch
 
     tree = ast.parse((affected.ROOT / "tests/test_page_contract.py").read_text())
-    assert any(fnmatch.fnmatch("web/control/panels/camera.js", g) for g in affected._declared(tree))
+    assert any(fnmatch.fnmatch("web/control/panels/camera.js", g) for g in affected.declared(tree))

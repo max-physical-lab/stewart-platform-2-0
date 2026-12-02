@@ -14,13 +14,17 @@ from host.contract import verbs
 from host.served import realcmd
 from host.cal.calstore import CalStore
 from tests import calfixtures
+from tests.livestub import session_stub, stops_for
 
 cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)
 
 
 def live_in(state: str, out: list):
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state=state))
-    return SimpleNamespace(session=SimpleNamespace(machine=machine), _out=out.append, crank=None)
+    live = SimpleNamespace(session=session_stub(machine=machine), _out=out.append, crank=None)
+    live.stops = stops_for(live)  # the Stop admission the restore's commit reads (a real one, as RealLive builds it)
+    live.admitted_epoch = lambda: live.stops.epoch
+    return live
 
 
 def test_status_has_the_golden_keys(cal_file):

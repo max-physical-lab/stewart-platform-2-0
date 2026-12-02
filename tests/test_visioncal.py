@@ -209,7 +209,7 @@ class _CountingJudge(Judge):
 def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monkeypatch):
     entered, hold, seen = threading.Event(), threading.Event(), []
 
-    def calibrate(vc, issuer=None):  # the thread is inside a job until the test lets it go
+    def calibrate(vc, issuer=None, epoch=None):  # the thread is inside a job until the test lets it go
         entered.set()
         hold.wait(5)
         return {"ok": True, "msg": "held"}
@@ -237,7 +237,7 @@ def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_pa
     monkeypatch.setattr(stopthread, "STOP_S", 0.05)
     entered, hold = threading.Event(), threading.Event()
 
-    def calibrate(vc, issuer=None):
+    def calibrate(vc, issuer=None, epoch=None):
         entered.set()
         hold.wait(5)
         return {"ok": True, "msg": "held"}
@@ -281,7 +281,7 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     monkeypatch.setattr(visionzero, "trusted_still", lambda vc, label: dict(still))
     zeros = []
     monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a, **k: zeros.append(a))
-    live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)))
+    live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)), stops=None)  # (no Stop admission)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
     out = visionzero._run(vc, (None, None))

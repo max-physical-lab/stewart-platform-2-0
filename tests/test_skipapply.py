@@ -12,6 +12,7 @@ import pytest
 from host.calrun import skipapply
 from host.base.refused import Refused
 from host.calrun.skipmonitor import Pending
+from tests.livestub import stops_for
 
 Q2 = [0.0, 0.0, 0.02, 0.0, 0.0, 0.0]
 
@@ -23,7 +24,9 @@ def _eng(q=Q2):
 
 def _live(pending=None):
     mon = SimpleNamespace(pending=pending, record=lambda row: None)
-    return SimpleNamespace(skip=mon)
+    live = SimpleNamespace(skip=mon)
+    live.stops = stops_for(live)  # the gate's Stop check (a real admission, as RealLive builds it)
+    return live
 
 
 def _pending(at=None, legs=(2,)):

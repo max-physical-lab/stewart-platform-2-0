@@ -35,7 +35,7 @@ PRIMITIVES = {
     "platform_zero",
     "write_lens",
     "write_host",
-    "_save",
+    "save_snapshot",
 }
 STORE_METHODS = {"update", "commit", "begin", "restore"}  # a write only on a store receiver (dict.update is not one)
 STORE_RECEIVER = re.compile(r"store|\bs\b|\bst\b|CalStore")
@@ -53,14 +53,14 @@ EXEMPT = {
     ): "the crank rig's whole-turn fold: no command admits it, and it runs under eng.lock, which a Stop's run takes before it applies, so a Stop cannot interleave",
     (
         "host/calrun/caltrim.py",
-        "_save",
+        "save_snapshot",
     ): "persists the in-memory zero under the runner's lock, snapshot and write in one section (round 18 #210): the value written is the current one, and a Stop's hold waits for that lock, so no Stop check is needed",
-    ("host/calrun/caltrim.py", "_drain"): "the caltrim worker's loop: it runs _save (exempt above), and nothing else",
+    ("host/calrun/caltrim.py", "_drain"): "the caltrim worker's loop: it runs save_snapshot (exempt above), and nothing else",
     (
         "host/calrun/rezero.py",
         "rezero",
     ): "a re-zero: its caller (calwrites.zero_from_truth) holds the engine's lock and passes the Stop count through StopAdmission.commit before the first move; nothing here is admitted on its own",
-    ("host/calrun/rezero.py", "_zero_round"): "one round of rezero (see rezero): under the same lock, after the caller's Stop check",
+    ("host/calrun/rezero.py", "zero_round"): "one round of rezero (see rezero): under the same lock, after the caller's Stop check",
     (
         "host/calrun/rezero.py",
         "_undo_failed",
@@ -96,18 +96,18 @@ def _writers() -> dict[tuple[str, str], bool]:
     """{(file, function): guarded} for every unit (top-level function or method) that writes, closed over its same-module helpers."""
     found: dict[tuple[str, str], bool] = {}
     for rel in SCANNED:
-        units = {n.name: n for n in _unit_defs(ast.parse((ROOT / rel).read_text()))}
-        direct = {name: _direct(node) for name, node in units.items()}
+        units = {n.name: n for n in unit_defs(ast.parse((ROOT / rel).read_text()))}
+        facts = {name: direct(node) for name, node in units.items()}
         for name in units:
-            prim, guard = _closed(name, direct, frozenset())
+            prim, guard = closed(name, facts, frozenset())
             if prim:
                 found[(rel, name)] = guard
     return found
 
 
-def _direct(node: ast.AST) -> tuple[bool, bool, set[str]]:
+def direct(node: ast.AST) -> tuple[bool, bool, set[str]]:
     """(writes, guarded, callees) of a unit's own body (its nested defs included): the callees are the names it calls or aliases. A callee
-    counts as guarding this unit only when this unit passes it its `epoch` (the admission goes on through the call, see _closed)."""
+    counts as guarding this unit only when this unit passes it its `epoch` (the admission goes on through the call, see closed)."""
     prim = guard = False
     callees: set[str] = set()
     for sub in ast.walk(node):
@@ -136,19 +136,19 @@ def _is_alias(sub: ast.AST) -> bool:
     return isinstance(sub, ast.Assign) and isinstance(sub.value, ast.Name) and sub.value.id in PRIMITIVES and isinstance(sub.targets[0], ast.Name)
 
 
-def _closed(name: str, direct: dict, seen: frozenset[str]) -> tuple[bool, bool]:
+def closed(name: str, facts: dict, seen: frozenset[str]) -> tuple[bool, bool]:
     """A unit's writes, with its same-module callees' (transitively; `seen` cuts a cycle), and its guard: its own, or a same-module callee's
     that it hands its `epoch` to (a caller that passes none, as fold_zero_apply does, is not guarded by its callee)."""
-    if name in seen or name not in direct:  # (`seen` is the call path: a cycle ends, a shared helper is judged on every path)
+    if name in seen or name not in facts:  # (`seen` is the call path: a cycle ends, a shared helper is judged on every path)
         return False, False
-    prim, guard, callees = direct[name]
+    prim, guard, callees = facts[name]
     path = seen | {name}
     for c in callees:
         if c.startswith("epoch:"):
-            cp, cg = _closed(c[len("epoch:") :], direct, path)
+            cp, cg = closed(c[len("epoch:") :], facts, path)
             prim, guard = prim or cp, guard or cg
         else:
-            cp, _ = _closed(c, direct, path)
+            cp, _ = closed(c, facts, path)
             prim = prim or cp
     return prim, guard
 
@@ -165,7 +165,7 @@ def _callee(call: ast.Call) -> tuple[str, bool]:
     return (f.id if isinstance(f, ast.Name) else ""), False
 
 
-def _unit_defs(tree: ast.Module):
+def unit_defs(tree: ast.Module):
     """Top-level functions and the methods of top-level classes: the units the verdict is made over."""
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

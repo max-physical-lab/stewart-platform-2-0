@@ -41,8 +41,8 @@ def test_a_restore_admitted_before_a_stop_writes_nothing(monkeypatch):
 
 def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
     written: list = []
-    monkeypatch.setattr(calwrites._calib, "store_write", lambda *a, **k: written.append(a) or {"rev": 8})
-    monkeypatch.setattr(calwrites._calib, "adopt", lambda *a, **k: SimpleNamespace(rev=8, zero=None))
+    monkeypatch.setattr(calwrites.calibio, "store_write", lambda *a, **k: written.append(a) or {"rev": 8})
+    monkeypatch.setattr(calwrites.calibio, "adopt", lambda *a, **k: SimpleNamespace(rev=8, zero=None))
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off"), set_calib=lambda c: None)
     session = SimpleNamespace(calib=SimpleNamespace(rev=7, zero=None))
     eng = SimpleNamespace(s=session, m=machine, lock=threading.RLock(), task=None, log=lambda *a: None)

@@ -67,7 +67,7 @@ def _drain() -> None:
     while True:
         s, reason, origin = _jobs.get()
         try:
-            _save(s, reason, origin)
+            save_snapshot(s, reason, origin)
         except Exception as e:  # noqa: BLE001 a write that failed for good is said in the log; the host's trim stays (it is the machine's)
             if s.log is not None:  # (a session without a log is a test's stub: the failure still ends this job, never the thread)
                 s.log.add("trim_not_saved", reason=reason, error=repr(e))
@@ -75,7 +75,7 @@ def _drain() -> None:
             _jobs.task_done()
 
 
-def _save(s, reason: str, origin: dict) -> None:
+def save_snapshot(s, reason: str, origin: dict) -> None:
     """The running zero (host.cal) as the file's; beyond MAX_ZERO into trim_pending. The snapshot and the write are ONE critical section under
     the runner's lock (round 18 #210): an operator's zero or trim, which takes the same lock, is either in the snapshot or after the write,
     never lost between the two (a stale snapshot written over it). R -> CAL is the designed order (the store's lock is taken inside)."""

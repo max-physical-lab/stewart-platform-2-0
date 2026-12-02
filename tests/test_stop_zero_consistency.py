@@ -4,7 +4,6 @@ journal agree) and no stray hold_enable refuses Enable. A Stop admitted before t
 
 from __future__ import annotations
 
-import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -14,6 +13,7 @@ from host.calrun import calwrites, rezero
 from host.cal import calib
 from host.cal.calstore import CalStore
 from host.served.stopadmission import StopAdmission, TrimFreeze
+from tests.livestub import session_stub
 from tests.calfixtures import cal_file as _cal_file_fixture
 
 cal_file = _cal_file_fixture
@@ -42,17 +42,7 @@ def _session(cal_path):
     c = calib.load(cal_path)
     m = _Machine(c)
     host = SimpleNamespace(cal=None, trim_frozen=False)
-    session = SimpleNamespace(
-        machine=m,
-        calib_path=cal_path,
-        geom=None,
-        keeper=None,
-        calib=c,
-        host=host,
-        runner=SimpleNamespace(lock=threading.RLock(), failed=None, mark=lambda: 0, since=lambda mk: {}),
-        clock=SimpleNamespace(sleep=lambda s: None),
-        log=SimpleNamespace(add=lambda *a, **k: None),
-    )
+    session = session_stub(machine=m, calib_path=cal_path, geom=None, keeper=None, calib=c, host=host, clock=SimpleNamespace(sleep=lambda s: None))  # (runner and log: the served session's surface)
     live = SimpleNamespace(session=session, vision=None)
     live.stops = StopAdmission(TrimFreeze(live), run=lambda msg: None, answer=lambda p, mm, why: None, start=lambda fn: None)
     return session, live
@@ -61,13 +51,13 @@ def _session(cal_path):
 def _reads(session, truth_deg, monkeypatch):
     """The G474's STATUS after ORIGIN: the leg reads the truth it was told (the zero is the one plan makes)."""
     truth = np.radians(np.asarray(truth_deg, float))
-    monkeypatch.setattr(rezero, "_still", lambda s, seconds=0.3: np.zeros(6))
+    monkeypatch.setattr(rezero, "still", lambda s, seconds=0.3: np.zeros(6))
 
     def read_after(s, sent_after, wait=0.0):
         _, new = rezero.plan(session.machine.calib, np.zeros(6), truth, [0])
         return truth - new.zero_error
 
-    monkeypatch.setattr(rezero, "_read_after", read_after)
+    monkeypatch.setattr(rezero, "read_after", read_after)
 
 
 def _consistent(session, cal_path) -> None:
@@ -123,9 +113,9 @@ def test_an_undo_after_a_landed_commit_is_not_attempted(cal_file, monkeypatch):
         op.committed = True  # what _commit_zero sets once the file took the operation
         raise RuntimeError("a failure after the commit")
 
-    monkeypatch.setattr(rezero, "_zero_round", failing_round)
-    monkeypatch.setattr(rezero, "_undo", lambda *a, **k: undone.append(a))
-    monkeypatch.setattr(rezero, "_still", lambda s, seconds=0.3: np.zeros(6))
+    monkeypatch.setattr(rezero, "zero_round", failing_round)
+    monkeypatch.setattr(rezero, "undo", lambda *a, **k: undone.append(a))
+    monkeypatch.setattr(rezero, "still", lambda s, seconds=0.3: np.zeros(6))
     with pytest.raises(RuntimeError, match="after the commit"):
         rezero.rezero(session, np.zeros(6), [0], path=cal_file)
     assert undone == [], "an undo ran after the commit landed"

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from host.served import realmove
 from host.served.reallive import RealLive
 from tests.livestub import real_live, session_stub, stops_for
+from tests.lockorder import Recorder
 
 
 class _Mode:
@@ -15,7 +16,8 @@ class _Mode:
 
 def _drive_self(owned: list):
     """A minimal `self` for RealLive.drive: the session's mode writes are recorded with whether the runner's lock is held."""
-    lock = threading.RLock()
+    rec = Recorder()
+    lock = rec.wrap("R", threading.RLock())  # (the recorder's per-thread stack says whether the runner's lock is held)
 
     class Session:
         host = SimpleNamespace(setpoint=[0.0], mode=None)
@@ -32,7 +34,7 @@ def _drive_self(owned: list):
 
         @mode.setter
         def mode(self, value):
-            owned.append((value, lock._is_owned()))  # pyright: ignore[reportAttributeAccessIssue] -- RLock's owner test (no public API)
+            owned.append((value, "R" in rec.stack()))
             self._mode = value
 
     stops = SimpleNamespace(check=lambda epoch: None, epoch=0, thaw_if_no_stop=lambda seen: None)
@@ -66,7 +68,6 @@ def test_move_does_not_write_its_own_label_after_the_drive(monkeypatch):
     live.session = s
     live.planning = None
     live.wall = None
-    live._out = lambda m: None
     seen: list = []
     monkeypatch.setattr(realmove.zerogate, "gate", lambda live_: None)
     monkeypatch.setattr(realmove.certify, "worker", lambda sig: SimpleNamespace())

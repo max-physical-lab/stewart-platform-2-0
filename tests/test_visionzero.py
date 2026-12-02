@@ -19,7 +19,7 @@ class Fake:
     def __init__(self, rows, calib_path):
         self.rows, self.steps, self.recorded = list(rows), [], []
         # (the session's own calibration file, as realsession names it: the camera model reads it; nothing is written to it)
-        self.live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None))
+        self.live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None), stops=None)  # (no Stop admission: no Stop can void it)
 
     def one(self):
         return self.rows.pop(0)
@@ -37,7 +37,9 @@ class Fake:
 def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, tmp_path):
     off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
     calls = []
-    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda s, legs, truth, rev, kf, src, _lt, origin=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}})
+    monkeypatch.setattr(
+        visionzero.calwrites, "zero_from_truth", lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}}
+    )
     vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
     ((legs, truth, rev, kf),) = calls

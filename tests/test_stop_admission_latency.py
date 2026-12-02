@@ -34,7 +34,7 @@ def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypa
     crank: Any = object.__new__(Engine)  # the real Engine's stop methods, on the attributes they read
     crank.m, crank.lock, crank.log, crank.settle, crank.s = _Machine(sent), lock, lambda *a, **k: None, None, None
     crank.c_deg, crank.ramp_deg = None, None
-    live = power_live(crank, body={"_run": lambda self, page, msg, epoch=None: powerverb.power(self, msg)})  # the StopQueue's run: the real power path
+    live = power_live(crank, body={"run_command": lambda self, page, msg, epoch=None: powerverb.power(self, msg)})  # the StopQueue's run: the real power path
     live.session = SimpleNamespace(runner=SimpleNamespace(lock=lock), host=SimpleNamespace(trim_frozen=False, cal=None))
     live.vision = None  # (no Follow in this test: the Stop's close is a no-op)
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
@@ -88,7 +88,7 @@ def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_dri
 
     gate = threading.Event()
     said: list[dict] = []
-    live = double_live(said.append, body={"_run": lambda self, page, msg, epoch=None: (gate.wait(2.0), None)[1]})  # the Stop's state: applied when the test sets the gate
+    live = double_live(said.append, body={"run_command": lambda self, page, msg, epoch=None: (gate.wait(2.0), None)[1]})  # the Stop's state: applied when the test sets the gate
     live.policy = verbs.policy_for("real")
     live.vision = None
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)

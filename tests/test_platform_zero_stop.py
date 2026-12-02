@@ -7,6 +7,7 @@ import pytest
 
 from host.calrun import calwrites
 from tests.livestub import session_stub, stops_for
+from tests.lockorder import Recorder
 
 
 def _platform(admitted: int):
@@ -43,9 +44,10 @@ def test_the_platform_zero_check_and_its_write_both_run_under_the_runner_lock(mo
     """#200: the Stop check and the write are one step under the runner's lock (the check moved outside it would pass the other tests)."""
     seen: list = []
     live = _platform(admitted=0)
-    lock = live.session.runner.lock
+    rec = Recorder()
+    live.session.runner.lock = rec.wrap("R", live.session.runner.lock)  # (the recorder's per-thread stack: is the runner's lock held here)
     check = live.stops.check
-    live.stops.check = lambda epoch: seen.append(("check", lock._is_owned())) or check(epoch)
-    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: seen.append(("write", lock._is_owned())) or {"turns": [0] * 6, "rev": 2})
+    live.stops.check = lambda epoch: seen.append(("check", "R" in rec.stack())) or check(epoch)
+    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: seen.append(("write", "R" in rec.stack())) or {"turns": [0] * 6, "rev": 2})
     calwrites.crank_write(live, "zero.apply", dict(MSG), None, None, None)
     assert seen == [("check", True), ("write", True)], f"the check or the write ran outside the runner's lock: {seen}"

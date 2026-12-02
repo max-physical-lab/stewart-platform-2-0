@@ -50,8 +50,6 @@ def test_recover_is_the_crank_rigs_ladder_and_refused_elsewhere(monkeypatch):
     with pytest.raises(ValueError, match="not a crank-level rig"):
         powerverb.power(platform_live([]), {"type": "power", "action": "recover"})
     live = crank_live([])
-    monkeypatch.setattr(powerverb.rigverbs, "run", lambda eng, action, msg: f"{action} begun")
+    monkeypatch.setattr(powerverb.rigverbs, "run", lambda eng, action, msg, epoch=None: f"{action} begun")
     powerverb.power(live, {"type": "power", "action": "recover"})
     assert live.crank.note == "recover begun"
-
-

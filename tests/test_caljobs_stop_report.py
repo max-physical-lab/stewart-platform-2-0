@@ -17,11 +17,15 @@ class _Running:
         return None
 
 
+REV = {"now": None}  # the calibration file's rev as a Stop finds it (CalStore.rev)
+
+
 @pytest.fixture
 def fresh(monkeypatch):
     monkeypatch.setattr(caljobs, "LENS", caljobs.LensRecord())
     monkeypatch.setattr(caljobs, "JOBS", caljobs.Jobs())
     monkeypatch.setattr(caljobs, "kill_group", lambda *a, **k: None)
+    monkeypatch.setattr(caljobs.CalStore, "rev", lambda self: REV["now"])
     return caljobs
 
 
@@ -29,7 +33,7 @@ def _job(fresh, tmp_path: Path, rev_before, rev_now, stage="", fraction=0.0):
     job = fresh.Job("cal-13", ["python", "-m", "fit", "lens"], tmp_path / "cal-13.log")
     job.proc, job.state = _Running(), "running"
     job.rev_before, job.stage, job.fraction = rev_before, stage, fraction
-    fresh._rev = lambda: rev_now
+    REV["now"] = rev_now
     return job
 
 

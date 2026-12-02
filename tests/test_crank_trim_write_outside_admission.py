@@ -82,7 +82,7 @@ def test_a_stop_admitted_during_the_write_completes_the_trim_consistently(tmp_pa
 
 
 def test_a_crank_trim_voided_by_a_stop_before_it_writes_refuses_with_no_write(tmp_path, cal_file, slow_save):
-    """Survivor M10: the trim's Stop check runs before anything is written: a Stop admitted since the command refuses the trim, and the file and
+    """The trim's Stop check runs before anything is written: a Stop admitted since the command refuses the trim, and the file and
     the zero are as they were (no write at all)."""
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     stops = stops_for(SimpleNamespace(vision=None, session=None))
@@ -97,7 +97,7 @@ def test_a_crank_trim_voided_by_a_stop_before_it_writes_refuses_with_no_write(tm
 
 
 def test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file(cal_file):
-    """Survivor M14: caltrim.trim's check runs under the runner's lock before the zero changes: a voided increment moves nothing."""
+    """caltrim.trim's check runs under the runner's lock before the zero changes: a voided increment moves nothing."""
     from host.calrun import caltrim
     from host.cal import calib as _calib
     from tests.test_caltrim import live_of, session

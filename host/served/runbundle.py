@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-from core import paths
+from core import durable, paths
 
 SCHEMA = "sp2.bundle/1"
 
@@ -47,15 +47,25 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> P
     (a temporary file renamed). `end`: the tape's end line (None: a tape/0 file)."""
     meta = doc.get("meta") or {}
     t = doc.get("t") or [0.0]
-    m = {"schema": SCHEMA, "name": doc["name"], "label": doc.get("label", doc["name"]), "kind": meta.get("kind"), "machine": meta.get("machine"),
-         "ended": meta.get("ended"), "duration_s": t[-1], "samples": len(t), "ticks": (end or {}).get("ticks"), "events": len(meta.get("events") or ()),
-         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
-         "doc": {"file": doc_path.name, "bytes": doc_path.stat().st_size}}
+    m = {
+        "schema": SCHEMA,
+        "name": doc["name"],
+        "label": doc.get("label", doc["name"]),
+        "kind": meta.get("kind"),
+        "machine": meta.get("machine"),
+        "ended": meta.get("ended"),
+        "duration_s": t[-1],
+        "samples": len(t),
+        "ticks": (end or {}).get("ticks"),
+        "events": len(meta.get("events") or ()),
+        "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
+        "doc": {"file": doc_path.name, "bytes": doc_path.stat().st_size},
+    }
     out = tape.with_name(f"{doc['name']}.manifest.json")
     part = out.with_name(out.name + f".{os.getpid()}.part")
     try:
         part.write_text(json.dumps(m))
-        os.replace(part, out)
+        durable.replace_path(part, out)
     finally:
         part.unlink(missing_ok=True)
     return out
@@ -79,8 +89,19 @@ def _entry(doc: Path) -> dict | None:
     m = _manifest(name)
     if m is not None:
         return {**m, "at": at, "tape_present": tape_file(name).exists()}
-    return {"name": name, "label": name, "kind": None, "machine": None, "ended": None, "duration_s": None, "samples": None, "legacy": True,
-            "at": at, "tape_present": tape_file(name).exists(), "doc": {"file": doc.name, "bytes": size}}
+    return {
+        "name": name,
+        "label": name,
+        "kind": None,
+        "machine": None,
+        "ended": None,
+        "duration_s": None,
+        "samples": None,
+        "legacy": True,
+        "at": at,
+        "tape_present": tape_file(name).exists(),
+        "doc": {"file": doc.name, "bytes": size},
+    }
 
 
 def listing() -> list[dict]:
@@ -105,11 +126,11 @@ def trash(name: str) -> list[str]:
     done: list[Path] = []
     try:
         for f in parts:
-            os.replace(f, dest / f.name)
+            durable.replace_path(f, dest / f.name)
             done.append(f)
     except OSError:
         for f in done:
-            os.replace(dest / f.name, f)
+            durable.replace_path(dest / f.name, f)
         dest.rmdir()
         raise
     return [f.name for f in parts]

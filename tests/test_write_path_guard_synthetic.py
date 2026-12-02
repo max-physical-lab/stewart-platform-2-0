@@ -8,13 +8,13 @@ import ast
 
 import pytest
 
-from tests.test_write_path_guard import _closed, _direct, _unit_defs
+from tests.test_write_path_guard import closed, direct, unit_defs
 
 
 def _verdict(src: str, name: str) -> tuple[bool, bool]:
-    units = {n.name: n for n in _unit_defs(ast.parse(src))}
-    direct = {n: _direct(node) for n, node in units.items()}
-    return _closed(name, direct, frozenset())
+    units = {n.name: n for n in unit_defs(ast.parse(src))}
+    facts = {n: direct(node) for n, node in units.items()}
+    return closed(name, facts, frozenset())
 
 
 @pytest.mark.parametrize(

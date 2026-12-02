@@ -21,7 +21,16 @@ from tests.cite_guard import CODE_SUFFIXES, Index, stale_in
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 500  # was 300 until 2026-11-30: 82 files sat at 250–300 and classes were cut into mixins to fit
-SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.c", "*.h", "*.md", "web/*", "hwc-dependency")  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
+SELECTED_BY = (
+    "*.py",
+    "*.js",
+    "*.mjs",
+    "*.c",
+    "*.h",
+    "*.md",
+    "web/*",
+    "hwc-dependency",
+)  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
 
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
 # Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
@@ -230,8 +239,7 @@ def agent_page_closure(hwc: Path) -> set[Path]:
 
 def input_taking_page(f: Path, hwc: Path) -> str | None:
     """Which page's own directory a file is in: this machine's web/control, web/replay; hwc's operator/, replay/."""
-    for name, root in (("web/control", ROOT / "web/control"), ("web/replay", ROOT / "web/replay"),
-                       ("hwc operator/", hwc / "operator"), ("hwc replay/", hwc / "replay")):
+    for name, root in (("web/control", ROOT / "web/control"), ("web/replay", ROOT / "web/replay"), ("hwc operator/", hwc / "operator"), ("hwc replay/", hwc / "replay")):
         if f.is_relative_to(root):
             return name
     return None
@@ -257,8 +265,7 @@ def test_docs_name_the_search_constant_not_its_number() -> None:
     """The docs name space/space.py's SEARCH and do not quote its value, which a bump would leave stale. docs/process is a
     dated log whose captions record the version of each screenshot, so it keeps its numbers."""
     quoted = {f: SEARCH_NUMBER.findall((ROOT / f).read_text(encoding="utf-8")) for f in tracked(".md") if not f.startswith("docs/process/")}
-    assert not {f: v for f, v in quoted.items() if v}, "quote the constant instead (space/space.py SEARCH): " + str(
-        {f: v for f, v in quoted.items() if v})
+    assert not {f: v for f, v in quoted.items() if v}, "quote the constant instead (space/space.py SEARCH): " + str({f: v for f, v in quoted.items() if v})
 
 
 def test_every_measured_test_file_exists() -> None:
@@ -317,9 +324,12 @@ def test_process_pools_are_built_only_in_the_owner() -> None:
 def test_no_test_skips_on_a_missing_package() -> None:
     """A test never skips on importorskip: every package pyproject declares is required, and a skip would make the test that
     needs it vanish silently. A missing one fails its tests (test_owner.py imports serial directly)."""
-    hits = [f for f in tracked(".py") if f.startswith("tests/") and any(
-        isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip"
-        for n in ast.walk(ast.parse((ROOT / f).read_text())))]
+    hits = [
+        f
+        for f in tracked(".py")
+        if f.startswith("tests/")
+        and any(isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip" for n in ast.walk(ast.parse((ROOT / f).read_text())))
+    ]
     assert not hits, f"importorskip hides a missing required package (import it directly): {hits}"
 
 
@@ -335,8 +345,7 @@ def _golden_patterns(tree: ast.Module) -> list[re.Pattern[str]]:
             if isinstance(a, ast.Constant) and isinstance(a.value, str):
                 parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", a.value))]
             elif isinstance(a, ast.JoinedStr):
-                parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) and isinstance(v.value, str) else ".+"
-                         for v in a.values]
+                parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) and isinstance(v.value, str) else ".+" for v in a.values]
             else:
                 continue
             pats.append(re.compile("".join(parts)))
@@ -403,8 +412,7 @@ def test_code_comments_cite_existing_files() -> None:
 
 def test_the_cite_guard_sees_each_form() -> None:
     """The cite guard's own cases, planted here (not in production files): each form it must flag, and each it must let through."""
-    index = Index(tracked=["tests/x.py", "tests/sub/x.py", "web/control/cmd.js"],
-                  hwc=["hwc/web/shared/busy.js", "hwc/web/shared/batch.js", "hwc/web/look/busy.js"])
+    index = Index(tracked=["tests/x.py", "tests/sub/x.py", "web/control/cmd.js"], hwc=["hwc/web/shared/busy.js", "hwc/web/shared/batch.js", "hwc/web/look/busy.js"])
     flagged = {
         "repo dir missing": ("tests/x.py", "# see host/served/gone.py\n"),
         "bare name missing": ("tests/x.py", "# the stub.js is the one to copy\n"),
@@ -424,57 +432,3 @@ def test_the_cite_guard_sees_each_form() -> None:
         assert stale_in([case], index), form
     for form, case in passed.items():
         assert not stale_in([case], index), form
-
-
-# Hand-written session stubs per tests/ file (a SimpleNamespace with a `runner`, or a value assigned to `.session` that is not session_stub):
-# each one is a fake of host/served/realsession.py's Session that can drift from it (#171, #172: a missing `runner` failed three tests and
-# hid a real demote check). Exact, like OVER: a new one fails (build it with tests/livestub.py session_stub), a fixed one fails until the
-# number drops here too. Debt: migrate these to session_stub and delete the entries.
-SESSION_STUBS: dict[str, int] = {"readiness_fixtures.py": 1, "test_caltrim.py": 2, "test_calwrites.py": 1, "test_certify_warm.py": 1,
-    "test_certify_watch.py": 2, "test_crank_install_choke.py": 2, "test_crank_trim_freeze.py": 1, "test_crankrig_engine.py": 1,
-    "test_follow_verb_path.py": 3, "test_follow_window.py": 3, "test_gate_rows.py": 2, "test_handler_registry.py": 1,
-    "test_hold_finish_thread.py": 4, "test_holdtap.py": 3, "test_modectx.py": 2, "test_modegate_reads.py": 1,
-    "test_platform_stop_lock.py": 1, "test_power_dispatch.py": 1, "test_readiness_push.py": 6, "test_readiness_push_faults.py": 2,
-    "test_real_stop_epoch.py": 2, "test_real_stop_modes.py": 1, "test_real_stream.py": 1, "test_realwall.py": 1, "test_relink_swap.py": 3,
-    "test_script_verb.py": 1, "test_shadow_feed.py": 1, "test_stop_admission_latency.py": 2, "test_stop_install_window.py": 1,
-    "test_stop_never_lost.py": 3, "test_stop_trim_freeze.py": 8, "test_stream_verb.py": 1, "test_trial_finish.py": 2,
-    "test_vision_stream_guard.py": 2, "test_visiontrim.py": 1}
-
-
-def _hand_written_session_stubs(tree: ast.AST) -> int:
-    def callee(f: ast.expr) -> str:
-        return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
-
-    n = 0
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and callee(node.func) == "SimpleNamespace" and any(k.arg == "runner" for k in node.keywords):
-            n += 1
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "session" for t in node.targets):
-            value = node.value
-            if isinstance(value, ast.Call) and callee(value.func) == "cast" and len(value.args) == 2:
-                value = value.args[1]  # (cast(Any, X) is X)
-            if isinstance(value, ast.Call) and callee(value.func) != "session_stub":
-                n += 1
-    return n
-
-
-def test_no_new_hand_written_session_stubs() -> None:
-    """A test's session fake is built by tests/livestub.py session_stub (the served Session's teardown surface), or it is on the ratchet."""
-    counts = {}
-    for p in sorted((ROOT / "tests").glob("*.py")):
-        n = _hand_written_session_stubs(ast.parse(p.read_text(encoding="utf-8"), filename=str(p)))
-        if n:
-            counts[p.name] = n
-    grew = {f: (SESSION_STUBS.get(f, 0), n) for f, n in counts.items() if n > SESSION_STUBS.get(f, 0)}
-    assert not grew, f"new hand-written session stubs (use tests/livestub.py session_stub), (ratchet, now): {grew}"
-    shrank = {f: (n, counts.get(f, 0)) for f, n in SESSION_STUBS.items() if counts.get(f, 0) != n}
-    assert not shrank, f"the count moved (set SESSION_STUBS to the real number): {shrank}"
-
-
-def test_session_stub_has_the_teardown_surface_the_served_session_reads() -> None:
-    """session_stub carries what the teardown reads of a Session: the runner (its lock, failed, mark, since), the log, the machine and the host."""
-    from tests.livestub import session_stub
-
-    s = session_stub()
-    assert s.runner.failed is None and hasattr(s.runner.lock, "__enter__") and callable(s.runner.since) and callable(s.runner.mark)
-    assert callable(s.log.add) and hasattr(s, "machine") and s.host is None

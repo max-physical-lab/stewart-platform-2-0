@@ -29,7 +29,7 @@ def _served(monkeypatch, emit=None, body=None, stop=None):
         sent.append(msg)
         return None
 
-    live: Any = double_live(emit or frames.append, body={"_run": run, **(body or {})}, stop=stop)
+    live: Any = double_live(emit or frames.append, body={"run_command": run, **(body or {})}, stop=stop)
     live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset())
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
     live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False), machine=None)
@@ -85,7 +85,7 @@ def test_a_stop_whose_thread_cannot_start_still_stops(monkeypatch):
     def no_thread(fn):
         raise RuntimeError("can't start new thread")
 
-    live.stops.queue._start = no_thread  # (the queue's own run gives the token back: only its thread start fails)
+    live.stops.queue.start_fn = no_thread  # (the queue's own run gives the token back: only its thread start fails)
     assert live.command(STOP, page=1) is True
     _settle(live)
     _assert_never_lost(live, frames, sent, told=False)  # the Stop ran inline: nothing failed for its page
@@ -98,7 +98,7 @@ def test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_bac
         sent.append(msg)
         raise RuntimeError("no pipe")
 
-    live, frames, _ = _served(monkeypatch, body={"_run": machine_boom})
+    live, frames, _ = _served(monkeypatch, body={"run_command": machine_boom})
     assert live.command(STOP, page=1) is True
     _settle(live)
     assert sent == [STOP], "the Stop's machine stop was not attempted"
@@ -183,8 +183,8 @@ def test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_tok
 def test_a_stop_fallback_submits_the_stop_before_it_answers_the_page(monkeypatch):
     """Round 12 #149, pinned by order: the fallback's Stop submit is called before the page's refusal is emitted, so an answer that raises
     (or blocks) can never be ahead of the Stop that must go on."""
-    live, _frames, sent = _served(monkeypatch)
     order: list[str] = []
+    live, _frames, sent = _served(monkeypatch, emit=lambda msg: order.append("answer"))
 
     def boom(on, *a):
         raise OSError("vision closed")
@@ -197,7 +197,6 @@ def test_a_stop_fallback_submits_the_stop_before_it_answers_the_page(monkeypatch
         real_submit(kind, page, msg)
 
     live.stops.submit_stop = submit
-    live._out = lambda msg: order.append("answer")
     assert live.command(STOP, page=1) is True
     _settle(live)
     assert order == ["submit", "answer"], f"the page was answered before the Stop was submitted: {order}"

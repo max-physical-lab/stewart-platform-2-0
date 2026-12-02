@@ -16,7 +16,7 @@ import numpy as np
 from host.cal import calhist
 from host.calrun import rezero
 from host.link import wire
-from host.cal import calib as _calib
+from host.cal import calib as calibio
 from host.link import calmodel
 from host.calrun.calreads import store
 from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
@@ -32,8 +32,8 @@ ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: man
 
 def save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
     """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
-    doc = _calib.store_write(base, "host:trim", reason, _calib.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom, origin=origin)
-    return _calib.adopt(base, doc, zero)
+    doc = calibio.store_write(base, "host:trim", reason, calibio.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom, origin=origin)
+    return calibio.adopt(base, doc, zero)
 
 
 def _conflict(e: Conflict) -> Refused:
@@ -125,7 +125,7 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
 
         def write() -> None:  # one critical section under eng.lock: the store write, the memory, the CONFIG to the off G474
             try:
-                doc = _calib.store_write(
+                doc = calibio.store_write(
                     s.calib,
                     "host:current",
                     f"current {vals}",
@@ -136,7 +136,7 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
                 )
             except Conflict as e:
                 raise _conflict(e) from e
-            new = _calib.adopt(s.calib, doc, s.calib.zero)
+            new = calibio.adopt(s.calib, doc, s.calib.zero)
             s.calib = m.calib = new
             m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib)
 

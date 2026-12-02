@@ -259,8 +259,8 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
     monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "over": lambda self, t: False, "scale": 0.25}))
     real_drive = live.drive
 
-    def drive_then_stop(page, mode, recording=None, since=None, epoch=None):
-        real_drive(page, mode, recording, since, epoch)
+    def drive_then_stop(page, mode, recording=None, since=None, epoch=None, label=None):
+        real_drive(page, mode, recording, since, epoch, label)
         stop_and_wait(live)
 
     monkeypatch.setattr(live, "drive", drive_then_stop)

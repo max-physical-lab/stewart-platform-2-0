@@ -63,7 +63,7 @@ def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
     return k_of, new
 
 
-def _still(session, seconds: float = 0.3) -> np.ndarray:
+def still(session, seconds: float = 0.3) -> np.ndarray:
     a = session.machine.status().q.copy()
     session.clock.sleep(seconds)
     b = session.machine.status().q.copy()
@@ -73,7 +73,7 @@ def _still(session, seconds: float = 0.3) -> np.ndarray:
     return b
 
 
-def _read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarray:
+def read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarray:
     """The crank angles of the first STATUS the G474 sent after its clock read `sent_after` (the newest STATUS when ORIGIN's reply came, so
     anything later was sent after the ORIGIN applied). A fault, or a state an ORIGIN is not taken in, is never returned. ValueError after
     `wait` link s: no fresh reading, so nothing is judged from a stale one."""
@@ -147,7 +147,7 @@ def _hold(machine, store: CalStore, op_id: str, why: str, actor: str, origin: di
         store.update(actor, f"{op_id} outcome unknown: {why}", mark, origin=origin)
 
 
-def _undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict[int, int], moved: bool, why: str, origin: dict) -> None:
+def undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict[int, int], moved: bool, why: str, origin: dict) -> None:
     """Put the machine back as it was and close the journal. Nothing moved: only the journal closes. Otherwise ORIGIN to `floor0` (the whole
     turn each leg read before: nothing moves, the fraction is kept, so the legs read as they did) and the file's zero is the one it had."""
     if op_id is None:  # (the journal was never written: nothing to undo)
@@ -191,14 +191,14 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     settle_for_zero(session)
     base = m.calib
     store = CalStore(path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
-    q0 = _still(session)
+    q0 = still(session)
     floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
     op = _Operation()
     misses: list[np.ndarray] = []
     try:
         for r in range(3):
-            q = q0 if r == 0 else _still(session)
-            result, miss = _zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0)
+            q = q0 if r == 0 else still(session)
+            result, miss = zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0)
             if result is not None:
                 return result
             misses.append(miss)
@@ -213,11 +213,11 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
 
 
 def _undo_failed(session, store: CalStore, op: _Operation, base: Calib, floor0: dict[int, int], e: BaseException, origin: dict) -> None:
-    """A rezero that failed before its commit: the ORIGIN is undone (`_undo`). A failed undo is held when a leg moved, else logged (the
+    """A rezero that failed before its commit: the ORIGIN is undone (`undo`). A failed undo is held when a leg moved, else logged (the
     journal entry stays for the next open)."""
     m = session.machine
     try:
-        _undo(session, store, op.op_id, base, floor0, op.moved, f"{type(e).__name__}: {e}", origin)
+        undo(session, store, op.op_id, base, floor0, op.moved, f"{type(e).__name__}: {e}", origin)
     except Exception as undo_err:  # noqa: BLE001 (the rollback or its journal entry failed: the outcome is unknown until reconcile)
         if op.moved and op.op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
             _hold(m, store, op.op_id, f"rollback failed ({undo_err})", ACTOR, origin)
@@ -242,7 +242,7 @@ def settle_for_zero(session) -> None:
         raise ValueError(f"rezero: not while {state} (off or stopped)")
 
 
-def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
+def zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
     """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
     how far each leg read from its truth)."""
     m = session.machine
@@ -265,7 +265,7 @@ def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth
         raise
     op.moved = True
     mark = m.status().now  # the reply to ORIGIN is in: a STATUS sent after this one carries the relabelled q
-    read = _read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
+    read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
         return None, miss
