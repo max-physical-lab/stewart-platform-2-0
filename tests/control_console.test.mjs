@@ -247,3 +247,18 @@ test('a refusal says for policy.notice.say, then the lock reason (or ready) show
     assert.equal(lockLine.textContent, 'ready');
   } finally { t.mock.timers.reset(); }
 });
+
+// a collapsed status line is visually hidden (the clip pattern), never display:none or hidden: it stays in the accessibility tree and
+// out of the foot's flow, so the line beside it keeps the row (measured in Chrome: a box-less line still held its full row before)
+test('a collapsed status line is visually hidden: out of flow, clipped to 1px, not display:none', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../web/look/console.css', import.meta.url), 'utf8');
+  const m = css.match(/\.console \.status\.collapsed\s*\{([^}]*)\}/);
+  assert.ok(m, 'a .console .status.collapsed rule exists');
+  const body = m[1].replace(/\s+/g, ' ');
+  assert.match(body, /position: absolute/);
+  assert.match(body, /clip: rect\(0(px)? 0(px)? 0(px)? 0(px)?\)/);
+  assert.match(body, /width: 1px/);
+  assert.match(body, /height: 1px/);
+  assert.doesNotMatch(body, /display: none|visibility: hidden/);
+});

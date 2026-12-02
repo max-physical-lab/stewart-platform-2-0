@@ -78,8 +78,10 @@
 .console .status[data-tone="lock"] { color: var(--warn-ink); } .console .status[data-tone="lock"]::before { color: var(--warn-ink); }
 .console .status[data-tone="said"] { color: var(--soft-ink); } .console .status[data-tone="said"]::before { color: var(--soft-ink); }
 
-/* a collapsed status line (the say line when nothing is said, the lock line while a refusal is said): no box, no dot, no gap (the foot's 2px gap, twice) */
-
+/* a collapsed status line (the say line when nothing is said, the lock line while a refusal is said) is visually hidden: out of the
+   foot's flow (no row, no gap), clipped to 1px, its dot gone; the node stays in the accessibility tree (not display:none, not hidden) */
+.console .status.collapsed { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .console .status.collapsed::before { content: none; }
 /* foot: the status, (a phone's Components), Ghost, View ▾, ⌘K */
 .console .foot { gap: 2px; padding-right: var(--space-3); }
