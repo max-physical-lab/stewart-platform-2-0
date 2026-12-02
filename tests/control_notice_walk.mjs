@@ -12,7 +12,9 @@ const KIT_SOURCE = (s) => (/(^|\/)ui(\/index)?\.js$|hwc\/ui\//.test(s) && !/busy
 // a write of one of these puts text (or markup) into a node: a message, a label, a data cell (recorded per site in ALLOW_TEXT)
 const TEXT_PROPS = new Set(['textContent', 'innerText', 'nodeValue', 'data']); // (.data: a Text node's words; nodeValue: a text node's value)
 const MARKUP_PROPS = new Set(['innerHTML', 'outerHTML']);
-const ROLE_PROPS = new Set(['role', 'ariaLive', 'aria-live']);
+const ROLE_PROPS = new Set(['role', 'ariaLive', 'aria-live', 'ariaAtomic', 'aria-atomic']);
+// the live-region attributes: a write of one of these by name (setAttribute, setAttributeNS, .attributes) is a role hit whatever its value
+const LIVE_ATTRS = new Set(['role', 'aria-live', 'aria-atomic']);
 // a call that adds text or nodes; a string literal among its arguments is text
 const TEXT_CALLS = new Set(['replaceChildren', 'append', 'prepend', 'before', 'after', 'appendChild', 'insertBefore', 'replaceChild', 'insertAdjacentText', 'insertNode']);
 // the attribute-carrying sinks: a live role made through an attribute node is a role (createAttribute, setAttributeNode)
@@ -155,6 +157,8 @@ export function hitsOf(src) {
         if (n.right.type === 'Literal' && LIVE_ROLES.has(n.right.value)) at(n, 'role', 'dynamic key = live word');
       }
       if (p === 'role' && mayLive(n.right)) at(n, 'role', '.role = …');
+      if (p !== null && LIVE_ATTRS.has(p) && p !== 'role') at(n, 'role', `.${p} = …`);
+      if (n.left.object.type === 'MemberExpression' && propName(n.left.object) === 'attributes') at(n, 'role', `a write through .attributes (${srcOf(n.left)})`);
       if (p === 'ariaLive' && !isOff(n.right)) at(n, 'aria-live', '.ariaLive = …');
       if (p === 'aria-live' && !isOff(n.right)) at(n, 'aria-live', '[aria-live] = …');
       if (TEXT_PROPS.has(p)) at(n, 'text-write', `${p} =`, { fn: f, lhs: srcOf(n.left), rhs: norm(n.right) });
@@ -177,8 +181,7 @@ export function hitsOf(src) {
         const name = n.arguments[ai]?.type === 'Literal' ? n.arguments[ai].value : null;
         if (name === null) at(n, 'role', `${m}(<computed name>, …)`);
         else if (NAME_ATTRS.has(name)) at(n, 'text-write', `${m} ${name}`, { fn: f, lhs: `${srcOf(c.object)}@${name}`, rhs: n.arguments[ai + 1] ? norm(n.arguments[ai + 1]) : '' });
-        else if (name === 'role' && mayLive(n.arguments[ai + 1])) at(n, 'role', `${m}('role', live)`);
-        else if (name === 'aria-live' && !isOff(n.arguments[ai + 1])) at(n, 'aria-live', `${m} aria-live`);
+        else if (LIVE_ATTRS.has(name)) at(n, name === 'aria-live' ? 'aria-live' : 'role', `${m}('${name}', …) (any value: only role.js writes a live region)`);
       }
       if (m === 'insertAdjacentHTML' && markupLive(n.arguments[1])) at(n, 'role', 'insertAdjacentHTML with markup that may carry a live role');
       // a spread of a literal array of values (…[m]) may be text: its elements are read; a spread of a call (…nodes.map(…)) is nodes

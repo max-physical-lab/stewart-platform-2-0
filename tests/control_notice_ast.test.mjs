@@ -166,7 +166,7 @@ const KIT_SURFACE = {
 function files(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) { if (name !== 'notice') files(p, out); }
+    if (statSync(p).isDirectory()) files(p, out);
     else if (name.endsWith('.js')) out.push(p);
   }
   return out;
@@ -181,6 +181,8 @@ const pinRhs = (rhs) => canonOf(rhs);
 // text writes against their record (the same multiset of function and target)
 export function siteFindings(rel, hits, allowed = [], allowedText = [], allowedKit = null, allowedDeferred = []) {
   const out = [];
+  // notice/ is the feedback forms: its own timers and text are its job, so only a live-region write is judged there, and role.js is the one writer
+  if (rel.startsWith('notice/')) return rel === 'notice/role.js' ? [] : hits.filter((h) => h.kind === 'role' || h.kind === 'aria-live').map((h) => `${rel}:${h.line} [${h.kind}] ${h.what}`);
   const kit = allowedKit ?? KIT_SURFACE[rel];
   for (const h of hits) {
     if (h.kind === 'timer' || h.kind === 'text-write' || h.kind === 'timer-writes') continue;
@@ -247,6 +249,8 @@ const MUST_FAIL = [
   ['M11 Object.assign with textContent', "Object.assign(n, { textContent: 'saved' });", 'text-write'],
   ['M12 insertAdjacentHTML with variable markup', "const h = '<p role=\"alert\">x</p>'; n.insertAdjacentHTML('beforeend', h);", 'role'],
   ['M13 setAttributeNS with role', "n.setAttributeNS(null, 'role', 'alert');", 'role'],
+  ['M13b setAttribute role with computed value', "n.setAttribute('role', levelRole(lvl));", 'role'],
+  ['M13c attributes write aria-live', "n.attributes.setNamedItem(x);\nn.attributes['aria-live'] = 'polite';", 'role'],
   ['M14 Element.prototype.setAttribute.call', "Element.prototype.setAttribute.call(n, 'role', 'alert');", 'role'],
   ['M15 replaceChildren with a message', "n.replaceChildren('saved');", 'text-write'],
   ['M16 append with a message', "n.append('saved');", 'text-write'],
