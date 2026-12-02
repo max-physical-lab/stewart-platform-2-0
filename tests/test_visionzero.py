@@ -4,11 +4,32 @@ The stills and the re-zero are faked (no camera, no machine here)."""
 
 from types import SimpleNamespace
 
+import threading
+
 import pytest
 
 from host.calrun import trusted
 from host.camera import visionzero
 from host.cal.skiprule import LIMIT
+
+
+class OwnLock:
+    """A re-entrant lock that knows whether the calling thread holds it (round 19 #218: the re-zero is written under the runner's lock)."""
+
+    def __init__(self):
+        self._l, self._owner = threading.RLock(), None
+
+    def __enter__(self):
+        self._l.acquire()
+        self._owner = threading.get_ident()
+        return self
+
+    def __exit__(self, *exc):
+        self._owner = None
+        self._l.release()
+
+    def owned(self) -> bool:
+        return self._owner == threading.get_ident()
 
 
 def _row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True):
@@ -19,7 +40,7 @@ class Fake:
     def __init__(self, rows, calib_path):
         self.rows, self.steps, self.recorded = list(rows), [], []
         # (the session's own calibration file, as realsession names it: the camera model reads it; nothing is written to it)
-        self.live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None), stops=None)  # (no Stop admission: no Stop can void it)
+        self.live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None, runner=SimpleNamespace(lock=OwnLock())), stops=None)  # (no Stop admission: no Stop can void it)
 
     def one(self):
         return self.rows.pop(0)
@@ -47,6 +68,21 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, t
     assert truth[4] == pytest.approx(10.0 - 21.7) and truth[5] == pytest.approx(-10.0 - 1.2)
     assert r["ok"] and r["rev"] == 8 and "every leg now within" in r["msg"] and len(vc.recorded) == 3
     assert vc.steps[:2] == ["still 1 of 2", "still 2 of 2"] and "apply" in vc.steps and "verify" in vc.steps
+
+
+def test_the_writer_owns_the_runner_lock_during_the_re_zero(monkeypatch, tmp_path):
+    """The stills run unlocked; the re-zero (rev check, machine checks, commit) runs with the runner's lock held by this thread (#218)."""
+    off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
+    owned = []
+
+    def fake(s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None):
+        owned.append(s.runner.lock.owned())
+        return {"rev": 8, "turns": {4: 1}}
+
+    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", fake)
+    vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
+    visionzero.calibrate(vc)
+    assert owned == [True], "the re-zero's writer did not hold the runner's lock"
 
 
 def test_disagreeing_stills_or_none_trusted_apply_nothing(monkeypatch, tmp_path):
