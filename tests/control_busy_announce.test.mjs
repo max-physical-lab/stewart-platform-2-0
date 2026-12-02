@@ -25,6 +25,7 @@ async function said(want) {
 
 test('busyAnnounce: the start is said once with its first text, updates are not, the end is said once', async () => {
   const b = document.createElement('button');
+  document.body.append(b);
   busyAnnounce(b, 'planning… 0 %', 'Run');
   busyAnnounce(b, 'planning… 40 %', 'Run');
   busyAnnounce(b, 'planning… 90 %', 'Run');
@@ -38,6 +39,7 @@ test('busyAnnounce: the start is said once with its first text, updates are not,
 test('the lease take announces its wait through the page region: the start once, the end once (shown)', async () => {
   let t = 0;
   const l = makeLease({ send: () => {}, clock: () => t, every: () => 0 });
+  document.body.append(l.root);
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });

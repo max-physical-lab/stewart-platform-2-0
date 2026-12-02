@@ -6,7 +6,7 @@
 // the refusal only before the verb rows have arrived (the first hello); no sink and no onRefused throws. Nothing else in web/control
 // builds a `type`.
 import { haveRows, rowOf, verbMsg } from '../verbmsg.js';
-import { inflight, keyOf } from './inflight.js';
+import { askKey, inflight } from './inflight.js';
 
 let sink = null; // the page's refusal path (main.js sets it once refusals.js exists)
 /** The page's refusal sink: fn(refusal). null clears it (tests). */
@@ -57,14 +57,14 @@ function run(send, type, action = null, values = {}, how = null) {
     return false;
   }
   // asking: a command still waiting for its answer is not sent again (inflight.js); a send that throws leaves nothing asking
-  if (!inflight.begin(keyOf(type, action), values)) return false;
+  if (!inflight.begin(askKey(type, action, values), values)) return false;
   // one reporter: this call's (its handler, else the page sink); with neither, the link reports it (its onRefused), so it is never dropped
   const reporter = own ?? sink;
   let sent;
-  try { sent = send(msg, { report: reporter == null }) !== false; } catch (e) { inflight.drop(keyOf(type, action)); throw e; }
+  try { sent = send(msg, { report: reporter == null }) !== false; } catch (e) { inflight.drop(askKey(type, action, values)); throw e; }
   if (sent) return true;
   // a send answered false (the link is down): nothing is asking; the refusal goes where a build's does
-  inflight.drop(keyOf(type, action));
+  inflight.drop(askKey(type, action, values));
   reporter?.(refusalOf(type, action, NOT_CONNECTED));
   return false;
 }

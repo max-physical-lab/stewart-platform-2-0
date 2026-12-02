@@ -5,6 +5,7 @@
 // start and the end once each on the page's status region. A busy control swallows its clicks until its ask resolves: a frame shows the
 // command, a refusal ends it, or the policy wait lapses (a Run: planning, 120 s; a power press: 2 s). So a second Run with other values while the first asks is not
 // sent. Intended: one Run asks at a time, and the first Run's answer is the one the page shows. The swallow is bounded by that wait.
+// A reboot leg's busy is its own (each leg asks on its own key). busy text wins over an owner's edit of the control's text (hwc busy.js contract).
 import { slider as kitSlider } from 'hwc/ui/index.js';
 import { background, clamp } from './band.js';
 

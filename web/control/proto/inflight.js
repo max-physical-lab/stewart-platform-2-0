@@ -13,6 +13,9 @@
 // A busy control (ui.js busyAnnounce while its command asks) swallows its clicks until the ask resolves, so a second press with other
 // values (a second Run with another script) is not sent while the first asks: intended, one ask at a time; the wait is bounded by the
 // policy timeout (a Run: planning, 120 s; a power press: ask, 2 s). The start and the end are announced once each (ui.js), not per update.
+// A reboot is asked per leg (askKey: 'power.reboot.<leg>'): two legs ask and are confirmed on their own. The host's refusal names no leg, so
+// it ends the oldest asking leg: the host answers over one link in the order it was sent. A same-name Run is confirmed only by the run that
+// began after the press (its pre is the run live at the press). A busy control's text wins over its owner's edit of it (hwc busy.js).
 import { policy } from '../policy.js';
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
@@ -23,9 +26,16 @@ export const CONFIRM = Object.freeze({
   'sim.pause': { by: 'frame', timeout: 'ask', shown: (f, v) => !!f.paused === v.on },
   'sim.timescale': { by: 'frame', timeout: 'ask', shown: (f, v) => Math.abs(f.k - v.k) < 1e-9 },
   // a run shows as its script (name, elapsed under T); a run that ran and is gone from the next frame finished between two frames: shown
-  script: { by: 'frame', timeout: 'planning', shown: (f, v, e) => {
-    if (f.host.script?.name === v.name) { e.ran = true; return f.host.script.elapsed < f.host.script.T; }
-    return e.ran === true && !f.host.script;
+  // a run already live when the press was sent (e.pre, the last frame's run) of this name: only a run that began after the press is this
+  // one, its elapsed no more than the time since the press (now - e.t0); the refusal still ends the wait first (refuse)
+  script: { by: 'frame', timeout: 'planning', shown: (f, v, e, now) => {
+    const s = f.host.script;
+    if (s?.name === v.name) {
+      if (e.pre?.name === v.name && s.elapsed > (now - e.t0) / 1000) return false;
+      e.ran = true;
+      return s.elapsed < s.T;
+    }
+    return e.ran === true && !s;
   } },
   stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script, rearm: true, stop: true }, // Stop is never dropped (a repeat is sent, see stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
@@ -36,6 +46,8 @@ export const CONFIRM = Object.freeze({
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other
   // code (state_not_allowed) confirms nothing. Pinned by tests/power_can_reboot.json (the host's own encoding)
+  // one entry per leg (askKey: 'power.reboot.<leg>'): each leg's ask is its own, the frame shows its leg; a refusal (no leg on the wire) ends
+  // the oldest asking leg, since the host answers over one link in the order it was sent (refuse)
   'power.reboot': { by: 'frame', timeout: 'reboot', shown: (f, v) => {
     const r = f.power_can?.reboot;
     if (r === 'nothing_to_reboot') return true;
@@ -58,12 +70,22 @@ export const CONFIRM = Object.freeze({
   'sim.preview': { by: 'none', timeout: 'ask', rearm: true }, // the pitcher's aim, previewed each time it settles (catch/pitcher.js)
 });
 const NONE = Object.freeze({ by: 'none', timeout: 'ask' });
-/** What confirms the command: its CONFIRM entry, or NONE for one the table does not name. */
-export function confirmOf(key) { return CONFIRM[key] ?? NONE; }
+// the commands asked per value: each value is its own ask (a reboot per leg), so two legs can be asked and confirmed independently
+const KEYED = Object.freeze({ 'power.reboot': 'leg' });
+/** What confirms the command: its CONFIRM entry, or NONE for one the table does not name (a per-value key takes its base's entry). */
+export function confirmOf(key) { return CONFIRM[key] ?? CONFIRM[KEYED_BASE(key)] ?? NONE; }
+function KEYED_BASE(key) { for (const b of Object.keys(KEYED)) if (key.startsWith(`${b}.`)) return b; return key; }
 /** The key of a command: its type, and its action when it has one. */
 export function keyOf(type, action = null) { return action == null ? type : `${type}.${action}`; }
+/** The key a command asks under: keyOf, plus the value it is asked per (a reboot's leg: 'power.reboot.2'). */
+export function askKey(type, action, values = {}) {
+  const base = keyOf(type, action);
+  const field = KEYED[base];
+  return field === undefined ? base : `${base}.${values[field]}`;
+}
 /** The words of the command that just ended, for its busy control's end (busyAnnounce): 'done' (the host showed it), 'refused', or
- *  'timed out'. Of several keys, the one asked last (its entry's t0 is the latest) that is no longer asking; done when none is. */
+ *  'timed out'. Of several keys, the one asked last (its entry's t0 is the latest) that is no longer asking; done when none is. An entry
+ *  still asking is not an end: it is skipped (a control still asking says its start, not this). */
 export function endWord(...keys) {
   let last = null;
   for (const k of keys) {
@@ -82,8 +104,9 @@ const realClock = {
 /** A store of in-flight commands on `clock` ({now(), after(ms, fn) → cancel}). */
 export function makeInflight(clock = realClock) {
   let clk = clock;
-  const map = new Map(); // key -> {state, values, t0, stop, seen}
+  const map = new Map(); // key -> {state, values, t0, stop, seen, pre}
   let arrived = 0; // the stamp of the last frame received (arrive)
+  let lastScript = null; // the last frame's run ({name, elapsed, T}) or null: a press records it as its pre (a run already live)
   const stamps = new WeakMap(); // frame -> its stamp: kept off the frame, so a recorded or copied frame carries nothing of the page's
   const subs = new Set();
   const changed = (key) => { for (const fn of [...subs]) fn(key, get(key)); };
@@ -108,7 +131,7 @@ export function makeInflight(clock = realClock) {
       // a Stop or E-stop: its previous press still unanswered and younger than stopRepeat is the same press (a burst); nothing else gates it
       if (cur?.state === 'asking' && confirmOf(key).stop && clk.now() - cur.t0 < policy.inflight.stopRepeat) return false;
       cur?.stop?.();
-      const e = { state: 'asking', values, t0: clk.now(), stop: null, seen: arrived, ran: false };
+      const e = { state: 'asking', values, t0: clk.now(), stop: null, seen: arrived, ran: false, pre: lastScript };
       const ms = policy.inflight[confirmOf(key).timeout];
       e.stop = clk.after(ms, () => { if (map.get(key) === e) end(key, 'timeout'); });
       map.set(key, e);
@@ -121,17 +144,26 @@ export function makeInflight(clock = realClock) {
     stampOf(f) { return stamps.get(f) ?? null; },
     /** The frame's confirmations: every asking command the frame shows is shown (a frame received before the command was sent is not). */
     frame(f) {
+      const sc = f?.host?.script;
       for (const [key, e] of [...map]) {
         const c = confirmOf(key);
         const rx = stamps.get(f);
         if (e.state !== 'asking' || c.by !== 'frame' || (rx != null && rx <= e.seen)) continue;
-        if (c.shown(f, e.values, e)) end(key, 'shown');
+        if (c.shown(f, e.values, e, clk.now())) end(key, 'shown');
       }
+      lastScript = sc ? { name: sc.name, elapsed: sc.elapsed, T: sc.T } : null; // after the asks: a press's pre is the run before its frame
     },
     /** The host's reply to the command (a `by: 'reply'` command): shown. */
     reply(key) { if (confirmOf(key).by === 'reply') end(key, 'shown'); },
     /** The host refused the command: refused (a refusal of a command not asking is nothing to end). */
-    refuse(type, action = null) { return end(keyOf(type, action), 'refused'); },
+    refuse(type, action = null) {
+      const k = keyOf(type, action);
+      if (end(k, 'refused')) return true;
+      if (KEYED[k] === undefined) return false;
+      let oldest = null; // a per-value command (a reboot): the host answers in the order sent, so the oldest ask is the one refused
+      for (const [key, e] of map) if (key.startsWith(`${k}.`) && e.state === 'asking' && (oldest === null || e.t0 < map.get(oldest).t0)) oldest = key;
+      return oldest !== null && end(oldest, 'refused');
+    },
     /** Ends the wait with an outcome (tests, and the page's own ends): shown | refused | timeout. */
     resolve(key, outcome) { return end(key, outcome); },
     /** The page stops waiting for the command with no outcome (a mode change, a new session, a send that threw). */

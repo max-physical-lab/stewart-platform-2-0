@@ -11,7 +11,7 @@ import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
-import { endWord, inflight } from './proto/inflight.js';
+import { askKey, endWord, inflight } from './proto/inflight.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -101,9 +101,9 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
         legBtns = new Map(r.legs.map((i) => [i, button(`Reboot L${i}`, () => act('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` })]));
         reboot.replaceChildren(...legBtns.values());
       }
-      const asked = inflight.askedValues('power.reboot')?.leg;
-      for (const [i, b] of legBtns) {
-        if (asked === i) busyAnnounce(b, 'rebooting…', `Reboot L${i}`); else { busyAnnounce(b, null, `Reboot L${i}`, endWord('power.reboot')); b.textContent = `Reboot L${i}`; }
+      for (const [i, b] of legBtns) { // each leg's ask is its own: two legs can be rebooting at once, each busy and said on its own
+        const k = askKey('power', 'reboot', { leg: i });
+        if (inflight.asking(k)) busyAnnounce(b, 'rebooting…', `Reboot L${i}`); else { busyAnnounce(b, null, `Reboot L${i}`, endWord(k)); b.textContent = `Reboot L${i}`; }
         lockNode(b, why || null);
       }
     }

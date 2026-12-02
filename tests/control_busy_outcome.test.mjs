@@ -82,6 +82,7 @@ for (const outcome of OUTCOMES) {
   test(`Take control (lease): start "taking…", end "${outcome}"`, async () => {
     let t = 0;
     const l = makeLease({ send: () => {}, clock: () => t, every: () => 0 });
+    document.body.append(l.root); // the page's control is on the page (a removed one is not announced)
     l.hello({ you: 3, leaseRenewS: 1 });
     const take = l.root.querySelector('button');
     l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
@@ -98,6 +99,7 @@ for (const outcome of OUTCOMES) {
 
   test(`Run (script): start "planning…", end "${outcome}"`, async () => {
     const c = scriptCard(() => {});
+    document.body.append(c.root);
     c.configure({ sway: 'sways' });
     const run = byVerb(c.root, 'script');
     click(run);
@@ -113,7 +115,7 @@ for (const outcome of OUTCOMES) {
   test(`Enable (power): start "enabling…", end "${outcome}"`, async () => {
     let t = 0;
     const sent = [];
-    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } }, (m) => sent.push(m), { clock: () => t, later: () => 0 });
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, (m) => sent.push(m), { clock: () => t, later: () => 0 });
     c.hello(HELLO);
     c.frame(P('off'), { ...ON, enable: null });
     const en = byText(c.root, 'Enable');
@@ -128,7 +130,7 @@ for (const outcome of OUTCOMES) {
 
   test(`Release (power): start "releasing…", end "${outcome}"`, async () => {
     let t = 0;
-    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
     c.hello(HELLO);
     c.frame(P('on'), ON);
     const rel = byText(c.root, 'Release');
@@ -143,7 +145,7 @@ for (const outcome of OUTCOMES) {
 
   test(`Reboot (power): start "rebooting…", end "${outcome}"`, async () => {
     let t = 0;
-    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
     c.hello(HELLO);
     const can = { ...ON, reboot: { legs: [1, 2] } };
     c.frame(P('off'), can);
@@ -153,13 +155,14 @@ for (const outcome of OUTCOMES) {
     await said('Reboot L1: rebooting…');
     if (outcome === 'shown') { confirmed({ power_can: { reboot: { legs: [2] } } }); c.frame(P('off'), { ...can, reboot: { legs: [2] } }); }
     if (outcome === 'refused') inflight.refuse('power', 'reboot');
-    if (outcome === 'timeout') inflight.resolve('power.reboot', 'timeout');
+    if (outcome === 'timeout') inflight.resolve('power.reboot.1', 'timeout'); // the leg's own ask
     await said(`Reboot L1 ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
   });
 }
 
 test('Take control of a lapsed lease (its key is claim, not claim.take): the end is refused, named by the key it asked', async () => {
   const l = makeLease({ send: () => {}, clock: () => 0, every: () => 0 });
+  document.body.append(l.root); // the page's control is on the page (a removed one is not announced)
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame(confirmed({ lease: { holder: 7, who: 'bench', ttl: 0 } }));

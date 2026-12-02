@@ -69,6 +69,9 @@ class Node {
   removeChild(c) { if (c.parentNode !== this) throw new Error('NotFoundError: removeChild: the node is not a child of this node'); this._drop(c); return c; }
   append(...cs) { const ks = this._take(cs); this._place(ks); this.children.push(...ks); this._inserted(); }
   prepend(...cs) { const ks = this._take(cs); this._place(ks); this.children.unshift(...ks); this._inserted(); }
+  // as a browser: the node is replaced by the nodes (none removes it); a node not in a parent does nothing
+  replaceWith(...cs) { const p = this.parentNode; if (!p) return; const i = p.children.indexOf(this); const ks = this._take(cs); p._drop(this); p._place(ks); p.children.splice(i, 0, ...ks); p._inserted(); }
+  get ownerDocument() { return globalThis.document; }
   replaceChildren(...cs) { for (const c of this.children) { this._blur(c); c.parentNode = null; } this.children = []; this.append(...cs); }
   // a fragment moves all its children, in order, before ref (ref null: appended). A ref that is not a child throws, as a browser's
   // NotFoundError does, before anything moves
@@ -148,7 +151,7 @@ class DOMParser {
 
 export function install() {
   const body = new Node('body');
-  globalThis.document = { body, activeElement: null, addEventListener: (type) => LISTENED.push(type), removeEventListener() {}, createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
+  globalThis.document = { body, activeElement: null, addEventListener: (type) => LISTENED.push(type), removeEventListener() {}, createElement: (tag) => new Node(tag), createTextNode: (t) => text(t), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
     createDocumentFragment: () => Object.assign(new Node('#document-fragment'), { nodeType: 11 }) };
   globalThis.DOMParser = DOMParser;
 }
