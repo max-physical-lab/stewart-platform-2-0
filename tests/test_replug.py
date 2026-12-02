@@ -63,7 +63,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     assert link(live) == "connected"
 
     # the link drops, the port is still there (a silent drive): link_down, and nothing is taken down
-    live.session.machine.link.lost = "no status for 300 ms"
+    live.session.machine.lost = "no status for 300 ms"
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
     assert unplug.check() is False and link(live) == "link_down"
 
@@ -110,7 +110,7 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     assert _calcli_trim_discard(path).returncode == 2  # held while connected
     assert owner.read() is not None and CalStore(path).held_path().exists()
 
-    live.session.machine.link.lost = "no status for 300 ms"
+    live.session.machine.lost = "no status for 300 ms"
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
     assert relink_mod.Unplug(live).check() is False  # link down, port still there: nothing taken down
 
