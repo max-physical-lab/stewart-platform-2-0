@@ -49,7 +49,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const lockLine = reasonLine(); // the card's one reason line (form 5)
   // the E-stop unanswered: its own assertive node (role=alert), not the polite status line (hwc note() is not live without { live: true })
   const stopCue = liveNode(el('p', { class: 'note warn' }), 'assertive'); // (notice/: the one place a role is set)
-  const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message)); };
+  // a refusal of an action (the link down: cmd.run's NOT_CONNECTED included) is the status line's alert (role=alert)
+  const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message, 'bad')); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => { if (!inflight.asking('power.release')) twice('release', () => act('release')); }, // a press while it asks is no press (no arming)
@@ -61,7 +62,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
   const landBtn = bindLock(button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
-    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message)); }), { variant: 'primary' }), gate, 'calrun.zero.apply');
+    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message, 'bad')); }), { variant: 'primary' }), gate, 'calrun.zero.apply');
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
