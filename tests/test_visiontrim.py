@@ -14,13 +14,13 @@ from host.camera import visiontrim as VT
 from host.emu.cmachine import CMachine
 from host.session.host import Follow, Host
 from host.session.runner import Runner
-from tests.livestub import live_stub, real_live
+from tests.livestub import live_stub, real_live, session_stub
 
 RATE = 15.0  # camd's detections, Hz
 
 
 def _session(host):
-    return SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
+    return session_stub(host=host, calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
 
 
 def _row(t, e_deg, trusted=True):
