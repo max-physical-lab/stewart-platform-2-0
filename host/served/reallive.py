@@ -271,15 +271,25 @@ class RealLive:
             return self._stop_fallback(kind, msg, page, e)
         for _, m, _ in dropped:
             self.stops.drop_admitted(id(m))
-        for p, m, why in dropped:
-            if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
-                self._stopped_here.discard(id(m))
-            else:
-                self._out(realcmd.refused(m, why, p))
-        if is_stop:
-            self.stops.submit_stop(kind, page, msg)
-        self._wake.set()
+        try:
+            for p, m, why in dropped:
+                if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
+                    self._stopped_here.discard(id(m))
+                else:
+                    self._answer_dropped(p, m, why)
+        finally:  # (round 11 #137: whatever the answering raised, an admitted Stop is still submitted: its token is never left pending)
+            if is_stop:
+                self.stops.submit_stop(kind, page, msg)
+            self._wake.set()
         return True
+
+    def _answer_dropped(self, page, msg, why: str) -> None:
+        """A drive the Stop dropped: its refusal to its page. An emit that raises (the page's socket gone) is printed, not raised: the answers
+        behind it and the Stop's submit (command) still go on."""
+        try:
+            self._out(realcmd.refused(msg, why, page))
+        except Exception as e:  # noqa: BLE001 the page cannot be told; the Stop is the thing that must go on
+            print(f"dropped command's refusal not sent: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
 
     # ---- the session's end ----

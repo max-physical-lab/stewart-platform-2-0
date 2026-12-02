@@ -99,3 +99,21 @@ def test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_bac
     assert sent == [STOP], "the Stop's machine stop was not attempted"
     assert live.stops.tokens == 0, "the token leaked"
     assert any(f.get("to") == 1 or f.get("type") == "refused" for f in frames), "the page was not told"
+
+
+def test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns(monkeypatch):
+    """Round 11 #137: the Stop answers the drives it drops (their refusals) before it is submitted. An emit that raises there (the page's socket
+    gone) must not skip the Stop's submit: the Stop reaches the machine, its token is given back, and a later drive is not refused."""
+    live, _frames, sent = _served(monkeypatch)
+    drive = {"type": "power", "action": "enable"}
+    live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset({"power"}))
+    live.inbox = SimpleNamespace(put=lambda page, msg: [(2, drive, "dropped: a Stop came after it")], empty=lambda: True)
+
+    def broken_emit(msg):
+        raise OSError("hub socket gone")  # the emit of the dropped drive's refusal
+
+    live._out = broken_emit
+    assert live.command(STOP, page=1) is True, "the Stop's command raised instead of going on"
+    _settle(live)
+    _assert_never_lost(live, _frames, sent, told=False)
+    assert live.stops.admit("later", "drive-key", False, drive, frozenset({"power"})) is None, "a later drive is refused: a token leaked"
