@@ -206,6 +206,36 @@ class _CountingJudge(Judge):
         self.closed += 1
 
 
+class _SlowWake(threading.Event):
+    """set() wakes the waiter and then holds the caller: a waiter that reads state the caller sets after set() sees it unset."""
+
+    def set(self):
+        super().set()
+        time.sleep(0.2)
+
+
+def test_calibrate_arms_the_issuer_and_epoch_before_the_thread_is_woken(store, tmp_path, monkeypatch):
+    """Round 19 #222: the job reads who asked and the Stop count when it wakes; both are set before the wake, never after."""
+    seen = []
+
+    def calibrate(vc, issuer=None, epoch=None):
+        seen.append((issuer, epoch))
+        return {"ok": True, "msg": "seen"}
+
+    monkeypatch.setattr(visionzero, "calibrate", calibrate)
+    monkeypatch.setattr(zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"})
+    with monkeypatch.context() as slow:  # (only the constructor's wake event is slow; the thread's own waits are not)
+        slow.setattr(visioncal.threading, "Event", _SlowWake)
+        vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=_CountingJudge())
+    vc.start()
+    vc.calibrate("page-who", "client-7", epoch=7)
+    deadline = time.monotonic() + 5
+    while not seen and time.monotonic() < deadline:
+        time.sleep(0.01)
+    vc.stop()
+    assert seen == [(("page-who", "client-7"), 7)]
+
+
 def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monkeypatch):
     entered, hold, seen = threading.Event(), threading.Event(), []
 

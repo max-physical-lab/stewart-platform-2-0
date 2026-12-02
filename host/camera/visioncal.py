@@ -186,12 +186,17 @@ class VisionCal:
     def calibrate(self, who: str | None = None, client: str | None = None, epoch: int | None = None) -> None:
         """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy.
         `who`/`client`: the page that asked (the write records it). `epoch`: the Stop count the command was admitted under (a Stop since cancels it)."""
-        self._ask("calibrate")
-        self.issuer, self.epoch = (who, client), epoch
+        def arm() -> None:  # (before the thread is woken: it reads them the moment it wakes)
+            self.issuer, self.epoch = (who, client), epoch
 
-    def _ask(self, job: str) -> None:
+        self._ask("calibrate", arm)
+
+    def _ask(self, job: str, arm=None) -> None:
+        """Ask the thread for `job`. `arm` (if given) sets what the job reads, after the busy check and before the thread is woken."""
         if self.busy or self._asked.is_set():
             raise ValueError(f"vision: busy ({(self.progress or {}).get('job', 'measuring')}): wait for it")
+        if arm is not None:
+            arm()
         self._job = job
         self._asked.set()
 
