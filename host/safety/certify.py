@@ -77,21 +77,24 @@ class Watch:
 
 
 _workers: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
+_lock = threading.Lock()  # the warm-up thread and a command may ask at once: one check-and-make, one child per space
 
 
 def worker(signature: str) -> Worker:
-    if signature not in _workers:
-        for old in _workers.values():  # npm run space since: the old space's is moot
-            old.close()
-        _workers.clear()
-        _workers[signature] = Worker("host.served.certjobs:Walks", signature, qos=DEFAULT)
-    return _workers[signature]
+    with _lock:
+        if signature not in _workers:
+            for old in _workers.values():  # npm run space since: the old space's is moot
+                old.close()
+            _workers.clear()
+            _workers[signature] = Worker("host.served.certjobs:Walks", signature, qos=DEFAULT)
+        return _workers[signature]
 
 
 def _close() -> None:
-    for w in _workers.values():
-        w.close()
-    _workers.clear()
+    with _lock:
+        for w in _workers.values():
+            w.close()
+        _workers.clear()
 
 
 atexit.register(_close)
