@@ -173,8 +173,8 @@ def test_move_reports_a_refused_resubmission_instead_of_moved(tmp_path, monkeypa
     as moved_to with ok. Now the refusal is the answer: ok false, the reason, and the words to resubmit. This Mac is a fake: a repo whose
     run.sh says `place: felix` on the dry run and refuses the real one (exit 69)."""
     sys.path.insert(0, str(ROOT / "tools"))  # (labctl's modules sit beside it, not in a package)
-    from labctl_hosts import MacHost
-    from labctl_ctl import move
+    from labctl_hosts import MacHost  # pyright: ignore[reportMissingImports]  (tools/ is on sys.path above)
+    from labctl_ctl import move  # pyright: ignore[reportMissingImports]
 
     lane_dir = tmp_path / "lane"
     (lane_dir / "queue").mkdir(parents=True)
@@ -196,7 +196,7 @@ def test_rerun_runs_felix_run_in_this_checkout_not_in_the_callers_directory(tmp_
     import types
 
     sys.path.insert(0, str(ROOT / "tools"))
-    import labctl
+    import labctl  # pyright: ignore[reportMissingImports]
 
     seen = {}
     monkeypatch.setattr(labctl, "find_job", lambda ident: (types.SimpleNamespace(name="felix", target=None),

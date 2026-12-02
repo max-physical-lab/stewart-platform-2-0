@@ -26,6 +26,16 @@ Parameters:
   AlertEmail:
     Type: String
     Description: "Address the spend guard budget action notifies. No default; up.sh passes SP2_CLOUD_ALERT_EMAIL."
+  CreditBalanceUsd:
+    Type: Number
+    MinValue: 1
+    Description: "The AWS credit balance left, in USD, that the spend guard protects (gross spend is compared with it). No default: set it to the balance on the Billing console when deploying, and again when it changes."
+  GuardThresholdPercent:
+    Type: Number
+    Default: 90
+    MinValue: 10
+    MaxValue: 100
+    Description: "Percent of CreditBalanceUsd at which the guard fires (ACTUAL). The margin covers Budgets' data lag (hours)."
   SubmitterUserName:
     Type: String
     Default: MaxChen228
@@ -141,16 +151,62 @@ Resources:
         - Key: lab
           Value: max-physical-lab
 
-  # Spend guard. The credits-only rule (only AWS credits, nothing paid) is enforced by Budgets: when the net cost of the existing
-  # budget sp2-monthly-30usd (credits applied) is ACTUAL > 100% of its limit, the action attaches SpendGuardPolicy to the submitter.
-  # The policy denies the two calls that create spend (batch:SubmitJob, ec2:RunInstances). Batch's own scaling uses its
-  # service-linked role and is not stopped here; running jobs end at their attempt timeout (JobTimeoutSeconds, at most 6 h).
-  # Resume: detach mpl-spend-guard from the user by hand (console or `aws iam detach-user-policy`) after a deliberate decision.
+  # Spend guard (credits only). Budgets measures GROSS spend (IncludeCredit false: the credits do not net it out), against a limit equal to the
+  # AWS credit balance left (parameter CreditBalanceUsd). Gross spend reaches the limit only once the credits are used up, so the guard fires
+  # at GuardThresholdPercent of it (default 90, the margin for Budgets' data lag of hours), before any charge is billed. Two triggers: ACTUAL
+  # (at the threshold) and FORECASTED (the forecast reaches 100%). Each does two things: the budget action attaches SpendGuardPolicy to the
+  # submitter (denies batch:SubmitJob and ec2:RunInstances: built-in, no code), and the budget's SNS topic runs ParkQueue (below), which stops
+  # Batch's own scaling, which the user policy cannot reach: MaxvCpus 0, job queue DISABLED, RUNNABLE/PENDING/SUBMITTED jobs terminated.
+  # Running jobs end at their attempt timeout (JobTimeoutSeconds, at most 6 h). Re-arm after a deliberate decision (runbook: docs/compute.md).
+  CreditBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: mpl-credit-guard
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref CreditBalanceUsd
+          Unit: USD
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+          IncludeTax: true
+          IncludeSubscription: true
+          IncludeSupport: true
+          IncludeRecurring: true
+          IncludeOtherSubscription: true
+          IncludeUpfront: true
+          IncludeDiscount: true
+          UseBlended: false
+          UseAmortized: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: !Ref GuardThresholdPercent
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+            - SubscriptionType: SNS
+              Address: !Ref SpendAlertTopic
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+            - SubscriptionType: SNS
+              Address: !Ref SpendAlertTopic
+
   SpendGuardPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
       ManagedPolicyName: mpl-spend-guard
-      Description: Attached by the sp2-monthly-30usd budget action when net cost exceeds its limit. Never attached otherwise.
+      Description: Attached by the mpl-credit-guard budget actions when gross spend nears the credit balance. Never attached otherwise.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -184,27 +240,159 @@ Resources:
         - Key: lab
           Value: max-physical-lab
 
-  SpendGuard:
+  SpendGuardActionActual:
     Type: AWS::Budgets::BudgetsAction
     Properties:
-      BudgetName: sp2-monthly-30usd
+      BudgetName: !Ref CreditBudget
       NotificationType: ACTUAL
       ActionType: APPLY_IAM_POLICY
       ApprovalModel: AUTOMATIC
       ActionThreshold:
-        Type: PERCENTAGE
-        Value: 100
+        ActionThresholdType: PERCENTAGE
+        ActionThresholdValue: !Ref GuardThresholdPercent
       ExecutionRoleArn: !GetAtt BudgetActionRole.Arn
       Definition:
         IamActionDefinition:
           PolicyArn: !Ref SpendGuardPolicy
           Users: [!Ref SubmitterUserName]
       Subscribers:
-        - Type: EMAIL
+        - SubscriptionType: EMAIL
           Address: !Ref AlertEmail
       ResourceTags:
         - Key: lab
           Value: max-physical-lab
+
+  SpendGuardActionForecast:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref CreditBudget
+      NotificationType: FORECASTED
+      ActionType: APPLY_IAM_POLICY
+      ApprovalModel: AUTOMATIC
+      ActionThreshold:
+        ActionThresholdType: PERCENTAGE
+        ActionThresholdValue: 100
+      ExecutionRoleArn: !GetAtt BudgetActionRole.Arn
+      Definition:
+        IamActionDefinition:
+          PolicyArn: !Ref SpendGuardPolicy
+          Users: [!Ref SubmitterUserName]
+      Subscribers:
+        - SubscriptionType: EMAIL
+          Address: !Ref AlertEmail
+      ResourceTags:
+        - Key: lab
+          Value: max-physical-lab
+
+  SpendAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: mpl-spend-alert
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  SpendAlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref SpendAlertTopic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: budgets.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref SpendAlertTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  ParkQueueRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: mpl-park-queue
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: park-batch-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [batch:UpdateComputeEnvironment, batch:UpdateJobQueue, batch:ListJobs, batch:TerminateJob]
+                Resource: "*"
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  ParkQueue:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mpl-park-queue
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt ParkQueueRole.Arn
+      Timeout: 120
+      Environment:
+        Variables:
+          COMPUTE_ENVIRONMENT: !Ref ComputeEnvironment
+          JOB_QUEUE: !Ref JobQueue
+      Code:
+        ZipFile: |
+          import os
+          import boto3
+
+          # Triggered by the credit guard's SNS topic (any budget notification): stop what the submitter's deny cannot stop.
+          batch = boto3.client("batch")
+
+
+          def handler(event, context):
+              queue = os.environ["JOB_QUEUE"]
+              ce = os.environ["COMPUTE_ENVIRONMENT"]
+              batch.update_job_queue(jobQueue=queue, state="DISABLED")
+              batch.update_compute_environment(computeEnvironment=ce, computeResources={"maxvCpus": 0})
+              ended = 0
+              for status in ("SUBMITTED", "PENDING", "RUNNABLE"):
+                  token = None
+                  while True:
+                      kw = {"jobQueue": queue, "jobStatus": status}
+                      if token:
+                          kw["nextToken"] = token
+                      page = batch.list_jobs(**kw)
+                      for job in page.get("jobSummaryList", []):
+                          batch.terminate_job(jobId=job["jobId"], reason="credit guard: budget notification")
+                          ended += 1
+                      token = page.get("nextToken")
+                      if not token:
+                          break
+              print(f"parked {ce}: queue DISABLED, maxvCpus 0, {ended} queued job(s) terminated")
+              return {"parked": ce, "terminated": ended}
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  ParkQueueSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref SpendAlertTopic
+      Protocol: lambda
+      Endpoint: !GetAtt ParkQueue.Arn
+
+  ParkQueuePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ParkQueue
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: !Ref SpendAlertTopic
 
   SecurityGroup:
     Type: AWS::EC2::SecurityGroup

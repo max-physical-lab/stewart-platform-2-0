@@ -67,11 +67,15 @@ def job_script(cmd: list[str], outputs: list[str]) -> str:
         'export PATH="/work/.venv/bin:$PATH"',
         f"if [ $rc -eq 0 ]; then {' '.join(q(c) for c in cmd)} || rc=$?; fi",
     ]
+    lines.append("miss=0")
     for o in outputs:
         src, dst = q(o), '"$base/out/"' + q(o)
         lines.append(f"if [ -d {src} ]; then aws s3 cp --recursive --only-show-errors {src} {dst}; "
                      f"elif [ -f {src} ]; then aws s3 cp --only-show-errors {src} {dst}; "
-                     f"else echo 'no output: {o}' >&2; fi")
+                     f"else echo 'no output: {o}' >&2; miss=1; fi")
+    # A declared output the command did not write is a failed job, whatever the command's own status: the exit code says so before it is uploaded
+    # (fetch only checks that out/ is not empty, so a partial result would otherwise come back as success).
+    lines.append('if [ "$miss" -ne 0 ] && [ "$rc" -eq 0 ]; then echo "declared output missing: exit 66" >&2; rc=66; fi')
     lines.append("printf '%s\\n' \"$rc\" | aws s3 cp - \"$base/exit_code\" --only-show-errors")
     lines.append('exit "$rc"')
     return "\n".join(lines) + "\n"

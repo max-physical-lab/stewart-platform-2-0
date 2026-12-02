@@ -221,3 +221,26 @@ def test_labctl_cloud_is_the_front_door_to_cloud_py(tmp_path):
     r = subprocess.run([sys.executable, str(TOOLS / "labctl.py"), "cloud", "fetch", "../x"], env=env, capture_output=True, text=True,
                        timeout=120)
     assert r.returncode == 1 and "not a Batch job id" in r.stderr
+
+
+def test_a_job_missing_a_declared_output_ends_failed_not_zero(tmp_path):
+    """The job script runs for real under sh with fake zstd, uv, uvx and aws on PATH (the script's /work is a temp dir). The command writes one
+    of two declared outputs: the missing one used to pass (exit_code 0, fetch OK). It must end with a nonzero exit_code."""
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    log = tmp_path / "aws.log"
+    exit_file = tmp_path / "exit_code"
+    (fake / "zstd").write_text("#!/bin/sh\ntar -cf - -T /dev/null\n")
+    (fake / "uv").write_text("#!/bin/sh\nexit 0\n")
+    (fake / "uvx").write_text('#!/bin/sh\nshift 3\nexec "$@"\n')  # uvx --quiet --from PKG aws …: the rest is the (fake) aws
+    (fake / "aws").write_text(f'#!/bin/sh\nif [ "$*" != "${{*#*exit_code}}" ]; then cat > "{exit_file}"; else echo "$*" >> "{log}"; fi\nexit 0\n')
+    for f in fake.iterdir():
+        f.chmod(0o755)
+    work = tmp_path / "work"
+    script = bundle.job_script(["touch", "present.txt"], ["present.txt", "missing.txt"]).replace("/work", str(work))
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "CLOUD_BUCKET": "bucket", "CLOUD_BUNDLE": "bundles/x.tar.zst",
+           "AWS_BATCH_JOB_ID": "job-1"}
+    r = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0, (r.returncode, r.stderr)
+    assert exit_file.read_text().strip() != "0", exit_file.read_text()
+    assert "missing.txt" in r.stderr
