@@ -1,6 +1,6 @@
 // The page's bus (web/control/bus.js, refactor C finding #5): stages run in order, a stage in registration order; the frame's stages are the
 // page's order (the gate before the refusals and the adoption); hello and frame keep their own lists. The shared helpers (refactor C, #9):
-// ui.js put, arming (ARM_MS) and status.js has are the only definitions on the page.
+// ui.js put, arming (ARM_MS) and verbmsg.js has are the only definitions on the page.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -100,7 +100,7 @@ test('one definition of the shared helpers on the page: no local put, no second 
     const r = rel(p);
     if (r !== 'ui.js') assert.ok(!/const put = \(node, text\)/.test(src), `${r} defines its own put: import it from ui.js`);
     if (r !== 'ui.js') assert.ok(!/export const ARM_MS/.test(src) && !/const ARM_MS =/.test(src), `${r} defines ARM_MS: ui.js owns it`);
-    if (r !== 'status.js') assert.ok(!/verbs \?\? \[\]\)\.(some|find)\(/.test(src), `${r} looks a verb up inline: use status.js has`);
+    if (r !== 'verbmsg.js') assert.ok(!/verbs \?\? \[\]\)\.(some|find)\(/.test(src), `${r} looks a verb up inline: use verbmsg.js has`);
   }
 });
 

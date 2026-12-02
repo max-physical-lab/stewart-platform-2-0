@@ -1,3 +1,4 @@
+// Size: 192 lines, over the 150 target: makeTarget is one state machine whose invariants live in one closure; the verdict protocol is verdict.js.
 // The Target's decisions (control/pose.js), the one owner of them: what the
 // target is, what the ghost shows, which pose the host is asked about. No
 // IK in the browser (CLAUDE.md rule 6): whether a pose closes is the host's
@@ -42,7 +43,6 @@
 // injected (tests/control_target.test.mjs: invariants over random event orders).
 import { policy } from './policy.js';
 import { SURE, same, question, noteOf } from './verdict.js';
-export { question, noteOf }; // the protocol's: tests and the callers that read a verdict take them from here
 
 
 // start: the target at first (home); place(body, signal): the host's /api/place;

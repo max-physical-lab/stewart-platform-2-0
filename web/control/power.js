@@ -9,7 +9,7 @@ import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { ARM_MS, arming, busyAnnounce, button, el, lockNode, retitle, tag } from './ui.js';
 import { inlineNote, notice, reasonLine, stateWord } from './notice/index.js';
-import { has } from './status.js';
+import { has } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';

@@ -14,7 +14,7 @@ function rig(start, { leads = false } = {}) {
     pick: rec('pick'), collision: rec('collision'), moveShow: rec('moveShow'), catcherShow: rec('catcherShow'), nowReset: rec('nowReset'),
     moveCancel: rec('moveCancel'), scriptCancel: rec('scriptCancel'), inspectClear: rec('inspectClear'), sendMode: rec('sendMode'),
     hint: rec('hint'), redraw: rec('redraw'), streaming: rec('streaming'), adoptEnter: rec('adoptEnter'), idle: rec('idle'), adoptDrop: rec('adoptDrop'),
-    leads: () => leads, retell: rec('retell'),
+    leads: () => leads, retell: rec('retell'), knows: (m) => m !== 'zz', // zz: a mode the host does not have
   };
   return { store, calls, c: createModeController({ store, fx }) };
 }
@@ -35,11 +35,14 @@ const TABLE = [
   ['stream → move (a slider mode to a slider mode: the Move draft shows)', 'stream', (c) => c.set('move'), SET_TO_MOVE, 'move'],
   ['move → balance (a non-slider: the target goes idle, the catcher shows)', 'move', (c) => c.set('balance'), SET_TO_BALANCE, 'balance'],
   ['balance → balance (the same mode: nothing)', 'balance', (c) => c.set('balance'), [], 'balance'],
-  ['null → idle, from a hello (the host\'s mode, sent to nobody)', null, (c) => c.set('idle', false), HELLO_TO_IDLE, 'idle'],
-  ['stream → move from a frame (follow: shown, not sent)', 'stream', (c) => c.follow('move', true),
+  ['null → idle, from a hello (the host\'s mode, sent to nobody)', null, (c) => c.hello('idle'), HELLO_TO_IDLE, 'idle'],
+  ['a hello with the mode shown: set again (cleared first), sent to nobody', 'move', (c) => c.hello('move'),
     SET_TO_MOVE.filter((x) => x !== 'sendMode(move)'), 'move'],
-  ['a frame names a mode the page does not know: nothing', 'idle', (c) => c.follow('zz', false), [], 'idle'],
-  ['a frame names the mode shown: nothing', 'move', (c) => c.follow('move', true), [], 'move'],
+  ['stream → move from a frame (follow: shown, not sent)', 'stream', (c) => c.follow('move'),
+    SET_TO_MOVE.filter((x) => x !== 'sendMode(move)'), 'move'],
+  ['a frame names a mode the page does not know: nothing', 'idle', (c) => c.follow('zz'), [], 'idle'],
+  ['a frame names the mode shown: nothing', 'move', (c) => c.follow('move'), [], 'move'],
+  ['an unknown mode chosen: no row, nothing shown or sent, the mode kept (set returns false)', 'idle', (c) => c.set('zz'), [], 'idle'],
   ['host rebuilt, stream, leads: the target is told again', 'stream', (c) => c.rebuilt(), ['retell'], 'stream'],
   ['host rebuilt, stream, does not lead: the host\'s target is adopted', 'stream', (c) => c.rebuilt(), ['adoptEnter(stream)'], 'stream'],
   ['host rebuilt, move: nothing (only Stream tells or adopts)', 'move', (c) => c.rebuilt(), [], 'move'],

@@ -22,6 +22,7 @@ export const TAP = 5;
 // The Escape stack, highest prio first (equal prio: registration order). fn() returns true when it claimed the key
 // (the walk stops there); false lets the next one run. Subscribe with onEscape; the returned function unsubscribes.
 export const ESC = { dismiss: 300, ladder: 200, press: 100, cancel: 50 };
+// one owner: this module's Escape stack; no other module reads it (entries come in through onEscape)
 const escapes = [];
 export function onEscape(fn, prio = 0) {
   const entry = { fn, prio };

@@ -43,6 +43,6 @@ module.exports = {
       mainFields: ['module', 'main'],
     },
   },
-  HWC_WEB,
-  kitDir,
 };
+// not enumerable: the depcruise CLI validates and clones the config (structuredClone; a function or an extra key is refused); tests read them by name
+Object.defineProperties(module.exports, { HWC_WEB: { value: HWC_WEB }, kitDir: { value: kitDir } });

@@ -4,7 +4,7 @@
 // while the input is the host's own, a late refusal of an overtaken input.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { question } from '../web/control/target.js';
+import { question } from '../web/control/verdict.js';
 import { J, flush, legsOf, reply, timeout, world } from './control_target_world.mjs';
 
 test('a sure pose that gets no answer leaves no legs up and says so; the next input is asked', async () => {

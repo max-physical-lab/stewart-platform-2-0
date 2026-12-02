@@ -73,10 +73,13 @@ export function build(app, link, first) {
   const twin = BOTH ? twinBeside(app) : null; // Both: the shadow as a whole machine beside this one (compare/twin.js)
   if (twin) widenView(app.v, twin.offset); // before the orbit keeps its home
   const ghost = twin ? twin.intent(makeGhost(app)) : makeGhost(app), feed = makeFeed(); // the target: the intent, on both machines
+  // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
   let bar = null, lib = null;
   const hubs = hubSwitch(); // top center: SIM | REAL, this tab's machine (hubswitch.js)
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     band: () => [bar?.root, hubs.root, lib?.fab] })); // the console, the switcher, Components: fixed, nothing laid over them
+  // build()'s own, read by build's closures only: ball (the simulated ball, rebuilt on a new plant), plateTop (its plant's height, hello),
+  // shown (the last drawn pose and joints, the redraw check), h (the latest hello), powered (the power last applied to the ghost), modes (the host's, hello)
   let ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
   const store = createPageState({ link: link.up(), ready: first.readiness }), modeOf = () => store.get().mode; // the shared facts (state/pageState.js)
   const target = createTargetController({ streamTo: (p) => cmd.run(link.send, 'stream', null, { target: p }, (r) => refusals.refused(r)), paused: () => pause.paused(), retell: () => pose.retell(), ask: () => pose.ask() });
@@ -90,6 +93,7 @@ export function build(app, link, first) {
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate);
+  // build()'s own, late-bound: pose and inspect are built below, and the wiring above reads them only inside its callbacks
   let pose = null, inspect = null;
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
   const move = movePanel({ running: link.up, reason: targetReason.lane(1), go: (at, speed) => { target.sentOwn(); cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r)); },
@@ -112,7 +116,7 @@ export function build(app, link, first) {
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(modeOf()) && !sendWhy(),
     why: () => (slider(modeOf()) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
-  let pick = null; // attached below: it needs Show (inspect.js)
+  let pick = null; // build()'s own, late-bound: attachPick needs inspect.show (inspect.js), and inspect's callbacks read pick only after it is attached
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(link.send, gate, targetReason.lane(2));
   const sw = modeSwitch({ modes: has(first, 'mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
@@ -147,6 +151,7 @@ export function build(app, link, first) {
   const stream = (p) => target.stream(p);
   // the page's mode and its side effects on the windows (state/modeController.js; its table: tests/control_mode_controller.test.mjs)
   const modeCtl = createModeController({ store, fx: {
+    knows: (m) => modes.includes(m) || m === 'idle', // the host's modes (hello); idle is the page's own fallback when the host lists none
     pick: (m) => poseCtl.select(m), collision: (on) => collision.show(on, 'Streaming or Move'), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
     nowReset: () => now.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(), inspectClear: () => inspect.clear(),
     sendMode: (m) => cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)), // the send begins its wait (inflight.js)
@@ -174,6 +179,7 @@ export function build(app, link, first) {
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
   const reload = reloadPrompt(); document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); desk.ready(); // bottom right
+  // build()'s own, late-bound: phoneShell's onCover needs refit before frameIn returns it; read by that callback only
   let refit = () => {};
   const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() }); refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
@@ -200,15 +206,14 @@ export function build(app, link, first) {
           ball?.dispose(); plateTop = m.sim?.plateTop ?? null; ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
         }
         const want = modes.includes(m.mode) ? m.mode : 'idle'; sw.show(want); // the host's: a page never picks one on connect
-        store.setMode(null); // the host may hold another mode than this page last chose: set it again
-        setMode(want, false);
+        modeCtl.hello(want); // the host may hold another mode than this page last chose: set it again
       },
       frame: (f) => { store.setPower(f.host.power ? f.host.power.state : 'on'); },
     },
     mode: { frame: (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
       const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
-      if (modes.includes(m) && m !== modeOf()) { sw.show(m); setMode(m, false); }
+      if (modes.includes(m) && modeCtl.follow(m)) sw.show(m);
     } },
     pause: { frame: (f) => {
       if (!f.sim) return;

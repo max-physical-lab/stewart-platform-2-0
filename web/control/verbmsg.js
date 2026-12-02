@@ -3,13 +3,13 @@
 // valueDefaults of one enum value: the Balance trial's seconds). The page keeps no copy of the host's ranges: a change to
 // host/contract/verbtable.py reaches every card. Pure: no DOM. Sent only through proto/cmd.js (cmd.run).
 
-let rows = [];
+const verbs = { rows: [] };
 /** hello.verbs: the rows on this machine (the page reads them at every hello). */
-export function setVerbs(list) { rows = Array.isArray(list) ? list : []; }
+export function setVerbs(list) { verbs.rows = Array.isArray(list) ? list : []; }
 /** The row of (type, action) on this machine, or null (a verb not on this kind or rig). */
-export function rowOf(type, action = null) { return rows.find((v) => v.type === type && (v.action ?? null) === action) ?? null; }
+export function rowOf(type, action = null) { return verbs.rows.find((v) => v.type === type && (v.action ?? null) === action) ?? null; }
 /** Whether the page has its verb rows yet (the first hello has come): before it, nothing can be built. */
-export function haveRows() { return rows.length > 0; }
+export function haveRows() { return verbs.rows.length > 0; }
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 
@@ -67,3 +67,6 @@ export function verbMsg(row, values = {}) {
   return msg;
 }
 
+
+/** Whether the host has the verb (type, action) on this machine: a row of hello.verbs (the page reads it at every hello). */
+export const has = (hello, type, action = null) => (hello?.verbs ?? []).find((v) => v.type === type && (v.action ?? null) === action) ?? null;

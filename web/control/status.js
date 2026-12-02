@@ -77,7 +77,7 @@ export function status(f, { mode, goal = null, target, settle }) {
 
 // The page's gate is gate/gate.js (one store, one reasons table): WHY and LEASED come from there.
 // the row of hello.verbs for type (and action), or null: whether this hub takes it (no kind flags)
-export const has = (hello, type, action = null) => (hello?.verbs ?? []).find((v) => v.type === type && (v.action ?? null) === action) ?? null;
+export { has } from "./verbmsg.js"; // the verb rows live in verbmsg.js (power.js imports them from there: no status <-> power cycle)
 // the one format of a target the host cannot reach (target.js, pose.js)
 export const outOfReach = (reason) => `out of reach: ${reason}`;
 // the Target's line under its sliders: what they do now (a reason when they are locked). A Move draft is not sent

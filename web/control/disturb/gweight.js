@@ -11,7 +11,7 @@ import { sigValue } from '../units.js';
 const KG = { min: 0.01, max: 1 }; // the mass's range (kg)
 export const wheeled = (kg, dy) => sigValue(Math.min(KG.max, Math.max(KG.min, kg * (dy < 0 ? 1.15 : 1 / 1.15))), 2);
 
-let kept = 0.2; // the session's: the mass last set (kg)
+const session = { kept: 0.2 }; // the session's: the mass last set (kg)
 
 // icon: the dock's cell; picker: gpick.js (plateXY); radius: the plate's (mm); hud: ghud.js; ctx: {send, enabled(), host} (host: the
 // element the ± row goes in: the dock's tile wrapper, outside the tiles' group).
@@ -22,8 +22,8 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   const ghost = el('div', { class: 'gest-tip', hidden: true }, el('span', { class: 'ic' }), el('span'));
   document.body.append(ghost);
   const step = el('span', { class: 'g-step' }); // the ± row: its own pointer, not the drag's
-  const kgText = el('span', { class: 'g-kg' }, `${kept} kg`);
-  const pm = (label, name, dy) => button(label, () => { kept = wheeled(kept, dy); put(kgText, `${kept} kg`); },
+  const kgText = el('span', { class: 'g-kg' }, `${session.kept} kg`);
+  const pm = (label, name, dy) => button(label, () => { session.kept = wheeled(session.kept, dy); put(kgText, `${session.kept} kg`); },
     { variant: 'quiet', title: `${name} the weight`, attrs: { class: 'g-pm', 'aria-label': `${name} weight` } });
   const minus = pm('−', 'Lighter', 1), plus = pm('+', 'Heavier', -1);
   step.append(minus, kgText, plus);
@@ -47,7 +47,7 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   }
   icon.addEventListener('pointerdown', (e) => {
     if (e.target.closest?.('.g-step') || !e.isPrimary || e.button !== 0 || !ctx.enabled()) return;
-    drag = { id: e.pointerId, kg: kept };
+    drag = { id: e.pointerId, kg: session.kept };
     try { icon.setPointerCapture(e.pointerId); } catch { /* a pointer the browser does not hold (synthetic) */ }
     e.preventDefault();
     show(e);
@@ -62,10 +62,10 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   icon.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const on = spot(e);
-    kept = drag.kg;
-    put(kgText, `${kept} kg`);
+    session.kept = drag.kg;
+    put(kgText, `${session.kept} kg`);
     end();
-    if (on) sendBuilt(() => weightMsg(on.xy, kept), ctx.send, ctx.failed);
+    if (on) sendBuilt(() => weightMsg(on.xy, session.kept), ctx.send, ctx.failed);
   }, opt);
   icon.addEventListener('pointercancel', end, opt);
   const offEscape = onEscape(() => { if (drag) end(); return false; }, ESC.dismiss);

@@ -30,7 +30,7 @@
 //       heading to it (the last streamed, adopted or sent pose).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { noteOf } from '../web/control/target.js';
+import { noteOf } from '../web/control/verdict.js';
 import { J, closes, flush, key, legsOf, reach, reply, rng, world } from './control_target_world.mjs';
 
 // (f) over the drawn plate and note: f = {plate, note, input, out, bad} carried between events

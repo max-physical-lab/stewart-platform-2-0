@@ -1,3 +1,4 @@
+// Size: 180 lines, over the 150 target: one closure owns the sliders, their bands and the target bridge (split would share that state); Phase 9 revisits.
 // Pose control's six-axis template (posecontrol.js; Stream and Move: one template, user 11-30): six sliders set
 // the target, [x,y,z mm, roll,pitch,yaw deg] from home (the host's rest pose,
 // hello.home: 0 is home, as on the Pose chart), each in its axis's hue (the

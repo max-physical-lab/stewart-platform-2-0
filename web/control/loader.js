@@ -22,7 +22,7 @@ const rows = new Map(startup.view().stages.map((s) => {
   list.append(li);
   return [s.id, { li, detail, time }];
 }));
-let queued = false;
+const frame = { queued: false };
 
 function pageCode() { // the page and every file fetched so far: what the page's code took
   const got = /** @type {PerformanceResourceTiming[]} */ (performance.getEntriesByType('resource'));
@@ -35,12 +35,12 @@ startup.begin('code', pageCode(), 0); // since the page was asked for
 seen.observe({ entryTypes: ['resource'] });
 
 export function draw() {
-  if (!queued) { queued = true; requestAnimationFrame(render); }
+  if (!frame.queued) { frame.queued = true; requestAnimationFrame(render); }
 }
 const poll = setInterval(render, policy.loader.poll);
 
 function render() {
-  queued = false;
+  frame.queued = false;
   const v = startup.view();
   setVar(fill, '--ld-w', `${num(100 * v.total, 1)}%`);
   root.setAttribute('aria-valuenow', String(Math.round(100 * v.total)));

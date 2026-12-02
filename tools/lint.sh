@@ -39,6 +39,7 @@ ln -sfn "$(uv run hwc path web)" .hwc-web
 step tsc npx --no-install tsc -p tsconfig.json
 step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/baseline_guard.py)
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
+step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
 
 if [ -n "$all" ]; then
   step basedpyright uv run basedpyright

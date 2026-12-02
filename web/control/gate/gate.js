@@ -96,6 +96,7 @@ export function createGate(facts) {
 
 // The facts the page's gate reads (main.js createGate), as the page's shared state holds them (state/pageState.js). session: each hello
 // (its verb rows may differ); a change of any field re-applies the locks (main.js subscribes with it).
+// mode: lock() reads the mode (the stream and move targets' gates differ by it), so a mode change relocks; sendWhy is a gate.why call, read live.
 export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session });
 
 // a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
