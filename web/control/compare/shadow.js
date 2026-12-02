@@ -30,7 +30,7 @@ export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = com
       if (on && !ghost) ghost = build(app, { token: '--stage-simghost', opacity: OPACITY, name: 'simghost', order: 3 });
       if (ghost) ghost.visible(on && !twin); // the twin shows from the shadow's first block
       cmp.configure(on);
-      if (twin && on && !h.shadow.on) cmd.run(send, 'shadow', 'on');
+      if (twin && on && !h.shadow.on) cmd.run(send, 'shadow', 'on', {}, (r) => cmp.refused(r.message));
     },
     /** a frame: the ghost where the shadow is, faded while it lags, gone when it is not running */
     frame(f) {

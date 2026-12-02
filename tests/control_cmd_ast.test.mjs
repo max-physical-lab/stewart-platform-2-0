@@ -69,6 +69,28 @@ export function rawMessages(src, file = '') {
   return hits;
 }
 
+/**
+ * The cmd.run calls of one module's source that pass no refusal handler (the 5th argument): [{ line, text }]. Without one, a value the
+ * verb row refuses (a missing row, a bound) throws out of the handler, and the card shows nothing (proto/cmd.js).
+ */
+export function unhandledRuns(src) {
+  const hits = [];
+  const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+  (function visit(node) {
+    if (!node || typeof node.type !== 'string') return;
+    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && node.callee.object.name === 'cmd'
+      && node.callee.property.name === 'run' && node.arguments.length < 5) {
+      hits.push({ line: node.loc.start.line, text: src.slice(node.start, node.end).slice(0, 120) });
+    }
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (Array.isArray(v)) v.forEach(visit);
+      else if (v && typeof v.type === 'string') visit(v);
+    }
+  })(ast);
+  return hits;
+}
+
 function modules(dir) {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
@@ -129,6 +151,17 @@ test('the scan ignores what is not a message: a string or comment that names a t
     'new Blob([text], { type })', "new Blob([text], { type: 'text/plain' })", // a file's MIME type, not a message
   ];
   for (const f of quiet) assert.deepEqual(hitsOf(f), [], f);
+});
+
+test('the refusal scan finds a cmd.run with no handler, and not one with it (the guard below is only as good as this)', () => {
+  assert.equal(unhandledRuns("export const f = () => { cmd.run(send, 'x', null, {}); };").length, 1);
+  assert.equal(unhandledRuns("export const f = () => { cmd.run(send, 'x', null, {}, (r) => r); };").length, 0);
+  assert.equal(unhandledRuns("export const f = () => { cmd.run(send, 'x', null, {}, () => {}); };").length, 0, 'an explicit handler, even an empty one, is a choice');
+});
+
+test('every page command names its refusal handler: a build refusal (no row, a bound) is said on the card, never thrown out of a handler', () => {
+  const hits = modules(CONTROL).flatMap((p) => unhandledRuns(readFileSync(p, 'utf8')).map((h) => `${relative(CONTROL, p)}:${h.line}: ${h.text}`));
+  assert.deepEqual(hits, []);
 });
 
 test('no page module under web/control builds a host message by hand (every message is cmd.run / cmd.build of its verb row)', () => {

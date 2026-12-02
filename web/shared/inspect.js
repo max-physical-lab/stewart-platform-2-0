@@ -8,6 +8,9 @@ import { token } from 'hwc/shared/tokens.js';
 // A question to the host: GET with no body, else POST of JSON. Rejects with
 // the host's reason (a 400 is the question's fault: {error}), or once
 // `timeout` ms pass unanswered or `signal` aborts (none: it waits).
+// The opacity of the parts a check leaves ghosted (the rest): one owner for every page's inspection (control's ghost toggle reads it too)
+export const GHOST = 0.12;
+
 export async function ask(what, body, { timeout = undefined, signal = timeout ? AbortSignal.timeout(timeout) : undefined } = {}) {
   const r = await fetch(`./api/${what}`, body === undefined ? { signal }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
@@ -73,7 +76,7 @@ export function attachInspect(viewer, org, kin) {
 
   // Pose -> the report, its findings highlighted on the model (placed at
   // pose by the caller: twin.inspect awaits kin.setPose first).
-  async function inspect(pose, { ghost = 0.12 } = {}) {
+  async function inspect(pose, { ghost = GHOST } = {}) {
     const my = ++gen, rep = await report(pose);
     if (rep.ok && my === gen) show(rep, ghost);
     return rep;
@@ -81,7 +84,7 @@ export function attachInspect(viewer, org, kin) {
 
   // One joint turned alone from the CAD state, its two bodies checked by mesh
   // (the swept range is what this reproduces): joint-limit inspection.
-  async function inspectJoint(leg, joint, qDeg, { ghost = 0.12 } = {}) {
+  async function inspectJoint(leg, joint, qDeg, { ghost = GHOST } = {}) {
     const my = ++gen, rep = unpack(await ask('joint', { leg, joint, qDeg }));
     if (my === gen) {
       kin.applyState({ place: new Map(Object.entries(rep.state)) });

@@ -16,7 +16,7 @@ import { LEGS } from '../common.js';
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
-import { button, el, lockNode, progressRow, put, tag, toggle } from '../ui.js';
+import { button, el, lockNode, note, progressRow, put, tag, toggle } from '../ui.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
@@ -36,16 +36,18 @@ export function visionCal({ send }) {
     series: [{ get: (s) => s.px, color: '--panel-ink', label: (s) => `rms ${num(s.px, 2)}` }] });
 
   const board = el('p', { class: 'cal-board', role: 'status' }, '–');
+  // a refused press is said on this card's own line; each press clears it first
+  const said = note(), refuse = (r) => said.set(r.message, 'bad');
   const sw = liveSwitch({ titles: { live: 'measure back to back: the timeline', off: 'measure on a press' },
-    onChange: (on) => cmd.run(send, 'cal', 'vision.live', { on }) });
+    onChange: (on) => { said.set(''); cmd.run(send, 'cal', 'vision.live', { on }, refuse); } });
   tag(sw.root, 'cal.vision.live', 'cal-vision-live');
   let following = false; // the host's: the button shows it on each reply (paintFollow); a press only asks for the change
   const follow = toggle({ label: 'Follow', size: 'sm', attrs: { class: 'cal-follow' },
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
-    onChange: (on) => { follow.set(following); cmd.run(send, 'calrun', 'vision.follow', { on }); } });
+    onChange: (on) => { follow.set(following); said.set(''); cmd.run(send, 'calrun', 'vision.follow', { on }, refuse); } });
   tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow');
   const followLine = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
-  const measure = tag(button('Measure', () => cmd.run(send, 'cal', 'vision.measure'), { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
+  const measure = tag(button('Measure', () => { said.set(''); cmd.run(send, 'cal', 'vision.measure', {}, refuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
@@ -59,10 +61,10 @@ export function visionCal({ send }) {
     button('JSON', () => save(`vision-${stamp()}.json`, 'application/json', JSON.stringify(rows, null, 1)), { size: 'sm', title: 'every row this page has seen' }),
     button('CSV', () => save(`vision-${stamp()}.csv`, 'text/csv', csv()), { size: 'sm', title: 'every row this page has seen' }));
 
-  const calib = tag(button('Calibrate', () => cmd.run(send, 'calrun', 'vision.apply'), { variant: 'primary', attrs: { hidden: '' },
+  const calib = tag(button('Calibrate', () => { said.set(''); cmd.run(send, 'calrun', 'vision.apply', {}, refuse); }, { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply');
   const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
-  const tauBtn = tag(button('Measure τ', () => cmd.run(send, 'cal', 'vision.tau'), { size: 'sm',
+  const tauBtn = tag(button('Measure τ', () => { said.set(''); cmd.run(send, 'cal', 'vision.tau', {}, refuse); }, { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau');
   const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
   const busy = progressRow();
@@ -74,7 +76,7 @@ export function visionCal({ send }) {
   const off = el('section', { class: 'cal-vision-off' }, table, when);
   const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
   const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, follow.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
-    board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome, live, rowNote, off);
+    board, followLine, tauLine, el('div', { class: 'cal-row' }, measure, tauBtn, calib), busy.root, outcome, live, rowNote, said.root, off);
 
   const paintBoard = (r, busy) => {
     if (!r) { put(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }

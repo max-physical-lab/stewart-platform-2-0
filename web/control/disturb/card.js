@@ -24,7 +24,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const fieldsBox = el('div', { 'data-min': 'm' });
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
   const apply = tag(button('Apply', () => fire(), { variant: 'primary' }), 'sim.disturb', 'disturb.add');
-  const endAll = () => { status.set(''); cmd.run(send, 'sim', 'undisturb'); };
+  const endAll = () => { status.set(''); cmd.run(send, 'sim', 'undisturb', {}, (r) => status.set(r.message, 'bad')); };
   const stop = tag(button('End loads', () => endAll(), { title: 'end every load and take the weight off (always on)',
     attrs: { 'aria-label': 'End loads', 'data-c': 'also' } }), 'sim.undisturb', 'disturb.off');
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });

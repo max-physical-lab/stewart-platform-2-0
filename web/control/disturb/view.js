@@ -38,7 +38,9 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
   dock = mountDock({ win: card.win, copy: card.copyLast, stop: card.stopAll, router, busy: router.busy, copyable: card.hasLast(),
     hover: (k) => hud.hover(k), state: () => state, set,
     weight: (el, host) => attachWeight(el, picker, radius, hud, { send, enabled: ctx.enabled, host }) });
-  const pins = makePins(app.v, loads, send, controls);
+  // a refused load (a pin's ✕ too): the card and the HUD say it, and no hand is still pushing it
+  const failed = (msg) => { card.failed(msg); hud.result(msg, 'bad'); gesture.cancel(); };
+  const pins = makePins(app.v, loads, send, controls, (r) => failed(r.message));
 
   // the state moved: the card shows the preset of the kind and the cap, the dock its marks
   function set(patch) {
@@ -100,6 +102,6 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
       return { dF: Math.max(Math.hypot(...a.force), Math.hypot(...a.now)), dM: Math.hypot(...(a.torque ?? [0, 0, 0])), dDev: dev };
     },
     stopAll: () => card.stopAll(),
-    failed: (msg) => { card.failed(msg); hud.result(msg, 'bad'); gesture.cancel(); }, // a refused load: no hand still pushing it
+    failed,
   };
 }

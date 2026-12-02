@@ -16,7 +16,9 @@ const when = (at) => {
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
 export function historyCard({ send, rev }) {
   const list = el('ul', { class: 'cal-hist' }), words = el('pre', { class: 'cal-diff', hidden: '' });
-  const refresh = tag(button('Reload', () => cmd.run(send, 'cal', 'history', { limit: 50 }), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
+  // a refused command is said on this card (its words line), as the host says it
+  const refused = (r) => { words.textContent = r.message; words.hidden = false; };
+  const refresh = tag(button('Reload', () => cmd.run(send, 'cal', 'history', { limit: 50 }, refused), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
     'cal.history', 'cal-history');
   const root = el('section', { class: 'cal-history-card' }, heading('History', refresh), list, words);
   let armed = null; // the rev a Restore waits to confirm: its second press sends it
@@ -32,7 +34,7 @@ export function historyCard({ send, rev }) {
           picked?.removeAttribute('aria-current'); // the picked row's state (calibrate.css paints li[aria-current])
           picked = li;
           li.setAttribute('aria-current', 'true');
-          cmd.run(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev });
+          cmd.run(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev }, refused);
         }, { variant: 'quiet', size: 'sm', title: `what rev ${r.rev} changed`, attrs: { class: 'cal-rev' } }), 'cal.diff', 'cal-history');
         const restore = tag(button('Restore', () => {
           if (armed !== r.rev) {

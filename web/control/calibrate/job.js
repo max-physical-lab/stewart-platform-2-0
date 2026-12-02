@@ -2,7 +2,7 @@
 // the fit of recorded boards (calrun.fit: step over recording names) and the lens record (calrun.lens.record: a name and seconds; no
 // machine moves). The host runs one job at a time and says so (its refusal). The fit's steps and the record's seconds are the host's
 // (hello.verbs: the row's choices, bounds and default), read when the card updates: the card is built before the hello arrives.
-import { button, el, select, tag, textField } from '../ui.js';
+import { button, el, note, select, tag, textField } from '../ui.js';
 import { heading } from './legs.js';
 import { rowOf } from '../verbmsg.js';
 import { cmd } from '../proto/cmd.js';
@@ -18,13 +18,15 @@ const FIT_TAG = {
 /** @param {{ send: (m: object) => void }} o */
 export function jobCard({ send }) {
   const line = el('p', { class: 'cal-note' }, 'no calibration job');
+  // a refused press is said on this card's own line (the job line is repainted by each poll, so it is not used for that)
+  const said = note(), refuse = (r) => said.set(r.message, 'bad');
   const step = select({ text: 'fit step', hidden: true }, [], null, (v) => FIT_TAG[v]?.(fit), { attrs: { class: 'cal-field' } });
   const recs = textField({ label: { text: 'recordings', hidden: true }, placeholder: 'recordings, comma-separated', attrs: { class: 'cal-field grow' } });
-  const fit = FIT_TAG.lens(button('Fit', () => cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }), { size: 'sm', title: 'fit the recorded boards with this step' }));
+  const fit = FIT_TAG.lens(button('Fit', () => { said.set(''); cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }, refuse); }, { size: 'sm', title: 'fit the recorded boards with this step' }));
   const name = textField({ label: { text: 'lens name', hidden: true }, placeholder: 'lens name', attrs: { class: 'cal-field grow' } });
-  const rec = tag(button('Record lens', () => cmd.run(send, 'calrun', 'lens.record', { name: name.get() }), { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record');
+  const rec = tag(button('Record lens', () => { said.set(''); cmd.run(send, 'calrun', 'lens.record', { name: name.get() }, refuse); }, { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record');
   const root = el('section', { class: 'cal-job' }, heading('Fit'), line, el('div', { class: 'cal-row' }, step.root, recs.root, fit),
-    el('div', { class: 'cal-row' }, name.root, rec));
+    el('div', { class: 'cal-row' }, name.root, rec), said.root);
   // the step list is the fit row's enum: filled once the hello's rows are there (a no-op after, and while the list is unchanged);
   // the first step is chosen when the list is filled (as a browser selects the first option)
   let listed = '';

@@ -7,7 +7,7 @@ import { DEG_PER_RAD } from '../../shared/units.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
 import { num } from 'hwc/ui/format.js';
-import { button, el, put } from '../ui.js';
+import { button, el, note, put } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 
 const LEG_SCALE = 0.5; // deg: a leg's residual bar's full width
@@ -35,7 +35,10 @@ export function compareWindow(desk, { send, feed }) {
   const rms = el('span', { class: 'val' }, '–'), delay = el('span', { class: 'val' }, '–');
   const legBox = el('div', { class: 'legs' }), legs = legBars(legBox, { label: (i) => `L${i}` });
   const extra = el('div', { class: 'muted' }, '');
-  const btn = button('shadow off', () => cmd.run(send, 'shadow', btn.dataset.next ?? 'off'),
+  // a refused shadow command (the press, or the hello's auto-on) is said on this window
+  const say = note();
+  const refused = (msg) => say.set(msg, 'bad');
+  const btn = button('shadow off', () => cmd.run(send, 'shadow', btn.dataset.next ?? 'off', {}, (r) => refused(r.message)),
     { attrs: { style: 'color: var(--panel-ink); white-space: nowrap; width: max-content' } });
   const canvas = el('canvas');
   timeChart(canvas, feed, { unit: '°', range: { floor: 0.2 }, ticks: (lo, hi) => [lo, hi], series: [
@@ -46,12 +49,14 @@ export function compareWindow(desk, { send, feed }) {
       el('div', { class: 'meters' }, el('div', { class: 'meter' }, el('span', { class: 'muted' }, 'rms'), rms),
         el('div', { class: 'meter' }, el('span', { class: 'muted' }, 'delay'), delay)),
       el('div', { 'data-min': 'm' }, el('div', { class: 'muted' }, 'residual per leg (deg)'), legBox, extra,
-        el('div', { class: 'row' }, btn), el('div', { class: 'chart', 'data-min': 'm', style: 'height:72px' }, canvas)),
+        el('div', { class: 'row' }, btn, say.root), el('div', { class: 'chart', 'data-min': 'm', style: 'height:72px' }, canvas)),
     ] });
   win.show(false);
   return {
     /** the hello: shown where the host has a shadow */
     configure(on) { win.show(on); },
+    /** a refused shadow command: the words on this window */
+    refused,
     /** a frame: the chip, the numbers, the legs, the note */
     frame(f) {
       const s = f?.shadow ?? null, w = stateWords(s), m = summary(s);

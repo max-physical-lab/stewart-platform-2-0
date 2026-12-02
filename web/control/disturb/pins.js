@@ -5,8 +5,9 @@
 import { button, el } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 
-// v: viewer; loads: draw.js (anchor, onTop); send(msg): to the host; controls: the orbit's (the chips follow the camera)
-export function makePins(v, loads, send, controls) {
+// v: viewer; loads: draw.js (anchor, onTop); send(msg): to the host; controls: the orbit's (the chips follow the camera);
+// onRefused(r): the host's refusal of a chip's undisturb, where the Disturb card shows it (refusals are never thrown here)
+export function makePins(v, loads, send, controls, onRefused) {
   const { THREE } = v, canvas = v.renderer.domElement, chips = new Map(); // id@t0 -> {el, e, at}
   const layer = el('div', { class: 'gest-pins' });
   canvas.parentElement.append(layer);
@@ -43,7 +44,7 @@ export function makePins(v, loads, send, controls) {
         const k = `${e.id}@${e.t0}`;
         let c = chips.get(k);
         if (!c) {
-          const chip = button('✕', () => cmd.run(send, 'sim', 'undisturb', { id: e.id }), { shape: 'pill',
+          const chip = button('✕', () => cmd.run(send, 'sim', 'undisturb', { id: e.id }, onRefused), { shape: 'pill',
             attrs: { class: 'gest-pin', 'aria-label': `End ${e.say ?? e.label}` } });
           layer.append(chip);
           chips.set(k, c = { el: chip, e, at: null });

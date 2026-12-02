@@ -8,11 +8,11 @@
 // undisturbed. Each finding in the list turns the camera to it. A pending or
 // shown result is dropped when the target moves. Show: one subsystem alone
 // (the others hidden or ghosted), or a part picked on the model (pick.js).
+import { GHOST } from '../shared/inspect.js';
 import { makeHeat } from './heat.js';
 import { liveSwitch } from './liveswitch.js';
 import { button, buttons, checkbox, el, note, num, select } from './ui.js';
 
-const GHOST = 0.12;
 // 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
 const split = (name) => { const m = /^legs\/leg_(\d+)\/(.*)$/.exec(name); return m ? [`L${m[1]}`, m[2]] : ['', name]; };
 function pairText(a, b) {

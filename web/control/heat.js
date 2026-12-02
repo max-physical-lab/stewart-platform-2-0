@@ -1,7 +1,7 @@
 // Collision heat map at the target pose (control page): every part in a
 // collision or in one of the report's near misses (its closest 12) is painted
 // by its signed distance to the parts it meets — deep red inside the other
-// part, red at contact, orange, yellow, fading out by FADE mm — and the
+// part, red at contact, orange, yellow, fading out by the host's fade (mm) — and the
 // contact curves (where the surfaces cut each other) are drawn on top. The
 // field is the host's (POST /api/heat: space/heat.py refines the facets near a
 // partner and measures each vertex, in Python); this module only colors and
@@ -14,10 +14,9 @@ import { ask } from '../shared/inspect.js';
 import { visible } from './ray.js';
 import { num } from 'hwc/ui/format.js';
 
-const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside); the host's fade, checked on each answer
-/** The colour stops [signed mm, token]. The clearance stop is the host's (the answer's clear), not the page's.
- * @param {number} clear @returns {[number, string][]} */
-export const heatStops = (clear) => [[-1, '--heat-in'], [0, '--heat-hot'], [clear, '--heat-warm'], [FADE, '--heat-cool']];
+/** The colour stops [signed mm, token]. The clearance and the fade stops are the host's (the answer's heat: clear, fade), not the page's.
+ * @param {number} clear @param {number} fade @returns {[number, string][]} */
+export const heatStops = (clear, fade) => [[-1, '--heat-in'], [0, '--heat-hot'], [clear, '--heat-warm'], [fade, '--heat-cool']];
 const ALPHA = 0.95;
 const XRAY = 0.55; // opacity of the heat seen through the parts
 // base64 of little-endian float32 (space/heat.py) -> Float32Array
@@ -34,8 +33,8 @@ export function makeHeat(app) {
     R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
 
   // signed mm -> [color (linear), alpha], from the tokens
-  function ramp(clear) {
-    const stops = heatStops(clear).map(([d, name]) => [d, new THREE.Color(token(name) || '#f00')]);
+  function ramp(clear, fade) {
+    const stops = heatStops(clear, fade).map(([d, name]) => [d, new THREE.Color(token(name) || '#f00')]);
     const c = new THREE.Color();
     return (d) => {
       if (d <= stops[0][0]) return [stops[0][1], ALPHA];
@@ -43,7 +42,7 @@ export function makeHeat(app) {
         if (d <= stops[k][0]) {
           const [d0, c0] = stops[k - 1], [d1, c1] = stops[k];
           c.copy(c0).lerp(c1, (d - d0) / (d1 - d0));
-          return [c, d <= 0 ? ALPHA : ALPHA * (1 - d / FADE) ** 1.5];
+          return [c, d <= 0 ? ALPHA : ALPHA * (1 - d / fade) ** 1.5];
         }
       }
       return [stops[stops.length - 1][1], 0];
@@ -51,19 +50,19 @@ export function makeHeat(app) {
   }
 
   // The legend, from the ramp itself: a CSS gradient (the innermost stop to 0 mm over
-  // the first INSIDE % of the bar, then 0 to FADE mm) and ticks [label, %].
+  // the first INSIDE % of the bar, then 0 to the fade mm) and ticks [label, %].
   const INSIDE = 20; // % of the bar
-  function scale(clear) {
-    const color = ramp(clear), first = heatStops(clear)[0][0];
-    const at = (d) => (d <= 0 ? INSIDE * (d - first) / -first : INSIDE + (100 - INSIDE) * d / FADE);
+  function scale(clear, fade) {
+    const color = ramp(clear, fade), first = heatStops(clear, fade)[0][0];
+    const at = (d) => (d <= 0 ? INSIDE * (d - first) / -first : INSIDE + (100 - INSIDE) * d / fade);
     const css = [], rgb = {};
-    for (let d = first; d <= FADE + 1e-9; d += 0.25) {
+    for (let d = first; d <= fade + 1e-9; d += 0.25) {
       const [c, a] = color(d);
       c.getRGB(rgb, THREE.SRGBColorSpace);
       css.push(`rgba(${[rgb.r, rgb.g, rgb.b].map((x) => Math.round(255 * x))},${num(a, 3)}) ${num(at(d), 1)}%`);
     }
     /** @type {[string, number][]} */
-    const ticks = [['inside', 0], ...Array.from({ length: FADE + 1 }, (_, d) => /** @type {[string, number]} */ ([d === FADE ? `${d} mm` : `${d}`, at(d)]))];
+    const ticks = [['inside', 0], ...Array.from({ length: fade + 1 }, (_, d) => /** @type {[string, number]} */ ([d === fade ? `${d} mm` : `${d}`, at(d)]))];
     return { gradient: `linear-gradient(90deg, ${css.join(', ')})`, ticks };
   }
 
@@ -105,7 +104,7 @@ export function makeHeat(app) {
     const my = job, rep = await ask('heat', { pose });
     if (my !== job) return null;
     if (!rep.ok) return { parts: 0, facets: 0, ms: 0 };
-    if (rep.heat.fade !== FADE) throw new Error(`the host's heat fades at ${rep.heat.fade} mm, the legend at ${FADE}`);
+    if (!Number.isFinite(rep.heat.fade) || rep.heat.fade <= 0) throw new Error('the host\'s heat has no fade distance');
     if (!Number.isFinite(rep.heat.clear)) throw new Error('the host\'s heat has no clearance stop');
     const line = new THREE.LineBasicMaterial({ color: token('--heat-line') || '#fff', depthTest: false, transparent: true });
     for (const c of rep.contacts) {
@@ -113,7 +112,7 @@ export function makeHeat(app) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(c.segs, 3));
       add(new THREE.LineSegments(g, line), [idOf.get(c.a), idOf.get(c.b)], 6);
     }
-    const color = ramp(rep.heat.clear);
+    const color = ramp(rep.heat.clear, rep.heat.fade);
     // Contact faces lie between the two parts, so the parts hide them: each heat
     // mesh is drawn twice, see-through (dimmer, through everything) and on the
     // visible surface (full strength, depth-tested).
@@ -126,7 +125,7 @@ export function makeHeat(app) {
       for (const [material, order] of [[xray, 5], [surface, 6]]) add(new THREE.Mesh(geom, material), [p.id], order, M); // over the ghost
     }
     v.render();
-    return { parts: rep.heat.parts.length, facets: rep.heat.facets, ms: rep.heat.ms, scale: scale(rep.heat.clear) };
+    return { parts: rep.heat.parts.length, facets: rep.heat.facets, ms: rep.heat.ms, scale: scale(rep.heat.clear, rep.heat.fade) };
   }
 
   function add(o, ids, order, M = null) {

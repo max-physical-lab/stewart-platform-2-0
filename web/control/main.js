@@ -89,14 +89,14 @@ function build(app, link, first) {
     stream: (p) => stream(p), onDecided: () => move.decision(), // target.js decides when (Stream, the page leading); false: not sent (paused)
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
-      if (slider(mode) && link.up() && has(h, 'ranges')) { if (pause.paused()) wanted.mark(); else cmd.run(link.send, 'ranges', null, { pose: p, box }); }
+      if (slider(mode) && link.up() && has(h, 'ranges')) { if (pause.paused()) wanted.mark(); else cmd.run(link.send, 'ranges', null, { pose: p, box }, (r) => refusals.refused(r)); }
     },
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // the page's one gate (status.js): what it may send the host now; every control reads it
-  const lease = makeLease({ send: link.send, up: link.up }), pill = machinePill(); // who drives (lease.js); which machine
+  const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
   const gateOf = () => gateFrom({ up: link.up(), paused: pause.paused(), off, lead: lease.view().lead });
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && gateOf().ok,
@@ -148,7 +148,7 @@ function build(app, link, first) {
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
   const stream = (p) => {
     if (pause.paused()) return false;
-    dropped.cancel(); lead.sent(); adopt.sent(); cmd.run(link.send, 'stream', null, { target: p });
+    dropped.cancel(); lead.sent(); adopt.sent(); cmd.run(link.send, 'stream', null, { target: p }, (r) => refusals.refused(r));
     return true;
   };
   // the host's machine was built anew (another ball on any page, a reset, a restart after a failure): it is at pose 0

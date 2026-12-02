@@ -103,8 +103,10 @@ export const UNITS = {
     'pause.paused',
     'wanted.mark',
     'cmd.run',
+    'refusals.refused',
     'orbit',
     'makeLease',
+    'refusals.refused',
     'machinePill',
     'makeRouter',
     'slider',
@@ -172,7 +174,7 @@ export const UNITS = {
   'sim': ['cmd.run', 'refusals.refused'],
   'calOn': ['calib.active', 'desk.tabs.isAway', 'desk.tabs.onChange', 'calOn'],
   'lock': ['gateOf', 'lockModes', 'whyNot', 'bar.lock', 'whyNot', 'poseCtl.readiness', 'catcher.card.lock', 'whyNot', 'power.gate', 'whyNot', 'whyNot', 'pose.lock', 'whyNot', 'move.gate', 'whyNot', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'router.sync'],
-  'stream': ['pause.paused', 'dropped.cancel', 'lead.sent', 'adopt.sent', 'cmd.run'],
+  'stream': ['pause.paused', 'dropped.cancel', 'lead.sent', 'adopt.sent', 'cmd.run', 'refusals.refused'],
   'rebuilt': ['pose.leads', 'pose.retell', 'adopt.enter'],
   'setMode': ['modeAsked.ask', 'poseCtl.select', 'collision.show', 'slider', 'move.show', 'catcher.show', 'now.reset', 'move.cancel', 'script.cancel', 'slider', 'inspect.clear', 'cmd.run', 'refusals.refused', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'gateOf', 'pose.redraw', 'pose.streaming', 'adopt.enter', 'pose.idle', 'pose.streaming', 'adopt.drop'],
   'refit': [],
@@ -263,4 +265,4 @@ export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'in
 // ---- window objects that other modules are handed, and the members those modules call on them. CONSUMERS: the module, the name it
 // gives the window (recv), the window's pinned members (CONSUMER_WINDOWS, built by its factory on a stub desk) ----
 export const CONSUMERS = [{ file: 'compare/shadow.js', recv: 'cmp', window: 'compare' }];
-export const CONSUMER_WINDOWS = { compare: ['configure:function', 'frame:function', 'sample:function'] };
+export const CONSUMER_WINDOWS = { compare: ['configure:function', 'frame:function', 'sample:function', 'refused:function'] };

@@ -17,15 +17,17 @@ export function scriptCard(send) {
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   describe.root.dataset.min = loop.root.dataset.min = 'm';
+  // this page's Run or Stop, refused: the host's words on the card
+  const failed = (msg) => { state = 'idle'; status.set(msg, 'bad'); };
 
   function run() {
     state = 'sent';
     mine = pick.get() ?? '';
     status.set('');
-    cmd.run(send, 'script', null, { name: mine });
+    cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message));
   }
   function stop() {
-    cmd.run(send, 'stopScript'); // whoever started it: Stop stops the host's script
+    cmd.run(send, 'stopScript', null, {}, (r) => failed(r.message)); // whoever started it: Stop stops the host's script
     state = 'idle';
   }
 
@@ -49,10 +51,10 @@ export function scriptCard(send) {
       if (s.name !== mine) { state = 'idle'; return; } // another page's run
       if (state === 'running' && loop.get() && s.elapsed >= s.T + LOOP_REST) {
         state = 'sent';
-        cmd.run(send, 'script', null, { name: s.name });
+        cmd.run(send, 'script', null, { name: s.name }, (r) => failed(r.message));
       }
     },
-    failed: (msg) => { state = 'idle'; status.set(msg, 'bad'); }, // this page's Run or Stop, refused
+    failed, // this page's Run or Stop, refused
     // a mode change: nothing runs
     cancel: () => { state = 'idle'; status.set(''); },
   };

@@ -15,6 +15,10 @@ const at = (a, i) => (Array.isArray(a) ? a[i] : a);
 const deg = (v) => (typeof v === 'number' ? signed(v, 2) : UNKNOWN);
 const count = (v) => (typeof v === 'number' ? int(v) : UNKNOWN);
 
+// the run-current box until the hello's calrun.current row arrives (its bounds and default then replace these): the host's currents
+// (host/base/currents.py: CURRENT_MIN, CURRENT_MAX, CURRENT_PAGE_DEFAULT), pinned to them by tests/control_legs_card.test.mjs
+export const CURRENT_BOX = { min: 100, max: 3000, value: 1000 };
+
 /** a small caps heading with what belongs on its right (calibrate.css .cal-h) */
 export const heading = (text, ...right) => el('div', { class: 'cal-h' }, el('h3', {}, text), ...right);
 
@@ -28,7 +32,7 @@ export function legsCard({ send, rev }) {
     cmd.run(send, type, action, values, (r) => { say.textContent = r.message; });
   };
   // a typed value is kept as typed (snap false) and an out-of-range one reaches the host's refusal (overflow): out() says it
-  const ma = numberField({ label: { text: 'run current, mA', hidden: true }, min: 100, max: 3000, step: 50, value: 1000, snap: false, overflow: true,
+  const ma = numberField({ label: { text: 'run current, mA', hidden: true }, min: CURRENT_BOX.min, max: CURRENT_BOX.max, step: 50, value: CURRENT_BOX.value, snap: false, overflow: true,
     attrs: { class: 'cal-field num' } });
   let shown = false; // the bounds and the pre-fill once, when the hello's row is there (a poll after it must not reset what the operator typed)
   const bounds = () => {
@@ -50,7 +54,7 @@ export function legsCard({ send, rev }) {
     'calrun.current', 'cal-current');
   const zero = tag(button('Zero all legs', () => out('calrun', 'zero.apply', { source: 'manual', legs: 'all', expect_rev: rev() }),
     { variant: 'primary', size: 'sm', title: 'zero every leg where it stands (the file\'s rev you see)' }), 'calrun.zero.apply', 'cal-zero-apply-manual');
-  const status = tag(button('Reload', () => cmd.run(send, 'cal', 'status'), { variant: 'quiet', size: 'sm', title: 'read the calibration file now' }),
+  const status = tag(button('Reload', () => out('cal', 'status'), { variant: 'quiet', size: 'sm', title: 'read the calibration file now' }),
     'cal.status', 'cal-header');
   // one row per leg (the kit's table; the cal-legtable look is kept on top of it); the trim cell holds the − and + pair
   const grid = table({ label: 'Legs', rowHeadLabel: 'leg', className: 'cal-legtable', rows: LEGS, rowHead: (i) => String(i),
