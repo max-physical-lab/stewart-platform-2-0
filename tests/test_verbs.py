@@ -150,7 +150,6 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
     from host.served import realmodes
     from host.session import modegate
     ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
-    pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
     msg = json.loads((ROOT / "tests" / "fixtures" / "balance_press.json").read_text())  # the page's message (control_balance_press.test.mjs pins it)
     p = realmodes.plan(ready, msg)
     assert (p.stage, p.request.secs) == ("S1", 20.0)
