@@ -85,7 +85,7 @@ class Machine:
 def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
     e = Engine.__new__(Engine)
-    e.s = SimpleNamespace(calib=c, machine=m, geom=None, runner=SimpleNamespace(lock=threading.Lock(), attach=lambda host: None, period=LoopStats(800.0)), host=SimpleNamespace(cal=None),
+    e.s = SimpleNamespace(calib=c, machine=m, geom=None, runner=SimpleNamespace(lock=threading.RLock(), attach=lambda host: None, period=LoopStats(800.0)), host=SimpleNamespace(cal=None),
                           log=SimpleNamespace(add=lambda *a, **k: None))
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
     e.persist_zero = calwrites.fold_zero_apply  # (Engine.__init__: the hub's zero writer for a whole-turn fold)

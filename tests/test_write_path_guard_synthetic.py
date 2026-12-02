@@ -23,9 +23,9 @@ def _verdict(src: str, name: str) -> tuple[bool, bool]:
         # a same-module helper's primitive is the caller's write (closure over callees)
         ("def w():\n    helper()\ndef helper():\n    save_zero()\n", (True, False)),
         # the guard reached through a helper the caller hands its epoch to
-        ("def w(epoch):\n    g(epoch)\ndef g(epoch):\n    stops.commit(epoch, lambda: 0)\n    save_zero()\n", (True, True)),
+        ("def w(epoch):\n    g(epoch)\ndef g(epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n    save_zero()\n", (True, True)),
         # a caller that passes no epoch is not guarded by its callee's commit
-        ("def w(epoch):\n    g()\ndef g(epoch):\n    stops.commit(epoch, lambda: 0)\n    save_zero()\n", (True, False)),
+        ("def w(epoch):\n    g()\ndef g(epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n    save_zero()\n", (True, False)),
         # self./eng. method calls resolve to the persisting primitive by name
         ("class C:\n    def w(self):\n        self.save_zero()\n", (True, False)),
         ("def w(eng):\n    eng.zero_apply()\n", (True, False)),
@@ -35,9 +35,11 @@ def _verdict(src: str, name: str) -> tuple[bool, bool]:
         # a store write needs a store receiver: dict.update is not a write
         ("def w(d):\n    d.update({})\n", (False, False)),
         ("def w(store):\n    store.update('a', 'b', f)\n", (True, False)),
+        # a commit that names no writer's lock is not a guard (round 19 #221: the admission takes the lock it is given)
+        ("def w(stops, epoch):\n    stops.commit(epoch, lambda: 0)\n", (True, False)),
         # `.check(` is not a guard: only the admission helper's `commit` guards
         ("def w(stops, epoch):\n    stops.check(epoch)\n    save_zero()\n", (True, False)),
-        ("def w(stops, epoch):\n    stops.commit(epoch, lambda: 0)\n", (False, True)),
+        ("def w(stops, epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n", (True, True)),
     ],
 )
 def test_the_guard_verdict_on_synthetic_sources(src, expect):

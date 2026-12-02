@@ -50,7 +50,7 @@ EXEMPT = {
     (
         "host/calrun/calwrites.py",
         "fold_zero_apply",
-    ): "the crank rig's whole-turn fold: no command admits it, and it runs under eng.lock, which a Stop's run takes before it applies, so a Stop cannot interleave",
+    ): "the crank rig's whole-turn fold: no command admits it; it runs on the tick under eng.lock, and its Enable is checked against the Stop count taken at the fold's start (rigfold.fold_zero, round 19 #219), so a Stop during the fold refuses the Enable",
     (
         "host/calrun/caltrim.py",
         "save_snapshot",
@@ -123,16 +123,22 @@ def direct(node: ast.AST) -> tuple[bool, bool, set[str]]:
     return prim, guard, callees
 
 
+def _commits_under_lock(sub: ast.Call) -> bool:
+    """`stops.commit(epoch, lock, write)`: the admission takes the writer's lock itself (round 19 #221), so the call names it: the second
+    argument is a lock (its expression ends in `lock`). A commit without it is not a guard."""
+    return len(sub.args) >= 3 and ast.unparse(sub.args[1]).split(".")[-1].endswith("lock")
+
+
 def _call_facts(sub: ast.Call, callees: set[str]) -> tuple[bool, bool]:
     """One call's (writes, guards), adding its callee (and `epoch:callee` when it is handed the epoch) to `callees`."""
     name, on_store = _callee(sub)
     if any(isinstance(a, ast.Name) and a.id == "epoch" for a in [*sub.args, *(k.value for k in sub.keywords)]):
         callees.add("epoch:" + name)
     callees.add(name)
-    prim = name in PRIMITIVES or on_store
+    prim = name in PRIMITIVES or on_store or (name in GUARD_CALLS and not on_store and len(sub.args) >= 2)  # (an admission commit, `(epoch, lock, write)`, is a write: its unit must be guarded; git's commit() is not)
     if name == "partial" and sub.args and _ref_name(sub.args[0]) in PRIMITIVES:  # functools.partial(save_zero, ...)
         prim = True
-    guard = (name in GUARD_CALLS and not on_store) or (name in ENTRY_POINTS and any(k.arg == "epoch" for k in sub.keywords))
+    guard = (name in GUARD_CALLS and not on_store and _commits_under_lock(sub)) or (name in ENTRY_POINTS and any(k.arg == "epoch" for k in sub.keywords))
     return prim, guard
 
 

@@ -18,6 +18,7 @@ from tests.test_calwrites import Machine, engine, verb
 
 cal_file = _cal_file_fixture
 BLOCK_S = 1.5  # a calibration write blocked this long (a disk that stalls)
+_LOCK = threading.RLock()  # the writer's lock (the runner's R, an RLock as in production): commit takes it
 LATENCY_MAX_S = 0.05  # the Stop's admission: under 50 ms, whatever the write does
 STOPS = {"power stop": {"type": "power", "action": "stop"}, "stopScript": {"type": "script", "action": "stop"}, "E-stop": {"type": "estop"}}
 
@@ -73,7 +74,7 @@ def test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocke
         return "written"
 
     def writer():
-        stops.commit(epoch, blocked_write)
+        stops.commit(epoch, _LOCK, blocked_write)
 
     th = threading.Thread(target=writer, daemon=True)
     th.start()
@@ -96,17 +97,17 @@ def test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_c
         stops.admit(1, "stop", True, STOPS["power stop"], frozenset())  # a Stop admitted while the value is written
         return "new"
 
-    assert stops.commit(epoch, write) == "new"
+    assert stops.commit(epoch, _LOCK, write) == "new"
     assert store["v"] == "new", "the completed write was undone"
     assert stops.epoch == epoch + 1, "the Stop was not admitted"
     with pytest.raises(ValueError, match="Stop came"):  # a write that starts now, with the old count, is refused before it writes
-        stops.commit(epoch, lambda: store.update(v="later"))
+        stops.commit(epoch, _LOCK, lambda: store.update(v="later"))
     assert store["v"] == "new"
 
 
 def test_a_write_with_no_stop_is_kept():
     stops = stops_for(SimpleNamespace(vision=None, session=None))
-    assert stops.commit(stops.epoch, lambda: "kept") == "kept"
+    assert stops.commit(stops.epoch, _LOCK, lambda: "kept") == "kept"
 
 
 def _stress_once(delay: float) -> str:
@@ -127,7 +128,7 @@ def _stress_once(delay: float) -> str:
 
     threading.Thread(target=admit_later, daemon=True).start()
     try:
-        stops.commit(epoch, write)
+        stops.commit(epoch, _LOCK, write)
     except ValueError:
         assert store == {"a": 0, "b": 0}, "a refused write left a step"
         return "refused"
@@ -168,3 +169,31 @@ def test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock():
     s.run_stop({"type": "power", "action": "stop"})
     assert order == ["run", "cancel", "S free"], order
     assert s.tokens == 0, "the Stop's token was not given back"
+
+
+class _OwnLock:
+    """A lock that knows whether the calling thread holds it (round 19 #221: commit takes the writer's lock itself)."""
+
+    def __init__(self):
+        self._l, self._owner = threading.RLock(), None
+
+    def __enter__(self):
+        self._l.acquire()
+        self._owner = threading.get_ident()
+        return self
+
+    def __exit__(self, *exc):
+        self._owner = None
+        self._l.release()
+
+    def owned(self) -> bool:
+        return self._owner == threading.get_ident()
+
+
+def test_commit_runs_the_write_under_the_writer_lock_it_is_given():
+    """`commit(epoch, lock, write)` takes `lock` itself: the write runs with it held, and it is released after (no hand-held lock)."""
+    stops = stops_for(SimpleNamespace(vision=None, session=None))
+    lock = _OwnLock()
+    seen = []
+    assert stops.commit(stops.epoch, lock, lambda: seen.append(lock.owned()) or "done") == "done"
+    assert seen == [True] and not lock.owned()

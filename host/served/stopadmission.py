@@ -146,11 +146,11 @@ class StopAdmission:
         if self._trim.frozen():
             raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
 
-    def commit(self, epoch: int | None, write: Callable[[], Any], *, trim: bool = False) -> Any:
+    def commit(self, epoch: int | None, writer_lock, write: Callable[[], Any], *, trim: bool = False) -> Any:
         """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current/trim,
-        caltrim, rezero's round, Follow). The caller holds the writer's own lock (the runner's R, the engine's lock, which is R on the crank
-        rig; CAL inside the store) and calls this INSIDE it: the Stop check under `lock` (brief; `trim`: the trim's check, freeze included),
-        then `write()`, which runs to its end in that same critical section. There is no second check and no rollback.
+        caltrim, rezero's round, Follow). It takes `writer_lock` itself (the runner's R, which is the engine's lock on the crank rig), then
+        the admission lock S briefly for the Stop check (`trim`: the trim's check, freeze included), then runs `write()` to its end in that
+        same critical section. The writer passes its lock; it never holds the check and the write apart. There is no second check and no rollback.
 
         Linearization (why nothing is rolled back). A Stop is two steps: its admission (under `lock`: the epoch bump, the token, the freeze and
         Follow's close) and its run (the G474 stop goes out before any lock, then the Stop's hold takes the writer's lock R, the one `write`
@@ -159,11 +159,12 @@ class StopAdmission:
         the hold, as if the press had come a moment after it. (2) It starts after the admission: the check under `lock` refuses it, nothing is
         written. No state is ever half written, so there is nothing to undo, and a write never needs a rollback path.
 
-        A long job (a vision calibration, a fit, a record) checks `epoch` before each atomic write, and a Stop cancels it (caljobs.stop). A
-        writer that holds no lock of its own does not qualify: it must take R (or CAL) for its check and its write together."""
-        with self.lock:
-            (self.trim_check if trim else self.check)(epoch)
-        return write()
+        A long job (a vision calibration, a fit, a record) checks `epoch` before each atomic write, and a Stop cancels it (caljobs.stop).
+        Lock order R -> S (the one allowed here); the store's CAL lock is taken inside `write` (CAL -> S is the other allowed order)."""
+        with writer_lock:
+            with self.lock:
+                (self.trim_check if trim else self.check)(epoch)
+            return write()
 
     def follow_on(self, set_follow, who, client, epoch: int | None) -> None:
         """Vision Follow turned on (calrun.vision.follow): the Stop check and the on in one critical section under `lock`, the lock the Stop's

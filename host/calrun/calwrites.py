@@ -101,7 +101,7 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, stops=No
             eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
 
         try:
-            write() if stops is None else stops.commit(epoch, write, trim=True)
+            write() if stops is None else stops.commit(epoch, eng.lock, write, trim=True)
         except ValueError as e:  # (a Stop since the command: refused, nothing written)
             raise Refused(str(e)) from e
     return f"id{leg + 1} {deg:+g}°"
@@ -143,7 +143,7 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
         if stops is None:
             write()
         else:
-            stops.commit(epoch, write)
+            stops.commit(epoch, eng.lock, write)
         eng.task = f"current {vals}"
         eng.log("current", vals)
     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it"
@@ -251,7 +251,7 @@ def zero_from_truth(
         def zero() -> dict:
             return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin)
 
-        return zero() if stops is None else stops.commit(epoch, zero)
+        return zero() if stops is None else stops.commit(epoch, s.runner.lock, zero)
     except Conflict as e:
         raise _conflict(e) from e
 
@@ -264,11 +264,11 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
     try:  # (the runner's lock, held across the Stop check and the write: a restore is one critical section, as the other platform writers)
-        with live.session.runner.lock:
-            doc = live.stops.commit(
-                live.admitted_epoch(),
-                lambda: s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore")),
-            )
+        doc = live.stops.commit(
+            live.admitted_epoch(),
+            live.session.runner.lock,
+            lambda: s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore")),
+        )
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
     return {"rev": doc.get("rev")}

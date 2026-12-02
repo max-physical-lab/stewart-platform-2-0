@@ -46,8 +46,7 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
         cal[leg] += dz
         s.host.cal = cal
 
-    with s.runner.lock:  # the runner's lock: the Stop check and the in-memory write in one section (StopAdmission.commit: no rollback)
-        live.stops.commit(epoch, write, trim=True)
+    live.stops.commit(epoch, s.runner.lock, write, trim=True)  # the Stop check and the in-memory write, under the runner's lock (no rollback)
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
     post_job((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
