@@ -448,7 +448,7 @@ class RealLive(StopGate):
                 rec.detach()  # (under the tick's lock: no tick is half through the tap)
         if not keep_label:
             s.mode = "idle"
-        done = trial_done
+        done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
         if tr is not None:
             ended = "done" if trial_done else why or "stopped"
             loop = s.runner.since(mark)
