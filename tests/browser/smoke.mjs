@@ -80,7 +80,8 @@ try {
     const wait = b.querySelector('.wait')?.textContent ?? '';
     return { name: (b.textContent ?? '').replace(wait, '').trim(), pressed: b.getAttribute('aria-pressed') === 'true', na: b.classList.contains('na'), wait: wait.replace(/^waits:\s*/, ''), hidden: b.hidden };
   }));
-  await page.keyboard.press('Escape'); // the menu off the Run button
+  await page.locator('.lib-fab').click(); // the menu closed again (its disclosure: the Run button is under it while it is open)
+  await page.waitForSelector('#lib-pop', { state: 'hidden', timeout: 10000 });
   const { table, problems } = classifyDesk(windows, rows, defaultOf());
   if (problems.length) throw new Error(`desk check: ${problems.join('; ')}`);
   const desk = summarize(table);
@@ -95,7 +96,7 @@ try {
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   });
   const run = page.locator('button[data-verb="script.run"]');
-  await run.waitFor({ state: 'visible', timeout: 30000 });
+  await run.waitFor({ state: 'visible', timeout: 30000 }).catch((e) => { throw new Error(`the Run button is not visible (desk: ${desk}): ${String(e.message).split('\n')[0]}`); });
   await page.evaluate(() => { window.__press = { frame: window.__frame, ms: performance.now() }; });
   await run.click();
   // the planning timeline: the Run button's label and any progress meter, once per frame for up to 12 s
