@@ -168,15 +168,17 @@ test('claim.take: another playground tab holding the lease does not end this pag
 test('claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)', () => {
   const sent = [];
   let t = 0;
-  const ticks = [];
-  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: (fn) => ticks.push(fn) });
+  const laters = [];
+  const later = (fn, ms) => laters.push({ fn, ms }); // the label's one-shot revert (no standing timer for it)
+  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: () => 0, later });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
   click(take);
   assert.equal(take.textContent, 'Confirm take');
+  assert.equal(laters.at(-1).ms, ARM_MS, 'the armed label asks for its revert at ARM_MS');
   t += ARM_MS + 1; // no frame
-  ticks[0]();
+  laters.at(-1).fn();
   assert.equal(take.textContent, 'Take control', 'the armed label reverts at ARM_MS');
   click(take); // press 2 re-arms
   assert.equal(take.textContent, 'Confirm take');

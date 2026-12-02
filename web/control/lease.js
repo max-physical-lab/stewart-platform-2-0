@@ -26,12 +26,12 @@ export const takeMsg = (v) => (v.canClaim ? cmd.build('claim', null, { who: WHO 
 
 // send(msg), up(): the link's; visible(): whether the page is seen (document.visibilityState); clock(): ms; every: setInterval.
 export function makeLease({ send, up = () => true, visible = () => document.visibilityState === 'visible', clock = () => performance.now(),
-  every = (fn, ms) => setInterval(fn, ms), refused = null }) { // refused(r): a renewal the page cannot build (refusals.js routes it)
+  every = (fn, ms) => setInterval(fn, ms), later = (fn, ms) => setTimeout(fn, ms), refused = null }) { // refused(r): a renewal the page cannot build (refusals.js routes it)
   const word = el('span', { class: 'lword', 'data-verb': 'claim', 'data-widget': 'lease.chip', title: 'who drives the machine' }, '–');
   const take = tag(button('Take control', () => {
     const m = takeMsg(view);
     if (!m) return;
-    if (m.action === 'take' && !arm.press('take')) { paint(); return; } // the first press arms; the clock (tick) paints it back at ARM_MS
+    if (m.action === 'take' && !arm.press('take')) { paint(); later(paint, ARM_MS); return; } // the first press arms; its label reverts at ARM_MS (one shot)
     arm.disarm();
     cmd.run(send, 'claim', m.action ?? null, { who: WHO, you }, refused); // you: the page's id, which the lease frame names its holder by // the send begins the wait (inflight: a frame that shows this page holding it, a refusal, or the lapse)
     paint();
@@ -51,8 +51,6 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     else { busy(take, null); take.textContent = confirming ? 'Confirm take' : 'Take control'; }
   };
   inflight.on((key) => { if (key === 'claim.take' || key === 'claim') paint(); }); // the press, the frame that shows it, a refusal, a lapse
-  // the clock's repaint: the armed label reverts at ARM_MS with no frame (bug d); the renewal rides the same tick
-  const tick = () => { paint(); renew(); };
   // a claim each renewal while this page drives and is seen (the hub's lease lapses LEASE s after its last command)
   const renew = () => {
     if (view.mine && up() && visible() && clock() - lastClaim >= renewMs) { lastClaim = clock(); cmd.run(send, 'claim', null, { who: WHO }, refused); }
@@ -64,7 +62,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     hello(m) {
       you = m.you ?? null; renewMs = 1000 * (m.leaseRenewS ?? 1); view = leaseView(null, you); paint();
       clearInterval(timer);
-      timer = every(tick, Math.min(renewMs, 250)); // a paused session sends no frames: the renewals and the label's clock go on without them
+      timer = every(renew, renewMs); // a paused session sends no frames: the renewals go on without them (each renewal checks its own gap)
     },
     frame(f) { view = leaseView(f, you); paint(); renew(); },
     renew,
