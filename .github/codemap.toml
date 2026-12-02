@@ -1,5 +1,6 @@
 # Code map config (read by max-physical-lab/codemap). Zones in flow order; each zone's paths are tiles.
 # `exclude` removes paths from a zone (host/ minus host/emu; host/emu lives in the machine zone).
+ignore = ["typings"]  # generated mujoco/coal type stubs (tens of thousands of lines nobody reads)
 units = ["bench/results/*"]  # each study folder is one tile in the repo layer (opens its README and plots)
 extensions = [".py", ".js", ".mjs", ".cjs", ".c", ".h", ".sh", ".css", ".html"]
 
@@ -37,4 +38,4 @@ paths = ["host/emu", "firmware", "plant", "hw"]
 [[zone]]
 id = "around"
 caption = "5 · AROUND IT  周邊"
-paths = ["tests", "tools", "deploy", "core", "design", "typings", "docs", ".dependency-cruiser.cjs", ".dependency-cruiser.control.cjs"]
+paths = ["tests", "tools", "deploy", "core", "design", "docs", ".dependency-cruiser.cjs", ".dependency-cruiser.control.cjs"]
