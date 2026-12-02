@@ -59,14 +59,26 @@ def timing(assets: Path | None = None) -> dict:
     from (default: this checkout's). The judge passes a peer's copy here, so a copy is judged by its own servo, stewart and rig."""
     a = paths.ASSETS if assets is None else Path(assets)
     p, _ = load(a / "servo.json")
-    return {"rate": RATE_INT, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
-            "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES]], "can_jitter": list(drive.REPLY_LATE),
-            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE], "code": _code_terms(),
-            "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
-            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,
-            "files": {f"web/assets/{n}": provenance.sha(a / n) for n in BUILT} | provenance.digests(FILES[-1:]),
-            "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS}}
+    return {
+        "rate": RATE_INT,
+        "rest": REST,
+        "firmware": provenance.digests(FIRMWARE),
+        "latency": list(usb.LATENCY),
+        "tick_jitter": usb.TICK_JITTER,
+        "fw_tick": FW_TICK,
+        "xtal": XTAL,
+        "drive_tick": DRIVE_TICK,
+        "drift": DRIFT,
+        "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES]],
+        "can_jitter": list(drive.REPLY_LATE),
+        "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
+        "code": _code_terms(),
+        "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
+        "servo": {k: p[k] for k in sorted(p)},
+        "vdc": MACHINE_VDC,
+        "files": {f"web/assets/{n}": provenance.sha(a / n) for n in BUILT} | provenance.digests(FILES[-1:]),
+        "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS},
+    }
 
 
 def spread(path: Path = OUT) -> float:
@@ -78,7 +90,4 @@ def check_rate(rate: float) -> None:
     """The host's tick must be the one the delivery was measured at: its chatter budget (host/rules/plan.py) rests on
     it, so any other rate has no machine (the rigid model, mech.sim --rigid, takes any)."""
     if rate != RATE_INT:
-        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only "
-                         f"(web/assets/delivery.json): rerun `uv run python -m host.session.delivery` at the new rate first")
-
-
+        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only (web/assets/delivery.json): rerun `uv run python -m host.session.delivery` at the new rate first")

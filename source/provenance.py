@@ -155,8 +155,7 @@ def code(roots) -> str:
 
 def commit() -> str | None:
     try:
-        out = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty", "--abbrev=12"],
-                             capture_output=True, text=True, timeout=20)
+        out = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty", "--abbrev=12"], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout.strip() or None
@@ -186,8 +185,16 @@ def record(product: str, producer: str, rerun: str, roots, inputs, terms=None, p
     """Record `product` as made now by `producer` (`rerun`: the command that
     remakes it) from `inputs` (files) under `terms`; written under a lock, by
     rename (producers in parallel each keep their own entry)."""
-    entry = {"producer": producer, "rerun": rerun, "commit": commit(), "roots": sorted(roots), "code": code(roots),
-             "inputs": digests(inputs), "terms": _plain(terms or {}), "platform": float_env.key()}
+    entry = {
+        "producer": producer,
+        "rerun": rerun,
+        "commit": commit(),
+        "roots": sorted(roots),
+        "code": code(roots),
+        "inputs": digests(inputs),
+        "terms": _plain(terms or {}),
+        "platform": float_env.key(),
+    }
     path = _at(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path.with_name(f".{path.stem}.lock"), "w") as lock:
@@ -218,8 +225,7 @@ def check(product: str, inputs=None, terms=None, path: Path | None = None) -> No
     """Refuse a stale `product` (RuntimeError: what changed, the command that remakes it)."""
     if changed := stale(product, inputs, terms, path):
         entry = read(path)[product]
-        raise RuntimeError(f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since "
-                           f"{entry['commit']} made it): run `{entry['rerun']}`")
+        raise RuntimeError(f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since {entry['commit']} made it): run `{entry['rerun']}`")
 
 
 def upgrade(path: Path | None = None) -> list[str]:
@@ -271,8 +277,7 @@ def report(path: Path | None = None) -> list[str]:
         changed = stale(product, None, terms_now(product, _at(path).parent), path)
         drift = code(entry["roots"]) != entry["code"]
         state = "stale: " + ", ".join(changed) if changed else "fresh"
-        out.append(f"{product:18s} {state}{'; code changed since' if drift else ''} {entry['commit']} "
-                   f"({entry['producer']}; `{entry['rerun']}`)")
+        out.append(f"{product:18s} {state}{'; code changed since' if drift else ''} {entry['commit']} ({entry['producer']}; `{entry['rerun']}`)")
     return out
 
 

@@ -46,8 +46,7 @@ def constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
     data = json.loads(space.read_text())
     want = data["signature"]
     if texts.get("motion_space") != want:
-        raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
-                           f"({texts.get('motion_space')} vs {want}): run `npm run space`")
+        raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json ({texts.get('motion_space')} vs {want}): run `npm run space`")
     return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
 
 
@@ -68,11 +67,14 @@ def built_on(assets: Path) -> str:
 def signature_check(xml: Path, signature: str) -> None:
     """RuntimeError unless motion_space JSON (its `signature`) is the space the assets beside `xml` define now (space/signature.py)."""
     from space.signature import assets_signature  # lazy: numba, scipy (the sweep's libraries; read only when this check runs)
+
     where = f"{xml.parent.name}/motion_space.json"
     if (now := assets_signature(xml.parent)) != signature:
-        raise RuntimeError(f"{where} is not the motion space the assets beside it define now "
-                           f"({signature} vs {now}; assets {built_on(xml.parent)}): harvest them, don't rebuild here; "
-                           "run `npm run space` only on the machine that builds the record")
+        raise RuntimeError(
+            f"{where} is not the motion space the assets beside it define now "
+            f"({signature} vs {now}; assets {built_on(xml.parent)}): harvest them, don't rebuild here; "
+            "run `npm run space` only on the machine that builds the record"
+        )
 
 
 def delivery_check(path: Path | None = None) -> float:
@@ -112,8 +114,7 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
         try:
             delivery_check(xml.parent / "delivery.json")
         except RuntimeError as e:
-            return (f"stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
-                    f"on felix): {e}")
+            return f"stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery on felix): {e}"
     return None
 
 
@@ -123,8 +124,7 @@ def _report(path: Path | None = None) -> list[str]:
     try:
         return provenance.stale_lines(provenance.report(path))
     except FileNotFoundError as e:
-        return [f"stale assets (check: provenance terms, host/machine/timing.py): {e.filename} is absent, "
-                "so the products whose terms read it cannot be judged: run `npm run assets`"]
+        return [f"stale assets (check: provenance terms, host/machine/timing.py): {e.filename} is absent, so the products whose terms read it cannot be judged: run `npm run assets`"]
 
 
 def refusals(assets: Path | None = None) -> list[str]:
