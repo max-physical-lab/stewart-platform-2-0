@@ -32,14 +32,14 @@ import numpy as np
 
 from plant import fisheye
 from plant.fisheye import FISHEYES
-from plant.occlusion import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
+from plant.occlusion import CAM_R, MACHINE, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate, plate_top
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
 LENSES = {"2.4mm/102°": 2.43, "2.8mm": 2.8, "3.6mm": 3.6, "6mm": 6.0, "8mm": 8.0}  # M12 focal lengths, mm
 MODES = {"1280x960@120": (1280, 960, 120.0, 1.0, 0.015), "640x480@240": (640, 480, 240.0, 1.4, 0.008),
          "320x240@480": (320, 240, 480.0, 1.8, 0.005)}  # (w, h, fps, angular-noise factor, latency s): first LISTED, rest ASSUMED
 DIAG_MM = math.hypot(*SENSOR_MM)
-RIM = 150.0  # mm: the cameras' distance from the axis on the rim (the disc is 140; the mounts clamp it at 163)
+RIM = 150.0  # mm: the cameras' distance from the axis on the rim (the disc is 140; the leg mounts are bolted 117.5 mm out, inside it)
 
 
 def fov_diag(f_mm: float) -> float:
@@ -202,9 +202,10 @@ def rim(spec: ExtSpec = EXT3, n: int = 3, az0: float = 30.0, radius: float = RIM
     for k in range(n):
         a = math.radians(az0 + 360.0 * k / n if az is None else az[k])
         u = np.array([math.cos(a), math.sin(a), 0.0])
-        pos = radius * u + [0, 0, PLATE_TOP + height]
+        top = plate_top()
+        pos = radius * u + [0, 0, top + height]
         if elev is None:
-            aim, up = aim_radius * u + [0, 0, PLATE_TOP + aim_height], -u if aim_radius >= radius else (0.0, 0.0, 1.0)
+            aim, up = aim_radius * u + [0, 0, top + aim_height], -u if aim_radius >= radius else (0.0, 0.0, 1.0)
         else:
             e = math.radians(np.broadcast_to(np.asarray(elev, float), n)[k])
             aim, up = pos + 1000.0 * (math.cos(e) * -u + math.sin(e) * np.array([0.0, 0, 1])), (0.0, 0.0, 1.0) if e < math.radians(85) else -u
