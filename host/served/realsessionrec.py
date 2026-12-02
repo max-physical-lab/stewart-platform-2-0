@@ -38,7 +38,9 @@ def start(live, name: str | None, label: str | None) -> None:
     name = name or realrecord.stamp_name(str(live.spec), "session")
     label = label or f"{live.spec} machine: session"
     rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec)})
-    with s.runner.lock:
+    with live.swap, s.runner.lock:  # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
+        if live.absent or live.session is not s:
+            raise ValueError("rec start: the device went away: nothing to record")
         if live.session_rec is not None:
             raise ValueError(f"rec start: the session recording {live.session_rec.name} is on")
         if live.recording is not None:

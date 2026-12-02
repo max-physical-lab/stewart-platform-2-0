@@ -22,8 +22,15 @@ from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 from tests.livestub import session_stub
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 WAIT = 10.0  # s: a bound on waiting for an event, never a pause; an event that does not come is a failure
 DEMOTE = "demote-under-test"
@@ -324,6 +331,7 @@ def test_a_stop_freeze_survives_a_demote_and_an_adopt(monkeypatch):
     """Round 12 #145: the freeze is the served machine's, not the session's. A Stop, a cable pull (demote: a new absent session) and a re-plug
     (adopt: the new session) keep it, so the trim still refuses and nothing ramps a leg the Stop held."""
     import host.served.relink as relink_mod2
+
     monkeypatch.setattr(relink_mod2, "Relink", _NoRelink)
     live = make_live()
     _stop_freezes(live)
@@ -343,6 +351,7 @@ def test_a_crank_rig_freeze_survives_a_demote_and_an_adopt(monkeypatch):
     import host.served.relink as relink_mod2
     import host.served.realbuild as realbuild
     from host.contract import verbs
+
     monkeypatch.setattr(relink_mod2, "Relink", _NoRelink)
     monkeypatch.setattr(realbuild, "attach", lambda *a, **k: None)
     live = make_live()
@@ -435,3 +444,32 @@ def test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page(monk
     assert [m for m in out if m.get("type") == "error" and "r1" in m.get("message", "")], out
     assert trace == ["closed"] and live.absent and live.serial_token is None
     assert port_is_unmarked()
+
+
+def test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_nothing(monkeypatch):
+    """#184: a demote between `rec start`'s read of the session and its attach (injected at the recording's construction) swaps the session
+    away. The start is refused with the device gone, and nothing is attached to the closed host: no session recording is left on."""
+    from host.served import realsessionrec
+
+    out: list = []
+    absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
+    live = RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, out.append, None, 1.0)
+    trace: list = []
+    fake = Fake(trace)
+    live.session = cast(Any, fake)
+    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    real_rec = realsessionrec.realrecord.ServedRecording
+
+    attached: list = []
+
+    def demoted_meanwhile(*a, **k):
+        rec = real_rec(*a, **k)
+        rec.attach = lambda *x, **y: attached.append(x)  # (the tap itself needs a real host: this records only that it was attached)
+        live.demote("the cable is pulled")  # the device goes between the start's read and its attach
+        return rec
+
+    monkeypatch.setattr(realsessionrec.realrecord, "ServedRecording", demoted_meanwhile)
+    with pytest.raises(ValueError, match="device went away"):
+        realsessionrec.start(live, "r1", None)
+    assert attached == [] and live.session_rec is None, "a recording was attached to the closed session"
+    assert trace == ["closed"] and live.absent and port_is_unmarked()
