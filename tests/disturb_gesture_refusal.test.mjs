@@ -185,3 +185,23 @@ test('a Hold end the link refuses ends the press: no hold is sent after it, and 
   assert.equal(r.sent.filter((m) => m.profile === 'hold').length, 0, 'no hold sent after the refusal');
   assert.equal(r.screen.line, NOT_CONNECTED, 'the refusal is on the line');
 });
+
+// Round 5 (review): a wiggle in Sine is read once as a loop: from then on the hand shows the loop's frequency and streams nothing more
+// (gesture.js drag: the loop branch). The hand's wiggle is 1 Hz for 4 s, one move every 50 ms.
+test('a wiggle in Sine is looped once read: the hand shows the loop\'s frequency and streams nothing more', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const r = rig({ kind: 'sine', capFor: () => 10 });
+  const h = r.hand().claim(ev(0, 0));
+  let sentAtLoop = -1;
+  for (let i = 0; i < 80; i++) {
+    now += 50;
+    h.move(ev(50 * Math.sin(2 * Math.PI * (now - 1000) / 1000), 0));
+    if (sentAtLoop < 0 && r.log.some((e) => e[0] === 'ui' && e[1] === 'loop')) sentAtLoop = r.sent.length;
+  }
+  assert.ok(sentAtLoop >= 0, 'the wiggle is read as a loop');
+  assert.ok(r.log.some((e) => e[0] === 'say' && /^SINE \d/.test(e[1])), 'the loop\'s frequency is shown on the HUD');
+  assert.equal(r.sent.length, sentAtLoop, 'no stream goes out once the wiggle is a loop');
+  assert.equal(r.failures.length, 0);
+});
