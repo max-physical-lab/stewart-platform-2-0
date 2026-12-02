@@ -88,14 +88,15 @@ def _log(tmp: Path) -> str:
     return log.read_text() if log.exists() else ""
 
 
-def _watch_while(tmp: Path, status: dict | None, change_at: float | None = None, after: dict | None = None):
-    """One watcher run: the status is `status`, and from `change_at` s on it is `after` (the watcher's state is per run)."""
+def _watch_while(tmp: Path, status: dict | None, demoted_pid: int | None = None, after: dict | None = None):
+    """One watcher run: the status is `status`, and once the watcher has demoted `demoted_pid` (seen in its taskpolicy calls,
+    not on a clock: a slow watcher start must not lose the demotion) it becomes `after` (the watcher's state is per run)."""
     _fake_taskpolicy(tmp)
     legs = Legs(status)
     w = subprocess.Popen(["sh", str(WATCH)], env=_env(tmp, legs.url, 30))
     try:
-        if change_at is not None:
-            time.sleep(change_at)
+        if after is not None:
+            wait_until(lambda: f"-b -p {demoted_pid}" in _calls(tmp), 20, f"the watcher to demote pid {demoted_pid}")
             legs.status = after
         assert w.wait(timeout=30) == 0
         return _calls(tmp)
@@ -107,7 +108,7 @@ def test_a_driving_legs_demote_the_job_tree_including_its_child_and_release_it_w
     job, children = _job(tmp_path)
     try:
         on = {"state": "on", "drives": ["on"] * 6, "energized": True, "fault": "", "run": {"phase": "running"}}
-        calls = _watch_while(tmp_path, on, change_at=0.8, after=OFF)
+        calls = _watch_while(tmp_path, on, demoted_pid=job.pid, after=OFF)
         assert f"-b -p {job.pid}" in calls, calls
         for c in children:
             assert f"-b -p {c}" in calls, calls  # the descendant too: -p on the parent does not reach it
@@ -156,7 +157,9 @@ def test_an_unreachable_daemon_is_unsafe_and_logged_once_per_edge(tmp_path):
 
 
 def test_a_daemon_that_goes_down_and_comes_back_logs_each_edge_once_and_releases_the_jobs(tmp_path):
-    """Down mid-run (demoted, logged once), back on the same port and off (released, the answering edge logged once)."""
+    """Down mid-run (demoted, logged once), back on the same port and off (released, the answering edge logged once).
+    Each step waits for the watcher's observable state (its log, its taskpolicy calls), never for a clock. The watcher runs
+    until the test stops it, so its tick budget never ends the run before the server comes up."""
     _fake_taskpolicy(tmp_path)
     job, _ = _job(tmp_path)
     s = socket.socket()
@@ -166,22 +169,26 @@ def test_a_daemon_that_goes_down_and_comes_back_logs_each_edge_once_and_releases
     legs = Legs(OFF)
     legs.server.shutdown()  # start with nothing answering: the first tick is the down edge
     legs.server.server_close()
+    srv = None
+    w = subprocess.Popen(["sh", str(WATCH)], env=_env(tmp_path, f"http://127.0.0.1:{port}/api/status", 1000))
     try:
-        w = subprocess.Popen(["sh", str(WATCH)], env=_env(tmp_path, f"http://127.0.0.1:{port}/api/status", 30))
-        time.sleep(0.8)  # down: demoted
+        wait_until(lambda: "daemon unreachable" in _log(tmp_path), 20, "the down edge logged")
+        wait_until(lambda: f"-b -p {job.pid}" in _calls(tmp_path), 20, "the job demoted while down")
         srv = ThreadingHTTPServer(("127.0.0.1", port), legs._handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        time.sleep(0.8)  # back, off: released (the server stays up until the watcher is done: a second down edge would be logged)
-        assert w.wait(timeout=30) == 0
-        srv.shutdown()
-        srv.server_close()
-        log = _log(tmp_path)
+        wait_until(lambda: "daemon answering again" in _log(tmp_path), 20, "the up edge logged")
+        wait_until(lambda: f"-B -p {job.pid}" in _calls(tmp_path), 20, "the job released once off")
+        log = _log(tmp_path)  # the server stays up until the watcher is stopped: a second down edge would be logged
         assert log.count("daemon unreachable") == 1 and log.count("daemon answering again") == 1, log
         calls = _calls(tmp_path)
-        assert f"-b -p {job.pid}" in calls and f"-B -p {job.pid}" in calls, calls
         assert calls.index(f"-b -p {job.pid}") < calls.index(f"-B -p {job.pid}")
         assert job.poll() is None
     finally:
+        w.terminate()
+        w.wait(timeout=10)
+        if srv is not None:
+            srv.shutdown()
+            srv.server_close()
         job.kill()
         job.wait()
 
