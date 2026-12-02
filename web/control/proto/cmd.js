@@ -7,7 +7,8 @@
 // builds a `type`. Each ask is stamped with its sequence (`ask`, a positive int): the host echoes it in its refusal, and a refusal ends only
 // the ask it names (proto/inflight.js refuse), so a late refusal of an older ask ends nothing.
 import { haveRows, rowOf, verbMsg } from '../verbmsg.js';
-import { askKey, inflight } from './inflight.js';
+import { inflight } from './inflight.js';
+import { askKey } from './confirm.js';
 
 const wire = { sink: null }; // the page's refusal path: setRefusalSink sets it (page.js, once refusals.js exists)
 /** The page's refusal sink: fn(refusal). null clears it (tests). */

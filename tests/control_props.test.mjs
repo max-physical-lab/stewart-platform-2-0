@@ -10,7 +10,8 @@ import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 import { reasonOf, isStop, WHY, LEASED } from '../web/control/gate/gate.js';
 import { WINDOWS, WINDOW_IDS } from '../web/control/window/registry.js';
 import { route, defineWindow } from '../web/control/window/defineWindow.js';
-import { CONFIRM, makeInflight, keyOf } from '../web/control/proto/inflight.js';
+import { makeInflight } from '../web/control/proto/inflight.js';
+import { CONFIRM, keyOf } from '../web/control/proto/confirm.js';
 
 install();
 useVerbRows();

@@ -4,7 +4,8 @@
 // reads an entry still asking.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askKey, confirmOf, endWord, inflight, makeInflight } from '../web/control/proto/inflight.js';
+import { endWord, inflight, makeInflight } from '../web/control/proto/inflight.js';
+import { askKey, confirmOf } from '../web/control/proto/confirm.js';
 import { hostRefusal } from './host_refusals.mjs';
 
 function fakeClock() {

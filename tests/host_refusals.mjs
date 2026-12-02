@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { makeRefusals } from '../web/control/refusals.js';
 import { bindAll } from '../web/control/window/defineWindow.js';
 import { WINDOWS } from '../web/control/window/registry.js';
-import { askKey, inflight } from '../web/control/proto/inflight.js';
+import { inflight } from '../web/control/proto/inflight.js';
+import { askKey } from '../web/control/proto/confirm.js';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/refusals.json', import.meta.url), 'utf8'));
 

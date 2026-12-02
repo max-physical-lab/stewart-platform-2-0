@@ -1,3 +1,5 @@
+// Size: 165 lines, over the 150 target (Phase 9 checked, kept whole): powerCard is one card; every command's lock reads the host's power frame
+// (last, why, held, p0, can, wordsOf, legs). powerView, the pure part, sits above it.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
@@ -13,7 +15,8 @@ import { has } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
-import { askKey, endWord, inflight } from './proto/inflight.js';
+import { endWord, inflight } from './proto/inflight.js';
+import { askKey } from './proto/confirm.js';
 import { stopCues } from './stopcue.js';
 
 export { ARM_MS };

@@ -3,7 +3,8 @@
 // host"), the host refused it (its reason), or it was never sent (its reason, the link down). Only a shown answer clears the cue (a frame
 // that shows the machine stopped included, inflight.frame's late-shown branch). A re-press leaves it: the stop is still unconfirmed. No
 // mode switch touches it: no card owns it. It is rendered in one place, the Power window's cue area (power.js).
-import { confirmOf, inflight, STOP_UNANSWERED } from './proto/inflight.js';
+import { inflight } from './proto/inflight.js';
+import { confirmOf, STOP_UNANSWERED } from './proto/confirm.js';
 
 // the words a cue names its kind by; a kind with no word yet (a Stop a page starts later) is named by its key
 const KIND = Object.freeze({ 'power.stop': 'E-stop', stopScript: 'Script Stop' });

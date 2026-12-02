@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { CONFIRM, STOPPED_STATES, askKey, confirmOf, endWord, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
+import { endWord, makeInflight, inflight } from '../web/control/proto/inflight.js';
+import { CONFIRM, STOPPED_STATES, askKey, confirmOf, keyOf } from '../web/control/proto/confirm.js';
 import { policy } from '../web/control/policy.js';
 import { makeStopCues } from '../web/control/stopcue.js';
 import { cmd } from '../web/control/proto/cmd.js';

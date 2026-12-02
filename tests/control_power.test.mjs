@@ -12,7 +12,8 @@ install();
 const { ARM_MS, powerCard } = await import('../web/control/power.js');
 const { createGate } = await import('../web/control/gate/gate.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
-const { inflight, STOP_UNANSWERED } = await import('../web/control/proto/inflight.js');
+const { inflight } = await import('../web/control/proto/inflight.js');
+const { STOP_UNANSWERED } = await import('../web/control/proto/confirm.js');
 // the cue names its kind (stopcue.js): the E-stop's, the Script Stop's
 const CUE = (kind) => `${kind}: ${STOP_UNANSWERED}`;
 const { rowOf } = await import('../web/control/verbmsg.js');
