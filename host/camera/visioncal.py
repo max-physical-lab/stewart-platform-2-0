@@ -109,7 +109,7 @@ class VisionCal:
             if not self._end_stream():
                 raise ValueError("vision.live: the stream has not stopped yet (it is still reading): it stays on; turn it off again")
             self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
-        elif self.stream.ended():  # Live on again after its thread died (round 7 P7): the stream is kept, its thread replaced
+        elif self.stream is not None and self.stream.ended():  # Live on again after its thread died (round 7 P7): the stream is kept, its thread replaced
             self.stream.start()
         self.on = bool(on)
 

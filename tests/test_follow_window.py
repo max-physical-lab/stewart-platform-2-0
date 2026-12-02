@@ -107,10 +107,10 @@ def test_a_batch_begun_before_a_stop_writes_no_zero_even_when_it_completes_after
     for _ in range(vt_mod.N - 1):
         vt.consume(row)  # the batch's first row is taken at stop count 0
     live.stop_epoch = 1  # a Stop lands (Follow still on in this interleaving: the close is after it, in this model)
-    with pytest.raises(ValueError, match="Stop came"):
-        vt.consume(row)  # the batch completes: its estimate's increment is refused under the lock
+    vt.consume(row)  # the batch completes: its estimate's increment is refused under the lock, and the estimate is dropped and counted (round 7 P7)
     assert live.session.host.cal is None, "a zero was written from rows a Stop voided"
     assert vt.events == type(vt.events)(), "the voided estimate is not recorded as applied"
+    assert vt.counts["voided"] == 1, "the voided estimate was not counted"
 
 
 def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monkeypatch):

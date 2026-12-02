@@ -30,7 +30,7 @@ class _Live:
 def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
     """A Stop admitted after the batch's epoch voids the increment: caltrim's check raises ValueError. The estimate counts it and stops;
     the error does not leave `_estimate` (it used to unwind the stream thread)."""
-    monkeypatch.setattr(visiontrim.caltrim, "trim", lambda live, leg, deg, origin=None, check=None: check())
+    monkeypatch.setattr(visiontrim.caltrim, "trim", lambda live, leg, deg, origin=None, check=None: check and check())
     live = _Live()
     vt = visiontrim.VisionTrim(cast(Any, live))
     vt.on = True
