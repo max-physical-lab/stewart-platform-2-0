@@ -198,10 +198,11 @@ def test_the_gate_never_waits_on_a_dead_child(worker):
         samples.append(n)
         begun.set()
 
-    worker.gate.clear()
+    worker.gate.set()  # (open: the child serves calls; a closed gate would hold the call before its first sample)
     try:
         f = worker.call("spin", 5.0, progress=progress)
         assert begun.wait(60), "the spin call sent no progress sample"  # a hang guard only: no timing is asserted
+        worker.gate.clear()  # park the child at its next sample
         settled(samples)  # held at the gate: it takes no further sample
         worker.proc.kill()
         worker.proc.join(5)
