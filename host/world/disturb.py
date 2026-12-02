@@ -52,7 +52,7 @@ class Disturber:
 
     def __init__(self, plant, space=None):
         self.plant, self.space = plant, space  # space: a space/runtime.py Space of its own (None: not checked)
-        self.events: deque = deque(maxlen=64)
+        self.events: deque = deque()  # every event not yet ended is kept (undisturb reaches it); _trim keeps the rest to KEEP
         self.n, self.t_read = 0, plant.t
         self.rd = None  # the sampler's read of the plate and the ball (host/world/readout.py; not state)
         self.grid = -1  # the SAMPLE multiple it last sampled in
@@ -96,7 +96,15 @@ class Disturber:
         ev.update(id=self.n, t0=p.t, t1=t1, off=None)
         ev["response"] = Response(p.t, t1, baseline([d for t, d in self.recent if t >= p.t - WINDOW]), p.placed, settle_ball)
         self.events.append(ev)
+        self._trim()
         return ev
+
+    def _trim(self) -> None:
+        """Forget the old events that do not act: the newest KEEP stay, and so does every older one still applied (a Hold
+        that acts is ended only by undisturb, which finds it here, not in the frame's list)."""
+        old = len(self.events) - KEEP
+        if old > 0:
+            self.events = deque(e for i, e in enumerate(self.events) if i >= old or (self.running(e) and self._acting(e)))
 
     def _ball(self, ev: dict) -> float | None:
         return dstream.ball(self, ev)
@@ -155,6 +163,10 @@ class Disturber:
             p._forward()
         if eid is not None and not hit:
             raise ValueError(f"undisturb: no event {eid!r} acting")
+
+    def acting(self) -> bool:
+        """A load is applied now, listed or not: the weight, or an event still acting (every event, not the frame's newest KEEP)."""
+        return any(self.running(e) and self._acting(e) for e in self.events)
 
     def _acting(self, e: dict) -> bool:
         if e["kind"] == "weight":
@@ -222,7 +234,7 @@ class Disturber:
                         "metrics": e["response"].metrics()})
         puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and self.running(e)
                      and "puck" in e), None)
-        return {"events": evs, "weight": puck, "applied": applied(m, dt),
+        return {"events": evs, "weight": puck, "acting": self.acting(), "applied": applied(m, dt),
                 "cap": {"stream": round(self.stream_cap("ball"), 6), "hit": round(self.hit_cap("ball"), 6)}}  # this ball's
 
 

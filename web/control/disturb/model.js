@@ -64,3 +64,7 @@ export function resultLine(done) {
   const text = `${mark(m)} ${secs != null ? `${num(secs, 1)} s` : done.label} · peak ${num(m.peakMm, 2)} mm · ${m.settle != null ? `settled ${num(m.settle, 1)} s` : 'not settled'}`;
   return { text, tone: m.survived === false ? 'bad' : 'ok' };
 }
+
+// whether a load acts now: the host's `acting` (every applied event and the weight, host/world/disturb.py acting()). The frame's
+// list is the newest few only, so a list says nothing of a Hold cut from it: End loads' lock is this, never the list
+export const loadsActing = (d) => d?.acting === true;

@@ -144,7 +144,7 @@ def test_every_kind_runs_and_a_seed_reproduces():
         r = w.advance(0.3)
         assert r is not None
         runs.append(json.dumps(r, sort_keys=True, default=str))
-        assert len(w.wire.d.events) == len(KINDS) and len(r["disturb"]["events"]) == disturb.KEEP
+        assert len(r["disturb"]["events"]) == disturb.KEEP  # the frame lists the newest KEEP (older applied events are kept off the list)
         assert next(e for e in r["disturb"]["events"] if e["kind"] == "wind")["seed"] >= 0
     assert runs[0] == runs[1]
 
@@ -243,3 +243,32 @@ def test_a_ball_is_kept_only_when_one_was_placed():
     assert r.fate == "none" and r.settle_ball is None
     r = Response(0.0, 1.0, placed=True, settle=((0.0, 0.0), 5.0))
     assert r.fate == "kept" and r.settle_ball == ((0.0, 0.0), 5.0)
+
+
+def test_an_applied_hold_is_acting_in_the_frame_and_undisturb_reaches_it_past_later_events():
+    """Phase 6 review: a Hold keeps acting after 64+ later events (the list used to cut it, so undisturb(None) missed it and End
+    loads read 'no load acts' over a force still applied). The frame says `acting` over every event, and undisturb reaches it."""
+    w = World(seed=5)  # its own: the loads it leaves are no other test's start
+    w.advance(0.3)
+    p = w.plant
+    assert "id" in w.disturb(kind="press")  # a Held push (DOCK 'hold'): applied until undisturb
+    w.advance(0.2)
+    assert w.report()["disturb"]["acting"] is True and p.ext.X[:, 0].any()
+    for _ in range(70):  # more events than the frame lists: the hold is cut from the list, not from the world
+        w.disturb(kind="tap", size=0.001)
+        w.advance(0.003)
+    d = w.report()["disturb"]
+    assert len(d["events"]) == disturb.KEEP and d["acting"] is True, "still acting, though no listed event is"
+    assert p.ext.X[:, 0].any(), "the hold is still applied"
+    assert w.undisturb() == {"ok": True} or "refused" not in w.undisturb()
+    assert not p.ext.X[:, 0].any(), "undisturb(none) ends the hold it cut from the list"
+    assert w.report()["disturb"]["acting"] is False
+
+
+def test_a_frame_with_nothing_applied_says_so_whatever_the_list_shows():
+    w = World(seed=5)
+    w.advance(0.3)
+    w.disturb(kind="tap", size=0.001)  # a tap ends on its own: listed, not acting
+    w.advance(0.2)
+    d = w.report()["disturb"]
+    assert d["acting"] is False and not any(e["live"] for e in d["events"])

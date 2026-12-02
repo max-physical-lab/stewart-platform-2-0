@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { arrowLength, command, mark, resultLine, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
+import { arrowLength, command, loadsActing, mark, resultLine, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
@@ -59,11 +59,11 @@ test('the verdict says what the host measured', () => {
 
 test('the result line: a series reads its T, a ball push its hold, a ball tap its label', () => {
   const m = { done: true, survived: true, peakMm: 1.234, settle: 0.5 };
-  const push = resultLine({ shape: 'push', on: 'ball', T: null, hold: 1.5, label: 'Hand push', metrics: m });
+  const push = resultLine({ shape: 'push', on: 'ball', T: null, hold: 1.5, label: 'Push', metrics: m });
   assert.deepEqual(push, { text: '✓ 1.5 s · peak 1.23 mm · settled 0.5 s', tone: 'ok' });
   const tap = resultLine({ shape: 'tap', on: 'ball', T: null, label: 'Hammer tap', metrics: { ...m, survived: false, settle: null } });
   assert.deepEqual(tap, { text: '✗ Hammer tap · peak 1.23 mm · not settled', tone: 'bad' });
-  const series = resultLine({ shape: 'push', on: 'force', T: 2.2, hold: 1.5, label: 'Hand push', metrics: m });
+  const series = resultLine({ shape: 'push', on: 'force', T: 2.2, hold: 1.5, label: 'Push', metrics: m });
   assert.equal(series.text, '✓ 2.2 s · peak 1.23 mm · settled 0.5 s');
 });
 
@@ -72,4 +72,13 @@ test('the verdict with a missing peak shows the dash in its place', () => {
   const v = verdict({ done: true, survived: true, peakDeg: NaN, load: 0.5, settle: null, ball: 'none', fault: null, inSpace: true });
   assert.ok(v.startsWith('peak – mm –°'), v);
   assert.doesNotMatch(v, /NaN|undefined/);
+});
+
+// Phase 6 review: End loads' lock reads the host's `acting` (every event, the weight), never the frame's newest list: a Hold that
+// still acts is cut from the list after eight later events, and its End loads must stay pressable
+test('loadsActing: the host\'s flag, not the frame\'s list (a listed live event alone says nothing)', () => {
+  assert.equal(loadsActing({ events: [{ live: true }], weight: null, acting: false }), false);
+  assert.equal(loadsActing({ events: [], weight: null, acting: true }), true);
+  assert.equal(loadsActing({ events: [], weight: { mass: 0.2 }, acting: false }), false, 'a weight comes with acting from the host');
+  assert.equal(loadsActing(null), false);
 });
