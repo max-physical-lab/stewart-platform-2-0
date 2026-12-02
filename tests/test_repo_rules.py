@@ -156,12 +156,14 @@ def test_hwc_agent_page_has_no_input() -> None:
 
 def test_hwc_is_a_git_pin_on_main() -> None:
     """A local `path` source for hwc (developing it beside this repo: a branch's) works on one machine and breaks the
-    other Mac's runs, which ship this checkout and not ../hw-console: main pins a git rev."""
-    run = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True, check=True)
+    other Mac's runs, which ship this checkout and not ../hw-console: main pins a git rev. What main holds is read from
+    origin/main's pyproject.toml, not from the branch name: felix runs in detached worktrees (tools/felix-run.sh), and a
+    detached check must not pass by skipping. A push to main is checked by CI on that very commit."""
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text()).get("tool", {}).get("uv", {}).get("sources", {})
     assert "hwc" in sources, "hwc has no [tool.uv.sources] entry: it would resolve from PyPI"
-    if run.stdout.strip() == "main":
-        assert "path" not in sources["hwc"], f"hwc is a path source on main: pin a git rev ({sources['hwc']})"
+    main = subprocess.run(["git", "show", "origin/main:pyproject.toml"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    main_sources = tomllib.loads(main).get("tool", {}).get("uv", {}).get("sources", {})
+    assert "hwc" in main_sources and "path" not in main_sources["hwc"], f"hwc is a path source on origin/main: pin a git rev ({main_sources.get('hwc')})"
 
 
 # kin/platform.js was the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
