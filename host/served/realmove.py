@@ -65,7 +65,7 @@ def start(live, page, msg: dict) -> None:
     with s.runner.lock:
         since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
     walks = certify.worker(p.signature)
-    live.planning = certify.Watch({"move": target.tolist(), "mode": "move"}, walks)  # the frames' `certifying` meanwhile (host/served/realframe.py)
+    live.planning = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"}, walks)  # the frames' `certifying` meanwhile
     try:
         plan = _ask(walks, "plan_home", since, target, s.runner.rate, float(speed), watch=live.planning)
     finally:

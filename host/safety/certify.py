@@ -10,6 +10,7 @@ the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelle
 from __future__ import annotations
 
 import atexit
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
@@ -30,29 +31,49 @@ class Call(Protocol):
     def progress(self, stage: str, fraction: float) -> None: ...
 
 
-def at(stage: str, fraction: float) -> dict[str, object]:
-    """A walk's progress as the frames say it: {stage, percent}."""
-    return {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
+def at(stage: str, fraction: float) -> tuple[str, int]:
+    """A walk's progress as the frames say it: (stage, percent)."""
+    return stage, round(100 * min(max(fraction, 0.0), 1.0))
 
 
 @dataclass
 class Watch:
-    """A worker call a command waits for (host/served/realmove.py: a Go certified and planned), said in the frames (`certifying`,
-    host/served/realframe.py): host/served/realscripts.py `_ask` sets its future and hands the call's progress to it (the reader thread
-    writes `at` whole)."""
+    """A certification a command waits for, said in the frames (`certifying`, host/served/realframe.py). `about` is what is certified:
+    {kind: move|script|record|balance, name, …} plus the keys the page reads (a move's `move` and `mode`, a balance's `mode`). A certification
+    is one worker call: `attach` starts a new one (its percent starts again; `stage` is the worker's own name for what it does, or why it has
+    not started), and within one call the percent never goes back (a stage that restarts at 0 holds the percent it reached). `cancel` is a Stop:
+    the call is cancelled at its next sample (the worker's own cancel), and `stopped` tells the command (host/served/realscripts.py `_ask`)
+    that nothing it was certifying is to be installed."""
     about: dict[str, object]
     worker: Worker
     future: CallFuture | None = None
-    at: dict[str, object] = field(default_factory=dict)
+    at: dict[str, object] = field(default_factory=dict)  # the current call's stage and percent (what the frames say)
+    stopped: bool = False
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def attach(self, f: CallFuture) -> None:
+        """The worker call now being certified; a Stop that came before it cancels it at once."""
+        with self._lock:
+            self.future, self.at = f, {}
+            if self.stopped:
+                self.worker.cancel(f)
 
     def progress(self, stage: str, fraction: float) -> None:
-        self.at = at(stage, fraction)
+        name, pct = at(stage, fraction)
+        held = self.at.get("percent")
+        self.at = {"stage": name, "percent": pct if not isinstance(held, int) else max(pct, held)}  # within one call the percent never goes back
+
+    def cancel(self) -> None:
+        """A Stop: the certification's call is cancelled (checked by the walk between samples); what it returns is not installed."""
+        with self._lock:
+            self.stopped = True
+            if self.future is not None and not self.future.done():
+                self.worker.cancel(self.future)
 
     def state(self) -> dict[str, object]:
         """What is certified, and its stage: the walk's own, or until it reports one, why it has not started."""
         waits = self.worker.waiting(self.future) if self.future is not None and not self.at else None
         return {**self.about, **({"stage": waits} if waits else self.at)}
-
 
 
 _workers: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)

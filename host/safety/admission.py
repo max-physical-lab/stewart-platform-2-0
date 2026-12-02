@@ -68,15 +68,20 @@ def trajectory(script: Script, home: ArrayLike, rate: float) -> tuple[list[float
     return times, poses
 
 
+CHECK_STAGE = "checking the trajectory in the motion space"  # the stage a script's check reports (the frames say it)
+
+
 def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict[str, object],
-           cancelled: Callable[[], bool] = lambda: False) -> Judged:
+           cancelled: Callable[[], bool] = lambda: False, progress: Callable[[str, float], None] | None = None) -> Judged:
     """Judge `scr` about `home` (see the module doc); `params` is the page's (its `vmax`, read by speed_ceiling after the walk, so a
     script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
     from space.space import FAST  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)  # lazy: defers coal/numba/scipy
 
     times, poses = trajectory(scr, home, rate)
     mover.reset()
-    for t, pose in zip(times, poses, strict=True):
+    for k, (t, pose) in enumerate(zip(times, poses, strict=True)):
+        if progress is not None:
+            progress(CHECK_STAGE, k / len(times))
         if cancelled() or mover.check(pose, FAST) is not None:
             return {"bad": (t, pose.tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0, "accel": 0.0}
     got = speed(scr, home, rate, speed_ceiling(params))

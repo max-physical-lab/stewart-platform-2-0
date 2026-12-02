@@ -98,6 +98,8 @@ def start(live, page, msg: dict) -> None:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
     from host.session import automodes, modectx
     from . import realrecord
+    from ..safety import certify
+    from .realscripts import _ask
 
     rec = realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
         if p.request.record is not None else None  # (a bad or taken name is refused here, before the machine moves)
@@ -108,7 +110,16 @@ def start(live, page, msg: dict) -> None:
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
     ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
     epoch = live._stop_epoch  # (a Stop from now on voids this trial: checked again under the lock, before anything is installed)
-    mode = automodes.build(ctx, p.request.mode, s.way_home())  # the way home is certified (seconds): built before the tick's lock is taken
+    # the way home is certified (seconds) in the certify worker, said in the frames as `certifying` (kind balance) and cancelled by a Stop;
+    # built before the tick's lock is taken
+    walks = certify.worker(s.ready()[0].signature)
+    watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"}, walks)
+    live.planning = watch
+    try:
+        way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, watch=watch))
+    finally:
+        live.planning = None
+    mode = automodes.build(ctx, p.request.mode, way)
     with s.runner.lock:
         live.check_stop(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
         automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)

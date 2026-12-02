@@ -661,16 +661,24 @@
           "type": "boolean"
         },
         "certifying": {
-          "description": "a move or script being certified and planned (host/safety/certify.py Watch.state): what, its mode, and its stage and percent once a walk reports them.",
+          "description": "a certification a command waits for (host/safety/certify.py Watch): kind and name always; move and mode for a Go (and mode for Balance); its stage and percent (the percent never goes back within one worker call).",
           "type": [
             "object",
             "null"
           ],
           "required": [
-            "move",
-            "mode"
+            "kind",
+            "name"
           ],
           "properties": {
+            "kind": {
+              "description": "what is certified: a Go (move), a script, a recorded script (record), or Balance's way home (balance).",
+              "enum": ["move", "script", "record", "balance"]
+            },
+            "name": {
+              "description": "the Go's name, the script's name, or the Balance mode.",
+              "type": "string"
+            },
             "move": {
               "type": "array",
               "items": {

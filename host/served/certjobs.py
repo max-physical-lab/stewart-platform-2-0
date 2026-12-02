@@ -36,7 +36,7 @@ class Walks:
         from . import realscripts  # lazy: importing source installs its recorder
 
         script = realscripts.build(name, params)
-        return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled))
+        return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, speed: float = 0.5) -> object:
         from host.session.homeplan import home_plan  # the certified, planned way home (host/session/homeplan.py), a small picklable plan

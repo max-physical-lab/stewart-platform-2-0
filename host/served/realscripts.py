@@ -96,12 +96,13 @@ def build(name: str, p: Mapping[str, Any]) -> Script:
 def _ask(walks, name: str, *args, watch: certify.Watch | None = None):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/safety/certify.py Certifier does the same): the next start does not queue behind it.
-    `watch`: told the call and its progress (what the frames say while it runs)."""
+    `watch`: told the call and its progress (what the frames say while it runs); a Stop that came during it (watch.stopped) is a refusal here,
+    whatever the call returned: nothing it certified is installed."""
     f = walks.call(name, *args, progress=None if watch is None else watch.progress)
     if watch is not None:
-        watch.future = f
+        watch.attach(f)
     try:
-        return f.result(LIMIT)
+        got = f.result(LIMIT)
     except TimeoutError:
         walks.cancel(f)
 
@@ -110,24 +111,30 @@ def _ask(walks, name: str, *args, watch: certify.Watch | None = None):
                 walks.restart()
         threading.Timer(certify.GRACE, restart).start()
         raise
+    if watch is not None and watch.stopped:
+        raise ValueError(f"{name}: not run: a Stop came while it was certified")
+    return got
 
 
-def certified(walks, name: str, params: dict, home, rate: float):
+def certified(walks, name: str, params: dict, home, rate: float, watch: certify.Watch | None = None):
     """The script's whole trajectory in the motion space and its fastest crank, settled in the certify worker (host/safety/certify.py: its own process,
     so the host's tick keeps its time) or ValueError. -> (what `Session.way_home` plans the way home with (also in the worker), the check:
     {peak, cap} deg/s, k the slow-down the cap needs (1: none))."""
     try:
-        got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate)
+        got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate, watch=watch)
     except Exception as e:  # a worker that failed or is not there is a refusal, not a run
+        if watch is not None and watch.stopped:
+            raise ValueError(f"{name}: not run: a Stop came while it was certified") from None
         raise ValueError(f"{name}: not certified ({type(e).__name__}: {e})") from e
     if (refused := admission.refusal(name, params, got)) is not None:
         raise refused
-    return (lambda start, target, r: _ask(walks, "plan_home", start, target, r)), got
+    return (lambda start, target, r: _ask(walks, "plan_home", start, target, r, watch=watch)), got
 
 
 def start(live, page, name, msg: dict, recording=None) -> None:
     """A script's start, refused (ValueError) before anything changes: a known name, the machine on, nothing running, the whole trajectory
-    and the way home in the motion space. Then it is the host's, under `page`'s lease (and `recording`, if any, taps the host)."""
+    and the way home in the motion space. Then it is the host's, under `page`'s lease (and `recording`, if any, taps the host).
+    Both certifications are said in the frames (`certifying`: kind script, or record when recorded, and the name); a Stop during them refuses it."""
     known(name)
     s = live.session
     if isinstance(s.host.mode, ScriptRun):
@@ -146,8 +153,14 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     epoch = live._stop_epoch  # (a Stop from now on voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
-    plan, got = certified(certify.worker(p.signature), name, pr, p.home, s.runner.rate)
-    way = s.way_home(plan)
+    walks = certify.worker(p.signature)
+    watch = certify.Watch({"kind": "record" if recording is not None else "script", "name": name}, walks)
+    live.planning = watch  # the frames' `certifying` while the two certifications run (host/served/realframe.py); a Stop cancels them
+    try:
+        plan, got = certified(walks, name, pr, p.home, s.runner.rate, watch)
+        way = s.way_home(plan)
+    finally:
+        live.planning = None
     script = scriptmath.stretched(script, got["k"])  # the speed and acceleration caps (scriptmath.speed): the same path, slower
     t0 = s.runner.next
     if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
