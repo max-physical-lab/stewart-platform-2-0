@@ -18,11 +18,18 @@ from host.session.backends import rig_kind_of
 STOP_WAIT_S = 0.2  # the most a power Stop waits for the engine's lock before the state follows on its own thread (its G474 stop is already sent)
 
 
+def _settle_then_stop(eng, leg) -> None:
+    """The Stop's settle and the stop itself, the stop never skipped: the settle never raises, and the power stop runs in the finally (round 7 P5)."""
+    try:
+        eng.settle_trim()
+    finally:
+        rigverbs.crank_power(eng, "stop", leg)
+
+
 def _stop_state(eng, leg) -> None:
     """A crank power Stop's engine state, applied when the lock frees (the zero that held it ends): settle, then the stop."""
     with eng.lock:
-        eng.settle_trim()
-        rigverbs.crank_power(eng, "stop", leg)
+        _settle_then_stop(eng, leg)
 
 
 def power(live, msg: dict) -> None:
@@ -45,13 +52,15 @@ def power(live, msg: dict) -> None:
         if action == "stop":
             live.crank.request_stop("operator (page)")  # the G474 is told before any wait on the engine's lock (request_stop)
             if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
-                threading.Thread(target=_stop_state, args=(live.crank, leg), daemon=True, name="crank-stop-state").start()
+                eng = live.crank  # (under the session guard: a death of this thread ends the session, it is not silent)
+                threading.Thread(target=live._guarded(lambda: _stop_state(eng, leg), "crank-stop-state"), daemon=True,
+                                 name="crank-stop-state").start()
                 return
             try:
-                live.crank.settle_trim()  # the trim's zero settles to what the machine applied, in the Stop's own lock section
-                rigverbs.crank_power(live.crank, action, leg)
+                _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
             finally:
                 live.crank.lock.release()
+            live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
             return
         with live.crank.lock:
             rigverbs.crank_power(live.crank, action, leg)

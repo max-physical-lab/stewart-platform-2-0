@@ -21,6 +21,9 @@ class FakeCrank:
         self.note = ""
         self.calls: list = []
 
+    def settle_refusal(self) -> None:  # (the Engine's refusal for a zero not saved: never here)
+        return None
+
     def settle_trim(self) -> bool:  # (the Engine's Stop writer: no trim ramp here)
         return False
 

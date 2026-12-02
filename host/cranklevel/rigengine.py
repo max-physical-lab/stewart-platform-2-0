@@ -41,6 +41,7 @@ from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold 
 
 class Engine:
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
+    settle_error: str | None = None  # why the last Stop's trim zero was not saved (calwrites.settle_trim); None: it was, or there was no trim
 
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None, settle=None):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
@@ -169,8 +170,15 @@ class Engine:
     settle = None  # the trim's Stop writer, injected by the hub (realbuild: calwrites.settle_trim)
 
     def settle_trim(self) -> bool:
-        """A Stop (the caller holds the lock): the zero the machine applied, before the drop. Whether a trim ramp was under way."""
+        """A Stop (the caller holds the lock): the zero the machine applied, before the drop. Whether a trim ramp was under way. Never raises
+        (calwrites.settle_trim): a zero that could not be saved is in `settle_error`, and `settle_refusal` says so once the Stop is done."""
         return bool(self.settle(self)) if self.settle is not None else False
+
+    def settle_refusal(self) -> None:
+        """Refuses a Stop whose trim zero could not be saved: said after the machine is stopped (the Stop's effect stands), so the page is
+        told the file is behind the memory zero (round 7 P5)."""
+        if self.settle_error is not None:
+            raise ValueError(f"Stop: the machine is stopped, but the trim's zero was not saved ({self.settle_error}); the zero in memory is the applied one")
 
     def script_stop(self, why: str) -> bool:
         """stopScript on the crank-level rig: whatever drives the legs stops where it is, and the legs hold at the command they have reached

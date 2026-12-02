@@ -246,7 +246,9 @@ def settle_trim(eng: Engine) -> bool:
     """A Stop on the crank rig (stopScript, power stop; the caller holds the engine's lock, and the Stop's drop follows in the same section):
     the zero becomes the one the machine has applied. A trim writes its zero at once and ramps the command; the reading it holds is
     `theta = zero + command`, so the applied zero is that reading less the command now. Stored and in memory, before the ramp is dropped.
-    Returns whether a trim ramp was under way (the Stop then drove something). A store conflict is logged, the memory zero still settles."""
+    Returns whether a trim ramp was under way (the Stop then drove something). Never raises: a failed save is logged and kept in
+    `eng.settle_error` (refused after the Stop, Engine.settle_refusal); the memory zero still settles (round 7 P5)."""
+    eng.settle_error = None
     r = eng.ramp_deg
     if not r or not r.get("trim"):
         return False
@@ -258,8 +260,9 @@ def settle_trim(eng: Engine) -> bool:
         new = _save_zero(s.calib, tuple(float(x) for x in np.radians(applied)), "stop: trim settled to the applied zero", s.geom,
                          origin_of("stop", verb="calrun.stop"))
         s.calib = eng.m.calib = new
-    except Conflict as e:
-        eng.log("stop: the trim's zero was not saved (store conflict); the memory zero settles", e)
+    except Exception as e:  # noqa: BLE001 a failed save never keeps the machine moving: any error is recorded, the zero still settles in memory
+        eng.settle_error = f"{type(e).__name__}: {e}"
+        eng.log("stop: the trim's zero was not saved; the memory zero settles", eng.settle_error)
     eng.zero_deg = applied
     eng.log("stop: trim settled, zero", np.round(applied, 3).tolist())
     return True
