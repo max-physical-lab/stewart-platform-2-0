@@ -72,7 +72,7 @@ export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop, 
     frame = 0;
     next = null;
     if (drop && p.last) onDrop(p.last); // the pointer's pose: the Target may have kept its last reachable one
-    else if (!e && !streaming()) onDrop(p.start); // Move: back to the start; Stream: it stays where it was streamed
+    else if (!e && !streaming()) onDrop(p.start); // Drag: back to the start; Stream: it stays where it was streamed
   }
   // the cursor over the plate (the router asks at most every 50 ms)
   router.add({ name: 'pose', tool: 'move', prio: 1, claim, hover: (e) => (active() && grabAt(e.clientX, e.clientY) ? 'move' : null) });

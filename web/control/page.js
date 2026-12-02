@@ -108,7 +108,7 @@ export function build(app, link, first) {
   });
   const camera = orbit(app.v);
   const slider = isSlider; // the target is the sliders'
-  // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
+  // the one owner of a press on the 3D view (pointer.js): Drag where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(modeOf()) && !sendWhy(),
     why: () => (slider(modeOf()) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)

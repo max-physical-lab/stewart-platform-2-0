@@ -66,7 +66,7 @@
 .console .pause:is([data-s="paused"], [data-s="resuming"]) .ico { border-width: 4.5px 0 4.5px 8px;
   border-color: transparent transparent transparent currentColor; }
 
-/* TOOL: Move | Hand (a sim's): the kit's seg; Move dim where the plate cannot be dragged (a press there says why) */
+/* TOOL: Drag | Disturb (a sim's): the kit's seg; Drag dim where the plate cannot be dragged (a press there says why) */
 .console .tools button { display: inline-flex; align-items: center; gap: 3px; }
 .console .tools .tool-l { display: inline-flex; align-items: center; gap: 3px; }
 .console .tools button.na { opacity: var(--disabled-opacity); }

@@ -34,7 +34,7 @@ MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {
     "tap": {"label": "Hammer tap", "shape": "tap", "on": "force", "size": 0.05, "ms": 2.0, "at": [80, 0], "dir": [0, 0, -1]},
-    "push": {"label": "Hand push", "shape": "push", "on": "force", "size": 4.0, "rise": 0.15, "hold": 1.5, "at": [0, 0],
+    "push": {"label": "Push", "shape": "push", "on": "force", "size": 4.0, "rise": 0.15, "hold": 1.5, "at": [0, 0],
              "dir": [1, 0, 0]},
     "step": {"label": "Step load", "shape": "push", "on": "force", "size": 3.0, "rise": 0.0, "hold": 3.0, "at": [80, 0],
              "dir": [0, 0, -1]},

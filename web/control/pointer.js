@@ -1,20 +1,20 @@
 import { policy } from './policy.js';
 // The one owner of a press on the 3D view. Every handler that wants the canvas — the plate drag (drag.js), the hands
 // (disturb/gesture.js) — registers here as an owner of one tool and nothing else
-// listens on the canvas. Two tools, one always on: Move (the pose handles: the plate drag) and Disturb (the force
+// listens on the canvas. Two tools, one always on: Drag (the pose handles: the plate drag) and Disturb (the force
 // targets: plate, rim, ball, table). A press picks exactly ONE owner — the tool's, by priority; only its session gets
 // the moves and the release; a press nobody claims is the orbit's (OrbitControls hears it natively) and, if it did not
 // travel, a tap (pick.js). While a session lives the orbit is off, the tool cannot change, and Escape cancels it.
 // Keys: M / D pick the tool (hold one to borrow it until released); the default follows the mode and the power
 // (Move where the plate can be dragged, else Disturb). A pick the user made stays through a mode or power change;
-// it falls back only while its tool cannot be used (Move, when the plate cannot be dragged). Escape cancels the
+// it falls back only while its tool cannot be used (Drag, when the plate cannot be dragged). Escape cancels the
 // press and the onCancel hooks (move.js's pending Go) — unless a claim on the Escape stack took it (onEscape).
 // The Escape stack is the only window listener for Escape: the popovers' dismissals run first (ESC.dismiss, never
 // claim), then the Disturb ladder (ESC.ladder, claims), then the press (ESC.press), then the onCancel hooks (ESC.cancel).
 //
 // owner: {name, tool: 'move' | 'disturb', prio, claim(e) -> session | null, hover?(e) -> cursor | null, leave?()}
 // session: {move(e), up(e) -> 'tap' when the press was only a click, cancel(), second?(e) -> true when it is over}; up and cancel end it
-// why() -> the reason Move cannot be used (null: no reason given); say(text) shows a reason the user asked for (a key).
+// why() -> the reason Drag cannot be used (null: no reason given); say(text) shows a reason the user asked for (a key).
 // A press travelling more than TAP px is a drag (drag.js); at most TAP px is a tap. Both sides use this one test.
 export const TAP = 5;
  // a key held this long is borrowed, not chosen
@@ -57,7 +57,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
     if (user === 'move' && !canMove()) user = null;
     emit();
   }
-  function use(t) { // {ok, reason}: not now (a press is live; Move where the plate cannot be dragged)
+  function use(t) { // {ok, reason}: not now (a press is live; Drag where the plate cannot be dragged)
     if (active) return { ok: false, reason: 'finish the press first' };
     if (t === 'move' && !canMove()) return { ok: false, reason: reason() };
     user = t;
@@ -160,7 +160,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
     const back = borrowed?.back ?? tool(); // M held then D: the tool it was before the first
     const r = use(t);
     if (r.ok) borrowed = { key: e.key.toLowerCase(), back, t0: performance.now() };
-    else if (r.reason) say(r.reason); // M with Move unavailable: why, said
+    else if (r.reason) say(r.reason); // M with Drag unavailable: why, said
   });
   window.addEventListener('keyup', (e) => {
     if (!borrowed || e.key.toLowerCase() !== borrowed.key) return;
