@@ -7,7 +7,7 @@
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { ARM_MS, arming, busyAnnounce, button, el, lockNode, retitle, tag } from './ui.js';
-import { inlineNote, reasonLine } from './notice/index.js';
+import { inlineNote, liveNode, reasonLine } from './notice/index.js';
 import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
@@ -48,7 +48,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const status = inlineNote(); // the last command's words: a refusal (the gate's reason has its own line: lockLine)
   const lockLine = reasonLine(); // the card's one reason line (form 5)
   // the E-stop unanswered: its own assertive node (role=alert), not the polite status line (hwc note() is not live without { live: true })
-  const stopCue = el('p', { class: 'note warn', role: 'alert' });
+  const stopCue = liveNode(el('p', { class: 'note warn' }), 'assertive'); // (notice/: the one place a role is set)
   const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message)); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
