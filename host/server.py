@@ -16,7 +16,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/tools/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/rules/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/session/simulate.py: a script on the plant);
-- /runs/: the recorded runs (host/served/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index JSON; core/paths.py).
+- /runs/: the recorded runs (host/served/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index JSON; core/paths.py; a run is one bundle with its tape and manifest under the tapes dir: host/served/runbundle.py).
 Every request, these and the pages' files, is let in by hwc.serve.access first: this computer's, a name it is reached by (not a
 DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-list (SP2_ALLOW).
 """

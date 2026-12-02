@@ -14,7 +14,7 @@ const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)
 // what a run is, in one line: its kind, length, how it ended; a run recorded before the manifest says only that
 const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : `${r.kind ?? '?'} · ${num(r.duration_s ?? 0, 1)} s · ${r.ended ?? '?'} · ${r.events ?? 0} events · ${size(r)}`);
 
-/** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
+/** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function recorderPanel(desk, send, gate = openGate()) {
   const say = inlineNote(1);
   say.root.classList.add('line');
