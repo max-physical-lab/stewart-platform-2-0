@@ -24,6 +24,8 @@ from host.tapes.tape import json_safe
 # The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
 
+EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a 10 min session logs a few hundred: a runaway logger cannot fill the memory)
+TEE_SKIP = frozenset({"ticks"})  # the log's periodic jitter line (a channel of its own in the tape's ticks), not an event
 RESERVED = {"index"}  # the run list's own file (index JSON)
 TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
 
@@ -49,14 +51,30 @@ class ServedRecording:
         if tape_path(name).exists() or doc_path(name).exists():
             raise ValueError(f"record name {name!r}: a recording of that name is there: choose another")
         self.name, self.label, self.meta, self.trim = name, label, meta, None
+        self.t0 = 0.0  # host s the tap began (the frame's elapsed time)
         self._tap, self._host = Recorder(), None
         self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/served/realrun.py sent_log)
-        self._runner, self._mark = None, None
+        self.events: list[dict] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
+        self.events_dropped = 0  # lines past EVENTS_MAX (counted, never silent)
+        self._runner, self._mark, self._log = None, None, None
 
-    def attach(self, host, machine, runner=None) -> None:
+    def _tee(self, ev: dict) -> None:
+        """One event-log line, kept (the log's observer: it runs on whichever thread logged, so it only appends)."""
+        if ev["kind"] in TEE_SKIP:
+            return
+        if len(self.events) >= EVENTS_MAX:
+            self.events_dropped += 1
+        else:
+            self.events.append(ev)
+
+    def attach(self, host, machine, runner=None, log=None) -> None:
         """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
-        firmware id and config crc as the G474 last reported them (what the run is a run of)."""
+        firmware id and config crc as the G474 last reported them (what the run is a run of). With `log` (the session's EventLog) its lines are
+        kept too (a session recording: the modes, moves and power changes between the ticks)."""
         self._host = host
+        self.t0 = host.t
+        if log is not None:
+            self._log, log.observer = log, self._tee
         self._tap.attach(host, machine)
         msg = machine.msg
         self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg),
@@ -71,6 +89,8 @@ class ServedRecording:
         assert host is not None
         host.__dict__.pop("tick", None)  # (the tap's wrappers were instance attributes over the class's methods)
         host.__dict__.pop("frame", None)
+        if self._log is not None:
+            self._log.observer = None
         self.trim = None if host.trim is None else host.trim.copy()
         if self._runner is not None:
             self._runner.sent_log = None
@@ -81,8 +101,9 @@ class ServedRecording:
 
 
 def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, Any], out: str,
-         sent: Sequence[object] | None = None, tapes: str | None = None) -> dict[str, object]:
-    """The recording's files, made in the certify worker (host/served/certjobs.py Walks.save_run): the tape (the record: an exclusive write, a name
+         sent: Sequence[object] | None = None, tapes: str | None = None, events: Sequence[dict] | None = None,
+         events_dropped: int = 0) -> dict[str, object]:
+    """The recording's files, made in the certify worker (host/served/certjobs.py Walks.save_run; `meta.kind` is the tape's run kind: script, or session): the tape (the record: an exclusive write, a name
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/served/tape_export.py export; the run list, index JSON,
     made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
     is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
@@ -97,9 +118,10 @@ def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, An
     # each key once: the provenance keys go to tape.header's top level, `ended` and `loop` to the end line, the rest of the recording's meta
     # to the header's `meta` (tape.run_meta reads it back; the export composes the document's meta from all three)
     run_meta = json_safe({k: v for k, v in meta.items() if k not in TAPE_OWNED})
-    hdr = tape.header("script", channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
+    hdr = tape.header(str(meta.get("kind", "script")), channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
                       cfg=meta.get("cfg"), calibration_sha=meta.get("calibration_sha"), name=name, label=label, meta=run_meta)
-    write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent)
+    write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent, events=events,
+              events_dropped=events_dropped)
     res = export(tpath, out_dir, name)
     return {"name": name, "path": res["path"], "samples": res["samples"]}
 
@@ -117,6 +139,6 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
     try:
         walks = certify.worker(live.session.ready()[0].signature)
         walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent,
-                   str(paths.tapes_dir())).add_done_callback(told)
+                   str(paths.tapes_dir()), rec.events, rec.events_dropped).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})

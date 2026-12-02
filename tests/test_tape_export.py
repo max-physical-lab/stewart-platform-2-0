@@ -185,5 +185,5 @@ def test_unknown_run_kind_refused_with_list(tmp_path):
     run = RunLog(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
     p = write_run(tmp_path / "x.tape.jsonl.gz", {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None,
                                                   "hz": None}, run, trim=None, loop=None, ended="done")
-    with pytest.raises(ValueError, match="one of \\['legs-run', 'script'\\]"):
+    with pytest.raises(ValueError, match="one of \\['legs-run', 'script', 'session'\\]"):
         tape_export.export(p, tmp_path / "out")

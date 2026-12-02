@@ -33,7 +33,7 @@ from plant import joints
 from hw.drop import judge_table
 
 FPS = 200  # a sample every 5 ms
-KINDS = ("legs-run", "script")  # run_kind values this exporter knows (a tape/0 file reads as legs-run)
+KINDS = ("legs-run", "script", "session")  # run_kind values this exporter knows (a tape/0 file reads as legs-run)
 G_E1_TOL = 0.01  # deg: the crank mapping's check against the tape's own theta_read
 
 
@@ -154,7 +154,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     sp = run.setpoint[idx]
     doc = run_doc(rig, name=name, label=label, fps=round(1 / (dt * step), 1), t=np.round(run.tick_t[idx] - run.tick_t[0], 5).tolist(),
                   q=joints.rounded(qs), pose=[np.round(p, 4).tolist() for p in pose], setpoint=np.round(sp, 4).tolist(),
-                  setpoint_joints=joints.rounded(setpoint_joints(rig, sp)), meta={**meta, "kind": "script", "trim": trim.tolist()})
+                  setpoint_joints=joints.rounded(setpoint_joints(rig, sp)), meta={"kind": "script", **meta, "trim": trim.tolist()})
     if sent is not None:
         st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
@@ -177,6 +177,11 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
     meta = {**prov, **rate, **run_meta(h), "ended": end.get("ended"), "tape": _tape_meta(rec, path)}
     if end.get("loop") is not None:
         meta["loop"] = end["loop"]
+    logged = [e for e in rec.events if e.get("type") == "log"]
+    if end.get("log_events") is not None:  # a session recording: its event log's lines, in the document's time (s from the first tick)
+        t0 = rec.ticks[0]["t"]
+        meta["events"] = [{"t": round(e["t"] - t0, 5), "kind": e["what"], **e["fields"]} for e in logged]
+        meta["events_dropped"] = end.get("log_events_dropped", 0)
     sent = None if end.get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
     return script_document(rig, RunLog.from_tape(path), end.get("trim"), name, label, meta, sent)
 

@@ -19,7 +19,7 @@ from host.session import modegate
 from host.session.policy import CERTIFY_S
 from ..safety.ladder import FIRST_SCALE, Evidence, Ladder, max_scale, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
-from ..safety.trialmeter import TRIAL_MAX_S, judge
+from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
 from host.calrun import calrecord
 from . import realrecord
@@ -199,3 +199,37 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, 
             ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
         except Exception as e:  # noqa: BLE001 (said to the page, as the evidence above)
             live._out({"type": "error", "message": f"trial {tr.record}: the level hold's file was not saved ({type(e).__name__}: {e})"})
+
+
+def refuse_second_tap(live, rec) -> None:
+    """A script's or a trial's own recording while a session recording taps the host: refused (the tap is one; the session's tape holds the run)."""
+    if rec is not None and live.session_rec is not None:
+        raise ValueError(f"record {rec.name}: the session recording {live.session_rec.name} is on (its tape holds this run too): stop it first")
+
+
+def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> None:
+    """A real trial the page `page` started (`start` above, after the session's Balance is installed): its clock from now,
+    its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
+    `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop). A Stop admitted after that check but before
+    the thaw keeps the freeze and the trial runs until its trailing hold ends it (that hold runs under the runner's lock, after this start)."""
+    from host.session.holdtap import HoldTap  # lazy: defers numba
+
+    s = live.session
+    req = p.request
+    with s.runner.lock:
+        live.stops.check(epoch)
+        refuse_second_tap(live, rec)
+        h = s.host
+        seen = live.stops.epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
+        # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
+        tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
+        plant = s.ready()[0]
+        meter = Meter(tr, plant.home, plate_radius_mm(plant))
+        if rec is not None:
+            rec.attach(h, s.machine, s.runner)
+        hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
+        live.trial, live.meter = tr, meter
+        live.trial_sig, live.trial_mark, live.started_by = sig, s.runner.mark(), page
+        live.recording, live.hold_tap = rec, hold_tap
+        # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
+        live.stops.thaw_if_no_stop(seen)

@@ -177,6 +177,7 @@ class EventLog:
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file, self.raw, self.errors, self.failed = None, None, 0, False
+        self.observer = None  # one callback(ev) told every event after it is kept (a session recording's tee: host/served/realsessionrec.py); never raises out
         if path is not None:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             self.file = open(path, "a", buffering=1)
@@ -206,6 +207,12 @@ class EventLog:
                     self.file = None
             elif self.failed:
                 self.errors += 1  # (after the first failure: counted, not said again)
+        seen = self.observer
+        if seen is not None:
+            try:
+                seen(ev)
+            except Exception as e:  # noqa: BLE001 the safety path logs: an observer's failure is never the logger's
+                print(f"host.link: the event log's observer failed: {e!r}", file=sys.stderr, flush=True)
         return ev
 
     def pin_raw(self, name: str) -> list[str]:

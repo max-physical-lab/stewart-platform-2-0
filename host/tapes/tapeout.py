@@ -40,7 +40,8 @@ SCRIPT_CHANNELS = {
         {"name": "read_q", "shape": [6], "unit": "rad", "frame": "crank (read, raw encoder)"},
     ],
     "event": {"frame": "camera frame: t_ready, t_exp (sim only), px", "health": "one G474 HEALTH frame: t, core, leg",
-              "sent": "one sent sample of the runner's log: t, q (rad)"},
+              "sent": "one sent sample of the runner's log: t, q (rad)",
+              "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields"},
 }
 
 
@@ -78,21 +79,28 @@ def _sent(sent) -> Iterator[dict]:
         yield {"kind": "event", "type": "sent", "t": json_safe(t), "q": _row(q)}
 
 
-def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None) -> Path:
+def _logs(events) -> Iterator[dict]:
+    for ev in [] if events is None else events:
+        fields = {k: v for k, v in ev.items() if k not in ("t", "kind")}
+        yield {"kind": "event", "type": "log", "t": json_safe(ev["t"]), "what": ev["kind"], "fields": json_safe(json.loads(json.dumps(fields, default=str)))}
+
+
+def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, events=None, events_dropped=0) -> Path:
     """The run as one tape (`sp2.tape/1`, gzip): the header; a tick line per tick (unrounded, NaN as null); a frame and a health event
-    per camera frame and HEALTH frame; the runner's sent samples when given; the end line (`ended`, the loop over the run, the trim).
+    per camera frame and HEALTH frame; the runner's sent samples when given; the session's event-log lines when given; the end line (`ended`, the loop over the run, the trim).
     Written through core/durable.py as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
     (a recording is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
     path = Path(path)
     end ={"kind": "end", "ended": ended, "trim": None if trim is None else _row(trim), "loop": loop, "ticks": len(run.tick_t),
-           "frames": len(run.frame_t), "dropped": 0, "sent_samples": None if sent is None else len(sent)}  # (null: no sender was tapped)
+           "frames": len(run.frame_t), "dropped": 0, "sent_samples": None if sent is None else len(sent),  # (null: no sender was tapped)
+           "log_events": None if events is None else len(events), "log_events_dropped": events_dropped}  # (null: no log was tapped)
 
     def body(raw: IO[bytes]) -> None:
         with gzip.GzipFile(fileobj=raw, mode="wb") as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:
             f.write(json.dumps({"kind": "header", **header, "health_present": bool(run.health.present)}, allow_nan=False) + "\n")
             for i in range(len(run.tick_t)):
                 f.write(json.dumps(_tick(run, i), allow_nan=False) + "\n")
-            for line in itertools.chain(_frames(run), _health(run), _sent(sent), (end,)):
+            for line in itertools.chain(_frames(run), _health(run), _sent(sent), _logs(events), (end,)):
                 f.write(json.dumps(line, allow_nan=False) + "\n")
 
     durable.write_file(path, body, exclusive=True)  # the commit is an atomic create: FileExistsError when <path> is there

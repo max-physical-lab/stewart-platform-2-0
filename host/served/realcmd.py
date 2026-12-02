@@ -17,7 +17,7 @@ from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
 from . import emuadmit
 from host.machine import realmachine
-from host.served import realmodes, realmove, realrecord, realscripts
+from host.served import realmodes, realmove, realrecord, realscripts, realsessionrec
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -147,6 +147,7 @@ def record(live, page, msg: dict) -> None:
     meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec)}  # (the rate: ServedRecording.attach)
     label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
     rec = realrecord.ServedRecording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
+    realmodes.refuse_second_tap(live, rec)  # (before the two certifications: drive checks it again under the tick's lock)
     realscripts.start(live, page, name, msg, rec)
 
 
@@ -160,6 +161,7 @@ REAL_HANDLERS = {
     "mode": mode_verb,
     "ladder": ladder,
     "readiness": readiness,
+    "rec": realsessionrec.verb,
     "script": script,
     "stopScript": stop_script,
     "move": move,

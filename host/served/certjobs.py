@@ -45,9 +45,10 @@ class Walks:
         return home_plan(self.safety, rig, rate, start, home, speed, call.cancelled, call.progress)
 
     def save_run(self, call: Call, run: RunLog, trim: object, name: str, label: str, meta: dict[str, object], out: str,
-                 sent: list[object] | None = None, tapes: str | None = None) -> dict[str, object]:
+                 sent: list[object] | None = None, tapes: str | None = None, events: list[dict] | None = None,
+                 events_dropped: int = 0) -> dict[str, object]:
         from . import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders  # lazy: defers cv2/numba
-        return realrecord.make(run, trim, name, label, meta, out, sent, tapes)
+        return realrecord.make(run, trim, name, label, meta, out, sent, tapes, events, events_dropped)
 
     def move(self, call: Call, start: ArrayLike, target: ArrayLike, enter: bool = False) -> list[NDArray[np.float64]]:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,

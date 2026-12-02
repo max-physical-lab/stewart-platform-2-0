@@ -36,7 +36,7 @@ from host.base.threadguard import guarded
 from host.session import machsel
 from host.contract import verbs
 from core import paths
-from . import readypush, realcmd, realframe, realhold, realmodes, realmove, realrecord, realscripts
+from . import readypush, realcmd, realframe, realhold, realmodes, realmove, realrecord, realscripts, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
@@ -46,7 +46,6 @@ from .realsession import Session
 from host.session.scriptrun import ScriptRun
 from host.session.host import Hold
 from ..safety import certify
-from ..safety.trialmeter import Meter, Trial
 from host.served.stopadmission import StopAdmission, TrimFreeze
 
 if TYPE_CHECKING:
@@ -67,6 +66,7 @@ class RealLive:
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.ServedRecording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
+        self.session_rec: realrecord.ServedRecording | None = None  # the session recording `rec start` began, until `rec stop` (host/served/realsessionrec.py; under runner.lock)
         self.trial, self.meter, self.trial_sig = None, None, "none"  # a real trial (`start_trial`), under runner.lock
         self.trial_mark: Any = None  # the runner's mark at the trial's start
         self.hold_tap = None  # a level hold's per-tick record (host/session/holdtap.py), under runner.lock
@@ -420,6 +420,7 @@ class RealLive:
                     raise ValueError("not run: the lease moved on while it was certified")
                 if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
                     raise ValueError("not run: the machine moved while it was certified")
+            realmodes.refuse_second_tap(self, recording)
             if recording is not None:
                 recording.attach(h, self.session.machine, self.session.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
@@ -430,30 +431,8 @@ class RealLive:
             self.stops.thaw_if_no_stop(seen)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
-        """A real trial the page `page` started (host/served/realmodes.py start, after the session's Balance is installed): its clock from now,
-        its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
-        `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop). A Stop admitted after that check but before
-        the thaw keeps the freeze and the trial runs until its trailing hold ends it (that hold runs under the runner's lock, after this start)."""
-        from host.session.holdtap import HoldTap  # lazy: defers numba
-
-        s = self.session
-        req = p.request
-        with s.runner.lock:
-            self.stops.check(epoch)
-            h = s.host
-            seen = self.stops.epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
-            # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
-            tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
-            plant = s.ready()[0]
-            meter = Meter(tr, plant.home, realmodes.plate_radius_mm(plant))
-            if rec is not None:
-                rec.attach(h, s.machine, s.runner)
-            hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
-            self.trial, self.meter = tr, meter
-            self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
-            self.recording, self.hold_tap = rec, hold_tap
-            # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
-            self.stops.thaw_if_no_stop(seen)
+        """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""
+        realmodes.install_trial(self, page, p, rec, sig, epoch)
 
     def hold(self, why: str | None = None, keep_label: bool = False, stopped: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
@@ -495,6 +474,7 @@ class RealLive:
                 elif over:  # a script that has run its length: held at home, the recording (if any) written
                     self._finishing = None
                     self.hold(keep_label=True)
+                realsessionrec.limit(self)
             except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
                 self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
                 self.hold(f"the watchdog failed ({type(e).__name__}): holding")

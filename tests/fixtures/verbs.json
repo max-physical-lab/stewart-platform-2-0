@@ -176,6 +176,23 @@
   "args": {}
  },
  {
+  "verb": "rec.start",
+  "widget": null,
+  "args": {
+   "name": {
+    "type": "slug"
+   },
+   "label": {
+    "type": "str"
+   }
+  }
+ },
+ {
+  "verb": "rec.stop",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "stopScript",
   "widget": "script.stop",
   "args": {}
