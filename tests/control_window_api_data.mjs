@@ -256,9 +256,9 @@ export const DESK = ['add', 'dispose', 'ready', 'reset', 'tabs'];
 export const DESK_TABS = ['away', 'isAway', 'item', 'offer', 'onChange'];
 export const DESK_WIN = ['body', 'root', 'show', 'size'];
 
-// ---- the event types the page's listeners are registered for (document and elements), sorted: a misspelt type is a new one ----
-export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'lostpointercapture', 'mousedown',
-  'pointercancel', 'pointerdown', 'pointerenter', 'pointerleave', 'pointermove', 'pointerup', 'visibilitychange', 'wheel'];
+// ---- the event types the page's listeners are registered for (document, elements and window), sorted: a misspelt type is a new one ----
+export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'keyup', 'lostpointercapture', 'mousedown',
+  'pointercancel', 'pointerdown', 'pointerenter', 'pointerleave', 'pointermove', 'pointerup', 'resize', 'visibilitychange', 'wheel'];
 
 // ---- window objects that other modules are handed, and the members those modules call on them. CONSUMERS: the module, the name it
 // gives the window (recv), the window's pinned members (CONSUMER_WINDOWS, built by its factory on a stub desk) ----

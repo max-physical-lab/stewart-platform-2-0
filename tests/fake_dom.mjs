@@ -1,7 +1,7 @@
 // The least DOM the control page's builders (web/control/ui.js) need, for
 // node tests of a panel's logic: elements with attributes, children,
 // listeners and text; no layout, no CSS. install() sets globalThis.document.
-// every event type a listener is registered for, in order (document and elements): the snapshot pins the page's set
+// every event type a listener is registered for, in order (document, elements and window; control_window_env.mjs): the snapshot pins the set
 export const LISTENED = [];
 
 class Node {
@@ -52,9 +52,6 @@ class Node {
     globalThis.document.activeElement = this;
   }
   addEventListener(type, fn) { LISTENED.push(type); (this.listeners[type] ??= []).push(fn); }
-  // a node as an iterable yields itself: a single node passed where a list of children is spread (desk.add({ body: node })) is one child.
-  // A browser element is not iterable; the page passes arrays, so this only keeps the stub from failing on a harmless single node.
-  *[Symbol.iterator]() { yield this; }
   dispatch(type) { for (const fn of this.listeners[type] ?? []) fn({ type, target: this }); }
   // a node moves: appended, it leaves its old parent (parentNode, as in a browser); a fragment's children move in, the fragment empty
   _take(cs) {

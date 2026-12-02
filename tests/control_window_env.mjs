@@ -50,7 +50,9 @@ globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconne
 // drag's per-frame stream) are not reached; the snapshot reads the members the page declares, not pixels or frames
 globalThis.requestAnimationFrame ??= () => 0;
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-globalThis.window ??= { matchMedia: () => ({ matches: false, addEventListener() {} }), innerWidth: 1280, innerHeight: 800, addEventListener() {} };
+// window's listeners are recorded too (LISTENED): a misspelt window event type is a new type the snapshot pins
+globalThis.window ??= { matchMedia: () => ({ matches: false, addEventListener() {} }), innerWidth: 1280, innerHeight: 800,
+  addEventListener(type) { LISTENED.push(type); } };
 
 // an object whose members are declared: any other member read throws (a name the page reads that nothing declares fails here)
 export function declared(name, obj, allowed) {

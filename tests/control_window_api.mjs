@@ -4,6 +4,7 @@
 // so the test can read each window. Everything else the test needs (the 3D app, the rig, the link, the first hello) is in
 // control_window_env.mjs. control_window_api.test.mjs checks the rest against main.js's text.
 import { readFileSync } from 'node:fs';
+import * as acorn from 'acorn';
 import { FIRST, LINK, makeApp, RIG } from './control_window_env.mjs';
 import { declaredNames } from './control_window_reach.mjs';
 
@@ -19,33 +20,22 @@ export function buildText(src = MAIN) {
   return lines.slice(s, e + 1).join('\n');
 }
 
-// the names main.js imports: local binding -> the module's value. Forms: `{ a }`, `{ a as b }`, `def`, `def, { … }`, `* as ns`.
+// the names main.js imports: local binding -> the module's value. Read with acorn (any layout: multi-line, trailing comments).
 export async function importsOf(src = MAIN) {
   const out = {};
-  for (const m of src.matchAll(/^import (.+?) from '([^']+)';$/gm)) {
-    const url = m[2].startsWith('.') ? new URL(m[2], MAIN_URL).href : m[2];
-    const mod = await import(url);
-    for (const [local, value] of bindingsOf(m[1].trim(), mod)) out[local] = value;
-  }
-  return out;
-}
-function bindingsOf(bind, mod) {
-  const out = [];
-  let rest = bind;
-  const named = /\{([^}]*)\}/.exec(rest);
-  if (named) {
-    rest = (rest.slice(0, named.index) + rest.slice(named.index + named[0].length)).replace(/,/g, ' ').trim();
-    for (const part of named[1].split(',').map((x) => x.trim()).filter(Boolean)) {
-      const b = /^(\w+)(?:\s+as\s+(\w+))?$/.exec(part);
-      if (!b || !(b[1] in mod)) throw new Error(`main.js: import "${part}" is not a binding the module exports ("name" or "name as local")`);
-      out.push([b[2] ?? b[1], mod[b[1]]]);
+  for (const node of acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module' }).body) {
+    if (node.type !== 'ImportDeclaration') continue;
+    const from = node.source.value;
+    const mod = await import(from.startsWith('.') ? new URL(from, MAIN_URL).href : from);
+    for (const s of node.specifiers) {
+      if (s.type === 'ImportNamespaceSpecifier') out[s.local.name] = mod;
+      else if (s.type === 'ImportDefaultSpecifier') out[s.local.name] = mod.default;
+      else {
+        const name = s.imported.name ?? s.imported.value;
+        if (!(name in mod)) throw new Error(`main.js: import "${name}" is not a binding the module exports`);
+        out[s.local.name] = mod[name];
+      }
     }
-  }
-  const ns = /^\*\s+as\s+(\w+)$/.exec(rest);
-  if (ns) out.push([ns[1], mod]);
-  else if (rest) {
-    if (!/^\w+$/.test(rest)) throw new Error(`main.js: import binding "${rest}" is not a default name`);
-    out.push([rest, mod.default]);
   }
   return out;
 }
@@ -68,7 +58,12 @@ export async function buildPage() {
   const make = new Function(...names, '__expose', `${instrumented()}\nreturn build;`);
   const app = makeApp(RIG);
   const build = make(...names.map((n) => imports[n]), (o) => Object.assign(win, o));
-  const api = build(app, LINK, FIRST);
+  let api;
+  try { api = build(app, LINK, FIRST); } catch (e) {
+    const m = /tabs\.(\w+) is not a function/.exec(e.message);
+    if (m) throw new Error(`build() reads desk.tabs.${m[1]}, which desk.tabs does not have: renamed or removed (desk.tabs is pinned as DESK_TABS in control_window_api_data.mjs)`, { cause: e });
+    throw e;
+  }
   const probe = imports.makeBall(app.v, app.rig, 0);
   return { api, win, app, imports, probe };
 }

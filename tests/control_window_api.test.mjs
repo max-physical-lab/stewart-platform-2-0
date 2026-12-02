@@ -12,6 +12,8 @@
 //  - rAF-driven paths (a chart's frame, a drag's per-frame stream) never run; the 2D context draws nothing.
 //  - consumers: only the modules in CONSUMERS are scanned; a window handed to another module that is not listed is not.
 //  - an event type registered later than the page's build (a click on a rebuilt node) is not in EVENTS.
+// build()'s locals are pinned by name (the units and their calls): a rename fails UNITS on purpose. Phase 5 moves them into modules
+// and replaces this test.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
@@ -34,6 +36,14 @@ function membersOf(o) {
     for (const k of Reflect.ownKeys(p)) if (typeof k === 'string' && k !== 'constructor' && k !== 'then') names.add(k);
   }
   return [...names].sort().map((k) => `${k}:${kindOf(o[k])}`);
+}
+// build()'s units are keyed by their local name (a const of an arrow, a function, a bus registration): a rename shows as old -> new
+function sameUnits(want, got) {
+  const added = got.filter((x) => !want.includes(x)), removed = want.filter((x) => !got.includes(x));
+  if (!added.length && !removed.length) return;
+  const change = removed.length === added.length ? removed.map((r, i) => `${r} -> ${added[i]}`).join(', ') : `removed ${removed.join(', ')}; added ${added.join(', ')}`;
+  assert.fail(`build()'s units drifted: ${change}. Intended for a local of build(): its locals are pinned by name (control_window_api_data.mjs UNITS,\
+ and the calls it reads). Update UNITS in the same commit; Phase 5 moves them into modules and replaces this test.`);
 }
 // a set comparison that names each member added and each removed (the failure says which)
 function sameSet(what, want, got) {
@@ -78,7 +88,7 @@ test('API: the object build() returns has the keys start.js calls, and only thos
 });
 
 test('UNITS: build()\'s units are these, in this order (bus.add registrations in the order the page registers them)', () => {
-  sameSet('build()\'s units', Object.keys(UNITS), [...units.keys()]);
+  sameUnits(Object.keys(UNITS), [...units.keys()]);
   assert.deepEqual([...units.keys()], Object.keys(UNITS), 'the units are in the order the table lists them');
   for (const [name, u] of units) {
     const want = UNITS[name];
@@ -129,9 +139,11 @@ test('desk and desk.tabs: the members the page has are the members declared; eve
   }
 });
 
-test('desk.add takes a single node as its body: the fake node is iterable as itself, so the desk\'s spread keeps it', () => {
-  const w = win.desk.add({ id: 'probe', kind: 'panel', title: 'Probe', sizes: ['m'], widths: { m: 100 }, body: document.createElement('div') });
+test('desk.add takes its body as an array (desk.add spreads it); a single node is not iterable, so it fails loudly', () => {
+  const w = win.desk.add({ id: 'probe', kind: 'panel', title: 'Probe', sizes: ['m'], widths: { m: 100 }, body: [document.createElement('div')] });
   assert.equal(w.body.children.length, 1, 'the body holds the one node');
+  assert.throws(() => win.desk.add({ id: 'probe2', kind: 'panel', title: 'Probe', sizes: ['m'], widths: { m: 100 }, body: document.createElement('div') }),
+    TypeError, 'a non-array body must not be accepted (browser elements are not iterable)');
 });
 
 test('desk windows (the desk\'s add): the members the window has', () => {
