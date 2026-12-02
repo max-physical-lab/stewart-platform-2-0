@@ -42,7 +42,6 @@ STORE_RECEIVER = re.compile(r"store|\bs\b|\bst\b|CalStore")
 # the admission: a call to `.commit(` on the Stop admission (a store's commit is a write, not this)
 GUARD_CALLS = {"commit"}
 # guarded entry points: a call that hands them `epoch=` passes the admission on (each entry point is itself scanned)
-ENTRY_POINTS = {"zero_from_truth", "zero_apply", "current", "restore", "trim", "platform_zero", "rezero", "calibrate", "apply", "follow_on"}
 
 EXEMPT = {
     ("host/calrun/calwrites.py", "save_zero"): "the store write of a zero: its callers are trim, zero_from_truth/zero_apply and settle_trim, each under a Stop check or under eng.lock",
@@ -96,16 +95,79 @@ EXEMPT = {
 }
 
 
+# The machine-checked reason per exemption (tests/guard_proof.py): the kind, and the proof is the AST fact of that kind. An exemption without
+# a kind here is PENDING: its reason is still a string, and PENDING may only shrink (a new exemption must come with a proof).
+PROVEN = {
+    ("host/calrun/calwrites.py", "fold_zero_apply"): "delegates",
+    ("host/calrun/caltrim.py", "_update_with_retry"): "publish",
+    ("host/calrun/caltrim.py", "save_snapshot"): "delegates",
+    ("host/calrun/caltrim.py", "_drain"): "delegates",
+    ("host/calrun/rezero.py", "rezero"): "guarded",
+    ("host/calrun/rezero.py", "zero_round"): "guarded",
+    ("host/calrun/rezero.py", "_undo_failed"): "guarded",
+    ("host/calrun/rezero.py", "_commit_zero"): "guarded",
+    ("host/camera/visioncal.py", "measure_tau"): "non_machine",
+    ("host/camera/visioncal.py", "verb"): "non_machine",
+    ("host/camera/visioncal.py", "_store_tau"): "non_machine",
+    ("host/tools/calcli.py", "main"): "offline",
+    ("host/calrun/boardcal.py", "write_lens"): "offline",
+    ("host/calrun/boardcal.py", "main"): "offline",
+    ("host/calrun/skipwatch.py", "main"): "offline",
+    ("host/tools/calcli.py", "cmd_restore"): "offline",
+    ("host/tools/calcli.py", "cmd_restamp"): "offline",
+    ("host/tools/calcli.py", "cmd_trim_discard"): "offline",
+}
+PENDING = {
+    ("host/calrun/calwrites.py", "save_zero"),
+    ("host/calrun/calwrites.py", "settle_trim"),
+    ("host/calrun/zerocheck.py", "run"),
+    ("host/calrun/zerocheck.py", "_mark"),
+    ("host/calrun/rezero.py", "_hold"),
+    ("host/calrun/rezero.py", "reconcile"),
+    ("host/cal/calfile.py", "record"),
+    ("host/cal/calfile.py", "set_section"),
+    ("host/cal/calfile.py", "_write"),
+    ("host/cal/calib.py", "store_write"),
+    ("host/cal/calib.py", "write_host"),
+    ("host/cal/geomstore.py", "write"),
+}
+
+
+def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
+    """A PROVEN exemption must hold its kind's AST fact (tests/guard_proof.py); a PENDING one is a ratchet: it may not be silently proven
+    under a new name, and no new exemption may be added without a kind. An exemption in neither set fails."""
+    import guard_proof as gp
+
+    guarded = {k for k, v in _writers().items() if v}
+    done: set[tuple[str, str]] = set()
+    for key, kind in PROVEN.items():
+        assert key in EXEMPT, f"{key} is proven but not exempt"
+        assert gp.proven(kind, *key, guarded, done), f"{key}: the {kind} proof does not hold"
+        done.add(key)
+    assert set(EXEMPT) == set(PROVEN) | PENDING, f"exempt without a proof or a pending entry: {sorted(set(EXEMPT) - set(PROVEN) - PENDING)}"
+    for key in PENDING:
+        assert not any(gp.proven(k, *key, guarded, done) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine")), (
+            f"{key} now has a proof: move it from PENDING to PROVEN")
+
+
 def _writers() -> dict[tuple[str, str], bool]:
-    """{(file, function): guarded} for every unit (top-level function or method) that writes, closed over its same-module helpers."""
+    """{(file, function): guarded} for every unit (top-level function or method) that writes, closed over its same-module helpers. An
+    `epoch=` hand-off to a callee in another module guards only when that callee is itself guarded somewhere (a fixpoint over the names)."""
+    guarded_names: frozenset[str] = frozenset()
     found: dict[tuple[str, str], bool] = {}
-    for rel in SCANNED:
-        units = {n.name: n for n in unit_defs(ast.parse((ROOT / rel).read_text()))}
-        facts = {name: direct(node) for name, node in units.items()}
-        for name in units:
-            prim, guard = closed(name, facts, frozenset())
-            if prim:
-                found[(rel, name)] = guard
+    for _ in range(4):
+        found = {}
+        for rel in SCANNED:
+            units = {n.name: n for n in unit_defs(ast.parse((ROOT / rel).read_text()))}
+            facts = {name: direct(node) for name, node in units.items()}
+            for name in units:
+                prim, guard = closed(name, facts, frozenset(), guarded_names)
+                if prim:
+                    found[(rel, name)] = guard
+        names = frozenset(n for (_, n), g in found.items() if g)
+        if names == guarded_names:
+            break
+        guarded_names = names
     return found
 
 
@@ -130,35 +192,56 @@ def _commits_under_lock(sub: ast.Call) -> bool:
 
 
 def _call_facts(sub: ast.Call, callees: set[str]) -> tuple[bool, bool]:
-    """One call's (writes, guards), adding its callee (and `epoch:callee` when it is handed the epoch) to `callees`."""
+    """One call's (writes, guards), adding its callee (and `epoch:callee` when it is handed the epoch) to `callees`. Only a commit under a
+    lock guards; an `epoch=` keyword alone does not (closed() credits it only when the callee it names is itself guarded)."""
     name, on_store = _callee(sub)
-    if any(isinstance(a, ast.Name) and a.id == "epoch" for a in [*sub.args, *(k.value for k in sub.keywords)]):
+    if _passes_epoch(sub):
         callees.add("epoch:" + name)
     callees.add(name)
-    prim = name in PRIMITIVES or on_store or (name in GUARD_CALLS and not on_store and len(sub.args) >= 2)  # (an admission commit, `(epoch, lock, write)`, is a write: its unit must be guarded; git's commit() is not)
-    if name == "partial" and sub.args and _ref_name(sub.args[0]) in PRIMITIVES:  # functools.partial(save_zero, ...)
-        prim = True
-    guard = (name in GUARD_CALLS and not on_store and _commits_under_lock(sub)) or (name in ENTRY_POINTS and any(k.arg == "epoch" for k in sub.keywords))
-    return prim, guard
+    return _writes(sub, name, on_store), _guards(sub, name, on_store)
+
+
+def _passes_epoch(sub: ast.Call) -> bool:
+    return any(isinstance(a, ast.Name) and a.id == "epoch" for a in [*sub.args, *(k.value for k in sub.keywords)])
+
+
+def _writes(sub: ast.Call, name: str, on_store: bool) -> bool:
+    """A primitive, a store write, an admission commit (`(epoch, lock, write)`: its unit must be guarded; git's commit() is not), or a
+    partial of a primitive (functools.partial(save_zero, ...))."""
+    return name in PRIMITIVES or on_store or _admission_commit(sub, name, on_store) or _partial_of_primitive(sub, name)
+
+
+def _admission_commit(sub: ast.Call, name: str, on_store: bool) -> bool:
+    return name in GUARD_CALLS and not on_store and len(sub.args) >= 2
+
+
+def _partial_of_primitive(sub: ast.Call, name: str) -> bool:
+    return name == "partial" and bool(sub.args) and _ref_name(sub.args[0]) in PRIMITIVES
+
+
+def _guards(sub: ast.Call, name: str, on_store: bool) -> bool:
+    return name in GUARD_CALLS and not on_store and _commits_under_lock(sub)
 
 
 def _is_alias(sub: ast.AST) -> bool:
     return isinstance(sub, ast.Assign) and isinstance(sub.value, ast.Name) and sub.value.id in PRIMITIVES and isinstance(sub.targets[0], ast.Name)
 
 
-def closed(name: str, facts: dict, seen: frozenset[str]) -> tuple[bool, bool]:
-    """A unit's writes, with its same-module callees' (transitively; `seen` cuts a cycle), and its guard: its own, or a same-module callee's
-    that it hands its `epoch` to (a caller that passes none, as fold_zero_apply does, is not guarded by its callee)."""
+def closed(name: str, facts: dict, seen: frozenset[str], guarded_names: frozenset[str] = frozenset()) -> tuple[bool, bool]:
+    """A unit's writes, with its same-module callees' (transitively; `seen` cuts a cycle), and its guard: its own, or a callee's that it hands
+    its `epoch` to. A callee in this module is judged by its own guard; one in another module counts only by name, when it is guarded
+    (`guarded_names`); a caller that passes no epoch is not guarded by its callee."""
     if name in seen or name not in facts:  # (`seen` is the call path: a cycle ends, a shared helper is judged on every path)
         return False, False
     prim, guard, callees = facts[name]
     path = seen | {name}
     for c in callees:
         if c.startswith("epoch:"):
-            cp, cg = closed(c[len("epoch:") :], facts, path)
-            prim, guard = prim or cp, guard or cg
+            callee = c[len("epoch:") :]
+            cp, cg = closed(callee, facts, path, guarded_names)
+            prim, guard = prim or cp, guard or cg or (callee not in facts and callee in guarded_names)
         else:
-            cp, _ = closed(c, facts, path)
+            cp, _ = closed(c, facts, path, guarded_names)
             prim = prim or cp
     return prim, guard
 

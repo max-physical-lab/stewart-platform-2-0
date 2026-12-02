@@ -40,7 +40,20 @@ def _verdict(src: str, name: str) -> tuple[bool, bool]:
         # `.check(` is not a guard: only the admission helper's `commit` guards
         ("def w(stops, epoch):\n    stops.check(epoch)\n    save_zero()\n", (True, False)),
         ("def w(stops, epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n", (True, True)),
+        # round 20: an epoch= hand-off alone does not guard: a callee in another module is not seen here, so it is no guard
+        ("def w(epoch):\n    other.trim(epoch=epoch)\n    save_zero()\n", (True, False)),
     ],
 )
 def test_the_guard_verdict_on_synthetic_sources(src, expect):
     assert _verdict(src, "w") == expect, src
+
+
+def test_an_epoch_handoff_to_a_guarded_name_in_another_module_guards_only_when_named_guarded():
+    """Mutant (round 20): the cross-module hand-off is credited by name ONLY when that name is a guarded unit; the same call to an
+    unguarded name (or one the scan does not know) is not a guard."""
+    src = "def w(epoch):\n    other.trim(epoch=epoch)\n    save_zero()\n"
+    units = {n.name: n for n in unit_defs(ast.parse(src))}
+    facts = {n: direct(node) for n, node in units.items()}
+    assert closed("w", facts, frozenset(), frozenset({"trim"})) == (True, True)
+    assert closed("w", facts, frozenset(), frozenset({"other"})) == (True, False)
+    assert closed("w", facts, frozenset(), frozenset()) == (True, False)

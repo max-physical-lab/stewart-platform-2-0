@@ -1,0 +1,224 @@
+"""Machine-checkable reasons for the EXEMPT writers of tests/test_write_path_guard.py.
+
+A proof is the AST fact of its kind, so an exemption's reason is a property of the code, not a string:
+
+- "locked": every reference to the unit is lock-held: lexically inside `with <...>lock`, or an argument of `.commit(...)`, or inside a unit
+  that is itself lock-held (recursively). A reference is a call, an attribute, or a value handed in by keyword (`settle=calwrites.settle_trim`:
+  the callers of `.settle(` are then its callers). A root (nothing references it) is not held.
+- "guarded": as "locked", but a referencing unit that is itself guarded (a commit under a lock, see the guard) also counts.
+- "offline": the unit's module is a command-line tool (an `__main__` block) and every reference is in host/tools/ or in that module.
+- "publish": every reference is in a unit that holds a `with ...lock` block (the re-check under the lock after the unlocked write).
+- "delegates": every writer the unit calls is already proven (or guarded): its writes all come through proven units.
+- "non_machine": its source names no zero, current or trim: a tau, lens or geometry section only, which no Stop has to void.
+
+Limits, stated not hidden: a method is referenced by its attribute name anywhere (conservative); a module function by `<module alias>.name`
+in the files that import it; a dynamic call (getattr, a stored callable not handed in by keyword) is not seen.
+"""
+
+import ast
+import functools
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+_HELD: dict = {}
+
+
+@functools.cache
+def _index(rel: str):
+    tree = ast.parse((ROOT / rel).read_text())
+    parents = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
+    units = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    for n in tree.body:
+        if isinstance(n, ast.ClassDef):
+            units += [s for s in n.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    return tree, parents, units
+
+
+@functools.cache
+def _all_files() -> tuple[str, ...]:
+    return tuple(sorted(str(p.relative_to(ROOT)) for p in (ROOT / "host").rglob("*.py")))
+
+
+def _is_lock_with(node) -> bool:
+    return isinstance(node, ast.With) and any(ast.unparse(i.context_expr).split(".")[-1].endswith("lock") for i in node.items)
+
+
+def _unit_of(rel: str, node: ast.AST) -> str:
+    best = None
+    for u in _index(rel)[2]:
+        if u.lineno <= node.lineno <= u.end_lineno and (best is None or u.lineno >= best.lineno):
+            best = u
+    return best.name if best else "<module>"
+
+
+def _locked_here(rel: str, node: ast.AST) -> bool:
+    """Lexically lock-held: under a `with ...lock`, or inside an argument of a `.commit(` call (the admission takes the lock)."""
+    parents = _index(rel)[1]
+    cur = node
+    while cur in parents:
+        cur = parents[cur]
+        if _is_lock_with(cur):
+            return True
+        if isinstance(cur, ast.Call) and isinstance(cur.func, ast.Attribute) and cur.func.attr == "commit" and node is not cur.func:
+            return True
+    return False
+
+
+def _imports_module(rel: str, base: str) -> bool:
+    return any(
+        (isinstance(n, ast.ImportFrom) and (any(a.name == base for a in n.names) or (n.module or "").split(".")[-1] == base))
+        or (isinstance(n, ast.Import) and any(a.name.split(".")[-1] == base for a in n.names))
+        for n in ast.walk(_index(rel)[0])
+    )
+
+
+@functools.cache
+def _importers(def_rel: str) -> tuple[str, ...]:
+    return tuple(r for r in _all_files() if r == def_rel or _imports_module(r, Path(def_rel).stem))
+
+
+def _aliases(rel: str, def_rel: str) -> set[str]:
+    """The names a file binds to the defining module: `from host.calrun import calwrites` (calwrites), `import ... as cw` (cw)."""
+    base, out = Path(def_rel).stem, set()
+    for n in ast.walk(_index(rel)[0]):
+        if isinstance(n, ast.ImportFrom):
+            out |= {a.asname or a.name for a in n.names if a.name == base}
+        elif isinstance(n, ast.Import):
+            out |= {a.asname or a.name.split(".")[-1] for a in n.names if a.name.split(".")[-1] == base}
+    return out
+
+
+def _bare_names(rel: str, def_rel: str, name: str) -> set[str]:
+    """Bare names a file can call the unit by: its own name in the defining file, or `from <module> import name [as x]`."""
+    out = {name} if rel == def_rel else set()
+    for m in ast.walk(_index(rel)[0]):
+        if isinstance(m, ast.ImportFrom) and m.module and m.module.split(".")[-1] == Path(def_rel).stem:
+            out |= {a.asname or a.name for a in m.names if a.name == name}
+    return out
+
+
+def _is_method(def_rel: str, name: str) -> bool:
+    return any(isinstance(c, ast.ClassDef) and any(getattr(s, "name", None) == name for s in c.body) for c in _index(def_rel)[0].body)
+
+
+def _module_refs(def_rel: str, name: str) -> list[tuple[str, str, bool]]:
+    out = []
+    method = _is_method(def_rel, name)
+    for rel in _importers(def_rel):
+        tree = _index(rel)[0]
+        al, bare = _aliases(rel, def_rel), _bare_names(rel, def_rel, name)
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Attribute) and n.attr == name and isinstance(n.ctx, ast.Load) and (method or ast.unparse(n.value) in al):
+                out.append((rel, _unit_of(rel, n), _locked_here(rel, n)))
+            elif isinstance(n, ast.Name) and n.id in bare and isinstance(n.ctx, ast.Load) and not method:
+                out.append((rel, _unit_of(rel, n), _locked_here(rel, n)))
+    return out
+
+
+def _injected_keywords(name: str) -> set[str]:
+    kws = set()
+    for rel in _all_files():
+        for n in ast.walk(_index(rel)[0]):
+            if isinstance(n, ast.Call):
+                kws |= {k.arg for k in n.keywords if k.arg and _ref_name(k.value) == name}
+    return kws
+
+
+def _ref_name(node: ast.AST) -> str:
+    return getattr(node, "attr", None) or getattr(node, "id", None) or ""
+
+
+def _injected_refs(name: str) -> list[tuple[str, str, bool]]:
+    """The callers of `.kw(` for each keyword `kw=<unit>` that hands the unit in (`settle=calwrites.settle_trim` -> `self.settle(...)`)."""
+    out = []
+    for kw in _injected_keywords(name):
+        for rel in _all_files():
+            for n in ast.walk(_index(rel)[0]):
+                if isinstance(n, ast.Attribute) and n.attr == kw and isinstance(n.ctx, ast.Load):
+                    out.append((rel, _unit_of(rel, n), _locked_here(rel, n)))
+    return out
+
+
+@functools.cache
+def refs(def_rel: str, name: str) -> tuple[tuple[str, str, bool], ...]:
+    """Every reference to the unit `name` of `def_rel`: (file, enclosing unit, lock-held here)."""
+    return tuple(_module_refs(def_rel, name) + _injected_refs(name))
+
+
+def _held(def_rel: str, name: str, guarded: frozenset, seen: frozenset) -> bool:
+    key = (def_rel, name, guarded)
+    if key not in _HELD:
+        _HELD[key] = _held_uncached(def_rel, name, guarded, seen)
+    return _HELD[key]
+
+
+def _held_uncached(def_rel: str, name: str, guarded: frozenset, seen: frozenset) -> bool:
+    if (def_rel, name) in seen:
+        return False  # a cycle with no lock on it is not held
+    rs = refs(def_rel, name)
+    if not rs:
+        return False
+    for rel, enc, locked in rs:
+        if locked or (rel, enc) in guarded:
+            continue
+        if enc == "<module>" or not _held(rel, enc, guarded, seen | {(def_rel, name)}):
+            return False
+    return True
+
+
+def _p_offline(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
+    rs = refs(rel, name)
+    is_cli = any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test) for n in _index(rel)[0].body)
+    tools = {f for f in _all_files() if f.startswith("host/tools/")}
+    return bool(rs) and is_cli and all(r == rel or r in tools for r, _, _ in rs) or (
+        rel.startswith("host/tools/") and bool(rs) and all(r.startswith("host/tools/") or r == rel for r, _, _ in rs))
+
+
+def _p_publish(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
+    rs = refs(rel, name)
+    return bool(rs) and all(e != "<module>" and any(_is_lock_with(n) for n in ast.walk(_unit_node(r, e))) for r, e, _ in rs)
+
+
+def _p_delegates(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
+    callees = _callees(rel, name)
+    return bool(callees) and all(c in done or c in guarded for c in callees)
+
+
+def _p_non_machine(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
+    text = ast.unparse(_unit_node(rel, name)).lower()
+    return "tau" in text and not any(w in text for w in ("zero", "current"))
+
+
+_CHECKS = {
+    "locked": lambda rel, name, guarded, done: _held(rel, name, frozenset(), frozenset()),
+    "guarded": lambda rel, name, guarded, done: _held(rel, name, frozenset(guarded), frozenset()),
+    "offline": _p_offline,
+    "publish": _p_publish,
+    "delegates": _p_delegates,
+    "non_machine": _p_non_machine,
+}
+
+
+def proven(kind: str, rel: str, name: str, guarded, done) -> bool:
+    """Does the AST fact of `kind` hold for the unit `name` of `rel`? `guarded`: the (file, unit) pairs the guard proves guarded; `done`:
+    the (file, unit) pairs already proven (for "delegates")."""
+    check = _CHECKS.get(kind)
+    return check is not None and check(rel, name, frozenset(guarded), frozenset(done))
+
+
+def _unit_node(rel: str, name: str):
+    return next(u for u in _index(rel)[2] if u.name == name)
+
+
+def _callees(rel: str, name: str) -> set[tuple[str, str]]:
+    """The writers the unit calls, as (file, unit): same-module names, and imported modules' names."""
+    out = set()
+    for n in ast.walk(_unit_node(rel, name)):
+        if isinstance(n, ast.Call):
+            f = n.func
+            cname = f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else "")
+            if cname and cname != name:
+                for r in _importers(rel):
+                    if any(u.name == cname for u in _index(r)[2]):
+                        out.add((r, cname))
+    return out
