@@ -16,7 +16,7 @@
 set -u
 STATE=$HOME/sp2-state/runs
 rec() { echo "$STATE/$1"; }
-jesc() { printf '%s' "$1" | tr '\n\t' '  ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+jesc() { printf '%s' "$1" | perl -0777 -pe 's/\\/\\\\/g; s/"/\\"/g; s/\n/\\n/g; s/\t/\\t/g; s/\r/\\r/g'; }  # a JSON string: newline, tab, CR escaped so jq decodes the exact bytes (the record is what --rerun replays)
 alive() { [ -n "$1" ] && kill -0 -- "-$1" 2>/dev/null; }
 pgid_of() { cat "$(rec "$1")/pgid" 2>/dev/null | tr -d ' \n'; }
 

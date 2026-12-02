@@ -154,3 +154,15 @@ def test_a_fast_writer_is_followed_without_repeats(tmp_path):
     until(lambda: out.eof)
     ticks = [x for x in bytes(out.buf).splitlines() if x.startswith(b"tick ")]
     assert ticks == [f"tick {i}".encode() for i in range(1, n + 1)]
+
+
+def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path):
+    """jesc used to turn a newline into a space, so --rerun (jq .cmd of meta.json) ran a different command. The record must decode to the
+    original bytes: newlines and tabs escaped, and the job's own text unchanged."""
+    home = tmp_path / "home"
+    cmd = 'cd x\nmake\tall "quoted" back\\slash'
+    env = {**os.environ, "HOME": str(home)}
+    subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "start", "rr-1", "/nonexistent", "deadbeef", "deadbee", "1", "",
+                    cmd, "true", ""], check=True, env=env, capture_output=True, text=True)
+    meta = subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "meta", "rr-1"], check=True, env=env, capture_output=True, text=True).stdout
+    assert json.loads(meta)["cmd"] == cmd
