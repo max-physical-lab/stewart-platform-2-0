@@ -1,3 +1,5 @@
+// Size: 305 lines, over the 150 target (Phase 9 checked, kept whole): makeDesk is one closure: the windows, the saved layout, the strip view and
+// z are read by the layout solver (arrange, fit, resolve), the gestures (step, add) and the persistence (save); a split passes them as parameters.
 // The control page's desk: every card and panel is a window over the view (look/desk.css). Dragged by its grip or title
 // (win/drag.js); ⤢/⤡ toggles its two sizes (the smallest open one, the largest), × takes it off (onClose: the Components menu).
 // Math: win/geometry.js; overlap rules: win/layout.js. The plan lays the shown ones out (columns and a bottom row) whenever one is

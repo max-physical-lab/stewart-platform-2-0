@@ -1,4 +1,5 @@
-// Size: 192 lines, over the 150 target: makeTarget is one state machine whose invariants live in one closure; the verdict protocol is verdict.js.
+// Size: 194 lines, over the 150 target: makeTarget is one state machine whose invariants live in one closure (the latest input, the target and
+// lastOk); the verdict protocol is verdict.js.
 // The Target's decisions (control/pose.js), the one owner of them: what the
 // target is, what the ghost shows, which pose the host is asked about. No
 // IK in the browser (CLAUDE.md rule 6): whether a pose closes is the host's

@@ -1,3 +1,5 @@
+// Size: 169 lines, over the 150 target (Phase 9 checked, kept whole): makeConsole is one card whose rows read the same state (acting, logMax,
+// top, kMax, held, why, said, toolSeg); each row's lock and words are closures over it.
 // The control page's console (look/console.css): one fixed card at the top right, the same size and place whatever
 // happens — no control appears, moves or reflows when a lock, a refusal or a load comes; each has its own room. Its rows,
 // top to bottom, in the order a person reads a machine before touching it:
