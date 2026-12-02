@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { defaultOf, layoutOf, WINDOW_IDS } from '../../web/control/window/registry.js';
 import { classifyDesk, summarize } from './deskcheck.mjs';
+import { powerStepInPage } from './powerstep.mjs';
 const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -95,10 +96,23 @@ try {
     new MutationObserver(() => { if (window.__first == null && window.__press) window.__first = { frame: window.__frame - window.__press.frame, ms: performance.now() - window.__press.ms }; })
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   });
-  // Run is the Script mode's control, and Script is locked while the power is off (the mode's title says so): enable the drives (the emulator),
-  // then choose Script; Run shows after that (the desk check above is unchanged)
-  await page.locator('button[data-verb="power.enable"]').click({ timeout: 10000 });
-  await page.waitForFunction(() => document.querySelector('[data-mode="script"]')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 90000 });
+  // Run is the Script mode's control, and Script is locked while the power is off (the mode's title says so): enable the drives (the emulator,
+  // which starts cold: `--booted` is not passed), then choose Script; Run shows after that (the desk check above is unchanged)
+  let powerFrom = null; // 'enable' (a cold machine was enabled) | 'on' (already on): reported by the PASS line
+  // The power step waits for the page's own readiness (the gate's enabled controls: powerstep.mjs), bounded: a host that never reaches the page
+  // fails here with what the controls said, not with a click on a control that was not yet enabled
+  const step = await page.waitForFunction(powerStepInPage, null, { timeout: 60000 }).catch(async (e) => {
+    const why = await page.evaluate(() => {
+      const en = document.querySelector('button[data-verb="power.enable"]'), sc = document.querySelector('[data-mode="script"]');
+      return `Enable aria-disabled=${en?.getAttribute('aria-disabled')} "${en?.title ?? ''}", Script aria-disabled=${sc?.getAttribute('aria-disabled')}`;
+    });
+    throw new Error(`the page offered neither Enable nor Script within 60 s (${why}): the host's readiness did not reach the page (${String(e.message).split('\n')[0]})`);
+  });
+  powerFrom = await step.jsonValue();
+  if (powerFrom === 'enable') {
+    await page.locator('button[data-verb="power.enable"]').click({ timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('[data-mode="script"]')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 90000 });
+  }
   await page.locator('[data-mode="script"]').click({ timeout: 10000 });
   const run = page.locator('button[data-widget="script.run"]');
   await run.waitFor({ state: 'visible', timeout: 30000 }).catch((e) => { throw new Error(`the Run button is not visible (desk: ${desk}): ${String(e.message).split('\n')[0]}`); });
@@ -155,7 +169,7 @@ try {
   const { first, timeline } = await page.evaluate(() => ({ first: window.__first, timeline: window.__timeline }));
   if (!first) throw new Error('no visible change after the Run press');
   if (first.frame > 1) throw new Error(`first visible feedback ${first.frame} frames after the press (limit 1)`);
-  console.log(`PASS test:smoke: Run -> first visible feedback at frame +${first.frame} (${first.ms.toFixed(0)} ms); ${DESK_IDS.length} desk windows: ${desk}; ${pageErrors.length} page errors`);
+  console.log(`PASS test:smoke: power ${powerFrom === 'enable' ? 'enabled from cold' : 'already on'}; Run -> first visible feedback at frame +${first.frame} (${first.ms.toFixed(0)} ms); ${DESK_IDS.length} desk windows: ${desk}; ${pageErrors.length} page errors`);
   if (RECORD) {
     mkdirSync(RECORD, { recursive: true });
     writeFileSync(join(RECORD, 'desk.json'), JSON.stringify({ table, rows }, null, 2));
