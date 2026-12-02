@@ -81,8 +81,8 @@ class World:
         def served(ts):
             body = payload() if callable(payload) else payload
             frame = c.make(self.addr[leg], body)
-            end = bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
-            self.fw.bus_busy((self.addr[leg] - 1) // 3, end)  # the Python bus knows a reply from the moment the drive sends it
+            bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
+            # (no bus_busy here: the board learns of a reply only at its last bit, in can_rx; the wire's busy mark is the core's to set)
         return served
 
     def _arrive(self, leg: int, d: bytes):

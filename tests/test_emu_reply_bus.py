@@ -1,0 +1,52 @@
+"""The emulator's reply path against what the board knows (host/emu/world.py _reply, firmware/g474/src/hal_core.c frame_end): a drive's
+reply marks its bus busy to the core only at its last bit (fw_can_rx), and the receive interrupt may run up to one intermission before a
+frame's end. The sim never delivered early, so only the C unit test (ut_bus.c) covered that path; here the same reply, delivered early,
+must leave the core's tick where an on-time delivery does."""
+
+import numpy as np
+
+from hw import can
+from host.emu.world import World
+from tests.conftest import cold_clocks
+from tests.g474c.world import cal_and_start
+
+BUS_FREE = 109  # sl_core_get's `f->bus[i].free`
+INTERMISSION = 3 / can.CAN_BIT_RATE  # s: three bit times, the least the wire keeps between frames
+
+
+def _world(seed: int = 3) -> World:
+    rng = np.random.default_rng(seed)
+    clocks = cold_clocks(seed)
+    abs0, cal, theta0 = cal_and_start(clocks, rng)
+    return World(abs0, cal, theta0, clocks)
+
+
+def _reply(w: World) -> float:
+    """Drive 0 answers a 0x31 read: the reply is queued on its bus. -> its last bit's time."""
+    served = w._reply(0, bytes([0x31]) + (0x123456).to_bytes(6, "big"))
+    w.now = 0.0
+    served(0.0)
+    return w.buses[0].flight[0][0]
+
+
+def test_a_reply_marks_its_bus_busy_to_the_core_only_at_its_last_bit():
+    w = _world()
+    end = _reply(w)
+    assert w.fw.get(BUS_FREE, 0) < end  # the board has not seen the reply yet: nothing on the wire for it
+    w.now = end
+    w.buses[0].step(end)
+    assert w.fw.get(BUS_FREE, 0) == end
+
+
+def test_a_reply_delivered_up_to_an_intermission_early_is_timed_as_on_time():
+    def tick(early: bool):
+        w = _world()
+        end = _reply(w)
+        w.now = end - INTERMISSION if early else end  # the receive interrupt runs before the frame's end
+        w.buses[0].step(end)
+        s = w.snap()
+        return s["phase"][0], s["period"][0]
+
+    on_time, early = tick(False), tick(True)
+    assert not np.isnan(on_time[0])  # a sample was taken
+    assert early == on_time

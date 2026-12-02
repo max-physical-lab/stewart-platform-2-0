@@ -191,6 +191,37 @@ static void a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins(voi
     CHECK(w.f.leg[0].tick.v == v0);
 }
 
+/* a drive's reply that began one tick (100 ns) behind our frame's end waited for it too: the board's clock steps by whole ticks, and the
+ * port's end and the reply's first bit need not agree to the nanosecond (a waited reply is not a sample: a sample would be off by the wait) */
+static void a_reply_one_tick_behind_our_frame_end_waited_for_it(void) {
+    start(false, 0, NAN);
+    fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
+    fw_frame f5 = {.id = 1, .dlc = 8};
+    double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE;
+    CHECK(fw_tx(&w.f, 0, &f5) && b->free == end);
+    uint8_t p[7] = {0x31, 0, 0, 0, 0, 0x12, 0x34};
+    fw_frame r;
+    can42d_make(&r, 1, p, 7);
+    double rb = (double)fw_can_bits(1, r.dlc, r.d) / FW_CAN_RATE;
+    uint32_t v0 = w.f.leg[0].tick.v;
+    fw_can_rx(&w.f, w.now, 0, r.d, r.dlc, end + 1e-7 + rb); /* its first bit one tick after ours ended */
+    CHECK(w.f.leg[0].tick.v == v0);
+}
+
+/* the port's TX-complete report of our frame keeps a busy mark that is later than the frame's end (a drive's reply the port was told of
+ * already): the wire is busy until the later of the two, never the earlier */
+static void a_busy_mark_later_than_our_frame_end_survives_its_tx_done(void) {
+    start(false, 0, NAN);
+    fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
+    fw_frame f5 = {.id = 1, .dlc = 8};
+    double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE;
+    CHECK(fw_tx(&w.f, 0, &f5) && b->free == end);
+    double later = end + 1e-3;
+    fw_bus_busy(&w.f, fw_bus_of(&w.f, 0), later);
+    fw_tx_done(&w.f, fw_bus_of(&w.f, 0), end);
+    CHECK(b->free == later);
+}
+
 /* a frame the port refuses (FIFO full, or the bus recovering from bus-off) is not on the wire: it books neither the wire's
  * busy time nor a span */
 static void a_refused_frame_books_nothing(void) {
@@ -281,6 +312,8 @@ void ut_bus(void) {
     the_unhardened_core_is_the_pythons_it_does_not_wait();
     a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_to_have_waited();
     a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins();
+    a_reply_one_tick_behind_our_frame_end_waited_for_it();
+    a_busy_mark_later_than_our_frame_end_survives_its_tx_done();
     a_refused_frame_books_nothing();
     reports_come_back_to_their_frames_oldest_first();
     an_overflowed_record_corrects_nothing_until_the_queue_drains();

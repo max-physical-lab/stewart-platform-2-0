@@ -100,7 +100,7 @@ void fw_tx_done(fw_t *f, int bus, double t_end) {
     double dt;
     if (fw_txq_pop(b, &seq, &dt)) span_set(b, seq, t_end - dt, t_end);
     if (--b->txq == 0) {
-        b->free = t_end;
+        if (t_end > b->free) b->free = t_end; /* a busy mark later than the frame's end (fw_bus_busy) stands: the wire is busy to the later of the two */
         fw_txq_clear(b);
     }
 }
@@ -188,7 +188,7 @@ void fw_reply_tick(fw_t *f, int i, double start, double tr, bool current) {
         found = false;
         for (int j = 0; j < b->span_len; j++) {
             int e = (b->span_h + j) % FW_WIRES;
-            if (fabs(b->span_e[e] - lo) < 1e-9) {
+            if (fabs(b->span_e[e] - lo) < FW_WAIT_TOL) {
                 lo = b->span_s[e];
                 found = true;
                 break;

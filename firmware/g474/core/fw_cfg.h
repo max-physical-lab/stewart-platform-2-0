@@ -38,6 +38,9 @@ static inline int64_t fw_ord(double x) {
 #define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 
 #define FW_CAN_RATE 500e3 /* bit/s (hw/can.py CAN_BIT_RATE) */
+/* a drive's reply whose first bit lies within this of another frame's end began where that frame ended: it waited for the bus (fw_reply_tick).
+ * One bit, not the clock's tick: the port's end and the reply's SOF are whole ticks but may differ by a tick at the frame's edge */
+#define FW_WAIT_TOL (1.0 / FW_CAN_RATE)
 /* a classic frame of n data bytes with 10 % stuffing: the board's own TX prediction, before the frame is on the wire (a frame seen on it is timed exactly: fw_can_bits; the TX-complete report corrects `free`) */
 #define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / FW_CAN_RATE)
 /* FW_FT for the lengths 0..8 as compile-time constants: the same doubles, without the divide at run time */
