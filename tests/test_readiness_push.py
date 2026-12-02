@@ -206,3 +206,62 @@ def test_the_pushed_document_matches_the_page_schema():
     v = Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": "#/$defs/readiness_msg"})
     assert [e.message for e in v.iter_errors(msg)] == []
     assert json.loads(json.dumps(msg)) == msg  # plain JSON on the wire
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("emit broke"), TypeError("not serialisable")])
+def test_an_out_that_raises_never_escapes_and_the_rev_is_resent(exc, capsys):
+    """BLOCK 1: `out` (the emit) is inside the push's guard. A failure is printed once, the revision is not marked sent, and it is sent
+    again on the next push that can emit."""
+    live = _live(_session("on"))
+    state = {"boom": True}
+    got: list[dict] = []
+
+    def out(m: dict) -> None:
+        if state["boom"]:
+            raise exc
+        got.append(m)
+
+    live.ready.push(live, out)  # must not raise
+    live.ready.push(live, out)  # the same content, still failing: printed once
+    assert got == []
+    assert capsys.readouterr().err.count(f"readiness: {type(exc).__name__}: {exc}") == 1
+    state["boom"] = False
+    live.ready.push(live, out)  # not marked sent when out failed: the document goes out now
+    assert [m["type"] for m in got] == ["readiness"]
+
+
+def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys):
+    """BLOCK 2: the frame loop survives an emit that raises for readiness: the thread lives, no fatal, no frame error, and the document
+    is resent once the emit works again."""
+    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+    state = {"boom": True}
+    out: list[dict] = []
+
+    def emit(m: dict) -> None:
+        if m["type"] == "readiness" and state["boom"]:
+            raise RuntimeError("emit broke")
+        out.append(m)
+
+    live: Any = object.__new__(reallive.RealLive)
+    live._stop, live._out, live.late_frames, live.ready = threading.Event(), emit, 0, readypush.ReadyPush()
+    live.gate = SimpleNamespace(watched=True)
+    live.session = _session("on")
+    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
+    live._die = lambda why: out.append({"type": "fatal", "why": why})
+    thread = threading.Thread(target=live._frames, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 5
+        while sum(m["type"] == "frame" for m in out) < 10 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert thread.is_alive(), "the frame thread died on a readiness emit"
+        state["boom"] = False
+        while not any(m["type"] == "readiness" for m in out) and time.monotonic() < deadline + 5:
+            time.sleep(0.01)
+    finally:
+        live._stop.set()
+        thread.join(5)
+    kinds = [m["type"] for m in out]
+    assert "fatal" not in kinds and "error" not in kinds, kinds
+    assert kinds.count("readiness") == 1 and sum(k == "frame" for k in kinds) >= 10
+    assert capsys.readouterr().err.count("readiness: RuntimeError: emit broke") == 1
