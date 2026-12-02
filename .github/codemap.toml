@@ -26,4 +26,4 @@ paths = ["host/emu", "firmware", "plant", "hw"]
 [[zone]]
 id = "around"
 caption = "5 · AROUND IT  周邊"
-paths = ["tests", "tools", "deploy", "core", "design", "typings"]
+paths = ["tests", "tools", "deploy", "core", "design", "typings", "docs"]
