@@ -121,3 +121,53 @@ test('two refused reads keep the line until both have replied: a reply to one do
   w.p.reply({ type: 'cal', action: 'status', data: { rev: 1, legmap: [], zero: [], turns: [], current_ma: [] } });
   assert.equal(lineOf(w.cfg()), undefined);
 });
+
+// Round 5 (review): the window's line shows the last refused read still refused (not blank, not a recovered read's stale text); a hello
+// forgets the refusals of reads it no longer polls; a Vision press clears its own refusal and not the poll's.
+const leafOf = (w) => all(w.cfg().body).map((n) => String(n.textContent ?? '')).filter((t) => /not on this machine|limit/.test(t))
+  .sort((a, b) => a.length - b.length)[0] ?? ''; // the shortest text that holds the message is the line itself (its parents hold more)
+const bounded = (rows) => rows.map((r) => (r.type === 'cal' && r.action === 'history' ? { ...r, bounds: { limit: [1, 10] } } : r));
+
+test('a reply to the last refused read leaves the line on the other refused read\'s text, not blank', (t) => {
+  const w = panelWith(t, bounded(without('cal', 'status')));
+  w.p.active(true);
+  assert.match(leafOf(w), /limit/, 'history is the last refused read: its text is shown');
+  w.p.reply({ type: 'cal', action: 'history', data: [] });
+  assert.equal(leafOf(w), 'not on this machine', 'the status refusal, still refused, is shown');
+});
+
+test('a hello forgets the refusals: a read that has its row now leaves no refusal on the line', (t) => {
+  const w = panelWith(t, without('cal', 'status'));
+  w.p.active(true);
+  assert.equal(leafOf(w), 'not on this machine');
+  setVerbs(VERB_ROWS); // the host now has the row
+  w.p.hello({ verbs: [] });
+  assert.equal(leafOf(w), '', 'the stale refusal is gone with the hello');
+});
+
+test('a Vision press clears its own refusal, not the poll\'s refusal on the same line', (t) => {
+  globalThis.localStorage = { getItem: () => 'vision', setItem() {} };
+  t.after(() => { globalThis.localStorage = undefined; });
+  const w = panelWith(t, without('cal', 'vision'));
+  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] });
+  w.p.active(true);
+  assert.equal(leafOf(w), 'not on this machine', 'the poll is refused');
+  const measure = all(w.cfg().body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Measure');
+  assert.ok(measure, 'the Measure button is on the card');
+  measure.dispatch('click');
+  assert.ok(w.sent.some((m) => m.action === 'vision.measure'), 'the press was sent');
+  assert.equal(leafOf(w), 'not on this machine', 'the press did not blank the poll\'s refusal');
+});
+
+test('a mode change forgets the refusals: the Manual line is blank once the window shows Vision', (t) => {
+  globalThis.localStorage = { getItem: () => 'manual', setItem() {} };
+  t.after(() => { globalThis.localStorage = undefined; });
+  const w = panelWith(t, without('cal', 'status'));
+  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] });
+  w.p.active(true);
+  assert.equal(leafOf(w), 'not on this machine', 'Manual\'s status read is refused');
+  const vision = all(w.cfg().body).find((n) => n.getAttribute?.('data-mode') === 'vision');
+  assert.ok(vision, 'the Vision mode is on the card');
+  vision.dispatch('click');
+  assert.equal(leafOf(w), '', 'the Manual refusal is not kept once Vision is shown');
+});

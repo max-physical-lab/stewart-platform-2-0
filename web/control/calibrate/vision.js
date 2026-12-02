@@ -37,18 +37,23 @@ export function visionCal({ send, onRefuse }) {
     series: [{ get: (s) => s.px, color: '--panel-ink', label: (s) => `rms ${num(s.px, 2)}` }] });
 
   const board = el('p', { class: 'cal-board', role: 'status' }, '–');
-  // a refused press is said on this card's own line; each press clears it first
-  const said = note(), refuse = (r) => said.set(r.message, 'bad');
+  // a refused press is said on this card's own line; each press clears its own refusal only. The poll's refusal (onRefuse: the panel's
+  // reads, say) stays on the line until a reply to it: a press does not blank it
+  const said = note();
+  let pressMsg = '', pollMsg = '';
+  const showSaid = () => { const m = pressMsg || pollMsg; said.set(m, m ? 'bad' : undefined); };
+  const pressRefuse = (r) => { pressMsg = r.message; showSaid(); };
+  const pressClear = () => { pressMsg = ''; showSaid(); };
   const sw = liveSwitch({ titles: { live: 'measure back to back: the timeline', off: 'measure on a press' },
-    onChange: (on) => { said.set(''); cmd.run(send, 'cal', 'vision.live', { on }, refuse); } });
+    onChange: (on) => { pressClear(); cmd.run(send, 'cal', 'vision.live', { on }, pressRefuse); } });
   tag(sw.root, 'cal.vision.live', 'cal-vision-live');
   let following = false; // the host's: the button shows it on each reply (paintFollow); a press only asks for the change
   const follow = toggle({ label: 'Follow', size: 'sm', attrs: { class: 'cal-follow' },
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
-    onChange: (on) => { follow.set(following); said.set(''); cmd.run(send, 'calrun', 'vision.follow', { on }, refuse); } });
+    onChange: (on) => { follow.set(following); pressClear(); cmd.run(send, 'calrun', 'vision.follow', { on }, pressRefuse); } });
   tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow');
   const followLine = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
-  const measure = tag(button('Measure', () => { said.set(''); cmd.run(send, 'cal', 'vision.measure', {}, refuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
+  const measure = tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
@@ -62,10 +67,10 @@ export function visionCal({ send, onRefuse }) {
     button('JSON', () => save(`vision-${stamp()}.json`, 'application/json', JSON.stringify(rows, null, 1)), { size: 'sm', title: 'every row this page has seen' }),
     button('CSV', () => save(`vision-${stamp()}.csv`, 'text/csv', csv()), { size: 'sm', title: 'every row this page has seen' }));
 
-  const calib = tag(button('Calibrate', () => { said.set(''); cmd.run(send, 'calrun', 'vision.apply', {}, refuse); }, { variant: 'primary', attrs: { hidden: '' },
+  const calib = tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply');
   const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
-  const tauBtn = tag(button('Measure τ', () => { said.set(''); cmd.run(send, 'cal', 'vision.tau', {}, refuse); }, { size: 'sm',
+  const tauBtn = tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau');
   const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
   const busy = progressRow();
@@ -126,7 +131,7 @@ export function visionCal({ send, onRefuse }) {
   return {
     root,
     /** a poll the host refuses: this card's own line (shown in Vision mode); '' clears it */
-    say: (msg) => said.set(msg, msg ? 'bad' : undefined),
+    say: (msg) => { pollMsg = msg; showSaid(); },
     /** poll: the rows after the last one seen */
     read,
     /** cal.vision* reply data: {live, busy, last, rows, trust_px, limit_deg, progress, result, tau, follow} */

@@ -27,10 +27,13 @@ export function calibratePanel(desk, { send }) {
   const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send });
   const said = note(); // the Manual section's status line: a poll the host's rows refuse says so here, once (not on the Now panel every POLL_MS)
   const manualSink = { say: (msg) => said.set(msg, msg ? 'bad' : undefined) };
-  // the refused reads, by action: a status line clears once none of its reads is refused (a reply to one read does not clear another's)
-  const refused = new Set();
+  // the refused reads, by action, each with its text: a sink shows the last one still refused on it, so a recovered read leaves the
+  // line on the next refused read's text (not blank, not stale); a mode change or a hello forgets them (a read no longer polled)
+  const refusals = new Map();
   const sinkOf = (action) => (action === 'vision' ? vision : manualSink); // Vision's poll says on the Vision card (shown there), the rest on Manual
-  const refuse = (action) => (r) => { refused.add(action); sinkOf(action).say(r.message); };
+  const showOn = (s) => { const left = [...refusals].filter(([a]) => sinkOf(a) === s); s.say(left.at(-1)?.[1] ?? ''); };
+  const refuse = (action) => (r) => { refusals.delete(action); refusals.set(action, r.message); showOn(sinkOf(action)); };
+  const forget = () => { refusals.clear(); manualSink.say(''); vision.say(''); };
   const vision = visionCal({ send, onRefuse: refuse('vision') });
   const manual = el('section', { class: 'cal-manual' }, said.root, legs.root, hist.root, jobs.root);
   const modes = seg({ options: [
@@ -64,6 +67,7 @@ export function calibratePanel(desk, { send }) {
   function pick(m) {
     if (m === mode || (m === 'vision' && !hasVision)) return;
     mode = m;
+    forget();
     try { localStorage.setItem(KEY, m); } catch { /* private window */ }
     paint();
     poll();
@@ -73,6 +77,7 @@ export function calibratePanel(desk, { send }) {
     /** hello: whether this machine has the vision calibration (hello.verbs: cal.vision) */
     hello(m) {
       hasVision = !!has(m, 'cal', 'vision');
+      forget(); // the rows are the new hello's: an earlier refusal is not the same read's
       paint();
       poll();
     },
@@ -84,7 +89,7 @@ export function calibratePanel(desk, { send }) {
     },
     /** a reply from the host: cal (a read's data) or calrun (a write's ok; the reads follow it) */
     reply(m) {
-      if (m.type === 'cal' && refused.delete(m.action)) { const s = sinkOf(m.action); if (![...refused].some((a) => sinkOf(a) === s)) s.say(''); }
+      if (m.type === 'cal' && refusals.has(m.action)) { const s = sinkOf(m.action); refusals.delete(m.action); showOn(s); }
       if (m.type === 'cal' && String(m.action).startsWith('vision')) vision.update(m.data);
       else if (m.type === 'cal' && m.action === 'status') { st = m.data; legs.update(st); }
       else if (m.type === 'cal' && m.action === 'job') { job = m.data; jobs.update(job); }
