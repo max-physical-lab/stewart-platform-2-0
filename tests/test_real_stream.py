@@ -84,7 +84,7 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     session = SimpleNamespace(host=SimpleNamespace(mode=mode), runner=SimpleNamespace(lock=threading.Lock()))
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
-    live = SimpleNamespace(session=session, wall=wall, admitted_epoch=lambda: 0, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
+    live = SimpleNamespace(session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
     streamverb._platform(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
     assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(mode.filter.target, 0)  # (the mode moves when the wall answers)
 

@@ -209,13 +209,14 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(monkeypa
     assert port_is_unmarked()
 
 
-def test_a_shutdown_whose_close_raises_still_lets_the_port_go():
+def test_a_shutdown_whose_close_raises_still_lets_the_port_go(capsys):
+    """The shutdown says a failed close (stderr) and does not raise: the port's release follows it (host/served/reallive.py `_shutdown`)."""
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log, close_raises=True))  # a connected session, holding the port
     live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
-    with pytest.raises(RuntimeError, match="close failed"):
-        live._shutdown()
+    live._shutdown()
+    assert "closing the session failed: RuntimeError: close failed" in capsys.readouterr().err
     assert log == ["closed"] and live.serial_token is None
     assert port_is_unmarked()
 
