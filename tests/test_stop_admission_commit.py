@@ -151,3 +151,31 @@ def test_no_stop_after_a_committed_write_in_200_iterations():
     outcomes = [_stress_once(rng.random() * 0.002) for _ in range(200)]
     assert outcomes.count("leak") == 0, f"{outcomes.count('leak')} writes kept their value although a Stop was admitted during them"
     assert outcomes.count("rolled") > 0, "no Stop landed inside a write: the stress did not exercise the rollback"
+
+
+def test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock():
+    """Round 17 #206: the Stop's run cancels the calibration jobs under way, after the machine's stop; the admission lock is free then (the
+    cancel never runs under S, and the admission does not wait on it)."""
+    order: list = []
+    stops_box: dict = {}
+
+    def run(msg):
+        order.append("run")
+        return None
+
+    def cancel():
+        order.append("cancel")
+        got = stops_box["s"].lock.acquire(blocking=False)  # the admission lock is free while the job is cancelled
+        order.append("S free" if got else "S held")
+        if got:
+            stops_box["s"].lock.release()
+
+    from host.served.stopadmission import StopAdmission, TrimFreeze
+
+    live = SimpleNamespace(vision=None, session=None)
+    s = StopAdmission(TrimFreeze(live), run=run, answer=lambda p, m, why: None, start=lambda fn: None, cancel=cancel)
+    stops_box["s"] = s
+    s.tokens = 1
+    s.run_stop({"type": "power", "action": "stop"})
+    assert order == ["run", "cancel", "S free"], order
+    assert s.tokens == 0, "the Stop's token was not given back"
