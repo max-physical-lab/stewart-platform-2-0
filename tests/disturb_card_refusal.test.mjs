@@ -81,7 +81,8 @@ test('no disturb module sends a built message bare: a builder is always the argu
   }
   const gesture = readFileSync(dir + 'gesture.js', 'utf8');
   assert.doesNotMatch(gesture, /ctx\.send\(/, 'the press sends only through hand (sendBuilt)');
-  assert.match(gesture, /const hand = \(make\) => sendBuilt\(make, ctx\.send, \(msg\) => \{ refusals\+\+; ctx\.failed\(msg\); \}\)/, 'hand catches a refusal (and counts it)');
+  assert.match(gesture, /const \{ hand, refused \} = makeHand\(ctx\)/, 'the press sends through makeHand (ghand.js)');
+  assert.match(readFileSync(dir + 'ghand.js', 'utf8'), /const hand = \(make\) => sendBuilt\(make, ctx\.send, \(msg\) => \{ refusals\+\+; ctx\.failed\(msg\); \}\)/, 'hand catches a refusal (and counts it)');
   assert.match(readFileSync(dir + 'view.js', 'utf8'), /failed: \(msg\) => failed\(msg\)/, 'the hands reach the card\'s failed');
   assert.match(readFileSync(dir + 'view.js', 'utf8'), /failed: \(msg\) => failed\(msg\) \}/, 'the weight reaches it too');
 });
