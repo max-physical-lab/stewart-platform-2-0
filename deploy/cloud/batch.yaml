@@ -23,6 +23,13 @@ Parameters:
     Type: Number
     Default: 3600
     Description: Default cap per attempt (a submit may set its own); a hung job cannot hold the box past it.
+  AlertEmail:
+    Type: String
+    Description: "Address the spend guard budget action notifies. No default; up.sh passes SP2_CLOUD_ALERT_EMAIL."
+  SubmitterUserName:
+    Type: String
+    Default: MaxChen228
+    Description: "The IAM user that submits jobs (tools/cloud.py); the spend guard denies it batch:SubmitJob and ec2:RunInstances."
 
 Resources:
   LogGroup:
@@ -122,13 +129,80 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
+              # The job reads its bundle and writes its outputs; it never lists and never writes bundles/ (only the submitter does).
+              # IAM cannot name the Batch job id, so writes cover runs/ as a whole; the job script writes only runs/$AWS_BATCH_JOB_ID/.
               - Effect: Allow
-                Action: s3:ListBucket
-                Resource: !GetAtt Bucket.Arn
+                Action: s3:GetObject
+                Resource: !Sub ${Bucket.Arn}/bundles/*
               - Effect: Allow
-                Action: [s3:GetObject, s3:PutObject]
-                Resource: !Sub ${Bucket.Arn}/*
+                Action: s3:PutObject
+                Resource: !Sub ${Bucket.Arn}/runs/*
       Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  # Spend guard. The credits-only rule (only AWS credits, nothing paid) is enforced by Budgets: when the net cost of the existing
+  # budget sp2-monthly-30usd (credits applied) is ACTUAL > 100% of its limit, the action attaches SpendGuardPolicy to the submitter.
+  # The policy denies the two calls that create spend (batch:SubmitJob, ec2:RunInstances). Batch's own scaling uses its
+  # service-linked role and is not stopped here; running jobs end at their attempt timeout (JobTimeoutSeconds, at most 6 h).
+  # Resume: detach mpl-spend-guard from the user by hand (console or `aws iam detach-user-policy`) after a deliberate decision.
+  SpendGuardPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: mpl-spend-guard
+      Description: Attached by the sp2-monthly-30usd budget action when net cost exceeds its limit. Never attached otherwise.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Action: [batch:SubmitJob, ec2:RunInstances]
+            Resource: "*"
+
+  BudgetActionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: mpl-budget-action
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: budgets.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: attach-spend-guard-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [iam:AttachUserPolicy, iam:DetachUserPolicy]
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${SubmitterUserName}
+                Condition:
+                  ArnEquals:
+                    iam:PolicyARN: !Ref SpendGuardPolicy
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  SpendGuard:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: sp2-monthly-30usd
+      NotificationType: ACTUAL
+      ActionType: APPLY_IAM_POLICY
+      ApprovalModel: AUTOMATIC
+      ActionThreshold:
+        Type: PERCENTAGE
+        Value: 100
+      ExecutionRoleArn: !GetAtt BudgetActionRole.Arn
+      Definition:
+        IamActionDefinition:
+          PolicyArn: !Ref SpendGuardPolicy
+          Users: [!Ref SubmitterUserName]
+      Subscribers:
+        - Type: EMAIL
+          Address: !Ref AlertEmail
+      ResourceTags:
         - Key: lab
           Value: max-physical-lab
 

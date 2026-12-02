@@ -86,8 +86,11 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第�
 ## 雲端（手動層，2026-12-02）
 
 - `tools/cloud.py`（`labctl cloud …` 同義）：`submit [--vcpus N] [--mem-gb G] [-o path …] -- <cmd…>`、`status [id]`、`log <id> [--follow]`、`fetch <id>`（產物回 `design/out/cloud/<id>/`）、`cancel <id>`、`capacity`。只跑「塞滿一台」的工作；飽和調度與 `run.sh` 自動放置尚未做。
-- 基礎設施 `deploy/cloud/batch.yaml`（AWS Batch，Spot，`c8g`／`c7g.8xlarge`，minvCpus 0，maxvCpus 32，ap-northeast-1）：`deploy/cloud/up.sh` 部署、`down.sh` 歸零（`--delete` 刪 stack）。
-- 錢（使用者：只花 AWS credits）：Spot 限定；無 NAT、LB、按需、EIP；S3 與 log 14 天過期；資源皆 `lab=max-physical-lab`。`capacity` 看月初至今 net（扣 credits）與 gross。
+- 基礎設施 `deploy/cloud/batch.yaml`（AWS Batch，Spot，`c8g`／`c7g.8xlarge`，minvCpus 0，ap-northeast-1）：`deploy/cloud/up.sh` 是唯一的部署路徑（`SP2_CLOUD_ALERT_EMAIL` 必填，為預算通知信箱）；`MaxvCpus` 是模板參數，預設 32；`down.sh` 以 `MaxvCpus=0` 部署同一個 stack 來歸零，`up.sh` 把它設回 32（`--delete` 刪 stack）。maxvCpus 只有模板一個來源，不走帶外 API。
+- 錢（使用者：只花 AWS credits，實付必須 0）：Spot 限定；無 NAT、LB、按需、EIP；S3 與 log 14 天過期；資源皆 `lab=max-physical-lab`。`capacity` 看月初至今 net（扣 credits）與 gross。
+- **花費防線（硬，不靠人讀）**：預算 `sp2-monthly-30usd`（limit 1 USD、net＝扣 credits）的 `AWS::Budgets::BudgetsAction`（`SpendGuard`）在 ACTUAL > 100% 時自動把 `mpl-spend-guard` 附到提交者 IAM 使用者（`SubmitterUserName`，預設 MaxChen228），該政策拒絕 `batch:SubmitJob` 與 `ec2:RunInstances`。有意地：提交者是唯一會花錢的主體（job role 不提交工作；instance role 不呼叫 RunInstances；Batch 的擴充走它自己的 service-linked role，不受此政策影響）。解除：人工 `aws iam detach-user-policy`。預算評估延遲約數小時，所以已在跑的工作仍靠 attempt 時限（≤ 6 h）收尾。
+- **閒置成本（量測值）**：目前 bucket 含 1 個 bundle 共 103 MB；log group 0 bytes。S3 Standard（ap-northeast-1，約 $0.025/GB-月）→ 約 $0.003/月；CloudWatch Logs 儲存（約 $0.033/GB-月）每個工作的 log 數 KB 至數 MB，14 天過期。兩者皆低於一美分/月，保留。`down.sh --delete` 後 bucket（Retain）仍在，但其物件在 14 天內過期；要歸零得手動刪 bucket。最壞情況（14 天內 10 個不同 commit 的 bundle，約 1 GB）約 $0.025/月；以 credits 支付。
+- `fetch` 只在工作已結束（SUCCEEDED／FAILED）且 `runs/<id>/exit_code` 存在時成功；工作被 timeout 殺掉而沒有最後上傳時，fetch 拒絕（非零結束），不回報成功。已申報產物卻 out/ 為空也拒絕。部分產物的 trap 上傳尚未做：timeout 的工作目前是「大聲失敗」，不是「回收部分產物」。
 - Bundle：HEAD（`git archive`）＋ `web/assets`、`cad/out`，S3 key `bundles/<sha>-<產物摘要>.tar.zst`，同一組只上傳一次；需本機 `zstd`。容器內 `uv sync --frozen` 後以 venv 為 PATH 執行 cmd，`-o` 產物與 exit code 寫回 `runs/<id>/`。
 - 限制：≤ 32 vCPU、≤ 60 GB、3 次嘗試（spot 收回重試；指令非零結束不重試）；每次嘗試的時限預設 3600 s（`submit --timeout-s` 可調，上限 6 h），hung 的工作到時即被 Batch 停掉。測試 `tests/test_cloud.py`（fake `aws`，不連 AWS）。
 

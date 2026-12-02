@@ -53,14 +53,15 @@ def git(repo: Path, *args: str) -> str:
 
 
 def submit_payload(name: str, queue: str, jobdef: str, bucket: str, key: str, script: str, vcpus: int, mem_mb: int,
-                   timeout_s: int = TIMEOUT_S) -> dict:
+                   timeout_s: int = TIMEOUT_S, n_outputs: int = 0) -> dict:
     return {
         "jobName": name,
         "jobQueue": queue,
         "jobDefinition": jobdef,
         "containerOverrides": {
             "command": ["sh", "-c", script],
-            "environment": [{"name": "CLOUD_BUCKET", "value": bucket}, {"name": "CLOUD_BUNDLE", "value": key}],
+            "environment": [{"name": "CLOUD_BUCKET", "value": bucket}, {"name": "CLOUD_BUNDLE", "value": key},
+                            {"name": "CLOUD_OUTPUTS", "value": str(n_outputs)}],  # fetch checks out/ against it (describe-jobs)
             "resourceRequirements": [{"type": "VCPU", "value": str(vcpus)}, {"type": "MEMORY", "value": str(mem_mb)}],
         },
         "retryStrategy": {"attempts": ATTEMPTS, "evaluateOnExit": [
@@ -99,7 +100,8 @@ def cmd_submit(a: argparse.Namespace) -> None:
             aws.upload(local, f"s3://{out['BucketName']}/{key}")
         uploaded = True
     payload = submit_payload(f"mpl-{sha[:7]}-{int(dt.datetime.now().timestamp())}", out["JobQueue"], out["JobDefinition"],
-                             out["BucketName"], key, bundle.job_script(cmd, outputs), a.vcpus, a.mem_gb * 1024, a.timeout_s)
+                             out["BucketName"], key, bundle.job_script(cmd, outputs), a.vcpus, a.mem_gb * 1024, a.timeout_s,
+                             n_outputs=len(outputs))
     res = aws.call_json("batch", "submit-job", "--cli-input-json", json.dumps(payload))
     print(json.dumps({"id": res["jobId"], "name": res["jobName"], "bundle": key, "bundle_uploaded": uploaded,  # type: ignore[index]
                       "vcpus": a.vcpus, "mem_gb": a.mem_gb, "timeout_s": a.timeout_s, "outputs": outputs}, indent=1))
@@ -144,18 +146,33 @@ def cmd_log(a: argparse.Namespace) -> None:
     sys.exit(subprocess.call(argv + (["--follow"] if a.follow else [])))
 
 
+def declared_outputs(job: dict) -> int:
+    env = (job.get("container") or {}).get("environment") or []
+    return next((int(e["value"]) for e in env if e.get("name") == "CLOUD_OUTPUTS"), 0)
+
+
 def cmd_fetch(a: argparse.Namespace) -> None:
     if not JOB_ID.match(a.id):
         die(f"not a Batch job id: {a.id}")
+    job = describe(a.id)
+    # The job uploads its outputs and exit_code only as its last step, so a job that has not ended has nothing final to fetch.
+    if job["status"] not in ("SUCCEEDED", "FAILED"):
+        die(f"fetch: job {a.id} is {job['status']}; its outputs come back once it has ended (`cloud.py status {a.id}`)")
     bucket = aws.stack_outputs()["BucketName"]
     dest = repo_dir() / "design" / "out" / "cloud" / a.id
     dest.mkdir(parents=True, exist_ok=True)
     base = f"s3://{bucket}/runs/{a.id}"
     if aws.run("s3", "sync", f"{base}/out/", str(dest), "--only-show-errors").returncode:
         die("fetch: the outputs could not be synced (is the job's output prefix there? `cloud.py status <id>`)")
-    code = aws.run("s3", "cp", f"{base}/exit_code", str(dest / "exit_code"), "--only-show-errors")
+    # No exit_code means the job was killed before its final upload (its attempt timeout, or a crash): not a success.
+    if aws.run("s3", "cp", f"{base}/exit_code", str(dest / "exit_code"), "--only-show-errors").returncode:
+        die(f"fetch: no exit_code under runs/{a.id}/: the job ended without its final upload (killed at its timeout or crashed)")
     files = sum(1 for p in dest.rglob("*") if p.is_file())
-    print(json.dumps({"dest": str(dest), "files": files, "exit_code_saved": code.returncode == 0}, indent=1))
+    want = declared_outputs(job)
+    if want and files == 0:
+        die(f"fetch: the job declared {want} output(s) but out/ is empty (the command wrote none, or it was killed first)")
+    print(json.dumps({"dest": str(dest), "files": files, "exit_code_saved": True, "exit_code": job.get("container", {}).get("exitCode")},
+                     indent=1))
 
 
 def cmd_cancel(a: argparse.Namespace) -> None:
