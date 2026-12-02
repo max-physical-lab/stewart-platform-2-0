@@ -165,6 +165,27 @@ try {
     if (a.x0 < b.x1 - slack && b.x0 < a.x1 - slack && a.y0 < b.y1 - slack && b.y0 < a.y1 - slack) cover.push(`${a.name} / ${b.name}`);
   }
   if (cover.length) throw new Error(`at 800x600 the top bar or the desk covers itself: ${cover.join('; ')}`);
+  // the switch's labels and states are one line each, and the Pitcher's controls are inside its window (#225): the layout does not wrap or clip
+  const fit = await page.evaluate(() => {
+    const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
+    const wrapped = [...document.querySelectorAll('nav.hubs .hub')].flatMap((a) => [['label', a.querySelector('b')], ['state', a.querySelector('.hstate')]]
+      .filter(([, el]) => el && lines(el) > 1).map(([what]) => `${a.dataset.hub} ${what}`));
+    // the pick row's controls neither overlap one another nor run past the window's edge (a select's text is clipped under a control on it)
+    const pit = document.getElementById('win-pitcher');
+    const name = (c) => (c.textContent || c.title || c.tagName).trim().slice(0, 24);
+    const ctl = pit && !pit.hidden ? [...pit.querySelectorAll('.cells.pick select, .cells.pick button')] : [];
+    const edge = pit ? pit.getBoundingClientRect().right : 0;
+    const outside = ctl.filter((c) => c.getBoundingClientRect().right > edge + 1).map(name);
+    const overlap = [];
+    for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
+      const a = ctl[i].getBoundingClientRect(), b = ctl[j].getBoundingClientRect();
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlap.push(`${name(ctl[i])} / ${name(ctl[j])}`);
+    }
+    return { wrapped, outside, overlap };
+  });
+  if (fit.wrapped.length) throw new Error(`at 800x600 the switch wraps: ${fit.wrapped.join(', ')}`);
+  if (fit.outside.length) throw new Error(`at 800x600 the Pitcher's row runs past its window: ${fit.outside.join(', ')}`);
+  if (fit.overlap.length) throw new Error(`at 800x600 the Pitcher's pick row overlaps itself: ${fit.overlap.join('; ')}`);
   await page.setViewportSize({ width: 1600, height: 1000 });
   const { first, timeline } = await page.evaluate(() => ({ first: window.__first, timeline: window.__timeline }));
   if (!first) throw new Error('no visible change after the Run press');

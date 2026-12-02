@@ -14,9 +14,9 @@ export function hubView(h) {
   const kind = h.kind ?? h.name, label = h.kind && h.kind !== h.name ? `${h.name.toUpperCase()} · ${h.kind}` : h.name.toUpperCase();
   if (!h.up) return { label, state: 'not running', tone: 'down' };
   if (h.self) return { label, state: 'this tab', tone: 'self' };
-  if (kind === 'sim') return { label, state: 'running · switch', tone: 'up' };
-  if (h.view === 'both') return { label, state: 'real + sim · switch', tone: 'up' };
-  return { label, state: h.power ? `drives ${h.power} · switch` : 'running · switch', tone: 'up' };
+  if (kind === 'sim') return { label, state: 'running', tone: 'up' };
+  if (h.view === 'both') return { label, state: 'real + sim', tone: 'up' };
+  return { label, state: h.power ? `drives ${h.power}` : 'running', tone: 'up' };
 }
 
 /** get(): the /api/hubs document (fetch by default) -> {root} */

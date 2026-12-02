@@ -51,7 +51,12 @@
 .end-hint { color: var(--ink-muted); }
 
 /* Pitcher: the plate from above (the aim, the hand on the rim), the throw's sliders */
-.cells.pick { grid-template-columns: 1fr 1fr auto; align-items: center; }
+/* the Pitcher's pick row: the preset (the die beside it) on the first row, the drops select across the second, so a 250 px window holds every control (#225) */
+.cells.pick { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.cells.pick > .field:nth-child(1) { grid-column: 1; grid-row: 1; }
+.cells.pick > .field:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+.cells.pick > .btn { grid-column: 2; grid-row: 1; }
+.cells.pick .field select { width: 100%; min-width: 0; }
 /* the plate's SVG: its labels are drawn in the plate's own units (a 7 px label is not a text size) */
 .pad { width: 100%; max-width: 240px; margin: var(--space-2) auto 2px; display: block; touch-action: none; user-select: none; }
 .pad .rim { fill: none; stroke: var(--field-line); stroke-width: 0.6; stroke-dasharray: 2 4; }
