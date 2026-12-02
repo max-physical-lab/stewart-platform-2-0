@@ -66,3 +66,31 @@ test('send goes out on a line that is up; down, it is refused to the page that s
     mock.timers.reset();
   }
 });
+
+// bug (b): a refusal of a command sent while the line is down carries the row's action and widget, so it lands on the card the operator
+// pressed (refusals.js route): sim.pause → the Pause badge, sim.timescale → the rate, sim.disturb → the disturbance card, script → the script card
+test('a command refused while down routes to its own card (action and widget from its verb row)', async () => {
+  const { setVerbs } = await import('../web/control/verbmsg.js');
+  const { route } = await import('../web/control/refusals.js');
+  setVerbs([
+    { type: 'sim', action: 'pause', widget: 'bar.pause', args: { 'on': 'bool' } },
+    { type: 'sim', action: 'timescale', widget: 'bar.rate', args: { k: 'num' } },
+    { type: 'sim', action: 'disturb', widget: 'disturb.add', args: { kind: 'str' } },
+    { type: 'script', widget: 'script.run', args: { 'name?': 'str' } },
+  ]);
+  try {
+    const { link, sock, got } = dial();
+    link.sim('pause', { on: true });
+    link.sim('timescale', { k: 2 });
+    link.sim('disturb', { kind: 'tap' });
+    link.send({ type: 'script', name: 'sway' });
+    const refused = got.map((g) => g[1]);
+    assert.deepEqual(refused.map((r) => [r.re, r.action, r.widget]), [
+      ['sim', 'pause', 'bar.pause'], ['sim', 'timescale', 'bar.rate'], ['sim', 'disturb', 'disturb.add'], ['script', undefined, 'script.run']]);
+    assert.deepEqual(refused.map((r) => route(r.re, r.action, r.widget)), ['pause', 'rate', 'disturb', 'script']);
+    assert.equal(sock.sent.length, 0);
+  } finally {
+    setVerbs([]);
+    mock.timers.reset();
+  }
+});
