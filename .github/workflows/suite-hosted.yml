@@ -87,6 +87,7 @@ jobs:
         group: ${{ fromJSON(needs.plan.outputs.groups) }}
     env:
       SHARDS: ${{ needs.plan.outputs.count }}
+      UV_PYTHON: "3.13"  # the repo's Python (CLAUDE.md); uv would otherwise take the newest, which the locked wheels lack
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
