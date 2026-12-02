@@ -1,8 +1,8 @@
 #!/bin/sh
 # npm run test:changed [-- <base | a..b> [paths…] [--depth n]]: rule 8's push gate.
 # Every node test (tools/node-test.sh: node --test with hwc's resolver, ~4 s, beside the rest) and the pytest files
-# within --depth (default 1: the changed test files and the ones that import or
-# name a changed file) of what changed since <base> (default: where HEAD left
+# within --depth (default 2, source/affected.py DEPTH: the changed test files, the ones that import or
+# name a changed file, and the ones that import those) of what changed since <base> (default: where HEAD left
 # origin/main, uncommitted changes and untracked files included; a..b: what b
 # brought), chosen by source/affected.py. pytest runs its default tier (-m 'not
 # slow', pyproject.toml): one process for up to 3 files, else -n 2, in the lane
@@ -13,7 +13,7 @@
 #
 #   npm run test:changed                      # this branch against origin/main
 #   npm run test:changed -- HEAD^             # the last commit (a merge: what it brought)
-#   npm run test:changed -- HEAD web/assets/rig.json --depth 2
+#   npm run test:changed -- HEAD web/assets/rig.json --depth 1
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit
 . tools/plat.sh

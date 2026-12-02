@@ -12,9 +12,11 @@ A test file depends on every repo file it reaches, transitively, through
 The distance is the steps: 0 the test file itself, 1 what it imports or names,
 2 what those do, … Every import closure is wide (a camera change reaches 39
 test files through the plant, a space/legkin.py change 85), so a merge runs
-DEPTH 1: the changed test files and the ones that import or name a changed
-file (rule 8's "the changed modules' pytest files"); --depth -1 lists the
-whole reach.
+DEPTH 2: the changed test files, the ones that import or name a changed file,
+and the ones that import those (rule 8's "the changed modules' pytest files",
+read through the modules that share them: at depth 1 a change to core/units.py
+selected 16 of 255 test files, its dependents' breakage waiting for the nightly
+run); --depth 1 is the direct set, --depth -1 lists the whole reach.
 What changed: `git diff <base>` (the working tree too) + untracked files + the
 build products (web/assets, cad/out: gitignored) whose content changed since
 the last passing run here (.pytest_cache/sp2-products.json) + paths given.
@@ -64,7 +66,7 @@ from .repoindex import PKG, Index
 
 GLOBAL = ("tests/conftest.py",)  # pyproject.toml and uv.lock: source/depchange.py
 PRODUCTS = ("web/assets", "cad/out")
-DEPTH = 1  # the changed test files and the ones that import or name a changed file
+DEPTH = 2  # the changed test files, the ones that import or name a changed file, and the ones that import those (a shared module's dependents)
 HEAVY = {"plant/plant.py", "host/rules/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes
 C_UNITS = "firmware/g474/"  # the G474 core's C unit tests (make -C firmware/g474 test): every file under it
 STAMP = ROOT / ".pytest_cache" / "sp2-products.json"

@@ -62,10 +62,14 @@ def pick(repo, depth=affected.DEPTH, extra=()):
     return [t.removeprefix("tests/") for t in affected.select("HEAD", extra, depth)]
 
 
-def test_depth_one_is_the_direct_importers(repo):
+def test_the_gate_reaches_the_importers_of_importers(repo):
+    """The push gate's default depth (2) takes the test that imports a module which imports the changed one: a shared
+    module's dependents run before the nightly. --depth 1 is the direct set alone."""
     (repo / "pkg/a.py").write_text("A = 2\n")
-    assert pick(repo) == ["test_a.py"]
-    assert pick(repo, depth=-1) == ["test_a.py", "test_b.py"]  # through pkg/b.py: distance 2
+    assert affected.DEPTH == 2
+    assert pick(repo) == ["test_a.py", "test_b.py"]  # test_b through pkg/b.py: distance 2
+    assert pick(repo, depth=1) == ["test_a.py"]
+    assert pick(repo, depth=-1) == ["test_a.py", "test_b.py"]
 
 
 def test_a_named_build_product_and_a_module_run_by_name(repo):
