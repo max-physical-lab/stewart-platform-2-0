@@ -6,6 +6,7 @@
 // segments on it (h.view: BOTH, the real machine with its shadow beside it, ?view=both): this tab is the one whose view it shows.
 import { policy } from './policy.js';
 import { el, put } from './ui.js';
+import { setVar } from './style.js';
 
 
 // a hub (/api/hubs row) -> {label, state, tone}: pure
@@ -51,5 +52,7 @@ export function hubSwitch({ get = () => fetch('/api/hubs').then((r) => r.json())
   poll();
   every(poll, policy.hub.poll);
   document.body.append(root);
+  // where the switcher ends (--hubs-bottom): on a phone the console starts under it, whatever its rows wrap to (console-phone.css)
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => setVar(document.documentElement, '--hubs-bottom', `${root.getBoundingClientRect().bottom}px`)).observe(root);
   return { root, paint };
 }

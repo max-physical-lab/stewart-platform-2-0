@@ -128,6 +128,29 @@ try {
   });
   await ctx2.close();
   if (errors2.length) throw new Error(`second page errors: ${errors2.slice(0, 3).join(' | ')}`);
+  // 7. at 800x600 the top bar and the desk do not cover each other (#181, #182): Components, the switcher, the console and every shown
+  // window (a collapsed one is its title alone) are clear of one another, 2 px of slack. The default desk has Pitcher and Disturb on it
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.waitForTimeout(1500); // the desk relayouts after a resize (desk.js later(): a task, then the frame)
+  const rects = await page.evaluate(() => {
+    const out = [];
+    const add = (name, el) => {
+      if (!el || el.hidden) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push({ name, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+    };
+    add('components', document.querySelector('.lib-fab'));
+    add('switcher', document.querySelector('.hubs'));
+    add('console', document.querySelector('nav.console'));
+    return out;
+  });
+  const cover = [];
+  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+    const a = rects[i], b = rects[j], slack = 2;
+    if (a.x0 < b.x1 - slack && b.x0 < a.x1 - slack && a.y0 < b.y1 - slack && b.y0 < a.y1 - slack) cover.push(`${a.name} / ${b.name}`);
+  }
+  if (cover.length) throw new Error(`at 800x600 the top bar or the desk covers itself: ${cover.join('; ')}`);
+  await page.setViewportSize({ width: 1600, height: 1000 });
   const { first, timeline } = await page.evaluate(() => ({ first: window.__first, timeline: window.__timeline }));
   if (!first) throw new Error('no visible change after the Run press');
   if (first.frame > 1) throw new Error(`first visible feedback ${first.frame} frames after the press (limit 1)`);
