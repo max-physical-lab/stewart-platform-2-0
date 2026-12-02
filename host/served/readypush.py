@@ -5,9 +5,13 @@ frame (host/served/reallive.py _frames), BEFORE that frame, so a page never sees
 A message goes out only when the document's content changed for this live (its revision moved), and is marked sent only once the emit
 has taken it.
 
-Nothing here raises into the frame loop: push is a last-resort guard around everything (the report, the emit, the failure's text and
-print, the streak notice), so a hostile exception (its __str__ raising), a stderr that cannot be written, or an emit that fails are all
-handled here, and the frames go on. None of it counts as a frame failure.
+Nothing here raises into the frame loop. push catches Exception around everything (the report, the emit, the failure's accounting,
+its print, the streak notice); a bug in the failure path itself is counted, printed and told the same way by `_last_resort`, whose
+body cannot raise. BaseException (SystemExit, KeyboardInterrupt) is not caught on purpose: it ends the thread. None of it counts as
+a frame failure.
+
+Threading: push is called only from the frame thread (one call per frame, host/served/reallive.py _frames), so `sent` and the
+streak fields need no lock. A second caller would break that, and the revisions (modegate.Revisions) are the locked part.
 
 A failure is printed once per distinct shape: the text with its numbers taken out, so "motor 1 stalled" and "motor 2 stalled" are the
 same shape and print once (the first one's numbers are the ones shown). The printed text is capped at MSG_MAX. After READY_FAILS
@@ -39,12 +43,17 @@ def _say(msg: str) -> None:
 
 
 def _text(e: Exception) -> str:
-    """`readiness: Type: text`, the text guarded: an exception whose __str__ raises is named by its type alone."""
+    """`readiness: Type: text`, every step guarded: a hostile exception (a __str__ that raises or returns no str, a str subclass whose
+    __format__ raises) is named by its type, or "(no text)". Built by concatenating exact strs, never an f-string."""
     try:
-        detail = str(e)
-    except Exception:  # noqa: BLE001 a hostile exception: its text cannot be made
-        detail = "(no text)"
-    return f"readiness: {type(e).__name__}: {detail}"
+        name = str.__str__(type(e).__name__)
+        try:
+            detail = str.__str__(str(e))
+        except Exception:  # noqa: BLE001 a hostile exception: its text cannot be made
+            detail = "(no text)"
+        return "readiness: " + name + ": " + detail
+    except Exception:  # noqa: BLE001 nothing about the exception may escape the readiness
+        return "readiness: (no text)"
 
 
 class ReadyPush:
@@ -52,7 +61,7 @@ class ReadyPush:
 
     def __init__(self) -> None:
         self.revs = modegate.Revisions()
-        self.sent: int | None = None  # the revision last emitted (written by the frame thread only)
+        self.sent: int | None = None  # the revision last emitted (frame thread only: see the module docstring)
         self.err: str | None = None  # the shape of the last failure printed (its numbers taken out); None after a success
         self.fails = 0  # consecutive failures
         self.told = False  # the pages have the streak's notice (set only once its emit took it)
@@ -60,8 +69,8 @@ class ReadyPush:
     def push(self, live: Any, out: Callable[[dict], None]) -> None:  # (the live: host/served/reallive.py RealLive, read by modegate)
         try:
             self._push(live, out)
-        except Exception:  # noqa: BLE001 last resort: nothing from the readiness reaches the frame loop
-            pass
+        except Exception as e:  # noqa: BLE001 a bug in the failure path (_failed): counted, printed and told by _last_resort
+            self._last_resort(e, out)
 
     def _push(self, live: Any, out: Callable[[dict], None]) -> None:
         try:
@@ -75,11 +84,28 @@ class ReadyPush:
 
     def _failed(self, e: Exception, out: Callable[[dict], None]) -> None:
         self.fails += 1
-        full = _text(e)
-        shape = _NUMBERS.sub("#", full)
+        full = _text(e)[: MSG_MAX * 8]
+        self._print(full)
+        self._told(full, out)
+
+    def _last_resort(self, e: Exception, out: Callable[[dict], None]) -> None:
+        """The failure path itself raised (a bug in _failed). Same accounting, with nothing here that can raise. A failure _failed
+        had already counted before it raised is counted again: a bug path, and it only ever makes the streak end sooner."""
+        self.fails += 1
+        full = _text(e)[: MSG_MAX * 8]
+        self._print(full)
+        self._told(full, out)
+
+    def _print(self, full: str) -> None:
+        shape = _NUMBERS.sub("#", full)[:MSG_MAX]
         if shape != self.err:
             self.err = shape
             _say(full[:MSG_MAX])
+
+    def _told(self, full: str, out: Callable[[dict], None]) -> None:
         if self.fails >= READY_FAILS and not self.told:
-            out({"type": "error", "message": full[:MSG_MAX - len(SUFFIX)] + SUFFIX})
+            try:
+                out({"type": "error", "message": full[:MSG_MAX - len(SUFFIX)] + SUFFIX})
+            except Exception:  # noqa: BLE001 an emit that fails: not yet told, so the next failure of the streak tries again
+                return
             self.told = True
