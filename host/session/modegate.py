@@ -208,14 +208,15 @@ class LiveLike(Protocol):
 def snapshot(live: LiveLike) -> Snapshot:
     """What the rules read off `live` (its spec's kind, its rig, its session). Never raises: anything not readable makes its rule refuse.
     The live object's optional attributes are read with getattr: a session that is not up has none of them."""
-    kind: str | None = live.spec.kind
+    kind: str | None = getattr(getattr(live, "spec", None), "kind", None)  # (a missing spec is an unknown kind: refused, not raised)
     kind = kind if kind in ("emu", "real") else None
-    rig = str(live.rig_kind or "platform")
+    rig = str(getattr(live, "rig_kind", None) or "platform")
     if kind is None:
         return Snapshot(kind=None, rig=rig)
+    stage_max: str | None = getattr(live, "stage_max", None)
     snap = Snapshot(kind=kind, rig=rig, ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
-                    stage_max=live.stage_max)
-    s: SessionLike | None = live.session
+                    stage_max=stage_max)
+    s: SessionLike | None = getattr(live, "session", None)
     if s is None:
         return snap
     with contextlib.suppress(Exception):
@@ -232,7 +233,7 @@ def snapshot(live: LiveLike) -> Snapshot:
         snap = Snapshot(kind=kind, rig=rig, power=s.status().state, lost=s.host.lost, busy=_busy(s),
                         steps=steps,
                         camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
-                        ball=s.ball, stage_max=snap.stage_max, planner=twin is not None,
+                        ball=s.ball, stage_max=stage_max, planner=twin is not None,
                         tilt_cap=cap, tilt_why=why,
                         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
                         ladder=snap.ladder)
