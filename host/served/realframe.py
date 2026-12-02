@@ -110,6 +110,16 @@ def frame(live) -> dict:
         **({"cal": {"skip": live.skip.snapshot()}} if live.skip is not None else {}))
 
 
+def readiness_push(live) -> dict | None:
+    """The readiness message, when the document changed since the last one this live sent (`live.ready_rev`); None when it did not. Called
+    once per frame (reallive._frames), so a change reaches every page within a frame: power, lease, camera, steps, ladder."""
+    doc = modegate.report(live)
+    if doc["rev"] == live.ready_rev:
+        return None
+    live.ready_rev = doc["rev"]
+    return {"type": "readiness", **doc}
+
+
 def _shadow_hello(live) -> dict | None:
     feed = live.shadow  # (host/shadow/feed.py ShadowFeed; None: no shadow in this session)
     return None if feed is None else feed.hello()

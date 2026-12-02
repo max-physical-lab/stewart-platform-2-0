@@ -1,7 +1,7 @@
 """host/session/modegate.py: the readiness document and its one table of codes.
 
-`report(live)` is hello.readiness and the `{type: readiness}` message. `snapshot(live)` reads what the rules need off the live
-session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
+`report(live)` is hello.readiness and the `{type: readiness}` message (realframe.readiness_push sends it when its content changes).
+`snapshot(live)` reads what the rules need off the live session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
 pure, one list per mode. A machine whose kind is unknown (missing, or not emu or real) is refused every mode (`kind`). The real
 machine and its emulator run the rules: idle, move and script (the S0 modes) at once, the rest through the ladder
 (host/safety/ladder.py: a stage opens after the one before has passed on this machine, under this calibration's signature, and
@@ -11,6 +11,7 @@ within `--stage-max`). Every `missing[].code` is a key of CODES.
 from __future__ import annotations
 
 import contextlib
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, TypedDict
@@ -44,7 +45,8 @@ CODES = {
 HINTS: dict[str, str] = {}  # code -> a host.client command line that resolves it (none yet: test_every_hint_parses checks each one)
 STEP_NEEDS: dict[str, tuple[str, ...]] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
 BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
-_rev = [0]
+_rev = [0]  # the revision of the last document (report): it moves when the content does, never by itself
+_last: list[str | None] = [None]  # the content of the last document (its JSON without rev)
 
 
 class _MissingCore(TypedDict):
@@ -257,9 +259,12 @@ def _busy(s: SessionLike) -> bool:
 def report(live: LiveLike) -> Readiness:
     """The readiness document of `live`'s machine: every mode's ok, stage, tier, scale, tilt cap and missing list."""
     snap = snapshot(live)
-    _rev[0] += 1
-    return {"rev": _rev[0], "kind": snap.kind, "rig": snap.rig,
-            "modes": {m: _stage_view(snap, m, missing(snap, m)) for m in MODES}}
+    modes = {m: _stage_view(snap, m, missing(snap, m)) for m in MODES}
+    key = json.dumps({"kind": snap.kind, "rig": snap.rig, "modes": modes}, sort_keys=True)  # a report that repeats the last keeps its revision
+    if key != _last[0]:
+        _rev[0] += 1
+        _last[0] = key
+    return {"rev": _rev[0], "kind": snap.kind, "rig": snap.rig, "modes": modes}
 
 
 def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, str | None, float | None]:
