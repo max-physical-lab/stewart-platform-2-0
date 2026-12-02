@@ -1,0 +1,236 @@
+# The lab's cloud tier: AWS Batch on Spot, scale-to-zero. Deployed by deploy/cloud/up.sh, parked by down.sh.
+# Money rules (CLAUDE.md, user): Spot only; no NAT, load balancer, on-demand, Elastic IP or always-on resource; the default VPC's public
+# subnets with public IPs; everything tagged lab=max-physical-lab; logs and every object expire after 14 days.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: max-physical-lab cloud compute (AWS Batch, Spot, minvCpus 0)
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Default: vpc-033fcbefb86a1d0ad
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Default: subnet-033f0e87dab409f61,subnet-04c47220dddfa853e,subnet-0c292071ecafa51e6
+  MaxvCpus:
+    Type: Number
+    Default: 32
+    MinValue: 0
+    MaxValue: 256
+  Image:
+    Type: String
+    Default: ghcr.io/astral-sh/uv:python3.13-bookworm
+  JobTimeoutSeconds:
+    Type: Number
+    Default: 21600
+    Description: Hard cap per attempt; a runaway job cannot run past it.
+
+Resources:
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/batch/max-physical-lab
+      RetentionInDays: 14
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub max-physical-lab-cloud-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-everything-14d
+            Status: Enabled
+            Prefix: ""
+            ExpirationInDays: 14
+          - Id: abort-incomplete-uploads
+            Status: Enabled
+            Prefix: ""
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  BatchServiceLinkedRole:
+    Type: AWS::IAM::ServiceLinkedRole
+    Properties:
+      AWSServiceName: batch.amazonaws.com
+
+  SpotFleetRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: mpl-batch-spot-fleet
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: spotfleet.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonEC2SpotFleetTaggingRole
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: mpl-batch-instance
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2Role
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: mpl-batch-instance
+      Roles:
+        - !Ref InstanceRole
+
+  JobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: mpl-batch-job
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: bundle-and-runs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub ${Bucket.Arn}/*
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: max-physical-lab cloud jobs (no inbound; outbound for ghcr, S3, uv)
+      VpcId: !Ref VpcId
+      Tags:
+        - Key: lab
+          Value: max-physical-lab
+
+  ComputeEnvironment:
+    Type: AWS::Batch::ComputeEnvironment
+    DependsOn: BatchServiceLinkedRole
+    Properties:
+      Type: MANAGED
+      State: ENABLED
+      ComputeResources:
+        Type: SPOT
+        AllocationStrategy: SPOT_PRICE_CAPACITY_OPTIMIZED
+        MinvCpus: 0
+        DesiredvCpus: 0
+        MaxvCpus: !Ref MaxvCpus
+        InstanceTypes:
+          - c8g.8xlarge
+          - c7g.8xlarge
+        Subnets: !Ref SubnetIds
+        SecurityGroupIds:
+          - !Ref SecurityGroup
+        InstanceRole: !GetAtt InstanceProfile.Arn
+        SpotIamFleetRole: !GetAtt SpotFleetRole.Arn
+        Tags:
+          lab: max-physical-lab
+
+  JobQueue:
+    Type: AWS::Batch::JobQueue
+    Properties:
+      JobQueueName: mpl-cloud
+      State: ENABLED
+      Priority: 1
+      ComputeEnvironmentOrder:
+        - Order: 1
+          ComputeEnvironment: !Ref ComputeEnvironment
+      Tags:
+        lab: max-physical-lab
+
+  JobDefinition:
+    Type: AWS::Batch::JobDefinition
+    Properties:
+      JobDefinitionName: mpl-cloud
+      Type: container
+      PlatformCapabilities:
+        - EC2
+      PropagateTags: true
+      Tags:
+        lab: max-physical-lab
+      Timeout:
+        AttemptDurationSeconds: !Ref JobTimeoutSeconds
+      RetryStrategy:
+        Attempts: 3
+        EvaluateOnExit:
+          # a spot reclaim ("Host EC2 ...") is retried; any command exit is final
+          - Action: RETRY
+            OnStatusReason: "Host EC2*"
+          - Action: EXIT
+            OnExitCode: "*"
+      ContainerProperties:
+        Image: !Ref Image
+        Command: ["sh", "-c", "exit 0"]
+        JobRoleArn: !GetAtt JobRole.Arn
+        ResourceRequirements:
+          - Type: VCPU
+            Value: "32"
+          - Type: MEMORY
+            Value: "57344"
+        Environment:
+          - Name: UV_LINK_MODE
+            Value: copy
+        Volumes:
+          - Name: uv-cache
+            Host:
+              SourcePath: /var/lib/mpl-uv-cache
+        MountPoints:
+          - SourceVolume: uv-cache
+            ContainerPath: /root/.cache/uv
+            ReadOnly: false
+        LogConfiguration:
+          LogDriver: awslogs
+          Options:
+            awslogs-group: !Ref LogGroup
+            awslogs-region: !Ref AWS::Region
+            awslogs-stream-prefix: mpl
+
+Outputs:
+  BucketName:
+    Value: !Ref Bucket
+  JobQueue:
+    Value: !Ref JobQueue
+  JobDefinition:
+    Value: !Ref JobDefinition
+  LogGroup:
+    Value: !Ref LogGroup
+  ComputeEnvironment:
+    Value: !Ref ComputeEnvironment

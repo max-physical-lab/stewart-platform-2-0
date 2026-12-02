@@ -80,8 +80,16 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第�
 ## `tools/labctl.py`：agent 手動調度（2026-12-02）
 
 - 一個指令看／控兩台（oscar、felix）的運算，JSON 輸出（非終端機或 `--json`）：`status`（RAM、load、lane 槽、排隊、執行中的 lane 工作；連不上的一台 `{reachable: false, why}`）、`jobs`（lane、stage、detached run 三來源合併，含 id、機器、stage、最後一行 log）、`log <id> [--follow]`。
-- 控制一律呼叫擁有者：`run --on felix|oscar|local` = `SP2_PLACE=… sh tools/run.sh`；`pause`／`resume` = `lane.sh --pause/--resume`（手動暫停的 hold 讓 memguard 不自動續跑，`tools/lane-mem.sh` `manual_hold`）；`cancel` = `felix-job.sh cancel`、stage runner 的 tree、lane tree；`prio` 把排隊 ticket 改名為 key 0（lane.sh 每輪跟著 pid 走）；`move` 只動未開始的排隊請求（讀 ticket 裡的 cwd、GB、命令，乾跑通過才撤回、以 `SP2_PLACE` 重投）。`cloud` 為佔位。
+- 控制一律呼叫擁有者：`run --on felix|oscar|local` = `SP2_PLACE=… sh tools/run.sh`；`pause`／`resume` = `lane.sh --pause/--resume`（手動暫停的 hold 讓 memguard 不自動續跑，`tools/lane-mem.sh` `manual_hold`）；`cancel` = `felix-job.sh cancel`、stage runner 的 tree、lane tree；`prio` 把排隊 ticket 改名為 key 0（lane.sh 每輪跟著 pid 走）；`move` 只動未開始的排隊請求（讀 ticket 裡的 cwd、GB、命令，乾跑通過才撤回、以 `SP2_PLACE` 重投）。`cloud status|submit|log|fetch|cancel|capacity` = `tools/cloud.py`（〈雲端〉）。
 - 讀取：`lane.sh --report`（機器與 lane 事實，格式即 `tools/lane-mem.sh` `report` 的契約）；遠端時把 lane 四個檔 tar 過去，不需要該版 checkout。實作：`tools/labctl_hosts.py`（讀）、`tools/labctl_ctl.py`（控）、`tools/labctl.py`（CLI）；測試 `tests/test_labctl.py`。
+
+## 雲端（手動層，2026-12-02）
+
+- `tools/cloud.py`（`labctl cloud …` 同義）：`submit [--vcpus N] [--mem-gb G] [-o path …] -- <cmd…>`、`status [id]`、`log <id> [--follow]`、`fetch <id>`（產物回 `design/out/cloud/<id>/`）、`cancel <id>`、`capacity`。只跑「塞滿一台」的工作；飽和調度與 `run.sh` 自動放置尚未做。
+- 基礎設施 `deploy/cloud/batch.yaml`（AWS Batch，Spot，`c8g`／`c7g.8xlarge`，minvCpus 0，maxvCpus 32，ap-northeast-1）：`deploy/cloud/up.sh` 部署、`down.sh` 歸零（`--delete` 刪 stack）。
+- 錢（使用者：只花 AWS credits）：Spot 限定；無 NAT、LB、按需、EIP；S3 與 log 14 天過期；資源皆 `lab=max-physical-lab`。`capacity` 看月初至今 net（扣 credits）與 gross。
+- Bundle：HEAD（`git archive`）＋ `web/assets`、`cad/out`，S3 key `bundles/<sha>-<產物摘要>.tar.zst`，同一組只上傳一次；需本機 `zstd`。容器內 `uv sync --frozen` 後以 venv 為 PATH 執行 cmd，`-o` 產物與 exit code 寫回 `runs/<id>/`。
+- 限制：≤ 32 vCPU、≤ 60 GB、3 次嘗試（spot 收回重試；指令非零結束不重試）、6 h 上限。測試 `tests/test_cloud.py`（fake `aws`，不連 AWS）。
 
 ## 重運算只在 felix（使用者 2026-10-29）
 

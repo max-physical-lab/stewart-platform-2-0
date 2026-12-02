@@ -11,7 +11,7 @@ tools/run.sh, this is the hand-run front door. JSON on stdout when not a termina
   uv run python tools/labctl.py cancel <id>              the owner's cancel: felix-job.sh cancel, the stage runner's tree, the lane tree or a waiter
   uv run python tools/labctl.py prio <id>                a queued request to the front of the lane queue
   uv run python tools/labctl.py move <id> felix|oscar    a queued (not started) request: withdraw and resubmit there
-  uv run python tools/labctl.py cloud                    placeholder: the cloud tier is not set up
+  uv run python tools/labctl.py cloud status|submit|log|fetch|cancel|capacity [args…]   = tools/cloud.py (AWS Batch Spot, scale-to-zero)
 Ids: lane jobs `lane:<machine>:<pid>`; pipeline stages and detached runs carry their record's id (jobs lists them)."""
 
 from __future__ import annotations
@@ -104,6 +104,10 @@ def cmd_run(a) -> int:
     return 1
 
 
+def cmd_cloud(a) -> int:
+    return subprocess.call([sys.executable, str(ROOT / "tools" / "cloud.py"), *a.args])
+
+
 def cmd_control(a) -> int:
     h, job = find_job(a.id)
     if a.verb == "pause":
@@ -140,7 +144,8 @@ def main(argv: list[str]) -> int:
     mv = sub.add_parser("move")
     mv.add_argument("id")
     mv.add_argument("to", choices=["felix", "oscar"])
-    sub.add_parser("cloud")
+    cl = sub.add_parser("cloud")
+    cl.add_argument("args", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     if a.verb == "status":
         return cmd_status(a)
@@ -153,8 +158,7 @@ def main(argv: list[str]) -> int:
             ap.error("run needs a command")
         return cmd_run(a)
     if a.verb == "cloud":
-        print(json.dumps({"cloud": "not set up yet"}))
-        return 0
+        return cmd_cloud(a)
     return cmd_control(a)
 
 
