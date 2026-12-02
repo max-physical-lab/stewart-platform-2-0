@@ -68,17 +68,6 @@ class _CommandEpoch(threading.local):
 _LOG = logging.getLogger("host.served.reallive")
 
 
-def _cancel_jobs() -> None:
-    """A Stop cancels the calibration job under way (caljobs.stop: its child process is killed; a lens record is stopped at camd). Called by
-    StopAdmission.run_stop after the machine's stop, on the Stop's own thread, under no lock; a failure is logged, never raised (the Stop went on)."""
-    from host.calrun import caljobs  # lazy: defers aiohttp/numba
-
-    try:
-        caljobs.stop()
-    except Exception as e:  # noqa: BLE001 (a job that cannot be cancelled is said, and the Stop is not undone by it)
-        jsonlog.event(_LOG, logging.ERROR, "job_cancel_failed", f"the Stop could not cancel the calibration job: {type(e).__name__}: {e}")
-
-
 class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -119,7 +108,7 @@ class RealLive:
             run=lambda msg: self._run(None, msg),
             answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
             start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start(),
-            cancel=_cancel_jobs,
+            cancel=self._cancel_jobs,
         )
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
@@ -361,6 +350,20 @@ class RealLive:
             jsonlog.event(_LOG, logging.WARNING, "refusal_not_sent", f"dropped command's refusal not sent: {type(e).__name__}: {e}")
 
     # ---- the session's end ----
+    def _cancel_jobs(self) -> None:
+        """A Stop's cancel of the calibration work under way (StopAdmission.run_stop: on its own thread, after the token is given back): the
+        page is told which job was stopped and what the calibration file took (round 18 #213); a failure is logged, never raised."""
+        from host.calrun import caljobs  # lazy: defers aiohttp/numba
+
+        try:
+            report = caljobs.cancel_report()
+        except Exception as e:  # noqa: BLE001 (a job or camd that cannot be cancelled is said; the Stop is not undone by it)
+            jsonlog.event(_LOG, logging.ERROR, "job_cancel_failed", f"the Stop could not cancel the calibration job: {type(e).__name__}: {e}")
+            return
+        if report is not None:
+            jsonlog.event(_LOG, logging.WARNING, "job_stopped", report)
+            self._out({"type": "job_stopped", "message": report})
+
     def _guarded(self, fn, name: str):
         """The session's thread target under the guard (host/base/threadguard.py): a death of any kind ends the session (a thread that ends
         silently is a safety function gone)."""

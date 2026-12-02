@@ -18,6 +18,7 @@ from collections import deque
 from pathlib import Path
 
 from host.calrun import boardrec
+from host.cal.calstore import CalStore
 from core import paths
 from core.proc import kill_group
 from host.contract.verbtable import LENS_SECONDS, LENS_SECONDS_DEFAULT
@@ -90,6 +91,7 @@ class Job:
         self.proc: subprocess.Popen | None = None
         self.started = 0.0
         self.stopped = False
+        self.rev_before: int | None = None  # the calibration file's rev when the job started (what a Stop reports as written)
         self._lock = threading.Lock()  # the reader's final state and Stop's decision are one at a time
 
     def _failed(self, why: str) -> str:
@@ -133,14 +135,19 @@ class Job:
                 else:
                     self.state = "done" if code == 0 else self._failed(f"failed ({code})")
 
-    def stop(self) -> None:
+    def stop(self) -> str | None:
         """Kill the job's session (SIGTERM, then SIGKILL): its reader ends it as `stopped` once the child is reaped. A child that has already
-        exited on its own keeps the state it ended in (a Stop after the end is no Stop of this job)."""
+        exited on its own keeps the state it ended in (a Stop after the end is no Stop of this job). -> the report for the page: which job
+        was stopped, at what stage, and what the calibration file took (None: no job was stopped)."""
         with self._lock:
             if self.proc is None or self.state != "running" or self.proc.poll() is not None:
-                return
+                return None
             self.stopped = True
         kill_group(self.proc.pid)  # (the reader thread reaps the leader)
+        now = _rev()
+        wrote = f"the calibration file took rev {self.rev_before} -> {now}" if now is not None and now != self.rev_before else "nothing was written to the calibration file"
+        at = f"at {self.stage} {self.fraction:.0%}" if self.stage else "before its first stage"
+        return f"calibration job {self.jid} ({' '.join(self.argv[-2:])}) stopped {at}: {wrote}"
 
     def view(self) -> dict:
         return {"jid": self.jid, "state": self.state, "stage": self.stage, "fraction": self.fraction, "log": str(self.log), "determinate": self.determinate}
@@ -162,10 +169,9 @@ class Jobs:
         self.current = job
         return job
 
-    def stop(self) -> None:
-        """Stop the current job, if one runs (the hub's stop: the job's session, not the hub's)."""
-        if self.current is not None:
-            self.current.stop()
+    def stop(self) -> str | None:
+        """Stop the current job, if one runs (the hub's stop: the job's session, not the hub's). -> its report, or None."""
+        return None if self.current is None else self.current.stop()
 
 
 def _no_lens_under_way(who: str) -> None:
@@ -182,13 +188,31 @@ def _no_job_under_way(who: str) -> None:
 
 def stop() -> dict | None:
     """calrun.job.stop: the lens record under way is stopped (camd's /stop, its frames kept), else the calibration job (its session killed).
-    -> the job's view as it is now (None: no job)."""
+    -> the job's view as it is now (None: no job). The Stop's own cancel uses `cancel_report` (the same, and the report)."""
     if LENS.state() == "running":
         _camd("/stop")
         LENS.ended = "stopped"
         return LENS.view()
     JOBS.stop()
     return job_view()
+
+
+def cancel_report() -> str | None:
+    """A Stop's cancel of the calibration work under way (round 17 #206, round 18 #213): the lens record is stopped at camd, else the job's
+    session is killed. -> what was stopped and what the calibration file took (the Stop's page is told it), or None: nothing was running."""
+    if LENS.state() == "running":
+        _camd("/stop")
+        LENS.ended = "stopped"
+        return f"lens record {LENS.name} stopped (its frames kept); the calibration file was not written"
+    return JOBS.stop()
+
+
+def _rev() -> int | None:
+    """The calibration file's rev now (None: no file, or it cannot be read: the report says what it can)."""
+    try:
+        return CalStore().rev()
+    except Exception:  # noqa: BLE001 (a report never fails the Stop; the rev is then said unknown by the caller)
+        return None
 
 
 # ---- the fit (calrun.fit): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
@@ -216,6 +240,7 @@ def fit(step: str, recs: str) -> dict:
     base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/analysis/geomrec.py's records)
     dirs = [str(base / r) for r in names]
     job = JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT, determinate=step in PROGRESS_FITS)
+    job.rev_before = _rev()
     return job.view()
 
 
