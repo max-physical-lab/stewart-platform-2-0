@@ -87,7 +87,8 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   function hold() {
     const p = press;
     if (!p?.streaming || p.key === 'table' || !p.last || Math.hypot(...p.last) < 1e-6) return false;
-    stopStream();
+    stopStream(); // its end may be refused, and that cancels the press
+    if (press !== p) return false;
     hand(() => holdMsg(p.T, p.hit.xy, p.last));
     press = null;
     clear();
@@ -159,6 +160,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     else hud.arrow(null);
     if (p.key === 'table') hud.ripple(true, frac);
     if (s.kind !== 'wind' && L) stream(vec);
+    if (press !== p) return; // a refused stream ended the press (the card cancels it): nothing of this move is drawn on a dead press
     if (L) {
       const dirText = p.T.kind === 'torque' ? (L.dir[2] < 0 ? '−yaw' : '+yaw') : axisWord(L.dir);
       hud.say(liveSay(p.T.kind === 'torque' ? 'TWIST' : LABEL[s.kind], p.T.unit, L.level, frac, dirText, cap), 'live', frac);
