@@ -388,8 +388,9 @@ class RealLive(StopGate):
                     raise ValueError("not run: the machine moved while it was certified")
             if recording is not None:
                 recording.attach(h, self.session.machine, self.session.runner)
-            h.trim_frozen = False  # a NEW drive is installed: the trim follows its target again (a Stop before this froze it: _stop_everything_trim)
             h.mode, self.started_by, self.recording = mode, page, recording
+            h.trim_frozen = False  # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim).
+            # Only here, after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
         """A real trial the page `page` started (host/served/realmodes.py start, after the session's Balance is installed): its clock from now,
@@ -417,6 +418,7 @@ class RealLive(StopGate):
         the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle."""
         s = self.session
         with s.runner.lock:
+            s.host.trim_frozen = True  # the Hold transition owns the freeze: a held machine's trim does not move until a NEW drive is installed (drive)
             m = s.host.mode
             done = isinstance(m, ScriptRun) and m.over(s.host.t)
             if done and isinstance(m, ScriptRun):

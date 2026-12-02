@@ -175,3 +175,39 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
     stuck = SimpleNamespace(status=lambda: SimpleNamespace(state="on"), power=lambda a: None)
     with pytest.raises(ValueError, match="not while on"):
         rezero._settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
+
+
+def _live(h, *, ready=None, epoch: int = 0):
+    """A RealLive's methods bound to a stub session: the drive, the start and the hold read only these (round 7 P1, P2)."""
+    from host.served import reallive
+
+    def unready():
+        raise RuntimeError("probe: not ready")
+
+    s = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock(), mark=lambda: None, since=lambda m: {"overruns": 0, "ticks": 1}),
+                        host=h, mode="idle", require_on=lambda: None, log=SimpleNamespace(add=lambda *a, **k: None),
+                        ready=ready or unready, machine=None)
+    live = SimpleNamespace(session=s, started_by=None, recording=None, trial=None, meter=None, trial_mark=None, hold_tap=None,
+                           completed=0.0, _out=lambda m: None, check_stop=lambda e: None, admitted_epoch=lambda: epoch, _stop_epoch=epoch,
+                           lease=SimpleNamespace(holder=None), spec=SimpleNamespace(kind="emu"), trial_sig="none")
+    for name in ("drive", "start_trial", "hold"):
+        setattr(live, name, (lambda n: (lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k)))(name))
+    return live
+
+
+def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_frozen(rig_json):
+    """Round 7 P1 (the review's probe): a Stop freezes the trim; a new drive is installed after it (a thaw); the Stop's trailing hold lands
+    after that drive. The hold owns the freeze: the held machine does not move for 800 ticks."""
+    from host.served import reallive
+
+    h, drive = _drive_host(rig_json, 0.05)
+    h.trim_frozen = True  # the Stop's admission
+    live = _live(h)
+    run(h, 5, drive)
+    live.drive("page", drive, None)  # a new drive admitted after the Stop: its install thaws the trim
+    run(h, 5, drive)
+    reallive.RealLive.hold(cast(Any, live))  # the Stop's trailing hold
+    assert h.trim_frozen is True, "hold() did not re-assert the freeze"
+    sent = run(h, 800, Hold(h.setpoint.copy()))
+    assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a Stop's hold"
+
