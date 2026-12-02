@@ -9,6 +9,7 @@ import { JOINTS_PER_LEG, LEGS } from '../common.js';
 import { makeGhost } from '../ghost.js';
 import { compareWindow } from './window.js';
 import { cmd } from '../proto/cmd.js';
+import { openGate } from '../gate/gate.js';
 
 export const LAG_FADE = 0.1; // s the shadow may run behind the machine before its ghost fades
 export const OPACITY = 0.22, FADED = 0.08; // the ghost's opacity at rest, and while it lags
@@ -18,11 +19,11 @@ const GONE = new Set(['off', 'paused', 'lost']); // states that draw no ghost
 export const byLeg = (q) => Array.from({ length: LEGS.length }, (_, i) => q.slice(JOINTS_PER_LEG * i, JOINTS_PER_LEG * (i + 1)));
 
 /** @param {object} app the page's app (its v, rig, parts: makeGhost) @param {object} desk
- *  @param {{ send: Function, feed: object, build?: Function, win?: Function, twin?: {ghost: object} | null }} o
+ *  @param {{ send: Function, feed: object, build?: Function, win?: Function, twin?: {ghost: object} | null, gate?: object }} o
  *  build/win: injected for the tests (the page passes the real makeGhost and compareWindow); twin: the Both view's machine */
-export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = compareWindow, twin = null }) {
+export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = compareWindow, twin = null, gate = openGate() }) {
   let ghost = twin?.ghost ?? null, placed = false;
-  const cmp = win(desk, { send, feed });
+  const cmp = win(desk, { send, feed, gate });
   return {
     /** the hello: the ghost exists only where the host has a shadow; the window shows then */
     hello(h) {
@@ -30,7 +31,7 @@ export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = com
       if (on && !ghost) ghost = build(app, { token: '--stage-simghost', opacity: OPACITY, name: 'simghost', order: 3 });
       if (ghost) ghost.visible(on && !twin); // the twin shows from the shadow's first block
       cmp.configure(on);
-      if (twin && on && !h.shadow.on) cmd.run(send, 'shadow', 'on', {}, (r) => cmp.refused(r.message));
+      if (twin && on && !h.shadow.on && !gate.why('shadow.on')) cmd.run(send, 'shadow', 'on', {}, (r) => cmp.refused(r.message)); // (a held one waits: the window's toggle says why)
     },
     /** a frame: the ghost where the shadow is, faded while it lags, gone when it is not running */
     frame(f) {

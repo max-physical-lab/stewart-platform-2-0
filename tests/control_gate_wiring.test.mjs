@@ -72,7 +72,7 @@ const boundBy = (node) => {
 // the bindLock call sites, pinned per file (an exact count: a site added or removed is a change the list must show)
 const BIND_SITES = {
   'calibrate/history.js': 3, 'calibrate/job.js': 2, 'calibrate/legs.js': 4, 'calibrate/vision.js': 5, 'console.js': 1,
-  'disturb/card.js': 1, 'panels/legs.js': 5, 'scriptcard.js': 2,
+  'compare/window.js': 1, 'disturb/card.js': 1, 'panels/legs.js': 5, 'power.js': 1, 'scriptcard.js': 2,
 };
 
 // the cmd.run sites the gate does not bind, each pinned by call-site id with its reason
@@ -81,8 +81,6 @@ const EXEMPT = {
   'calibrate/panel.js:51': 'read(action): the gate holds a read (gate.why(`cal.${action}`)) before the call; the action is a variable here, so the guard is not a literal',
   'calibrate/vision.js:50': 'the Live switch\'s onChange: each of its Live | Off buttons is bound (bindLock in vision.js); the switch is built before its change',
   'calibrate/vision.js:56': 'the Follow toggle\'s onChange: the toggle is bound after it is built (bindLock on follow.root)',
-  'compare/shadow.js:33': 'shadow on: a lease-free row with no state the gate holds; sent by the shadow\'s own sync',
-  'compare/window.js:41': 'shadow on/off: a lease-free row with no state the gate holds',
   'disturb/card.js:29': 'sim.undisturb (End loads): free and taken while paused, so only the link holds it (the gate gives null but the link)',
   'disturb/pins.js:47': 'sim.undisturb (a pin\'s ✕): free and taken while paused, so only the link holds it',
   'lease.js:36': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
@@ -93,7 +91,6 @@ const EXEMPT = {
   'main.js:175': 'the mode switch\'s send: lockModes(sw, gate.why) locks the mode buttons',
   'panels/legs.js:46': 'legsPanel\'s one sender (attempt): arrive, roundtrip, move all, pause and resume are bound where built (panels/legs.js bindLock)',
   'power.js:48': 'the power card\'s one sender (act): Enable, Clear, Release and Reboot are locked in paint() from the gate (gate.why in paint)',
-  'power.js:60': 'Confirm landing: locked in paint() by the gate\'s Enable reason (landBtn)',
   'scriptcard.js:44': 'Run\'s callback: runBtn is bound (bindLock(runBtn, gate, \'script\')) and run() is its only caller',
   'scriptcard.js:48': 'Stop\'s callback: stopBtn is bound (bindLock: the link only)',
   'sync.js:88': 'the sliders\' reachable-interval query, not a control (the sliders are locked by the pose)',
@@ -115,7 +112,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 23);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 25);
 });
 
 test('every cmd.run site is bound to the gate (its verb key asked by its function, or a bindLock), or EXEMPT by call-site id with its reason', () => {

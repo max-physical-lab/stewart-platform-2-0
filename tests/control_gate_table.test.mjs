@@ -28,6 +28,7 @@ function hostSays(row, s) {
   if (power === 'on' && s.state !== 'on') return s.state === 'off' ? WHY.off : `Power is ${s.state}`;
   if (power === 'off' && s.state !== 'off') return `Power is ${s.state}: Release first`;
   if (power === 'off-or-stopped' && s.state !== 'off' && s.state !== 'stopped') return `Power is ${s.state}: Stop first`;
+  if (power === 'on-or-stopped' && s.state !== 'on' && s.state !== 'stopped') return s.state === 'off' ? WHY.off : `Power is ${s.state}`;
   return null;
 }
 
@@ -51,6 +52,14 @@ test('a stop is never locked (DV8: E-stop never disabled): not by the link, a st
       for (const s of STATES) assert.equal(gateIn(rows, s).why({ type: row.type, action: row.action }), null, `${row.type}.${row.action ?? ''} ${JSON.stringify(s)}`);
     }
   }
+});
+
+test('the crank rig\'s run and stream take a stopped machine (they enable it); the platform\'s stream and script need on', () => {
+  const stopped = { up: true, paused: false, lead: null, state: 'stopped' };
+  assert.equal(gateIn(VERB_ROWS, stopped).why('stream'), null, 'the crank rig: a stopped machine is streamed to');
+  assert.equal(gateIn(VERB_ROWS, stopped).why('script'), null, 'the crank rig: a stopped machine runs (Enable first)');
+  assert.equal(gateIn(PLATFORM_ROWS, stopped).why('stream'), 'Power is stopped', 'the platform: on only');
+  assert.equal(gateIn(PLATFORM_ROWS, stopped).why('script'), 'Power is stopped');
 });
 
 test('the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)', () => {
@@ -107,6 +116,8 @@ test('mode readiness: a mode waits for its row first (the machine on: a known ov
   const ok = { up: true, paused: false, lead: null, state: 'on' };
   assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:balance'), 'no calibration');
   assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:idle'), null);
+  assert.equal(gateIn(VERB_ROWS, { ...ok, state: 'stopped' }, readiness).why('mode:idle'), null, 'Idle is taken in any state (realcmd.mode): not locked after an E-stop');
+  assert.equal(gateIn(VERB_ROWS, { ...ok, state: 'stopped' }, readiness).why('mode:balance'), 'Power is stopped', 'a run mode needs on');
   assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:nowhere'), 'nowhere: not on this machine');
   assert.equal(gateIn(VERB_ROWS, { ...ok, paused: true }, readiness).why('mode:balance'), WHY.paused, 'the row\'s reason first');
 });
@@ -129,8 +140,13 @@ test('the gate reads its facts fresh at each ask; subscribers hear changed(); an
 
 test('drift: gate.js reads only the row fields the host publishes (hello.verbs)', () => {
   const src = readFileSync(new URL('../web/control/gate/gate.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
-  const read = new Set([...src.matchAll(/\b(?:row|r)\??\.([A-Za-z]+)/g)].map((m) => m[1]));
-  const published = new Set(Object.keys(VERB_ROWS[0]));
-  for (const f of read) assert.ok(published.has(f), `gate.js reads row.${f}, which hello.verbs does not publish`);
+  // every name a row is read by in gate.js: row / r / need (any spelling of the row, optional chaining included), a rowFor(...) call, and a
+  // spread of a row with a key ({ ...row, power: ... }); the published fields are the union of every row's keys, both rigs
+  const read = new Set([
+    ...src.matchAll(/\b(?:row|r|need|rowFor\([^)]*\))\??\.([A-Za-z]+)/g),
+    ...src.matchAll(/\{\s*\.\.\.row\s*,\s*([A-Za-z]+)\s*:/g),
+  ].map((m) => m[1]));
+  const published = new Set([...VERB_ROWS, ...PLATFORM_ROWS].flatMap((r) => Object.keys(r)));
+  for (const f of read) assert.ok(published.has(f), `gate.js reads a row's ${f}, which hello.verbs does not publish`);
   assert.ok(read.has('power') && read.has('pausedOk') && read.has('lease') && read.has('drives') && read.has('stopNow'));
 });

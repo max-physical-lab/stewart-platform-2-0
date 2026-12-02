@@ -9,6 +9,8 @@ import { legBars, legLag } from '../panels/legbars.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, note, put } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
 
 const LEG_SCALE = 0.5; // deg: a leg's residual bar's full width
 const TONE = { tracking: 'ok', drift: 'alarm', uncal: 'hot', warming: 'hot', paused: 'hot', lost: 'muted', off: 'muted' };
@@ -29,8 +31,8 @@ export function summary(s) {
     unmodeled: s?.unmodeled ?? null, legs: r.now ?? null, rt: s?.cost?.rt ?? null };
 }
 
-/** @param {object} desk  @param {{ send: Function, feed: object }} o  send: the link's (a `shadow` command); feed: the shared time feed */
-export function compareWindow(desk, { send, feed }) {
+/** @param {object} desk  @param {{ send: Function, feed: object, gate?: object }} o  send: the link's (a `shadow` command); feed: the shared time feed; gate: the page's gate (its toggle waits for it) */
+export function compareWindow(desk, { send, feed, gate = openGate() }) {
   const chip = el('span', { class: 'chip muted' }, 'OFF');
   const rms = el('span', { class: 'val' }, '–'), delay = el('span', { class: 'val' }, '–');
   const legBox = el('div', { class: 'legs' }), legs = legBars(legBox, { label: (i) => `L${i}` });
@@ -38,8 +40,9 @@ export function compareWindow(desk, { send, feed }) {
   // a refused shadow command (the press, or the hello's auto-on) is said on this window
   const say = note();
   const refused = (msg) => say.set(msg, 'bad');
-  const btn = button('shadow off', () => cmd.run(send, 'shadow', btn.dataset.next ?? 'off', {}, (r) => refused(r.message)),
-    { attrs: { style: 'color: var(--panel-ink); white-space: nowrap; width: max-content' } });
+  let next = 'off'; // the toggle's verb (shadow on | off): the frame's; its gate reason is the verb's (both are lease-free, not paused-ok rows)
+  const btn = bindLock(button('shadow off', () => cmd.run(send, 'shadow', next, {}, (r) => refused(r.message)),
+    { attrs: { style: 'color: var(--panel-ink); white-space: nowrap; width: max-content' } }), gate, () => `shadow.${next}`);
   const canvas = el('canvas');
   timeChart(canvas, feed, { unit: '°', range: { floor: 0.2 }, ticks: (lo, hi) => [lo, hi], series: [
     { get: (b) => b.shadowRms, color: '--amber', label: (b) => num(b.shadowRms, 3) },
@@ -67,7 +70,8 @@ export function compareWindow(desk, { send, feed }) {
       legs.update(per, LEG_SCALE);
       put(extra, `max ${num(m.max, 2)}° · bias ${num(m.bias, 3)}° · ${m.n} reads · lag ${num(m.lag, 2)} s · coverage ${num(m.coverage, 2)}`
         + `${m.age == null ? '' : ` · anchored ${num(m.age, 1)} s ago`}${m.unmodeled ? ` · unmodelled: ${m.unmodeled}` : ''}`);
-      btn.dataset.next = s && s.state !== 'off' ? 'off' : 'on';
+      next = s && s.state !== 'off' ? 'off' : 'on';
+      btn.dataset.next = next;
       put(btn, s && s.state !== 'off' ? 'shadow off' : 'shadow on');
     },
     /** the feed's fields for a frame: the shadow's rms and the command lag's, both in degrees (null where unknown) */

@@ -28,12 +28,14 @@ export const LEASED = (who) => `Another page drives (${who}): Take control`;
 export const isStop = (row) => !!row && (!!row.stopNow || (!!row.drives && row.lease === 'free'));
 
 // the machine's state a row needs (its `power` field, per rig: hello.verbs): the handler's own check, as the probes pin it
-// (tests/test_gate_rows.py): on, off (calrun.current, restore: the drives off), off-or-stopped (zero.apply), any
+// (tests/test_gate_rows.py): on, off (calrun.current, restore: the drives off), off-or-stopped (zero.apply), on-or-stopped (the crank rig's
+// run and stream: a stopped machine is taken and enabled), any
 function stateReason(f, row) {
   const need = row?.power ?? 'any', state = f.state ?? (f.off ? 'off' : 'on');
   if (need === 'on') return state === 'on' ? null : (state === 'off' ? WHY.off : `Power is ${state}`);
   if (need === 'off') return state === 'off' ? null : `Power is ${state}: Release first`;
   if (need === 'off-or-stopped') return state === 'off' || state === 'stopped' ? null : `Power is ${state}: Stop first`;
+  if (need === 'on-or-stopped') return state === 'on' || state === 'stopped' ? null : (state === 'off' ? WHY.off : `Power is ${state}`);
   return null;
 }
 
@@ -60,7 +62,8 @@ export function createGate(facts) {
       const f = facts();
       if (typeof key === 'string' && key.startsWith('mode:')) {
         const name = key.slice(5);
-        return reasonOf(f, rowFor('mode')) ?? modeReadiness(f.readiness, name).why;
+        const row = rowFor('mode'); // the mode row is the strictest of its values; Idle has no state check on the host (realcmd.mode)
+        return reasonOf(f, row && name === 'idle' ? { ...row, power: 'any' } : row) ?? modeReadiness(f.readiness, name).why;
       }
       return reasonOf(f, rowFor(key));
     },

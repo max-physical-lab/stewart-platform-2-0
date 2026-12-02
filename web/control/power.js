@@ -56,8 +56,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   let legKey = '', legBtns = new Map(); // the reboot buttons, kept while the legs stay the same: the one pressed is the one that shows busy
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
-  const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
-    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message)); }), { variant: 'primary' });
+  const landBtn = bindLock(button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
+    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message)); }), { variant: 'primary' }), gate, 'calrun.zero.apply');
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk

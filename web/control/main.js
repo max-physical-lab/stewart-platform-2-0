@@ -117,7 +117,7 @@ function build(app, link, first) {
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, gate, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
-  const shadow = shadowTwin(app, desk, { send: link.send, feed, twin }); // the sim beside the real machine (compare/shadow.js): nothing built without one
+  const shadow = shadowTwin(app, desk, { send: link.send, feed, twin, gate }); // the sim beside the real machine (compare/shadow.js): nothing built without one
   const calib = calibratePanel(desk, { send: link.send, gate }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk); const pal = palette({ verbs: () => first.verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
   const calOn = () => calib.active(!desk.tabs.isAway('calibrate')); desk.tabs.onChange(calOn); calOn(); // its reads while it is on the desk
