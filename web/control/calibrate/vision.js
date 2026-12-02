@@ -18,14 +18,15 @@ import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, lockNode, note, progressRow, put, tag, toggle } from '../ui.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
+import { haveRows } from '../verbmsg.js';
 
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
 const FAST_MS = 250; // the reads while the host is busy (its progress), instead of the window's poll
 const GAP = 5; // s: Live measures every ~1 s (FRAMES at 10 Hz and a judge); rows further apart are separate measurements, not one line
 const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
 
-/** @param {{ send: (m: object) => void }} o */
-export function visionCal({ send }) {
+/** @param {{ send: (m: object) => void, onRefuse?: (r: { message: string }) => void }} o (onRefuse: a poll the host's rows refuse) */
+export function visionCal({ send, onRefuse }) {
   const rows = []; // every row seen, oldest first (the host's)
   let since = null, trustPx = 2, limit = 0.6, fast = 0;
   const feed = makeFeed(MIN_SPAN, Infinity); // every row this page has seen (the host keeps the last hour; its log keeps all)
@@ -121,7 +122,7 @@ export function visionCal({ send }) {
     put(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
     followLine.dataset.tone = following ? 'ok' : '';
   };
-  const read = () => cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, quietBeforeHello); // (no row before the hello: not sent)
+  const read = () => cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, haveRows() ? onRefuse : quietBeforeHello); // (no row before the hello: quiet; after it, the window's own line)
   return {
     root,
     /** poll: the rows after the last one seen */

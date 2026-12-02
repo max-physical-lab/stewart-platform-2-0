@@ -22,8 +22,14 @@ export function calibratePanel(desk, { send }) {
   let st = null, job = null, on = false, timer = 0, hasVision = false;
   let mode = (() => { try { return localStorage.getItem(KEY) === 'vision' ? 'vision' : 'manual'; } catch { return 'manual'; } })();
   const rev = () => st?.rev;
-  const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send }), vision = visionCal({ send });
+  // the remembered mode shows only where the machine has the camera: the memory survives a page without it (a Vision-less first paint does not overwrite it)
+  const shown = () => (hasVision ? mode : 'manual');
+  const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send });
   const said = note(); // the window's own status line: a poll the host's rows refuse says so here, once (not on the Now panel every POLL_MS)
+  // a refused read is the window's own status line, keyed by its action: only that read's next reply clears it (another read's does not)
+  let refused = null;
+  const refuse = (action) => (r) => { refused = action; said.set(r.message, 'bad'); };
+  const vision = visionCal({ send, onRefuse: refuse('vision') });
   const manual = el('section', { class: 'cal-manual' }, said.root, legs.root, hist.root, jobs.root);
   const modes = seg({ options: [
     { id: 'manual', label: 'Manual', title: 'the calibration file: zero, turns, current, trims, its history', attrs: { 'data-mode': 'manual' } },
@@ -33,26 +39,25 @@ export function calibratePanel(desk, { send }) {
   desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [modes.root, manual, vision.root] });
 
   // a read before the hello's rows is not sent (there is no row to build it from yet; the hello's poll follows): quiet until then only;
-  // after it, a refusal (a row the host lacks) is the window's status line
-  const refuse = (r) => said.set(r.message, 'bad');
-  const read = (action, values) => cmd.run(send, 'cal', action, values, haveRows() ? refuse : quietBeforeHello);
+  // after it, a refusal (a row the host lacks) is the window's status line, keyed by its read: only that read's next reply clears it
+  // (the other reads' replies, in the same tick, do not flicker it)
+  const read = (action, values) => cmd.run(send, 'cal', action, values, haveRows() ? refuse(action) : quietBeforeHello);
   const reads = () => {
-    if (mode === 'vision') vision.read();
+    if (shown() === 'vision') vision.read();
     else { read('status'); read('job'); }
   };
   const poll = () => {
     clearInterval(timer);
     if (!on) return;
     reads();
-    if (mode === 'manual') read('history', { limit: 50 });
+    if (shown() === 'manual') read('history', { limit: 50 });
     timer = setInterval(reads, POLL_MS);
   };
   const paint = () => {
-    if (!hasVision) mode = 'manual';
-    modes.set(mode);
+    modes.set(shown());
     modes.lock((id) => (id === 'vision' && !hasVision ? 'this machine has no camera (the simulation)' : null));
-    manual.hidden = mode !== 'manual';
-    vision.root.hidden = mode !== 'vision';
+    manual.hidden = shown() !== 'manual';
+    vision.root.hidden = shown() !== 'vision';
   };
   function pick(m) {
     if (m === mode || (m === 'vision' && !hasVision)) return;
@@ -77,7 +82,7 @@ export function calibratePanel(desk, { send }) {
     },
     /** a reply from the host: cal (a read's data) or calrun (a write's ok; the reads follow it) */
     reply(m) {
-      if (m.type === 'cal') said.set('');
+      if (m.type === 'cal' && m.action === refused) { refused = null; said.set(''); }
       if (m.type === 'cal' && String(m.action).startsWith('vision')) vision.update(m.data);
       else if (m.type === 'cal' && m.action === 'status') { st = m.data; legs.update(st); }
       else if (m.type === 'cal' && m.action === 'job') { job = m.data; jobs.update(job); }

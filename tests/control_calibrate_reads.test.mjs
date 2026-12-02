@@ -54,3 +54,35 @@ test('a reply from the host clears the window\'s refusal line', (t) => {
   w.p.reply({ type: 'cal', action: 'status', data: { rev: 1, legmap: [], zero: [], turns: [], current_ma: [] } });
   assert.equal(lineOf(w.cfg()), undefined);
 });
+
+test('a reply to another read does not clear the refusal of the status row: the line clears for its own action only', (t) => {
+  const w = panelWith(t, without('cal', 'status'));
+  w.p.active(true);
+  assert.ok(lineOf(w.cfg()));
+  w.p.reply({ type: 'cal', action: 'job', data: null }); // the job poll's answer, in the same tick
+  assert.ok(lineOf(w.cfg()), 'the status refusal stays: no set/clear flicker per poll');
+  w.p.reply({ type: 'cal', action: 'status', data: { rev: 1, legmap: [], zero: [], turns: [], current_ma: [] } });
+  assert.equal(lineOf(w.cfg()), undefined);
+});
+
+test('a Vision poll whose cal vision row is missing says it on the window’s line, and never on the Now panel sink', (t) => {
+  globalThis.localStorage = { getItem: () => 'vision', setItem() {} }; // the mode the page remembers
+  t.after(() => { delete globalThis.localStorage; });
+  const w = panelWith(t, without('cal', 'vision'));
+  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] }); // this machine has the vision calibration (hello.verbs)
+  w.p.active(true);
+  w.p.active(false);
+  w.p.active(true); // the next poll: the same refusal
+  assert.ok(lineOf(w.cfg()), 'the refusal is on the window\'s status line');
+  assert.equal(w.alerts.length, 0, 'the Now panel sink is not used for a poll');
+});
+
+test('the remembered Vision mode survives the first paint: it is shown and polled once the hello has the camera', (t) => {
+  globalThis.localStorage = { getItem: () => 'vision', setItem() {} }; // the page remembers Vision
+  t.after(() => { globalThis.localStorage = undefined; });
+  const w = panelWith(t, VERB_ROWS);
+  w.p.hello({ verbs: [] }); // the simulation: no camera, Manual is shown
+  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] }); // then the real machine's hello
+  w.p.active(true);
+  assert.ok(w.sent.some((m) => m.type === 'cal' && m.action === 'vision'), 'the Vision mode polls cal.vision');
+});
