@@ -30,7 +30,7 @@ class Machine:
 
 class Host:
     def __init__(self, *outs):
-        self.outs = list(outs)
+        self.outs, self.rebased = list(outs), 0  # (the real Host counts its rebases: host/session/host.py)
 
     def tick(self, t, st):
         return self.outs.pop(0)
