@@ -32,12 +32,11 @@ from typing import TYPE_CHECKING
 from aiohttp import web
 from host.base.poseio import body_pose, number
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from host.base.worker import Worker  # (host.base is a leaf: the worker's process is started on the first question, not at this import)
 
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
     from space.heat import Heat
     from space.report import Inspector
-
-    from host.base.worker import Worker
 
 
 

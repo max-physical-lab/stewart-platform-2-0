@@ -139,3 +139,22 @@ def test_questions_are_answered_in_a_process_of_their_own():
             assert w is not None and w.proc is not None
             assert w.proc.pid != os.getpid() and w.proc.is_alive()
     asyncio.run(go())
+
+
+def test_a_geometry_question_reaches_the_worker_through_the_module_name(monkeypatch):
+    """Every Remote.ask names `Worker` at run time: the name must be bound at the module's top (the TYPE_CHECKING-only import failed each one)."""
+    from concurrent.futures import Future
+
+    import host.tools.inspect as mod
+
+    class FakeWorker:
+        def __init__(self, factory):
+            self.factory = factory
+
+        def call(self, verb, what, body):  # (Remote.ask: the worker's "ask", then the question and its body)
+            f: Future = Future()
+            f.set_result({"ok": {"asked": what, "body": body}})
+            return f
+
+    monkeypatch.setattr(mod, "Worker", FakeWorker, raising=True)
+    assert mod.Remote().ask("joint", {"x": 1}) == {"asked": "joint", "body": {"x": 1}}
