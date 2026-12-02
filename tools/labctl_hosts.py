@@ -213,6 +213,8 @@ def collect(machines: list[MacHost]) -> dict:
             state = "paused" if j["paused"] == 1 else "running"
             jobs.append({"id": f"lane:{h.name}:{j['pid']}", "machine": h.name, "kind": "lane", "state": state, "pid": j["pid"],
                          "gb": round(j["slots"] / 2, 1), "rss_gb": round(j["rss_kb"] / 1048576, 2),
+                         # the lane's declaration (gb) against what the job's process tree measured: over = the run needs more than it declared
+                         "over_declared": j["rss_kb"] / 1048576 > j["slots"] / 2,
                          "elapsed_s": round(now - j["admitted"]) if j.get("admitted") else None, "cmd": j["cmd"],
                          "reason": None if j["paused"] == 0 else j["reason"], "stage": None, "last_line": "", "log": None})
         for q in rep["queue"]:
