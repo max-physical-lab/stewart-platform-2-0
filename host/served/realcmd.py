@@ -49,15 +49,6 @@ def refused(msg, why: str, page) -> dict:
     return verbs.refusal(msg, why, page, "real")
 
 
-def refused_while_stopping(live, msg, page) -> bool:
-    """A driving command admitted while a crank power Stop is pending (powerverb: its state not applied yet) is refused and said: it would run
-    before the stop (round 7 review f). A Stop itself is never refused here."""
-    if not live.stop_pending or msg.get("type") not in live.policy.drives or live.policy.key(msg) in verbs.stop_now_keys():
-        return False
-    live._out(refused(msg, "a Stop is still being applied: the machine is stopping; send it again once it has stopped", page))
-    return True
-
-
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     """A mode (host/session/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
     switch: modeless; balance is a real trial (host/served/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""

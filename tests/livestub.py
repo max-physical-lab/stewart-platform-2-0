@@ -17,3 +17,13 @@ def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") ->
 
     spec = cast(Any, SimpleNamespace(kind=kind))  # (a MachineSpec for the constructor's one read: its kind)
     return RealLive(session, spec, {}, emit, lease or SimpleNamespace(holder=None), 1.0)
+
+
+def power_live(crank: Any, **fields: Any) -> Any:
+    """A RealLive for powerverb.power: the constructor's own fields, the crank engine, and the session's guard as a pass-through (a test
+    reads the handler's effect, not the guard's)."""
+    live = real_live(None, lambda msg: None)
+    live.crank, live._guarded = crank, (lambda fn, name: fn)
+    for k, v in fields.items():
+        setattr(live, k, v)
+    return live

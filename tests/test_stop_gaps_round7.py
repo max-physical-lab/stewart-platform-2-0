@@ -7,6 +7,8 @@ from __future__ import annotations
 import inspect
 import threading
 from types import SimpleNamespace
+
+from tests.livestub import power_live
 from typing import Any, cast
 
 import numpy as np
@@ -32,7 +34,7 @@ def test_a_stop_freezes_and_closes_before_its_epoch_is_bumped(monkeypatch):
     live._wake = threading.Event()
     live.policy = policy
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
-    live._stop_queue = SimpleNamespace(submit=lambda *a, **k: None)
+    live._stop_queue = SimpleNamespace(submit=lambda *a, **k: True)
     live._out = lambda m: None
     live._stop_everything_trim = lambda: seen.append(live._stop_epoch)  # the epoch at the moment the freeze and close run
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
@@ -60,7 +62,7 @@ def test_a_power_stop_settles_a_trim_ramp_under_way_on_the_fast_path(monkeypatch
     eng = _ramping(_engine(calls), 2.0)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
     monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.do_stop("operator (page)"))
-    live = SimpleNamespace(crank=eng, _guarded=lambda fn, name: fn)
+    live = power_live(eng)
     powerverb.power(cast(Any, live), {"type": "power", "action": "stop"})
     assert np.allclose(eng.zero_deg, 2.0), "the fast-path power Stop did not settle the zero to the applied one"
     assert eng.ramp_deg is None and "stop" in calls
@@ -86,7 +88,7 @@ def test_a_power_stop_that_waits_for_a_busy_lock_settles_the_trim_on_its_own_thr
     holder = threading.Thread(target=zero, daemon=True)
     holder.start()
     assert held.wait(5)
-    live = SimpleNamespace(crank=eng, _guarded=lambda fn, name: fn)
+    live = power_live(eng)
     powerverb.power(cast(Any, live), {"type": "power", "action": "stop"})
     release.set()
     for t in threading.enumerate():

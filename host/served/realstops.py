@@ -35,18 +35,20 @@ class StopQueue:
         self._running: _Call | None = None
         self._busy = False  # a thread runs the batch (it ends when nothing waits)
 
-    def submit(self, key: Any, page: Any, msg: dict) -> None:
-        """Queues a Stop of kind `key` for `page` (None: nobody to tell), or joins the waiting call of that kind (never the running one)."""
+    def submit(self, key: Any, page: Any, msg: dict) -> bool:
+        """Queues a Stop of kind `key` for `page` (None: nobody to tell), or joins the waiting call of that kind (never the running one).
+        True when it queued a call of its own; False when it joined one (the call's one run answers it too)."""
         with self._lock:
             for call in self._waiting:
                 if call.key == key:
                     call.pages.append(page)  # the same outcome as that call's: it has not checked yet
-                    return
+                    return False
             self._waiting.append(_Call(key, msg, page))
             if self._busy:
-                return
+                return True
             self._busy = True
         self._start(self._loop)
+        return True
 
     def _loop(self) -> None:
         """Runs the waiting calls in order on this thread, until none waits. A call whose run raises is refused to its pages (the same as a

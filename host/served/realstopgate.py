@@ -5,15 +5,67 @@ from __future__ import annotations
 
 from typing import Any
 
+POWER_STOP = ("power", "stop")  # the key of the power Stop (verbs.rows): a power Stop holds a pending token until its state is applied
+PENDING_WHY = "a Stop is still being applied: the machine is stopping; send it again once it has stopped"
+
 
 class StopGate:
-    """The Stop bookkeeping `RealLive` keeps: `_stop_epoch`, `_stops` (the admission lock), `vision`, `session`."""
+    """The Stop bookkeeping `RealLive` keeps: `_stop_epoch`, `_stops` (the admission lock), `_stop_tokens`, `vision`, `session`."""
 
     _stop_epoch: int
     _stops: Any
     _cmd: Any
+    _admitted: dict
+    _stop_queue: Any
+    _run: Any
+    policy: Any
     vision: Any
     session: Any
+    _stop_tokens: int = 0  # the power Stops admitted and not yet applied, under `_stops` (a token per Stop call, given back when its state is applied)
+
+    def stop_pending(self) -> bool:
+        """A crank power Stop is admitted but its state is not applied yet: a driving command is refused (`admit`)."""
+        return self._stop_tokens > 0
+
+    def take_stop_token(self) -> None:
+        """A pending token for a Stop's state that is handed on (a busy lock's thread, powerverb): given back by `give_stop_token`."""
+        with self._stops:
+            self._stop_tokens += 1
+
+    def give_stop_token(self) -> None:
+        with self._stops:
+            self._stop_tokens -= 1
+
+    def admit(self, msg: dict, key, kind, is_stop: bool) -> str | None:
+        """A command's admission (RealLive.command), under the admission lock: a driving command is refused while a power Stop is pending (its
+        token is taken with the Stop's epoch bump, so a drive checked before the Stop cannot be admitted after it: round 9 BLOCK 2); a Stop closes
+        Follow and freezes the trim FIRST, then bumps the epoch (a power Stop takes its token with the bump). Returns the refusal's words, or None
+        when admitted (`_admitted` holds its epoch)."""
+        with self._stops:
+            if not is_stop and self._stop_tokens > 0 and msg.get("type") in self.policy.drives:
+                return PENDING_WHY
+            if is_stop:
+                self._stop_everything_trim()  # (the Follow close and the freeze FIRST, then the epoch: a camera batch that sees the new epoch sees Follow closed too)
+                self._stop_epoch += 1
+                if kind == POWER_STOP:
+                    self._stop_tokens += 1
+            self._admitted[key] = self._stop_epoch
+        return None
+
+    def _submit_stop(self, kind, page, msg: dict) -> None:
+        """A Stop's call on the StopQueue. The caller holds the power Stop's pending token (taken with its admission in `admit`, or for a re-sent
+        Stop in _commands); a Stop that joins a waiting call of its kind gives its own back at once (that call's one run gives back the one it holds)."""
+        if not self._stop_queue.submit(kind, page, msg) and kind == POWER_STOP:
+            self.give_stop_token()
+
+    def _run_stop(self, msg) -> str | None:
+        """The StopQueue's run of one Stop call: `_run`, then a power Stop's token given back (its state is applied by then, or handed to the
+        thread powerverb starts for a busy lock, which gives its own back)."""
+        try:
+            return self._run(None, msg)
+        finally:
+            if self.policy.key(msg) == POWER_STOP:
+                self.give_stop_token()
 
     def _stop_everything_trim(self) -> None:
         """A Stop closes Vision Follow and freezes the host's trim where it is (host.py _retrim): a Stop holds everything. The freeze is

@@ -59,7 +59,6 @@ FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py mai
 
 
 class RealLive(StopGate):
-    stop_pending: bool = False  # a crank power Stop whose state is not applied yet (powerverb): its starts are refused (command)
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -102,7 +101,7 @@ class RealLive(StopGate):
         self._stop_epoch = 0  # the Stops admitted so far (`command`); a command's epoch is the count it was admitted under (admitted_epoch)
         self._admitted: dict[int, int] = {}  # id(msg) -> the epoch of a queued command, taken off by `_commands` (under `_stops`)
         self._cmd = threading.local()  # the epoch of the command this thread runs (`_run`)
-        self._stop_queue = StopQueue(run=lambda msg: self._run(None, msg), answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
+        self._stop_queue = StopQueue(run=lambda msg: self._run_stop(msg), answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
                                      start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start())
         self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
@@ -238,31 +237,29 @@ class RealLive(StopGate):
         A Stop voids only the starts admitted before it (admitted_epoch); a start admitted after a power Stop is still held by that Stop's
         trailing hold, which runs after the G474's reply (realstops.py, pinned by tests/test_real_stop_batch.py)."""
         verdict = realcmd.admit(self, msg, page)
-        if verdict is True and realcmd.refused_while_stopping(self, msg, page):
+        if verdict is not True:
+            return bool(verdict)
+        key, kind = id(msg), self.policy.key(msg)
+        is_stop = kind in verbs.stop_now_keys()
+        if (why := self.admit(msg, key, kind, is_stop)) is not None:  # (realstopgate: the admission under the Stops' lock)
+            self._out(realcmd.refused(msg, why, page))
             return False
-        if verdict is True:
-            key, kind = id(msg), self.policy.key(msg)
-            is_stop = kind in verbs.stop_now_keys()
-            with self._stops:  # admission: a command is under the Stops admitted before it, so a Stop after it voids it (admitted_epoch)
-                if is_stop:  # the Follow close and the freeze FIRST, then the epoch: a camera batch that sees the new epoch sees Follow closed too
-                    self._stop_everything_trim()
-                    self._stop_epoch += 1
-                self._admitted[key] = self._stop_epoch
-            if is_stop:
-                self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
-            dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
-            with self._stops:
-                for _, m, _ in dropped:
-                    self._admitted.pop(id(m), None)
-            for p, m, why in dropped:
-                if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
-                    self._stopped_here.discard(id(m))
-                else:
-                    self._out(realcmd.refused(m, why, p))
-            if is_stop:
-                self._stop_queue.submit(kind, page, msg)
-            self._wake.set()
-        return bool(verdict)
+        if is_stop:
+            self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
+        dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
+        with self._stops:
+            for _, m, _ in dropped:
+                self._admitted.pop(id(m), None)
+        for p, m, why in dropped:
+            if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
+                self._stopped_here.discard(id(m))
+            else:
+                self._out(realcmd.refused(m, why, p))
+        if is_stop:
+            self._submit_stop(kind, page, msg)
+        self._wake.set()
+        return True
+
 
     # ---- the session's end ----
     def _guarded(self, fn, name: str):
@@ -373,7 +370,8 @@ class RealLive(StopGate):
                 if self._stop_epoch != before and msg.get("type") == "power" and msg.get("action") != "stop":
                     # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again
                     stop = {"type": "power", "action": "stop"}
-                    self._stop_queue.submit(self.policy.key(stop), None, stop)
+                    self.take_stop_token()
+                    self._submit_stop(self.policy.key(stop), None, stop)
 
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
 

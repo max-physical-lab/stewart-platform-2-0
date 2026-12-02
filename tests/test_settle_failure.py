@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import threading
 from types import SimpleNamespace
+
+from tests.livestub import power_live
 from typing import Any, cast
 
 import numpy as np
@@ -64,7 +66,7 @@ def test_a_power_stop_whose_save_fails_still_brakes_and_is_refused_after(monkeyp
     monkeypatch.setattr(calwrites, "_save_zero", _boom)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
     monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.do_stop("operator (page)"))
-    live = SimpleNamespace(crank=eng, _guarded=lambda fn, name: fn)
+    live = power_live(eng)
     with pytest.raises(ValueError, match="not saved"):
         powerverb.power(cast(Any, live), {"type": "power", "action": "stop"})
     assert "stop" in calls, "the power stop was not sent after the failed save"
@@ -100,5 +102,5 @@ def test_a_settle_that_raises_still_lets_the_stop_drop_the_ramp_and_brake(monkey
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
     monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.do_stop("operator (page)"))
     with pytest.raises(RuntimeError):
-        powerverb.power(cast(Any, SimpleNamespace(crank=eng2, _guarded=lambda fn, name: fn)), {"type": "power", "action": "stop"})
+        powerverb.power(cast(Any, power_live(eng2)), {"type": "power", "action": "stop"})
     assert "stop" in calls, "the power stop was skipped after the settle raised"

@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import threading
 import time
-from types import SimpleNamespace
 
+from tests.livestub import power_live
 from host.session import powerverb
 
 
@@ -30,7 +30,7 @@ def test_a_power_stop_during_a_zero_is_sent_without_waiting_for_the_engine_lock(
     crank.m, crank.lock, crank.log, crank.settle, crank.s = _Machine(), lock, lambda *a, **k: None, None, None
     crank.c_deg, crank.ramp_deg = None, None
     sent = crank.m.sent
-    live = SimpleNamespace(crank=crank, _guarded=lambda fn, name: fn)  # (the session's guard, a pass-through here)
+    live = power_live(crank)  # (the session's guard, a pass-through here)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
     applied: list[str] = []
     monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg: applied.append(action))

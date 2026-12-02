@@ -30,13 +30,17 @@ def _settle_then_stop(eng, leg) -> None:
 
 
 def _stop_state(live, leg) -> None:
-    """A crank power Stop's engine state, applied when the lock frees (the zero that held it ends): settle, then the stop. Until it is
-    applied the Stop is pending (`live.stop_pending`): RealLive.command refuses a start, so none runs before the stop (round 7 review f)."""
-    with live.crank.lock:
-        try:
+    """A crank power Stop's engine state, applied when the lock frees (the zero that held it ends): settle, then the stop, then the refusal of a
+    zero that was not saved, said to every page (this thread answers no call: the verb returned already). The pending token this thread holds
+    (`take_stop_token`) is given back once the state is applied (round 9 BLOCK 3, BLOCK 2)."""
+    try:
+        with live.crank.lock:
             _settle_then_stop(live.crank, leg)
-        finally:
-            live.stop_pending = False
+        live.crank.settle_refusal()
+    except ValueError as e:
+        live._out({"type": "error", "message": str(e)})
+    finally:
+        live.give_stop_token()
 
 
 def power(live, msg: dict) -> None:
@@ -56,18 +60,21 @@ def power(live, msg: dict) -> None:
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == powerrules.CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
-        if action == "stop":
-            live.stop_pending = True  # (before the G474 is told: a start admitted from here on is refused until the state is applied)
+        if action == "stop":  # (the Stop is pending from its admission: RealLive.command's token, given back when its state is applied)
             live.crank.request_stop("operator (page)")  # the G474 is told before any wait on the engine's lock (request_stop)
             if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
-                threading.Thread(target=live._guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True,
-                                 name="crank-stop-state").start()
+                live.take_stop_token()  # the thread's own: pending until the state is applied (it gives it back)
+                try:
+                    threading.Thread(target=live._guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True,
+                                     name="crank-stop-state").start()
+                except BaseException:  # a thread that did not start applies nothing: its token goes back and the verb is refused with the error
+                    live.give_stop_token()
+                    raise
                 return
             try:
                 _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
             finally:
                 live.crank.lock.release()
-                live.stop_pending = False
             live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
             return
         with live.crank.lock:
