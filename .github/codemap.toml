@@ -3,6 +3,16 @@
 units = ["bench/results/*"]  # each study folder is one tile in the repo layer (opens its README and plots)
 extensions = [".py", ".js", ".mjs", ".cjs", ".c", ".h", ".sh", ".css", ".html"]
 
+# Repo layer caps by file type (codemap caps.py): text in lines, everything else in size; an extension beats its kind.
+# 500 lines is this repo's split rule (CLAUDE.md); CAD models are tracked text and legitimately larger.
+[caps]
+code = "500 lines"
+test = "500 lines"
+docs = "1000 lines"
+data = "1 MB"
+media = "1 MB"
+".step" = "10 MB"
+
 [[zone]]
 id = "build"
 caption = "1 · BUILD  建置（離線）"
