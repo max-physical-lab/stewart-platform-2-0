@@ -200,6 +200,7 @@ export const drivers = {
   'disturb.tap': () => hand('hit', [], ev(0, 0)),
   'disturb.drag': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0)),
   'disturb.hold': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0, { shiftKey: true }), { at: 1, ms: 600 }), // three beats of 200 ms
+  'disturb.sweep': () => hand('sine', Array.from({ length: 160 }, (_, i) => { const ph = i < 80 ? 2 * Math.PI * 2 * i * 0.025 : 2 * Math.PI * 2 * 80 * 0.025 + 2 * Math.PI * 3.2 * (i - 80) * 0.025; return [1010 + 25 * i, ev(30 * Math.sin(ph), 0)]; }), ev(0, 0)),
   'disturb.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0)),
   'disturb.sine': () => hand('sine', Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]), ev(0, 0), { at: 10, ms: 400 }),
 
