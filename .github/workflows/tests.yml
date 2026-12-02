@@ -52,6 +52,13 @@ jobs:
           echo "UV_FROZEN=1" >> "$GITHUB_ENV"
           echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
 
+      - name: Rebuild a stale delivery.json in this checkout (#123)
+        run: |
+          # tools/ci_products.py judges the copied products (source.assetsfresh). A stale delivery.json alone (~86 s) is rebuilt in this
+          # checkout (a copy-on-write clone: felix main is untouched), then judged again. Any other stale product stays stale: the test gate
+          # judges it and fails the run with its reason, as before. Exit 2 (the judge crashed) fails this step; 1 does not stop the run.
+          uv run python -I tools/ci_products.py || [ $? -eq 1 ]
+
       - name: Tests (the push's selection, or every test nightly)
         shell: bash  # (-o pipefail: test:changed's exit through the tee)
         env:
