@@ -3,8 +3,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
+import { useVerbRows } from './control_rows.mjs';
+import { WHY } from '../web/control/gate/gate.js';
 
 install();
+useVerbRows(); // the host's hello.verbs: the Run and Go rows are on this rig (the Target window test locks through them)
 const { reasonSlot } = await import('../web/control/notice/index.js');
 
 test('a window with four locked cards has one reason line in the DOM; the top-most lock says it', () => {
@@ -62,4 +65,17 @@ test('the Target window: Go (rank 1) and Run (rank 2) lock together; the one lin
   assert.equal(lines(script.root).length, 0, 'the script card has no line of its own');
   move.gate(null);
   assert.equal(slot.root.textContent, why, 'Go unlocked: Run (rank 2) says it');
+});
+
+// a reason that is not on this rig (WHY.absent) is no lock: the window's line never says it (cb214cc3: a control not here is hidden)
+test('a lane holding only an absent reason adds no line; a real reason on a lower lane still shows', () => {
+  const slot = reasonSlot();
+  const [pose, move] = [0, 1].map((r) => slot.lane(r));
+  move(WHY.absent);
+  assert.equal(slot.root.textContent, '', 'an absent reason is no line');
+  pose('the sliders wait: the host is moving');
+  assert.equal(slot.root.textContent, 'the sliders wait: the host is moving');
+  move(WHY.absent);
+  pose(null);
+  assert.equal(slot.root.textContent, '', 'nothing held: no words');
 });

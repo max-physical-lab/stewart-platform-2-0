@@ -168,7 +168,7 @@ export function reasonSlot() {
   };
   return {
     root: line.root,
-    lane: (rank) => (why) => { if (why) holds.set(rank, why); else holds.delete(rank); paint(); },
+    lane: (rank) => (why) => { if (why && !isAbsent(why)) holds.set(rank, why); else holds.delete(rank); paint(); }, // a reason not on this rig is no lock (cb214cc3)
   };
 }
 
