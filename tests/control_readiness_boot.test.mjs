@@ -86,11 +86,16 @@ test('after a reconnect a hello with a lower rev replaces the stale document (ad
 });
 
 // ---- the page wiring, by AST (acorn, parsed with the golden table's OPTS). A pin is a DIRECT statement of the named function's body.
-// Not counted: a comment, a string, a function never called, an `if (false)`, a statement after a return/throw/break/continue of the
-// same block, a second makeLink (the wiring must be the one `link` declaration's). Accepted forms: a call written on the name
-// (`readiness.hello()`, `readiness?.hello()`, `ui.hello(hello)`); the makeLink options as an object literal; onHello and onReadiness
-// as functions. An alias (`const r = readiness; r.hello()`) is not followed: write the call on its name.
+// Accepted forms: a call written on its name (`readiness.hello()`, `readiness?.hello()`, `ui.hello(hello)`); the makeLink options as an
+// object literal in the one `link` declaration; onHello / onReadiness / main's modes hello as a function: an arrow with an expression
+// body, an arrow or a `function` expression with a block body. Not counted: a comment, a string, a function never called, an
+// `if (false)`, anything after a return/throw/break/continue or after a literal `if (true)` that exits, a second makeLink, a call
+// inside a try (a `try { readiness.hello(); } catch {}` swallows the failure, so it is no wiring). An alias (`const r = readiness`) is
+// not followed: write the call on its name. A nested re-declaration of readiness, ui, ready or link inside start() or build() (a
+// shadowing) makes the wiring unreadable and fails the pin. Deliberate evasion beyond these rules is out of scope: the pins guard
+// against accidental loss of wiring, not against a reader writing declarations to fool them.
 const RUNS_OUT = new Set(['ReturnStatement', 'ThrowStatement', 'BreakStatement', 'ContinueStatement']);
+const NAMES = new Set(['readiness', 'ui', 'ready', 'link']);
 const parseText = (text) => parse(text, OPTS);
 const fnNamed = (ast, name) => ast.body.find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name)
   ?? ast.body.flatMap((n) => (n.type === 'ExportNamedDeclaration' && n.declaration ? [n.declaration] : []))
@@ -105,46 +110,66 @@ const callee = (node) => {
 };
 const stmtCall = (s) => (s?.type === 'ExpressionStatement' ? callee(s.expression) : null);
 const propOf = (obj, key) => obj?.properties?.find((p) => p.type === 'Property' && (p.key.name ?? p.key.value) === key)?.value;
-// the statements of a block that run: those before its first return, throw, break or continue
+// a statement that ends its block's run: return, throw, break, continue, or a literal `if (true)` whose branch does
+const exits = (s) => RUNS_OUT.has(s.type)
+  || (s.type === 'IfStatement' && s.test.type === 'Literal' && s.test.value === true && exits(s.consequent))
+  || (s.type === 'BlockStatement' && s.body.some(exits));
+// the statements of a block that run: those before its first exit
 const direct = (block) => {
-  const i = block.body.findIndex((s) => RUNS_OUT.has(s.type));
+  const i = block.body.findIndex(exits);
   return i < 0 ? block.body : block.body.slice(0, i);
 };
-// every call of `name` anywhere under node (a dead branch included: a second makeLink is a second wiring, whatever it is in)
-function callsNamed(node, name, found = []) {
-  if (node.type === 'CallExpression' && callee(node) === name) found.push(node);
-  for (const v of Object.values(node)) {
-    for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c.type === 'string') callsNamed(c, name, found);
-  }
-  return found;
+// the statements of a function value that run: a block body (arrow or function expression) by direct(); an arrow's expression body as
+// one expression statement; anything else (an identifier, a missing function) runs nothing
+const fnStmts = (fn) => {
+  if (fn?.type === 'ArrowFunctionExpression' && fn.body.type !== 'BlockStatement') return [{ type: 'ExpressionStatement', expression: fn.body }];
+  return (fn?.type === 'ArrowFunctionExpression' || fn?.type === 'FunctionExpression') && fn.body.type === 'BlockStatement' ? direct(fn.body) : [];
+};
+// visit every node under node (a dead branch included: the callers ask for what is anywhere, a second makeLink is a second wiring)
+function each(node, visit) {
+  visit(node);
+  for (const v of Object.values(node)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c.type === 'string') each(c, visit);
 }
+const callsNamed = (node, name) => {
+  const found = [];
+  each(node, (n) => { if (n.type === 'CallExpression' && callee(n) === name) found.push(n); });
+  return found;
+};
+// true when one of the four names is declared (const, let, var, a parameter) more than once under node: a shadowing
+const shadowed = (node) => {
+  const seen = new Map();
+  const note = (name) => { if (NAMES.has(name)) seen.set(name, (seen.get(name) ?? 0) + 1); };
+  each(node, (n) => {
+    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') note(n.id.name);
+    if (/Function/.test(n.type)) for (const p of n.params) if (p.type === 'Identifier') note(p.name);
+  });
+  return [...seen.values()].some((k) => k > 1);
+};
 
 // the wiring facts of start.js's text
 function startWiring(text) {
   const start = fnNamed(parseText(text), 'start');
-  const body = start ? direct(start.body) : [];
-  const makes = start ? callsNamed(start, 'makeLink') : [];
+  if (!start || shadowed(start)) return { hello: false, push: false, built: false };
+  const body = direct(start.body);
+  const makes = callsNamed(start, 'makeLink');
   const decl = body.find((s) => s.type === 'VariableDeclaration' && s.declarations.some((d) => d.id.name === 'link'));
   const init = decl?.declarations.find((d) => d.id.name === 'link').init;
   const opts = makes.length === 1 && init === makes[0] ? init.arguments[0] : null; // the one makeLink, and it is `link`'s
-  const onHello = propOf(opts, 'onHello');
-  const onReadiness = propOf(opts, 'onReadiness');
-  const helloRuns = onHello?.type === 'ArrowFunctionExpression' && onHello.body.type === 'BlockStatement' ? direct(onHello.body) : [];
   const i = body.findIndex((s) => stmtCall(s) === 'ui.hello');
   return {
-    hello: helloRuns.some((s) => stmtCall(s) === 'readiness.hello'),
-    push: onReadiness?.type === 'ArrowFunctionExpression' && callee(onReadiness.body) === 'readiness.push',
+    hello: fnStmts(propOf(opts, 'onHello')).some((s) => stmtCall(s) === 'readiness.hello'),
+    push: fnStmts(propOf(opts, 'onReadiness')).some((s) => stmtCall(s) === 'readiness.push'),
     built: i >= 0 && stmtCall(body[i + 1]) === 'readiness.built',
   };
 }
-// the modes hello of main.js's build(): the adoption is a direct, running statement of the handler
+// the modes hello of main.js's build(): the adoption is a running statement of the handler
 function mainWiring(text) {
   const build = fnNamed(parseText(text), 'build');
-  const add = build && direct(build.body).find((s) => stmtCall(s) === 'bus.add' && s.expression.arguments[0]?.value === 'modes');
+  if (!build || shadowed(build)) return false;
+  const add = direct(build.body).find((s) => stmtCall(s) === 'bus.add' && s.expression.arguments[0]?.value === 'modes');
   const handler = propOf(add?.expression.arguments[1], 'hello')?.elements?.[1];
-  return handler?.type === 'ArrowFunctionExpression' && handler.body.type === 'BlockStatement' && direct(handler.body).some((s) => (
-    s.type === 'ExpressionStatement' && s.expression.type === 'AssignmentExpression' && s.expression.left.name === 'ready'
-    && callee(s.expression.right) === 'adoptHello'));
+  return fnStmts(handler).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'AssignmentExpression'
+    && s.expression.left.name === 'ready' && callee(s.expression.right) === 'adoptHello');
 }
 
 test('wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)', () => {
@@ -157,6 +182,14 @@ test('wiring (main.js): the modes hello adopts the document (adoptHello), as a r
   assert.doesNotMatch(src('../web/control/main.js'), /ready = newer\(ready, m\.readiness\)/, 'a hello is never merged with newer');
 });
 
+// the accepted forms: legitimate code the pins must not reject (block bodies, function expressions, a call on the optional chain)
+const ACCEPTED = "export async function start(build) { const link = makeLink({ onHello: function (h) { readiness?.hello(); }, onReadiness: (r) => { readiness.push(r); } }); ui.hello(hello); readiness.built(ui); }";
+test('accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring', () => {
+  assert.deepEqual(startWiring(ACCEPTED), { hello: true, push: true, built: true });
+  const main = "export async function build() { const bus = {}; bus.add('modes', { hello: [P, function (m) { modes = modeNames(m); ready = adoptHello(m); }] }); }";
+  assert.ok(mainWiring(main));
+});
+
 // the traps: each reads as a wiring to a text search and is not one. Every one must come back with a missing wiring from the AST check.
 const TRAPS = {
   'commented out': "export async function start(build) { const link = makeLink({ onHello: (h) => { // readiness.hello();\n }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); /* readiness.built(ui); */ }",
@@ -167,6 +200,9 @@ const TRAPS = {
   'in an unused object': "const unusedObj = { onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }; export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); }",
   'lazy span to an unused function': "export async function start(build) { const link = makeLink({ onHello: (h) => { function f() { readiness.hello(); } }, onReadiness: (r) => {} }); ui.hello(hello); }",
   'after a return in the same block': "export async function start(build) { const link = makeLink({ onHello: (h) => { return; readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
+  'after a literal if (true) throw': "export async function start(build) { const link = makeLink({ onHello: (h) => { if (true) throw new Error('x'); readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
+  'inside a swallowing try': "export async function start(build) { const link = makeLink({ onHello: (h) => { try { readiness.hello(); } catch {} }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
+  'a local readiness shadowing the wiring': "export async function start(build) { const readiness = readinessRouter(); const link = makeLink({ onHello: (h) => { const readiness = { hello() {} }; readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
 };
 for (const [name, text] of Object.entries(TRAPS)) {
   test(`the pins reject a trap: ${name}`, () => {
@@ -177,4 +213,8 @@ for (const [name, text] of Object.entries(TRAPS)) {
 test('a second makeLink (a dummy first, the real one unwired) is no wiring at all', () => {
   const text = "export async function start(build) { const dummy = makeLink({ onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); readiness.built(ui); }";
   assert.deepEqual(startWiring(text), { hello: false, push: false, built: true });
+});
+test('main.js: a local `let ready` shadowing the adoption fails the pin', () => {
+  const main = "export async function build() { let ready = null; bus.add('modes', { hello: [P, (m) => { let ready = 0; modes = modeNames(m); ready = adoptHello(m); }] }); }";
+  assert.equal(mainWiring(main), false);
 });
