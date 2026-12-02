@@ -69,15 +69,14 @@ def test_a_trim_admitted_before_a_stop_writes_nothing_and_moves_nothing(monkeypa
     e.s = SimpleNamespace(calib=SimpleNamespace(rev=1))
     e.log = lambda *a: None
     e.lock = threading.RLock()
-    epoch = 0
-    live = SimpleNamespace(crank=e, stop_epoch=1)
+    from tests.livestub import stops_for
 
-    def check():
-        if live.stop_epoch != epoch:
-            raise ValueError("not run: a Stop came while it was certified")
+    stops = stops_for(SimpleNamespace(vision=None, session=None))
+    epoch = stops.epoch
+    stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop came since the command
 
-    with pytest.raises(ValueError, match="a Stop came"):
-        calwrites.trim(e, 0, 2.0, check=check)
+    with pytest.raises(calwrites.Refused, match="a Stop came"):
+        calwrites.trim(e, 0, 2.0, stops=stops, epoch=epoch)
     assert e.ramp_deg is None
 
 

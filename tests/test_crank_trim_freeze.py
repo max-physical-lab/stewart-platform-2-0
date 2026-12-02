@@ -51,7 +51,7 @@ def test_a_crank_trim_after_a_stop_is_refused_and_moves_nothing():
     )
     _stop(live)
     with pytest.raises(Refused, match="froze the trim"):
-        calwrites.trim(eng, 0, 1.0, check=lambda: live.stops.trim_check(live.stops.epoch), admission=live.stops.lock)
+        calwrites.trim(eng, 0, 1.0, stops=live.stops, epoch=live.stops.epoch)
     assert eng.ramp_deg is None, "a crank trim ramped a leg the Stop held"
     assert np.allclose(eng.zero_deg, 0.0)
 
@@ -84,7 +84,7 @@ def test_a_stop_admitted_during_the_crank_trims_write_rolls_the_zero_back(tmp_pa
     monkeypatch.setattr(calwrites, "save_zero", save_zero)
     epoch = live.stops.epoch
     with pytest.raises(Refused, match="Stop"):
-        calwrites.trim(eng, 0, 1.0, check=lambda: live.stops.trim_check(epoch), admission=live.stops.lock)
+        calwrites.trim(eng, 0, 1.0, stops=live.stops, epoch=epoch)
     assert any("rolled back" in w for w in written), "the zero was not rolled back"
     assert eng.ramp_deg is None, "a voided trim ramped the leg"
     assert np.allclose(eng.zero_deg, 0.0), "a voided trim changed the memory zero"

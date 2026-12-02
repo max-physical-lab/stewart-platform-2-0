@@ -41,22 +41,22 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
     s = live.session
     dz = -np.radians(deg)
 
-    def write() -> None:
-        cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
+    def write() -> object:
+        old = s.host.cal
+        cal = np.zeros(6) if old is None else np.asarray(old, float).copy()
         cal[leg] += dz
         s.host.cal = cal
+        return old
 
-    with s.runner.lock:  # lock order: the runner's, then the admission lock (inside admission_guard)
-        _guarded(live, epoch, write)
+    def rollback(old: object) -> None:
+        s.host.cal = old
+
+    with s.runner.lock:  # lock order: the runner's, then the admission lock (`commit` takes it briefly, never over the write)
+        live.stops.commit(epoch, write, rollback, trim=True)
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
     post_job((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
     return f"leg {leg} {deg:+g}°"
-
-
-def _guarded(live, epoch: int | None, write) -> None:
-    """The write under the admission helper (RealLive.stops: a test's stub has one too: stops_for)."""
-    live.stops.admission_guard(epoch, write, trim=True)
 
 
 def post_job(job) -> None:

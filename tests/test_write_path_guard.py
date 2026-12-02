@@ -25,20 +25,21 @@ SCANNED = [
 # calls that change machine state or the calibration file
 PRIMITIVES = {"rezero", "store_write", "restore", "save_zero", "_commit_zero", "set_calib", "origin", "_zero", "zero_from_truth", "zero_apply", "current", "trim", "update"}
 # names a guarded function references: the admission helper and the Stop checks it makes
-GUARDS = {"admission_guard", "check", "trim_check", "guard", "_guarded", "_voided", "check_stop"}
+GUARDS = {"admission_guard", "commit", "check", "trim_check", "guard", "_guarded", "_voided", "check_stop"}
 
 EXEMPT = {
     ("host/calrun/calwrites.py", "save_zero"): "the store write primitive: every caller is guarded (trim, zero, the Stop's own settlement)",
     ("host/calrun/calwrites.py", "_roll_back"): "the trim's rollback, after a Stop refused it: undoes a write, the Stop's own path",
     ("host/calrun/calwrites.py", "settle_trim"): "a Stop's own settlement of a trim ramp (the Stop does not wait on a command): not admitted by a command",
     ("host/calrun/calwrites.py", "fold_zero_apply"): "the crank rig's whole-turn fold on the tick (not a command): nothing is admitted to void",
-    ("host/calrun/calwrites.py", "commit"): "the closure current() hands to its admission helper: guarded by its caller",
+    ("host/calrun/calwrites.py", "write"): "the write closure trim() and current() hand to StopAdmission.commit: its caller is the guarded one",
+    ("host/calrun/calwrites.py", "rollback"): "the rollback closure handed to StopAdmission.commit with its write: the same guarded caller",
+    ("host/calrun/rezero.py", "_uncommit"): "rezero's rollback of a commit a Stop came during (commit's second check): undoes a guarded write",
     ("host/calrun/caltrim.py", "_save"): "persists a trim already written under its guard (the queued save of the in-memory zero)",
     ("host/calrun/calhandlers.py", "restore"): "delegates to calwrites.restore, which is guarded",
     ("host/camera/visioncal.py", "_store_tau"): "the vision's tau estimate: measurement memory, not a zero or a current",
     ("host/calrun/rezero.py", "_hold"): "rezero's journal hold after an unknown outcome: recovery of a commit already attempted",
     ("host/calrun/rezero.py", "_undo"): "rezero's rollback, run by its own except: undoes a guarded commit that did not land",
-    ("host/calrun/rezero.py", "reconcile"): "the next open settles a journal entry: a recovery, not a command",
 }
 
 

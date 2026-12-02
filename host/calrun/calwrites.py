@@ -9,7 +9,6 @@ A file that is not there is never created by a verb on an emulator (its default 
 The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/contract/verbs.py `check`), not repeated here."""
 
 from __future__ import annotations
-import contextlib
 
 
 import numpy as np
@@ -52,15 +51,13 @@ def _no_file() -> Refused:
     return Refused("no calibration file behind this session (the emulator): trim and current need the real machine")
 
 
-def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=None, admission=None) -> str:
+def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, stops=None, epoch: int | None = None) -> str:
     """Leg `leg`'s theta moves by deg now: its raw command shifts by dq and its zero by -dq, so the theta it is called stays and the leg
     really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it.
-    Under eng.lock: the checks, then the store write, then the memory update. `check` (a Stop admitted since the command voids it) runs
-    under the admission lock (`live._stops`) before the write and again after it, and the memory update is made under that same section as
-    the second check (round 10 B3). The write itself holds only the engine's lock: a Stop's admission waits for a check, never for the disk.
-    A Stop that came during the write rolls the file's zero back and refuses the trim, so nothing moves. Lock order: engine, then admission."""
+    Under eng.lock: the checks, then the store write (`stops.commit`: the Stop check, the write, the Stop check again), then the memory update.
+    A Stop that came during the write rolls the file's zero back and refuses the trim, so nothing moves. The Stop's run takes eng.lock too,
+    so it never interleaves with the memory update. Lock order: engine, then admission (the admission lock is never held over the disk)."""
     s = eng.s
-    adm = admission if admission is not None else contextlib.nullcontext()
     with eng.lock:
         if eng.m.status().state != "on" or eng.c_deg is None:
             raise Refused(f"the machine is {eng.m.status().state}: Enable first (the leg moves when you press)")
@@ -68,8 +65,6 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=No
             raise _no_file()
         if eng.run_live():
             raise Refused("a run is under way")
-        with adm:
-            _check_stop(check)  # a trim moves the leg (a ramp): a Stop admitted after the command voids it, before anything is written (live.check_stop)
         if eng.ramp_deg and not eng.ramp_deg.get("trim"):
             raise Refused("a move is under way")
         if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
@@ -80,45 +75,40 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=No
         held = eng.ramp_deg.get("theta_deg") if eng.ramp_deg and eng.ramp_deg.get("trim") else None
         theta0 = held if held is not None else eng.zero_deg + eng.c_deg  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
         prev_zero = eng.zero_deg.copy()
-        try:
-            new = save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", s.geom, origin or origin_of("trim", verb="calrun.trim"))
-        except Conflict as e:
-            raise _conflict(e) from e
-        with adm:  # the second check and the memory update in one section: a Stop admitted during the write is seen here
+        reason, org = f"trim id{leg + 1} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")
+
+        def write() -> calmodel.Calib:
             try:
-                _check_stop(check)
-            except Refused:
-                rolled = _roll_back(eng, new, prev_zero, origin)  # the file is back where it was (a new rev: the session adopts it)
-                s.calib = eng.m.calib = rolled  # the memory never moved; its rev must follow the file's, or the next write conflicts
-                raise
-            s.calib = eng.m.calib = new
-            s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
-            eng.zero_deg = z
-            target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else eng.c_deg.copy()
-            target[leg] += dq
-            eng.ramp_deg = {
-                "c0_deg": eng.c_deg.copy(),
-                "dq_deg": target - eng.c_deg,
-                "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
-                "t0": None,
-                "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9],
-                "th_deg": None,
-                "trim": True,
-                "theta_deg": theta0,
-            }
-            eng.task = f"trim id{leg + 1} {deg:+g}"
-            eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
+                return save_zero(s.calib, tuple(float(x) for x in np.radians(z)), reason, s.geom, org)
+            except Conflict as e:
+                raise _conflict(e) from e
+
+        def rollback(new: calmodel.Calib) -> None:
+            # the file is back where it was (a new rev: the session adopts it); the memory never moved, its rev must follow the file's
+            s.calib = eng.m.calib = _roll_back(eng, new, prev_zero, origin)
+
+        try:
+            new = write() if stops is None else stops.commit(epoch, write, rollback, trim=True)
+        except ValueError as e:  # (a Stop since the command, before or during the write: refused, nothing moved)
+            raise Refused(str(e)) from e
+        s.calib = eng.m.calib = new
+        s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
+        eng.zero_deg = z
+        target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else eng.c_deg.copy()
+        target[leg] += dq
+        eng.ramp_deg = {
+            "c0_deg": eng.c_deg.copy(),
+            "dq_deg": target - eng.c_deg,
+            "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
+            "t0": None,
+            "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9],
+            "th_deg": None,
+            "trim": True,
+            "theta_deg": theta0,
+        }
+        eng.task = f"trim id{leg + 1} {deg:+g}"
+        eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
     return f"id{leg + 1} {deg:+g}°"
-
-
-def _check_stop(check) -> None:
-    """The Stop check of a trim (`check`: live.check_stop's closure). A Stop's refusal is a Refused (the page's refusal)."""
-    if check is None:
-        return
-    try:
-        check()
-    except ValueError as e:
-        raise Refused(str(e)) from e
 
 
 def _roll_back(eng: Engine, written, prev_zero, origin) -> calmodel.Calib:
@@ -147,10 +137,11 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
         if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
             raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
 
-        def commit() -> None:
+        def write() -> tuple:
+            prev = s.calib
             try:
                 doc = _calib.store_write(
-                    s.calib,
+                    prev,
                     "host:current",
                     f"current {vals}",
                     lambda d: d.update(current_ma=list(vals)),
@@ -160,14 +151,18 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
                 )
             except Conflict as e:
                 raise _conflict(e) from e
-            new = _calib.adopt(s.calib, doc, s.calib.zero)
-            s.calib = m.calib = new
-            m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib)
+            new = _calib.adopt(prev, doc, prev.zero)
+            s.calib = new
+            return prev, new
 
-        if stops is None:
-            commit()
-        else:
-            stops.admission_guard(epoch, commit)
+        def rollback(done: tuple) -> None:
+            prev, new = done  # a Stop came during the write: the file is back at the rev it had (a new rev), memory with it
+            back = store().restore(prev.rev, "host:current", "rolled back: a Stop came during the write", expect_rev=new.rev, origin=origin or origin_of("current", verb="calrun.current"))
+            s.calib = _calib.adopt(new, back, prev.zero)
+
+        _, new = write() if stops is None else stops.commit(epoch, write, rollback)
+        m.calib = new
+        m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib; under eng.lock, after the commit)
         eng.task = f"current {vals}"
         eng.log("current", vals)
     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it"
@@ -271,7 +266,7 @@ def zero_from_truth(
     else:
         truth = np.radians(np.asarray(truth_deg, float))
     try:
-        guard = None if stops is None else (lambda fn: stops.admission_guard(epoch, fn))  # (the commit point, under the Stop check: see rezero)
+        guard = None if stops is None else (lambda write, rollback: stops.commit(epoch, write, rollback))  # (the commit point, optimistic: see rezero)
         return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin, guard=guard)
     except Conflict as e:
         raise _conflict(e) from e
@@ -285,10 +280,12 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
     try:
-        # (the commit under the admission helper with the command's epoch: a Stop admitted since refuses it; a Stop during it waits for it)
-        doc = live.stops.admission_guard(
+        # (the commit through the admission helper with the command's epoch: a Stop admitted since refuses it; one admitted during it rolls it back)
+        before = s.rev()
+        doc = live.stops.commit(
             live.admitted_epoch(),
             lambda: s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore")),
+            lambda done: s.restore(before, "cal:restore", "rolled back: a Stop came during the restore", expect_rev=done["rev"], origin=origin or origin_of("restore", verb="calrun.restore")),
         )
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
@@ -314,7 +311,7 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     eng = live.crank
     if action == "trim":  # takes eng.lock itself: the check, the store write and the memory update are one step (see trim)
         epoch = live.admitted_epoch()
-        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.stops.trim_check(epoch), admission=live.stops.lock)
+        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, stops=live.stops, epoch=epoch)
     if action == "current":  # likewise (see current)
         return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org, stops=live.stops, epoch=live.admitted_epoch())
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.

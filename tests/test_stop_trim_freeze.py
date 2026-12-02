@@ -264,9 +264,9 @@ def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
     assert h.trim_frozen is False, "a started trial did not thaw the trim"
 
 
-def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_is_written():
-    """Round 7 P3 (the review's probe): the increment's check passed, a Stop was admitted (freeze and epoch, under the admission lock only),
-    then the zero was written. The check and the write now hold the admission lock too: a Stop waits for the write, and sees the zero."""
+def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_rolls_the_write_back():
+    """Round 7 P3, round 17 #203: the increment's check passed, a Stop is admitted while the zero is written. The Stop is admitted at once (the
+    admission lock is never held over the write), and StopAdmission.commit's second check sees it: the increment is rolled back and refused."""
     seen: dict = {}
     done = threading.Event()
 
@@ -282,25 +282,28 @@ def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_
 
         @cal.setter
         def cal(self, value):
-            """The zero's write: a Stop tries its admission now, under the same lock; it must wait for the write."""
+            """The zero's write: a Stop tries its admission now; it is not held by the write."""
 
-            def stop_admission():
-                with live.stops.lock:
-                    seen["cal_at_admission"] = host.cal
-                done.set()
+            if self.__dict__.get("armed") is None and value is not None:  # (the write's own set, once; the rollback's set is not a write)
+                self.armed = True
 
-            threading.Thread(target=stop_admission, daemon=True).start()
-            done.wait(0.3)
-            seen["admitted_during_write"] = done.is_set()
+                def stop_admission():
+                    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())
+                    done.set()
+
+                threading.Thread(target=stop_admission, daemon=True).start()
+                done.wait(0.3)
+                seen["admitted_during_write"] = done.is_set()
             self._cal = value
 
     host = Host()
     live = SimpleNamespace(session=session_stub(host=host, calib=SimpleNamespace(rev=None)), vision=None)
     live.stops = stops_for(live)
-    caltrim.trim(live, 0, 2.0)
-    assert seen["admitted_during_write"] is False, "a Stop was admitted between an increment's check and its zero write"
+    with pytest.raises(ValueError, match="Stop came"):
+        caltrim.trim(live, 0, 2.0, epoch=live.stops.epoch)
+    assert seen["admitted_during_write"] is True, "a Stop waited for the increment's write: the admission lock was held over the write"
+    assert host.cal is None, "the increment a Stop came during was not rolled back"
     assert done.wait(5), "the Stop was never admitted"
-    assert seen["cal_at_admission"] is not None, "the Stop was admitted before the increment's zero was written"
 
 
 def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held(monkeypatch):

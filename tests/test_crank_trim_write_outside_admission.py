@@ -1,12 +1,13 @@
-"""Round 10 B3: the crank trim's file write does not hold the admission lock. The check runs under the admission lock (a Stop admitted
-since the command voids it), the store write runs outside it, and the check is repeated after the write: a Stop that came during the write
-rolls the file's zero back and refuses the trim, with nothing moved in memory."""
+"""Round 10 B3, round 17 #203: the crank trim's file write holds no admission lock. The Stop check runs before the write and again after it
+(StopAdmission.commit): a Stop admitted during the write rolls the file's zero back and refuses the trim, with nothing moved in memory; a Stop
+admitted while the write is blocked is admitted at once (its admission never waits on the disk)."""
 
 from __future__ import annotations
 
 import json
 import threading
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -14,9 +15,11 @@ import pytest
 from host.calrun import calwrites
 from host.cal import calib
 from tests.calfixtures import cal_file as _cal_file_fixture
+from tests.livestub import stops_for
 from tests.test_calwrites import Machine, engine, file_of, verb
 
 cal_file = _cal_file_fixture
+STOP = ("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())
 
 
 @pytest.fixture
@@ -37,61 +40,59 @@ def slow_save(monkeypatch):
 
 def test_a_stop_is_admitted_within_50_ms_while_the_trim_writes(tmp_path, cal_file, slow_save):
     e = engine(tmp_path, Machine(), calib.load(cal_file))
-    admission = threading.Lock()
+    stops = stops_for(SimpleNamespace(vision=None, session=None))
     waited: list[float] = []
-    started = threading.Event()
-
-    def stop_admission():
-        started.set()
-        t = time.monotonic()
-        with admission:
-            waited.append(time.monotonic() - t)
 
     def during_write():
-        th = threading.Thread(target=stop_admission, daemon=True)
+        th = threading.Thread(target=lambda: _timed(stops, waited), daemon=True)
         th.start()
         th.join(2.0)
 
     slow_save["hook"] = during_write
-    assert verb(calwrites.trim, e, 0, 2.0, None, None, admission)["ok"]
-    assert started.is_set() and waited, "the Stop's admission was never tried during the write"
+    r = verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
+    assert not r["ok"], "the Stop admitted during the write voids the trim (rolled back)"
+    assert waited, "the Stop's admission was never tried during the write"
     assert waited[0] < 0.05, f"the Stop's admission waited {waited[0]:.3f} s for the trim's file write"
+    stops.give_token()
+
+
+def _timed(stops, waited: list) -> None:
+    t = time.monotonic()
+    stops.admit(*STOP)
+    waited.append(time.monotonic() - t)
 
 
 def test_a_stop_admitted_during_the_write_rolls_the_zero_back_and_refuses(tmp_path, cal_file, slow_save):
     e = engine(tmp_path, Machine(), calib.load(cal_file))
+    stops = stops_for(SimpleNamespace(vision=None, session=None))
     before_file, before_zero = file_of(cal_file)["zero"], e.zero_deg.copy()
-    stop = {"n": 0}
-
-    def check():
-        if stop["n"] != 0:
-            raise ValueError("not run: a Stop came while it was certified")
 
     def stop_during_write():
-        stop["n"] = 1  # a Stop is admitted while the file is being written
+        stops.admit(*STOP)  # a Stop is admitted while the file is being written
 
     slow_save["hook"] = stop_during_write
-    r = verb(calwrites.trim, e, 0, 2.0, None, check, threading.Lock())
+    r = verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
     assert not r["ok"] and "Stop" in r["msg"], r
     assert np.array_equal(e.zero_deg, before_zero), "the zero moved in memory although the Stop voided the trim"
     after = file_of(cal_file)["zero"]
     assert after[0] == pytest.approx(before_file[0]), "the file keeps the zero the Stop voided"
     assert slow_save["calls"] == 2, "the rollback write did not run"
     assert e.s.calib.rev == file_of(cal_file)["rev"], "the session's calibration rev does not follow the rolled-back file"
-    slow_save["hook"], stop["n"] = None, 0
-    assert verb(calwrites.trim, e, 0, 2.0, None, check, threading.Lock())["ok"], "a trim after the rollback conflicts with the file"
+    slow_save["hook"] = None
+    stops.give_token()
+    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"], "a trim after the rollback conflicts with the file"
 
 
 def test_a_crank_trim_voided_by_a_stop_before_it_writes_refuses_with_no_write(tmp_path, cal_file, slow_save):
-    """Survivor M10: calwrites.trim's check runs before anything is written: a Stop admitted since the command refuses the trim, and the file and
+    """Survivor M10: the trim's Stop check runs before anything is written: a Stop admitted since the command refuses the trim, and the file and
     the zero are as they were (no write at all)."""
     e = engine(tmp_path, Machine(), calib.load(cal_file))
+    stops = stops_for(SimpleNamespace(vision=None, session=None))
     before_file, before_zero = cal_file.read_bytes(), e.zero_deg.copy()
+    epoch = stops.epoch
+    stops.admit(*STOP)  # the Stop came since the command
 
-    def check():
-        raise ValueError("not run: a Stop came while it was certified")
-
-    r = verb(calwrites.trim, e, 0, 2.0, None, check, threading.Lock())
+    r = verb(calwrites.trim, e, 0, 2.0, None, stops, epoch)
     assert not r["ok"] and "Stop" in r["msg"], r
     assert slow_save["calls"] == 0, "the trim wrote the file although a Stop had voided it before the write"
     assert cal_file.read_bytes() == before_file and np.array_equal(e.zero_deg, before_zero)

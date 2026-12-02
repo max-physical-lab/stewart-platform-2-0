@@ -12,6 +12,7 @@ from typing import Any, Callable, Protocol
 from host.served.realstops import StopQueue
 from host.session.host import FreezeCell
 
+STOPPED_DURING_WRITE = "a Stop came during the write: the write is rolled back, nothing is kept"
 PENDING_WHY = "a Stop is still being applied: the machine is stopping; send it again once it has stopped"
 
 
@@ -141,21 +142,36 @@ class StopAdmission:
         if self._trim.frozen():
             raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
 
-    def admission_guard(self, epoch: int | None, fn, *, trim: bool = False):
-        """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current, caltrim,
-        the vision job, Follow): `fn` runs under the admission lock after the Stop check (`trim`: the trim's check, freeze included). A Stop's
-        admission takes that lock too, so a Stop admitted during `fn` waits for it, and one admitted before it refuses `fn` (ValueError, nothing
-        written). Callers hold the runner's or the engine's lock first (order R->S, CAL->S); `fn` takes no other lock but the Follow's."""
+    def commit(self, epoch: int | None, write: Callable[[], Any], rollback: Callable[[Any], None], *, trim: bool = False) -> Any:
+        """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current/trim,
+        caltrim, the vision job, Follow). Optimistic, so the admission lock is never held across I/O or another lock: the Stop check under
+        `lock` (`trim`: the trim's check, freeze included), then `write()` under the WRITER's own lock only (the runner's, the engine's, CAL),
+        then the Stop check again. A Stop admitted during the write is seen by that second check: `rollback(written)` undoes the write (the
+        caller's lock still held), and ValueError says nothing was kept. A Stop admitted after the second check finds the write already
+        made, and its run waits for the writer's lock, so it cannot interleave with the write. Callers hold their own lock first (order R->S,
+        CAL->S, eng->S); nothing takes a lock under `lock` (its only other lock is V, inside follow's check)."""
         with self.lock:
             (self.trim_check if trim else self.check)(epoch)
-            return fn()
+        written = write()
+        with self.lock:
+            stopped = epoch is not None and self.epoch != epoch
+        if stopped:
+            rollback(written)
+            raise ValueError(STOPPED_DURING_WRITE)
+        return written
 
-    def follow_on(self, set_follow, who, client) -> None:
-        """Vision Follow turned on (calrun.vision.follow, under `admission_guard`): refused while a Stop's freeze holds the trim (round 9
-        decision 4: a Follow on after a Stop waits for a new drive's install to thaw the trim)."""
-        if self._trim.frozen():
-            raise ValueError("calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on")
-        set_follow(True, who, client)
+    def follow_on(self, set_follow, who, client, epoch: int | None) -> None:
+        """Vision Follow turned on (calrun.vision.follow, through `commit`): refused while a Stop's freeze holds the trim (round 9 decision 4:
+        a Follow on after a Stop waits for a new drive's install to thaw the trim). A Stop admitted while Follow turns on is seen by `commit`,
+        which turns it off again."""
+
+        def on() -> None:
+            with self.lock:
+                if self._trim.frozen():
+                    raise ValueError("calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on")
+            set_follow(True, who, client)
+
+        self.commit(epoch, on, lambda _: set_follow(False, who, client))
 
     def thaw_if_no_stop(self, epoch: int) -> None:
         """A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)

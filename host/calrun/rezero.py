@@ -178,8 +178,8 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
     anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock).
-    `guard(fn)` (the admission helper, RealLive.stops.admission_guard): runs the commit `fn` under the Stop check, so a Stop admitted during the
-    write waits for the commit and one admitted before it refuses it; a refusal raises here, and the rollback below undoes the ORIGIN already sent."""
+    `guard(write, rollback)` (the admission helper, RealLive.stops.commit): the commit is checked before and after it, and a Stop admitted during
+    it rolls the file back to `base` (`rollback`) and raises here; the ORIGIN already sent is undone below. Nothing holds the admission lock over the disk."""
     legs = sorted(set(int(i) for i in legs))
     origin = origin_of("unknown", verb="rezero") if origin is None else origin  # (every caller names its source; see calstore.origin_of)
     if not legs or any(not 0 <= i < N for i in legs):
@@ -262,8 +262,19 @@ def _zero_round(
     if not np.all(miss < TOLERANCE):
         return None, miss
     commit = lambda: _commit_zero(session, store, op, op_id, legs, new, origin)
-    doc = commit() if guard is None else guard(commit)
+    doc = commit() if guard is None else guard(commit, lambda landed: _uncommit(session, store, base, landed, origin))
     return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs], "rev": doc["rev"]}, miss
+
+
+def _uncommit(session, store: CalStore, base: Calib, landed: dict, origin: dict) -> None:
+    """A Stop came during the commit: the file goes back to the base's rev (a new rev with the base's content), and the session and the
+    keeper take that calibration back. The G474's ORIGIN is undone by rezero's handler (`_undo`)."""
+    if base.rev is None:  # (a base that was loaded from the file has a rev; none means there is no file to go back to)
+        raise RuntimeError("rezero: a rollback needs the base calibration's rev")
+    back = store.restore(base.rev, ACTOR, "rolled back: a Stop came during the commit", expect_rev=landed["rev"], origin=origin)
+    session.calib = session.machine.calib = replace(base, rev=back["rev"])
+    if session.keeper is not None:
+        session.keeper.seed(session.calib, back["rev"])
 
 
 def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, origin: dict) -> dict:

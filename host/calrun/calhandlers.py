@@ -59,10 +59,10 @@ def vision_follow(live, page, msg: dict) -> None:
         raise ValueError("calrun.vision.follow: this machine has no vision calibration (no camera)")
     if msg["on"] and live.crank is not None:  # (Follow trims the platform rig's zero: on the crank-level rig it is not built, and refused, not run)
         raise ValueError("calrun.vision.follow: Follow is the platform rig's (the crank-level rig has no vision trim)")
-    epoch = live.admitted_epoch()  # (a Stop admitted after this command voids its turning Follow on: admission_guard)
+    epoch = live.admitted_epoch()  # (a Stop admitted after this command voids its turning Follow on: StopAdmission.commit)
     who = issuer(live, page)
     if msg["on"]:
-        live.stops.admission_guard(epoch, lambda: live.stops.follow_on(vc.set_follow, *who))
+        live.stops.follow_on(vc.set_follow, *who, epoch)
     else:
         vc.set_follow(False, *who)  # (turning Follow off is never refused)
     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))

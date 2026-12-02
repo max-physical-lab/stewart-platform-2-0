@@ -1,6 +1,5 @@
 """Round 6 block 2: calrun.vision.follow on, admitted before a Stop and run after it, must not leave Follow on. The check and the turning on
-run under the admission lock (RealLive.admission_guard); a Stop's admission takes that lock too, so it waits for the on and then closes
-it. Ported from the reviewer's probe (removed), with the Stop's admission blocking as the real command() does."""
+checked and written through StopAdmission.commit; a Stop admitted during the on is admitted at once and its check rolls the on back. Ported from the reviewer's probe (removed), with the Stop's admission blocking as the real command() does."""
 
 from __future__ import annotations
 
@@ -37,9 +36,6 @@ class _Live:
 
     def check_stop(self, epoch) -> None:
         self.stops.check(epoch)
-
-    def admission_guard(self, epoch, fn):
-        return self.stops.admission_guard(epoch, fn)
 
 
 class _VisionCal:
@@ -80,11 +76,12 @@ def test_follow_on_admitted_before_a_stop_and_run_after_it_is_off_after_the_stop
     live = _Live(epoch=0)
     threads: list[threading.Thread] = []
     live.vision.during_on = lambda: threads.append(_stop_admission(live))  # the Stop lands after the check, before the on
-    calhandlers.vision_follow(live, 1, {"on": True})
+    with pytest.raises(ValueError, match="Stop came during the write"):  # (the on is rolled back: StopAdmission.commit's second check)
+        calhandlers.vision_follow(live, 1, {"on": True})
     for t in threads:
         t.join(2.0)
     assert live.stop_epoch == 1
-    assert live.vision.follow.on is False, "Follow is on after the Stop was answered: the on ran after the Stop's close"
+    assert live.vision.follow.on is False, "Follow is on after the Stop was answered: the on was not rolled back"
 
 
 def test_follow_on_admitted_after_a_stop_is_refused_and_leaves_follow_off(_answers):
