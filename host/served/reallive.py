@@ -432,7 +432,7 @@ class RealLive(StopGate):
             if done and isinstance(m, ScriptRun):
                 self.completed = max(self.completed, m.scale)
             tr, mt, mark = self.trial, self.meter, self.trial_mark
-            sig, kind = (self.trial_sig, self.spec.kind) if tr is not None else (None, None)  # (read here: a quick new trial may replace them later)
+            sig, kind = self.trial_sig, (self.spec.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
             self.trial = self.meter = None
             trial_done = tr is not None and tr.over(s.host.t) and why is None
             ht, self.hold_tap = self.hold_tap, None
