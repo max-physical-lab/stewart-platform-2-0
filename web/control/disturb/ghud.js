@@ -19,7 +19,7 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   const group = new THREE.Group();
   group.name = 'gesture-hud';
   v.scene.add(group);
-  const targets = makeTargets(THREE, loads, radius, { parts, ball });
+  const targets = makeTargets(v, loads, radius, { parts, ball });
   const ring = makeRing(THREE, v), arrow = makeArrow(THREE, v), twist = makeTwist(THREE, loads, radius, v);
   const ripples = makeRipples(THREE, center, v), line = makeLine();
   // the order the marks are added in is the scene's (the characterization pins it): targets, ring, arrow, twist, ripples

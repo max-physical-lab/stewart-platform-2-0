@@ -5,8 +5,10 @@ import { RIM_FRAC } from './gpick.js';
 import { TARGETS } from './gtarget.js';
 import { hide, mat } from './ghud-base.js';
 
-// THREE, loads (draw.js: plateNormal, onTop), radius (mm), parts (app.parts: the table's frame), ball() ({pos, radius} | null)
-export function makeTargets(THREE, loads, radius, { parts, ball }) {
+// v: the viewer (v.render: a change of the lit target repaints it); THREE; loads (draw.js: plateNormal, onTop); radius (mm); parts
+// (app.parts: the table's frame); ball() ({pos, radius} | null)
+export function makeTargets(v, loads, radius, { parts, ball }) {
+  const { THREE } = v;
   const up = new THREE.Vector3(0, 0, 1);
   const disc = hide(new THREE.Mesh(new THREE.CircleGeometry(radius, 64), mat(THREE, 0.18)));
   const rim = hide(new THREE.Mesh(new THREE.RingGeometry(radius - 4, radius, 96), mat(THREE, 0.95)));
@@ -49,6 +51,7 @@ export function makeTargets(THREE, loads, radius, { parts, ball }) {
       if (k) paint();
       if (k === 'plate' || k === 'rim') for (const o of plate) { o.position.copy(aboveTop([0, 0])); o.quaternion.setFromUnitVectors(up, normal()); }
       if (k === 'ball' && ball()) { const b = ball(); orb.position.set(...b.pos); orb.scale.setScalar(b.radius * 1.2); }
+      v.render();
     },
     dispose() { glow(false); },
   };

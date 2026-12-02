@@ -17,6 +17,7 @@ globalThis.MutationObserver ??= class { observe() {} };
 window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 // a frame loop is the test's to drive: the ripples and the dispose run under this stub (a global rAF left on would keep the run alive)
 const frames = [];
+
 function withFrames(fn) {
   const had = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
   globalThis.requestAnimationFrame = (f) => { frames.push(f); return frames.length; };
@@ -196,3 +197,58 @@ test('dispose: the group leaves the scene, the line leaves the page, and the tab
   assert.equal(document.body.querySelector('.gest-line'), null);
   assert.equal(r.frame.material.emissiveIntensity, 0);
 }));
+
+// the repaints: the page is coalesced (start.js), so a change that does not call v.render() is not painted until another draw.
+// Each call repaints exactly as the file before the split did (render counts per call, pinned by the scenario in the PR).
+test('a lit-target change repaints once, and the same target again does not', () => {
+  const r = rig();
+  const delta = (f) => { const n = r.renders.n; f(); return r.renders.n - n; };
+  assert.equal(delta(() => r.hud.hover('plate')), 1);
+  assert.equal(delta(() => r.hud.hover('plate')), 0, 'no change: no repaint');
+  assert.equal(delta(() => r.hud.hover('rim')), 1);
+  assert.equal(delta(() => r.hud.hover('ball')), 1);
+  assert.equal(delta(() => r.hud.hover('table')), 1);
+  assert.equal(delta(() => r.hud.hover(null)), 1);
+});
+
+test('every other mark call repaints as the file before the split did: ring, arrow, twist and their clears once; the line and the ripples’ start none', () => {
+  const r = rig();
+  const delta = (f) => { const n = r.renders.n; f(); return r.renders.n - n; };
+  const P = new THREE.Vector3(0, 0, 0), Q = new THREE.Vector3(0, 40, 0), N = new THREE.Vector3(0, 0, 1);
+  assert.equal(delta(() => r.hud.ring(P, N, 1, false, 'plate')), 1);
+  assert.equal(delta(() => r.hud.ring(null)), 1);
+  assert.equal(delta(() => r.hud.arrow(P, Q)), 1);
+  assert.equal(delta(() => r.hud.arrow(null)), 1);
+  assert.equal(delta(() => r.hud.twist(0.3, 1.2)), 1);
+  assert.equal(delta(() => r.hud.twist(0.3, null)), 1);
+  assert.equal(delta(() => withFrames(() => r.hud.ripple(true, 0.2))), 0, 'the ripples draw on their frame, not at the start');
+  assert.equal(delta(() => r.hud.say('x', 'live', 0.4)), 0);
+  assert.equal(delta(() => r.hud.result('x', 'ok')), 0);
+  assert.equal(delta(() => r.hud.clearSay()), 0);
+  assert.equal(delta(() => withFrames(() => r.hud.ripple(false))), 1);
+  assert.equal(delta(() => withFrames(() => r.hud.dispose())), 0);
+});
+
+test('the marks start hidden and at render order 5 (ghud-base’s hide): every mesh of the group, the arrow and the arc groups included', () => {
+  const r = rig();
+  const marks = [];
+  r.group.traverse((o) => { if (o !== r.group) marks.push(o); });
+  assert.ok(marks.length >= 10, `the group holds the marks (${marks.length})`);
+  for (const o of marks) {
+    assert.equal(o.renderOrder, 5, `${o.type} renderOrder`);
+    assert.equal(o.visible, false, `${o.type} starts hidden`);
+  }
+});
+
+test('the ripples restart after a stop: cancel() forgets the run, so a new start schedules a frame', () => {
+  const r = rig();
+  withFrames(() => {
+    const start = frames.length;
+    r.hud.ripple(true, 0.5);
+    assert.equal(frames.length, start + 1, 'the first start schedules a frame');
+    r.hud.ripple(false);
+    const before = frames.length;
+    r.hud.ripple(true, 0.5);
+    assert.equal(frames.length, before + 1, 'after a stop, a start schedules again (the run was forgotten)');
+  });
+});
