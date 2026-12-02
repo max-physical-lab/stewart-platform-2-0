@@ -279,7 +279,7 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         args=args("step:enum(host.calrun.caljobs:STEP_RUNS)@ name:slug@"),
         cli="cal step-run STEP NAME",
-        summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store",
+        summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store. No page control sends it (the CLI: cal step-run)",
     ),
     Verb(
         "calrun",
@@ -320,7 +320,7 @@ _ROWS: tuple[Verb, ...] = (
         lease="lease",
         args=args("name:slug@ scale?:num"),
         cli="cal board-record NAME [--scale K]",
-        summary="the board calibration's still poses, driven by the hub (crank-level rig). The live state must be off, on or stopped (boardrec.LIVE_STATES: a fault refuses)",
+        summary="the board calibration's still poses, driven by the hub (crank-level rig). The live state must be off, on or stopped (boardrec.LIVE_STATES: a fault refuses). No page control sends it (the CLI: cal board-record)",
     ),
     Verb(
         "calrun",
@@ -330,7 +330,7 @@ _ROWS: tuple[Verb, ...] = (
         lease="lease",
         args=args("step:str@ scale?:num collect?:bool"),
         cli="cal record STEP [--scale S] [--collect]",
-        summary="one bring-up step recorded through the hub into runs/ (host/calrun/calrecord.py RECORDABLE; the others say why not). The machine state is per step, not in this row: h5 takes on or off only (calrecord.h5); the others are named there",
+        summary="one bring-up step recorded through the hub into runs/ (host/calrun/calrecord.py RECORDABLE; the others say why not). The machine state is per step, not in this row: h5 takes on or off only (calrecord.h5); the others are named there. No page control sends it (the CLI: cal record)",
     ),
     Verb(
         "calrun",
@@ -373,7 +373,7 @@ _ROWS: tuple[Verb, ...] = (
         lease="lease",
         args=args("on:bool apply?:bool"),
         cli="cal skip-watch --on|--no-on [--apply]",
-        summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic)",
+        summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic). No page control sends it (the CLI: cal skip-watch)",
     ),
     # ---- the shadow: beside the real machine when SP2_SHADOW=1 at start; refused when the session has none ----
     Verb("shadow", "on", lease="free", cli="shadow on", summary="the shadow beside this machine: on (tap and child)"),
