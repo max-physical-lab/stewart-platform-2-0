@@ -1,9 +1,14 @@
 """The served machine's Stops (host/served/reallive.py): each runs at once on a thread of its own, and the commands behind it wait.
 
-A Stop is answered by its outcome, not its arrival. A Stop of a kind that is already waiting (not yet taken by the thread) or running joins
-that call, and its page gets the same answer. So a flood of one kind costs at most one waiting call and one running call, each of which may
-wait the G474's reply (REPLY_TIMEOUT), and every page that sent one is answered. A Stop of another kind (the E-stop beside a script's Stop)
-is never folded into it: it queues behind and runs in order."""
+A Stop joins only a call of its kind that is still waiting (not yet taken by the thread): that call has not run its check, so it runs
+after anything admitted before the join and stops it. A Stop that arrives while a call of its kind runs starts a call of its own, the
+one waiting one, which runs next: it runs its own check and hold after that call, so a drive admitted in between is stopped by it. (A
+join to the running call would answer the Stop with that call's outcome while the drive it did not see keeps moving.) So a flood of one
+kind costs at most one waiting call and one running call, each of which may wait the G474's reply (REPLY_TIMEOUT), and every page that
+sent one is answered. A Stop of another kind (the E-stop beside a script's Stop) is never folded into it: it queues behind and runs in order.
+
+Conservative on purpose: a start admitted AFTER a Stop is not voided by it, but a power Stop's trailing hold (powerverb: `finally:
+live.hold()`, after the G474's reply) still holds that start. Pinned by test_real_stop_batch."""
 
 from __future__ import annotations
 
@@ -31,11 +36,11 @@ class StopQueue:
         self._busy = False  # a thread runs the batch (it ends when nothing waits)
 
     def submit(self, key: Any, page: Any, msg: dict) -> None:
-        """Queues a Stop of kind `key` for `page` (None: nobody to tell), or joins the call of that kind that is waiting or running."""
+        """Queues a Stop of kind `key` for `page` (None: nobody to tell), or joins the waiting call of that kind (never the running one)."""
         with self._lock:
-            for call in (*self._waiting, self._running):
-                if call is not None and call.key == key:
-                    call.pages.append(page)  # the same outcome as that call's
+            for call in self._waiting:
+                if call.key == key:
+                    call.pages.append(page)  # the same outcome as that call's: it has not checked yet
                     return
             self._waiting.append(_Call(key, msg, page))
             if self._busy:
@@ -51,7 +56,7 @@ class StopQueue:
                     return
                 call = self._running = self._waiting.pop(0)
             why = self._run(call.msg)
-            with self._lock:  # (a page that joins the call now is answered below; a later one starts a new call)
+            with self._lock:  # (a page that sends the same kind now starts a new waiting call, answered by that one)
                 pages, self._running = call.pages, None
             if why is not None:
                 for page in pages:

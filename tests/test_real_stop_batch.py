@@ -87,9 +87,62 @@ def test_a_refusal_of_a_power_stop_is_said_to_every_page_that_sent_one(monkeypat
     live._stop_queue.submit(("power", "stop"), 3, POWER_STOP)
     gate.set()
     _drain(live)
-    assert len(ran) == 1, "one call for the three: the same outcome for each"
+    assert len(ran) == 2, "one running (page 1), one waiting for pages 2 and 3: at most one waiting call per kind"
     assert sorted(m["to"] for m in said) == [1, 2, 3]
     assert {m["message"] for m in said} == {"the G474 did not answer"}
+
+
+def test_a_stop_that_lands_while_a_stop_of_its_kind_runs_gets_a_call_of_its_own():
+    """The sequence the reviewer found: stop A runs its check (nothing moving), a drive starts after that check, then stop B arrives.
+    B must not join A (A's outcome would answer B while the drive keeps moving): B's own call runs after A and stops the drive."""
+    state = {"moving": False}
+    calls: list[int] = []
+    a_checked = threading.Event()
+    lock = threading.Lock()
+
+    def run(msg):
+        with lock:
+            n = len(calls)
+            calls.append(n)
+        if n == 0:  # A: its check passes (nothing moves), then the G474 is slow
+            a_checked.set()
+            time.sleep(0.3)
+        elif state["moving"]:  # B: stops what is moving now
+            state["moving"] = False
+        return None
+
+    q = StopQueue(run=run, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    q.submit(("power", "stop"), 1, POWER_STOP)
+    assert a_checked.wait(2)
+    state["moving"] = True  # a drive is admitted after A's check
+    q.submit(("power", "stop"), 2, POWER_STOP)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and q._busy:
+        time.sleep(0.005)
+    assert len(calls) == 2, "B has its own call"
+    assert state["moving"] is False, "B's call ran after the drive started and stopped it"
+
+
+def test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold():
+    """Pinned on purpose (conservative): powerverb's `finally: live.hold()` runs after the stop's G474 reply (up to REPLY_TIMEOUT), so a
+    start admitted after the stop is still held by it. The stop does not void the start; the trailing hold does."""
+    state = {"mode": "idle"}
+    started = threading.Event()
+
+    def run(msg):
+        started.set()
+        time.sleep(REPLY_TIMEOUT / 2)  # the G474's reply
+        state["mode"] = "hold"  # live.hold(), the trailing hold
+        return None
+
+    q = StopQueue(run=run, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    q.submit(("power", "stop"), 1, POWER_STOP)
+    assert started.wait(2)
+    state["mode"] = "move"  # admitted after the stop: not refused by it
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and q._busy:
+        time.sleep(0.005)
+    assert state["mode"] == "hold"
 
 
 def test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts(monkeypatch):
