@@ -5,7 +5,7 @@
 // Pure apart from the store: facts() is read on each ask (fresh).
 //
 // facts() -> {up, paused, off, state, lead, readiness, row(type, action)}
-//   up: the link; paused: the simulation (Pause, or asked); state: the power ('on' | 'off' | 'stopped' | …; hello.gate, the frame's
+//   up: the link; paused: the simulation (Pause, or asked); state: the power ('on' | 'off' | 'stopped' | …; the hello's gate block, the frame's
 //   host.power); off: state is not 'on' (kept for the callers that asked it); lead: who else drives (lease.js view().lead, null when this
 //   page may); readiness: hello.readiness (modereg, the modes that may run); row(type, action): the verb row on this machine, or null.
 //
