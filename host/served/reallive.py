@@ -453,6 +453,10 @@ class RealLive:
                 if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
                     self._stopped_here.discard(id(msg))
                     continue
+                if epoch is not None and epoch != self.stops.epoch and self.policy.key(msg) not in verbs.stop_now_keys():
+                    # admitted before a Stop: it never runs after that Stop (#198: the enable queued in the gap between admission and the put)
+                    self._out(realcmd.refused(msg, "a Stop came after it was admitted: not run", page))
+                    continue
                 self._run(page, msg, epoch)
                 if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") != "stop":
                     # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again
