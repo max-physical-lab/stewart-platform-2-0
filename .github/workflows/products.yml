@@ -1,0 +1,105 @@
+# Publish the built products (#166): felix main's web/assets and cad/out, judged fresh for the pushed commit by tools/ci_products.py, go to the
+# public GitHub release `products` as one gzip archive named by its UTC stamp and commit, with its sha256 and a LATEST asset that names it.
+# A fresh clone fetches that copy over HTTPS (tools/products-fetch.sh, called by tools/bootstrap.sh). Stale products are a warning in the
+# summary and upload nothing: this job never fails main's CI for that. Only a crashed judge (exit 2, a bug) fails it. The job runs on
+# felix, the only machine with the built products; its runs queue behind felix's other jobs.
+name: products
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time, and a newer push replaces only a queued one (GitHub keeps one pending run per group), so LATEST moves forward.
+concurrency:
+  group: products-publish
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    runs-on: [self-hosted, felix]
+    timeout-minutes: 60
+    permissions:
+      contents: write  # gh release create and upload, for the products release only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Copy felix main's products and judge them for this commit
+        id: judge
+        run: |
+          main=$HOME/project/max-physical-lab/stewart-platform-2-0
+          if ! { test -d "$main/web/assets" && test -d "$main/cad/out"; }; then
+            echo "::warning title=products not published::felix main has no web/assets or cad/out (run npm run assets there): nothing uploaded"
+            echo "fresh=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          rm -rf web/assets cad/out
+          mkdir -p web cad
+          cp -cR "$main/web/assets" web/assets
+          cp -cR "$main/cad/out" cad/out
+          venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv" | tail -n 1)
+          rc=0
+          # tools/ci_products.py: a stale delivery.json alone is rebuilt here (in this copy, never felix main's) and judged again
+          UV_PROJECT_ENVIRONMENT="$venv" UV_FROZEN=1 UV_NO_SYNC=1 uv run python -I tools/ci_products.py || rc=$?
+          case $rc in
+            0) echo "fresh=1" >> "$GITHUB_OUTPUT" ;;
+            1)
+              echo "::warning title=products not published::felix main's products are stale for $(git rev-parse --short HEAD): nothing uploaded (the reasons are above)"
+              echo "fresh=0" >> "$GITHUB_OUTPUT"
+              ;;
+            *) echo "ci_products.py crashed (status $rc): a bug in the judge, not a stale product" >&2; exit 2 ;;
+          esac
+
+      - name: Pack the products (tar and gzip, with sha256)
+        if: ${{ steps.judge.outputs.fresh == '1' && github.ref == 'refs/heads/main' }}
+        run: |
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          name="products-$stamp-$GITHUB_SHA.tar.gz"
+          # COPYFILE_DISABLE: no AppleDouble ._ entries in the archive
+          COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/$name" web/assets cad/out
+          (cd "$RUNNER_TEMP" && shasum -a 256 "$name" > "$name.sha256")
+          printf '%s\n' "$name" > "$RUNNER_TEMP/LATEST"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/$name"
+
+      - name: Publish to the products release (the newest archive, the last few kept)
+        if: ${{ steps.judge.outputs.fresh == '1' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}  # this job's token, not a personal one from the runner's environment
+          KEEP: "3"
+        run: |
+          repo=$GITHUB_REPOSITORY
+          # the rolling release: a prerelease (not "latest"), created once, its tag never moved
+          gh release view products -R "$repo" >/dev/null 2>&1 || gh release create products -R "$repo" --target "$GITHUB_SHA" \
+            --prerelease --title "Built products (rolling)" \
+            --notes "Built products of felix main (web/assets, cad/out), published by .github/workflows/products.yml. LATEST names the newest archive; tools/products-fetch.sh fetches it."
+          gh release upload products -R "$repo" "$RUNNER_TEMP/$NAME" "$RUNNER_TEMP/$NAME.sha256"
+          gh release upload products -R "$repo" "$RUNNER_TEMP/LATEST" --clobber
+          # the archives sort by their UTC stamp: all but the newest KEEP go (with their .sha256)
+          old=$(gh release view products -R "$repo" --json assets -q '.assets[].name' | grep -E '^products-.*\.tar\.gz$' | sort |
+            awk -v keep="$KEEP" '{ a[NR] = $0 } END { for (i = 1; i <= NR - keep; i++) print a[i] }')
+          for o in $old; do
+            gh release delete-asset products "$o" -R "$repo" -y
+            gh release delete-asset products "$o.sha256" -R "$repo" -y
+          done
+          echo "published $NAME (LATEST); kept the newest $KEEP archives" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          if [ "${{ steps.judge.outputs.fresh }}" = 1 ] && [ "${{ github.ref }}" = refs/heads/main ]; then
+            echo "products published for ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ steps.judge.outputs.fresh }}" = 1 ]; then
+            echo "products fresh for ${GITHUB_SHA:0:7} but not published: the ref is not main" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "products not published for ${GITHUB_SHA:0:7}: stale or absent on felix (see the warning)" >> "$GITHUB_STEP_SUMMARY"
+          fi
