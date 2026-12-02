@@ -120,3 +120,25 @@ def test_an_undo_after_a_landed_commit_is_not_attempted(cal_file, monkeypatch):
         rezero.rezero(session, np.zeros(6), [0], path=cal_file)
     assert undone == [], "an undo ran after the commit landed"
     assert session.machine.hold_enable is None
+
+
+def test_a_stop_voided_zero_commit_holds_no_enable_and_leaves_the_journal_closed(cal_file, monkeypatch):
+    """#208: a Stop voids the zero's commit. The voiding restores the file and closes the journal (its last_abort names the operation), then the
+    commit raises. The undo must not abort that entry again (Conflict: no pending operation), which held Enable as a 'rollback failed'.
+    Enable is admitted and the journal is closed."""
+    session, live = _session(cal_file)
+    _reads(session, [0.0] * 6, monkeypatch)
+    monkeypatch.setattr(rezero, "still", lambda s, seconds=0.3: np.zeros(6))
+
+    class Voided(Exception):
+        pass
+
+    def voided_commit(self, op_id, *a, **k):
+        self.abort(op_id, "host:rezero", "voided by a Stop", rolled_back=True, origin=k.get("origin"))
+        raise Voided("the Stop voided the commit")
+
+    monkeypatch.setattr(CalStore, "commit", voided_commit)
+    with pytest.raises(Voided):
+        rezero.rezero(session, np.zeros(6), [0], path=cal_file)
+    assert session.machine.hold_enable is None, f"Enable held: {session.machine.hold_enable}"
+    assert "pending" not in CalStore(cal_file).read(), "the journal is still open"

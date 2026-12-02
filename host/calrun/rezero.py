@@ -153,13 +153,23 @@ def undo(session, store: CalStore, op_id: str | None, base: Calib, floor0: dict[
     if op_id is None:  # (the journal was never written: nothing to undo)
         return
     rolling = {**origin, "verb": "rollback"}  # (who asked is the operation's; this write is its undo)
+    closed = _closed_by_abort(store, op_id)  # (a Stop's voiding already restored the file and closed the journal: the abort is done)
     if not moved:
-        store.abort(op_id, ACTOR, why, rolled_back=False, origin=rolling)
+        if not closed:
+            store.abort(op_id, ACTOR, why, rolled_back=False, origin=rolling)
         return
     m = session.machine
     m.origin(floor0, origin=rolling)
     m.calib = replace(m.calib, zero=base.zero)  # (the turns the G474 holds stay: its CRC is then ours; the session keeps the calibration it had)
-    store.abort(op_id, ACTOR, why, rolled_back=True, origin=rolling)
+    if not closed:
+        store.abort(op_id, ACTOR, why, rolled_back=True, origin=rolling)
+
+
+def _closed_by_abort(store: CalStore, op_id: str) -> bool:
+    """True when the journal entry `op_id` is already closed by an abort (no `pending`, `last_abort` names it): an abort, not a commit,
+    so the file is as the rollback left it. Another abort would raise Conflict and hold Enable for an outcome that is known (#208)."""
+    doc = store.read()
+    return "pending" not in doc and doc.get("last_abort", {}).get("id") == op_id
 
 
 @dataclass
