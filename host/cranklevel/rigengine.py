@@ -188,6 +188,15 @@ class Engine:
             drove = True
         return drove
 
+    def request_stop(self, why: str) -> None:
+        """The power stop's bypass (item 5): the G474 is told to stop at once, WITHOUT the engine's lock, so a zero being taken (rezero: its
+        status reads, settles and writes hold the lock for seconds) does not delay the stop. The engine's own state follows under the lock
+        (do_stop, which also sends the stop: the G474 takes a second one harmlessly). The link serializes its own requests."""
+        try:
+            self.m.power("stop")
+        except Exception as e:  # noqa: BLE001 a refused stop is logged; the locked do_stop follows and says the same
+            self.log("stop request refused:", why, e)
+
     def do_stop(self, why: str) -> None:
         self.run_end("aborted", why)
         self.stream_rad = None  # a stop ends a stream

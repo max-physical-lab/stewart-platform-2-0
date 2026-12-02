@@ -6,11 +6,23 @@ holds where it is): the platform's hold after the action, never a mode still run
 
 from __future__ import annotations
 
+import threading
+
 from host.cranklevel import rigverbs
 from host.link import wire
 from host.cal import zerogate
 from host.safety import powerrules
 from host.session.backends import rig_kind_of
+
+
+STOP_WAIT_S = 0.2  # the most a power Stop waits for the engine's lock before the state follows on its own thread (its G474 stop is already sent)
+
+
+def _stop_state(eng, leg) -> None:
+    """A crank power Stop's engine state, applied when the lock frees (the zero that held it ends): settle, then the stop."""
+    with eng.lock:
+        eng.settle_trim()
+        rigverbs.crank_power(eng, "stop", leg)
 
 
 def power(live, msg: dict) -> None:
@@ -30,9 +42,18 @@ def power(live, msg: dict) -> None:
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == powerrules.CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
+        if action == "stop":
+            live.crank.request_stop("operator (page)")  # the G474 is told before any wait on the engine's lock (request_stop)
+            if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
+                threading.Thread(target=_stop_state, args=(live.crank, leg), daemon=True, name="crank-stop-state").start()
+                return
+            try:
+                live.crank.settle_trim()  # the trim's zero settles to what the machine applied, in the Stop's own lock section
+                rigverbs.crank_power(live.crank, action, leg)
+            finally:
+                live.crank.lock.release()
+            return
         with live.crank.lock:
-            if action == "stop":  # the trim's zero settles to what the machine applied, in the Stop's own lock section (calwrites.settle_trim)
-                live.crank.settle_trim()
             rigverbs.crank_power(live.crank, action, leg)
         return
     try:
