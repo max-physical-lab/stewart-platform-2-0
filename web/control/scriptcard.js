@@ -2,9 +2,10 @@
 // (host/session/scripts.py, listed by hello.scripts) — a planned move home first,
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
-import { button, checkbox, el, note, select, tag } from './ui.js';
+import { busy, button, checkbox, el, note, select, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
 import { inflight } from './proto/inflight.js';
+import { certifyingOf, planningLabel } from './proto/certifying.js';
 
 const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
@@ -20,10 +21,16 @@ export function scriptCard(send) {
   describe.root.dataset.min = loop.root.dataset.min = 'm';
   // this page's Run or Stop, refused: the host's words on the card
   const failed = (msg) => { mine = null; status.set(msg, 'bad'); };
+  // Run's busy label: the host's certifying (its percent, or the stage it names) while the Run asks; none when it does not
+  let cert = null;
+  const runBtn = tag(button('Run', () => run(), { variant: 'primary' }), 'script', 'script.run');
+  const paintRun = () => (inflight.asking('script') ? busy(runBtn, planningLabel(cert)) : busy(runBtn, null));
+  inflight.on((key) => { if (key === 'script') paintRun(); }); // the press (same frame), the frame that shows it, a refusal, a lapse
 
   function run() {
     mine = pick.get() ?? '';
     status.set('');
+    cert = null;
     cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message)); // a Run already waiting is not sent again (inflight)
   }
   function stop() {
@@ -33,7 +40,7 @@ export function scriptCard(send) {
 
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, tag(button('Run', run, { variant: 'primary' }), 'script', 'script.run'), tag(button('Stop', stop), 'stopScript', 'script.stop')), status.root),
+      el('div', { class: 'cells two' }, runBtn, tag(button('Stop', stop), 'stopScript', 'script.stop')), status.root),
     mini,
     // hello.scripts: name -> label
     configure(list) {
@@ -44,9 +51,10 @@ export function scriptCard(send) {
     // every frame: loop a finished script; a script stopped elsewhere is not ours to loop
     frame(f) {
       const s = f.host.script;
-      const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : String(pick.get() ?? '');
+      // going home: the host's elapsed is 0 until the way home ends (scriptrun.py elapsed = progress.prog, advanced after the home)
+      const m = s ? `${s.name} ${s.elapsed <= 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : String(pick.get() ?? '');
       if (mini.textContent !== m) mini.textContent = m;
-      if (inflight.asking('script')) return; // Run sent, the host has not shown it yet (the frame that shows it confirmed it first)
+      if (inflight.asking('script')) { cert = certifyingOf(f, ['script', 'record']); paintRun(); return; } // Run sent, the host has not shown it yet (the frame that shows it confirmed it first)
       if (!s || s.name !== mine) { mine = null; return; } // not running, or another page's run
       if (mine && loop.get() && inflight.get('script')?.state === 'shown' && s.elapsed >= s.T + LOOP_REST) {
         cmd.run(send, 'script', null, { name: s.name }, (r) => failed(r.message));

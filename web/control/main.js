@@ -57,6 +57,7 @@ import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
 import { adopter, askRanges, leader, machine, paused } from './sync.js';
 import { inflight } from './proto/inflight.js';
+import { certifyingOf } from './proto/certifying.js';
 import { gateFrom, has, targetHint, whyNot } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
@@ -267,7 +268,7 @@ function build(app, link, first) {
   bus.add('instruments', { frame: [F.instruments, (f) => {
     const host = f.host;
     sample(f, host, slider(mode) ? pose.pose() : host.target, mode, h); // the feed, then the instruments' numbers
-    move.progress(host.move, host.certifying?.move ? host.certifying : null);
+    move.progress(host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)
     script.frame(f);
   }] });
 

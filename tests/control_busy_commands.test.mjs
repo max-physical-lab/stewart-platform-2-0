@@ -1,13 +1,15 @@
-// The busy state of the commands the power card and the Take control chip start and the host answers later (Phase 3 item 4 of the
-// modularization plan): power.enable, power.release, power.reboot, claim.take. Each one: the press shows busy on the very frame it is
-// pressed (before any host reply), a second press while it asks is not sent, a frame that shows it or a host refusal ends the busy, and
-// a lapse with no answer ends it too. The clock is the in-flight store's: a fake one, moved by hand.
+// The busy state of the commands a press starts and the host answers later (Phase 3 item 4 of the modularization plan): power.enable,
+// power.release, power.reboot, claim.take (Take control), script (Run) and move (Go). Each one: the press shows busy on the very frame it
+// is pressed (before any host reply), a second press while it asks is not sent, a frame that shows it or a host refusal ends the busy,
+// and a lapse with no answer ends it too. Run also shows its certification (certifying: percent, stage) and Stop stays pressable while
+// it certifies. The clock is the in-flight store's: a fake one, moved by hand.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { install } from './fake_dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
+import { cmd } from '../web/control/proto/cmd.js';
 import { ARM_MS } from '../web/control/ui.js';
 
 install();
@@ -27,6 +29,8 @@ function fakeClock() {
 }
 const { powerCard } = await import('../web/control/power.js');
 const { makeLease, WHO } = await import('../web/control/lease.js');
+const { scriptCard } = await import('../web/control/scriptcard.js');
+const { movePanel } = await import('../web/control/move.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.attrs['data-verb'] === v);
@@ -156,3 +160,82 @@ test('claim.take: a host refusal ends the busy; the armed label reverts by the c
   assert.equal(busy(take), false, 'refused: idle');
 });
 
+test('Run: press is busy on the same frame with planning…; a second press is not sent; Stop stays pressable while it certifies', () => {
+  const sent = [];
+  const c = scriptCard((m) => sent.push(m));
+  c.configure({ sway: 'sways', fast: 'fast' });
+  const run = byVerb(c.root, 'script'), stop = byVerb(c.root, 'stopScript');
+  click(run);
+  assert.deepEqual(sent, [{ type: 'script', name: 'sway' }]);
+  assert.equal(busy(run), true);
+  assert.equal(run.textContent, 'planning…');
+  click(run);
+  assert.equal(sent.length, 1, 'locked against double press');
+  assert.notEqual(stop.getAttribute('aria-disabled'), 'true', 'Stop is pressable during certification');
+  click(stop);
+  assert.deepEqual(sent.at(-1), { type: 'stopScript' }, 'Stop is sent');
+});
+
+test('Run: the certification the frames say shows its percent, monotonic 0 → 100; a stage-only frame shows the stage', () => {
+  const c = scriptCard(() => {});
+  c.configure({ sway: 'sways' });
+  const run = byVerb(c.root, 'script');
+  click(run);
+  const cert = (x) => ({ host: { script: null, certifying: { kind: 'script', name: 'sway', ...x } } });
+  const seen = [];
+  for (const p of [0, 35, 35, 80, 100]) {
+    confirmed(cert({ stage: 'certify', percent: p }));
+    c.frame(cert({ stage: 'certify', percent: p }));
+    seen.push(run.textContent);
+  }
+  assert.deepEqual(seen, ['planning… 0 %', 'planning… 35 %', 'planning… 35 %', 'planning… 80 %', 'planning… 100 %']);
+  confirmed(cert({ stage: 'the way is certified' }));
+  c.frame(cert({ stage: 'the way is certified' }));
+  assert.equal(run.textContent, 'planning… the way is certified', 'unmeasured: the stage name, no percent');
+  assert.equal(busy(run), true);
+});
+
+test('Run: the running script ends the busy (certified and started); a refusal ends it and shows on the card', () => {
+  const c = scriptCard(() => {});
+  c.configure({ sway: 'sways' });
+  const run = byVerb(c.root, 'script');
+  click(run);
+  const started = { host: { script: { name: 'sway', elapsed: 0, T: 5 } } };
+  confirmed(started);
+  c.frame(started);
+  assert.equal(busy(run), false, 'running: idle');
+  assert.equal(run.textContent, 'Run');
+  click(run);
+  inflight.refuse('script', null);
+  c.failed('script refused: the way is not certified');
+  assert.equal(busy(run), false);
+  assert.match(c.root.textContent, /the way is not certified/, 'refused: the words on the script card');
+});
+
+test('Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it', () => {
+  const sent = [];
+  const p = movePanel({ running: () => true, go: (target, speed) => cmd.run((m) => sent.push(m), 'move', null, { target, speed }),
+    getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
+  const [job] = p.notes;
+  p.verdict('clear');
+  p.tail[1].dispatch('click');
+  assert.equal(sent.length, 1);
+  assert.match(job.textContent, /^planning · /, 'the same frame as the press');
+  p.progress(null, { kind: 'move', name: 'move', percent: 40 });
+  assert.match(job.textContent, /40 %/);
+  p.failed('the target is out of reach');
+  assert.equal(job.hidden, true, 'refused: the row is gone');
+});
+
+test('Run: the way home shows as going home (the host holds elapsed at 0 until the script starts), then running, then done', () => {
+  const c = scriptCard(() => {});
+  c.configure({ sway: 'sways' });
+  const mini = c.mini;
+  const f = (elapsed) => ({ host: { script: { name: 'sway', elapsed, T: 5 } } });
+  c.frame(f(0));
+  assert.equal(mini.textContent, 'sway going home');
+  c.frame(f(0.5));
+  assert.equal(mini.textContent, 'sway running');
+  c.frame(f(5));
+  assert.equal(mini.textContent, 'sway done');
+});

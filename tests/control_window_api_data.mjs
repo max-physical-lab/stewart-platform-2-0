@@ -248,7 +248,7 @@ export const UNITS = {
     frame: ['ball.set', 'ball.estimate'],
   } },
   'bus:instruments': { calls: {
-    frame: ['sample', 'slider', 'pose.pose', 'move.progress', 'script.frame'],
+    frame: ['sample', 'slider', 'pose.pose', 'move.progress', 'certifyingOf', 'script.frame'], // certifyingOf: the Go's planning read through the shared reader (proto/certifying.js)
   } },
   'return': ['bus.hello', 'bus.frame', 'move.planned', 'pose.ranges', 'catcher.thrown', 'catcher.preview', 'newer', 'lock', 'calib.reply', 'now.alert', 'now.alert', 'refusals.refused', 'now.alert', 'built.restarted', 'now.reset', 'now.sticky', 'now.alert', 'lock'],
 };
