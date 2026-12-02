@@ -59,14 +59,18 @@ test('End loads sends its stop, and its room stays while no load acts', () => {
 test('a refusal says its words in the status line (role=alert) and a lock does not hide them; ready when neither', () => {
   appended.length = 0;
   const b = bar();
-  const status = find(appended[0], (n) => cls(n, 'status'));
-  assert.equal(status.textContent, 'ready');
+  const lockLine = find(appended[0], (n) => cls(n, 'status') && n.getAttribute('role') === 'status');
+  const sayLine = find(appended[0], (n) => cls(n, 'status') && n.getAttribute('role') === 'alert');
+  assert.equal(lockLine.textContent, 'ready');
+  assert.equal(sayLine.hidden, true, 'no refusal is said yet');
   b.say('the host refused: out of reach');
-  assert.equal(status.textContent, 'the host refused: out of reach');
-  assert.equal(status.getAttribute('role'), 'alert', 'a refusal is announced (role=alert)');
+  assert.equal(sayLine.textContent, 'the host refused: out of reach');
+  assert.equal(sayLine.hidden, false);
+  assert.equal(lockLine.hidden, true, 'the lock line steps aside while the refusal is said');
+  assert.equal(sayLine.getAttribute('role'), 'alert', 'a refusal is announced (role=alert) on its own node');
   b.lock('Power is off');
-  assert.equal(status.textContent, 'the host refused: out of reach', 'the refusal holds over the lock: lock() does not hide what was said (policy.notice.say)');
-  assert.equal(status.getAttribute('role'), 'alert');
+  assert.equal(sayLine.textContent, 'the host refused: out of reach', 'the refusal holds over the lock: lock() does not hide what was said (policy.notice.say)');
+  assert.equal(lockLine.getAttribute('role'), 'status', 'the lock line never takes the alert role');
 });
 
 test('a sim has TIME and TOOL and no LINK; a real machine has LINK and neither', () => {
@@ -196,14 +200,17 @@ test('a refusal says for policy.notice.say, then the lock reason (or ready) show
   try {
     appended.length = 0;
     const b = bar();
-    const status = find(appended[0], (n) => cls(n, 'status'));
+    const lockLine = find(appended[0], (n) => cls(n, 'status') && n.getAttribute('role') === 'status');
+    const sayLine = find(appended[0], (n) => cls(n, 'status') && n.getAttribute('role') === 'alert');
     b.say('the host refused: out of reach');
     b.lock('Power is off');
     t.mock.timers.tick(3999);
-    assert.equal(status.textContent, 'the host refused: out of reach', 'still said just before its time');
+    assert.equal(sayLine.textContent, 'the host refused: out of reach', 'still said just before its time');
     t.mock.timers.tick(1);
-    assert.equal(status.textContent, 'Power is off', 'the refusal cleared: the lock reason is the line');
+    assert.equal(sayLine.hidden, true, 'the refusal cleared: its node steps aside');
+    assert.equal(lockLine.textContent, 'Power is off', 'the lock reason is the line again');
+    assert.equal(lockLine.hidden, false);
     b.lock(null);
-    assert.equal(status.textContent, 'ready');
+    assert.equal(lockLine.textContent, 'ready');
   } finally { t.mock.timers.reset(); }
 });

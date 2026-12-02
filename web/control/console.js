@@ -61,20 +61,27 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
 
   // ---- status: what was refused (say: assertive, policy.notice.say), else the lock's reason, else ready ----
   // a refusal's words hold for their time whatever the lock says (the lock is shown again when they clear): say is never hidden by lock()
-  const status = notice({ tag: 'div', className: 'status' });
+  // two nodes, one shown at a time: a role change on a live node is not reliably announced, so the lock's line is always polite and a
+  // refusal's words are always assertive (the say line is its own node)
+  const lockLine = notice({ tag: 'div', className: 'status' });
+  const sayLine = notice({ tag: 'div', className: 'status', level: 'assertive' });
+  sayLine.root.hidden = true;
   let why = null, said = false;
   const paintStatus = () => {
     if (said) return;
     const t = why ?? READY;
-    status.show(t);
-    status.root.dataset.tone = why ? 'lock' : 'ready';
+    lockLine.show(t);
+    lockLine.root.dataset.tone = why ? 'lock' : 'ready';
+    lockLine.root.hidden = false;
+    sayLine.clear();
+    sayLine.root.hidden = true;
   };
   paintStatus(); // the ready line is there from the start
 
   // ---- foot: the status, (a phone's Components), Ghost, View ▾, ⌘K ----
   const ghost = toggle({ label: 'Ghost', pressed: true, shape: 'pill', title: 'show the target pose (translucent)', onChange: (on) => onGhost(on) });
   const view = viewMenu({ show, feed, onReset });
-  const foot = row('foot', null, status.root, tabs, ghost.root, view.button, palette);
+  const foot = row('foot', null, lockLine.root, sayLine.root, tabs, ghost.root, view.button, palette);
 
   const root = el('nav', { class: 'console sys', 'data-kind': 'sim', 'aria-label': 'machine console' },
     machine?.head, row('driver', null, lease), machine?.link, time, world, foot);
@@ -91,8 +98,10 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   let toolSeg = null; // Move | Hand (tools)
   const say = (text) => {
     said = true;
-    status.show(text, { level: 'assertive', ms: policy.notice.say, onEnd: () => { said = false; paintStatus(); } });
-    status.root.dataset.tone = 'said';
+    lockLine.root.hidden = true;
+    sayLine.root.hidden = false;
+    sayLine.show(text, { ms: policy.notice.say, onEnd: () => { said = false; paintStatus(); } });
+    sayLine.root.dataset.tone = 'said';
   };
   return {
     root,
