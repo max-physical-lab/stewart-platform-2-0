@@ -59,6 +59,7 @@ export function makeInflight(clock = realClock) {
   let clk = clock;
   const map = new Map(); // key -> {state, values, t0, stop, seen}
   let arrived = 0; // the stamp of the last frame received (arrive)
+  const stamps = new WeakMap(); // frame -> its stamp: kept off the frame, so a recorded or copied frame carries nothing of the page's
   const subs = new Set();
   const changed = (key) => { for (const fn of [...subs]) fn(key, get(key)); };
   // the command's end: only while it asks (a late timer or reply finds nothing to end)
@@ -90,12 +91,15 @@ export function makeInflight(clock = realClock) {
       return true;
     },
     /** A frame is received (link.js, before playout holds it): stamped with the receipt order, so a frame older than a press confirms nothing. */
-    arrive(f) { if (f && typeof f === 'object') f.rx = ++arrived; return f; },
+    arrive(f) { if (f && typeof f === 'object') stamps.set(f, ++arrived); return f; },
+    /** The stamp arrive gave the frame, or null (a frame that did not arrive through the link: a test's). */
+    stampOf(f) { return stamps.get(f) ?? null; },
     /** The frame's confirmations: every asking command the frame shows is shown (a frame received before the command was sent is not). */
     frame(f) {
       for (const [key, e] of [...map]) {
         const c = confirmOf(key);
-        if (e.state !== 'asking' || c.by !== 'frame' || (f.rx != null && f.rx <= e.seen)) continue;
+        const rx = stamps.get(f);
+        if (e.state !== 'asking' || c.by !== 'frame' || (rx != null && rx <= e.seen)) continue;
         if (c.shown(f, e.values)) end(key, 'shown');
       }
     },

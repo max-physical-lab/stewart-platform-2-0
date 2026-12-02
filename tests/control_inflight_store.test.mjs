@@ -83,13 +83,20 @@ test('a frame received before the press is not its answer, even when playout han
   assert.equal(inflight.get('sim.pause').state, 'shown');
 });
 
+test('the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page', () => {
+  const f = { host: {}, paused: true };
+  inflight.arrive(f);
+  assert.deepEqual(Object.keys(f), ['host', 'paused'], 'no rx field on the frame');
+  assert.equal(JSON.stringify(f), '{"host":{},"paused":true}', 'the frame serialises as it arrived');
+});
+
 test('link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one', () => {
   const got = [];
   const handOn = arrivalStamped({ push: (f) => got.push(f), tick: () => false });
   const a = {}, b = {};
   handOn.push(a);
   handOn.push(b);
-  assert.ok(a.rx >= 1 && b.rx === a.rx + 1, 'stamped in arrival order');
+  assert.ok(inflight.stampOf(a) >= 1 && inflight.stampOf(b) === inflight.stampOf(a) + 1, 'stamped in arrival order');
   assert.equal(got.length, 2, 'the frames still go on to the playout');
   assert.equal(handOn.tick(), false, 'the playout\'s own methods are kept');
 });
