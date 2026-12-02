@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -33,16 +34,21 @@ STALL_S = 120.0  # s with no new message at all before a wait is a failure: a lo
 
 
 class Stall:
-    """A wait on the emulator's own thread, bounded by progress rather than by a wall-clock deadline: `tick(n, why)` fails only when the
-    message count `n` has not moved for STALL_S. (A fixed deadline failed a wait that was progressing, on a loaded felix.)"""
+    """A wait bounded by progress rather than by a wall-clock deadline: `tick(key, why)` fails only when `key` has not changed for
+    STALL_S. The key is what the wait is about: the message count for a wait on frames, the drive state for a wait on the drives (a
+    frame count keeps moving while a machine that never comes on streams, so it cannot time that wait). `clock` is injectable so the
+    rule itself is tested without sleeping."""
 
-    def __init__(self) -> None:
-        self.n, self.at = -1, time.monotonic()
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self.clock, self.key, self.at = clock, _UNSET, clock()
 
-    def tick(self, n: int, why: str) -> None:
-        if n != self.n:
-            self.n, self.at = n, time.monotonic()
-        assert time.monotonic() - self.at < STALL_S, why
+    def tick(self, key: object, why: str) -> None:
+        if key != self.key:
+            self.key, self.at = key, self.clock()
+        assert self.clock() - self.at < STALL_S, why
+
+
+_UNSET = object()
 
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -104,8 +110,8 @@ def test_a_running_script_frame_matches_the_schema(session):
     since = len(out)
     assert live.command({"type": "power", "action": "enable"}, 7) is True  # a script runs on enabled drives
     stall = Stall()
-    while live.session.machine.status().state != "on":  # the live machine starts cold: Enable is answered before the drives are on
-        stall.tick(len(out), "the drives did not come on")
+    while (state := live.session.machine.status().state) != "on":  # the live machine starts cold: Enable is answered before the drives are on
+        stall.tick(state, "the drives did not come on")  # keyed on the state: frames keep arriving whether or not the drives come on
         time.sleep(0.05)
     assert live.command({"type": "script", "name": "wave"}, 7) is True
     checked, running, idx = 0, False, since
@@ -217,3 +223,21 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract():
             if not _exists(SCHEMA["$defs"]["frame_host"], [sub, key]):
                 missing.append(f"{path.relative_to(ROOT)}: frame.host.{sub}.{key}")
     assert missing == [], "\n".join(missing)
+
+
+def test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive():
+    """The drive wait's guard: a state that stays the same for STALL_S fails, with the reason, while frames keep arriving."""
+    now = [0.0]
+    stall = Stall(clock=lambda: now[0])
+    with pytest.raises(AssertionError, match="the drives did not come on"):
+        for _ in range(10_000):  # (a stream of frames has no bearing: the key is the state)
+            stall.tick("stopped", "the drives did not come on")
+            now[0] += 1.0
+
+
+def test_the_stall_guard_is_kept_by_a_state_that_keeps_changing():
+    now = [0.0]
+    stall = Stall(clock=lambda: now[0])
+    for i in range(1_000):  # each step is a new state, so the guard is never reached
+        stall.tick(f"state-{i}", "the drives did not come on")
+        now[0] += 1.0
