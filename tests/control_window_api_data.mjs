@@ -64,7 +64,7 @@ export const UNITS = {
   'lock': ['gateOf', 'lockModes', 'whyNot', 'bar.lock', 'whyNot', 'poseCtl.readiness', 'catcher.card.lock', 'whyNot', 'power.gate', 'whyNot', 'whyNot', 'pose.lock', 'whyNot', 'move.gate', 'whyNot', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'router.sync'],
   'stream': ['pause.paused', 'dropped.cancel', 'lead.sent', 'adopt.sent', 'link.send'],
   'rebuilt': ['pose.leads', 'pose.retell', 'adopt.enter'],
-  'setMode': ['modeAsked.ask', 'poseCtl.select', 'collision.show', 'slider', 'move.show', 'catcher.show', 'now.reset', 'move.cancel', 'script.cancel', 'slider', 'inspect.clear', 'link.send', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'gateOf', 'pose.redraw', 'pose.streaming', 'adopt.enter', 'pose.idle', 'pose.streaming', 'adopt.drop'],
+  'setMode': ['modeAsked.ask', 'poseCtl.select', 'collision.show', 'slider', 'move.show', 'catcher.show', 'now.reset', 'move.cancel', 'script.cancel', 'slider', 'inspect.clear', 'sendVerb', 'now.alert', 'String', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'gateOf', 'pose.redraw', 'pose.streaming', 'adopt.enter', 'pose.idle', 'pose.streaming', 'adopt.drop'],
   'refit': [],
   'isOn': [],
   'bus:reload': { calls: {
