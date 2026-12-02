@@ -24,6 +24,7 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 LIVE = ("running", "queued")  # a record whose run has not ended
 STALE_RC = 65  # EX_DATAERR: a record whose checkout or pipeline moved on; nothing is run
+MAX_RESUMES = 3  # a chain of resumes that keeps dying (an OOM or a power cut at every login) stops here: the record says failed
 SHED_ENV = ("SP2_STAGED", "SP2_LANE_REQUEST", "SP2_LANE_GRANT", "SP2_LANE_HELD", "SP2_WORKERS")  # not inherited by a relaunch
 
 
@@ -191,6 +192,10 @@ def resume(pipelines: dict, dry: bool) -> int:
         if k is None:
             _mark(rec, "done", "every stage finished before the runner died", dry)
             continue
+        resumes = rec.get("resumes", 0) + 1
+        if resumes > MAX_RESUMES:
+            _mark(rec, "failed", f"died again after {MAX_RESUMES} resumes: not relaunched", dry)
+            continue
         rid = make_id(name, rec["sha"])
         argv = rec["argv"] + ["--from", str(k), "--resume-of", rec["id"], "--record-id", rid]
         how = f"from stage {k}/{len(rec['stages'])} ({rec['stages'][k - 1]['cmd']}) " + (f"under {rec['lane']}" if rec["lane"] else "without a lane")
@@ -201,8 +206,10 @@ def resume(pipelines: dict, dry: bool) -> int:
         stages = [dict(s) for s in rec["stages"][: k - 1]] + [
             {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k]
         prefix = rec["argv"][: len(rec["argv"]) - len(tail(name))]  # the lane wrapper the run had, if any
-        start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"],
-              state="queued", pid=proc.pid)
+        new = start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"],
+                    state="queued", pid=proc.pid)
+        new.update(resumes=resumes)  # the chain's count: a runner that keeps dying on resume is not relaunched forever
+        save(new)
         rec.update(state="resumed", resumed_by=rid)
         save(rec)
         _say(rec, f"resumed {how} as {rid} (pid {proc.pid})")

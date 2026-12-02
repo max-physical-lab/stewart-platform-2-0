@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Rendered by deploy/install.sh resume. Once at login/boot: `stages.py resume` relaunches the pipeline runs a reboot interrupted
+<!-- Rendered by deploy/install.sh resume. Once per login (a LaunchAgent starts only when a user logs in; felix auto-logs in as chenliangyu, so
+     after a reboot that is as soon as the machine is up): `stages.py resume` relaunches the pipeline runs a reboot interrupted
      (tools/jobrec.py), from the checkouts they ran in. Run from the main checkout (its tools/stages.py); no KeepAlive, it exits. -->
 <plist version="1.0">
 <dict>

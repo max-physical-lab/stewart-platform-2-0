@@ -344,10 +344,13 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
             prefix, lane = jobrec.rerun()
             rec = jobrec.start(name, sha, cwd, out / "status.json", prefix, lane, st.data["stages"], first, rid=record_id, resume_of=resume_of)
         rc = _run_stages(st, cmds, out, first, tick, stall_min, cwd, rec=rec, carry=carry)
-        jobrec.finish(rec, st.data["state"])
-        return rc
+    except BaseException:  # an exception ends the run for good: its record says failed, not running (else every resume relaunches it)
+        jobrec.finish(rec, "failed")
+        raise
     finally:
         reg.unlink(missing_ok=True)
+    jobrec.finish(rec, st.data["state"])
+    return rc
 
 
 def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT,

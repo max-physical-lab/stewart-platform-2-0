@@ -170,12 +170,14 @@ admit_contended() {  # the silent retries were the blind spot: the holders are n
   echo "lane: the admit lock has been contended for $((now - adm_since)) s; holders: ${holders:-none} (sh tools/felix-state.sh: the queue)" >&2
   adm_said=$now
 }
+printf '%s\n' "$req_text" >"$me"  # the ticket: written once here, then only inside the admit lock (below)
 while :; do
-  _mine=$(ls "$dir/queue" 2>/dev/null | grep -- "-$$-$n\$" | head -n 1)  # a `prio` move renames the ticket (tools/labctl.py): follow it
-  [ -z "$_mine" ] || me="$dir/queue/$_mine"
-  printf '%s\n' "$req_text" >"$me"
   fit=0
   if admit_lock; then  # a waiter that cannot get the lock in SP2_LANE_ADMIT_S tries again next round
+    # A `prio` move renames the ticket and labctl's withdraw removes it, both under this same lock: so the name is read and, if it is gone,
+    # written again only here. A write outside the lock could recreate a name a rename had just retired (a ghost ticket).
+    _mine=$(ls "$dir/queue" 2>/dev/null | grep -- "-$$-$n\$" | head -n 1)
+    if [ -n "$_mine" ]; then me="$dir/queue/$_mine"; else printf '%s\n' "$req_text" >"$me"; fi
     adm_since=
     scan
     never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)

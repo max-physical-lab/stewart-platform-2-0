@@ -78,7 +78,7 @@ def test_jobs_merges_lane_run_and_stage_records(tmp_path):
     try:
         assert first_value(lambda: lab.running(lane_p.pid), 30, "the lane job to run") is not None
         start = subprocess.run(["sh", str(FELIX_JOB), "start", run_id, "/tmp/labctl-test-run", "abc123", "abc1", "1", "", "sleep 30",
-                                "sleep 30"], env=lab.env, cwd=ROOT, capture_output=True, text=True)
+                                "sleep 30", ""], env=lab.env, cwd=ROOT, capture_output=True, text=True)
         assert start.returncode == 0, start.stderr
         stage_dir = tmp_path / "state" / "jobs"
         stage_dir.mkdir(parents=True)

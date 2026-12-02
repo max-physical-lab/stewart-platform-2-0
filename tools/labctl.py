@@ -11,6 +11,7 @@ tools/run.sh, this is the hand-run front door. JSON on stdout when not a termina
   uv run python tools/labctl.py cancel <id>              the owner's cancel: felix-job.sh cancel, the stage runner's tree, the lane tree or a waiter
   uv run python tools/labctl.py prio <id>                a queued request to the front of the lane queue
   uv run python tools/labctl.py move <id> felix|oscar    a queued (not started) request: withdraw and resubmit there
+  uv run python tools/labctl.py rerun <id>               a detached run the reboot lost ("lost (rerunnable)"): start it again from its beginning
   uv run python tools/labctl.py cloud status|submit|log|fetch|cancel|capacity [args…]   = tools/cloud.py (AWS Batch Spot, scale-to-zero)
 Ids: lane jobs `lane:<machine>:<pid>`; pipeline stages and detached runs carry their record's id (jobs lists them)."""
 
@@ -19,11 +20,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 
 import labctl_ctl as ctl
-from labctl_hosts import ROOT, Host, collect, hosts
+from labctl_hosts import ROOT, MacHost, collect, hosts
 
 
 def emit(obj, as_json: bool, table: list[str] | None = None) -> None:
@@ -69,7 +71,7 @@ def cmd_jobs(a) -> int:
     return 0
 
 
-def find_job(ident: str) -> tuple[Host, dict]:
+def find_job(ident: str) -> tuple[MacHost, dict]:
     machines = hosts()
     state = collect(machines)
     h, job = ctl.find(machines, state, ident)
@@ -85,16 +87,27 @@ def cmd_log(a) -> int:
         print(json.dumps({"ok": False, "why": "a lane job has no log of its own: its stage or run record names one"}), file=sys.stderr)
         return 1
     path = job["log"]
+    # a $HOME path expands on the Mac (a double-quoted $HOME), the rest is one shell word: no quoting of the path can break the command
+    word = f'"$HOME"{shlex.quote(path[len("$HOME"):])}' if path.startswith("$HOME") else shlex.quote(path)
     if a.follow:
-        script = f'tail -n {int(a.tail)} -f "{path}"' if path.startswith("$HOME") else f"tail -n {int(a.tail)} -f {path}"
+        script = f"tail -n {int(a.tail)} -f {word}"
         if h.target is None:
             return subprocess.call(["sh", "-c", script])
-        return subprocess.call(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", h.target, "sh -c '" + script + "'"])
-    rc, out, err = h.sh(f'tail -n {int(a.tail)} "{path}"' if path.startswith("$HOME") else f"tail -n {int(a.tail)} {path}")
+        return subprocess.call(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", h.target, "sh -c " + shlex.quote(script)])
+    rc, out, err = h.sh(f"tail -n {int(a.tail)} {word}")
     print(out, end="")
     if rc:
         print(err, file=sys.stderr)
     return rc
+
+
+def cmd_rerun(a) -> int:
+    """A detached run the machine lost (no rc, no live group): tools/felix-run.sh --rerun, which starts it again from its beginning."""
+    h, job = find_job(a.id)
+    if job["kind"] != "run" or not job.get("rerunnable"):
+        print(json.dumps({"ok": False, "why": f"{job['kind']} {job['state']}: only a lost detached run reruns (labctl jobs shows it)"}), file=sys.stderr)
+        return 1
+    return subprocess.call(["sh", str(ROOT / "tools" / "felix-run.sh"), "--rerun", a.id], env={**os.environ, "SP2_REMOTE": h.name})
 
 
 def cmd_run(a) -> int:
@@ -139,7 +152,7 @@ def main(argv: list[str]) -> int:
     rn.add_argument("-m", default=None)
     rn.add_argument("n", type=int)
     rn.add_argument("cmd", nargs=argparse.REMAINDER)
-    for name in ("pause", "resume", "cancel", "prio"):
+    for name in ("pause", "resume", "cancel", "prio", "rerun"):
         sub.add_parser(name).add_argument("id")
     mv = sub.add_parser("move")
     mv.add_argument("id")
@@ -159,6 +172,8 @@ def main(argv: list[str]) -> int:
         return cmd_run(a)
     if a.verb == "cloud":
         return cmd_cloud(a)
+    if a.verb == "rerun":
+        return cmd_rerun(a)
     return cmd_control(a)
 
 

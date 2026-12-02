@@ -22,7 +22,7 @@ LIVE_STAGE = ("running", "queued")
 
 
 @dataclass(frozen=True)
-class Host:
+class MacHost:
     name: str
     target: str | None  # None: this Mac
 
@@ -50,17 +50,17 @@ def why(rc: int, err: str) -> str:
     return (err.strip().splitlines() or [f"exit {rc}"])[-1][:200]
 
 
-def hosts() -> list[Host]:
+def hosts() -> list[MacHost]:
     """This Mac first, then the other of oscar/felix (or both, when this Mac is neither)."""
-    _, me, _ = Host("local", None).sh(f'. "{ROOT}/tools/plat.sh" && plat_machine')
+    _, me, _ = MacHost("local", None).sh(f'. "{ROOT}/tools/plat.sh" && plat_machine')
     me = me.strip() or "unknown"
     table = json.loads(ENDPOINTS.read_text())["hosts"]
-    out = [Host(me, None)]
-    out += [Host(m, table[m]["ssh"]) for m in ("felix", "oscar") if m != me]
+    out = [MacHost(me, None)]
+    out += [MacHost(m, table[m]["ssh"]) for m in ("felix", "oscar") if m != me]
     return out
 
 
-def lane(h: Host, args: str) -> tuple[int, str, str]:
+def lane(h: MacHost, args: str) -> tuple[int, str, str]:
     """`lane.sh <args>` on that Mac. Remote: this checkout's four lane files are shipped in a temp dir (no checkout of this version needed)."""
     if h.target is None:
         return h.sh(f"SP2_LANE_MAIN=1 sh tools/lane.sh {args}")
@@ -113,7 +113,7 @@ def parse_report(text: str) -> dict:
     return rep
 
 
-def ps_table(h: Host) -> dict[int, int]:
+def ps_table(h: MacHost) -> dict[int, int]:
     """pid -> ppid of every process on that Mac."""
     _, out, _ = h.sh("ps -axo pid=,ppid=")
     table = {}
@@ -147,7 +147,7 @@ def descendants(table: dict[int, int], root: int) -> list[int]:
     return out
 
 
-def stage_rows(h: Host) -> tuple[list[dict], str]:
+def stage_rows(h: MacHost) -> tuple[list[dict], str]:
     """Live pipeline records (tools/stages.py jobs --json), the newest 200 kept; (rows, why-not)."""
     cmd = "uv run --no-project python tools/stages.py jobs --json --limit 200"
     script = f"cd {ROOT} && {PATH_PRE} {cmd}" if h.target is None else f'cd "$HOME/{REPO}" && {PATH_PRE} {cmd}'
@@ -161,17 +161,17 @@ def stage_rows(h: Host) -> tuple[list[dict], str]:
     return [r for r in rows if r.get("state") in LIVE_STAGE], ""
 
 
-def felix_job(h: Host, args: str) -> tuple[int, str, str]:
+def felix_job(h: MacHost, args: str) -> tuple[int, str, str]:
     """tools/felix-job.sh <args> on that Mac (remote: the script goes over stdin, the client's copy runs)."""
     if h.target is None:
         return h.sh(f"sh tools/felix-job.sh {args}")
     return h.sh(f"sh -s -- {args}", stdin=(ROOT / "tools" / "felix-job.sh").read_bytes())
 
 
-RUN_LINE = re.compile(r"^(?P<id>\S+)  (?P<state>running|done \d+|lost)(?P<c>, collected)?  (?P<age>\d+)s ago  (?P<sha>\S*)  (?P<rest>.*)$")
+RUN_LINE = re.compile(r"^(?P<id>\S+)  (?P<state>running|done \d+|lost)(?P<r> \(rerunnable\))?(?P<c>, collected)?  (?P<age>\d+)s ago  (?P<sha>\S*)  (?P<rest>.*)$")
 
 
-def run_rows(h: Host) -> tuple[list[dict], str]:
+def run_rows(h: MacHost) -> tuple[list[dict], str]:
     """Detached runs (tools/felix-job.sh list): one row per record."""
     rc, out, err = felix_job(h, "list")
     if rc != 0:
@@ -182,12 +182,12 @@ def run_rows(h: Host) -> tuple[list[dict], str]:
         if not m:
             continue
         cmd, _, last = m["rest"].partition("  | ")
-        rows.append({"id": m["id"], "state": m["state"], "collected": bool(m["c"]), "age_s": int(m["age"]), "sha": m["sha"],
+        rows.append({"id": m["id"], "state": m["state"], "rerunnable": bool(m["r"]), "collected": bool(m["c"]), "age_s": int(m["age"]), "sha": m["sha"],
                      "cmd": cmd, "last_line": last, "log": f'$HOME/sp2-state/runs/{m["id"]}/log'})
     return rows, ""
 
 
-def last_lines(h: Host, paths: list[str]) -> list[str]:
+def last_lines(h: MacHost, paths: list[str]) -> list[str]:
     """The last line of each log (one line per path, in order; empty when unreadable)."""
     if not paths:
         return []
@@ -197,7 +197,7 @@ def last_lines(h: Host, paths: list[str]) -> list[str]:
     return (lines + [""] * len(paths))[: len(paths)] if rc == 0 else [""] * len(paths)
 
 
-def collect(machines: list[Host]) -> dict:
+def collect(machines: list[MacHost]) -> dict:
     """Every Mac's facts: {"<name>": {"reachable", "why"?, "machine", "mem", "slots", "jobs", "queue", "errors"}}."""
     now = time.time()
     out: dict = {}
@@ -235,7 +235,7 @@ def collect(machines: list[Host]) -> dict:
         for r in runs:
             jobs.append({"id": r["id"], "machine": h.name, "kind": "run", "state": r["state"], "pid": None, "gb": None,
                          "rss_gb": None, "elapsed_s": r["age_s"], "cmd": r["cmd"], "reason": None, "stage": None,
-                         "last_line": r["last_line"], "log": r["log"]})
+                         "last_line": r["last_line"], "log": r["log"], "rerunnable": r["rerunnable"]})
         out[h.name] = {"reachable": True, "machine": rep["machine"] or h.name, "mem": rep["mem"], "slots": rep["slots"],
                        "queue": [dict(q) for q in rep["queue"]], "jobs": jobs, "errors": errors,
                        "jobs_unreadable": rep["jobs_unreadable"]}

@@ -7,12 +7,16 @@ from __future__ import annotations
 import shlex
 import time
 
-from labctl_hosts import Host, ancestors, descendants, felix_job, lane, parse_report, ps_table
+from labctl_hosts import MacHost, ancestors, descendants, felix_job, lane, parse_report, ps_table
 
 LANE_DIR = "${SP2_LANE_DIR:-/tmp/sp2-lane-gb}"
+# The admit lock: lane.sh's one critical section for the queue's tickets (its admission, and the renames and withdrawals here). The same
+# flock(2) as lane.sh admit_lock (perl on fd 7); held until the script that takes it exits. Expects $d = the lane dir.
+ADMIT_LOCK_SH = ('exec 7>"$d/admit.lock" && perl -e \'open F, "<&=7"; use Fcntl ":flock"; alarm 5; exit(flock(F, LOCK_EX) ? 0 : 1)\' '
+                 '|| { echo "admit lock busy" >&2; exit 3; }')
 
 
-def find(machines: list[Host], state: dict, ident: str) -> tuple[Host | None, dict | None]:
+def find(machines: list[MacHost], state: dict, ident: str) -> tuple[MacHost | None, dict | None]:
     """The job with this id on any Mac, and its Mac."""
     for h in machines:
         for j in state.get(h.name, {}).get("jobs", []):
@@ -21,7 +25,7 @@ def find(machines: list[Host], state: dict, ident: str) -> tuple[Host | None, di
     return None, None
 
 
-def lane_pid_of(h: Host, job: dict) -> int | None:
+def lane_pid_of(h: MacHost, job: dict) -> int | None:
     """The lane job (lane.sh pid) a job runs in: the job itself, or its nearest registered ancestor (a stage's runner, a run's session)."""
     if job["kind"] == "lane":
         return job["pid"]
@@ -38,12 +42,12 @@ def lane_pid_of(h: Host, job: dict) -> int | None:
     return hit[0] if hit else None
 
 
-def lane_jobs(h: Host) -> list[dict]:
+def lane_jobs(h: MacHost) -> list[dict]:
     _, text, _ = lane(h, "--report")
     return parse_report(text)["jobs"]
 
 
-def pause(h: Host, job: dict, resume: bool = False) -> dict:
+def pause(h: MacHost, job: dict, resume: bool = False) -> dict:
     pid = lane_pid_of(h, job)
     if pid is None:
         return {"ok": False, "why": "not in a lane job on that Mac: nothing to hold"}
@@ -51,7 +55,7 @@ def pause(h: Host, job: dict, resume: bool = False) -> dict:
     return {"ok": rc == 0, "lane_pid": pid, "out": out.strip(), "why": err.strip()[-300:] if rc else ""}
 
 
-def cancel(h: Host, job: dict) -> dict:
+def cancel(h: MacHost, job: dict) -> dict:
     """run: felix-job.sh cancel (its group, rc 143). stage: the runner and its tree (TERM). lane: the tree (TERM); queued: the waiter
     (its EXIT trap removes the ticket)."""
     if job["kind"] == "run":
@@ -65,7 +69,7 @@ def cancel(h: Host, job: dict) -> dict:
     return {"ok": True, "signalled": pids}
 
 
-def prio(h: Host, job: dict) -> dict:
+def prio(h: MacHost, job: dict) -> dict:
     """Moves a queued request to the front: its ticket is renamed to key 0 (tools/lane.sh orders by the key), atomically; the waiter
     follows its ticket by pid each round."""
     if job["state"] != "queued":
@@ -73,14 +77,35 @@ def prio(h: Host, job: dict) -> dict:
     ticket = job["ticket"]
     slots = ticket.rsplit("-", 1)[1]
     new = f"0-{job['pid']}-{slots}"
-    rc, out, err = h.sh(f'd="{LANE_DIR}/queue" && [ -e "$d/{ticket}" ] && [ ! -e "$d/{new}" ] && mv "$d/{ticket}" "$d/{new}" && echo moved')
+    rc, out, err = h.sh(f'd="{LANE_DIR}"; {ADMIT_LOCK_SH}; q="$d/queue"; [ -e "$q/{ticket}" ] && [ ! -e "$q/{new}" ] && mv "$q/{ticket}" "$q/{new}" && echo moved')
     ok = rc == 0 and "moved" in out
     return {"ok": ok, "ticket": new, "why": "" if ok else "ticket gone or taken: " + err.strip()[-200:]}
 
 
-def move(h: Host, job: dict, to: str) -> dict:
+def withdraw(h: MacHost, job: dict) -> dict:
+    """Under the admit lock: a request still queued (its ticket present) is withdrawn: its waiter is TERMed and confirmed gone (a zombie
+    counts as gone), then its ticket is removed. Admitted or gone meanwhile: refused, nothing touched. Only one critical section can
+    admit, rename or withdraw a ticket, so the check and the stop cannot race an admission."""
+    pid, slots = job["pid"], job["ticket"].rsplit("-", 1)[1]
+    live = f'{{ s=$(ps -o stat= -p {pid} 2>/dev/null); [ -n "$s" ] && [ "${{s#Z}}" = "$s" ]; }}'
+    rc, out, err = h.sh(
+        f'd="{LANE_DIR}"; {ADMIT_LOCK_SH}; '
+        f't=$(ls "$d/queue" 2>/dev/null | grep -- "-{pid}-{slots}$" | head -n 1); '
+        '[ -n "$t" ] || { echo gone; exit 0; }; '
+        f'kill -TERM {pid} 2>/dev/null; i=0; while {live} && [ $i -lt 75 ]; do sleep 0.2; i=$((i+1)); done; '
+        f'{live} && {{ echo alive; exit 1; }}; rm -f "$d/queue/$t"; echo withdrawn')
+    if rc == 3:
+        return {"ok": False, "why": "the admit lock is busy: nothing withdrawn, try again"}
+    if out.strip() == "withdrawn":
+        return {"ok": True}
+    if out.strip() == "gone":
+        return {"ok": False, "why": "admitted or gone meanwhile: not moved (a started job is not moved)"}
+    return {"ok": False, "why": "the waiter did not stop: not moved, not resubmitted: " + (out + err).strip()[-200:]}
+
+
+def move(h: MacHost, job: dict, to: str) -> dict:
     """Only a queued request (not started): read its ticket (the request lane.sh wrote: cwd, GB, processes, command words), check the
-    other Mac's run.sh takes it (dry), withdraw the ticket (TERM the waiter), resubmit with SP2_PLACE there, detached."""
+    other Mac's run.sh takes it (dry), withdraw it under the admit lock (withdraw), resubmit with SP2_PLACE there, detached."""
     if job["kind"] != "lane" or job["state"] != "queued":
         return {"ok": False, "why": f"{job['state']}: only a queued lane request can move (a started job is not moved)"}
     if to == h.name or to not in ("felix", "oscar"):
@@ -95,8 +120,10 @@ def move(h: Host, job: dict, to: str) -> dict:
     rc, out, err = h.sh(f"cd {shlex.quote(cwd)} && SP2_PLACE={to} sh tools/run.sh --dry {args}")
     if rc != 0 or "place:" not in out:
         return {"ok": False, "why": f"{to} cannot take it: {(err or out).strip()[-300:]}"}
-    h.sh(f'kill -TERM {job["pid"]} 2>/dev/null; i=0; while [ -e "{LANE_DIR}/queue/{ticket}" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done')
-    log = f"${{TMPDIR:-/tmp}}/labctl-move-{job['pid']}.log"
+    w = withdraw(h, job)
+    if not w["ok"]:
+        return w
+    log =f"${{TMPDIR:-/tmp}}/labctl-move-{job['pid']}.log"
     rc, out, err = h.sh(f"cd {shlex.quote(cwd)} && (SP2_PLACE={to} exec sh tools/run.sh {args}) </dev/null >{log} 2>&1 & echo $!")
     return {"ok": rc == 0, "moved_to": to, "pid": out.strip(), "log": log, "started_at": int(time.time()),
             "why": err.strip()[-200:] if rc else ""}

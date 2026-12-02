@@ -22,6 +22,8 @@ SSH_STUB = """#!/bin/sh
 for last; do :; done
 [ ! -e "$FAKE_SSH_DOWN" ] || exit 255
 case $last in *felix-venv.sh*) mkdir -p "$FAKE_VENV"; echo "$FAKE_VENV"; exit 0 ;; esac
+# FAKE_SSH_DROP_START set: the start runs on felix and its reply is lost (the connection drops after the remote side acted)
+case $last in *"-- 'start'"*) if [ -e "$FAKE_SSH_DROP_START" ]; then sh -c "$last" >/dev/null 2>&1; exit 255; fi ;; esac
 cd "$HOME" || exit 1  # a remote shell starts in the home directory
 exec sh -c "$last"
 """
@@ -45,7 +47,8 @@ class Sandbox:
         self.env = lane_env(tmp, "8", SP2_PLAT_AVAIL_FILE=str(tmp / "avail"), SP2_FELIX_HEARTBEAT_S="100000",
                             SP2_ATTACH_GIVEUP_S="20", TMPDIR=str(tmp / "tmp"), HOME=str(self.home),
                             PATH=f"{self.bin}:{os.environ['PATH']}", FAKE_VENV=str(tmp / "venv"),
-                            FAKE_SSH_DOWN=str(tmp / "ssh-down"))
+                            FAKE_SSH_DOWN=str(tmp / "ssh-down"),
+                            FAKE_SSH_DROP_START=str(tmp / "drop-start"))
 
     def records(self) -> list[Path]:
         return sorted((self.home / "sp2-state" / "runs").glob("*"))

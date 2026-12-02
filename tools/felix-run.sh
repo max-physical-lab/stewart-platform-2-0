@@ -19,12 +19,15 @@
 # otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (host/tools/assetspair.py:
 # built from its current inputs, motion space and pair); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
 # checkout's uv.lock (tools/felix-venv.sh); node_modules: felix main's.
+# REBOOT: a job does not survive a reboot of its Mac (its group dies with the machine; no rc is written). Its record then reads
+# "lost (rerunnable)" in --jobs; `sh tools/felix-run.sh --rerun <id>` starts it again from the beginning (same commit and command, a new id).
 # DETACHED (2026-12-02): the job starts on felix in its own session (tools/felix-job.sh: record ~/sp2-state/runs/<id>/), so a client that
 # goes away (laptop sleep, network blip, closed terminal, kill -9) does not kill it. The client follows its log from a local mirror
 # (<git dir>/sp2-runs/<id>.log, which is also where a reattach starts) until its rc is written, reconnecting with backoff (2 s doubling to
 # 60 s; SP2_ATTACH_GIVEUP_S, default 21600, then exit 75 with the reattach command). Cancelled (INT/TERM): the job's group on felix is killed
 # (its rc is 128+signal), its worktree goes. HUP and a lost connection leave the job running.
 #   sh tools/felix-run.sh --attach <id> [--from-start]  the rest of a job's output (from any client), its outputs copied back, exit with its rc
+#   sh tools/felix-run.sh --rerun <id>                  a lost job (reboot) starts again from its beginning, as a new job
 #   sh tools/felix-run.sh --jobs                        every job on felix and oscar: id, state, age, sha, cmd, last log line
 # Whole script in main(): the shell reads a function whole, so editing this file while a run waits
 # does not shift the bytes it reads next. Locked on felix for the run's life (tools/felix-lib.sh
@@ -38,6 +41,7 @@ main() {
   case ${1:-} in
     --jobs) [ $# -eq 1 ] || usage_; tool=felix-run; . "$(dirname "$0")/felix-lib.sh"; jobs_list; exit 0 ;;
     --attach) [ $# -ge 2 ] || usage_; tool=felix-run; attach_main "$@"; exit 0 ;;
+    --rerun) [ $# -eq 2 ] || usage_; tool=felix-run; rerun_main "$2"; exit 0 ;;
   esac
   gb= ins=
   while :; do
@@ -89,12 +93,9 @@ main() {
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
     fetch="git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
   else fetch="git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"; fi
-  # Run worktrees a killed run left behind (its cleanup never ran): idle (no process names the path) and over an hour old go first (a run between
-  # its worktree and its job, shipping assets or building its venv, is idle for minutes; a day left them piling up, 11-30).
-  # (find, not a glob: felix's login shell is zsh, where an unmatched /tmp/sp2-run-* aborts the command and with it every run, 11-30;
-  # /tmp/ with the slash: /tmp is a symlink, which find does not enter)
-  ssh_ "$target" "cd $repo && { for d in \$(find ${run_marker%/*}/ -maxdepth 1 -type d -name $(q "${run_marker##*/}*") -mmin +60); do \
-    ! pgrep -f \"\$d\" >/dev/null && { git worktree remove --force \"\$d\" 2>/dev/null || rm -rf \"\$d\"; }; done; git worktree prune; } 2>/dev/null || :"
+  # Run worktrees a killed run left behind: felix-gc.sh sweeps them, with its one rule (a worktree goes only when no process holds it and its
+  # job is neither running nor has uncollected outputs; tools/felix-gc.sh job_busy). The inline sweep this replaced deleted uncollected outputs.
+  sh "$(dirname "$0")/felix-gc.sh" >/dev/null 2>&1 || :
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
     && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules" \
@@ -119,7 +120,14 @@ main() {
   job="cd $(q "$run") && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
   mkdir -p "$(dirname "$mirror")"
   [ -z "${SP2_RUN_STARTED:-}" ] || : >"$SP2_RUN_STARTED"  # from here the job may have run: tools/run.sh does not run it again here
-  rjob start "$id" "$run" "$ref" "$short" "$n" "$gb" "$cmd" "$job" "$@" >/dev/null || { echo "felix-run: the job did not start on $target_name" >&2; exit 1; }
+  rjob start "$id" "$run" "$ref" "$short" "$n" "$gb" "$cmd" "$job" "$ins" "$@" >/dev/null || {
+    # The start may have run on felix before its reply was lost: a record means the job is there, so it is attached, never cleaned up.
+    # Only a definite "no record" (ssh answered) lets the worktree go.
+    if ssh_ "$target" "test ! -d ~/sp2-state/runs/$id"; then echo "felix-run: the job did not start on $target_name" >&2; exit 1; fi
+    echo "felix-run: the start's reply was lost; the job may be running on $target_name. Reattach: sh tools/felix-run.sh --attach $id" >&2
+    launched=1
+    exit 75
+  }
   launched=1
   finish "$@"
 }
@@ -235,6 +243,38 @@ EOF
   rm -f "$meta"
   finish "$@"
 }
+# rerun_main <id>: a job the machine lost (no rc and no live group: a reboot, or a death with it) starts again from its beginning as a new job:
+# the same commit, command, processes, GB and inputs (the record's meta.json). A one-off command has no stages to resume, so a rerun is the
+# only correct resume; nothing reruns by itself. A running or finished job is refused (--attach follows the one that runs).
+rerun_main() {
+  id=$1
+  case $id in '' | *[!A-Za-z0-9._-]*) usage_ ;; esac
+  . "$(dirname "$0")/felix-lib.sh"
+  helper=$(dirname "$0")/felix-job.sh
+  found=
+  for m in felix oscar; do
+    case $m in felix) target=$felix ;; oscar) target=$oscar ;; esac
+    target_name=$m
+    if ssh_ "$target" "test -d ~/sp2-state/runs/$id" 2>/dev/null; then found=1; break; fi
+  done
+  [ -n "$found" ] || { echo "felix-run: no job $id on felix or oscar (sh tools/felix-run.sh --jobs)" >&2; exit 66; }
+  st=$(rjob status "$id")
+  case $st in lost*) ;; *) echo "felix-run: $id is $st: only a lost job reruns (--attach follows a running one)" >&2; exit 1 ;; esac
+  meta=$(mktemp "${TMPDIR:-/tmp}/felix-run-meta.XXXXXX")
+  rjob meta "$id" >"$meta"
+  ref=$(jq -r .sha "$meta") n=$(jq -r .n "$meta") gb=$(jq -r .gb "$meta") cmd=$(jq -r .cmd "$meta")
+  if [ -n "$gb" ]; then set -- -m "$gb"; else set --; fi
+  while IFS= read -r p; do [ -z "$p" ] || set -- "$@" -i "$p"; done <<EOF
+$(jq -r '.ins[]' "$meta")
+EOF
+  set -- "$@" "$n" "$ref" "$cmd"
+  while IFS= read -r p; do [ -z "$p" ] || set -- "$@" "$p"; done <<EOF
+$(jq -r '.outs[]' "$meta")
+EOF
+  rm -f "$meta"
+  echo "felix-run: rerunning lost job $id on $target_name (same commit and command)" >&2
+  SP2_REMOTE=$target_name exec sh "$0" "$@"
+}
 # jobs_list: tools/felix-job.sh list on felix and on oscar (oscar may be asleep: then it says so).
 jobs_list() {
   for m in felix oscar; do
@@ -263,7 +303,7 @@ heartbeat_stop() {  # the sleep goes first (a child of the loop), then the loop:
   [ -z "${hb_pid:-}" ] || { pkill -P "$hb_pid" 2>/dev/null; kill "$hb_pid" 2>/dev/null; } || :
 }
 usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2
-  echo "       sh tools/felix-run.sh --attach <id> [--from-start] | --jobs" >&2; exit 2; }
+  echo "       sh tools/felix-run.sh --attach <id> [--from-start] | --rerun <id> | --jobs" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same, else tarred.
 assets_() {
   [ -d "$top/web/assets" ] || { echo "felix-run: this checkout has no web/assets: none shipped (npm run assets builds them)" >&2; return 0; }

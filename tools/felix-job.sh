@@ -1,10 +1,11 @@
 #!/bin/sh
 # sh tools/felix-job.sh <verb> …: the felix-side half of tools/felix-run.sh, run over ssh with this file on stdin
 # (`ssh … "sh -s -- <verb> …" < tools/felix-job.sh`: the client's copy always runs, whatever commit the job is). Verbs:
-#   start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]  launch the job detached; prints "started <id> pgid <pid>"
+#   start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> <ins> [path …]  launch the job detached; prints "started <id> pgid <pid>"
+#       (<ins>: the gitignored inputs shipped with it, space-separated, for a rerun; "" when none)
 #   follow <id> <offset>  the log from byte <offset> on, until the job is over (rc written, or gone without one)
 #   status <id>           "running - <c>" | "done <rc> <c>" | "lost - <c>"; c=1 once collected (outputs fetched, or cancelled)
-#   cancel <id> <signal>  kill the job's group; rc = 128+signal unless it had ended; marked collected
+#   cancel <id> <signal>  send that signal (2 INT, 15 TERM) to the job's group, KILL after a grace; rc = 128+signal unless it had ended; marked collected
 #   collected <id>        the outputs are fetched (or nothing is wanted): the record is done
 #   meta <id>             the record's meta.json
 #   list                  one line per record: id, state, age, sha, cmd, last log line
@@ -28,8 +29,8 @@ state() {
 }
 
 start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
-  id=$1 run=$2 sha=$3 short=$4 n=$5 gb=$6 cmd=$7 job=$8
-  shift 8
+  id=$1 run=$2 sha=$3 short=$4 n=$5 gb=$6 cmd=$7 job=$8 ins=$9
+  shift 9
   d=$(rec "$id")
   mkdir -p "$d" || exit 1
   {
@@ -42,6 +43,10 @@ start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
     printf "%s\n" " \"gb\": \"$(jesc "$gb")\","
     printf "%s\n" " \"run\": \"$(jesc "$run")\","
     printf "%s\n" " \"started\": $(date +%s),"
+    printf ' "ins": ['
+    sep=
+    for p in $ins; do printf '%s"%s"' "$sep" "$(jesc "$p")"; sep=,; done
+    printf "%s\n" '],'
     printf ' "outs": ['
     sep=
     for p in "$@"; do printf '%s"%s"' "$sep" "$(jesc "$p")"; sep=,; done
@@ -50,7 +55,7 @@ start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
   } >"$d/meta.tmp" && mv "$d/meta.tmp" "$d/meta.json" || exit 1
   : >"$d/log"
   wrap='exec </dev/null >>"$1/log" 2>&1; sh -c "$2"; r=$?; echo $r >"$1/rc.tmp" && mv "$1/rc.tmp" "$1/rc"'
-  perl -MPOSIX -e 'POSIX::setsid() or die "setsid: $!\n"; exec @ARGV' sh -c "$wrap" felix-job "$d" "$job" </dev/null >/dev/null 2>&1 &
+  perl -MPOSIX -e 'POSIX::setsid() or die "setsid: $!\n"; $SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV' sh -c "$wrap" felix-job "$d" "$job" </dev/null >/dev/null 2>&1 &
   echo $! >"$d/pgid"
   echo "started $id pgid $!"
 }
@@ -85,7 +90,8 @@ cancel() {  # cancel <id> <signal>
   [ -d "$d" ] || exit 0
   pg=$(pgid_of "$1")
   if alive "$pg"; then
-    kill -- "-$pg" 2>/dev/null
+    case $2 in 2) sig=INT ;; *) sig=TERM ;; esac  # the signal asked for, not always TERM (the rc says 128+$2)
+    kill -s "$sig" -- "-$pg" 2>/dev/null
     i=0
     while alive "$pg" && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
     alive "$pg" && kill -9 -- "-$pg" 2>/dev/null
@@ -105,7 +111,9 @@ list() {
     sha=$(sed -n 's/^ "short": "\(.*\)",$/\1/p' "$d/meta.json" 2>/dev/null)
     cmd=$(sed -n 's/^ "cmd": "\(.*\)",$/\1/p' "$d/meta.json" 2>/dev/null)
     last=$(tail -n 1 "$d/log" 2>/dev/null | cut -c 1-80)
-    printf '%s  %s%s  %ss ago  %s  %s  | %s\n' "$id" "$(state "$id")" "$c" "$(($(date +%s) - ${started:-0}))" "$sha" "$cmd" "$last"
+    s=$(state "$id")
+    [ "$s" != lost ] || s="lost (rerunnable)"  # no rc, no live group: the machine rebooted or the job died with it; never rerun by itself
+    printf '%s  %s%s  %ss ago  %s  %s  | %s\n' "$id" "$s" "$c" "$(($(date +%s) - ${started:-0}))" "$sha" "$cmd" "$last"
   done
 }
 
