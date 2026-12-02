@@ -95,7 +95,7 @@ test('a gate whose facts carry no power state at all locks a constrained need (n
 });
 
 // The page's "machine on" reads the frame's state through the one owner (machineOn), and a frame with no state is not on: a missing power
-// block never reads as the machine driving (the page's old `!f.host.power ||` fallback, and status.js's `h.power &&` one).
+// block never reads as the machine driving (the page's old `!f.host.power ||` fallback, and the old status-line `h.power &&` one).
 test('the machine is on only when the frame says on: no power block, or a state the page does not know, is not on', () => {
   assert.equal(machineOn({ host: {} }), false, 'no power block: not on');
   assert.equal(machineOn({ host: { power: {} } }), false, 'no state: not on');

@@ -72,7 +72,7 @@ test('when the gate moves while the host is busy, the busy reason shows once the
   v.update(BUSY);
   assert.equal(measure.getAttribute('title'), WHY.paused);
   paused = false;
-  gate.changed(); // the page's lock pass (main.js lock): bindLock repaints each gated control
+  gate.changed(); // the page's lock pass (web/control/page.js: lock): bindLock repaints each gated control
   assert.equal(measure.getAttribute('title'), BUSY_WHY, 'the busy reason is what is left');
   v.update(IDLE);
   assert.equal(locked(measure), false);
