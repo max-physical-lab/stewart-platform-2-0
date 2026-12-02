@@ -24,6 +24,7 @@ from .rtt import Rtt
 if TYPE_CHECKING:
     from host.link.wiretap import WireTap
 
+NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down, and nothing has said why yet
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STATUS gaps in a W-C session (1,324,244 within a connection): p50 1.25,
 # p99 1.65, p99.99 6.84 ms, max 108.6 ms; over 10 ms 57, over 20 ms 9, over 50 ms 2 (both host stalls, 87.6 and 108.6 ms). All 146 W-C
 # disconnects were write timeouts; none was a STATUS silence. 50 ms is about 7 x p99.99 (k = 8 would give 55 ms).
@@ -63,7 +64,7 @@ class LinkCore:
         self.conn_status = 0  # STATUS frames on this connection
         self.up = False  # connected and past the handshake (a runtime CONFIG resend is the reader's only then)
         self.rx = -math.inf  # link time of the last valid frame
-        self.lost: str | None = "not opened"
+        self.lost: str | None = NOT_OPENED
         self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
         self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
         self.jumps = 0  # STATUS-to-STATUS steps of a leg of half a turn or more: a relabel (host/safety/lastpose.py follows the reads while none comes)
@@ -112,9 +113,10 @@ class LinkCore:
             self.lost, self.up = None, True
 
     def _mark_lost(self, why: str) -> tuple[bool, wire.StatusMsg | None]:
-        """The link is lost (the first call wins). (True, the newest STATUS) if this call declared it, (False, None) if it was lost already."""
+        """The link is lost (the first call wins). (True, the newest STATUS) if this call declared it, (False, None) if it was lost already.
+        NOT_OPENED is no loss yet: the first real reason replaces it (a reader that dies before any connect is declared with its own reason)."""
         with self.lock:
-            if self.lost is not None:
+            if self.lost is not None and self.lost != NOT_OPENED:
                 return False, None
             self.lost, self.up = why, False
             self.stats["losses"] += 1
