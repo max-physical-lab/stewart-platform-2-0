@@ -209,6 +209,7 @@ def test_unloaded_calib_writes_unguarded_but_logged(tmp_path):
     assert got.rev == 3 and (w["actor"], w["reason"], w["keys"]) == ("host:trim", "from code", ["zero"])
 
 
+@pytest.mark.timing  # a latency claim: a held lock is refused at its own timeout, not waited on (a speed; oscar's clock)
 def test_lock_timeout_raises_locked_fast(tmp_path):
     path, _ = written(tmp_path)
     lock_timeout = 0.05
@@ -220,7 +221,7 @@ def test_lock_timeout_raises_locked_fast(tmp_path):
         t = time.monotonic()
         with pytest.raises(Conflict) as e:
             s.update("host:trim", "t", lambda d: None)
-        assert e.value.kind == "locked" and time.monotonic() - t < 500 * lock_timeout  # hang guard: refused after its timeout
+        assert e.value.kind == "locked" and time.monotonic() - t < 10 * lock_timeout  # refused after its own timeout, with a 10x margin
     finally:
         holder.communicate()  # (stdin closed: it exits and the lock is free)
     s.update("host:trim", "t", lambda d: None)  # (and it works again once the lock is free)

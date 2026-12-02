@@ -66,6 +66,7 @@ def test_the_oldest_are_dropped_when_not_polled():
     os.close(w)
 
 
+@pytest.mark.timing  # a latency claim: stop returns while the reader waits on a quiet pipe (a speed; oscar's clock)
 def test_stop_ends_a_reader_waiting_on_a_quiet_pipe_and_closes_its_fds():
     c, w = cam_on([], close=False)  # no row comes: the reader waits in select, and stop must not hang on it
     t0 = time.monotonic()

@@ -49,7 +49,9 @@ def _resolve(name: str, mods: dict[str, Path]) -> str | None:
 
 
 def import_graph() -> dict[str, set[str]]:
-    """module -> the first-party modules it imports anywhere in its source (function-level and relative imports included)."""
+    """module -> the first-party modules it imports anywhere in its source (function-level and relative imports included, and the
+    module named by an importlib.import_module / __import__ call with a string literal). A dynamic target is not resolved here: those
+    call sites are listed in DYNAMIC_IMPORTS, so a new one is a decision, not a silent hole in the graph."""
     mods = _modules()
     graph: dict[str, set[str]] = {m: set() for m in mods}
     for m, path in mods.items():
@@ -65,11 +67,49 @@ def import_graph() -> dict[str, set[str]]:
                 else:
                     full = node.module or ""
                 targets += [full] + [f"{full}.{a.name}" for a in node.names]
+            elif _is_import_call(node) and (name := _literal_name(node)):
+                targets.append(name)
         for t in targets:
             r = _resolve(t, mods)
             if r is not None and r.split(".")[0] in PACKAGES and r != m:
                 graph[m].add(r)
     return graph
+
+
+def _is_import_call(node: ast.AST) -> bool:
+    """importlib.import_module(...), import_module(...) or __import__(...)."""
+    if not isinstance(node, ast.Call):
+        return False
+    f = node.func
+    return (isinstance(f, ast.Name) and f.id in {"import_module", "__import__"}) or \
+        (isinstance(f, ast.Attribute) and f.attr == "import_module" and isinstance(f.value, ast.Name) and f.value.id == "importlib")
+
+
+def _literal_name(node: ast.AST) -> str | None:
+    """The module an import-by-name call names with a string literal, or None when it is dynamic."""
+    arg = node.args[0] if isinstance(node, ast.Call) and node.args else None
+    return arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else None
+
+
+def dynamic_imports() -> dict[str, int]:
+    """first-party file -> how many import-by-name calls in it name their module at run time (no string literal)."""
+    out: dict[str, int] = {}
+    for path in _modules().values():
+        n = sum(1 for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if _is_import_call(node) and _literal_name(node) is None)
+        if n:
+            out[path.relative_to(ROOT).as_posix()] = n
+    return out
+
+
+# file -> its run-time import calls (the module comes from data, so the graph cannot see the target). Each is a reviewed site: a
+# new one fails the test until it is listed here with its reason, and a removed one fails until it is removed from the list.
+DYNAMIC_IMPORTS: dict[str, int] = {
+    "host/base/worker.py": 1,  # the worker's factory "module:name" (the worker process loads its own class)
+    "host/contract/verbs.py": 1,  # a verb's choices source "module:name" (the verb table names it)
+    "host/tools/preflight.py": 1,  # reallive is imported to check it imports (a failure is the answer)
+    "ident/steps.py": 1,  # the identification step's module, by its step name (MODULE)
+    "source/provenance.py": 1,  # the product's terms "module:fn" (TERMS)
+}
 
 
 def cycles(graph: dict[str, set[str]]) -> set[tuple[str, ...]]:
@@ -121,3 +161,12 @@ def test_no_import_cycle_beyond_the_measured_ones():
     assert not new, ("new import cycle(s) among first-party modules (function-level imports count): break them at their owner, "
                      f"or list each with its reason in tests/test_import_cycles.py CYCLES: {new}")
     assert not gone, f"a listed cycle is broken: remove it from CYCLES in tests/test_import_cycles.py (the list only shrinks): {gone}"
+
+
+def test_dynamic_imports_are_listed():
+    """A call that imports by a name from data is a dependency the cycle graph cannot see: each such site is listed in
+    DYNAMIC_IMPORTS with its reason, so a new one is reviewed (the import it names may close a cycle)."""
+    found = dynamic_imports()
+    new = {f: n for f, n in found.items() if DYNAMIC_IMPORTS.get(f) != n}
+    gone = {f: n for f, n in DYNAMIC_IMPORTS.items() if found.get(f) != n}
+    assert not new and not gone, f"run-time import sites changed (list them in DYNAMIC_IMPORTS with the reason, or remove them): new {new}, gone {gone}"

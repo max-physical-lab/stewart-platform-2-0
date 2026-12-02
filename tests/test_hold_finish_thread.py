@@ -9,10 +9,12 @@ import time
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
 from host.served import realmodes, reallive
 from tests.livestub import real_live
 
 
+@pytest.mark.timing  # a latency claim: the hold returns before the slow write (a speed; oscar's clock)
 def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypatch):
     slow_done = threading.Event()
     emitted: list[dict] = []

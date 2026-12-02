@@ -168,6 +168,7 @@ def test_http_status_codes(out):
         dead.src.close()
 
 
+@pytest.mark.timing  # a latency claim: the next frame answers an ask within its period (a speed; oscar's clock)
 def test_asked_detection_is_the_next_frame_not_a_stale_one(out):
     """After idle (detection at 1 Hz) an ask is answered by the next frame the camera makes: no 1 s wait, no frame from before."""
     d = camd.Camd(lambda p: LiveSrc(), Target())

@@ -34,15 +34,16 @@ def test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply():
     async def go():
         async with emu_server() as (c, hub, live):
             a, me = await _claimed(c, hub)
-            enable = SlowEnable(live.session.machine, secs=1.0)
+            enable = SlowEnable(live.session.machine, secs=5.0)  # long: the order, not a clock, is what is checked
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
             await until(lambda: enable.entered)  # the command thread is inside it now
-            t0 = time.monotonic()
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             r = await next_msg(a, "refused", has="stop")  # (the cold machine is off: the G474 refuses a stop; the answer is the proof it ran)
-            # the stop is answered while the enable is still inside its wait (enable.secs): it did not queue behind it
-            assert time.monotonic() - t0 < enable.secs and r["re"] == "power", time.monotonic() - t0
+            # order, not speed: the stop was answered while the enable is still inside its wait. Queued behind it, the stop would
+            # be answered only after the enable had exited.
+            assert not enable.exited.is_set() and r["re"] == "power"
             assert enable.calls[:2] == ["enable", "stop"]
+            enable.release.set()  # the enable goes on now, not after its 5 s
             await a.close()
     run(go())
 

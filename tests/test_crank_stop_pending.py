@@ -130,6 +130,7 @@ def test_a_joined_stop_gives_its_token_back_at_once(monkeypatch):
     assert live.command(_drive_msg(), page=3) is True
 
 
+@pytest.mark.timing  # a latency claim: the Stop returns within its bound while the engine lock is held (a speed; oscar's clock)
 def test_a_busy_lock_stop_is_pending_until_its_thread_applies_it_and_returns_bounded(monkeypatch):
     """Round 7 review (d): the power Stop returns after the G474's answer and the lock wait (STOP_WAIT_S), never after the zero that holds the
     lock; its state is applied by the thread it hands to, and the pending state lasts until that thread has applied it."""

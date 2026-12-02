@@ -6,7 +6,7 @@ import asyncio
 import contextlib
 import json
 import os
-import time
+import threading
 
 import aiohttp
 import numpy as np
@@ -166,10 +166,12 @@ async def _served(app):
 
 class SlowEnable:
     """machine.power with `slow` (Enable) waiting `secs` first, before it is written (a reply that does not come: REPLY_TIMEOUT is 0.5 s),
-    or raising `boom`. `calls` is every action in the order it was called."""
+    or raising `boom`. `calls` is every action in the order it was called. The wait ends early when `release` is set (a test that
+    has its order checked lets it go); `exited` is set when the wait is over. `calls` and the events are what order checks read."""
 
     def __init__(self, machine, secs=0.0, boom: Exception | None = None, slow: str = "enable"):
         self.m, self.secs, self.boom, self.slow, self.calls, self.entered = machine, secs, boom, slow, [], False
+        self.release, self.exited = threading.Event(), threading.Event()
         self.real = machine.power
         machine.power = self
 
@@ -179,7 +181,8 @@ class SlowEnable:
             self.entered = True
             if self.boom is not None:
                 raise self.boom
-            time.sleep(self.secs)
+            self.release.wait(self.secs)
+            self.exited.set()
         return self.real(action, *args)
 
 

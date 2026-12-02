@@ -31,14 +31,15 @@ def test_run_writer_lines_are_byte_identical_to_the_old_format(tmp_path):
     assert text == head + tick + end
 
 
+@pytest.mark.timing  # a latency claim: the tick never waits on the disk (a speed; oscar's clock)
 def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch):
     monkeypatch.setattr(tape, "QUEUE", 4)
     gate = threading.Event()
     real_emit = tape.RunWriter._emit
 
-    def stalled(self, kind, fields):  # a disk that does not answer until released
+    def stalled(self, kind, fields, **kw):  # a disk that does not answer until released (the close's `final` passes through)
         gate.wait(30)
-        real_emit(self, kind, fields)
+        real_emit(self, kind, fields, **kw)
 
     monkeypatch.setattr(tape.RunWriter, "_emit", stalled)
     w = tape.RunWriter(str(tmp_path / "run.jsonl"))

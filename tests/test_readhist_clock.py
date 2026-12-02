@@ -5,6 +5,7 @@ moved" and every streamed row "no trusted encoder reads" (11-30): the reads were
 import time
 from types import SimpleNamespace
 
+import pytest
 import numpy as np
 
 from host.link.linkio import Clock
@@ -39,6 +40,7 @@ def test_a_camera_instant_finds_the_read_the_g474_stamped_then():
     assert np.isnan(feed.hist.at([mono0 + 0.025])[0]).all()  # the instant as it was (the bug): on no clock the reads are on
 
 
+@pytest.mark.timing  # a timing claim: clock readings agree within a few ms (a speed; oscar's clock)
 def test_link_time_at_a_monotonic_instant_is_link_time_then():
     clock = Clock()
     m = time.monotonic()

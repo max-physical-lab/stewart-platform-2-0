@@ -9,7 +9,7 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
-from host.link.linkio import Clock, EventLog, LinkError
+from host.link.linkio import WRITE_TIMEOUT, Clock, EventLog, LinkError
 from host.link.wiremsg import Status
 from host.machine.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
@@ -201,13 +201,14 @@ def test_stop_goes_out_while_lost_as_long_as_a_pipe_is_open_and_is_an_error_with
 
 
 # ---- loss paths ----
+@pytest.mark.timing  # a latency claim: the stop attempt after a lost write costs no more than a few write timeouts (a speed; oscar's clock)
 def test_a_write_that_fails_is_a_loss_the_stop_attempt_is_bounded_and_logged():
-    write_delay = 0.005
+    write_delay = WRITE_TIMEOUT  # a lost write costs the real write timeout (host/link/linkio.py): the budget the stop path is measured in
     m, pipe = primed("on", pipe=StubPipe(fail_writes=True, write_delay=write_delay))
     t0 = time.monotonic()
     m.send(np.zeros(6), 1.0)
-    # hang guard: the failing write costs write_delay, and the stop attempt one more; 500 of those is a hang, not a slow write
-    assert time.monotonic() - t0 < 500 * write_delay and m.link.lost and "write" in m.link.lost
+    # the failing write costs one write timeout, the stop attempt one more: 20 of them (100 ms) is far under a 200 ms stop-path wait
+    assert time.monotonic() - t0 < 20 * WRITE_TIMEOUT and m.link.lost and "write" in m.link.lost
     assert m.log.events("lost") and m.log.events("stop_failed") and pipe.closed
 
 

@@ -201,7 +201,7 @@ def test_config_not_sent_to_booting_g474_with_drive_on():
 # ---- M-4: the raw log is not on the tick ----
 def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_dropped(tmp_path):
     release = threading.Event()
-    stall = 5.0  # s the disk holds each write: a call that waited on it would take this long, 500 times over
+    stall = 5.0  # s the disk holds each write: one call that waited on it takes this long, so the loop's bound (one stall) fails on the first
 
     class Slow:
         def write(self, data):

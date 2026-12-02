@@ -6,10 +6,12 @@ from __future__ import annotations
 import threading
 import time
 
+import pytest
 from tests.livestub import power_live
 from host.session import powerverb
 
 
+@pytest.mark.timing  # a latency claim: the Stop is not held behind the zero's lock (a speed; oscar's clock)
 def test_a_power_stop_during_a_zero_is_sent_without_waiting_for_the_engine_lock(monkeypatch):
     sent: list[tuple[str, float]] = []
     release = threading.Event()
