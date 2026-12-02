@@ -25,10 +25,12 @@ export function calibratePanel(desk, { send }) {
   // the remembered mode shows only where the machine has the camera: the memory survives a page without it (a Vision-less first paint does not overwrite it)
   const shown = () => (hasVision ? mode : 'manual');
   const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send });
-  const said = note(); // the window's own status line: a poll the host's rows refuse says so here, once (not on the Now panel every POLL_MS)
-  // a refused read is the window's own status line, keyed by its action: only that read's next reply clears it (another read's does not)
-  let refused = null;
-  const refuse = (action) => (r) => { refused = action; said.set(r.message, 'bad'); };
+  const said = note(); // the Manual section's status line: a poll the host's rows refuse says so here, once (not on the Now panel every POLL_MS)
+  const manualSink = { say: (msg) => said.set(msg, msg ? 'bad' : undefined) };
+  // the refused reads, by action: a status line clears once none of its reads is refused (a reply to one read does not clear another's)
+  const refused = new Set();
+  const sinkOf = (action) => (action === 'vision' ? vision : manualSink); // Vision's poll says on the Vision card (shown there), the rest on Manual
+  const refuse = (action) => (r) => { refused.add(action); sinkOf(action).say(r.message); };
   const vision = visionCal({ send, onRefuse: refuse('vision') });
   const manual = el('section', { class: 'cal-manual' }, said.root, legs.root, hist.root, jobs.root);
   const modes = seg({ options: [
@@ -82,7 +84,7 @@ export function calibratePanel(desk, { send }) {
     },
     /** a reply from the host: cal (a read's data) or calrun (a write's ok; the reads follow it) */
     reply(m) {
-      if (m.type === 'cal' && m.action === refused) { refused = null; said.set(''); }
+      if (m.type === 'cal' && refused.delete(m.action)) { const s = sinkOf(m.action); if (![...refused].some((a) => sinkOf(a) === s)) s.say(''); }
       if (m.type === 'cal' && String(m.action).startsWith('vision')) vision.update(m.data);
       else if (m.type === 'cal' && m.action === 'status') { st = m.data; legs.update(st); }
       else if (m.type === 'cal' && m.action === 'job') { job = m.data; jobs.update(job); }

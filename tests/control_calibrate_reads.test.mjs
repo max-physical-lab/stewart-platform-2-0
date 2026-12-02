@@ -86,3 +86,38 @@ test('the remembered Vision mode survives the first paint: it is shown and polle
   w.p.active(true);
   assert.ok(w.sent.some((m) => m.type === 'cal' && m.action === 'vision'), 'the Vision mode polls cal.vision');
 });
+
+// the window's line is shown: no hidden node on its way up (the Manual section is hidden in Vision mode; the Vision card's own line is)
+const shownNode = (n) => { for (let x = n; x; x = x.parentNode) if (x.hidden) return false; return true; };
+
+test('a refused Vision poll is visible in Vision mode (its own line, not the hidden Manual section)', (t) => {
+  globalThis.localStorage = { getItem: () => 'vision', setItem() {} };
+  t.after(() => { globalThis.localStorage = undefined; });
+  const w = panelWith(t, without('cal', 'vision'));
+  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] });
+  w.p.active(true);
+  const line = lineOf(w.cfg());
+  assert.ok(line, 'the refusal is on a line');
+  assert.ok(shownNode(line), 'the line is shown in Vision mode');
+});
+
+test('a remembered Vision mode with a camera-less hello shows Manual and polls no vision read', (t) => {
+  globalThis.localStorage = { getItem: () => 'vision', setItem() {} };
+  t.after(() => { globalThis.localStorage = undefined; });
+  const w = panelWith(t, VERB_ROWS);
+  w.p.hello({ verbs: [] });
+  w.p.active(true);
+  const reads = w.sent.filter((m) => m.type === 'cal').map((m) => m.action);
+  assert.ok(reads.includes('status') && reads.includes('job'), 'Manual reads are polled');
+  assert.ok(!reads.some((a) => String(a).startsWith('vision')), 'no vision read');
+});
+
+test('two refused reads keep the line until both have replied: a reply to one does not blank it', (t) => {
+  const w = panelWith(t, without('cal', 'status').filter((r) => !(r.type === 'cal' && r.action === 'job')));
+  w.p.active(true);
+  assert.ok(lineOf(w.cfg()));
+  w.p.reply({ type: 'cal', action: 'job', data: null }); // the last refused read answers: status is still refused
+  assert.ok(lineOf(w.cfg()), 'the line stays while status is refused');
+  w.p.reply({ type: 'cal', action: 'status', data: { rev: 1, legmap: [], zero: [], turns: [], current_ma: [] } });
+  assert.equal(lineOf(w.cfg()), undefined);
+});

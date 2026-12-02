@@ -125,6 +125,8 @@ export function visionCal({ send, onRefuse }) {
   const read = () => cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, haveRows() ? onRefuse : quietBeforeHello); // (no row before the hello: quiet; after it, the window's own line)
   return {
     root,
+    /** a poll the host refuses: this card's own line (shown in Vision mode); '' clears it */
+    say: (msg) => said.set(msg, msg ? 'bad' : undefined),
     /** poll: the rows after the last one seen */
     read,
     /** cal.vision* reply data: {live, busy, last, rows, trust_px, limit_deg, progress, result, tau, follow} */
