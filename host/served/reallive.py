@@ -66,7 +66,8 @@ class RealLive:
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.ServedRecording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
-        self.session_rec: realrecord.ServedRecording | None = None  # the session recording `rec start` began, until `rec stop` (host/served/realsessionrec.py; under runner.lock)
+        self.saving: set[str] = set()  # the recordings whose files the certify worker is writing (realrecord.save_soon): a delete of one waits
+        self.session_rec: realrecord.ServedRecording | None = None  # the session recording `rec start` began, until `rec end` (host/served/realsessionrec.py; under runner.lock)
         self.trial, self.meter, self.trial_sig = None, None, "none"  # a real trial (`start_trial`), under runner.lock
         self.trial_mark: Any = None  # the runner's mark at the trial's start
         self.hold_tap = None  # a level hold's per-tick record (host/session/holdtap.py), under runner.lock
@@ -147,7 +148,7 @@ class RealLive:
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
         with self.swap:  # the whole swap, the check, the new try and its start: one step against shutdown, which sets `_closed` under this lock
-            realsessionrec.stop(self, "closed")  # (a recording under way is written with what it has: its worker is the old session's)
+            realsessionrec.finish(self, "closed")  # (a recording under way is written with what it has: its worker is the old session's)
             old, self.session = self.session, Session.absent(why)
             try:
                 # Session.close joins its runner (up to 2 s) while swap is held: the tick never takes swap, so nothing here waits on itself
@@ -327,7 +328,7 @@ class RealLive:
             self.pending_stop = self._stop_companions()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
             with self.swap:
                 try:
-                    realsessionrec.stop(self, "closed")  # (best effort: the process may end before its worker has written)
+                    realsessionrec.finish(self, "closed")  # (best effort: the process may end before its worker has written)
                     self.session.close(stop=True)
                 except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
                     print(f"shutdown: closing the session failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)

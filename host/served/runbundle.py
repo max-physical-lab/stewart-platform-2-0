@@ -3,14 +3,13 @@ host/served/tape_export.py) and its manifest (a small JSON beside the tape, name
 
 `write_manifest` is called by tape_export.export (every tape that becomes a document gets one, whoever exported it); `listing` is the runs' catalogue
 (a run recorded before the manifest is listed from what its files say, `legacy`); `trash` moves a bundle out of the runs (`<state>/trash/<stamp>-<name>/`:
-a raw record is never deleted by a button). Light imports only: the served machine's process loads this without the simulator."""
+a raw record is never deleted by a button; nothing empties the trash: it is the operator's folder). Light imports only: the served machine's process loads this without the simulator."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
-import shutil
 import time
 from pathlib import Path
 
@@ -35,6 +34,14 @@ def trash_dir() -> Path:
     return paths.state_dir() / "trash"
 
 
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> Path:
     """The manifest of the bundle whose tape is `tape` and whose document `doc` was written to `doc_path`; written whole or not at all
     (a temporary file renamed). `end`: the tape's end line (None: a tape/0 file)."""
@@ -42,7 +49,7 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> P
     t = doc.get("t") or [0.0]
     m = {"schema": SCHEMA, "name": doc["name"], "label": doc.get("label", doc["name"]), "kind": meta.get("kind"), "machine": meta.get("machine"),
          "ended": meta.get("ended"), "duration_s": t[-1], "samples": len(t), "ticks": (end or {}).get("ticks"), "events": len(meta.get("events") or ()),
-         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": hashlib.sha256(tape.read_bytes()).hexdigest()},
+         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
          "doc": {"file": doc_path.name, "bytes": doc_path.stat().st_size}}
     out = tape.with_name(f"{doc['name']}.manifest.json")
     part = out.with_name(out.name + f".{os.getpid()}.part")
@@ -54,34 +61,55 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> P
     return out
 
 
-def _entry(doc: Path) -> dict:
-    """One bundle's catalogue line: the manifest's, or (a run recorded before it) what its files say."""
-    name = doc.stem
-    mf, tp = manifest_file(name), tape_file(name)
+def _manifest(name: str) -> dict | None:
     try:
-        m = json.loads(mf.read_text())
+        m = json.loads(manifest_file(name).read_text())
     except (OSError, ValueError):
-        m = None
-    if isinstance(m, dict) and m.get("schema") == SCHEMA:
-        return {**m, "at": doc.stat().st_mtime, "tape_present": tp.exists()}
+        return None
+    return m if isinstance(m, dict) and m.get("schema") == SCHEMA else None
+
+
+def _entry(doc: Path) -> dict | None:
+    """One bundle's catalogue line: the manifest's, or (a run recorded before it) what its files say. None: the run left while it was read."""
+    name = doc.stem
+    try:
+        at, size = doc.stat().st_mtime, doc.stat().st_size
+    except FileNotFoundError:
+        return None
+    m = _manifest(name)
+    if m is not None:
+        return {**m, "at": at, "tape_present": tape_file(name).exists()}
     return {"name": name, "label": name, "kind": None, "machine": None, "ended": None, "duration_s": None, "samples": None, "legacy": True,
-            "at": doc.stat().st_mtime, "tape_present": tp.exists(), "doc": {"file": doc.name, "bytes": doc.stat().st_size}}
+            "at": at, "tape_present": tape_file(name).exists(), "doc": {"file": doc.name, "bytes": size}}
 
 
 def listing() -> list[dict]:
     """Every run of the runs folder, newest first (the replay page's own list is hwc's index of the folder: this one says more)."""
     d = paths.runs_dir()
     docs = [f for f in d.glob("*.json") if f.name != "index.json"] if d.is_dir() else []
-    return sorted((_entry(f) for f in docs), key=lambda e: e["at"], reverse=True)
+    return sorted((e for f in docs if (e := _entry(f)) is not None), key=lambda e: e["at"], reverse=True)
 
 
-def trash(name: str) -> Path:
-    """Move the bundle `name` (its document, tape and manifest) into the trash folder; FileNotFoundError when there is no such run."""
+def trash(name: str) -> list[str]:
+    """Move the bundle `name` (its tape, manifest and document) into a folder of the trash and return the names moved; FileNotFoundError when there is
+    no such run. The tape (the record) goes first and the document last, each by an atomic rename (the folders are one volume: a move that cannot be
+    one raises and puts back what it moved): a run is never half in the catalogue, and nothing is unlinked."""
     if not paths.RECORD_NAME.fullmatch(name) or not doc_file(name).is_file():
         raise FileNotFoundError(f"run {name!r}: there is no such recording")
-    dest = trash_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}"
-    dest.mkdir(parents=True, exist_ok=False)
-    for f in (doc_file(name), tape_file(name), manifest_file(name)):
-        if f.exists():
-            shutil.move(str(f), dest / f.name)
-    return dest
+    m = _manifest(name)
+    tape = paths.tapes_dir() / m["tape"]["file"] if m is not None else tape_file(name)  # (a tape exported under another stem is still the bundle's)
+    parts = [f for f in (tape, manifest_file(name), doc_file(name)) if f.exists()]
+    base = trash_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}"
+    dest = next(d for d in (base, *(base.with_name(f"{base.name}-{n}") for n in range(2, 1000))) if not d.exists())
+    dest.mkdir(parents=True)
+    done: list[Path] = []
+    try:
+        for f in parts:
+            os.replace(f, dest / f.name)
+            done.append(f)
+    except OSError:
+        for f in done:
+            os.replace(dest / f.name, f)
+        dest.rmdir()
+        raise
+    return [f.name for f in parts]

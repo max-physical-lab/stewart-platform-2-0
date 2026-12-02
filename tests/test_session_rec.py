@@ -5,6 +5,8 @@ event log's lines) and its hwc.run/1 document; the second tap refused; the lengt
 import sys
 from typing import Any, cast
 
+import json
+
 import numpy as np
 import pytest
 from hwc import run as hwcrun
@@ -14,7 +16,7 @@ from host.rules import robotjson
 from host.served import realsessionrec, runbundle
 from host.tapes import tape
 
-from tests.realws import emu_server, run, until
+from tests.realws import emu_server, next_msg, run, until
 from tests.test_real_client import _url, off_loop
 from tests.test_real_scripts import realrecord_rig
 
@@ -56,7 +58,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                 await off_loop(cl.claim)
                 await off_loop(cl.power, "enable", 30.0)
                 with pytest.raises(hc.Refused, match="no session recording is on"):
-                    await off_loop(lambda: cl.command({"type": "rec", "action": "stop"}))
+                    await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
                 await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s1"}))
                 with pytest.raises(hc.Refused, match="is on"):
                     await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s2"}))
@@ -64,19 +66,19 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                     await off_loop(lambda: cl.record("e2", "excite", scale=0.25, secs=1.5, taper=0.5))
                 await off_loop(lambda: cl.command({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
                 await until(lambda: live.started_by is None and live.session.mode == "script", 120)
-                await off_loop(lambda: cl.command({"type": "rec", "action": "stop"}))
+                await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
                 got = await off_loop(cl.wait_recorded, "s1", 180.0)
-                assert got["ended"] == "stopped" and got["samples"] > 100
+                assert got["ended"] == "ended" and got["samples"] > 100
                 doc = hwcrun.read(tmp_path / "runs" / "s1.json", robotjson.robot_of(realrecord_rig()))
                 assert doc["meta"]["kind"] == "session"
                 kinds = [e["kind"] for e in doc["meta"]["events"]]
-                assert kinds[0] == "rec_start" and kinds[-1] == "rec_stop" and "script" in kinds  # the run between them is in the log
+                assert kinds[0] == "rec_start" and kinds[-1] == "rec_end" and "script" in kinds  # the run between them is in the log
                 assert all(0 <= e["t"] <= doc["t"][-1] + 1 for e in doc["meta"]["events"][1:-1])
                 rec = tape.read(str(tmp_path / "tapes" / "s1.tape.jsonl.gz"))
                 assert rec.header["run_kind"] == "session" and (rec.end or {})["log_events"] == len(doc["meta"]["events"])
                 assert live.session_rec is None and live.session.log.observer is None  # the tap is gone
                 (m,) = runbundle.listing()  # the bundle's manifest, written beside the tape by the export
-                assert m["name"] == "s1" and m["kind"] == "session" and m["ended"] == "stopped" and m["events"] == len(doc["meta"]["events"])
+                assert m["name"] == "s1" and m["kind"] == "session" and m["ended"] == "ended" and m["events"] == len(doc["meta"]["events"])
                 assert m["tape"]["sha256"] == doc["meta"]["tape"]["sha256"] and not m.get("legacy")
             finally:
                 await off_loop(cl.close)
@@ -96,9 +98,66 @@ def test_the_catalogue_lists_a_bundle_and_a_legacy_run_and_a_delete_moves_to_the
     got = {e["name"]: e for e in runbundle.listing()}
     assert got["new"]["duration_s"] == 2.5 and got["new"]["events"] == 2 and got["new"]["ticks"] == 9 and got["new"]["tape_present"]
     assert got["old"]["legacy"] and got["old"]["tape_present"] is False and got["old"]["duration_s"] is None
-    dest = runbundle.trash("new")
-    assert sorted(p.name for p in dest.iterdir()) == ["new.json", "new.manifest.json", "new.tape.jsonl.gz"]
+    assert sorted(runbundle.trash("new")) == ["new.json", "new.manifest.json", "new.tape.jsonl.gz"]
     assert [e["name"] for e in runbundle.listing()] == ["old"] and not (tapes / "new.tape.jsonl.gz").exists()
     for bad in ("new", "../x", "a/b"):
         with pytest.raises(FileNotFoundError):
             runbundle.trash(bad)
+
+
+def test_a_trash_that_cannot_finish_puts_the_bundle_back_and_a_tape_under_another_stem_goes_with_its_run(tmp_path, monkeypatch):
+    import os
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    runs, tapes = tmp_path / "runs", tmp_path / "tapes"
+    runs.mkdir()
+    tapes.mkdir()
+    (runs / "r.json").write_text("{}")
+    (tapes / "other-stem.tape.jsonl.gz").write_bytes(b"x")
+    doc = {"name": "r", "label": "r", "t": [0.0, 1.0], "meta": {}}
+    runbundle.write_manifest(tapes / "other-stem.tape.jsonl.gz", runs / "r.json", doc, None)
+    real, calls = os.replace, []
+
+    def flaky(a, b):
+        calls.append(a)
+        if len(calls) == 3:  # the document, the last: the tape and the manifest are already in the trash
+            raise OSError("another volume")
+        real(a, b)
+    monkeypatch.setattr(os, "replace", flaky)
+    with pytest.raises(OSError, match="another volume"):
+        runbundle.trash("r")
+    monkeypatch.undo()
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    assert (runs / "r.json").exists() and (tapes / "other-stem.tape.jsonl.gz").exists() and (tapes / "r.manifest.json").exists()  # all back
+    assert sorted(runbundle.trash("r")) == ["other-stem.tape.jsonl.gz", "r.json", "r.manifest.json"]  # the stem the manifest names
+
+
+def test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being_written(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    runs, tapes = tmp_path / "runs", tmp_path / "tapes"
+    runs.mkdir()
+    tapes.mkdir()
+    for n in ("a", "b"):
+        (runs / f"{n}.json").write_text("{}")
+        (tapes / f"{n}.tape.jsonl.gz").write_bytes(b"x")
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            ws = await c.ws_connect("/ws")
+            me = (await next_msg(ws, "hello"))["you"]
+            await ws.send_str(json.dumps({"type": "claim"}))
+            await until(lambda: hub.lease.holder == me)
+            await ws.send_str(json.dumps({"type": "runs", "action": "list"}))
+            assert {r["name"] for r in (await next_msg(ws, "runs"))["runs"]} == {"a", "b"}
+            live.saving.add("a")  # a recording whose files are being written
+            await ws.send_str(json.dumps({"type": "runs", "action": "delete", "name": "a"}))
+            assert "being recorded or written" in (await next_msg(ws, "refused", re="runs"))["message"]
+            live.saving.discard("a")
+            await ws.send_str(json.dumps({"type": "runs", "action": "delete", "name": "../x"}))
+            assert "a recording's name" in (await next_msg(ws, "refused", re="runs"))["message"]
+            await ws.send_str(json.dumps({"type": "runs", "action": "delete", "name": "a"}))
+            got = await next_msg(ws, "runs", timeout=120)
+            assert got["deleted"] == "a" and [r["name"] for r in got["runs"]] == ["b"]
+            assert not (tapes / "a.tape.jsonl.gz").exists() and list((tmp_path / "trash").glob("*-a"))  # moved, not unlinked
+            await ws.close()
+    run(go(), 300)

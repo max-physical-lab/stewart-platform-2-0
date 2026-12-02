@@ -5,6 +5,7 @@ factory name (host/safety/certify.py worker: "host.served.certjobs:Walks"), so t
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -49,6 +50,12 @@ class Walks:
                  events_dropped: int = 0) -> dict[str, object]:
         from . import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders  # lazy: defers cv2/numba
         return realrecord.make(run, trim, name, label, meta, out, sent, tapes, events, events_dropped)
+
+    def reindex(self, call: Call, out: str) -> None:
+        """The replay page's list of the runs folder made again (hwc parses every document of it: off the session's GIL)."""
+        from .tape_export import reindex  # lazy: its IK and FK load in the worker
+
+        reindex(Path(out))
 
     def move(self, call: Call, start: ArrayLike, target: ArrayLike, enter: bool = False) -> list[NDArray[np.float64]]:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,

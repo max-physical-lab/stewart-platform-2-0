@@ -177,7 +177,7 @@
  },
  {
   "verb": "rec.start",
-  "widget": null,
+  "widget": "rec.start",
   "args": {
    "name": {
     "type": "slug"
@@ -188,18 +188,18 @@
   }
  },
  {
-  "verb": "rec.stop",
-  "widget": null,
+  "verb": "rec.end",
+  "widget": "rec.end",
   "args": {}
  },
  {
   "verb": "runs.list",
-  "widget": null,
+  "widget": "runs.list",
   "args": {}
  },
  {
   "verb": "runs.delete",
-  "widget": null,
+  "widget": "runs.delete",
   "args": {
    "name": {
     "type": "slug"

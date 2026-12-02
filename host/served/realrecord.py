@@ -138,13 +138,16 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
     from ..safety import certify  # lazy: registers an atexit hook on import
 
     def told(f) -> None:
+        live.saving.discard(rec.name)
         try:
             live._out({"type": "recorded", **f.result(), "ended": ended})
         except Exception as e:  # noqa: BLE001 told on the page with the record's name
             live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
+    live.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
     try:
         walks = certify.worker(live.session.ready()[0].signature)
         walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent,
                    str(paths.tapes_dir()), rec.events, rec.events_dropped).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
+        live.saving.discard(rec.name)
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})

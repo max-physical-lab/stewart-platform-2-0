@@ -1,9 +1,9 @@
-"""The session recording: `{type: rec, action: start|stop}` taps the served machine's host from `start` to `stop`, whatever it does between (a Go, a
+"""The session recording: `{type: rec, action: start|end}` taps the served machine's host from `start` to `end`, whatever it does between (a Go, a
 Stream, a script, a Balance trial, nothing), and keeps the session's event log beside the ticks (host/served/realrecord.py ServedRecording, the one
 tap; its files are the one tape and the one hwc.run/1 export, kind `session`).
 
 A script's or a trial's own `record` is the same tap for one run; the two never run at once (host/served/realmodes.py refuse_second_tap): the
-session's tape holds the run. A session recording ends at `stop`, at the length limit `MAX_S` (`ended: "limit"`) or when the machine's session ends under it (the device goes: `ended:
+session's tape holds the run. A session recording ends at `end`, at the length limit `MAX_S` (`ended: "limit"`) or when the machine's session ends under it (the device goes: `ended:
 "closed"`, written with what it has; at a server's shutdown that is best effort: the process may end before the worker has written). Its files are made in
 the certify worker as a script's are (realrecord.save_soon)."""
 
@@ -24,11 +24,11 @@ def state(live, now: float) -> dict | None:
 
 
 def verb(live, page, msg: dict) -> None:
-    """The `rec` verb's handler: start (name?, label?) or stop. Refused (ValueError) with the reason."""
+    """The `rec` verb's handler: start (name?, label?) or end (named end, not stop: the page's gate treats a key that ends in `stop` as a Stop, never locked). Refused (ValueError) with the reason."""
     if msg.get("action") == "start":
         start(live, msg.get("name"), msg.get("label"))
-    elif not stop(live, "stopped"):  # (the verb table has these two rows)
-        raise ValueError("rec stop: no session recording is on")
+    elif not finish(live, "ended"):  # (the verb table has these two rows)
+        raise ValueError("rec end: no session recording is on")
 
 
 def start(live, name: str | None, label: str | None) -> None:
@@ -48,7 +48,7 @@ def start(live, name: str | None, label: str | None) -> None:
     s.log.add("rec_start", name=name)  # (the tap sees it: the tape's first event)
 
 
-def stop(live, ended: str) -> bool:
+def finish(live, ended: str) -> bool:
     """End the session recording (False: none was on): detached under the tick's lock, its files made in the certify worker; the pages are told
     when they are written (`recorded`, host/served/realrecord.py save_soon). Fewer than two ticks (a machine whose loop did not run) is no
     recording: told as an error, nothing written."""
@@ -57,7 +57,7 @@ def stop(live, ended: str) -> bool:
         rec, live.session_rec = live.session_rec, None
         if rec is None:
             return False
-        s.log.add("rec_stop", name=rec.name, ended=ended)
+        s.log.add("rec_end", name=rec.name, ended=ended)
         rec.detach()
     if rec.ticks() < 2:
         live._out({"type": "error", "message": f"record {rec.name}: fewer than two ticks were recorded (the machine's loop was not running): nothing written"})
@@ -70,4 +70,4 @@ def limit(live) -> None:
     """The watchdog's: a recording past MAX_S ends (`ended: "limit"`)."""
     rec = live.session_rec
     if rec is not None and live.session.host.t - rec.t0 > MAX_S:
-        stop(live, "limit")
+        finish(live, "limit")

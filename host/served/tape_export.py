@@ -79,9 +79,9 @@ def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
     return path
 
 
-def reindex(out: Path | None = None) -> None:
-    """The replay page's list (<runs>/index.json) made again (a run left the folder)."""
-    hwcrun.write_index(paths.runs_dir() if out is None else out)
+def reindex(out: Path) -> None:
+    """The replay page's list (hwc's index of the runs folder) made again (a run left it)."""
+    hwcrun.write_index(out)
 
 
 def crank_check(rec: TapeFile) -> float | None:
