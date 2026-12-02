@@ -34,6 +34,7 @@ from ..safety import admission, certify
 from ..safety.ladder import FIRST_SCALE, RUNG, max_scale, scale_ok  # the ladder (host/safety/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from host.session.policy import CERTIFY_S
 from host.session.posehold import pose_hold
+from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 from host.rules.scriptmath import Script
 from host.session.scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
@@ -190,14 +191,21 @@ def start(live, page, name, msg: dict, recording=None) -> None:
 
 
 def stop(live) -> None:
-    """stopScript: a certification under way (a start's, or a Go's) is cancelled: its worker call stops at its next sample and what it
-    returns is not installed (`_ask` refuses the command); a running script ends in a Hold where the host is. Nothing of either: refused.
-    A Watch still set (a start's or a Go's, until its drive returns) is cancelled and the Stop is answered: the start is then voided by its
-    Stop epoch (`drive`), even when the drive has already installed the script, which the Stop holds here."""
+    """stopScript (every page's): what drives the host is held where it is, whichever mode it is (a script, a Go, a Stream, a Balance trial):
+    a Hold at the setpoint, the trial ended as stopped. A certification under way (a start's or a Go's, its Watch set until its drive
+    returns) is cancelled: its worker call stops at its next sample and what it returns is not installed (`_ask` refuses the command), and
+    the start is voided by its Stop epoch (`drive`), even when the drive has already installed the mode. Nothing driving and nothing
+    certifying: refused."""
     watch = live.planning
     if watch is not None:
         watch.cancel()
-    if isinstance(live.session.host.mode, ScriptRun):
+    if _driving(live):
         live.hold(keep_label=True)
     elif watch is None:
         raise ValueError("Stop: no script is running")
+
+
+def _driving(live) -> bool:
+    """A mode that moves the host: anything but a Hold (or nothing)."""
+    m = live.session.host.mode
+    return m is not None and not isinstance(m, Hold)

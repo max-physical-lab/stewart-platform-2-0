@@ -34,14 +34,16 @@ def _platform(live, page, msg: dict) -> None:
     wall, s = live.wall, live.session
     if wall is None:
         raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
+    epoch = live.admitted_epoch()  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
     with s.runner.lock:
         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
+        if running:
+            live.check_stop(epoch)
     if running:
         wall.stream(target)
         return
     s.require_on()
     s.ready()
-    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this stream, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()
     mode = Stream(_filter(s, since), s.runner.next)  # holds at `since` until the wall's first certified pose

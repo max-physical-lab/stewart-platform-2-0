@@ -114,25 +114,26 @@ def start(live, page, msg: dict) -> None:
     watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
     live.planning = watch
     rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
-    try:
-        walks = watch.worker = certify.worker(s.ready()[0].signature)
-        way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch))
-    except CertifyTimeout as e:  # (the certify worker did not answer within CERTIFY_S: refused, nothing installed)
-        raise ValueError(f"mode {p.request.mode}: its way home was not certified within {CERTIFY_S:g} s (the certify worker is slow or stuck): not run") from e
+    try:  # (the Watch stays the frames' `certifying` and a Stop's cancel target until the install below is done: realscripts.stop)
+        try:
+            walks = watch.worker = certify.worker(s.ready()[0].signature)
+            way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch))
+        except CertifyTimeout as e:  # (the certify worker did not answer within CERTIFY_S: refused, nothing installed)
+            raise ValueError(f"mode {p.request.mode}: its way home was not certified within {CERTIFY_S:g} s (the certify worker is slow or stuck): not run") from e
+        mode = automodes.build(ctx, p.request.mode, way)
+        with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
+            live.check_stop(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
+            automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
+            s.host.mode = mode
+            s.mode = p.request.mode
+            try:
+                live.start_trial(page, p, rec, snap.sig, epoch)
+            except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
+                live.hold()
+                raise
+        s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale)
     finally:
         live.planning = None
-    mode = automodes.build(ctx, p.request.mode, way)
-    with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
-        live.check_stop(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
-        automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
-        s.host.mode = mode
-        s.mode = p.request.mode
-        try:
-            live.start_trial(page, p, rec, snap.sig, epoch)
-        except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
-            live.hold()
-            raise
-    s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale)
 
 
 def store_path(kind: str) -> Path:
