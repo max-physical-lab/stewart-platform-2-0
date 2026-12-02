@@ -146,8 +146,12 @@ def test_a_camera_fault_holds_a_frame_mode_keeps_the_loop_and_is_kept():
     assert len(machine.sent) == 2 and isinstance(host.mode, Hold)
 
 
+class NoFrames:
+    frame = None  # a mode that takes no frames (as Hold and ScriptRun declare it)
+
+
 def test_a_mode_without_frames_is_not_changed_but_the_fault_is_recorded():
-    host = StubHost(object())  # (no `frame`: Hold-like)
+    host = StubHost(NoFrames())
     mode = host.mode
     r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, Clock()))
     r._tick(0.0)
