@@ -403,6 +403,10 @@
   "cc": 18,
   "lines": 0
  },
+ "tests/test_crank_install_choke.py::_drive_state": {
+  "cc": 18,
+  "lines": 0
+ },
  "tests/test_durable.py::_rename_calls": {
   "cc": 27,
   "lines": 0
