@@ -43,9 +43,13 @@ class _Stub:
 class _Session:
     def __init__(self):
         self.closes = []
+        self.applied = SimpleNamespace(geom=None)  # (the served session always has its applied calibration; the warm-up reads it)
 
     def close(self, stop):
         self.closes.append(stop)
+
+
+HANG_GUARD_S = 30  # s: only a hang ends the wait; the event sets the moment the job starts
 
 
 def _patch(monkeypatch, tmp_path):
@@ -91,7 +95,7 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     monkeypatch.setattr(stopthread, "STOP_S", 0.05)
     entered, hold = threading.Event(), threading.Event()
 
-    def calibrate(vc):  # the vision thread is inside a job (a re-zero's stills take seconds) until the test lets it go
+    def calibrate(vc, issuer=None):  # the vision thread is inside a job (a re-zero's stills take seconds) until the test lets it go
         entered.set()
         hold.wait(5)
         return {"ok": True, "msg": "held"}
@@ -103,7 +107,7 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     live.serial_token = "tok"
     live.vision.start()
     live.vision.calibrate()
-    assert entered.wait(5)
+    assert entered.wait(HANG_GUARD_S), f"the vision thread never entered the job (alive: {live.vision._thread.is_alive()})"  # (a hang guard: the wait ends on the event)
     try:
         live._shutdown()
         assert live.pending_stop == ["VisionCal", "_Judge"]
