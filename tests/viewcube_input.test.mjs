@@ -149,3 +149,17 @@ test('a held arrow key steps once per turn: a repeat while the turn is under way
   r.root.dispatchEvent(ev('keydown', { key: 'ArrowLeft', repeat: true }));
   assert.equal(r.log.filter((x) => x[0] === 'look').length, 1, 'the turn has ended: the held key steps');
 });
+
+test('a lost pointer capture ends the press without a turn: the release after it turns nowhere; a drag’s class goes', () => {
+  const r = rig(-90, 30);
+  const c = cell(r.cube, 'top', 1, 1);
+  c.dispatchEvent(pev('pointerdown', { clientX: 10, clientY: 10 }));
+  c.dispatchEvent(pev('lostpointercapture', { clientX: 10, clientY: 10 })); // a context menu or a dialog took the pointer
+  c.dispatchEvent(pev('pointerup', { clientX: 10, clientY: 10 }));
+  assert.equal(r.log.filter((x) => x[0] === 'look').length, 0, 'the press is gone: the later release is not its click');
+  r.cube.dispatchEvent(pev('pointerdown', { clientX: 0, clientY: 0 }));
+  r.cube.dispatchEvent(pev('pointermove', { clientX: 30, clientY: 0 }));
+  assert.ok(r.root.classList.contains('dragging'));
+  r.cube.dispatchEvent(pev('lostpointercapture', { clientX: 30, clientY: 0 }));
+  assert.equal(r.root.classList.contains('dragging'), false, 'the drag is over: the class goes');
+});
