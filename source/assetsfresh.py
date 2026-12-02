@@ -81,7 +81,11 @@ def delivery_check(path: Path | None = None) -> float:
     if not path.exists():
         raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.session.delivery`")
     js = json.loads(path.read_text())
-    if js["timing"] != json.loads(json.dumps(provenance.terms_now("delivery.json"))):
+    try:
+        now = provenance.terms_now("delivery.json")
+    except FileNotFoundError as e:  # the timing model reads a built file the judged directory lacks: absent, not judged
+        raise RuntimeError(f"{e.filename} is absent, so {path.name}'s timing model cannot be judged: run `npm run assets`") from e
+    if js["timing"] != json.loads(json.dumps(now)):
         raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`")
     return js["spread"]
 
@@ -113,16 +117,26 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     return None
 
 
+def _report(path: Path | None = None) -> list[str]:
+    """The provenance's stale lines. A product whose terms read a built file this checkout lacks (a fresh clone) is absent here:
+    one refusal line naming that file, not a traceback (the judge's own crash is exit 2 and is for bugs only)."""
+    try:
+        return provenance.stale_lines(provenance.report(path))
+    except FileNotFoundError as e:
+        return [f"stale assets (check: provenance terms, host/machine/timing.py): {e.filename} is absent, "
+                "so the products whose terms read it cannot be judged: run `npm run assets`"]
+
+
 def refusals(assets: Path | None = None) -> list[str]:
     """Every refusal, in the order a deploy reads them: the provenance's stale products, then the first check that refuses (the pair check
     is host/tools/assetspair.py: deployinfo.assets() must not load MuJoCo). `assets`: another directory of built assets, judged the same way
     against THIS checkout's inputs (tools/assets-pull.sh judges a peer's copy before it takes it); default: this checkout's own."""
     if assets is None:
-        out = provenance.stale_lines(provenance.report())
+        out = _report()
         line = stale()
     else:
         assets = Path(assets)
-        out = provenance.stale_lines(provenance.report(assets / "provenance.json"))
+        out = _report(assets / "provenance.json")
         line = stale(assets / "stewart.xml", delivery=True)
     extra = [] if line is None else [line]
     return [*out, *extra]
