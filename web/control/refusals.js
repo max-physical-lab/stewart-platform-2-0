@@ -1,3 +1,4 @@
+import { cmd } from './proto/cmd.js';
 // The host's refusals of this page's commands, put where the operator who sent one sees them. The host answers each with its verb row's
 // `widget` (host/contract/verbs.py refusal) and the command's type (and action, for sim): the place comes from the widget's prefix first (power.* →
 // the Power card, move.* → the Move card …), else from ROUTE, keyed by the type or type.action. The words are the host's, as sent (it
@@ -5,7 +6,7 @@
 // page is no longer in Stream (another page left it: its frame says so) or a mode was just refused (the first target after it): it is
 // judged on the next frame, or LATE_MS on when no frame comes (paused).
 const ROUTE = {
-  stream: 'target', ranges: 'target', mode: 'mode', claim: 'lease', legs: 'legs', calrun: 'legs', cal: 'legs', stopScript: 'script', move: 'move', power: 'power', sim: 'pitch',
+  stream: 'target', ranges: 'target', mode: 'mode', claim: 'lease', legs: 'legs', calrun: 'legs', cal: 'legs', script: 'script', stopScript: 'script', move: 'move', power: 'power', sim: 'pitch',
   'sim.pause': 'pause', 'sim.timescale': 'rate', 'sim.disturb': 'disturb', 'sim.undisturb': 'disturb', 'sim.stream': 'disturb',
 };
 // a verb row's widget prefix → the place (the widget names what the operator pressed; its prefix is the card it sits on)
@@ -49,7 +50,7 @@ export function makeRefusals({ now, pose, move, script, catcher, power, disturbs
     if (where) to[where](text, r.action);
     else now.alert(text);
   }
-  return {
+  const api = {
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)
     refused(r) {
       if (r.re !== 'stream') { report(r); return; }
@@ -60,4 +61,6 @@ export function makeRefusals({ now, pose, move, script, catcher, power, disturbs
     frame() { if (lateStream) judge(); }, // the mode is this frame's now
     forget() { lateStream = null; }, // a new session (hello): a stream refused before it is not its business
   };
+  cmd.setRefusalSink((r) => api.refused(r)); // the page's refusal path for a command with no onRefused of its own (proto/cmd.js)
+  return api;
 }

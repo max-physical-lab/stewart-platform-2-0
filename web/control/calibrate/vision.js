@@ -17,7 +17,7 @@ import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, lockNode, progressRow, put, tag, toggle } from '../ui.js';
-import { cmd } from '../proto/cmd.js';
+import { cmd, quietBeforeHello } from '../proto/cmd.js';
 
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
 const FAST_MS = 250; // the reads while the host is busy (its progress), instead of the window's poll
@@ -119,7 +119,7 @@ export function visionCal({ send }) {
     put(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
     followLine.dataset.tone = following ? 'ok' : '';
   };
-  const read = () => cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, () => {}); // (no row before the hello: not sent)
+  const read = () => cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, quietBeforeHello); // (no row before the hello: not sent)
   return {
     root,
     /** poll: the rows after the last one seen */

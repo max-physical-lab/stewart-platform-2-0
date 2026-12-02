@@ -1,9 +1,15 @@
 // The one place a page command becomes a wire message and is sent (Phase 1). A command is a verb row of the host's hello: verbMsg
 // (web/control/verbmsg.js) builds it from the row's declared args, bounds and defaults, and `cmd.run` hands it to the send the caller
 // was given (the card's own: the link's in main.js). A row this machine does not have, or a value its bounds refuse, is not sent: it
-// is a refusal, shaped as the host's own (`refusalOf`) and handed to `onRefused`, so it lands where the host's would (refusals.js). With
-// no `onRefused`, the error is thrown. Nothing else in web/control builds a `type`.
-import { rowOf, verbMsg } from '../verbmsg.js';
+// is a refusal, shaped as the host's own (`refusalOf`) and handed to the call's `onRefused`, else to the page's refusal sink
+// (setRefusalSink, main.js: refusals.js, the same route as the host's). A call that refuses on purpose says so: `{quiet: reason}` drops
+// the refusal only before the verb rows have arrived (the first hello); no sink and no onRefused throws. Nothing else in web/control
+// builds a `type`.
+import { haveRows, rowOf, verbMsg } from '../verbmsg.js';
+
+let sink = null; // the page's refusal path (main.js sets it once refusals.js exists)
+/** The page's refusal sink: fn(refusal). null clears it (tests). */
+function setRefusalSink(fn) { sink = fn ?? null; }
 
 /** The message of (type, action) with `values`, built from its row (not sent). */
 function build(type, action = null, values = {}) {
@@ -25,19 +31,35 @@ function refusalOf(type, action, e) {
   };
 }
 
+// how: a call's `how` is absent, a refusal function, or {quiet: reason}. The reason must say why nothing is shown (a real sentence).
+function quietReason(how) {
+  if (how == null || typeof how === 'function') return null;
+  if (typeof how !== 'object' || !('quiet' in how) || typeof how.quiet !== 'string' || how.quiet.trim().length < 20) {
+    throw new TypeError('cmd.run: the last argument is a refusal function, or {quiet: reason} (a reason of 20+ characters)');
+  }
+  return how.quiet;
+}
+
 /**
  * Sends the message of (type, action) built from its row. Returns true when sent. `send` is the caller's (the link's send, or a card's
- * injected one). The message is built before anything is sent: a refused value leaves the line alone and goes to `onRefused`.
+ * injected one). The message is built before anything is sent: a refused value leaves the line alone and is refused (see the header).
  */
-function run(send, type, action = null, values = {}, onRefused = null) {
+function run(send, type, action = null, values = {}, how = null) {
+  const quiet = quietReason(how);
+  const own = typeof how === 'function' ? how : null;
   let msg;
   try { msg = build(type, action, values); } catch (e) {
-    if (!onRefused) throw e;
-    onRefused(refusalOf(type, action, e));
+    if (quiet !== null && !haveRows()) return false; // before the first hello: no row to build from yet (the reason says so)
+    const report = own ?? sink;
+    if (!report) throw e;
+    report(refusalOf(type, action, e));
     return false;
   }
   send(msg);
   return true;
 }
 
-export const cmd = { build, run, refusalOf };
+/** A read the page sends before the first hello: no verb row exists yet to build it from, and the hello's poll re-reads (quiet until then). */
+export const quietBeforeHello = { quiet: 'before the first hello: no verb row exists yet to build from; the hello poll re-reads' };
+
+export const cmd = { build, run, refusalOf, setRefusalSink };

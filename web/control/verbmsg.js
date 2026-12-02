@@ -8,6 +8,8 @@ let rows = [];
 export function setVerbs(list) { rows = Array.isArray(list) ? list : []; }
 /** The row of (type, action) on this machine, or null (a verb not on this kind or rig). */
 export function rowOf(type, action = null) { return rows.find((v) => v.type === type && (v.action ?? null) === action) ?? null; }
+/** Whether the page has its verb rows yet (the first hello has come): before it, nothing can be built. */
+export function haveRows() { return rows.length > 0; }
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 
