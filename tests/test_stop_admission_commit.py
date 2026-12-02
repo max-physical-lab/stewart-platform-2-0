@@ -73,7 +73,7 @@ def test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocke
         return "written"
 
     def writer():
-        stops.commit(epoch, blocked_write, lambda _: None)
+        stops.commit(epoch, blocked_write)
 
     th = threading.Thread(target=writer, daemon=True)
     th.start()
@@ -84,73 +84,62 @@ def test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocke
     assert lat[0] < LATENCY_MAX_S, f"{kind}: admission waited {lat[0] * 1000:.1f} ms behind the platform write"
 
 
-def test_a_stop_admitted_during_the_write_rolls_it_back_and_the_value_is_not_kept():
+def test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes():
+    """Round 18 (no rollback): a Stop admitted during a write does not undo it. The write completes in full; the Stop is counted, and a write that
+    checked the epoch before the Stop is the last one before the Stop's hold."""
     store: dict = {"v": "old"}
-    rolled: list = []
     stops = stops_for(SimpleNamespace(vision=None, session=None))
     epoch = stops.epoch
 
     def write():
         store["v"] = "new"
         stops.admit(1, "stop", True, STOPS["power stop"], frozenset())  # a Stop admitted while the value is written
-
         return "new"
 
-    def rollback(done):
-        rolled.append(done)
-        store["v"] = "old"
-
-    with pytest.raises(ValueError, match="rolled back"):
-        stops.commit(epoch, write, rollback)
-    assert rolled == ["new"], "the rollback did not run once with the written value"
-    assert store["v"] == "old", "the voided value is in the store"
+    assert stops.commit(epoch, write) == "new"
+    assert store["v"] == "new", "the completed write was undone"
+    assert stops.epoch == epoch + 1, "the Stop was not admitted"
+    with pytest.raises(ValueError, match="Stop came"):  # a write that starts now, with the old count, is refused before it writes
+        stops.commit(epoch, lambda: store.update(v="later"))
+    assert store["v"] == "new"
 
 
-def test_a_write_with_no_stop_is_kept_and_not_rolled_back():
+def test_a_write_with_no_stop_is_kept():
     stops = stops_for(SimpleNamespace(vision=None, session=None))
-    rolled: list = []
-    assert stops.commit(stops.epoch, lambda: "kept", lambda _: rolled.append(1)) == "kept"
-    assert rolled == []
+    assert stops.commit(stops.epoch, lambda: "kept") == "kept"
 
 
 def _stress_once(delay: float) -> str:
-    """One commit with a Stop admitted `delay` s into its write: 'rolled' (the Stop came during it), 'kept' (no Stop before the write's end),
-    or 'leak' (the value kept although a Stop was admitted before the write's end: the bug this guards against)."""
+    """One two-step write (`a`, then `b`) with a Stop admitted `delay` s in. The invariant (round 18): the write is atomic in effect: either it
+    was refused before its first step ('refused', nothing written), or both steps landed ('done'), never one of them ('torn')."""
     stops = stops_for(SimpleNamespace(vision=None, session=None))
     epoch = stops.epoch
-    store = {"v": "old"}
-    admitted = threading.Event()
+    store = {"a": 0, "b": 0}
 
     def admit_later():
         time.sleep(delay)
         stops.admit(1, "stop", True, STOPS["power stop"], frozenset())
-        admitted.set()
 
     def write():
-        store["v"] = "new"
-        threading.Thread(target=admit_later, daemon=True).start()
-        time.sleep(0.003)  # the write runs long enough for the Stop to land inside it
-        return admitted.is_set()  # (a Stop admitted before the write's end)
+        store["a"] = 1
+        time.sleep(0.003)  # the Stop lands between the two steps
+        store["b"] = 1
 
-    def rollback(_):
-        store["v"] = "old"
-
+    threading.Thread(target=admit_later, daemon=True).start()
     try:
-        before = stops.commit(epoch, write, rollback)
+        stops.commit(epoch, write)
     except ValueError:
-        assert store["v"] == "old", "a rolled-back write left its value in the store"
-        return "rolled"
-    assert store["v"] == "new"
-    return "leak" if before else "kept"
+        assert store == {"a": 0, "b": 0}, "a refused write left a step"
+        return "refused"
+    return "done" if store == {"a": 1, "b": 1} else "torn"
 
 
-def test_no_stop_after_a_committed_write_in_200_iterations():
-    """Stress (round 17 #203 (d)): a Stop admitted at a random point during the write. A write that returned its value (not rolled back) must
-    not have had a Stop admitted before its second check: the leak this guards against is a Stop-after-commit value kept as committed."""
+def test_no_write_is_torn_by_a_stop_in_200_iterations():
+    """Stress (round 17 #203 (d), round 18): a Stop admitted at a random point during a two-step write, 200 times. No write is ever torn."""
     rng = random.Random(17)
     outcomes = [_stress_once(rng.random() * 0.002) for _ in range(200)]
-    assert outcomes.count("leak") == 0, f"{outcomes.count('leak')} writes kept their value although a Stop was admitted during them"
-    assert outcomes.count("rolled") > 0, "no Stop landed inside a write: the stress did not exercise the rollback"
+    assert outcomes.count("torn") == 0, f"{outcomes.count('torn')} writes were torn by a Stop"
+    assert outcomes.count("done") > 0, "no Stop landed inside a write: the stress did not exercise the window"
 
 
 def test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock():

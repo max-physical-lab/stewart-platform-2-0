@@ -174,3 +174,6 @@
 
 <a id="trim-freeze-rule"></a>
 - **修正（trim）在任何模式下都做，唯有 Stop 建立凍結（freeze）、其他 hold 保留既有凍結、只有新 drive 或 trial 安裝時才解凍（thaw，且該次起始後未有 Stop）**（使用者 11-30 規則）。凍結只有一個擁有者：served 機器的 `StopAdmission.freeze` 格（`host/served/stopadmission.py`），每個 session 的 `host.freeze` 綁定它，所以換 session（demote、adopt）不丟凍結（round 12 #145）。Stop 的準入在 `stops.lock`（準入鎖）下寫凍結、不取 runner 鎖；Stop 的 trailing hold（`host/served/realhold.py` `locked`）在 runner 鎖下寫凍結。解凍只經 `thaw_if_no_stop`，安裝點有兩處：平台在 `reallive.drive`、`realmodes.install_trial`；crank 在 `Engine.installed`（`host/cranklevel/rigengine.py`，唯一 choke，由 start_run、start_move、stream_target、recover 呼叫；`tests/test_crank_install_choke.py` 會抓漏接的新安裝路徑）。trim 的 Stop 檢查是 `StopAdmission.trim_check`。
+
+<a id="stop-linearization"></a>
+- **Stop 不回滾：寫入在 Stop 的 hold 所取的那把鎖下原子完成（round 18 #207–#209、#212）**：一次 Stop 拆成兩步，admission（S 鎖下：epoch+1、token、凍結修正、關閉 Follow）與 run（G474 停機於任何鎖之外，之後 hold 才取寫入者的鎖 R）。寫入者在自己的鎖（R；crank 為 eng.lock）內呼叫 `StopAdmission.commit(epoch, write)`：先在 S 鎖下讀 epoch，再執行 `write()` 至結束，中間沒有第二次檢查、也沒有回滾路徑。線性化論證：(1) 寫入在 admission 之前就檢查過、或 admission 發生於檢查之後但 R 仍被持有時，寫入於 R 下完成，hold 等 R，故寫入線性化在 hold 之前；(2) 寫入晚於 admission，S 讀取即拒絕，什麼都不寫。因此沒有半寫狀態，也就沒有需要撤銷的東西。例外：非 Stop 的失敗（rezero 於 commit 前失敗）仍以 `_undo` 撤回 ORIGIN，而 `op.committed` 之後不撤。長任務（視覺校正、擬合、記錄）每次原子寫入前檢查 epoch，Stop 取消它們。守衛 `tests/test_write_path_guard.py` 只承認 `.commit(`，不承認 `.check(`；其極限見該檔 docstring。

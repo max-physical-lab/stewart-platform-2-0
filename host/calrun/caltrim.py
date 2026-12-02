@@ -41,18 +41,13 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
     s = live.session
     dz = -np.radians(deg)
 
-    def write() -> object:
-        old = s.host.cal
-        cal = np.zeros(6) if old is None else np.asarray(old, float).copy()
+    def write() -> None:
+        cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
         cal[leg] += dz
         s.host.cal = cal
-        return old
 
-    def rollback(old: object) -> None:
-        s.host.cal = old
-
-    with s.runner.lock:  # lock order: the runner's, then the admission lock (`commit` takes it briefly, never over the write)
-        live.stops.commit(epoch, write, rollback, trim=True)
+    with s.runner.lock:  # the runner's lock: the Stop check and the in-memory write in one section (StopAdmission.commit: no rollback)
+        live.stops.commit(epoch, write, trim=True)
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
     post_job((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
@@ -81,26 +76,28 @@ def _drain() -> None:
 
 
 def _save(s, reason: str, origin: dict) -> None:
-    """The running zero (host.cal, read now: the presses since are in it) as the file's; beyond MAX_ZERO into trim_pending."""
+    """The running zero (host.cal) as the file's; beyond MAX_ZERO into trim_pending. The snapshot and the write are ONE critical section under
+    the runner's lock (round 18 #210): an operator's zero or trim, which takes the same lock, is either in the snapshot or after the write,
+    never lost between the two (a stale snapshot written over it). R -> CAL is the designed order (the store's lock is taken inside)."""
     with s.runner.lock:
         cal = None if s.host.cal is None else [float(z) for z in s.host.cal]
-    if cal is None:  # (the host dropped its calibration: no closed pose; nothing of it to keep)
-        raise ValueError("no running zero: the host dropped its calibration")
-    path, geom = _calib.default_path(), s.geom
-    put = _calib.trim_put(cal, calhist.now())
-    for k in range(RETRIES):
-        try:
-            doc = CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, origin=origin)
-            break
-        except Conflict as e:
-            if e.kind != "locked" or k == RETRIES - 1:
-                raise
-            time.sleep(RETRY_S)
-    # memory's file view at the new rev: the running zero (the host's own trim is not touched: it holds this and maybe later presses)
-    s.calib = _calib.adopt(s.calib, doc, cal)
-    m = s.machine
-    if m is not None and hasattr(m, "calib"):
-        m.calib = s.calib
+        if cal is None:  # (the host dropped its calibration: no closed pose; nothing of it to keep)
+            raise ValueError("no running zero: the host dropped its calibration")
+        path, geom = _calib.default_path(), s.geom
+        put = _calib.trim_put(cal, calhist.now())
+        for k in range(RETRIES):
+            try:
+                doc = CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, origin=origin)
+                break
+            except Conflict as e:
+                if e.kind != "locked" or k == RETRIES - 1:
+                    raise
+                time.sleep(RETRY_S)
+        # memory's file view at the new rev: the running zero (the host's own trim is not touched: it holds this and maybe later presses)
+        s.calib = _calib.adopt(s.calib, doc, cal)
+        m = s.machine
+        if m is not None and hasattr(m, "calib"):
+            m.calib = s.calib
 
 
 def flush(timeout: float = 10.0) -> None:

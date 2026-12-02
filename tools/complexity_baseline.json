@@ -56,11 +56,7 @@
   "stmts": 65
  },
  "host/calrun/calwrites.py::trim": {
-  "cc": 20,
-  "stmts": 0
- },
- "host/calrun/rezero.py::rezero": {
-  "cc": 17,
+  "cc": 16,
   "stmts": 0
  },
  "host/contract/verbs.py::hello_verbs": {

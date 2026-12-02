@@ -49,8 +49,7 @@ def test_a_stop_is_admitted_within_50_ms_while_the_trim_writes(tmp_path, cal_fil
         th.join(2.0)
 
     slow_save["hook"] = during_write
-    r = verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
-    assert not r["ok"], "the Stop admitted during the write voids the trim (rolled back)"
+    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"]  # (the Stop came during the write: the trim completes)
     assert waited, "the Stop's admission was never tried during the write"
     assert waited[0] < 0.05, f"the Stop's admission waited {waited[0]:.3f} s for the trim's file write"
     stops.give_token()
@@ -62,25 +61,24 @@ def _timed(stops, waited: list) -> None:
     waited.append(time.monotonic() - t)
 
 
-def test_a_stop_admitted_during_the_write_rolls_the_zero_back_and_refuses(tmp_path, cal_file, slow_save):
+def test_a_stop_admitted_during_the_write_completes_the_trim_consistently(tmp_path, cal_file, slow_save):
+    """Round 18: no rollback. A Stop admitted during the write: the write completes once, the file and the memory zero and the session's rev
+    agree, and the next trim starts from that rev (no conflict)."""
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     stops = stops_for(SimpleNamespace(vision=None, session=None))
-    before_file, before_zero = file_of(cal_file)["zero"], e.zero_deg.copy()
 
     def stop_during_write():
         stops.admit(*STOP)  # a Stop is admitted while the file is being written
 
     slow_save["hook"] = stop_during_write
     r = verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
-    assert not r["ok"] and "Stop" in r["msg"], r
-    assert np.array_equal(e.zero_deg, before_zero), "the zero moved in memory although the Stop voided the trim"
-    after = file_of(cal_file)["zero"]
-    assert after[0] == pytest.approx(before_file[0]), "the file keeps the zero the Stop voided"
-    assert slow_save["calls"] == 2, "the rollback write did not run"
-    assert e.s.calib.rev == file_of(cal_file)["rev"], "the session's calibration rev does not follow the rolled-back file"
+    assert r["ok"], r
+    assert slow_save["calls"] == 1, "a write was undone or repeated"
+    assert e.s.calib.rev == file_of(cal_file)["rev"], "the session's calibration rev does not follow the file"
+    assert file_of(cal_file)["zero"][0] == pytest.approx(float(np.radians(e.zero_deg[0])), abs=1e-9), "the file (radians) and the memory (degrees) zero disagree"
     slow_save["hook"] = None
     stops.give_token()
-    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"], "a trim after the rollback conflicts with the file"
+    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"], "a trim after the Stop conflicts with the file"
 
 
 def test_a_crank_trim_voided_by_a_stop_before_it_writes_refuses_with_no_write(tmp_path, cal_file, slow_save):

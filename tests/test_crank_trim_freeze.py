@@ -56,9 +56,9 @@ def test_a_crank_trim_after_a_stop_is_refused_and_moves_nothing():
     assert np.allclose(eng.zero_deg, 0.0)
 
 
-def test_a_stop_admitted_during_the_crank_trims_write_rolls_the_zero_back(tmp_path, monkeypatch):
-    """Round 12 #147 (the second check, round 10 B3): a Stop admitted while the store write runs voids the trim after the write: the zero is
-    rolled back, the trim refused, and no ramp moves the leg. Removing the second check lets the trim move the held leg."""
+def test_a_stop_admitted_during_the_crank_trims_write_completes_the_trim_and_its_ramp_is_settled_by_the_stop(tmp_path, monkeypatch):
+    """Round 18 (no rollback): a Stop admitted while the store write runs does not undo it. The trim is linearized before the Stop's hold: the
+    zero is written and remembered, its ramp under way, and the Stop's run (under the engine's lock, which the trim held) settles it."""
     from host.calrun import calwrites
 
     live, host = _live()
@@ -77,14 +77,12 @@ def test_a_stop_admitted_during_the_crank_trims_write_rolls_the_zero_back(tmp_pa
 
     def save_zero(base, zero, reason, geom=None, origin=None):
         written.append(reason)
-        if reason.startswith("trim id") and "rolled back" not in reason:
+        if reason.startswith("trim id"):
             _stop(live)  # a Stop is admitted while the file is being written
-        return base
+        return SimpleNamespace(zero_error=np.zeros(6), rev=8)
 
     monkeypatch.setattr(calwrites, "save_zero", save_zero)
-    epoch = live.stops.epoch
-    with pytest.raises(Refused, match="Stop"):
-        calwrites.trim(eng, 0, 1.0, stops=live.stops, epoch=epoch)
-    assert any("rolled back" in w for w in written), "the zero was not rolled back"
-    assert eng.ramp_deg is None, "a voided trim ramped the leg"
-    assert np.allclose(eng.zero_deg, 0.0), "a voided trim changed the memory zero"
+    calwrites.trim(eng, 0, 1.0, stops=live.stops, epoch=live.stops.epoch)
+    assert written == ["trim id1 +1"], "the write was undone or repeated"
+    assert eng.ramp_deg is not None and eng.ramp_deg["trim"], "the completed trim's ramp is not under way"
+    assert not np.allclose(eng.zero_deg, 0.0), "the memory zero did not take the completed write"

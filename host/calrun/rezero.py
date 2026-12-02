@@ -168,18 +168,20 @@ class _Operation:
     commit's outcome is not known) why the operation is held rather than undone."""
 
     op_id: str | None = None
+    committed: bool = False  # the file took the operation (its journal closed): no undo
     moved: bool = False
     unknown: str | None = None
 
 
-def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0, origin: dict | None = None, guard=None) -> dict:
+def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0, origin: dict | None = None) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
     anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock).
-    `guard(write, rollback)` (the admission helper, RealLive.stops.commit): the commit is checked before and after it, and a Stop admitted during
-    it rolls the file back to `base` (`rollback`) and raises here; the ORIGIN already sent is undone below. Nothing holds the admission lock over the disk."""
+    The caller holds the engine's (or runner's) lock for the whole call and checks the Stop count before it (calwrites.zero_from_truth through
+    StopAdmission.commit): a Stop admitted during the call waits for that lock in its run, so the operation is linearized before the Stop's
+    hold and nothing here is rolled back on a Stop (round 18: the rollback paths are gone). A failure before the commit undoes the ORIGIN as before."""
     legs = sorted(set(int(i) for i in legs))
     origin = origin_of("unknown", verb="rezero") if origin is None else origin  # (every caller names its source; see calstore.origin_of)
     if not legs or any(not 0 <= i < N for i in legs):
@@ -196,7 +198,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     try:
         for r in range(3):
             q = q0 if r == 0 else _still(session)
-            result, miss = _zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, guard)
+            result, miss = _zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0)
             if result is not None:
                 return result
             misses.append(miss)
@@ -205,14 +207,22 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
         if op.unknown is not None and op.op_id is not None:  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
             _hold(m, store, op.op_id, op.unknown, ACTOR, origin)
             raise
-        try:
-            _undo(session, store, op.op_id, base, floor0, op.moved, f"{type(e).__name__}: {e}", origin)
-        except Exception as undo_err:  # noqa: BLE001 (the rollback or its journal entry failed: the outcome is unknown until reconcile)
-            if op.moved and op.op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
-                _hold(m, store, op.op_id, f"rollback failed ({undo_err})", ACTOR, origin)
-            else:
-                jsonlog.event(logging.getLogger(__name__), logging.ERROR, "rollback_failed", f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open")
+        if not op.committed:  # (the file took the operation: its journal is closed, nothing to undo or abort: round 18 #208)
+            _undo_failed(session, store, op, base, floor0, e, origin)
         raise
+
+
+def _undo_failed(session, store: CalStore, op: _Operation, base: Calib, floor0: dict[int, int], e: BaseException, origin: dict) -> None:
+    """A rezero that failed before its commit: the ORIGIN is undone (`_undo`). A failed undo is held when a leg moved, else logged (the
+    journal entry stays for the next open)."""
+    m = session.machine
+    try:
+        _undo(session, store, op.op_id, base, floor0, op.moved, f"{type(e).__name__}: {e}", origin)
+    except Exception as undo_err:  # noqa: BLE001 (the rollback or its journal entry failed: the outcome is unknown until reconcile)
+        if op.moved and op.op_id is not None:  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
+            _hold(m, store, op.op_id, f"rollback failed ({undo_err})", ACTOR, origin)
+        else:
+            jsonlog.event(logging.getLogger(__name__), logging.ERROR, "rollback_failed", f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open")
 
 
 def settle_for_zero(session) -> None:
@@ -232,9 +242,7 @@ def settle_for_zero(session) -> None:
         raise ValueError(f"rezero: not while {state} (off or stopped)")
 
 
-def _zero_round(
-    session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int], guard=None
-) -> tuple[dict | None, np.ndarray]:
+def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
     """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
     how far each leg read from its truth)."""
     m = session.machine
@@ -261,20 +269,8 @@ def _zero_round(
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
         return None, miss
-    commit = lambda: _commit_zero(session, store, op, op_id, legs, new, origin)
-    doc = commit() if guard is None else guard(commit, lambda landed: _uncommit(session, store, base, landed, origin))
+    doc = _commit_zero(session, store, op, op_id, legs, new, origin)
     return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs], "rev": doc["rev"]}, miss
-
-
-def _uncommit(session, store: CalStore, base: Calib, landed: dict, origin: dict) -> None:
-    """A Stop came during the commit: the file goes back to the base's rev (a new rev with the base's content), and the session and the
-    keeper take that calibration back. The G474's ORIGIN is undone by rezero's handler (`_undo`)."""
-    if base.rev is None:  # (a base that was loaded from the file has a rev; none means there is no file to go back to)
-        raise RuntimeError("rezero: a rollback needs the base calibration's rev")
-    back = store.restore(base.rev, ACTOR, "rolled back: a Stop came during the commit", expect_rev=landed["rev"], origin=origin)
-    session.calib = session.machine.calib = replace(base, rev=back["rev"])
-    if session.keeper is not None:
-        session.keeper.seed(session.calib, back["rev"])
 
 
 def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, origin: dict) -> dict:
@@ -290,6 +286,7 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
         if state != "landed" or landed is None:
             raise
         doc = landed
+    op.committed = True  # (the journal is closed: a failure after this point is not undone; see rezero)
     session.calib = m.calib = replace(new, rev=doc["rev"])
     m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/calrun/zerocheck.py)
     if session.keeper is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)

@@ -264,9 +264,9 @@ def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
     assert h.trim_frozen is False, "a started trial did not thaw the trim"
 
 
-def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_rolls_the_write_back():
-    """Round 7 P3, round 17 #203: the increment's check passed, a Stop is admitted while the zero is written. The Stop is admitted at once (the
-    admission lock is never held over the write), and StopAdmission.commit's second check sees it: the increment is rolled back and refused."""
+def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_the_write_completes():
+    """Round 7 P3, round 17 #203, round 18 (no rollback): a Stop admitted while the zero is written is admitted at once (the admission lock is
+    never held over the write), and the write completes: the increment is linearized before the Stop's hold."""
     seen: dict = {}
     done = threading.Event()
 
@@ -282,9 +282,7 @@ def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_roll
 
         @cal.setter
         def cal(self, value):
-            """The zero's write: a Stop tries its admission now; it is not held by the write."""
-
-            if self.__dict__.get("armed") is None and value is not None:  # (the write's own set, once; the rollback's set is not a write)
+            if self.__dict__.get("armed") is None and value is not None:  # (the write's own set, once)
                 self.armed = True
 
                 def stop_admission():
@@ -299,10 +297,9 @@ def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_roll
     host = Host()
     live = SimpleNamespace(session=session_stub(host=host, calib=SimpleNamespace(rev=None)), vision=None)
     live.stops = stops_for(live)
-    with pytest.raises(ValueError, match="Stop came"):
-        caltrim.trim(live, 0, 2.0, epoch=live.stops.epoch)
+    caltrim.trim(live, 0, 2.0, epoch=live.stops.epoch)
     assert seen["admitted_during_write"] is True, "a Stop waited for the increment's write: the admission lock was held over the write"
-    assert host.cal is None, "the increment a Stop came during was not rolled back"
+    assert host.cal is not None, "the increment was not kept although it was linearized before the Stop's hold"
     assert done.wait(5), "the Stop was never admitted"
 
 

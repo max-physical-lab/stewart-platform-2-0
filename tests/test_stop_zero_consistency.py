@@ -1,0 +1,132 @@
+"""Round 18 #207/#208/#209: a Stop admitted while a re-zero runs leaves one consistent state. The re-zero holds the engine's (or runner's) lock for
+its whole round, so a Stop's hold waits for it: the zero completes (the file, the session's calibration, host.cal, zeros_unverified and the
+journal agree) and no stray hold_enable refuses Enable. A Stop admitted before the re-zero's check refuses it, and nothing moves."""
+
+from __future__ import annotations
+
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host.calrun import calwrites, rezero
+from host.cal import calib
+from host.cal.calstore import CalStore
+from host.served.stopadmission import StopAdmission, TrimFreeze
+from tests.calfixtures import cal_file as _cal_file_fixture
+
+cal_file = _cal_file_fixture
+STOP = {"type": "power", "action": "stop"}
+
+
+class _Machine:
+    def __init__(self, calib_):
+        self.calib = calib_
+        self.hold_enable = None
+        self.zeros_unverified = None
+        self.origins: list = []
+        self.q = np.zeros(6)
+        self.on_origin = None
+
+    def status(self):
+        return SimpleNamespace(state="off", q=self.q.copy(), now=0.0)
+
+    def origin(self, k_of, origin=None):
+        self.origins.append(dict(k_of))
+        if self.on_origin is not None:
+            self.on_origin()
+
+
+def _session(cal_path):
+    c = calib.load(cal_path)
+    m = _Machine(c)
+    host = SimpleNamespace(cal=None, trim_frozen=False)
+    session = SimpleNamespace(
+        machine=m,
+        calib_path=cal_path,
+        geom=None,
+        keeper=None,
+        calib=c,
+        host=host,
+        runner=SimpleNamespace(lock=threading.RLock(), failed=None, mark=lambda: 0, since=lambda mk: {}),
+        clock=SimpleNamespace(sleep=lambda s: None),
+        log=SimpleNamespace(add=lambda *a, **k: None),
+    )
+    live = SimpleNamespace(session=session, vision=None)
+    live.stops = StopAdmission(TrimFreeze(live), run=lambda msg: None, answer=lambda p, mm, why: None, start=lambda fn: None)
+    return session, live
+
+
+def _reads(session, truth_deg, monkeypatch):
+    """The G474's STATUS after ORIGIN: the leg reads the truth it was told (the zero is the one plan makes)."""
+    truth = np.radians(np.asarray(truth_deg, float))
+    monkeypatch.setattr(rezero, "_still", lambda s, seconds=0.3: np.zeros(6))
+
+    def read_after(s, sent_after, wait=0.0):
+        _, new = rezero.plan(session.machine.calib, np.zeros(6), truth, [0])
+        return truth - new.zero_error
+
+    monkeypatch.setattr(rezero, "_read_after", read_after)
+
+
+def _consistent(session, cal_path) -> None:
+    doc = CalStore(cal_path).read()
+    assert "pending" not in doc, "the journal is still open"
+    assert session.calib.rev == doc["rev"], "the session's calibration rev does not follow the file"
+    assert session.machine.calib.rev == doc["rev"]
+    host_zero = session.host.cal
+    file_zero = np.asarray(doc["zero"], float)
+    if host_zero is None:
+        assert np.allclose(file_zero, 0.0) or np.allclose(file_zero, session.calib.zero_error), "host.cal is unset while the file holds a zero"
+    else:
+        assert np.allclose(np.asarray(host_zero, float), session.calib.zero_error), "host.cal and the session's zero disagree"
+
+
+def test_a_zero_completes_when_a_stop_is_admitted_during_its_round(cal_file, monkeypatch):
+    """#207/#208: the Stop is admitted while the G474 takes ORIGIN, inside the zero's round. The zero completes: the file, the session, host.cal
+    and zeros_unverified agree; the journal is closed; nothing is undone; Enable is not held."""
+    session, live = _session(cal_file)
+    _reads(session, [0.0] * 6, monkeypatch)
+    m = session.machine
+    m.on_origin = lambda: live.stops.admit(1, "stop", True, STOP, frozenset())  # a Stop admitted after the check, before the commit
+    stops = live.stops
+    r = calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=stops, epoch=stops.epoch)
+    assert r["rev"] == CalStore(cal_file).rev(), "the zero's rev is not the file's"
+    _consistent(session, cal_file)
+    assert m.hold_enable is None, f"a stray hold stands: {m.hold_enable}"
+    assert m.zeros_unverified is not None, "the new zeros are not marked unverified"
+    assert stops.epoch == 1, "the Stop was not admitted"
+
+
+def test_a_zero_admitted_before_a_stop_is_refused_before_it_moves(cal_file, monkeypatch):
+    """The Stop count is checked before the round's first move: a zero admitted before a Stop moves nothing, and the file is as it was."""
+    session, live = _session(cal_file)
+    _reads(session, [0.0] * 6, monkeypatch)
+    before = CalStore(cal_file).rev()
+    epoch = live.stops.epoch
+    live.stops.admit(1, "stop", True, STOP, frozenset())
+    with pytest.raises(ValueError, match="Stop came"):
+        calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=live.stops, epoch=epoch)
+    assert session.machine.origins == [], "the G474 was told to relabel after a Stop"
+    assert CalStore(cal_file).rev() == before and session.machine.hold_enable is None
+
+
+def test_an_undo_after_a_landed_commit_is_not_attempted(cal_file, monkeypatch):
+    """#208: once the commit landed (the journal closed), a later failure in the round is not undone: _undo would abort a closed journal and hold
+    Enable. The failure is raised as it is."""
+    session, live = _session(cal_file)
+    undone: list = []
+
+    def failing_round(*a, **k):
+        op = a[2]  # _Operation
+        op.committed = True  # what _commit_zero sets once the file took the operation
+        raise RuntimeError("a failure after the commit")
+
+    monkeypatch.setattr(rezero, "_zero_round", failing_round)
+    monkeypatch.setattr(rezero, "_undo", lambda *a, **k: undone.append(a))
+    monkeypatch.setattr(rezero, "_still", lambda s, seconds=0.3: np.zeros(6))
+    with pytest.raises(RuntimeError, match="after the commit"):
+        rezero.rezero(session, np.zeros(6), [0], path=cal_file)
+    assert undone == [], "an undo ran after the commit landed"
+    assert session.machine.hold_enable is None

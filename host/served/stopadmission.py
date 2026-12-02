@@ -12,7 +12,6 @@ from typing import Any, Callable, Protocol
 from host.served.realstops import StopQueue
 from host.session.host import FreezeCell
 
-STOPPED_DURING_WRITE = "a Stop came during the write: the write is rolled back, nothing is kept"
 PENDING_WHY = "a Stop is still being applied: the machine is stopping; send it again once it has stopped"
 
 
@@ -79,16 +78,15 @@ class StopAdmission:
             self.give_token()
 
     def run_stop(self, msg: dict) -> str | None:
-        """One Stop call's run (the machine is stopped by it), then the calibration jobs under way are cancelled (`cancel`: a child process
-        killed, off the critical path: no lock is held and the admission never waits for it), then its token is given back."""
+        """One Stop call's run: the machine is stopped by it (the G474 stop goes out before any lock). Then the Stop's token is given back, so a
+        driving command is admitted at once, and the calibration jobs under way are cancelled on a thread of their own (`cancel`): a camd that
+        does not answer for seconds (the lens record's stop) delays nothing but that thread (round 18 #211)."""
         try:
             return self._run(msg)
         finally:
-            try:
-                if self._cancel is not None:
-                    self._cancel()
-            finally:
-                self.give_token()
+            self.give_token()
+            if self._cancel is not None:
+                threading.Thread(target=self._cancel, name="stop-cancel", daemon=True).start()
 
     def pending(self) -> bool:
         """A Stop is admitted but its state is not applied yet: a driving command is refused (`admit`)."""
@@ -148,36 +146,34 @@ class StopAdmission:
         if self._trim.frozen():
             raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
 
-    def commit(self, epoch: int | None, write: Callable[[], Any], rollback: Callable[[Any], None], *, trim: bool = False) -> Any:
+    def commit(self, epoch: int | None, write: Callable[[], Any], *, trim: bool = False) -> Any:
         """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current/trim,
-        caltrim, the vision job, Follow). Optimistic, so the admission lock is never held across I/O or another lock: the Stop check under
-        `lock` (`trim`: the trim's check, freeze included), then `write()` under the WRITER's own lock only (the runner's, the engine's, CAL),
-        then the Stop check again. A Stop admitted during the write is seen by that second check: `rollback(written)` undoes the write (the
-        caller's lock still held), and ValueError says nothing was kept. A Stop admitted after the second check finds the write already
-        made, and its run waits for the writer's lock, so it cannot interleave with the write. Callers hold their own lock first (order R->S,
-        CAL->S, eng->S); nothing takes a lock under `lock` (its only other lock is V, inside follow's check)."""
+        caltrim, rezero's round, Follow). The caller holds the writer's own lock (the runner's R, the engine's lock, which is R on the crank
+        rig; CAL inside the store) and calls this INSIDE it: the Stop check under `lock` (brief; `trim`: the trim's check, freeze included),
+        then `write()`, which runs to its end in that same critical section. There is no second check and no rollback.
+
+        Linearization (why nothing is rolled back). A Stop is two steps: its admission (under `lock`: the epoch bump, the token, the freeze and
+        Follow's close) and its run (the G474 stop goes out before any lock, then the Stop's hold takes the writer's lock R, the one `write`
+        holds). Every write is therefore one of two cases. (1) It checked the epoch under R before the Stop's admission, or the admission came
+        after the check but while R was held: the write completes under R, and the Stop's hold waits for R, so the write is linearized BEFORE
+        the hold, as if the press had come a moment after it. (2) It starts after the admission: the check under `lock` refuses it, nothing is
+        written. No state is ever half written, so there is nothing to undo, and a write never needs a rollback path.
+
+        A long job (a vision calibration, a fit, a record) checks `epoch` before each atomic write, and a Stop cancels it (caljobs.stop). A
+        writer that holds no lock of its own does not qualify: it must take R (or CAL) for its check and its write together."""
         with self.lock:
             (self.trim_check if trim else self.check)(epoch)
-        written = write()
-        with self.lock:
-            stopped = epoch is not None and self.epoch != epoch
-        if stopped:
-            rollback(written)
-            raise ValueError(STOPPED_DURING_WRITE)
-        return written
+        return write()
 
     def follow_on(self, set_follow, who, client, epoch: int | None) -> None:
-        """Vision Follow turned on (calrun.vision.follow, through `commit`): refused while a Stop's freeze holds the trim (round 9 decision 4:
-        a Follow on after a Stop waits for a new drive's install to thaw the trim). A Stop admitted while Follow turns on is seen by `commit`,
-        which turns it off again."""
-
-        def on() -> None:
-            with self.lock:
-                if self._trim.frozen():
-                    raise ValueError("calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on")
+        """Vision Follow turned on (calrun.vision.follow): the Stop check and the on in one critical section under `lock`, the lock the Stop's
+        close takes (the order S -> V: set_follow takes V inside it). Refused while a Stop's freeze holds the trim (round 9 decision 4: a
+        Follow on after a Stop waits for a new drive's install to thaw the trim). The section is an in-memory flag: no I/O under `lock`."""
+        with self.lock:
+            self.check(epoch)
+            if self._trim.frozen():
+                raise ValueError("calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on")
             set_follow(True, who, client)
-
-        self.commit(epoch, on, lambda _: set_follow(False, who, client))
 
     def thaw_if_no_stop(self, epoch: int) -> None:
         """A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)

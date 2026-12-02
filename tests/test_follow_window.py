@@ -73,15 +73,16 @@ def _answers(monkeypatch):
 
 
 def test_follow_on_admitted_before_a_stop_and_run_after_it_is_off_after_the_stop(_answers):
+    """Follow's on is one critical section under the admission lock with its check: a Stop admitted during it waits, then closes Follow. The
+    command completes (no rollback); Follow is off after the Stop, and the Stop is counted."""
     live = _Live(epoch=0)
     threads: list[threading.Thread] = []
-    live.vision.during_on = lambda: threads.append(_stop_admission(live))  # the Stop lands after the check, before the on
-    with pytest.raises(ValueError, match="Stop came during the write"):  # (the on is rolled back: StopAdmission.commit's second check)
-        calhandlers.vision_follow(live, 1, {"on": True})
+    live.vision.during_on = lambda: threads.append(_stop_admission(live))  # the Stop lands while the on runs
+    calhandlers.vision_follow(live, 1, {"on": True})
     for t in threads:
         t.join(2.0)
     assert live.stop_epoch == 1
-    assert live.vision.follow.on is False, "Follow is on after the Stop was answered: the on was not rolled back"
+    assert live.vision.follow.on is False, "Follow is on after the Stop was answered: the Stop's close did not follow the on"
 
 
 def test_follow_on_admitted_after_a_stop_is_refused_and_leaves_follow_off(_answers):
