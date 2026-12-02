@@ -1,5 +1,5 @@
 """The F5 delivery chatter, measured on the machine model (host/rules/plan.py's
-chatter budget reads it): `uv run python -m host.session.delivery` -> web/assets/delivery.json.
+chatter budget reads it): `uv run python -m host.session.delivery` -> delivery.json (generated in web/assets/).
 
 With F5 acc = 0 every frame steps a drive's reference, and the cascade
 answers its distance from where the shaft follows: α_cmd = KV·(KP·(r − θ) − θ̇).
@@ -34,7 +34,7 @@ constants, the servo fit, the firmware's sources (firmware/g474/core) and the
 files the plant is built from (stewart.xml, rig.json, servo.json,
 twin/materials.json: their hashes) — a change to any
 makes the stored one stale; the code that measured it is recorded in
-web/assets/provenance.json (source/provenance.py)."""
+provenance.json (generated in web/assets/) (source/provenance.py)."""
 
 from __future__ import annotations
 

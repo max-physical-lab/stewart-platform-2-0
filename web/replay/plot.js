@@ -1,7 +1,7 @@
 // The run at a glance (dark panel): the ball's distance from the target
 // against time, the truth (sky) and the host's estimate (amber), the settle
 // band, a tick per camera frame the host read, and a cursor at the playback
-// time. Click or drag on it to seek. Colors are look/tokens.css tokens.
+// time. Click or drag on it to seek. Colors are hwc/web/look/tokens.css tokens.
 import { nice } from '../control/chart/timeaxis.js';
 
 // The settle band is the run's own meta.settle_mm (host/served/tape_export.py run_doc). A run recorded before that has none, and draws no

@@ -1,4 +1,4 @@
-/* Bus-off and a stuck TX frame (core/fw_buserr.c): the Python model's buses never fail, so this is C-only. */
+/* Bus-off and a stuck TX frame (firmware/g474/core/fw_buserr.c): the Python model's buses never fail, so this is C-only. */
 #include <string.h>
 
 #include "ut.h"

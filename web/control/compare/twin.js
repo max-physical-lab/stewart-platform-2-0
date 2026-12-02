@@ -1,5 +1,5 @@
 // The Both view (user 11-30: the real machine and the simulation side by side in one room, one console): the shadow simulator
-// (host/shadow/, compare/shadow.js) drawn as a whole second machine standing beside the real one. Its fixed parts are the real
+// (host/shadow/, web/control/compare/shadow.js) drawn as a whole second machine standing beside the real one. Its fixed parts are the real
 // model's own meshes copied (same geometry, same materials: no second load); its moving bodies a solid ghost (ghost.js) in the
 // shadow's colour, placed by each frame's shadow block. It stands to the left of the real machine as the page first looks at it, one
 // machine's width plus GAP away, and the view's centre and distance widen to hold both. A pure renderer: no IK (CLAUDE.md rule 6).
@@ -42,7 +42,7 @@ export function twinBeside(app, { build = makeGhost } = {}) {
   return { ghost, intent, offset };
 }
 
-/** Before the orbit is made (hwc operator/camera.js keeps its home from then): the view's centre between the two, farther back */
+/** Before the orbit is made (hwc hwc/web/operator/camera.js keeps its home from then): the view's centre between the two, farther back */
 export function widenView(v, offset) {
   v.target.addScaledVector(offset, 0.5);
   v.homeView[2] *= WIDEN;

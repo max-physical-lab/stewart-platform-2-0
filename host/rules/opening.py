@@ -13,7 +13,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Opening:
     scale: float = 1.0  # link s per wall s (the emulated machine's shared clock; a real G474's is 1)
-    log_path: str | None = None  # the session's event log (host/eventlog.py)
+    log_path: str | None = None  # the session's event log (host/link/linklog.py)
     ball: str = "golf"  # the emulator's ball, and the twin's (Balance)
     booted: bool = False  # the emulator on at pose 0, not cold on its stops (a new ball on a machine that was on)
     camera: str = "none"  # host/served/realsensor.py's spec ("emu": the emulator's camera looks at its ball)

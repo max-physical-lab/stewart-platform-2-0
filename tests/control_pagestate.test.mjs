@@ -54,7 +54,7 @@ test('an unsubscribed callback is not called again', () => {
   assert.equal(n, 1);
 });
 
-// the gate's facts (gate/gate.js gateFacts): the page re-applies its locks when one of them changes, and only then
+// the gate's facts (web/control/gate/gate.js gateFacts): the page re-applies its locks when one of them changes, and only then
 test('the gate subscriber hears a fact change, a session, and nothing else', async () => {
   const { gateFacts } = await import('../web/control/gate/gate.js');
   const s = createPageState({ link: true, power: 'on' });

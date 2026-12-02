@@ -19,7 +19,7 @@ def test_the_machine_stops_under_the_margin_and_the_design_geometry_does_not():
     k = kinematic(P, NEAR, None, err=ERR)
     assert k["stop"] and k["stop"]["type"] == "condition" and k["stop"]["sigma"] < condition.COND
     assert "σ_min" in stop_text(k["stop"])
-    assert kinematic(Platform(rig()), NEAR, None)["stop"] is None  # no error: the geometry alone (host/safety/nominal.py)
+    assert kinematic(Platform(rig()), NEAR, None)["stop"] is None  # no error: the geometry alone (space/stops.py kinematic)
 
 
 def test_the_task_box_about_home_clears_it():

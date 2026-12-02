@@ -1,4 +1,4 @@
-"""Motion-space limits into the MuJoCo model: web/assets/stewart.xml in place.
+"""Motion-space limits into the MuJoCo model: stewart.xml (generated in web/assets/) in place.
 
 Run by `npm run space`, after python -m space space:
 - a joint `range` wherever joint_limits.json's swept table closes a side

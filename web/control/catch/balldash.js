@@ -32,7 +32,7 @@ export function makeBallDash(desk, feed) {
   let width = '', tone = '';
 
   return {
-    show: (on) => w.show(on, 'Balance'), // Balance mode shown or left (catch/view.js)
+    show: (on) => w.show(on, 'Balance'), // Balance mode shown or left (web/control/catch/view.js)
     reset() {
       for (const row of cells) for (const c of row) c.textContent = '–';
       setVar(fill, '--bar-w', '0%'); width = '0%';

@@ -242,14 +242,14 @@ test('no palette row rule keys on focus: a row is never focused (tabindex -1, it
   assert.doesNotMatch(read(LOOK, 'workspace.css'), /pal-row:focus/);
 });
 
-// the legs meters' labels (L0..L5) keep the muted colour the panel's .muted label had (panels/legbars.js: the container's class)
+// the legs meters' labels (L0..L5) keep the muted colour the panel's .muted label had (web/control/panels/legbars.js: the container's class)
 test('a legbars label is painted in the panel muted ink, the meter value and track are not', () => {
   mount('<div class="legbars"><div class="meter"><span>L0</span><div class="track"></div><span class="val">–</span></div></div>');
   assert.equal(winner('color', q('.legbars .meter > span:first-child')), 'var(--panel-muted)');
   assert.notEqual(winner('color', q('.legbars .meter > .val')), 'var(--panel-muted)');
 });
 
-// the drives meters' labels (τ L0..L5) keep the muted ink too: the Drives panel's meters carry the class (panels/drives.js)
+// the drives meters' labels (τ L0..L5) keep the muted ink too: the Drives panel's meters carry the class (web/control/panels/drives.js)
 test('a drives meter label is painted in the panel muted ink, the meter value is not', () => {
   mount('<div class="drives-meters"><div class="meter"><span>τ L0</span><div class="track"></div><span class="val">–</span></div></div>');
   assert.equal(winner('color', q('.drives-meters .meter > span:first-child')), 'var(--panel-muted)');

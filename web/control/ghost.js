@@ -7,7 +7,7 @@
 //   show({plate, legs}): the plate and its bolted mounts at a pose
 //     (placement.js bolted: a function of the pose alone), the legs (crank …
 //     fork) on the host's joints, or none (null). The Target sliders' ghost
-//     (control/target.js decides what: the legs the host answered, or the
+//     (web/control/target.js decides what: the legs the host answered, or the
 //     last that closed while a sure pose is being asked, or none).
 //   place(pose, joints): the host's target with its joints (frames'
 //     host.targetJoints, a run's setpoint_joints); the same again draws nothing.

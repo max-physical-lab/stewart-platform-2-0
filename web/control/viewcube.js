@@ -1,4 +1,4 @@
-// The view cube of the user's pages (bottom right; look/viewcube.css): a cube that turns with the view, as in CAD. Click a face,
+// The view cube of the user's pages (bottom right; hwc/web/look/viewcube.css): a cube that turns with the view, as in CAD. Click a face,
 // an edge or a corner to turn there (26 views; the target and the distance stay), drag it to orbit, ⌂ for home (the starting view,
 // re-centered). Focused (Tab), the arrow keys step through the same 26 views and Home goes home. A small x/y/z triad beside it says
 // which way the axes run. Pure DOM and CSS 3D (no second WebGL context); redrawn when the camera moves (OrbitControls 'change'),
@@ -18,7 +18,7 @@ const LABEL = { top: 'TOP', front: 'FRONT', right: 'RIGHT', back: 'BACK', left: 
 
 // orbit: camera.js's {controls, look, now, aim, turning, home, stop}; parent: where it goes.
 export function viewCube(v, orbit, parent = document.body) {
-  // each face turned, then set out along its normal by half the edge (look/viewcube.css
+  // each face turned, then set out along its normal by half the edge (hwc/web/look/viewcube.css
   // --cube: smaller on a phone)
   const out = 'translateZ(calc(var(--cube) / 2))';
   const cube = el('div', { class: 'cube' }, ...FACES.map((f) => setVar(el('div',

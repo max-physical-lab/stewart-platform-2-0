@@ -1,5 +1,5 @@
 """The silent F5 hang (bench 2026-11-25, docs/hardware/controller-g474.md §6) injected into the emulated machine: a drive that
-takes F5, answers reads with a frozen position and flags nothing. The firmware's own follow check (core/fw_reads.c follow_check)
+takes F5, answers reads with a frozen position and flags nothing. The firmware's own follow check (firmware/g474/core/fw_reads.c follow_check)
 must fault it, and hold -> release -> Enable must work after it (the hang_hunt/recover flow). Link seconds; see test_real_emu."""
 import os
 

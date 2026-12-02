@@ -8,7 +8,7 @@ import { useVerbRows, confirmed } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 import { inflight } from '../web/control/proto/inflight.js';
 import { beforeEach } from 'node:test';
-import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 beforeEach(() => inflight.clear()); // each test is a fresh page
 

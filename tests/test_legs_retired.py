@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LEGSD_CONTROL = {"arrive", "roundtrip", "EASE", "RUN_PEAK", "TH"}  # the daemon's own names (host/legs/engine.py, ops.py, daemon.py)
+LEGSD_CONTROL = {"arrive", "roundtrip", "EASE", "RUN_PEAK", "TH"}  # the daemon's own names (the retired daemon's files)
 CODE_DIRS = ("host", "ident", "vision", "bench", "tools", "web", "tests")
 
 

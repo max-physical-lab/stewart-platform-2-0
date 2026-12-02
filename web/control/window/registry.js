@@ -1,29 +1,29 @@
-// The page's windows, declared once (the contract: window/defineWindow.js). Each entry names a window, the commands a refusal of which it
+// The page's windows, declared once (the contract: web/control/window/defineWindow.js). Each entry names a window, the commands a refusal of which it
 // answers (`owns`), and its desk layout (`layout`; none: not a desk window, the top bar). `owns`: a key is a command type ('shadow'), a
 // type and action ('sim.pause'), or a prefix of the verb row's widget (a key ending in `.` or `-`: 'power.' owns widget 'power.reboot').
 // A refusal's owner: its widget's prefix first, then type.action, then type (route). No owner: the Now panel (the page's fallback).
 //
-// layout (win/desk.js lays the desk out from it; web/control/plan.js keeps the columns):
+// layout (web/control/win/desk.js lays the desk out from it; web/control/plan.js keeps the columns):
 //   column   'left' | 'right' | 'bottom': the plan's column the window starts in (its order in the column: this list's order)
 //   size     the size it opens at (its sizes are the desk's: a card or panel's add())
 //   min      the smallest size a fitted desk may give it (undefined: its first size)
 //   shrink   the rank of the window in the shrink list (lower first; the cards first); undefined: not in it
-//   strip    the rank of a window in the narrow view's instrument strip (win/strip.js): a collapsed tile along the bottom edge
+//   strip    the rank of a window in the narrow view's instrument strip (web/control/win/strip.js): a collapsed tile along the bottom edge
 //   safety   true: stays above every other window (its controls are never covered)
-//   squeeze  px: the least a column may give a window whose body scrolls (win/geometry.js stack)
+//   squeeze  px: the least a column may give a window whose body scrolls (web/control/win/geometry.js stack)
 //   library  the component menu: group ('Control' | 'Calibration' | 'Monitor'), rank in the group, default (on a first visit's desk)
-//   narrow   the narrow view's overrides (win/strip.js): min (its smallest size there), shrink (its rank there); absent: not listed there
+//   narrow   the narrow view's overrides (web/control/win/strip.js): min (its smallest size there), shrink (its rank there); absent: not listed there
 const SOURCE = {
   power: { owns: ['power', 'power.'],
     library: { group: 'Control', rank: 0, default: true }, layout: { column: 'left', size: 'm', min: 'm', safety: true, narrow: { min: 's' } } }, // the page's one E-stop: never off the desk
   target: { owns: ['stream', 'ranges', 'move', 'move.', 'script', 'script.', 'stopScript', 'target.'], // Pose control: Stream, Move's draft, Script
     library: { group: 'Control', rank: 1, default: true }, layout: { column: 'left', size: 'm', min: 'm', narrow: { min: 's' } } },
   collision: { owns: [], library: { group: 'Calibration', rank: 1, default: true }, layout: { column: 'left', size: 'm', shrink: 2, narrow: { shrink: 2 } } },
-  pitcher: { owns: ['sim', 'pitcher.'], // a sim action no other window owns (catch/view.js: its own actions)
+  pitcher: { owns: ['sim', 'pitcher.'], // a sim action no other window owns (web/control/catch/view.js: its own actions)
     library: { group: 'Control', rank: 2, default: true }, layout: { column: 'left', size: 'm', shrink: 1, narrow: { shrink: 1 } } },
   disturb: { owns: ['sim.disturb', 'sim.undisturb', 'sim.stream', 'disturb.'],
     library: { group: 'Control', rank: 3, default: true }, layout: { column: 'left', size: 'm', min: 'm', squeeze: 160, narrow: { min: 'm' } } }, // Disturb keeps its kind row and End loads
-  legs: { owns: [], library: { group: 'Control', rank: 4, default: true }, layout: { column: 'left', size: 'm' } }, // its commands answer on their own callback (panels/legs.js)
+  legs: { owns: [], library: { group: 'Control', rank: 4, default: true }, layout: { column: 'left', size: 'm' } }, // its commands answer on their own callback (web/control/panels/legs.js)
   drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },
   ball: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 'm', shrink: 7, strip: 4 } },

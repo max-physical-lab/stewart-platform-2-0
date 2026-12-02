@@ -12,7 +12,7 @@
 //     rebuilt()           the host's machine was built anew          stream: a page that leads retells its target, else adopts
 //   a slider mode entered: the sliders on the target (redraw), the hint, streaming on for stream, the adoption armed;
 //   a non-slider mode: idle (the ghost is the host's), streaming off, the adoption dropped.
-//   the leases: a lost lease changes nothing here (the gate re-locks: state/pageState.js lease).
+//   the leases: a lost lease changes nothing here (the gate re-locks: web/control/state/pageState.js lease).
 
 export const isSlider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
 

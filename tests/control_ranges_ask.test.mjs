@@ -5,7 +5,7 @@ import test from 'node:test';
 import { VERB_ROWS } from './control_rows.mjs';
 import { askRanges, paused } from '../web/control/sync.js';
 import { setVerbs } from '../web/control/verbmsg.js';
-import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 
 const POSE = [1, 2, 3, 0, 0, 0], BOX = [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]];
 const ok = { slider: true, up: true, hasRanges: true, isPaused: false, pose: POSE, box: BOX, onRefused: () => {} };

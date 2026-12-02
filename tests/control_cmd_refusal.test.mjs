@@ -1,4 +1,4 @@
-// A command this page refuses before it is sent (proto/cmd.js run): the refusal has the host's shape ({re, action, widget, message}),
+// A command this page refuses before it is sent (web/control/proto/cmd.js run): the refusal has the host's shape ({re, action, widget, message}),
 // so refusals.js routes it to the card of the command's verb row, as it routes the host's own refusal (review: NIT b).
 import assert from 'node:assert/strict';
 import test from 'node:test';

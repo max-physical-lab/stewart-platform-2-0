@@ -1,4 +1,4 @@
-// The agent page's ?pose= goes through shared/pose-param.js (hwc's numsFromParam): an empty field is a typo and throws,
+// The agent page's ?pose= goes through web/shared/pose-param.js (hwc's numsFromParam): an empty field is a typo and throws,
 // it is never read as 0 (Number('') is 0), which would move the plate to another pose.
 import assert from 'node:assert/strict';
 import test from 'node:test';

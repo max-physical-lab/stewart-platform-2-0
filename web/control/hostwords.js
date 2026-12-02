@@ -1,5 +1,5 @@
 // The host's numbers the pages' words quote (hello: f5Hz, clearWait, sim.hand), so the text follows the host, not a copy.
-// Set once per hello (main.js); null until then, and a word that needs one shows '–' (show: hwc/ui/format.js).
+// Set once per hello (main.js); null until then, and a word that needs one shows '–' (show: hwc/web/ui/format.js).
 export const words = { f5Hz: null, clearWait: null, flick: null, pushS: null };
 export function setWords(m) {
   words.f5Hz = m.f5Hz ?? null;

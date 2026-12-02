@@ -1,5 +1,5 @@
 // The instruments (dark panels: Pose · Cranks, Tracking, Drives, Camera) and their one sampling per
-// frame: the feed every time chart reads (chart/timechart.js), then each panel's numbers. Built in
+// frame: the feed every time chart reads (web/control/chart/timechart.js), then each panel's numbers. Built in
 // the desk's order (a phone stacks them so); main.js gives the frame, the host's block, the goal (the
 // sliders' or the host's target), the page's mode and the host's words (hello: h).
 import { cameraPanel } from './camera.js';

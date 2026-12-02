@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { install } from './dom.mjs';
 import './control_rows.mjs'; // a fresh in-flight store per test
-import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)

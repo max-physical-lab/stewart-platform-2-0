@@ -1,5 +1,5 @@
 // The command guard (Phase 1): no page module under web/control builds a host message by hand. A message is built from its verb row
-// (proto/cmd.js, verbmsg.js) and sent through cmd.run. The AST walk (acorn) reads every form a message's `type` can take:
+// (web/control/proto/cmd.js, verbmsg.js) and sent through cmd.run. The AST walk (acorn) reads every form a message's `type` can take:
 //   an object's `type` key (any value: a literal, a variable, the shorthand {type}, a computed ['type'], a spread beside it),
 //   an assignment to a `.type` member (m.type = x, m['type'] = x, m.type += x),
 //   a pair ['type', v] (Object.fromEntries, new Map), a key defined by name (Reflect.set, defineProperty),
@@ -15,7 +15,7 @@
 //   template (JSON.parse(`{${k}:1}`)); Object.fromEntries(keys.map(...)) (the pairs come from a call, not a literal pair); a timer given
 //   a variable that holds text (a syntax walk does not know its type); a per-file exact-text allowance (DYNAMIC_ALLOW matches a file's
 //   text, not each site). THE GUARD COVERS THE WEBSOCKET COMMAND PATH: a message that reaches link.send through cmd.run or a row's builder.
-//   The direct fetch('./api/...') calls (shared/inspect.js, web/shared/boot.js) are a separate HTTP path and are not read here.
+//   The direct fetch('./api/...') calls (web/shared/inspect.js, web/shared/boot.js) are a separate HTTP path and are not read here.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -177,7 +177,7 @@ export function rawMessages(src, file = '') {
 }
 /**
  * The cmd.run calls of one module's source that pass no refusal handler (the 5th argument): [{ line, text }]. Without one, a value the
- * verb row refuses (a missing row, a bound) throws out of the handler, and the card shows nothing (proto/cmd.js).
+ * verb row refuses (a missing row, a bound) throws out of the handler, and the card shows nothing (web/control/proto/cmd.js).
  */
 export function unhandledRuns(src) {
   const hits = [];

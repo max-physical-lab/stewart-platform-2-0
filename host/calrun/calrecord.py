@@ -128,7 +128,7 @@ def _rest(s, timeout: float = 20.0) -> None:
 
 def h5(live, page, msg: dict) -> dict:
     """One repeat of the H5 back-drive test (ident/step_can.py RECIPE_H5): plate at home, drives on, read home, release, read the landing once
-    it rests. Each call is one repeat and appends to runs/h5.json; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
+    it rests. Each call is one repeat and appends to the run's h5.json; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
     import numpy as np
 
     s = session_of(live)

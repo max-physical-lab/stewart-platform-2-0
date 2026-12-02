@@ -1,4 +1,4 @@
-"""space/box.py's pivot frame: u's pure tilt turns the plate about c (and is rl/pivot.py's frame), need() bounds a
+"""space/box.py's pivot frame: u's pure tilt turns the plate about c (the frame the RL pivot uses), need() bounds a
 u-cell's reach in the pose's measure (the cover's soundness, sampled, and not without the |c| term), the frame at
 c = 0 is the pose box, the pooled run gives the serial box, and boxrun main writes the frame it certified."""
 

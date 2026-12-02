@@ -1,4 +1,4 @@
-// Form 2, the progress row: a host job's bar and its words (notice/index.js lists the five forms).
+// Form 2, the progress row: a host job's bar and its words (web/control/notice/index.js lists the five forms).
 import { progressRow } from '../ui.js';
 
 /**

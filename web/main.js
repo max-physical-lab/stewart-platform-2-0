@@ -1,4 +1,4 @@
-// Agent page entry: hwc's agent page (hwc/agent.js: window.twin, ?view=&iso=&eye, read-only, no input handlers)
+// Agent page entry: hwc's agent page (hwc/web/agent.js: window.twin, ?view=&iso=&eye, read-only, no input handlers)
 // plus this machine's way to a pose: URL params ?pose=x,y,z,r,p,y&collide=1&sim=<scenario>&playback=0.25.
 // await twin.setPose(pose) has the host solve the pose (no IK in the page) and draws it;
 // await twin.inspect(pose) has the host check collisions there (inspect.js, space/ in Python) and highlights them;

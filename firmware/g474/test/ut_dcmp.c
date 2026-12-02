@@ -1,4 +1,4 @@
-/* src/hal_dcmp.c (the target's double comparisons on integer bits) against the C compiler's own operators, for every pair of a spread of
+/* firmware/g474/src/hal_dcmp.c (the target's double comparisons on integer bits) against the C compiler's own operators, for every pair of a spread of
  * values: specials (NaN, +-inf, +-0, subnormals, the extremes) and random bit patterns. */
 #include <stdint.h>
 #include <string.h>

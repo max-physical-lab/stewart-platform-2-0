@@ -15,7 +15,7 @@ Object.assign(globalThis, { ResizeObserver: ResizeObserverStub,
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 const { makeDesk } = await import('../web/control/win/desk.js');
 
-// the columns only: each window's size is its registry layout (window/registry.js: camera opens at 's')
+// the columns only: each window's size is its registry layout (web/control/window/registry.js: camera opens at 's')
 const PLAN = () => ({ left: [], right: [], bottom: [], fill: null, narrow: { right: [], bottom: [], fill: null } });
 const button = (w, cls) => w.root.querySelectorAll('button').find((b) => b.classList.contains(cls));
 

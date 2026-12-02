@@ -65,7 +65,7 @@ test('a dead builder has no production caller (its name in web/control outside i
 });
 
 test('the checklist counts: candidates, rows, sites', () => {
-  const rows = GOLDEN.filter((r) => !r.viaVerbMsg).length; // hand-written rows: none (every message goes through proto/cmd.js)
+  const rows = GOLDEN.filter((r) => !r.viaVerbMsg).length; // hand-written rows: none (every message goes through web/control/proto/cmd.js)
   const sites = new Set(SITES.map((s) => `${s.file} > ${s.needle}`)).size;
   console.log(`candidates ${candidates.length} (excluded ${EXCLUDED.length}), rows with a hand-written site ${rows}, distinct sites ${sites}`);
   assert.equal(rows, 0);

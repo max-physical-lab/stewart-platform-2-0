@@ -1,6 +1,6 @@
 """SERVO42D position mode (F5) on the motor shaft: the retired JS servo model, in Python.
 
-The model fitted by mech/servo_fit.py (params in web/assets/servo.json).
+The model fitted by mech/servo_fit.py (params in servo.json (generated in web/assets/)).
 Units: rad, rad/s, s. `step` returns the no-load acceleration command α_cmd;
 the motor torque is J0·α_cmd, applied by the caller to the loaded shaft.
 tests/test_balance_parts.py pins this port to the JS model step by step.

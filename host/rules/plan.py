@@ -51,7 +51,7 @@ def delivery_spread(rate: float) -> float:
     """s: how much wider than one host step the band of the drives' reference
     runs on the machine's timing (USB, the G474's delivery locked to each
     drive's tick, the CAN buses), measured on the model (host/session/delivery.py ->
-    web/assets/delivery.json; refused if missing or stale); USB's rare
+    delivery.json (generated in web/assets/); refused if missing or stale); USB's rare
     hiccups are not in it: a drive saturates for a tick or two then."""
     check_rate(rate)
     return spread()

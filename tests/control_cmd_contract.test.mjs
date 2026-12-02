@@ -1,4 +1,4 @@
-// The contract of a page command's refusal (proto/cmd.js, verbmsg.js), pinned: a local refusal always reaches a sink and nothing is sent;
+// The contract of a page command's refusal (web/control/proto/cmd.js, verbmsg.js), pinned: a local refusal always reaches a sink and nothing is sent;
 // its shape is the host's ({re, action when the command has one, widget when its row has one, message}); the bounds check is inclusive
 // at both ends, for a single value and for each element of a list; and a null field of an open row is refused, not sent.
 import assert from 'node:assert/strict';

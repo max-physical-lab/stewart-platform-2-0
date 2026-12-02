@@ -20,7 +20,7 @@ import { visionCal } from './vision.js';
 
 const KEY = 'stewart.calibrate.mode';
 
-/** @param {object} desk (the library's desk: win/desk.js, library.js) @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
+/** @param {object} desk (the library's desk: web/control/win/desk.js, library.js) @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
 export function calibratePanel(desk, { send, gate = openGate() }) {
   let st = null, job = null, on = false, timer = 0, hasVision = false;
   let mode = (() => { try { return localStorage.getItem(KEY) === 'vision' ? 'vision' : 'manual'; } catch { return 'manual'; } })();
@@ -86,8 +86,8 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
       paint();
       poll();
     },
-    status: said, // the window's one status line (window/defineWindow.js): the Manual section's
-    /** a refused cal or calrun command (window/registry.js: the Calibrate window owns them): the Manual section's line */
+    status: said, // the window's one status line (web/control/window/defineWindow.js): the Manual section's
+    /** a refused cal or calrun command (web/control/window/registry.js: the Calibrate window owns them): the Manual section's line */
     refused: (msg) => manualSink.say(msg),
     /** the Calibrate window is on the desk (true) or not (false): reads poll only while it is */
     active(v) {

@@ -1,4 +1,4 @@
-// Where the control page's windows go (win/desk.js): pure, no DOM. Boxes
+// Where the control page's windows go (web/control/win/desk.js): pure, no DOM. Boxes
 // are {x, y, w, h} in CSS px from the window's top left; the view is
 // {w, h}, the browser window.
 //
@@ -21,7 +21,7 @@ export const KEEP = 80; // px of a window always in the view
 export const TOP = 56; // px: the top boundary of a view that does not say (the desk measures it: view.top, under the top bar)
 // the top boundary of a view: its measured top (what hangs under the top bar, and G below it), else TOP
 export const topOf = (view) => view.top ?? TOP;
-// the bottom boundary: its measured bottom (above a strip of tiles, win/strip.js), else M above the view's bottom
+// the bottom boundary: its measured bottom (above a strip of tiles, web/control/win/strip.js), else M above the view's bottom
 export const bottomOf = (view) => view.bottom ?? view.h - M;
 
 // One axis: the window at v, len long, in [lo, hi], beside the others ({a, b}:

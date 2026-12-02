@@ -5,7 +5,7 @@ step (plant/plant.py step_py): one code, the same bits.
 Why. MuJoCo's soft contact damps the friction rows with the reference acceleration −b·v_slip, b = 2ζω: the damping
 that sets the restitution (hw/ball.py solref; friction has no position term, so no tangential spring). Every
 touch then scales the contact point's slip by exp(−2πζ/√(1−ζ²)) whatever ω and dt: 36 % of it removed for golf,
-24 % for ping-pong (G0, rl/impacts.py). Real balls grip: the slip is stopped and partly reversed, the tangential
+24 % for ping-pong (G0). Real balls grip: the slip is stopped and partly reversed, the tangential
 restitution e_x = −(slip out)/(slip in) ≈ 0.1 for golf (Cross, Am. J. Phys. 70, 1093 (2002)), 0 for ping-pong on
 a table (Nakashima et al. 2010's table law); a ball sliding through the bounce is μ-limited. solreffriction cannot
 do it (a damper alone never reverses the slip), so the friction leaves the solver for the impact and the impulse

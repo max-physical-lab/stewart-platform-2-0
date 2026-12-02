@@ -1,4 +1,4 @@
-// The Power card's words and the CSS that keeps its command row on one line (web/control/power.js, look/components.css).
+// The Power card's words and the CSS that keeps its command row on one line (web/control/power.js, hwc/web/look/components.css).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';

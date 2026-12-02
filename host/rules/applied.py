@@ -1,6 +1,6 @@
 """calibration.json -> the parameters the host uses: the one place (docs/bringup.md "Runbook").
 
-    ap = Applied.load("calibration/calibration.json")
+    ap = Applied.load(path)
     ap.trim(host)                      # homing offsets -> Host.cal / Host.trim
     cam = ap.camera(Camera(rig))       # the camera the host reads frames with: the board's model, else the camera step's delta
     tau = ap.lag(default)              # the camera latency the balancer compensates for (s): the latency step's, else `default`

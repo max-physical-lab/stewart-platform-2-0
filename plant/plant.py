@@ -1,6 +1,6 @@
 """The machine's physics: MuJoCo platform + fitted drives + a ball.
 
-web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
+stewart.xml (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
 - the crank servos replaced by the fitted SERVO42D (hw/servo.py) on the
   motor shaft, as mech/rigid.py: ctrl = motor torque J0·α_cmd, applied
   through the gear η·N; the rotor, pulleys and belts reflected onto the

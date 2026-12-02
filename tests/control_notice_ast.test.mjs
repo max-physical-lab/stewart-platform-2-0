@@ -4,7 +4,7 @@
 //     computed, or a key the walker cannot read with a live value), `x.role = …`, `x.ariaLive = …`, `x[k] = 'alert'`, setAttribute / setAttributeNS
 //     with a live role or aria-live (a computed name counts; a setAttribute read as a value, `.call`, counts), innerHTML / outerHTML /
 //     insertAdjacentHTML whose markup may carry role= or aria-live (a non-literal markup counts), Object.assign and Object.defineProperty
-//     of those keys. Only notice/role.js sets a message's role (setRole; liveNode calls it). Other roles (group, dialog, img) are not feedback.
+//     of those keys. Only web/control/notice/role.js sets a message's role (setRole; liveNode calls it). Other roles (group, dialog, img) are not feedback.
 //   2 the kit's feedback builders: note and progressRow, imported by name from any module (a re-export module too), read from a namespace import
 //     (import * as x; x.note()), re-exported (export { note } from, export *). ui.js is the kit's surface and is the one re-export allowed
 //     (KIT_SURFACE). busyAnnounce stays. A card builds its line with inlineNote, its progress with progress, its reason with reasonLine.

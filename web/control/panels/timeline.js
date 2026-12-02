@@ -1,10 +1,10 @@
 // The Pose · Cranks panel (dark): the platform's six axes over time, or its
 // six cranks — a toggle in the title. Each axis (leg) its own hue
-// (look/tokens.css --pose-*, --leg*); the target dashed (the ghost: the
+// (hwc/web/look/tokens.css --pose-*, --leg*); the target dashed (the ghost: the
 // operator's or the host's), the actual solid (the encoders: FK for the pose).
 // Pose from home (hello.home), mm and deg, scales automatic and symmetric;
 // cranks in degrees, each in its own sense (odd legs mirrored, so one pair of
-// limit bands holds: chart/timeaxis.js crankSense) against the motion space's
+// limit bands holds: web/control/chart/timeaxis.js crankSense) against the motion space's
 // crank limits (motion_space.json crank, shaded past them). Sizes: s, the
 // values now; h, the charts at half width; m, full width; l, taller.
 import { setVar } from '../style.js';

@@ -27,7 +27,7 @@ J ≈ 2.3·J0, caps 500 / 1000 RPM, 2–180°), which bracket the machine's moto
 side (≈ 1.3·J0), and both loads' F5 sine streams (250 Hz, 1–30 Hz: the way
 the machine drives it); FF and ACC on the acc = 240 steps. Held out: the
 acc-limited stream, the n = 2/4 coin loads, F6 runs (scored by a tool since removed).
-Writes web/assets/servo.json (params + a parity trace that
+Writes servo.json (generated in web/assets/) (params + a parity trace that
 hw/servo.py must reproduce: tests/test_mech_physics.py).
 
     uv run python -m mech.servo_fit [results_dir]

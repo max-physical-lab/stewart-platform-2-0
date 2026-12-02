@@ -103,7 +103,7 @@ function powerDriver(state, codes, act) {
   return wire();
 }
 
-// ---- crank-level legs bench (panels/legs.js) ----
+// ---- crank-level legs bench (web/control/panels/legs.js) ----
 function legsDriver(act) {
   const { link, wire } = line();
   const d = desk();
@@ -172,7 +172,7 @@ function chips() {
   return wire();
 }
 
-// ---- pitcher (catch/pitcher.js): the sim's actions go through link.sim, as the page wires them ----
+// ---- pitcher (web/control/catch/pitcher.js): the sim's actions go through link.sim, as the page wires them ----
 const LAUNCH = { range: {}, height: null, distance: null, spin: null, aimFraction: 0.5, envelopes: { verified: { label: 'Verified', r_mm: 40 } } };
 function pitcher(world, act) {
   const { link, wire } = line();
@@ -184,7 +184,7 @@ function pitcher(world, act) {
 }
 const WORLD = { balls: ['ball', 'pingpong'], kind: 'ball', launch: null, hand: { flick: 500, pushS: 0.4 }, drop: null };
 
-// ---- bench builders (bench/legs.js) on the link's wire: the variants the card cannot reach (a gate, a traj, one leg or a list) ----
+// ---- bench builders (web/control/bench/legs.js) on the link's wire: the variants the card cannot reach (a gate, a traj, one leg or a list) ----
 const TRAJ = [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2]];
 const LIMITS = { thetaDeg: [-60, 60], peakMaxDegS: 20 };
 const bench = (msg) => { const { link, wire } = line(); link.send(msg); return wire(); };

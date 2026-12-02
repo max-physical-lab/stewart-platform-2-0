@@ -1,4 +1,4 @@
-// The desk's layout rules that are pure (no DOM; win/desk.js does the moving):
+// The desk's layout rules that are pure (no DOM; web/control/win/desk.js does the moving):
 // overlaps, whether a layout is clear, the nearest free place for a box, and
 // which windows move to clear the overlaps. Boxes are {x, y, w, h} in CSS px;
 // the view is {w, h}. A box's id and saved flag ride along ({id, saved}).

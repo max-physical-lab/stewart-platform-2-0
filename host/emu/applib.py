@@ -1,4 +1,4 @@
-"""The firmware's USB side (core/fw_wire.c, fw_app.c) as Python objects: the codec alone and the whole app over bytes.
+"""The firmware's USB side (firmware/g474/core/fw_wire.c, fw_app.c) as Python objects: the codec alone and the whole app over bytes.
 Flat wrappers over firmware/g474/test/sim_app.c; the format's other end is host/link/wire.py."""
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ def bind(lib: C.CDLL) -> C.CDLL:
 
 bind(L)
 
-DRIVE_C = {"off": 0, "on": 1, "tripped": 2, "clearing": 3}  # core/fw_core.h fw_dv: the firmware's own order
+DRIVE_C = {"off": 0, "on": 1, "tripped": 2, "clearing": 3}  # firmware/g474/core/fw_core.h fw_dv: the firmware's own order
 
 
 def crc16(b: bytes) -> int:

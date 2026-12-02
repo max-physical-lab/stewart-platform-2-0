@@ -156,7 +156,7 @@ test('the cancel: the target window\'s cancel drops a pending Go (the router\'s 
   assert.equal(W.get('power').cancel, null);
 });
 
-// ---- the desk layout is the registry's (window/registry.js layout): the pinned values, and the windows the page opened at them ----
+// ---- the desk layout is the registry's (web/control/window/registry.js layout): the pinned values, and the windows the page opened at them ----
 import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../web/control/window/registry.js';
 const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 import { PLAN } from '../web/control/plan.js';

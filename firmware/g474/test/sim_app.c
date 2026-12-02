@@ -176,7 +176,7 @@ void sa_load(sa *s, const uint8_t *b) {
     memcpy(up, b + sizeof *s + SA_RING * sizeof(sa_out), SA_UP);
 }
 void sa_set_cal(sa *s, const double *a, const double *l) { fw_set_cal(&s->app.core, a, l); }
-/* LOG!: the board's text (core/fw_diag.c) from the emulator's own state. The fields it does not model are 0 or empty; nothing is made up.
+/* LOG!: the board's text (firmware/g474/core/fw_diag.c) from the emulator's own state. The fields it does not model are 0 or empty; nothing is made up.
  * The board writes the same text in 128-byte chunks (usb_link.c). */
 static void log_word(sa *s) {
     static char text[FW_DIAG_TEXT_N];

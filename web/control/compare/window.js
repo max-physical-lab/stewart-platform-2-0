@@ -1,5 +1,5 @@
 // The Compare window: the shadow's numbers on the desk, beside the instruments. Small: the state chip, the
-// window's rms and its delay. Medium: each leg's residual (res.now, panels/legbars.js), the window's max and bias, the pose residual,
+// window's rms and its delay. Medium: each leg's residual (res.now, web/control/panels/legbars.js), the window's max and bias, the pose residual,
 // the anchor's age, coverage and lag, what the shadow does not model, a 10 s chart of the shadow's residual and the command lag, and
 // Shadow on/off (the `shadow` verb, free). Shown only where the host has a shadow (configure); a sim page never builds it.
 // Angles arrive in radians (metrics.py) and are shown in degrees.
@@ -60,7 +60,7 @@ export function compareWindow(desk, { send, feed, gate = openGate() }) {
   return {
     /** the hello: shown where the host has a shadow */
     configure(on) { win.show(on); },
-    status: say, // the window's one status line (window/defineWindow.js)
+    status: say, // the window's one status line (web/control/window/defineWindow.js)
     /** a refused shadow command: the words on this window */
     refused,
     /** a frame: the chip, the numbers, the legs, the note */

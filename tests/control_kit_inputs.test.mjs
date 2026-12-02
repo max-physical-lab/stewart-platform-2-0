@@ -1,5 +1,5 @@
 import { laneFor } from './control_lane.mjs';
-// The control page's inputs on the kit (web/control/move.js speed, panels/legs.js numbers) on tests/dom.mjs (happy-dom): the speed is a kit
+// The control page's inputs on the kit (web/control/move.js speed, web/control/panels/legs.js numbers) on tests/dom.mjs (happy-dom): the speed is a kit
 // slider on its 5 % grid with a percentage readout that follows a drag; the legs' typed values are kept as typed (the host checks
 // them, not the box), and the bounds from hello reach the boxes.
 import assert from 'node:assert/strict';

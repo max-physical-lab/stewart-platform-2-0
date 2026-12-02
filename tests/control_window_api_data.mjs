@@ -53,7 +53,7 @@ export const SNAPSHOT = {
 // the top-level names of build() that are data, not windows (not snapshotted)
 // top-level names of build() that are not windows: data, and functions (sample: instruments.js's). twin and ball are null here (the Both
 // view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
-export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (notice/index.js reasonSlot: one line, not a window). W: the bound windows (window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
+export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
 export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'refused', 'error', 'down', 'linkUp'];
 
@@ -394,7 +394,7 @@ export const UNITS = {
   ],
 };
 
-// ---- the desk (win/desk.js through library.js), its tabs, and a desk window ----
+// ---- the desk (web/control/win/desk.js through library.js), its tabs, and a desk window ----
 export const DESK = ['add', 'dispose', 'ready', 'reset', 'tabs'];
 export const DESK_TABS = ['away', 'isAway', 'isShown', 'item', 'offer', 'onChange'];
 export const DESK_WIN = ['body', 'root', 'show', 'size'];

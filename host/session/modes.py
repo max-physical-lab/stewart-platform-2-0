@@ -71,7 +71,7 @@ class Balance:
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
             self.load = Load(self.kf) if self.load is not None else None
-        see = getattr(self.policy, "see", None)  # (c) a policy from outside may read the encoders (rl/policy.py RLPose); most have none
+        see = getattr(self.policy, "see", None)  # (c) a policy from outside may read the encoders; most have none
         if see is not None:
             see(host.reads(t, self.base))
         est = self.est.state()

@@ -1,4 +1,4 @@
-// The page's Balance lock follows the host's readiness as it changes (web/control/modebar.js lockModes, gate/gate.js): a document
+// The page's Balance lock follows the host's readiness as it changes (web/control/modebar.js lockModes, web/control/gate/gate.js): a document
 // hello carried with the power off is replaced by the pushed one once the power is on; an older document never wins.
 // The host pushes a changed document (tests/test_readiness_push.py); this pins the page's side of that: the newer one is taken, at once.
 import assert from 'node:assert/strict';

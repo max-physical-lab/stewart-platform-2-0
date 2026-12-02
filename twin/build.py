@@ -5,7 +5,7 @@
 Accessory STEPs (twin/model.py) are always added on top of the main one.
 
 With cad/plate_design.json present, the moving plate is replaced by the
-designed one (twin/plate.py) and also written to cad/out/moving_plate.step
+designed one (twin/plate.py) and also written to moving_plate.step (generated in cad/out/)
 for import into Shapr3D, with its 1:1 cutting drawing moving_plate.pdf
 (twin/drawing.py); its crank extension "e" (mm, needs the gearbox)
 moves every crank chain out along its motor axis (twin/extension.py); with

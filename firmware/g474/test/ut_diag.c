@@ -1,4 +1,4 @@
-/* LOG! (core/fw_diag.c) with the largest counters the fields hold (ten digits) and six legs. Every buffer is malloc'd at exactly the size
+/* LOG! (firmware/g474/core/fw_diag.c) with the largest counters the fields hold (ten digits) and six legs. Every buffer is malloc'd at exactly the size
  * given, so AddressSanitizer (CFLAGS=-fsanitize=address,undefined make test) reports any byte written past it. At every size the text stays
  * inside the buffer and the terminator "LOG end\n" ends it; at the board's size all six legs are whole. */
 #include <stdlib.h>

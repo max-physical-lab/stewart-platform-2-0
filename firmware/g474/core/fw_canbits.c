@@ -5,7 +5,7 @@
  * here (about 3000 a second), and a bit at a time it was a tenth of the CPU: so a whole byte goes through two tables. The stuffer is a
  * state machine of (level of the last bit, its run of 1..4: a fifth bit is stuffed at once and the stuff bit starts the next run), whose
  * step over one byte is a function of the state and the byte alone: stuff bits it adds, state after. The CRC's step over a byte is the
- * textbook one (the register's top 8 bits against the byte, through a table of the remainder). test/ut_canbits.c checks both against
+ * textbook one (the register's top 8 bits against the byte, through a table of the remainder). firmware/g474/test/ut_canbits.c checks both against
  * the bit-at-a-time definition for every length and a wide spread of ids and data. */
 static uint8_t stuff_t[8][256]; /* [state][byte]: stuff bits added << 3 | state after */
 static uint16_t crc_t[256];

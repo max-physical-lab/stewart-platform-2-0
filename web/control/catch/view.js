@@ -3,7 +3,7 @@
 // in flight (every mode), and in Balance the ball's last second of path,
 // the Ball panel and the words of a throw followed from release to caught
 // or lost (the host's detection over the camera is the Camera panel's:
-// panels/camera.js).
+// web/control/panels/camera.js).
 // Fed by the page's link (no transport here): hello(m) on every connect,
 // frame(f) on every frame, preview(t) (this page's) and thrown(t) (every
 // page's) with the host's throw. The ball itself and the host's estimate
@@ -95,7 +95,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       trail.clear();
       sketch();
     },
-    // a refusal the registry routes here (window/registry.js: the sim actions no other window owns; never a pause or a rate)
+    // a refusal the registry routes here (web/control/window/registry.js: the sim actions no other window owns; never a pause or a rate)
     failed: (msg, action) => card.failed(msg, action),
   };
 }

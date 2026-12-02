@@ -1,5 +1,5 @@
 // Form 5, the reason line: the one persistent line per window that says why a control waits (the gate's reason), and its cards' lanes
-// (notice/index.js lists the five forms). A card's refusals and results are other lines (Form 1).
+// (web/control/notice/index.js lists the five forms). A card's refusals and results are other lines (Form 1).
 import { note } from '../ui.js';
 import { isAbsent } from '../gate/gate.js';
 

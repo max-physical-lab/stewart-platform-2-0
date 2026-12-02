@@ -41,7 +41,7 @@ const CLIENT_ONLY = {
   fatal: 'the hub\'s own signal: hwc.serve.app closes every page\'s socket at it, so no page reads it; the error with fatal: true that follows is the page\'s word (reallive.py:232)',
   power: 'a host-internal Stop, re-queued to its own command loop (reallive.py:318): never written to a page',
 };
-// taken by the line itself, not by a page branch: hwc's link (hwc/operator/link.js) takes every frame and hands it to the pacer (makeHandOn)
+// taken by the line itself, not by a page branch: hwc's link (hwc/web/operator/link.js) takes every frame and hands it to the pacer (makeHandOn)
 const LINE_OWNED = { frame: 'the hwc line takes frames (hwc/operator/link.js), which go to the pacer; web/control/link.js has no branch for them' };
 
 test('the scan finds the sends it must (an empty or broken scan would pass every other check)', () => {

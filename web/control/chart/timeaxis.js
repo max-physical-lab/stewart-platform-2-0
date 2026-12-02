@@ -1,4 +1,4 @@
-// The time charts' arithmetic (chart/timechart.js draws): pure, no DOM.
+// The time charts' arithmetic (web/control/chart/timechart.js draws): pure, no DOM.
 import { policy } from '../policy.js';
 import { num } from 'hwc/ui/format.js';
 

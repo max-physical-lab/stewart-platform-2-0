@@ -1,7 +1,7 @@
 import { laneFor } from './control_lane.mjs';
 import { readFileSync } from 'node:fs';
 // The controls the gate now locks (commit: Script, Calibrate writes, Legs bench, Disturb Apply, timescale): each is bound to the page's
-// gate (gate/bind.js bindLock) by its verb row, so a state the host refuses is shown as the lock's reason before it is pressed.
+// gate (web/control/gate/bind.js bindLock) by its verb row, so a state the host refuses is shown as the lock's reason before it is pressed.
 // Stop stays pressable whatever the state (only the link locks it). A card built alone (no page) is open (gate.js openGate).
 import assert from 'node:assert/strict';
 import test from 'node:test';

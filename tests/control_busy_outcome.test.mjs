@@ -1,5 +1,5 @@
 import { laneFor } from './control_lane.mjs';
-// The busy controls' ends and their words (ui.js busyAnnounce, proto/inflight.js endWord): each consumer (the lease's Take control, Run,
+// The busy controls' ends and their words (ui.js busyAnnounce, web/control/proto/inflight.js endWord): each consumer (the lease's Take control, Run,
 // Enable, Release, Reboot) says its start once ("<name>: <text>") and its end once with the outcome of its ask: "done" (the host showed
 // it), "refused", or "timed out". Also the script's end: a Run that finishes between two frames (it ran, then no script) is confirmed.
 import assert from 'node:assert/strict';

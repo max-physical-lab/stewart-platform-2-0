@@ -17,7 +17,7 @@ export function hostRefusal(msg) {
   return hit.refusal;
 }
 
-// the page's refusal router, built the way main.js builds it: every window of the real registry bound (window/defineWindow.js bindAll,
+// the page's refusal router, built the way main.js builds it: every window of the real registry bound (web/control/window/defineWindow.js bindAll,
 // the same call main.js makes) with a recording handler, so the router cannot drift from the page's window contract. The words land in
 // `placed` ({id, text, action, type}); a test reads the store, the place only where it is the point.
 export const placed = [];

@@ -24,7 +24,7 @@ const helpNodes = () => HELP.flatMap(({ title, items }) => [el('h3', {}, title),
  *  disclosure (aria-expanded, aria-controls the popover); its items are the kit's buttons and controls. */
 export function viewMenu({ show, feed, onReset }) {
   const POP = 'view-pop';
-  // the look is hwc's (shared/theme.js): the pin, the stored choice, the system's change and another tab's storage event;
+  // the look is hwc's (hwc/web/shared/theme.js): the pin, the stored choice, the system's change and another tab's storage event;
   // Light | Dark is one seg (the kit's), as every choice on the page is
   const look = seg({ options: [{ id: 'light', label: 'Light', title: 'the light look' }, { id: 'dark', label: 'Dark', title: 'the dark look' }],
     onChange: (id) => setTheme(id), size: 'sm', label: 'Look' });

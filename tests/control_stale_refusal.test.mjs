@@ -1,5 +1,5 @@
-// A refusal ends only the ask it answers (proto/inflight.js refuse): the host echoes the `ask` sequence cmd.run stamped on the command
-// (proto/cmd.js). A late refusal of an older ask (its wait lapsed, or the page was cleared, and the command was asked again) ends nothing;
+// A refusal ends only the ask it answers (web/control/proto/inflight.js refuse): the host echoes the `ask` sequence cmd.run stamped on the command
+// (web/control/proto/cmd.js). A late refusal of an older ask (its wait lapsed, or the page was cleared, and the command was asked again) ends nothing;
 // a refusal with no ask ends nothing. The refusals are the host's own (tests/fixtures/refusals.json, via tests/host_refusals.mjs).
 import assert from 'node:assert/strict';
 import test from 'node:test';

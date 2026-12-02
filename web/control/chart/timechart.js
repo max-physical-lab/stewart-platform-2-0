@@ -3,7 +3,7 @@
 // feed — the history (one sample per host frame), its clock (the newest
 // sample's t) and the window (the last `span` s, the top bar's WINDOW) — so a
 // moment sits at the same x on every chart. The arithmetic is
-// chart/timeaxis.js's; drawing waits for the next animation frame, happens at
+// web/control/chart/timeaxis.js's; drawing waits for the next animation frame, happens at
 // most once a frame for all of them, skips a chart not shown (no size), and
 // reads no layout (sizes come from a ResizeObserver).
 //

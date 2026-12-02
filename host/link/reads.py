@@ -8,7 +8,7 @@ stamp: for them a jump of more than LEGACY_JUMP is a new read (theta drifts by <
 (the G474 restarted and counts from 0) is a new read too; the interval across the restart is left out, so no interval is negative.
 
 The firmware's own thresholds for a read that is too old or a drive that stopped following its F5s are read from its header
-(host/link/fwcfg.py `const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is core/fw_reads.c `follow_check` on a recorded run.
+(host/link/fwcfg.py `const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is firmware/g474/core/fw_reads.c `follow_check` on a recorded run.
 """
 
 from __future__ import annotations

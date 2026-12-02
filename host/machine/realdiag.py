@@ -11,7 +11,7 @@ from __future__ import annotations
 from host.link import wire
 
 LOG_WORD = b"LOG!\n"
-END = b"LOG end\n"  # the last line fw_diag_log writes (core/fw_diag.c)
+END = b"LOG end\n"  # the last line fw_diag_log writes (firmware/g474/core/fw_diag.c)
 WINDOW = 512  # bytes at a chunk's end where a frame can start (a frame is far shorter)
 
 

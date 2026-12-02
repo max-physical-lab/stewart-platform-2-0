@@ -1,4 +1,4 @@
-"""core/fw_canbits.c (a classic CAN frame's exact length on the wire, stuff bits included) against hw/can.py's frame_bits,
+"""firmware/g474/core/fw_canbits.c (a classic CAN frame's exact length on the wire, stuff bits included) against hw/can.py's frame_bits,
 the simulator's own count of the same frame, and against the bounds the stuffing rule allows."""
 
 from __future__ import annotations

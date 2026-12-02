@@ -1,6 +1,6 @@
 // The confirmation table of the page's commands (Phase 3a): what confirms each command (CONFIRM: a frame's shown test, or a reply, or
 // none), the wait each one has, and the keys a command is asked and confirmed under (keyOf, askKey). Pure: no store, no clock. The store
-// that asks, confirms and lapses them is proto/inflight.js (it reads this table).
+// that asks, confirms and lapses them is web/control/proto/inflight.js (it reads this table).
 
 /** The cue text a Stop's lapsed wait gets (stopcue.js: the Power window's cue area). */
 export const STOP_UNANSWERED = 'sent — no answer from the host';
@@ -54,7 +54,7 @@ export const CONFIRM = Object.freeze({
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)
   stream: { by: 'none', timeout: 'ask', rearm: true }, // a drag's target: each one supersedes (the host's walk decides)
   ranges: { by: 'none', timeout: 'ask', rearm: true }, // the walls of a pose: asked again for the same pose on a redraw
-  // the reads the page repeats on a timer (calibrate/panel.js policy.calibrate.poll, shorter than the lapse): a repeat is the next read, not a double send
+  // the reads the page repeats on a timer (web/control/calibrate/panel.js policy.calibrate.poll, shorter than the lapse): a repeat is the next read, not a double send
   'cal.status': { by: 'none', timeout: 'ask', rearm: true },
   'cal.job': { by: 'none', timeout: 'ask', rearm: true },
   'cal.history': { by: 'none', timeout: 'ask', rearm: true },
@@ -63,7 +63,7 @@ export const CONFIRM = Object.freeze({
   'cal.diff': { by: 'none', timeout: 'ask', rearm: true },
   'cal.vision.measure': { by: 'none', timeout: 'ask', rearm: true },
   'cal.vision.tau': { by: 'none', timeout: 'ask', rearm: true },
-  'sim.preview': { by: 'none', timeout: 'ask', rearm: true }, // the pitcher's aim, previewed each time it settles (catch/pitcher.js)
+  'sim.preview': { by: 'none', timeout: 'ask', rearm: true }, // the pitcher's aim, previewed each time it settles (web/control/catch/pitcher.js)
 });
 const NONE = Object.freeze({ by: 'none', timeout: 'ask' });
 // the commands asked per value: each value is its own ask (a reboot per leg), so two legs can be asked and confirmed independently

@@ -421,8 +421,7 @@ class Host:
 
     def reads(self, t: float, base) -> tuple[np.ndarray, np.ndarray] | None:
         """The latest encoder reads at host time t: (their pose off `base` (mm, deg), each drive's age (s)), or None
-        (a drive not read yet, or no pose). Unlike `measured`, the reads as they are, not carried to t (as
-        rl/encoder.py). Read-only: the host's FK state (`_fk`, `folded`) is the tick's alone."""
+        (a drive not read yet, or no pose). Unlike `measured`, the reads as they are, not carried to t. Read-only: the host's FK state (`_fk`, `folded`) is the tick's alone."""
         if self.enc is None or not np.isfinite(self.enc.q).all():
             return None
         try:

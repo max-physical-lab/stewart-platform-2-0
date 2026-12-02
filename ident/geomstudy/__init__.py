@@ -4,7 +4,7 @@ into DATA/plots/; the doc's tables printed from those files only (`summary`), so
 
     main      model B (CAD's legs, each crank's zero, each drive's backlash: host/cal/geomfit.py) as geomfit fits it: the camera anchored,
               the four records (RECS, rev 88) and the symmetric scans (SCAN_RECS, rev 92, its frame's offsets fitted), the user's ruler
-              (records/ruler-1201.json): every still and scan step as the camera sees it (pose, distance from home, loads, crank error with and
+              (bench/results/2026-12-01-geomid/records/ruler-1201.json): every still and scan step as the camera sees it (pose, distance from home, loads, crank error with and
               without the backlash term, the camera's own noise on it), the region cards, the fitted values, the common mode (`gauge`)
     anchor    the camera's anchor (anchor.py): the camera's pose less the encoders' FK per still on the store's model, the old rod
               lengths' share of it, the camera re-fitted to CAD's legs and the store's zeros (the machine the ruler measured)

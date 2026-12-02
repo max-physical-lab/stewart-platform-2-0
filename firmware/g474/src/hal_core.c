@@ -1,5 +1,5 @@
 /* The chip's events into the core: the tick event (the TIM2 compare), a CAN frame taken / sent / lost, a bus off, and the CPU-load
- * statistics of those handlers. The core (core/fw_app.c) is plain C and knows nothing of the chip; this hands it time and CAN frames and
+ * statistics of those handlers. The core (firmware/g474/core/fw_app.c) is plain C and knows nothing of the chip; this hands it time and CAN frames and
  * turns its wake request into the TIM2 compare (hal_pump). Everything that touches g_app runs at one interrupt priority (hal_port.h). */
 #include <math.h>
 #include <stdio.h>

@@ -21,7 +21,7 @@ def records(recs, data: Path = DATA) -> list[Path]:
 
 
 def ruler(data: Path = DATA) -> dict:
-    """The user's plate gap at home (records/ruler-1201.json): host/cal/geomfit.py's ruler reference."""
+    """The user's plate gap at home (bench/results/2026-12-01-geomid/records/ruler-1201.json): host/cal/geomfit.py's ruler reference."""
     return json.loads((data / "records" / "ruler-1201.json").read_text())
 
 

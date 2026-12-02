@@ -1,4 +1,4 @@
-// The desk's drag (win/desk.js): a window moves by its grip or its head's blank room; Shift snaps it (geometry.js snap) to the
+// The desk's drag (web/control/win/desk.js): a window moves by its grip or its head's blank room; Shift snaps it (geometry.js snap) to the
 // view's edges and the other windows, pressed or let go mid-drag too. A drop saves the window as the user's (desk: save), then
 // resolves what it now covers (desk: rearrange). The guides (gv, gh) are the desk's.
 import { setVar } from '../style.js';

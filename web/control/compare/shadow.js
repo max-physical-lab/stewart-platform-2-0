@@ -3,7 +3,7 @@
 // hello has a shadow (hello.shadow: a sim page has none, and none is built). A frame's shadow block says where it is: hidden.pose
 // and q (its six legs' joints, leg-major: 36 numbers). The ghost fades while the shadow runs behind the machine (lag_s past LAG_FADE)
 // and goes when the shadow is off, paused or lost (the Both twin: below). shadowTwin(app, desk, { send, feed }) is the page's one object: hello, frame, sample.
-// The Both view (?view=both, user 11-30) passes `twin` (compare/twin.js): the shadow is then a solid machine beside the real one, never
+// The Both view (?view=both, user 11-30) passes `twin` (web/control/compare/twin.js): the shadow is then a solid machine beside the real one, never
 // faded, and a hello whose shadow is off turns it on (the `shadow` verb, free): the view is the two machines side by side.
 import { policy } from '../policy.js';
 import { JOINTS_PER_LEG, LEGS } from '../common.js';
@@ -53,7 +53,7 @@ export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = com
     },
     /** the feed's fields of a frame: the shadow's rms and the command lag's (degrees; null where unknown) */
     sample: (f) => cmp.sample(f),
-    status: cmp.status, // the window's one status line (window/defineWindow.js): the Compare window's
+    status: cmp.status, // the window's one status line (web/control/window/defineWindow.js): the Compare window's
     /** a refused shadow command: the Compare window says it (its own line) */
     refused: (msg) => cmp.refused(msg),
   };

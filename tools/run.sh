@@ -29,7 +29,7 @@
 # checkout runs here (then refused, exit 75). A run that fails before the job started there runs here, with a line saying why, and is refused
 # (exit 75) in that same busy case; a forced one is refused (exit 69).
 # Remote runs differ from local ones: the job runs on the HEAD commit in /tmp/sp2-run-* there (not the files here), from the same relative
-# directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); -i <path> ships a gitignored input of this checkout (design/out/rl/law.json;
+# directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); -i <path> ships a gitignored input of this checkout (law.json (generated in design/out/rl/);
 # web/assets and cad/out go anyway), -o <path> (from the repo root, as for felix-run) comes back under design/out/<machine>/<short ref>/ (never
 # in place). --dry prints "place: <here|felix|oscar> — why" and runs nothing (an assets pull is judged, not done: a stale copy is fetched to
 # see whether it is fresh).

@@ -1,4 +1,4 @@
-/* The debug console: the lines of core/fw_log.h on the ST-LINK's virtual COM port (115200 8N1), interrupt-driven out of a
+/* The debug console: the lines of firmware/g474/core/fw_log.h on the ST-LINK's virtual COM port (115200 8N1), interrupt-driven out of a
  * ring so a line never waits for the wire. A full ring drops the line (the counter says so). Same interrupt priority as
  * the core's, so the ring needs no lock. */
 #include <string.h>
@@ -10,7 +10,7 @@ static UART_HandleTypeDef hu;
 static uint8_t ring[1024];
 static size_t head, tail, in_flight;
 uint32_t console_dropped;
-static fw_hist hist; /* the last lines, whatever the UART did: `LOG!` over the USB link dumps them (usb_link.c, core/fw_diag.c) */
+static fw_hist hist; /* the last lines, whatever the UART did: `LOG!` over the USB link dumps them (usb_link.c, firmware/g474/core/fw_diag.c) */
 
 const fw_hist *hal_console_ring(void) { return &hist; }
 

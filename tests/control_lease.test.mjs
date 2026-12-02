@@ -5,7 +5,7 @@ import test from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
-import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();

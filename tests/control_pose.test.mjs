@@ -1,7 +1,7 @@
 // The Target window (web/control/pose.js) on happy-dom: one home. The target
 // starts at the host's home, the sliders read from it, an adopted target is
 // not the user's to send, and the target itself stays absolute (about pose 0).
-// Reachability (control/target.js): the host's answer (host -> Promise), or at
+// Reachability (web/control/target.js): the host's answer (host -> Promise), or at
 // once inside the dragged slider's fresh wall (wall.js).
 import assert from 'node:assert/strict';
 import test from 'node:test';

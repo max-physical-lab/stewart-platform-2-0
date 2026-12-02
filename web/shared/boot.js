@@ -1,10 +1,10 @@
 // This machine's bootstrap for the pages: hwc's boot (model + catalog + rig.json, viewer, parts, the robot's
-// kinematics: hwc/shared/boot.js) plus what is this machine's: its handle on the drawn robot (rig.js: setPose asks the
+// kinematics: hwc/web/shared/boot.js) plus what is this machine's: its handle on the drawn robot (rig.js: setPose asks the
 // host's IK), collision inspection and simulated runs (both asked of the host: inspect.js, simview.js). Adds
 // no input handlers: index.html (the agent's read-only page) and control.html
 // (the user's interactive page) each wire their own operation on top, and
 // each tab owns its scene. `progress` hears its stages as they happen (the
-// control page's startup bar, control/startup.js): download (the files'
+// control page's startup bar, web/control/startup.js): download (the files'
 // bytes, fetchbytes.js), parse, scene.
 // The robot's id and hash are the host's (GET /api/robot, host/server.py: rig.json read as an hwc.robot/1 document, what its
 // hello and its runs carry); hwc's own robotHash reads provenance.json, which twin/build.py does not stamp one into.
@@ -16,7 +16,7 @@ import { attachSim } from './simview.js';
 // container: where the canvas goes; status: element the simulation playback
 // writes its readout into (null: none, the page shows playback itself);
 // coalesce: one render per animation frame (viewer.js; the interactive page); simplify: the parts' geometry within this bound
-// (relative to each part's extent) with fewer triangles (hwc/shared/simplify.js; 0: as built).
+// (relative to each part's extent) with fewer triangles (hwc/web/shared/simplify.js; 0: as built).
 export async function boot(container, status, { coalesce = false, simplify = 0, progress = undefined } = {}) {
   const robot = await (await fetch('./api/robot')).json(); // {id, robot_hash}
   const ctx = await hwcBoot(container, status, { coalesce, simplify, progress, files: { robot: 'rig.json' }, ground: 'pedestal', robotId: robot.id,
@@ -26,5 +26,5 @@ export async function boot(container, status, { coalesce = false, simplify = 0, 
       const sim = attachSim(v, kin, status); // runs on the host (host/session/simulate.py)
       return { collision, sim, simulate: (scenario, opts) => sim.run(scenario, opts) };
     } });
-  return { ...ctx, rig: ctx.raw, robotHash: robot.robot_hash }; // the replay page warns on a run of another build (hwc/replay/run.js)
+  return { ...ctx, rig: ctx.raw, robotHash: robot.robot_hash }; // the replay page warns on a run of another build (hwc/web/replay/run.js)
 }

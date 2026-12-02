@@ -1,4 +1,4 @@
-"""The served rig (web/assets/rig.json): the one reader of the geometry every real-machine owner uses. The hub's gate stamps and checks
+"""The served rig (rig.json (generated in web/assets/)): the one reader of the geometry every real-machine owner uses. The hub's gate stamps and checks
 calibration against it (host/link/calgeom.py), the plans run on it (host/served/realtwin.py) and the deploy check gates with it
 (host/tools/preflight.py). It lives below host and host/served so that the check and the hub read the same file the same way.
 

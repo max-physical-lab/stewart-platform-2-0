@@ -1,4 +1,4 @@
-// The machine switcher (look/console.css .hubs): a card at the top center with one segment per machine's hub — SIM, REAL
+// The machine switcher (web/look/console.css .hubs): a card at the top center with one segment per machine's hub — SIM, REAL
 // (/api/hubs, host/tools/hubs.py: deploy/endpoints.json's hubs as each answers now) — this tab's lit in its machine's color, each
 // saying whether it runs (a real hub: its drives' power). A segment is a link to that hub's playground: a press moves this tab
 // there (⌘/Ctrl-click: a new tab), a hub that does not answer is not a link. The choice is this tab's, never shared: another

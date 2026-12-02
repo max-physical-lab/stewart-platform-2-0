@@ -1,7 +1,7 @@
 """Shared academic Matplotlib styling for research figures.
 
 來源：~/files/desktop-misc/學術圖表格式規範.md（字體依規範用 Computer Modern；
-參考實作 nikon-p900-re/.../plot_style.py 用的是 Times New Roman，與規範不符，此處以規範為準）。
+參考實作 nikon-p900-re repo's plot_style.py 用的是 Times New Roman，與規範不符，此處以規範為準）。
 
 The layout is specified in physical inches and axes are placed explicitly so
 the saved figure does not depend on ``tight_layout`` heuristics.

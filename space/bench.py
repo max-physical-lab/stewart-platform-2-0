@@ -19,7 +19,7 @@ timed apart.
   e  walks    6 walks from zero and 4 slices, design geometry: one definition
   f  home     the home tilt (24 walks from a base) at two z0, design geometry;
               f2 the machine's (the pipeline's 17 home jobs are these)
-Writes design/out/bench.json and prints the table.
+Writes bench.json (generated in design/out/) and prints the table.
 """
 
 from __future__ import annotations

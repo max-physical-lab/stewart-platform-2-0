@@ -1,4 +1,4 @@
-// Form 1, the note (notice/index.js lists the five forms): a card's inline line of its last command's words. set(text, tone): a result,
+// Form 1, the note (web/control/notice/index.js lists the five forms): a card's inline line of its last command's words. set(text, tone): a result,
 // not announced; a refusal (tone bad) is role=alert until the next set() or clear().
 import { note } from '../ui.js';
 import { setRole } from './role.js';

@@ -212,7 +212,7 @@ NOT_EXPRESSIBLE = {("calrun", "board.record"): "fault refuses"}
 # The page locks Idle while the machine is not on (as before); the host would take it. A known over-lock, reported for the user to veto.
 MODE_VALUES = {"stream": _probe_run_mode, "move": _probe_run_mode, "script": _probe_run_mode, "idle": _probe_idle}
 # the rows whose field is the host's own and not probed here: the state machine (frame.power_can) and the vision calibration's
-# Calibrate and Follow, which stop an on machine themselves (camera/visionzero.py: "an on machine is stopped first and left stopped")
+# Calibrate and Follow, which stop an on machine themselves (host/camera/visionzero.py: "an on machine is stopped first and left stopped")
 def _unprobed(v) -> bool:
     return v.type == "power" or (v.type, v.action) in {("calrun", "vision.follow")}
 

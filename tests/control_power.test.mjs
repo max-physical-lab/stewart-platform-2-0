@@ -1,5 +1,5 @@
 import { laneFor } from './control_lane.mjs';
-// The Power card from the host's rules (web/control/power.js; frame.power_can, host/powerrules.py): what may run is the
+// The Power card from the host's rules (web/control/power.js; frame.power_can, host/safety/powerrules.py): what may run is the
 // host's code, its words hello.powerWords; Release takes two presses within ARM_MS (no forced release: no pose guard, 12-01);
 // E-stop is never disabled; Reboot a leg per can.reboot.
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ const CUE = (kind) => `${kind}: ${STOP_UNANSWERED}`;
 const { rowOf } = await import('../web/control/verbmsg.js');
 const { stopCues } = await import('../web/control/stopcue.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
-// the wire's ask sequence (proto/cmd.js) is not part of what the playground fixture records: the messages are compared without it
+// the wire's ask sequence (web/control/proto/cmd.js) is not part of what the playground fixture records: the messages are compared without it
 const withoutAsk = ({ ask: _ask, ...m }) => m;
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
 // a lock is aria-disabled (the kit's button stays focusable); the reason sits outside the button, so textContent is the label
@@ -32,7 +32,7 @@ const HELLO = { powerWords: { already_on: 'the drives are on', moving: 'the plat
 function card() {
   stopCues.reset(); // each test starts with no unanswered Stop (the store is the page's one)
   let t = 0;
-  const sent = [], asks = []; // sent: the messages without their ask (asks: each ask's sequence, proto/cmd.js)
+  const sent = [], asks = []; // sent: the messages without their ask (asks: each ask's sequence, web/control/proto/cmd.js)
   const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); asks.push(m.ask); }, { clock: () => t, later: () => 0 });
   c.hello(HELLO);
   return { c, sent, asks, tick: (ms) => { t += ms; } };

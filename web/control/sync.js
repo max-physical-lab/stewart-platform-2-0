@@ -1,7 +1,7 @@
 import { policy } from './policy.js';
 import { cmd } from './proto/cmd.js';
 
-// Agreeing with the host on shared state (control/main.js): pure, no DOM.
+// Agreeing with the host on shared state (web/control/main.js): pure, no DOM.
 //
 // leader(): whose target this page draws. It leads while the host says the
 // target is this page's (frame host.targetBy === hello.you), or for `ms`

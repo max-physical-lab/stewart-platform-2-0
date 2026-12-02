@@ -1,4 +1,4 @@
-"""Where each generated asset came from: web/assets/provenance.json, one entry
+"""Where each generated asset came from: provenance.json (generated in web/assets/), one entry
 per product, written by its producer as it writes the product —
 
     {"producer", "rerun", "commit" (git describe --dirty), "roots",

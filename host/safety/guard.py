@@ -91,7 +91,7 @@ class _Band(TypedDict):  # an axis's or a crank's range (deg, mm)
     max: float
 
 
-class _Motion(TypedDict):  # the keys of web/assets/motion_space.json the guard reads (space/ certifies the file)
+class _Motion(TypedDict):  # the keys of motion_space.json (generated in web/assets/) the guard reads (space/ certifies the file)
     home: _Home
     extents: list[_Band]
     crank: list[_Band]

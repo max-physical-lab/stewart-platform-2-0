@@ -1,4 +1,4 @@
-"""The motion space's extremes and home -> web/assets/motion_space.json (after the limits sweep, part of
+"""The motion space's extremes and home -> motion_space.json (generated in web/assets/) (after the limits sweep, part of
 `npm run space`). Each pose axis and each crank angle, both ways, is climbed
 from zero (space/extent.py: a local optimum, so a lower bound), in worker
 processes:

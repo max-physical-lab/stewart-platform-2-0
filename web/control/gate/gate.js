@@ -3,7 +3,7 @@
 // the row's published fields, in the host's own order: the link, then the lease (admit_common), then the pause (emuadmit), then the
 // machine's state (the handler's own check). Every window reads it through gate.why(key); the words are the reasons table below.
 // A key with no verb row on this machine is not here (its kind or rig does not have the verb): its reason is WHY.absent, the control is
-// hidden where it is bound (gate/bind.js), and it is no lock anywhere; a stop key with no row is still a stop (STOP_ROW: never locked).
+// hidden where it is bound (web/control/gate/bind.js), and it is no lock anywhere; a stop key with no row is still a stop (STOP_ROW: never locked).
 // Pure apart from the store: facts() is read on each ask (fresh).
 //
 // facts() -> {up, paused, off, state, lead, readiness, row(type, action)}
@@ -25,7 +25,7 @@ import { gate as modeReadiness } from '../modebar.js';
 
 // the reasons, one table: the words a locked control shows (its title, its line); the host's own words are not translated here
 export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off', absent: 'Not available on this rig' };
-// a reason that says the control is not on this machine: it is hidden, not locked (bind.js, console.js, notice/index.js)
+// a reason that says the control is not on this machine: it is hidden, not locked (bind.js, console.js, web/control/notice/index.js)
 export const isAbsent = (w) => w === WHY.absent;
 export const LEASED = (who) => `Another page drives (${who}): Take control`;
 
@@ -94,7 +94,7 @@ export function createGate(facts) {
   };
 }
 
-// The facts the page's gate reads (main.js createGate), as the page's shared state holds them (state/pageState.js). session: each hello
+// The facts the page's gate reads (main.js createGate), as the page's shared state holds them (web/control/state/pageState.js). session: each hello
 // (its verb rows may differ); a change of any field re-applies the locks (main.js subscribes with it).
 // mode: lock() reads the mode (the stream and move targets' gates differ by it), so a mode change relocks; sendWhy is a gate.why call, read live.
 export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session });

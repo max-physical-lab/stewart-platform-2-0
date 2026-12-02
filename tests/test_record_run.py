@@ -53,7 +53,7 @@ def test_q_is_the_wire_order_and_the_file_checks_clean():
 
 def test_the_page_is_told_the_robot_by_the_host():
     """The replay page refuses a run whose `robot` is not the id of the robot it drew and warns on another robot_hash
-    (hwc/replay/run.js): both are the host's, GET /api/robot (host/server.py), the same a run and the hello carry; web/shared/boot.js
+    (hwc/web/replay/run.js): both are the host's, GET /api/robot (host/server.py), the same a run and the hello carry; web/shared/boot.js
     asks for them and names no robot itself."""
     rig, _, d = doc()
 

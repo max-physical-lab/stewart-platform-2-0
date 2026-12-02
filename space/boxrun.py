@@ -1,13 +1,13 @@
-"""RL's certified pose box (space/box.py) over processes, and its file: design/box_A.json (versioned, read by
-rl/region.py; docs/workflow.md), of the motion space it was certified in (its spaceSignature: a consumer that
+"""RL's certified pose box (space/box.py) over processes, and its file: box_A.json in design/ (written here, read by
+the RL region loader; docs/workflow.md), of the motion space it was certified in (its spaceSignature: a consumer that
 finds another refuses it, `load`).
 
     uv run python -m space.boxrun [--axes x,y,z,roll,pitch] [--limit 8,8,5,15,15 (box.py LIMIT)] [--cover] [--workers n]
         [--pivot <c_z mm> | <ball>] [--out path]
 
 --pivot certifies the box in the pivot frame (space/box.py: u's tilt turns the plate about c = [0, 0, c_z], a
-ball's name reads its pivot from motion_space.json home.balance) and writes design/box_P.json by default;
-without it, the pose box, bit for bit as before, to design/box_A.json.
+ball's name reads its pivot from motion_space.json home.balance) and writes box_P.json in design/ by default;
+without it, the pose box, bit for bit as before, to box_A.json in design/.
 
 The unit of work is a node, not a cell: a layer's base-lattice corners not yet known go out to the workers
 in even chunks (each checked once in the whole run; neighbouring cells share 2^(n-1) of their corners, so
@@ -37,8 +37,8 @@ from .project import LADDER
 from .scene import ASSETS
 from core import durable
 
-ASSET = Path(__file__).resolve().parent.parent / "design" / "box_A.json"  # versioned, not a build product: rl/region.py BOX_FILE
-PIVOT_ASSET = ASSET.with_name("box_P.json")  # the pivot frame's (--pivot): versioned beside box A, not read by rl/ yet
+ASSET = Path(__file__).resolve().parent.parent / "design" / "box_A.json"  # written here; the committed copy was pruned in 92f2ebd1
+PIVOT_ASSET = ASSET.with_name("box_P.json")  # the pivot frame's (--pivot): written beside box A, no reader yet
 CHUNKS = 16  # node and refine chunks per worker in a layer (even work: the slowest chunk sets the layer's time)
 BLOCK = 4  # base cells a side of a block of cells to refine sent to one worker
 

@@ -6,7 +6,7 @@ the file order cuts the holes while the plate is still held by the sheet.
 
     uv run python -m twin.drawing [plate.step] [-o out.pdf]
 
-Default input: cad/out/moving_plate.step (the designed plate, written by the
+Default input: moving_plate.step (generated in cad/out/) (the designed plate, written by the
 build, which also writes this drawing next to it). The plate must be a disk of
 constant thickness with straight through-holes; anything a 2D profile cannot
 describe (a pocket, a chamfer, a blind or partial hole) is refused, and so is

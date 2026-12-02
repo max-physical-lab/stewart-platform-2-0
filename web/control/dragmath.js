@@ -1,9 +1,9 @@
-// The plate drag's arithmetic (control/drag.js), pure: where the pointer's
+// The plate drag's arithmetic (web/control/drag.js), pure: where the pointer's
 // ray meets the drag's plane, the pose that puts the grabbed point there,
 // and when the host's target has settled after a drop. Poses are
 // [x, y, z mm, roll, pitch, yaw deg] about pose 0 (twin.setPose's); the
 // world is the scene's (mm, z up); yaw turns about the platform's center
-// (rig.platform.center moved by the pose's xyz: kin/math.js poseT).
+// (rig.platform.center moved by the pose's xyz: hwc/web/shared/kin/math.js poseT).
 import { policy } from './policy.js';
 import { DEG_PER_RAD } from '../shared/units.js';
 

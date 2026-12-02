@@ -1,6 +1,6 @@
 // The ghost (web/control/ghost.js), a pure renderer, on a synthetic rig: the
 // plate and its bolted mounts from the pose, the legs from the joints given
-// (what to show is control/target.js's: tests/control_target.test.mjs).
+// (what to show is web/control/target.js's: tests/control_target.test.mjs).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';

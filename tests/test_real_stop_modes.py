@@ -1,6 +1,6 @@
 """stopScript holds every mode that drives the served host, at every point of its start: in the certification's gap before the install
 (the start is voided by its epoch), right after the install (before the start's Watch is cleared), and at steady state. A Stop answered
-'no script is running' while a Go, a Balance trial or a Stream drives is the bug this pins (the model check: rr2d/model.py)."""
+'no script is running' while a Go, a Balance trial or a Stream drives is the bug this pins (the model check)."""
 
 from __future__ import annotations
 

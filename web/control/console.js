@@ -1,6 +1,6 @@
 // Size: 138 lines, under the 150 target: makeConsole is one card whose rows read one state (acting, why, said, toolSeg); the TIME row
 // and its state (the rate, its ceiling, the hold) are console/rate.js, which this file calls only through configure and frame.
-// The control page's console (look/console.css): one fixed card at the top right, the same size and place whatever
+// The control page's console (web/look/console.css): one fixed card at the top right, the same size and place whatever
 // happens — no control appears, moves or reflows when a lock, a refusal or a load comes; each has its own room. Its rows,
 // top to bottom, in the order a person reads a machine before touching it:
 //   head      which machine (machinepill.js: SIM blue | REAL red badge, name, its clock or its link)

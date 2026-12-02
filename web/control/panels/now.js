@@ -66,6 +66,6 @@ export function nowPanel(desk) {
     alarm.show(text, { sticky, ms: policy.notice.alarm, onEnd: () => { stuck = false; } });
   }
   reset();
-  // the window's one status line (window/defineWindow.js): the Now panel's alarm (form 4); a refusal of another window lands here as an alert
+  // the window's one status line (web/control/window/defineWindow.js): the Now panel's alarm (form 4); a refusal of another window lands here as an alert
   return { update, reset, alert, sticky: () => stuck, status: { set: (t) => alert(t), clear: () => alert('') } };
 }

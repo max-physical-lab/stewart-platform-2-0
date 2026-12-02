@@ -1,6 +1,6 @@
 // Draw-call batching (hwc/web/shared/batch.js, hw-console) on a synthetic model organized like the
 // twin (hwc/web/shared/parts.js): a styled part draws its batch's parts until restored,
-// and picking still names the part. The rigid sets (kin/placement.js) against
+// and picking still names the part. The rigid sets (web/shared/kin/placement.js) against
 // the placements they stand for need the built rig.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,7 +113,7 @@ test('picking hits the part, not its batch', () => {
   const { scene, parts } = model();
   scene.updateMatrixWorld(true);
   const ray = new THREE.Raycaster(new THREE.Vector3(21, 2, 100), new THREE.Vector3(0, 0, -1));
-  ray.layers.enable(BATCHED); // as control/pick.js
+  ray.layers.enable(BATCHED); // as web/control/pick.js
   const hits = ray.intersectObject(parts.root, true);
   assert.equal(hits[0].object.userData.id, 'p1'); // the platform pin above the frame part
   assert.equal(hits[1].object.userData.id, 'f1');

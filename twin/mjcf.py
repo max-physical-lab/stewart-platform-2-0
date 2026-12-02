@@ -1,4 +1,4 @@
-"""Digital twin -> MuJoCo model: web/assets/stewart.xml + meshes/*.stl.
+"""Digital twin -> MuJoCo model: stewart.xml (generated in web/assets/) + meshes/*.stl.
 
 Topology (exactly constrained, no redundant row): every leg is the real
 chain world --A--> crank --Rc--> crank_yoke --R1--> rod --Rr--> rod_yoke

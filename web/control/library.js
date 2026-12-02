@@ -1,4 +1,4 @@
-// The component library (look/console.css .lib): every window of the page in three groups — Control, Calibration, Monitor — behind
+// The component library (web/look/console.css .lib): every window of the page in three groups — Control, Calibration, Monitor — behind
 // one menu at the top left; a press puts a window on the desk or takes it off (its × does too). Any mix may be on the desk at once
 // (the tabs this replaces showed one group at a time). What this machine cannot use is not in the menu at all (offer: a real
 // machine has no Pitcher or Disturb, a platform rig no Legs). A window shows when it is on the desk AND its panel wants it

@@ -18,7 +18,7 @@
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
 # The status is read with jq (the one JSON reader the deploy scripts use; /opt/homebrew/bin is on the plist's PATH).
-#   sh tools/lanewatch.sh            (the persistent run: see deploy/launchd/com.stewart2.lanewatch.plist)
+#   sh tools/lanewatch.sh            (the persistent run: see deploy/launchd/com.stewart2.lanewatch.plist.in)
 #   sh tools/lanewatch.sh --print-url   (the status URL it would read, and nothing else)
 #
 # The source of the status: the real hub (GET /api/deploy: `energized`, a bool; the hub has no run phase over HTTP, so a run shows only

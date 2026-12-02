@@ -37,7 +37,7 @@ RUN = textwrap.dedent("""
 
 def _run(tree, cache=None, mode="plain"):
     """own.f() in a process whose repo is `tree`, its kernels cached in `cache` (default: the tree's own)."""
-    # never the machine's shared cache; no .pyc: pkg/deep.py is rewritten with a same-size body within the same
+    # never the machine's shared cache; no .pyc: pkg.deep is rewritten with a same-size body within the same
     # second, and a .pyc is validated by whole-second mtime and size, so a fast box loaded the stale v1 bytecode
     env = {**os.environ, "SP2_NUMBA_CACHE": str(cache or tree / "numba"), "PYTHONDONTWRITEBYTECODE": "1"}
     out = subprocess.run([sys.executable, "-c", RUN, str(tree), mode], cwd=ROOT, capture_output=True, text=True,
@@ -48,7 +48,7 @@ def _run(tree, cache=None, mode="plain"):
 
 
 def _tree(root, k: int) -> None:
-    """pkg/own.py's kernel returns J = 10·K, K two imports deep (pkg/deep.py)."""
+    """pkg.own's kernel returns J = 10·K, K two imports deep (pkg.deep)."""
     pkg = root / "pkg"
     pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text("")

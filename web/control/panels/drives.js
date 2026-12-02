@@ -9,7 +9,7 @@
 // Tracking: how far the machine is from its target (to target) and behind
 // its command (lag): mm, and the largest angle off (deg); small, the numbers;
 // larger, the mm over time (one unit per chart: the angles stay in numbers)
-// and each leg's crank lag (panels/legbars.js).
+// and each leg's crank lag (web/control/panels/legbars.js).
 import { setVar } from '../style.js';
 import { LEGS } from '../common.js';
 import { timeChart } from '../chart/timechart.js';

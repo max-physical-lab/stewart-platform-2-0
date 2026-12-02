@@ -1,5 +1,5 @@
 // What the camera under the cover (rig.json `camera`, twin/camera.py) sees, redrawn when the model moves: the picture of the
-// replay page's eyecam (replay/eyecam.js) and the control page's Camera panel (panels/camera.js). The pinhole and the shot
+// replay page's eyecam (web/replay/eyecam.js) and the control page's Camera panel (panels/camera.js). The pinhole and the shot
 // throttle are pure (eyeproj.js); the acrylic's refraction is not rendered. Only the machine and what it would see on it (a
 // ball: userData.inShot) are shot; over it, the host's detection (mark).
 // One WebGL context: rendered into the corner of the main canvas before the main view (viewer.addPass), copied out with
@@ -56,7 +56,7 @@ export function eyeView(app) {
   window.addEventListener('resize', fit); // DPR (zoom, another screen)
 
   // Inside every main draw. The camera is fixed to the frame, so its picture
-  // only changes when the model moved (look/stage.js version()), the mark
+  // only changes when the model moved (hwc/web/look/stage.js version()), the mark
   // did, the window or the theme changed, or it opened. A moving model is
   // shot at most every policy.eyeview.shot, and not in a draw that also redraws the
   // shadow map (the two share out the frames); a held-back shot asks for a

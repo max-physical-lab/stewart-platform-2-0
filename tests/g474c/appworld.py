@@ -1,5 +1,5 @@
 """The C firmware as the PC sees it: bytes. `AppAdapter` is the core's test interface (tests/g474c/world.py CWorld) over
-the whole app (core/fw_app.c): a host frame goes in as a host/link/wire.py Target, a power command as a PowerCmd, a CONFIG as
+the whole app (firmware/g474/core/fw_app.c): a host frame goes in as a host/link/wire.py Target, a power command as a PowerCmd, a CONFIG as
 a ConfigCmd, and what comes back is read off the USB bytes with host/link/wire.py's own decoder. Every STATUS the app sends
 is checked against the core's status at that instant."""
 

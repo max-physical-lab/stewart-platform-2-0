@@ -141,7 +141,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_CURRENT_MA_MAX 3000 /* the 42D's own range (servo42d/04: max 3000) */
 #define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/base/currents.py CURRENT_DEFAULT) */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
-/* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of web/assets/motion_space.json
+/* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of motion_space.json (generated in web/assets/)
  * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
  * Copied here by hand, rounded outward at 1e-5 rad, whenever `npm run space` changes that range (tests/test_g474c_admit.py
  * compares; 12-01: the space of the 108.6 mm crank). The slew is the host's own certified motor

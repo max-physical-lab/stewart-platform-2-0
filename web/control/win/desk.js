@@ -1,12 +1,12 @@
 // Size: 305 lines, over the 150 target (Phase 9 checked, kept whole): makeDesk is one closure: the windows, the saved layout, the strip view and
 // z are read by the layout solver (arrange, fit, resolve), the gestures (step, add) and the persistence (save); a split passes them as parameters.
-// The control page's desk: every card and panel is a window over the view (look/desk.css). Dragged by its grip or title
-// (win/drag.js); ⤢/⤡ toggles its two sizes (the smallest open one, the largest), × takes it off (onClose: the Components menu).
-// Math: win/geometry.js; overlap rules: win/layout.js. The plan lays the shown ones out (columns and a bottom row) whenever one is
+// The control page's desk: every card and panel is a window over the view (hwc/web/look/desk.css). Dragged by its grip or title
+// (web/control/win/drag.js); ⤢/⤡ toggles its two sizes (the smallest open one, the largest), × takes it off (onClose: the Components menu).
+// Math: web/control/win/geometry.js; overlap rules: web/control/win/layout.js. The plan lays the shown ones out (columns and a bottom row) whenever one is
 // shown, hidden or changes height, or the view changes; fit steps the unplaced ones down to fit, resolve moves the unplaced one of
 // any two that overlap. A window the user moved or sized is theirs: kept by its nearest corner (its anchor), remembered in this
 // browser; the others move aside for it. The fixed cards (band()) are obstacles; each column starts under the ones over its edge.
-// A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
+// A narrow view (web/control/win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
 import { setVar } from '../style.js';
 import { button, el, retitle } from '../ui.js';
 import { store } from 'hwc/ui/dom.js';
@@ -26,7 +26,7 @@ const NO_DRAG = '.lights, button, input, select, textarea, label, a'; // a head'
 // plan: {left, right, bottom: [ids] (the default columns and row, in order),
 // fill: the bottom row's id that takes the room left, narrow: the narrow view's
 // columns (web/control/plan.js). Each window's size, min, shrink, squeeze, safety and strip
-// are its layout (window/registry.js); obstacles():
+// are its layout (web/control/window/registry.js); obstacles():
 // elements to snap to besides the windows (the top bar, the view cube); band():
 // the elements that hang under the top bar (the view's top is under them); key:
 // where the layout is remembered.
@@ -282,7 +282,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     };
   }
 
-  const stack = () => { if (!phone.matches) later(true); }; // a phone's layout: win/phone.js
+  const stack = () => { if (!phone.matches) later(true); }; // a phone's layout: web/control/win/phone.js
   phone.addEventListener('change', stack);
   narrow.addEventListener('change', () => later(true)); // the strip comes or goes: the layout is laid again
   const onResize = () => { if (saved) shown().forEach((w) => w.anchor && reanchor(w)); if (!saved || strip()) later(true); };

@@ -1,5 +1,5 @@
 // The page's readiness routing, tested on the functions the real pages call: readinessRouter (web/control/earlyready.js, start.js),
-// adoptHello and newer (modebar.js, main.js), lockModes and the gate (gate/gate.js). Balance must unlock with no reload when the
+// adoptHello and newer (modebar.js, main.js), lockModes and the gate (web/control/gate/gate.js). Balance must unlock with no reload when the
 // host's push came in the boot window, and a stale session's push must not replay. The wiring of the pages to these functions is
 // pinned by reading their source (a page with side effects is not imported here), as tests/control_bus.test.mjs does.
 import assert from 'node:assert/strict';
@@ -169,10 +169,10 @@ function startWiring(text) {
 function mainWiring(text) {
   const build = fnNamed(parseText(text), 'build');
   if (!build || shadowed(build)) return false;
-  // the windows' steps (main.js `const steps`): the modes' hello is its fn (the order and stage are window/registry.js BUS)
+  // the windows' steps (main.js `const steps`): the modes' hello is its fn (the order and stage are web/control/window/registry.js BUS)
   const steps = direct(build.body).find((s) => s.type === 'VariableDeclaration' && s.declarations[0]?.id?.name === 'steps');
   const handler = propOf(propOf(steps?.declarations[0].init, 'modes'), 'hello');
-  // store.setReady(adoptHello(m)): the page's shared state holds the readiness (state/pageState.js)
+  // store.setReady(adoptHello(m)): the page's shared state holds the readiness (web/control/state/pageState.js)
   return fnStmts(handler).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'CallExpression'
     && s.expression.callee.property?.name === 'setReady' && callee(s.expression.arguments[0]) === 'adoptHello');
 }

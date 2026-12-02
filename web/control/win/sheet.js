@@ -1,5 +1,5 @@
 import { policy } from '../policy.js';
-// The phone's bottom sheet (win/phone.js): where it settles. Pure, no DOM.
+// The phone's bottom sheet (web/control/win/phone.js): where it settles. Pure, no DOM.
 // Heights in px from the screen's bottom; detents ascending (peek, half, full).
 export const FLICK = policy.sheet.flickPxPerMs; // px/ms: a release faster than this goes one detent on, whatever is nearest
 const TAP = 6; // px: a press that moved less is a tap

@@ -7,7 +7,7 @@
 // own commands only, planned moves, the sliders' ranges, the pitcher's
 // previews and refusals ({re: the command's type, action (a sim's), message});
 // errors and throws are the session's or the world's (every page). The line itself (dial, redial,
-// the silence watchdog, ordering) is hwc's (hwc/operator/link.js); this file adds the lease URL
+// the silence watchdog, ordering) is hwc's (hwc/web/operator/link.js); this file adds the lease URL
 // (role=gui: host/session/leasing.py) and the dispatch by message type. Frames are handed on at the host's
 // pace by makeHandOn (playout.js). A handler that throws is logged and costs its own message only.
 import { makeLink as makeHwcLink } from 'hwc/operator/link.js';

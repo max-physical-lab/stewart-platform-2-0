@@ -1,5 +1,5 @@
-// The crank-level legs bench (panels/legs.js) sends each of its commands through cmd.run (proto/cmd.js), so a command it cannot build is
-// refused by the page's path and a refusal shows on the card's status line; a success clears that line. bench/legs.js exports no
+// The crank-level legs bench (web/control/panels/legs.js) sends each of its commands through cmd.run (web/control/proto/cmd.js), so a command it cannot build is
+// refused by the page's path and a refusal shows on the card's status line; a success clears that line. web/control/bench/legs.js exports no
 // test-only builder (trimMsg, currentMsg had no production caller and are gone).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

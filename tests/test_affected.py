@@ -67,7 +67,7 @@ def test_the_gate_reaches_the_importers_of_importers(repo):
     module's dependents run before the nightly. --depth 1 is the direct set alone."""
     (repo / "pkg/a.py").write_text("A = 2\n")
     assert affected.DEPTH == 2
-    assert pick(repo) == ["test_a.py", "test_b.py"]  # test_b through pkg/b.py: distance 2
+    assert pick(repo) == ["test_a.py", "test_b.py"]  # test_b through pkg.b: distance 2
     assert pick(repo, depth=1) == ["test_a.py"]
     assert pick(repo, depth=-1) == ["test_a.py", "test_b.py"]
 
@@ -151,14 +151,14 @@ def test_a_rebuilt_product_is_changed_until_a_passing_run_stamps_it(repo):
 def test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones_importing_its_users(repo):
     lockfile = (repo / "uv.lock").read_text()
     (repo / "uv.lock").write_text(lockfile.replace('version = "1.0"', 'version = "1.1"'))  # fancylib only
-    assert pick(repo) == ["test_fancy.py", "test_user.py"]  # (test_user: its module pkg/user.py is what changed)
+    assert pick(repo) == ["test_fancy.py", "test_user.py"]  # (test_user: its module pkg.user is what changed)
     (repo / "uv.lock").write_text(lockfile.replace("2.5.4", "2.6.0"))  # numpy: nothing here imports it
     assert pick(repo) == []
 
 
 def test_a_change_to_hwc_alone_selects_the_tests_that_import_it_or_run_web_code(repo):
     (repo / "uv.lock").write_text((repo / "uv.lock").read_text().replace("#aaa", "#bbb"))
-    assert pick(repo) == ["test_hwc.py", "test_js.py", "test_viewer.py"]  # test_js runs a node script that imports web/lib.js
+    assert pick(repo) == ["test_hwc.py", "test_js.py", "test_viewer.py"]  # test_js runs a node script that imports lib.js under web/
 
 
 def test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test(repo, monkeypatch):
@@ -260,7 +260,7 @@ def test_a_red_streak_selects_its_failed_files_beside_the_new_commits(repo, tmp_
     c2 = commit(repo, "c")
     span = f"{c1}..{c2}"
     assert [t.removeprefix("tests/") for t in affected.select(span)] == ["test_fx.py"]
-    carried = affected.carried(state)  # tests/test_bad.py is named but absent from this repo: it selects nothing
+    carried = affected.carried(state)  # test_bad.py is named but absent from this repo: it selects nothing
     assert [t.removeprefix("tests/") for t in affected.select(span, carried)] == ["test_a.py", "test_b.py", "test_fx.py"]
 
     junit.write_text(PASSED)  # run 2 is green: the carried set empties, the state moves to c2

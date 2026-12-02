@@ -13,7 +13,7 @@
 #
 #   npm run test:changed                      # this branch against origin/main
 #   npm run test:changed -- HEAD^             # the last commit (a merge: what it brought)
-#   npm run test:changed -- HEAD web/assets/rig.json --depth 1
+#   npm run test:changed -- HEAD rig.json (generated in web/assets/) --depth 1
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit
 . tools/plat.sh

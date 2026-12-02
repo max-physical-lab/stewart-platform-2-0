@@ -133,7 +133,7 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
     a.send = (s) => sent.push(JSON.parse(s));
     cmd.run(link.send, 'sim', 'pause', { on: true });
     link.send({ type: 'mode', mode: 'idle' });
-    assert.deepEqual(sent.map(({ ask: _ask, ...m }) => m), [{ type: 'sim', action: 'pause', on: true }, { type: 'mode', mode: 'idle' }]); // ask: proto/cmd.js (checked by the stale-refusal tests)
+    assert.deepEqual(sent.map(({ ask: _ask, ...m }) => m), [{ type: 'sim', action: 'pause', on: true }, { type: 'mode', mode: 'idle' }]); // ask: web/control/proto/cmd.js (checked by the stale-refusal tests)
     for (const m of [{ type: 'warming' }, { type: 'hello' }, { type: 'frame', sim: {} }, { type: 'planned' }, { type: 'ranges' },
       { type: 'refused' }, { type: 'error' }, { type: 'throw', throw: 1 }, { type: 'preview', throw: 2 }]) a.say(m);
     assert.deepEqual(got.slice(1).map(([k]) => k), ['warming', 'hello', 'frame', 'plan', 'ranges', 'refused', 'error', 'throw', 'preview']);

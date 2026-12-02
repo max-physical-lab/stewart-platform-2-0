@@ -1,6 +1,6 @@
 // What Balance mode says while it follows a drop (the "What's happening"
 // status of the System panel: {text, tone, say}), from the tracker's state
-// (catch/track.js). Pure: the panel only writes it. Tones: look/kinds.css .sys.
+// (web/control/catch/track.js). Pure: the panel only writes it. Tones: hwc/web/look/kinds.css .sys.
 import { num } from 'hwc/ui/format.js';
 
 export function catchStatus(st, { settle_mm, height = null }) {

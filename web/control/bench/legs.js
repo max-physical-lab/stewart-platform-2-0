@@ -1,6 +1,6 @@
 // The legs bench's logic (the crank-level rig's page): the six-leg table, the commands of its verbs, the run's progress. Pure: no DOM,
-// no socket. The window that shows it is panels/legs.js. A command is [type, action, values] (a verb row's name and its values): the card
-// sends it through cmd.run (proto/cmd.js), which builds the message from the verb's row in hello.verbs (its bounds are the host's, not
+// no socket. The window that shows it is web/control/panels/legs.js. A command is [type, action, values] (a verb row's name and its values): the card
+// sends it through cmd.run (web/control/proto/cmd.js), which builds the message from the verb's row in hello.verbs (its bounds are the host's, not
 // copied here). What stays here is what no verb row declares: a theta (the rig-typed `target`), a script's peak (deg/s), the run shapes.
 // The move's limits are the host's (hello.moveLimits, host/session/hostframe.py), passed in. The *Msg builders are the same commands
 // built by cmd.build (the wire, for the golden table and the tests).

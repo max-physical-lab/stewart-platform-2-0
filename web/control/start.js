@@ -6,7 +6,7 @@ import { codeLoaded, draw, finish, startup } from './loader.js';
 import { readinessRouter } from './earlyready.js';
 
 // The model is tessellated for fabrication (1.3 M triangles; the bearings alone 0.7 M): the page draws it simplified within
-// 0.3 % of each part's extent (0.07 mm on a bearing; hwc/shared/simplify.js), a fraction of the triangles, no visible change.
+// 0.3 % of each part's extent (0.07 mm on a bearing; hwc/web/shared/simplify.js), a fraction of the triangles, no visible change.
 const SIMPLIFY = 0.003;
 
 // Startup (loader.js draws each stage as it goes): the host's line opens at

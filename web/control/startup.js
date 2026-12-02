@@ -2,7 +2,7 @@
 // loading, from the signals themselves, never guessed or animated. Stages run
 // in order or side by side (the host's line opens while the files download);
 // each is pending, active, done or failed, and moves only as its signal does:
-// bytes over the files' sizes (bytes(): ../fetchbytes.js), steps over steps
+// bytes over the files' sizes (bytes(): hwc/web/shared/fetchbytes.js), steps over steps
 // (steps(): the host's build, host/base/progress.py), else nothing until it ends.
 // note() is progress without a fraction (a page file arrived), wait() a word
 // that is none (the host not reachable yet: retrying); reopen() takes a stage

@@ -5,7 +5,7 @@
 // (setRefusalSink, page.js: refusals.js, the same route as the host's). A call that refuses on purpose says so: `{quiet: reason}` drops
 // the refusal only before the verb rows have arrived (the first hello); no sink and no onRefused throws. Nothing else in web/control
 // builds a `type`. Each ask is stamped with its sequence (`ask`, a positive int): the host echoes it in its refusal, and a refusal ends only
-// the ask it names (proto/inflight.js refuse), so a late refusal of an older ask ends nothing.
+// the ask it names (web/control/proto/inflight.js refuse), so a late refusal of an older ask ends nothing.
 import { haveRows, rowOf, verbMsg } from '../verbmsg.js';
 import { inflight } from './inflight.js';
 import { askKey } from './confirm.js';

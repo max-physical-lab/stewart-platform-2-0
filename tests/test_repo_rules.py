@@ -2,16 +2,19 @@
 
 2. Every .py/.js/.mjs/.c/.h/.sh file is at most 500 lines (split by responsibility, never a class into mixins to fit).
 6. The agent page (web/index.html, web/main.js) takes no input, nor do the
-   modules it shares with the other pages; no page runs IK (web/kin/platform.js,
-   the slider preview's JS IK, is gone: the pages draw the host's joint vectors).
+   modules it shares with the other pages; no page runs IK (the slider preview's
+   JS IK is gone: the pages draw the host's joint vectors).
 """
 
 from __future__ import annotations
 
 import ast
+import io
+import posixpath
 import re
 import subprocess
 import sys
+import tokenize
 import tomllib
 from pathlib import Path
 
@@ -166,7 +169,7 @@ def test_hwc_is_a_git_pin_on_main() -> None:
     assert "hwc" in main_sources and "path" not in main_sources["hwc"], f"hwc is a path source on origin/main: pin a git rev ({main_sources.get('hwc')})"
 
 
-# kin/platform.js was the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
+# the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
 IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(?\s*|\bsrc\s*=\s*)['"]([^'"]+)['"]""")
 PLATFORM = ROOT / "web/shared/kin/platform.js"
 
@@ -192,7 +195,7 @@ def test_import_detector_sees_imports() -> None:
 
 
 def test_no_page_runs_ik() -> None:
-    """The JS IK is gone: kin/platform.js does not exist and no page names it. Pages draw the host's joint
+    """The JS IK is gone: its module does not exist and no page names it. Pages draw the host's joint
     vectors (the frame's q, host.targetJoints, POST /api/place); a ghost's plate is placed from the pose."""
     assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/rules/place.py answers)"
     users = set()
@@ -391,3 +394,87 @@ def test_wall_clock_limits_under_a_second_are_timing_tests() -> None:
                 continue
             bad += [f"{f}:{a.lineno}" for a in ast.walk(fn) if isinstance(a, ast.Assert) and _reads_wall_clock(a.test) and _literal_sub_second_limit(a.test)]
     assert not bad, f"sub-second wall limits (mark the test timing, or derive the bound): {bad}"
+
+
+# A file reference in a code comment or docstring must land on a tracked file (audit-3 duplication:7: 300-odd citations had moved
+# or were shortened to a name only their own directory resolved). Resolved from the repo root or from the citing file's directory,
+# or, for hwc's modules, from the installed package's parent (hwc/web/...). Generated outputs are not tracked: name them in prose.
+PATH_CITE = re.compile(r"(?<![\w./:@+-])((?:\.\./)*(?:[A-Za-z0-9_.\-]+/)+[A-Za-z0-9_.\-]+\.(?:py|js|mjs|c|h|sh|json|md|html|css|step|"
+                       r"toml|txt|csv|yaml|yml|ts|stl|glb|xml|plist|service|pyi)(?:\.gz|\.in)?)(?![\w/])")
+
+
+def _c_like_comments(src: str) -> list[tuple[int, str]]:
+    """(line, text) of each // and /* */ comment, skipping string and template literals (C, JS)."""
+    out: list[tuple[int, str]] = []
+    i, line, n = 0, 1, len(src)
+    while i < n:
+        c = src[i]
+        if c == "\n":
+            line += 1
+        elif src.startswith("//", i):
+            end = src.find("\n", i)
+            end = n if end < 0 else end
+            out.append((line, src[i:end]))
+            i = end
+            continue
+        elif src.startswith("/*", i):
+            end = src.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append((line, src[i:end]))
+            line += src.count("\n", i, end)
+            i = end
+            continue
+        elif c in "\"'`":
+            j = i + 1
+            while j < n and src[j] != c and not (src[j] == "\n" and c != "`"):
+                j += 2 if src[j] == "\\" else 1
+            line += src.count("\n", i, j)
+            i = j + 1
+            continue
+        i += 1
+    return out
+
+
+def _py_comments(src: str) -> list[tuple[int, str]]:
+    """(line, text) of each # comment and each docstring (module, class, function)."""
+    out = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.COMMENT]
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body \
+                and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant) \
+                and isinstance(node.body[0].value.value, str):
+            out.append((node.body[0].lineno, node.body[0].value.value))
+    return out
+
+
+def _sh_comments(src: str) -> list[tuple[int, str]]:
+    return [(n, m.group(1)) for n, ln in enumerate(src.splitlines(), 1) if (m := re.search(r"(?:^|\s)(#.*)$", ln))]
+
+
+def stale_citations() -> list[str]:
+    """`file:line -> ref` for each cite in a comment or docstring that resolves neither from the repo root, nor from its own
+    directory, nor (hwc/...) under the installed hwc package."""
+    tracked_files = set(tracked_all())
+    hwc_parent = hwc_web().parent.parent  # .../site-packages: hwc/web/... lives here
+    bad = []
+    for f in tracked(".py", ".js", ".mjs", ".c", ".h", ".sh"):
+        src = (ROOT / f).read_text(encoding="utf-8")
+        comments = _py_comments(src) if f.endswith(".py") else _sh_comments(src) if f.endswith(".sh") else _c_like_comments(src)
+        for line, text in comments:
+            for ref in PATH_CITE.findall(text):
+                ok = posixpath.normpath(ref) in tracked_files or posixpath.normpath(posixpath.join(posixpath.dirname(f), ref)) in tracked_files
+                if not ok and ref.startswith("hwc/"):
+                    ok = (hwc_parent / ref).is_file()
+                if not ok:
+                    bad.append(f"{f}:{line} -> {ref}")
+    return bad
+
+
+def tracked_all() -> list[str]:
+    return subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+
+
+def test_code_comments_cite_existing_files() -> None:
+    """A comment or docstring that names a file names one that is tracked: the reader following it lands on a real file
+    (audit-3 duplication:7). Repoint the cite to the file's repo path, or drop the path if the file is gone."""
+    bad = stale_citations()
+    assert not bad, f"comments cite files that do not exist (repoint to the repo path, or drop the path): {bad}"

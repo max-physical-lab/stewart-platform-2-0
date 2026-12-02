@@ -1,7 +1,7 @@
-// The design tokens (look/tokens.css) as a contract: every var(--x) of the look sheets and every
+// The design tokens (hwc/web/look/tokens.css) as a contract: every var(--x) of the look sheets and every
 // token('--x') read by the shared modules names a variable that exists (tokens.css, a component's own
 // declaration in look/, or one a script sets), tokens.css and the look sheets use only the two font
-// weights (400, 600) and no hard-coded color outside tokens.css, and shared/tokens.js caches a read
+// weights (400, 600) and no hard-coded color outside tokens.css, and hwc/web/shared/tokens.js caches a read
 // until the theme changes.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';

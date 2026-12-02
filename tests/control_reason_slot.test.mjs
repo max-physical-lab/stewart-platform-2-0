@@ -1,4 +1,4 @@
-// B4: a window has one reason line (notice/index.js reasonSlot). Its cards take lanes ranked top to bottom; the top-most lane that
+// B4: a window has one reason line (web/control/notice/index.js reasonSlot). Its cards take lanes ranked top to bottom; the top-most lane that
 // holds a reason is the line's words, and no card has a line of its own in the DOM.
 import assert from 'node:assert/strict';
 import test from 'node:test';

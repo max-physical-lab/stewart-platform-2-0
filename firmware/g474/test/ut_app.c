@@ -1,4 +1,4 @@
-/* fw_app (core/fw_app.c) over a mock port: the PC's commands reach the core and each gets its REPLY (the core's refusal text
+/* fw_app (firmware/g474/core/fw_app.c) over a mock port: the PC's commands reach the core and each gets its REPLY (the core's refusal text
  * included), the ack and TARGET counts reach STATUS, STATUS and HEALTH carry the chip's identity and state, and a host session that
  * ended mid-frame does not glue its half to the next session's first command. The frames are built and checked with the wire's own
  * CRC and COBS, and the layouts below are fw_wire.c's (the Python parity tests pin the bytes). The core is kept off ON here (that needs

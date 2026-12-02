@@ -1,5 +1,5 @@
 // The control page's own builders: the tag helper (the data-verb / data-widget parity hook), the settled and shut transitions,
-// and the band slider (the Target sliders' walls, band.js). Every other builder is hwc's ui kit (hwc/ui/index.js), re-exported
+// and the band slider (the Target sliders' walls, band.js). Every other builder is hwc's ui kit (hwc/web/ui/index.js), re-exported
 // here so the panels keep importing them from this file.
 // Busy (hwc busy.js): a command that asks (inflight) paints its control busy through busyAnnounce(node, text, name), which also says the
 // start and the end once each on the page's status region. A busy control swallows its clicks until its ask resolves: a frame shows the
@@ -20,7 +20,7 @@ export function tag(node, verb, widget) {
   return node;
 }
 
-// Apply a change without its transitions (look/components.css .settling): a
+// Apply a change without its transitions (hwc/web/look/components.css .settling): a
 // state restored at load appears as it is instead of playing its fold. The
 // style is flushed inside, so the change is already in place when the
 // transitions return (frame-independent: a hidden tab draws no frames).
@@ -35,7 +35,7 @@ export function settled(apply) {
   }
 }
 
-// Open or shut a .fold region (look/components.css): it animates; shut, it is
+// Open or shut a .fold region (hwc/web/look/components.css): it animates; shut, it is
 // inert (no focus, no clicks) at once, though it stays visible while closing.
 export function shut(region, closed) {
   region.classList.toggle('shut', closed);

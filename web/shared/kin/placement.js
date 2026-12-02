@@ -1,7 +1,7 @@
 // Where every part is, for this machine: part id -> {R,t} at a pose and a joint vector the host solved (frames,
 // /api/place, recorded runs: host/served/realframe.py, host/rules/place.py). The pages compose the forward chain (no IK in the
-// browser, CLAUDE.md rule 6) with hwc's tree FK (hwc/shared/kin/fk.js) over rig.json read as a robot by hwc's v1
-// adapter (kin/rigv1.js): the plate (the base, euler6 about rig.platform.center), each leg a chain of 6 bodies,
+// browser, CLAUDE.md rule 6) with hwc's tree FK (hwc/web/shared/kin/fk.js) over rig.json read as a robot by hwc's v1
+// adapter (hwc/web/shared/kin/rigv1.js): the plate (the base, euler6 about rig.platform.center), each leg a chain of 6 bodies,
 // gearbox pulleys (rig.legs[i].drive) turning at gain × the crank. What is Stewart's stays here: the plate with its
 // bolted mounts from the pose alone (`bolted`), and one leg's chain (`chain`, the slider ghost's).
 import { compose, poseT, screw, T_ID, unit } from 'hwc/shared/kin/math.js';
@@ -35,7 +35,7 @@ export const rigidSets = (rig) => setsOf(fromRigV1(rig));
 // poseT(pose)·home and mount i, bolted to it, poseT(pose)·M_i (rig.json
 // legs[i].mount: from its CAD placement to pose 0), as space/tracked_platform.py
 // Placement puts them at a solved pose (the control page's slider ghost draws
-// these at once, the legs when the host answers: control/ghost.js).
+// these at once, the legs when the host answers: web/control/ghost.js).
 export function bolted(rig, pose) {
   const Tp = poseT(pose, rig.platform.center);
   return { plate: compose(Tp, T(rig.platform.home)), mounts: rig.legs.map((g) => compose(Tp, T(g.mount))) };

@@ -1,4 +1,4 @@
-// hwc/ui/format.js (the kit's num, the readouts the control page prints): live numbers keep one length over the ranges the
+// hwc/web/ui/format.js (the kit's num, the readouts the control page prints): live numbers keep one length over the ranges the
 // control page shows, so nothing beside them moves as they change.
 import assert from 'node:assert/strict';
 import test from 'node:test';

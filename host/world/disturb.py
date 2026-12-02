@@ -17,7 +17,7 @@ so the metrics are the same at any timescale or wall speed, and a function of th
 time alone, not of when the response opened): the true pose less the pose the drives
 are told, the drives' peak torque share, the firmware's fault, the ball; with a Space
 of its own, whether the machine stayed in the nominal motion space
-(host/safety/nominal.py: joints and the meshes' margin, without the operational
+(space/stops.py kinematic: joints and the meshes' margin, without the operational
 error ball: where the machine is, not where a command may go).
 """
 

@@ -14,7 +14,7 @@
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
 // One card, one closure: the shot, the world and the gate are written by every control here, so the card stays whole (its pad, the
-// physical sliders and the distance words are the modules catch/pad.js and catch/range.js: neither holds a shot or the world).
+// physical sliders and the distance words are the modules web/control/catch/pad.js and web/control/catch/range.js: neither holds a shot or the world).
 import { policy } from '../policy.js';
 import { num, show } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
@@ -42,7 +42,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   tag(kind.root, 'sim.kind', 'pitcher.kind');
   let shot = { ...presets(null).drop1[1] }, envelope = null, world = null, timer = 0;
 
-  // the aim pad (catch/pad.js): the card's shot goes to it; its aim and side come back as the shot's own
+  // the aim pad (web/control/catch/pad.js): the card's shot goes to it; its aim and side come back as the shot's own
   const aimPad = pitchPad(plate, { onAim: (xy) => set({ ...shot, aim: xy }), onAzimuth: (deg) => set({ ...shot, azimuth: deg }) });
 
   const preset = select('', [['', 'preset…'], ...Object.entries(presets(null)).map(([k, [t]]) => /** @type {[string, string]} */ ([k, t]))], '', (k) => {
@@ -163,7 +163,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       badge.className = `badge ${t.verified ? 'good' : 'warn'}`;
       onPreview(t);
     },
-    status, // the window's one status line (window/defineWindow.js)
+    status, // the window's one status line (web/control/window/defineWindow.js)
     failed: (msg, action) => { failMsg(msg); if (action === 'preview') onPreview(null); }, // a refused preview: no arc
   };
 }

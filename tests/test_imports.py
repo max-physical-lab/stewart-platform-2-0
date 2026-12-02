@@ -1,6 +1,6 @@
 """Smoke test: every Python module of the repo's packages imports.
 
-A module nobody imports can rot unseen (catching/tilt.py imported a deleted
+A module nobody imports can rot unseen (one such module imported a deleted
 module and called deleted methods for weeks: nothing imported it). This only
 imports; it runs nothing. A `__main__` module is the command line itself and
 runs it on import (space/__main__.py exits through sys.exit), so it is only

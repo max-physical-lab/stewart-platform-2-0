@@ -1,9 +1,9 @@
-// The window contract (Phase 4). A window is bound once to its registry entry (window/registry.js) with the handlers the page calls:
-//   gate    fn()                        applies the gate's reasons (why(kind), gate/gate.js) to the window's locks; every window has one
+// The window contract (Phase 4). A window is bound once to its registry entry (web/control/window/registry.js) with the handlers the page calls:
+//   gate    fn()                        applies the gate's reasons (why(kind), web/control/gate/gate.js) to the window's locks; every window has one
 //   refused fn(text, action, type)      a refusal of a command it owns (route): its words, where the operator sees them; every window has one
 //   cancel  fn() | null                 Escape / a dropped draft (the router's cancel), where the window has one
 //   status  {set(text, kind), clear()}  the window's one status slot (notice policy consumes it through this interface only)
-// The bus steps (hello, frame) are declared once, in the registry (window/registry.js BUS) and wired by main.js's steps: not members here.
+// The bus steps (hello, frame) are declared once, in the registry (web/control/window/registry.js BUS) and wired by main.js's steps: not members here.
 // A binding that misses a member, or names one the contract does not have, throws: the page does not start with a window half-declared.
 // A window is bound once: a second bind of its id throws (makeBinder keeps the set; the page has one binder).
 import { WINDOWS } from './registry.js';

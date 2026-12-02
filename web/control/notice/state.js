@@ -1,4 +1,4 @@
-// Form 3, the state word: a readout's text in a node with no role, and the kit's busy announcer (notice/index.js lists the five forms).
+// Form 3, the state word: a readout's text in a node with no role, and the kit's busy announcer (web/control/notice/index.js lists the five forms).
 import { arming, busy, busyAnnounce, isBusy, put } from '../ui.js';
 
 /**

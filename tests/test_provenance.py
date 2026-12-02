@@ -1,4 +1,4 @@
-"""web/assets/provenance.json (source/provenance.py): who made each product
+"""provenance.json (generated in web/assets/) (source/provenance.py): who made each product
 from what; a reader refuses a product whose inputs or terms changed since,
 and takes one without a record as it is."""
 
@@ -115,7 +115,7 @@ def test_the_build_reads_no_doc_key():
 
 
 def test_an_upgrade_reads_the_inputs_of_the_checkout_that_holds_the_file(tmp_path):
-    other = tmp_path / "deploy"  # another checkout: its own cad/x.json, not this one's
+    other = tmp_path / "deploy"  # another checkout: its own cad output, not this one's
     (other / "cad").mkdir(parents=True)
     (other / "web" / "assets").mkdir(parents=True)
     (other / "cad" / "x.json").write_text('{"r": 1, "note": "old"}')

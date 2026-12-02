@@ -1,4 +1,4 @@
-// The desk's layout on happy-dom (win/desk.js), behaviourally: a window's floor is its layout's min (the narrow view's own), a squeezed
+// The desk's layout on happy-dom (web/control/win/desk.js), behaviourally: a window's floor is its layout's min (the narrow view's own), a squeezed
 // window's body scrolls (its max height), the safety window stays above the others, and in the narrow view the instruments are tiles in
 // the strip. happy-dom has no layout, so a window's box is synthetic: its height from its size, its width from its inline style (the stub
 // below); ready() runs the desk's arrange pass synchronously, so each test reads the layout it made.

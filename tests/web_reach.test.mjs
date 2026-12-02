@@ -121,7 +121,7 @@ test('legal reach: the control page (not a root) may import the kit; a bare CDN 
   });
   try { assert.deepEqual(await findings(dir), []); } finally { rmSync(dir, { recursive: true, force: true }); }
 });
-// Each case is one module (web/shared/bad.js, or web/look/bad.js) plus what it needs, that breaks the check one way: it must be named.
+// Each case is one module (bad.js under web/shared/ or web/look/) plus what it needs, that breaks the check one way: it must be named.
 const BROKEN = {
   ...Object.fromEntries(KIT_FILES.map((f) => [`the absolute path of ${f.split(sep).pop()}`, { [BAD]: `import '${f}';` }])),
   'the bare name through the alias (hwc/)': { [BAD]: "import 'hwc/ui/index.js';" },

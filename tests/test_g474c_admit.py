@@ -1,6 +1,6 @@
 """B6, what a TARGET may ask, over the wire: the hardened app decodes host/link/wire.py bytes and a bad angle is a fault with
 the reason in the STATUS text (the targets held), a late frame is dropped, a step is cut to the certified speed. The firmware's
-crank envelope must be the one of the certified motion space (web/assets/motion_space.json)."""
+crank envelope must be the one of the certified motion space (motion_space.json (generated in web/assets/))."""
 
 from __future__ import annotations
 

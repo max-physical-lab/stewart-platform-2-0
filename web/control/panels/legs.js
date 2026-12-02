@@ -1,7 +1,7 @@
 // The legs bench's card on the playground (the crank-level rig: frame.legs is there, the desk gets the card). Motion only: six legs' theta,
 // command and difference; a run (arrive, roundtrip to a theta, pause, resume) and a move of all six. The calibration writes (the trim per
-// leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
-// the host's verb rows (through cmd.run, proto/cmd.js); this file is the DOM only. The host answers with frame.legs.note.
+// leg, the working current) are the Calibrate card's (web/control/calibrate/legs.js): one owner per write. Every message is built on
+// the host's verb rows (through cmd.run, web/control/proto/cmd.js); this file is the DOM only. The host answers with frame.legs.note.
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { button, el, num, numberField, show, table } from '../ui.js';
@@ -22,7 +22,7 @@ const limitsProblem = (lim) => {
   return null;
 };
 
-/** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
+/** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function legsPanel(desk, send, gate = openGate()) {
   const say = inlineNote(1); // the bench's line (form 1): a refusal is alert, a limit or note is not
   say.root.classList.add('line');

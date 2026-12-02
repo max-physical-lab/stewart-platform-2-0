@@ -1,8 +1,8 @@
 /* The diagnosis words' text, as a function of the chip's own state (plain C99, no HAL: the board and the emulator build it alike).
  *
  * LOG! (the console's last lines, the load and delivery counters, the watchdog's registers) is assembled here from a fw_diag the caller
- * fills: the board from its counters (src/hal_core.c, hal_stall.c, usb_link.c, the IWDG registers), the emulator from its own models
- * (test/sim_app.c). A field the caller does not model is 0; nothing here invents a value. The console history is the ring of the lines the
+ * fills: the board from its counters (firmware/g474/src/hal_core.c, hal_stall.c, usb_link.c, the IWDG registers), the emulator from its own models
+ * (firmware/g474/test/sim_app.c). A field the caller does not model is 0; nothing here invents a value. The console history is the ring of the lines the
  * core's console said (fw_hist), kept by whoever emits them: the board's hal_uart.c, the emulator's sim_app.c.
  */
 #ifndef FW_DIAG_H

@@ -13,7 +13,7 @@
 
 Every write names its --by (in the rev's reason; the store records this host and pid). `restamp` moves the geometry stamp to the rig's
 numbers. `restore` takes the rev `status` showed (--expect-rev) and is refused if the file moved since. `--rig` is rig.json (default:
-web/assets/rig.json, core/rig.py rig_of). Nothing here opens a serial port. Every write goes through CalStore, which refuses it while a hub holds this calibration file
+rig.json (generated in web/assets/), core/rig.py rig_of). Nothing here opens a serial port. Every write goes through CalStore, which refuses it while a hub holds this calibration file
 (the hub's marker beside it, CalStore.held_path): the hub has the calibration in memory, so its calrun.* verbs are the write then."""
 
 from __future__ import annotations

@@ -3,11 +3,11 @@
     collide cad | <pose> …   collision report at each pose from zero (pose 0):
                              part names, kinds, clearances
     limits [out.json]        sweep every joint's geometric range and the partners
-                             of A and R3 at the clearance -> web/assets/joint_limits.json
+                             of A and R3 at the clearance -> joint_limits.json (generated in web/assets/)
     clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
                              pair -> web/assets/clearance.npz (space/cleartables.py; kept
                              when the file was made from the same inputs and code)
-    space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
+    space [--workers N] [out.json]   the extremes and home -> motion_space.json (generated in web/assets/)
                              --explorers K --explore-n N: K random trees of
                              N steps each (default K 6, N 400: the assets' search; trees 1–6 are its
                              trees, grown further); another K or N writes nowhere in web/assets

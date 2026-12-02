@@ -15,7 +15,7 @@ import { inflight } from '../proto/inflight.js';
 // the session's timescale, its measured ceiling or null).
 export function makeRate({ pause, onRate, gate }) {
   // the track's top, log2 of hello.sim.kMax (configure): declared before the slider whose limit reads it
-  let logMax = 2, kMax = null, top = 2, held = false; // top: the ceiling, log2; held: a hand on it (the asked rate: proto/inflight.js)
+  let logMax = 2, kMax = null, top = 2, held = false; // top: the ceiling, log2; held: a hand on it (the asked rate: web/control/proto/inflight.js)
   const sl = slider({ label: { text: 'time scale (log2)', hidden: true }, min: LO, max: 2, step: 0.01, value: 0, readout: 'none',
     valuetext: (x) => rateText(2 ** x), attrs: { id: 'rate' }, limit: (x) => settle(x, logMax),
     onInput: (x) => show_(2 ** x), onChange: (x) => ask(x) });

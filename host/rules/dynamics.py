@@ -4,7 +4,7 @@
 
 The host plans motion within what the drives can do (host/rules/plan.py) and
 needs these where the platform is. It reads them off its own copy of the
-MuJoCo model (web/assets/stewart.xml, the drive inertia as the cranks'
+MuJoCo model (stewart.xml (generated in web/assets/), the drive inertia as the cranks'
 armature as plant/plant.py builds it; no ball): the tree's mass matrix
 and bias forces, reduced onto the cranks through the loop closures.
 

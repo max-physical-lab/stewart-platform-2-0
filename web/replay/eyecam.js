@@ -1,10 +1,10 @@
 // The replay page's live camera window: the camera's picture (eyeview.js)
-// in a floating dark panel (look/kinds.css .floating: a grip in its title, a
+// in a floating dark panel (hwc/web/look/kinds.css .floating: a grip in its title, a
 // higher lift than the docked ones): drag it by its title, collapse it to
 // the title, widen it from its corner. Where it is, its width and whether it
 // is open are remembered in this browser (a convenience: it works without).
 // The control page puts the same picture in a window of its desk instead
-// (panels/camera.js).
+// (web/control/panels/camera.js).
 import { eyeView } from '../control/eyeview.js';
 import { el, settled, shut } from '../control/ui.js';
 import { store } from 'hwc/ui/dom.js';
@@ -31,7 +31,7 @@ const remember = (state) => store.set(KEY, state);
 export function eyeCam(app) {
   const cam = app.rig.camera;
   const [rw, rh] = cam.resolution;
-  // its width: the dock's (--dock-w, look/tokens.css) or the default; the user's own (recalled) wins below
+  // its width: the dock's (--dock-w, hwc/web/look/tokens.css) or the default; the user's own (recalled) wins below
   const dock = getComputedStyle(document.documentElement).getPropertyValue('--dock-w');
   const saved = recall();
   const state = { x: 288, y: 56, w: dockWidth(dock), open: true,
@@ -42,7 +42,7 @@ export function eyeCam(app) {
     el('span', { class: 'grip', 'aria-hidden': 'true' }), toggle);
   const view = el('div', { class: 'eyecam-view', title: 'drag the corner to resize' }, eye.canvas,
     el('p', {}, `${rw}×${rh} · lens ${cam.fov_deg}° ${cam.fov_axis} · pinhole, no refraction`));
-  // folds both ways to its title (look/components.css .fold.x); the view keeps its size meanwhile
+  // folds both ways to its title (hwc/web/look/components.css .fold.x); the view keeps its size meanwhile
   const body = el('div', { class: 'fold x' }, el('div', {}, view));
   const root = el('section', { class: 'panel eyecam floating' }, title, body);
   document.body.append(root);

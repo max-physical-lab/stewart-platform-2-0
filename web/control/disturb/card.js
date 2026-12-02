@@ -142,7 +142,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
         li.className = !e.metrics.done ? 'open' : e.metrics.survived ? 'ok' : 'bad';
       });
     },
-    status, // the window's one status line (window/defineWindow.js)
+    status, // the window's one status line (web/control/window/defineWindow.js)
     failed,
   };
 }

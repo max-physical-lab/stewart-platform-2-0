@@ -3,7 +3,7 @@ host/session/scripts.py `Script`, at rest on home at both ends (a smoothstep fad
 roll, pitch, yaw deg); one number is every axis.
 
   wave(amp, hz, secs, mix, seed, ramp)   per axis a sum of `mix` sines at hz, hz·φ, hz·φ², … (φ the golden ratio: never in step)
-  brown(amp, fc, secs, seed, ramp)       Brownian noise (1/f², rl/colored.py) low-passed at `fc` Hz
+  brown(amp, fc, secs, seed, ramp)       Brownian noise (1/f², a colored-noise helper) low-passed at `fc` Hz
   chirp(amp, f0, f1, secs, ramp)         a sine sweeping f0 -> f1 Hz on every axis given
 
 Discrete motion is the host's `move` (host/served/realmove.py), not a script. How fast a script may turn a crank is the one speed rule of a

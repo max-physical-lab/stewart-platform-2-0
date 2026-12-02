@@ -1,5 +1,5 @@
 """The pages draw a pose from the joint vector the host sends (CLAUDE.md
-rule 6: no IK in the browser): hwc's tree FK (hwc/shared/kin/fk.js) over rig.json read by the v1 adapter
+rule 6: no IK in the browser): hwc's tree FK (hwc/web/shared/kin/fk.js) over rig.json read by the v1 adapter
 (rigv1.js fromRigV1), run by node,
 puts every part where space/tracked_platform.py Placement puts it from the same
 joints (the plate at the pose, each leg body on its forward chain, the
