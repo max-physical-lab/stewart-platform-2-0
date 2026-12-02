@@ -69,7 +69,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="pause the run (holds where it stands; the one script clock on both rigs)"),
     Verb("script", "resume", drives=True, power="on", rigs=BOTH, cli="script resume",
          summary="resume the run (the one script clock on both rigs)"),
-    Verb("stopScript", None, lease="free", paused_ok=True, stop_now=True, stop=True, widget="script.stop", cli="stop-script", summary="end the running script"),
+    Verb("stopScript", None, rigs=BOTH, lease="free", paused_ok=True, stop_now=True, stop=True, widget="script.stop", cli="stop-script", summary="end the running script"),
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose box?:vec"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes"),
     # ---- the simulated world ----

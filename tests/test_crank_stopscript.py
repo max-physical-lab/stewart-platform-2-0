@@ -114,3 +114,14 @@ def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeyp
     assert np.array_equal(e.c_deg, held)
     # the next trim starts from the applied zero (calwrites.trim reads eng.zero_deg as its base)
     assert np.allclose(e.zero_deg, applied)
+
+
+def test_stopscript_is_a_row_on_the_crank_rig_so_the_host_admits_the_stop_a_crank_run_needs():
+    """The script row runs on both rigs (verbtable `script`: rigs=BOTH), so a crank page can start a run; its Stop must be admitted
+    there too, or the run cannot be stopped (admit_common: not_on_rig). The crank handler is scriptverb.stop_script (pinned above)."""
+    from host.contract import verbs
+
+    row = verbs.find({"type": "stopScript"})
+    assert row is not None and verbs.CRANK in row.rigs and verbs.PLATFORM in row.rigs
+    assert verbs.allowed(row, "real", verbs.CRANK) is None
+    assert verbs.allowed(row, "emu", verbs.CRANK) is None

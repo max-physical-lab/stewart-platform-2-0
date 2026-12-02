@@ -269,6 +269,21 @@
     "summary": "resume the run (the one script clock on both rigs)"
   },
   {
+    "type": "stopScript",
+    "action": null,
+    "lease": "free",
+    "urgent": false,
+    "widget": "script.stop",
+    "cli": "stop-script",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": true,
+    "stop": true,
+    "power": "any",
+    "args": {},
+    "summary": "end the running script"
+  },
+  {
     "type": "fw",
     "action": "log",
     "lease": "lease",
@@ -762,21 +777,6 @@
         }
       }
     }
-  },
-  {
-    "type": "stopScript",
-    "action": null,
-    "lease": "free",
-    "urgent": false,
-    "widget": "script.stop",
-    "cli": "stop-script",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": true,
-    "stop": true,
-    "power": "any",
-    "args": {},
-    "summary": "end the running script"
   },
   {
     "type": "ranges",

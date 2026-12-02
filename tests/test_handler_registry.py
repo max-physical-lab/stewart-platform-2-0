@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # the pages' rows, one per (type, action), by which machine's row wins a key that differs by rig (calrun.trim: the crank rig needs on)
 CRANK_FIRST = (("real", "crank-level"), ("real", "platform"), ("emu", "platform"))  # tests/verb_rows.json
 PLATFORM_FIRST = (("real", "platform"), ("emu", "platform"), ("real", "crank-level"))  # tests/verb_rows_platform.json
+CRANK_PAGE = (("real", "crank-level"),)  # the crank rig's own page: its hello rows only (the emulator is always the platform rig): tests/verb_rows_crank.json
 
 
 def page_rows(order=CRANK_FIRST) -> dict:
@@ -91,6 +92,8 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
     assert {(r["type"], r["action"]): r for r in pinned} == page_rows()
     platform = json.loads((ROOT / "tests" / "verb_rows_platform.json").read_text())
     assert {(r["type"], r["action"]): r for r in platform} == page_rows(PLATFORM_FIRST)
+    crank = json.loads((ROOT / "tests" / "verb_rows_crank.json").read_text())
+    assert {(r["type"], r["action"]): r for r in crank} == page_rows(CRANK_PAGE)
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
@@ -156,3 +159,4 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
 if __name__ == "__main__":
     (ROOT / "tests" / "verb_rows.json").write_text(json.dumps(list(page_rows().values()), indent=2) + "\n")
     (ROOT / "tests" / "verb_rows_platform.json").write_text(json.dumps(list(page_rows(PLATFORM_FIRST).values()), indent=2) + "\n")
+    (ROOT / "tests" / "verb_rows_crank.json").write_text(json.dumps(list(page_rows(CRANK_PAGE).values()), indent=2) + "\n")
