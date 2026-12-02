@@ -482,7 +482,5 @@ class RealLive:
                 if not batch:
                     self._stopping = False
                     return
-            why = self._run(*batch[0])  # one send for the batch; the page of each other Stop is told what this one was (nothing: it went)
-            for page, msg in batch[1:]:
-                if why is not None and page is not None:
-                    self._out(realcmd.refused(msg, why, page))
+            for page, msg in batch:  # every message runs, in order (a Stop is idempotent: a duplicate is harmless); _run tells its page a refusal
+                self._run(page, msg)
