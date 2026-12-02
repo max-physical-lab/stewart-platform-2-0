@@ -29,6 +29,22 @@ from host.served import reallive
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text())
 
+STALL_S = 120.0  # s with no new message at all before a wait is a failure: a loaded machine still makes progress, a stuck emulator does not
+
+
+class Stall:
+    """A wait on the emulator's own thread, bounded by progress rather than by a wall-clock deadline: `tick(n, why)` fails only when the
+    message count `n` has not moved for STALL_S. (A fixed deadline failed a wait that was progressing, on a loaded felix.)"""
+
+    def __init__(self) -> None:
+        self.n, self.at = -1, time.monotonic()
+
+    def tick(self, n: int, why: str) -> None:
+        if n != self.n:
+            self.n, self.at = n, time.monotonic()
+        assert time.monotonic() - self.at < STALL_S, why
+
+
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 
 
@@ -47,9 +63,9 @@ def session():
     live.start()
     live.gate.watch(True)
     try:
-        end = time.monotonic() + 120
+        stall = Stall()
         while not any(m.get("type") == "frame" and "sim" in m for m in list(out)):  # the emulator's first world report is in
-            assert time.monotonic() < end, "no frame with the simulated world"
+            stall.tick(len(out), "no frame with the simulated world")
             time.sleep(0.05)
         frame = next(m for m in list(out) if m.get("type") == "frame" and "sim" in m)
         yield json.loads(json.dumps(live.hello())), json.loads(json.dumps(frame)), live, out, lease
@@ -86,12 +102,12 @@ def test_a_running_script_frame_matches_the_schema(session):
     _, _, live, out, lease = session
     lease.take(7, {"type": "claim"})
     since = len(out)
-    assert live.command({"type": "script", "name": "sway"}, 7) is True
+    assert live.command({"type": "script", "name": "wave"}, 7) is True
     checked, running, idx = 0, False, since
-    end = time.monotonic() + 90
+    stall = Stall()
     while not running:
-        assert time.monotonic() < end, "no frame with frame.host.script"
         msgs = list(out)
+        stall.tick(len(msgs), "no frame with frame.host.script")
         refused = [m for m in msgs[since:] if m.get("type") == "refused"]
         assert not refused, refused
         for m in msgs[idx:]:

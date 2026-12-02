@@ -27,7 +27,9 @@ async def _enabled(c, hub, live):
     return ws
 
 
-def test_balance_without_secs_is_refused_and_nothing_starts():
+def test_balance_without_secs_is_refused_and_nothing_starts(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))  # the balance's readiness reads the calibration file: none of the checkout's
+
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             live.stage_max = "S1"
