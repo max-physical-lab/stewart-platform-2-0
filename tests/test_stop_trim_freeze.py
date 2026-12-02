@@ -10,7 +10,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.served.stopadmission import TrimFreeze
-from tests.livestub import stops_for
+from tests.livestub import session_stub, stops_for
 
 from core import paths
 from host.camera import visiontrim
@@ -183,14 +183,11 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
 def _live(h, *, ready=None, epoch: int = 0):
     """A RealLive's methods bound to a stub session: the drive, the start and the hold read only these (round 7 P1, P2)."""
     from host.served import reallive
-
     def unready():
         raise RuntimeError("probe: not ready")
 
-    s = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock(), mark=lambda: None, since=lambda m: {"overruns": 0, "ticks": 1}),
-                        host=h, mode="idle", require_on=lambda: None, log=SimpleNamespace(add=lambda *a, **k: None),
-                        ready=ready or unready, machine=None)
-    live = SimpleNamespace(session=s, started_by=None, recording=None, trial=None, meter=None, trial_mark=None, hold_tap=None,
+    s = session_stub(host=h, mode="idle", require_on=lambda: None, ready=ready or unready)
+    live = SimpleNamespace(session=s, started_by=None, recording=None, trial=None, meter=None, trial_mark=None, hold_tap=None, session_rec=None,
                            completed=0.0, _out=lambda m: None, check_stop=lambda e: None, admitted_epoch=lambda: epoch,
                            lease=SimpleNamespace(holder=None), spec=SimpleNamespace(kind="emu"), trial_sig="none")
     live.stops = stops_for(live)

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 from host.served import reallive
+from tests.livestub import session_stub
 
 
 class _Companion:
@@ -18,17 +19,14 @@ class _Companion:
         self.log.append(f"{self.name} stop")
 
 
-class _Session:
-    def __init__(self, log: list):
-        self.log = log
-
-    def close(self, stop: bool) -> None:
-        self.log.append(f"close stop={stop}")
+def _session(log: list) -> Any:
+    """The served session's teardown surface (tests/livestub.py session_stub); its close is the one this test records."""
+    return session_stub(close=lambda stop: log.append(f"close stop={stop}"))
 
 
 def test_companions_stop_before_the_drives_are_told_to_stop():
     log: list = []
-    live = reallive.RealLive(cast(Any, _Session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
+    live = reallive.RealLive(cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
     live.companions.extend([_Companion(log, "a"), _Companion(log, "b")])
     live._shutdown()
     assert log == ["a stop", "b stop", "close stop=True"], log
@@ -36,7 +34,7 @@ def test_companions_stop_before_the_drives_are_told_to_stop():
 
 def test_companions_stop_once_however_often_the_session_ends():
     log: list = []
-    live = reallive.RealLive(cast(Any, _Session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
+    live = reallive.RealLive(cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
     live.companions.append(_Companion(log, "a"))
     live._shutdown()
     live._shutdown()

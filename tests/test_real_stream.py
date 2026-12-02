@@ -15,6 +15,7 @@ from host.session import streamverb
 from host.session.streammode import Stream
 from host.rules.setpoint import StreamFilter
 from host.rules.streamparts import CrankBudget, GravityLimit
+from tests.livestub import session_stub, stops_for
 
 
 def crank_filter(start=None):
@@ -81,10 +82,11 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
 def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     """The host follows only what the wall certified (host/served/realwall.py): a new target is walked, never set on the mode directly."""
     mode = Stream(crank_filter(), t0=0.0)
-    session = SimpleNamespace(host=SimpleNamespace(mode=mode), runner=SimpleNamespace(lock=threading.Lock()))
+    session = session_stub(host=SimpleNamespace(mode=mode))
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
     live = SimpleNamespace(session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
+    live.stops = stops_for(live)
     streamverb._platform(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
     assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(mode.filter.target, 0)  # (the mode moves when the wall answers)
 

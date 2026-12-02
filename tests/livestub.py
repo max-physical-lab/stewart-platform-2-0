@@ -43,4 +43,6 @@ def session_stub(**fields: Any) -> SimpleNamespace:
     import threading
 
     runner = SimpleNamespace(lock=threading.RLock(), failed=None, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1})
-    return SimpleNamespace(runner=runner, log=SimpleNamespace(add=lambda *a, **k: None), machine=SimpleNamespace(), host=None, **fields)
+    base = {"runner": runner, "log": SimpleNamespace(add=lambda *a, **k: None), "machine": SimpleNamespace(), "host": None}
+    base.update(fields)  # (a test sets its own host, mode or close beside the shape)
+    return SimpleNamespace(**base)

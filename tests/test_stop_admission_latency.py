@@ -146,8 +146,6 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
 
     live = _live(cast(Any, h), ready=ready)
     holder["live"] = live
-    monkeypatch.setattr(reallive, "Trial", lambda *a, **k: SimpleNamespace(record=None, over=lambda t: False))
-    monkeypatch.setattr(reallive, "Meter", lambda *a, **k: None)
     monkeypatch.setattr(reallive.realmodes, "plate_radius_mm", lambda plant: 1.0)
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
