@@ -4,6 +4,7 @@
 import { ESC, onEscape } from '../pointer.js';
 import { button, el, put } from '../ui.js';
 import { weightMsg } from './gtarget.js';
+import { sendBuilt } from './gmodel.js';
 import { sigValue } from '../units.js';
 
 const KG = { min: 0.01, max: 1 }; // the mass's range (kg)
@@ -63,7 +64,7 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
     kept = drag.kg;
     put(kgText, `${kept} kg`);
     end();
-    if (on) ctx.send(weightMsg(on.xy, kept));
+    if (on) sendBuilt(() => weightMsg(on.xy, kept), ctx.send, ctx.failed);
   }, opt);
   icon.addEventListener('pointercancel', end, opt);
   const offEscape = onEscape(() => { if (drag) end(); return false; }, ESC.dismiss);

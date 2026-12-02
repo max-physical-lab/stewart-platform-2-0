@@ -31,13 +31,13 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
   const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
   const ctx = {
     send, caps: () => caps, windS: () => hostDock?.windS, enabled: () => handsOn(router.tool(), isPaused) && !!caps && hostDock?.windS != null,
-    state: () => state, set,
+    state: () => state, set, failed: (msg) => failed(msg),
     ui: (s) => { lastUi = s; dock?.sync(s, state); },
   };
   const gesture = attachGesture(app.v, loads, hud, picker, router, ctx);
   dock = mountDock({ win: card.win, copy: card.copyLast, stop: card.stopAll, router, busy: router.busy, copyable: card.hasLast(),
     hover: (k) => hud.hover(k), state: () => state, set,
-    weight: (el, host) => attachWeight(el, picker, radius, hud, { send, enabled: ctx.enabled, host }) });
+    weight: (el, host) => attachWeight(el, picker, radius, hud, { send, enabled: ctx.enabled, host, failed: (msg) => failed(msg) }) });
   // a refused load (a pin's ✕ too): the card and the HUD say it, and no hand is still pushing it
   const failed = (msg) => { card.failed(msg); hud.result(msg, 'bad'); gesture.cancel(); };
   const pins = makePins(app.v, loads, send, controls, (r) => failed(r.message));

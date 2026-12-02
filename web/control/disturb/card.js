@@ -66,12 +66,14 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
     if (!name) return;
     status.set('');
     sizeNow();
-    send(command(name, kinds[name], edits));
+    try { send(command(name, kinds[name], edits)); } catch (e) { status.set(String(e?.message ?? e), 'bad'); } // a value the row refuses: the card's status
   }
   function copyLast() {
     if (!last) return onSay('Nothing to copy yet', '');
     if (!navigator.clipboard?.writeText) return onSay('Copy failed: no clipboard here', 'bad');
-    navigator.clipboard.writeText(copyText(last)).then(
+    let text;
+    try { text = copyText(last); } catch (e) { return status.set(String(e?.message ?? e), 'bad'); }
+    navigator.clipboard.writeText(text).then(
       () => onSay('Copied the last load as a command', 'ok'),
       (err) => onSay(`Copy failed: ${err?.message ?? 'refused'}`, 'bad'));
   }

@@ -31,6 +31,15 @@ export const ring = (ms) => ({ sweep: 2 * Math.PI * charge(ms), full: charge(ms)
 // a click's impulse: linear in the charge to the cap, never less than a hundredth of it (a light tap is still felt)
 export const impulseOf = (ms, cap) => Number(sig(cap * Math.max(0.01, charge(ms)), 3));
 
+// a hand's message, built (cmd.build of its row) and handed to send. A value the row refuses goes to refused (the card's status) and
+// nothing is sent: a pointer handler never throws out of a press. True when sent.
+export function sendBuilt(make, send, refused) {
+  let msg;
+  try { msg = make(); } catch (e) { refused(String(e?.message ?? e)); return false; }
+  send(msg);
+  return true;
+}
+
 export const streamMsg = (vec) => cmd.build('sim', 'stream', { vec: vec.map((x) => round(x, 4)) });
 export const endMsg = () => cmd.build('sim', 'stream', { end: true });
 // a command as the user pastes it: the event's cmd under the sim disturb envelope

@@ -7,7 +7,7 @@
 // (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
 // the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (drag.js) never gets it.
 import { BEAT_MS, DIRS, SEND_MS, axisWord, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
-  streamMsg } from './gmodel.js';
+  sendBuilt, streamMsg } from './gmodel.js';
 import { analyse, WINDOW_MS } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
 import { ESC, onEscape } from '../pointer.js';
@@ -31,6 +31,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   const ui = (s) => ctx.ui?.(s);
   const S = () => ctx.state();
   let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0;
+  const hand = (make) => sendBuilt(make, ctx.send, ctx.failed); // a refused value is the card's refusal, not a throw out of the press
   const capOf = (T, which) => capPct(ctx.caps()[which][T.cap], S().pct); // the host's cap for the target, scaled
 
   function unhover() { // only when something is lit: the router leaves on every press and every move off a target
@@ -41,7 +42,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   }
   function flush() { // the newest vector, if one waits
     timer = 0;
-    if (queued) { ctx.send(streamMsg(queued)); queued = null; lastSent = performance.now(); }
+    if (queued) { hand(() => streamMsg(queued)); queued = null; lastSent = performance.now(); }
   }
   function stream(vec) { // at most one a SEND_MS, the last one always; repeated while the hand rests (the host lets a
     press.last = queued = vec; // stream go after TTL of silence: the page that stopped, not the one that holds still)
@@ -54,7 +55,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     clearInterval(beat);
     timer = beat = 0;
     queued = null;
-    if (press?.streaming) { press.streaming = false; ctx.send(endMsg()); }
+    if (press?.streaming) { press.streaming = false; hand(endMsg); }
   }
   function charging() { // the hit's ring, one animation frame at a time while the button is down on the spot
     frame = 0;
@@ -76,7 +77,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   }
   function endPress(send) {
     const p = press;
-    if (p?.streaming && send && queued) ctx.send(streamMsg(queued));
+    if (p?.streaming && send && queued) hand(() => streamMsg(queued));
     stopStream();
     press = null;
     clear();
@@ -87,7 +88,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     const p = press;
     if (!p?.streaming || p.key === 'table' || !p.last || Math.hypot(...p.last) < 1e-6) return false;
     stopStream();
-    ctx.send(holdMsg(p.T, p.hit.xy, p.last));
+    hand(() => holdMsg(p.T, p.hit.xy, p.last));
     press = null;
     clear();
     return true;
@@ -103,7 +104,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (!a0) return;
     const a1 = c && analyse(p.samples, capOf(p.T, 'stream')), sweep = a1 && Math.abs(a1.f / a0.f - 1) > 0.3;
     const l = { f: a0.f, amp: a0.amp, axis: a0.axis, ...(sweep ? { f1: a1.f } : {}) };
-    ctx.send(loopMsg(p.T, p.hit.xy, l));
+    hand(() => loopMsg(p.T, p.hit.xy, l));
     press = null;
     clear();
   }
@@ -130,8 +131,8 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     hud.ring(null);
     if (S().kind === 'wind') return;
     p.streaming = true;
-    ctx.send(startMsg(p.T, p.hit.xy));
-    beat = setInterval(() => { if (p.last && !p.loop) ctx.send(streamMsg(p.last)); }, BEAT_MS);
+    hand(() => startMsg(p.T, p.hit.xy));
+    beat = setInterval(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, BEAT_MS);
   }
   function drag(p, e) {
     if (!p.pushing) {
@@ -172,7 +173,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
       if (s.kind === 'wind') { // a gust: the level's size, along the level's direction
         const L = level(p, e);
         endPress(false);
-        if (L && L.level > 0) ctx.send(noiseMsg(p.T, p.hit.xy, L.level, L.dir, ctx.windS()));
+        if (L && L.level > 0) hand(() => noiseMsg(p.T, p.hit.xy, L.level, L.dir, ctx.windS()));
         hud.clearSay();
         return;
       }
@@ -184,7 +185,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     const J = impulseOf(performance.now() - p.t0, capOf(p.T, 'hit')); // a cap of 0 % sends nothing
     endPress(true);
     hud.clearSay();
-    if (J > 0) ctx.send(tapMsg(p.T, p.hit.xy, J, clickDir(p)));
+    if (J > 0) hand(() => tapMsg(p.T, p.hit.xy, J, clickDir(p)));
   }
 
   function claim(e) {
