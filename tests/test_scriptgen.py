@@ -65,13 +65,24 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
     assert scriptmath.speed(fast, HOME, 200, 1e9)["cap"] < 1e9  # never above the host's ceiling
 
 
-def test_a_non_finite_crank_motion_is_refused_not_slowed_by_one():
-    """A NaN peak would make max(1.0, peak/cap, …) read as k = 1 (no slow-down): the speed rule refuses it instead."""
+def test_a_nan_pose_is_refused_as_out_of_reach_not_slowed_by_one():
+    """A NaN pose closes no leg, so crank_motion refuses it as out of reach: never a k = 1 (no slow-down)."""
     from host.rules.scriptmath import Script
 
-    nanpeak = Script("nan", lambda t: np.full(6, np.nan), 1.0)
+    nanpose = Script("nan", lambda t: np.full(6, np.nan), 1.0)
+    with pytest.raises(ValueError, match="out of reach"):
+        scriptmath.speed(nanpose, HOME, 200, 250)
+
+
+def test_a_non_finite_crank_motion_is_refused_not_slowed_by_one(monkeypatch):
+    """A NaN peak would make max(1.0, peak/cap, …) read as k = 1 (no slow-down): the speed rule refuses it instead.
+    A finite pose cannot yield a NaN peak through the kinematics, so crank_motion is stubbed to return one."""
+    from host.rules.scriptmath import Script
+
+    monkeypatch.setattr(scriptmath, "crank_motion", lambda *a, **k: (float("nan"), 1.0))
+    ok = Script("finite", lambda t: np.zeros(6), 1.0)
     with pytest.raises(ValueError, match="non-finite"):
-        scriptmath.speed(nanpeak, HOME, 200, 250)
+        scriptmath.speed(ok, HOME, 200, 250)
 
 
 def test_a_negative_or_non_finite_vmax_is_refused_not_certified_with_no_limit():
