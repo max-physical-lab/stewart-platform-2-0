@@ -73,6 +73,7 @@ def lens_record(msg: dict) -> dict:
         raise ValueError(f"calrun.lens.record: seconds {LENS_SECONDS[0]}..{LENS_SECONDS[1]}")
     if LENS.state() == "running":
         raise ValueError(f"calrun.lens.record: lens record {LENS.name} is under way: wait for it, or stop it")
+    _no_job_under_way("calrun.lens.record")
     got = _camd(f"/record?name={name}&mode=lens&seconds={seconds}")
     if not got.get("ok"):
         raise ValueError(f"camd: {got.get('msg', 'refused')}")
@@ -90,6 +91,7 @@ class Job:
         self.proc: subprocess.Popen | None = None
         self.started = 0.0
         self.stopped = False
+        self._lock = threading.Lock()  # the reader's final state and Stop's decision are one at a time
 
     def _failed(self, why: str) -> str:
         said = " | ".join(x for x in self.tail if x)[-TAIL_CHARS:]
@@ -123,18 +125,21 @@ class Job:
         finally:
             code = self.proc.wait()
             f.close()
-            if self.stopped:
-                self.state = "stopped"
-            elif error is not None:
-                self.state = self._failed(f"failed (reader: {type(error).__name__}: {error})")
-            else:
-                self.state = "done" if code == 0 else self._failed(f"failed ({code})")
+            with self._lock:
+                if self.stopped:
+                    self.state = "stopped"
+                elif error is not None:
+                    self.state = self._failed(f"failed (reader: {type(error).__name__}: {error})")
+                else:
+                    self.state = "done" if code == 0 else self._failed(f"failed ({code})")
 
     def stop(self) -> None:
-        """Kill the job's session (SIGTERM, then SIGKILL): its reader ends it as `stopped` once the child is reaped."""
-        if self.proc is None or self.state != "running":
-            return
-        self.stopped = True
+        """Kill the job's session (SIGTERM, then SIGKILL): its reader ends it as `stopped` once the child is reaped. A child that has already
+        exited on its own keeps the state it ended in (a Stop after the end is no Stop of this job)."""
+        with self._lock:
+            if self.proc is None or self.state != "running" or self.proc.poll() is not None:
+                return
+            self.stopped = True
         kill_group(self.proc.pid)  # (the reader thread reaps the leader)
 
     def view(self) -> dict:
@@ -162,6 +167,18 @@ class Jobs:
         """Stop the current job, if one runs (the hub's stop: the job's session, not the hub's)."""
         if self.current is not None:
             self.current.stop()
+
+
+def _no_lens_under_way(who: str) -> None:
+    if LENS.state() == "running":
+        raise ValueError(f"{who}: lens record {LENS.name} is under way: wait for it, or stop it")
+
+
+def _no_job_under_way(who: str) -> None:
+    """A lens record and a calibration job are never both under way (one Stop must stop what runs): the one refuses while the other runs."""
+    job = _JOBS.current
+    if job is not None and job.state == "running":
+        raise ValueError(f"{who}: calibration job {job.jid} is under way: wait for it, or stop it")
 
 
 def stop() -> dict | None:
@@ -196,6 +213,7 @@ def fit(step: str, recs: str) -> dict:
     names = [r.strip() for r in recs.split(",") if r.strip()]
     if not names or not all(paths.RECORD_NAME.match(r) for r in names):
         raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
+    _no_lens_under_way("calrun.fit")
     base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/analysis/geomrec.py's records)
     dirs = [str(base / r) for r in names]
     job = _JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT, determinate=step in PROGRESS_FITS)
@@ -220,6 +238,7 @@ def step_run(step: str, name: str) -> dict:
     """calrun.step.run: the analysis of the named dossier (a slug under the board directory). One job at a time (Jobs.start refuses)."""
     if not paths.RECORD_NAME.match(name):
         raise ValueError("calrun.step.run: name: a dossier's name")
+    _no_lens_under_way("calrun.step.run")
     job = _JOBS.start(step_argv(step, str(paths.board_dir() / name)), paths.logs_dir(), cwd=ROOT, determinate=False)
     return job.view()
 
