@@ -559,7 +559,7 @@
           ]
         },
         "cancelled": {
-          "description": "the running motion a status gap or a loss dropped (host/session/host.py cancelled): what it was and why; null when none is cut.",
+          "description": "the running motion the machine stopped being driven under (a status gap, a loss or a fault) dropped (host/session/host.py cancelled): what it was and why; null when none is cut.",
           "type": [
             "string",
             "null"

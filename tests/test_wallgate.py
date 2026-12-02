@@ -183,16 +183,18 @@ def test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_boun
         g.quiet = time.monotonic() - silent_s
         return g
 
-    slow = gate(W.SILENT_MAX_S + 60)  # past the warm bound, within the first-answer one: a slow compile, waited for
-    assert slow.poll() == [] and slow.conn is not None
+    slow = gate(W.SILENT_MAX_S + 60)  # past the warm bound, within the first-answer one: a slow compile, waited for (and said)
+    assert [m[:2] for m in slow.poll()] == [("error", "wall")] and slow.conn is not None
     hung = gate(W.FIRST_ANSWER_MAX_S + 1)
     said = hung.poll()
     assert hung.conn is None and said and said[0][:2] == ("error", "gate")
 
 
-def test_a_first_silence_past_the_warm_bound_is_said_once_and_the_child_is_waited_for(capsys):
-    """Unproven, a silence past SILENT_MAX_S is said (stderr, once per silence) and the child still waited for: the kill is the
-    first-answer bound's alone (test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_bound)."""
+def test_a_first_silence_past_the_warm_bound_is_said_to_the_session_once_and_the_child_is_waited_for():
+    """Unproven, a silence past SILENT_MAX_S is said to the session (a ("error", "wall", …) reply through poll, the same owner as
+    every other wall message: it ends no stream) once per silence, and the child still waited for: the kill is the first-answer
+    bound's alone (test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_bound). The session hears it at
+    SILENT_MAX_S (24.6 s), not at the kill (FIRST_ANSWER_MAX_S, 246 s)."""
     from collections import deque
     from host.safety import wallgate as W
 
@@ -209,6 +211,7 @@ def test_a_first_silence_past_the_warm_bound_is_said_once_and_the_child_is_waite
     g.credit, g.ranges_out, g.outbox, g.inline, g.sent, g.answered, g.gen = True, {}, [], deque(), 1, 0, 0
     g.silent_max, g.first_max = W.SILENT_MAX_S, W.FIRST_ANSWER_MAX_S
     g.quiet = time.monotonic() - (W.SILENT_MAX_S + 5)
-    assert g.poll() == [] and g.conn is not None
-    assert g.warned and "has not answered" in capsys.readouterr().err
-    assert g.poll() == [] and capsys.readouterr().err == ""  # said once
+    said = g.poll()
+    assert g.conn is not None and g.warned
+    assert [m[:2] for m in said] == [("error", "wall")] and "has not answered" in said[0][2], said
+    assert g.poll() == []  # said once

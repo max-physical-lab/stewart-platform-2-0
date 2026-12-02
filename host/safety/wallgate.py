@@ -38,7 +38,6 @@ answer (an unread message, a walk or a ranges request unanswered) is hung: kille
 from __future__ import annotations
 
 import multiprocessing as mp
-import sys
 import time
 from collections import deque
 from collections.abc import Callable, Generator
@@ -239,9 +238,9 @@ class WallGate:
             self._dead(f"did not answer for {now - self.quiet:.1f} s (its bound {bound:.1f} s): killed", kill=True)
         elif not self.proven and not self.warned and now - self.quiet > self.silent_max:
             # still inside the first-answer bound: a slow compile is waited for, but a silence past the warm bound is said, not left silent
-            self.warned = True
-            print(f"wallgate: the wall's process has not answered for {now - self.quiet:.1f} s before its first walk (warm bound "
-                  f"{self.silent_max:.1f} s; killed at {bound:.1f} s if it stays silent)", file=sys.stderr, flush=True)
+            self.warned = True  # said to the session: an error reply, which ends no stream (Safety.poll: only "gate" and a failed walk do)
+            self.inline.append(("error", "wall", f"the wall's process has not answered for {now - self.quiet:.1f} s before its first walk "
+                                f"(warm bound {self.silent_max:.1f} s; killed at {bound:.1f} s if it stays silent)"))
 
     def _send(self, msg: Reply) -> None:
         if not self.background:

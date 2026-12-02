@@ -47,7 +47,8 @@ def make_plant(ball, fit: dict | None, **kw):
 
 def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = None, booted: bool = True,
              rate: float = HOST_HZ, belief: str = "lagged", sensor=None, *, plant: Plant | None = None,
-             level: tuple | None = None, events=(), usb: bool = True, zero=None, cam_off=None, host_cal=None) -> Sim:
+             level: tuple | None = None, events=(), usb: bool = True, zero=None, cam_off=None, host_cal=None,
+             keep: int | None = KEEP) -> Sim:
     """`fit`: a refit drive and inertia ({servo, j0}: host/shadow/plantver.py plant), None nominal. `booted`: on at pose 0; else powered
     up off where it lies (configured: CONFIG, the homing turns).
     `plant`: a plant the caller built (its magnets and clocks are its own; `ball` and `fit` unused), not yet stepped if booted.
@@ -57,7 +58,8 @@ def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = No
     The host's calibration is the machine's own (calibrate_host) unless `host_cal` gives one (the identification's, None: the machine's).
     `zero` (crank rad, 6): the encoders' zero error the host is not told, set after that calibration so it never sees it; `cam_off`:
     the sensor's hidden offset from the rig's (host/cal/extrinsics.py moved), applied to `sensor` likewise. Both are the truth an
-    identification run is judged against (ident/sim.py World); with neither, this is the machine as the host has it."""
+    identification run is judged against (ident/sim.py World); with neither, this is the machine as the host has it.
+    `keep`: the machine's records' bound (host/emu/record.py KEEP; None: every entry, for a reader of the whole run)."""
     if plant is None:
         abs0 = rng.uniform(0, 2 * np.pi, 6)  # each drive's magnet at pose 0 (0x35)
         clocks, tim = machine_clocks(rng)
@@ -66,9 +68,9 @@ def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = No
         _, tim = machine_clocks(rng)  # the G474's F5 timer (its drives' clocks are the plant's own)
         p = plant
     if usb:
-        machine, link = wired(p, tim, rng, booted=booted, level=level, keep=KEEP)  # a hub's machine runs for days: bounded records
+        machine, link = wired(p, tim, rng, booted=booted, level=level, keep=keep)  # a hub's machine runs for days: bounded records
     else:  # the lumped machine: booted lazily at its first call, as CMachine(plant=…) has always been
-        machine, link = machine_around(p, tim, 0, booted, level, KEEP), None  # seed 0: the lumped runs' machine as it has always been
+        machine, link = machine_around(p, tim, 0, booted, level, keep=keep), None  # seed 0: the lumped runs' machine as it has always been
     host = Host(p.rig, rate, belief)
     machine.calibrate_host(host)
     if zero is not None:  # after the host's calibration: the hidden zero error is not in it (CMachine.set_zero: before the boot)

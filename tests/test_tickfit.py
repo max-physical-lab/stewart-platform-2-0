@@ -128,7 +128,7 @@ def test_a_long_stream_rebases_its_sums_and_keeps_the_line():
 
 
 def test_one_late_reply_keeps_the_lock_and_lost_n_in_a_row_start_again():
-    """A reply 0.2-1 ms past its tick (1.5 % of replies, the bench's share: host/emu/board.py JITTER) is no slip: it is left
+    """A reply 0.2-1 ms past its tick (1.5 % of replies, the bench's share: hw/drive.py REPLY_LATE) is no slip: it is left
     out and the lock holds; LOST_N off the prediction in a row is one (the fit starts again from the last)."""
     P, t = 1e-3, Tick(1e-3)
     for k in range(40):

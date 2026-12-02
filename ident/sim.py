@@ -23,6 +23,7 @@ from plant.plant import Plant
 from evals.scenarios import WARMUP, lag
 from hw.camera import CameraSpec
 from host.session.siminproc import make_plant
+from host.emu.record import KEEP
 from host.rules.applied import TAU_NOMINAL
 from host.session.host import Follow
 from core.profile import smoothstep
@@ -95,7 +96,8 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
     return run, local, cam
 
 
-def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
+def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), keep: int | None = KEEP):
+    """`keep`: the machine's records' bound (host/emu/record.py); None keeps every entry (a reader of the whole run)."""
     from host.emu.markersensor import MarkerSensor  # lazy: defers coal/cv2/mujoco/numba/scipy
     from host.session.siminproc import assemble  # lazy: defers numba
     from host.tapes.runlog import Recorder  # lazy: defers cv2/numba
@@ -104,7 +106,7 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     t0 = p.t
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     sim = assemble(np.random.default_rng(0), plant=p, usb=False, sensor=sensor, events=[(t0 + t, fn) for t, fn in taps],
-                   zero=w.zero, cam_off=w.cam, host_cal=cal)
+                   zero=w.zero, cam_off=w.cam, host_cal=cal, keep=keep)
     machine, host = sim.machine, sim.host
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host, machine)
@@ -118,9 +120,10 @@ def chain_delay(seed: int = 1, seconds: float = 3.0) -> float:
     """s from a host tick to its target acting at a drive, the legs' mean: what the G474 and the buses add before the drive's own
     delay (the plant's servo td) — the wait for the leg's F5 slot and the F5 held until the next one. ident/servo.py's td is the
     whole (host tick → the shaft starts), so the drive's own td is the fit's less this. Measured on the simulated machine (its C
-    firmware): each leg's F5 targets, held between F5s, least-squares matched to the host's sent crank targets delayed."""
+    firmware): each leg's F5 targets, held between F5s, least-squares matched to the host's sent crank targets delayed. Its machine
+    keeps the whole run (keep None): a bounded record drops the run's start and the match pairs those ticks with the last F5."""
 
-    run, _, _, machine = _stream(World(seed=seed), excite.excite, seconds, None)
+    run, _, _, machine = _stream(World(seed=seed), excite.excite, seconds, None, keep=None)
     out = []
     for leg in range(run.sent.shape[1]):
         f5 = np.array([(e[0], e[3]) for e in machine.log if e[2] == "f5" and e[1] == leg])
