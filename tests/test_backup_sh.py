@@ -9,6 +9,8 @@ import json
 import os
 import re
 import subprocess
+import shutil
+import sys
 import threading
 from pathlib import Path
 
@@ -77,6 +79,15 @@ def backup_while_rotating(tmp: Path, state: Path, dest: Path, names: tuple[str, 
     return r, removed
 
 
+def real_hasher() -> str:
+    """The platform's own sha256 command, named by path: the shim sits first on PATH and must exec the real one (macOS: shasum -a 256)."""
+    if sys.platform == "darwin":
+        return f"{shutil.which('shasum')} -a 256"
+    real = shutil.which("sha256sum")
+    assert real is not None, "no sha256sum on this host"
+    return real
+
+
 def read_log(state: Path) -> list[dict]:
     return [json.loads(line) for line in (state / "backup.log").read_text().splitlines()]
 
@@ -98,7 +109,7 @@ def test_a_source_removed_after_the_listing_is_skipped_at_hashing(tmp_path):
     shim = tmp_path / "shim"
     shim.mkdir()
     (shim / "sha256sum").write_text('#!/bin/sh\nfor f; do :; done\ncase "$f" in *doomed.jsonl) rm -f "$f"; '
-                                    'echo "sha256sum: $f: No such file or directory" >&2; exit 1;; esac\nexec shasum -a 256 "$@"\n')
+                                    f'echo "sha256sum: $f: No such file or directory" >&2; exit 1;; esac\nexec {real_hasher()} "$@"\n')
     (shim / "sha256sum").chmod(0o755)
     r = run_backup(tmp_path, state, dest, path=f"{shim}:")
     assert r.returncode == 0, r.stdout + r.stderr

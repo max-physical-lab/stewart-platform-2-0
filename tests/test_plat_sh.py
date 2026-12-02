@@ -32,7 +32,7 @@ def test_the_core_counts_are_the_platforms_own():
     if plat("plat_os") == "darwin":
         assert perf == sysctl("hw.perflevel0.logicalcpu") and phys == sysctl("hw.perflevel0.physicalcpu")
     else:
-        pairs = {(p.parent.joinpath("topology/physical_package_id").read_text(), p.parent.joinpath("topology/core_id").read_text())
+        pairs = {(p.parent.joinpath("physical_package_id").read_text(), p.parent.joinpath("core_id").read_text())
                  for p in Path("/sys/devices/system/cpu").glob("cpu[0-9]*/topology/core_id")}
         assert phys == (len(pairs) or ncpu)  # the distinct cores, or nproc --all where /sys has no topology
 
