@@ -6,6 +6,9 @@ import test from 'node:test';
 import { lockModes, newer } from '../web/control/modebar.js';
 import { createGate } from '../web/control/gate/gate.js';
 import { rowOf } from '../web/control/verbmsg.js';
+import { useVerbRows } from './control_rows.mjs';
+
+useVerbRows(); // the host's hello.verbs (the mode row): a row absent on this rig is hidden, not locked (gate.js, cb214cc3)
 
 const OFF = 'the machine is off: Enable it first';
 const helloReady = { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } };
