@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 
+import numpy as np
 import pytest
 
 from core import paths
@@ -16,6 +17,21 @@ from host.base.rate import FIRMWARE_HZ
 from host.link import linkio, wiremsg
 from host.link.fwcfg import CFG, CORE, const
 from hw import can, drive
+from source.provenance import strip_c
+
+# a C numeric literal (decimal with exponent and suffixes, or hex), as it is spelled in source
+_C_NUMBER = re.compile(r"\b(?:0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[fFuUlL]*)\b")
+
+
+def _c_value(tok: str) -> float:
+    if tok[:2] in ("0x", "0X"):
+        return int(tok.rstrip("uUlL"), 16)
+    return float(tok.rstrip("uUlLfF"))
+
+
+def _spellings_of(value, src: str) -> list[str]:
+    """Each numeric literal of C source `src` (comments out) whose value is `value`, however it is spelled (500000, 500e3, 5e5, 0x7A120)."""
+    return [tok for tok in _C_NUMBER.findall(strip_c(src)) if _c_value(tok) == value]
 
 
 def test_the_working_current_bounds_are_the_firmwares():
@@ -74,8 +90,13 @@ def test_the_can_rate_is_the_models_and_the_firmware_types_it_once():
     """hw/can.py CAN_BIT_RATE owns the bit rate; the header's FW_CAN_RATE is its C copy and the driver and the port read that one
     (no 500000 literal left in firmware/g474/src: a second spelling would drift on its own)."""
     assert const("CAN_RATE") == can.CAN_BIT_RATE
-    for f in sorted((CORE.parent / "src").glob("*.c")):
-        assert not re.search(r"\b500000(?:\.0)?[uUlL]*\b", f.read_text()), f"{f.name} types the CAN bit rate as a literal: use FW_CAN_RATE"
+    for f in sorted((CORE.parent / "src").glob("*.[ch]")):
+        assert not _spellings_of(can.CAN_BIT_RATE, f.read_text()), f"{f.name} types the CAN bit rate as a literal: use FW_CAN_RATE"
+
+
+def test_the_can_rate_guard_sees_every_spelling_of_the_rate():
+    """The guard matches the value, not one spelling: 500e3, 500000.0f, 5e5 and hex are the same rate to the compiler."""
+    assert _spellings_of(500_000, "x = 500e3; y = 500000.0f; z = 0x7A120; w = 5e5; // 500000 in a comment") == ["500e3", "500000.0f", "0x7A120", "5e5"]
 
 
 def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
@@ -83,3 +104,6 @@ def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     copy, which the port cannot read at run time) and the host's RATIO are pinned to it, and every other copy in host/ reads the host's."""
     rig = json.loads(paths.rig_json().read_text())
     assert const("RATIO") == rig["gearbox"]["ratio"] == wiremsg.RATIO
+    from ident import tap
+
+    assert tap.RATIO is wiremsg.RATIO and tap.LSB == 2 * np.pi / 16384 / wiremsg.RATIO  # the tap's count scale reads the host's ratio

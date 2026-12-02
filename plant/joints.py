@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-DIGITS = 5  # rad, 1e-5 (0.7 µm at the 68.8 mm crank): what a page needs, about float32's precision
+DIGITS = 5  # rad, 1e-5 (1.1 µm at the 108.6 mm built crank): what a page needs, about float32's precision
 
 
 def addresses(m, rig: dict) -> np.ndarray:

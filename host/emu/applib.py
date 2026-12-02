@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from hw import can
 from host.link import wire
 from host.link.wiremsg import N, RATIO
 from host.base.rate import FIRMWARE_HZ
@@ -83,8 +84,10 @@ def cobs_decode(b: bytes) -> bytes | None:
     return out.raw[:n] if ok.value else None
 
 
-def bittime(clk: int, rate: int = 500_000, sample: float = 0.8) -> BitTime | None:
+def bittime(clk: int, rate: int | None = None, sample: float = 0.8) -> BitTime | None:
+    """The bit timing for `rate` bit/s (default: the bus's CAN_BIT_RATE, read at call time: hw/can.py is its one owner)."""
     bt = BitTime()
+    rate = int(can.CAN_BIT_RATE) if rate is None else rate
     return bt if L.fw_bittime_choose(clk, rate, sample, C.byref(bt)) else None
 
 

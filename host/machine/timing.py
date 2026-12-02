@@ -4,6 +4,7 @@ real hub can judge a measurement. host/session/delivery.py measures and document
 
 from __future__ import annotations
 
+from functools import cache
 from pathlib import Path
 
 from core import paths
@@ -14,8 +15,8 @@ from host.base.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK
 from hw.servo import MACHINE_VDC, load
+from source import assetsfresh, closure, provenance
 from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
-from source import assetsfresh, provenance
 from twin import materials
 
 OUT = paths.delivery_json()
@@ -29,12 +30,27 @@ F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
 FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH)  # the plant's
 # (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)
-FIRMWARE = tuple(sorted((paths.FW_G474 / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
-EMU = paths.ROOT / "host" / "emu"
-# the drive's model and the emulator's bus wiring: the runtime gate (assetsfresh.delivery_check) reads only this stamp, so an edit to
-# either makes delivery.json stale (world.py delivers and marks the frames; lib.py and applib.py bind the core they run on)
-DRIVE_CODE = (Path(drive.__file__),)
-BUS_CODE = (EMU / "world.py", EMU / "lib.py", EMU / "applib.py")
+# The G474's code: the core (fw_cfg.h, the drive and bus model's C copy) and the port (src/: hal_core.c turns each frame's SOF into the
+# reply's end time on the real board, hal_can.c sets the bit timing). C has no import closure to walk, so the whole of both
+# directories: a hand list is what drifted (the port's hal_core.c and hal_can.c were missing and edited without a stamp change).
+FIRMWARE = tuple(sorted({*(paths.FW_G474 / "core").glob("*.[ch]"), *(paths.FW_G474 / "src").glob("*.[ch]")}))
+# The Python code the measurement runs: every repo module host/session/delivery.py imports, transitively (closure.imports), so the
+# stamp moves exactly when one of them changes what it does. The runtime gate reads only this stamp (assetsfresh.delivery_check).
+DELIVERY = "host/session/delivery.py"
+
+
+@cache
+def _code_of(rel: str, mtime_ns: int, size: int) -> str:  # (mtime, size: the cache key that follows an edit, as provenance._sha)
+    return closure.code_fingerprint([rel])  # comments, docstrings and annotations out: a reworded comment stales nothing
+
+
+def _code_terms() -> dict:
+    """{repo module: its code's fingerprint} over the measurement's import closure."""
+    out = {}
+    for rel in sorted(closure.imports([DELIVERY])):
+        st = (closure.ROOT / rel).stat()
+        out[rel] = _code_of(rel, st.st_mtime_ns, st.st_size)
+    return out
 
 
 def timing() -> dict:
@@ -42,9 +58,8 @@ def timing() -> dict:
     p, _ = load()
     return {"rate": RATE_INT, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES], provenance.digests([Path(can.__file__)])], "can_jitter": list(drive.REPLY_LATE),
-            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE], "drive_code": provenance.digests(DRIVE_CODE),
-            "bus_code": provenance.digests(BUS_CODE),
+            "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES]], "can_jitter": list(drive.REPLY_LATE),
+            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE], "code": _code_terms(),
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,
             "files": provenance.digests(FILES[:-1], raw=True) | provenance.digests(FILES[-1:]),

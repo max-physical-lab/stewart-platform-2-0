@@ -48,7 +48,7 @@ def geom_diff(stamp: dict, now: dict, tol_mm: float = 0.1) -> list[str]:
 
 def check_geom(doc: dict, rig: dict | None, tol_mm: float = 0.1) -> list[str]:
     """The geometry gate (real machine only; rig None: nothing to check). A file stamped for another geometry is refused, naming both values
-    (the oscar rig's 68.8 mm crank against a file made on felix at 108.6 mm, F18). No stamp: a warning, and the first real write stamps it."""
+    (the oscar rig's CAD-era 68.8 mm crank against a file made on felix at 108.6 mm, F18). No stamp: a warning, and the first real write stamps it."""
     if rig is None:
         return []
     stamp = doc.get("geom")

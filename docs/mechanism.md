@@ -28,7 +28,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 
 | 量 | 值 |
 |---|---|
-| 曲柄長 `crank_len`（pivot→lower） | 68.80 mm（六腿一致到 0.001 mm） |
+| 曲柄長 `crank_len`（pivot→lower，STEP） | 68.80 mm（六腿一致到 0.001 mm） |
 | 目前 build 的曲柄（stand-in） | 108.6 mm（`cad/hardware.json`；待 STEP 重匯後刪除該欄）。零位曲柄 +16°（`crank_rest_deg`）：CAD 角度下 R1 為 −28.4°，越過 −25.66° 極限 |
 | 連桿長 `rod_len`（lower→upper） | 165.02 mm |
 | pivot | 半徑 163.2 mm（CAD 158.2 + 曲柄延伸 e=5），z=20；方位角 71.0° / 109.0° / 191.0° / 229.0° / 311.0° / 349.0° |

@@ -72,7 +72,7 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     if plant == "crude":
         if mech is not None:
             raise ValueError("the crude plant has no links to lay out from identified legs (--plant mujoco)")
-        p = CrudePlant(abs0, clocks, 16 * rng.uniform(-0.9, 0.5, 6), log)
+        p = CrudePlant(abs0, clocks, RATIO * rng.uniform(-0.9, 0.5, 6), log)
     elif plant == "mujoco":
         mp = MujocoPlant(abs0, clocks, log, ball, mech=mech, lash=lash)
         mp.run_to(round(LANDING / mp.dt))
