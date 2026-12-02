@@ -21,6 +21,22 @@ const LABEL_VERBS_OK = {
   Reload: 'the Legs card\'s status re-read (cal.status) and the History card\'s re-read (cal.history): each under its card\'s title',
 };
 
+// the tags with no literal label: their node is a variable a caller or a kit builds (its words are that builder's), by file and verb
+const NULL_OK = {
+  'calibrate/job.js calrun.fit': 'the four fit buttons (lens, selfcal, baseline, geom): tag(b, …) on the button b the caller built',
+  'calibrate/vision.js cal.vision.live': 'the Vision switch: tag(sw.root, …), its words are the kit switch\'s',
+  'calibrate/vision.js calrun.vision.follow': 'the Follow switch: tag(follow.root, …), its words are the kit switch\'s',
+  'catch/pitcher.js sim.kind': 'the kind selector: tag(kind.root, …), its options are the kit segs\'',
+  'catch/pitcher.js sim.preview': 'the aim pad: an svg (aria-label \'aim the throw\'), not a button',
+  'console.js sim.timescale': 'the TIME slider: tag(sl.range, …), its name is the kit slider\'s label',
+  'disturb/guia.js sim.stream': 'the gesture grid: tag(grid.root, …), each tile\'s word is NAME[g] (see the Push test below)',
+  'modeswitch.js mode': 'the mode segs: tag(s ? s.root : …, …), the mode names are the host\'s (modereg.py)',
+  'pause.js sim.pause': 'the Pause button: tag(pauseT.root, …), its word is the pause kit\'s',
+  'power.js power.reboot': 'the reboot cells: tag(el(…), …), its words are the cells\' own',
+};
+// a floor: the labelled tags the page has (a scanner that reads fewer than these has lost its reach, and the test would pass empty)
+const LABELLED_FLOOR = 28;
+
 const labelsByVerb = new Map(), verbsByLabel = new Map();
 const add = (m, k, v) => (m.get(k) ?? m.set(k, new Set()).get(k)).add(v);
 for (const r of rows) {
@@ -37,6 +53,16 @@ test('a verb has one label on the page (VERB_LABELS_OK: the reasons)', () => {
 test('a label names one verb on the page (LABEL_VERBS_OK: the reasons)', () => {
   const bad = [...verbsByLabel].filter(([l, s]) => s.size > 1 && !LABEL_VERBS_OK[l]).map(([l, s]) => `${l}: ${[...s].join(', ')}`);
   assert.deepEqual(bad, []);
+});
+
+test('every tag has a label, or is a variable node NULL_OK names; the labelled count meets the floor', () => {
+  const unlabelled = rows.filter((r) => r.label == null).map((r) => `${r.file} ${r.verb}`);
+  const unnamed = unlabelled.filter((k) => !NULL_OK[k]);
+  assert.deepEqual(unnamed, [], 'a tag with no literal label: add its literal, or name its variable node in NULL_OK');
+  const stale = Object.keys(NULL_OK).filter((k) => !unlabelled.includes(k));
+  assert.deepEqual(stale, [], 'a NULL_OK entry whose tag is gone or now labelled');
+  const labelled = rows.filter((r) => r.label != null).length;
+  assert.ok(labelled >= LABELLED_FLOOR, `${labelled} labelled tags, at least ${LABELLED_FLOOR}`);
 });
 
 test('an allow-list entry is for a case that still exists', () => {
@@ -57,4 +83,10 @@ test('no page string calls the drag tool Move or the hands Hand', () => {
   const bad = sources.flatMap(({ file, text }) => [...text.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').matchAll(/(['"`])([^'"`\n]*\b(?:Move pose|Move tool|Move is not available|Move edits|Hand)\b[^'"`\n]*)\1/g)]
     .map((m) => `${file}: ${m[2]}`));
   assert.deepEqual(bad, []);
+});
+
+// the Disturb panel's Push tile (guia.js NAME, on a grid whose label is a variable) reads Push, as the host's push kind does
+test('the Disturb Push tile reads Push, as the host\'s push kind does', () => {
+  assert.match(read('disturb/guia.js'), /push: 'Push'/, 'the tile (NAME)');
+  assert.match(readFileSync(new URL('../host/world/recipes.py', import.meta.url), 'utf8'), /"push": \{"label": "Push"/, 'the host kind (recipes.py KINDS)');
 });

@@ -135,8 +135,8 @@ export function tagsIn(dir) {
   return jsFiles(dir).flatMap(({ path, file }) => tagsOf(readFileSync(path, 'utf8'), file));
 }
 
-// [{verb, label, file, line}] of one source text: the label of each tag(…) call's button, the first literal of its button('…'
-// (null: the node is a variable or another control). The label test (control_labels.test.mjs) reads these
+// [{verb, label, file, line}] of one source text: the label of each tag(…) call's button, the first literal of its button('…') or act('…')
+// (null: the node is a variable or another control: control_labels.test.mjs allow-lists those). The label test (control_labels.test.mjs) reads these
 export function labelsOf(text, file) {
   const out = [];
   const mask = commentMask(text);
@@ -145,7 +145,7 @@ export function labelsOf(text, file) {
     const a = callArgs(text, c.index + c[0].length) ?? [];
     const v = LIT.exec(a.at(-2) ?? '');
     if (!v) continue;
-    const lab = /\bbutton\(\s*(['"`])([^'"`]+)\1/.exec(a[0] ?? '');
+    const lab = /\b(?:button|act)\(\s*(['"`])([^'"`]+)\1/.exec(a[0] ?? ''); // a button(…) or a page's act(…) helper (pitcher.js)
     out.push({ verb: v[1] ?? v[2], label: lab ? lab[2] : null, file, line: text.slice(0, c.index).split('\n').length });
   }
   return out;
