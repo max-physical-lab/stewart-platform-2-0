@@ -55,6 +55,14 @@ class StopGate:
             self._admitted[key] = self._stop_epoch
         return None
 
+    def follow_on(self, set_follow, who, client) -> None:
+        """Vision Follow turned on (calrun.vision.follow, under the admission lock: admission_guard): refused while a Stop's freeze holds the trim.
+        A Stop closes Follow and freezes the trim together, so a Follow on after it waits for a new drive's install to thaw the trim (round 9
+        decision 4): the freeze and Follow never disagree."""
+        if self.session.host.trim_frozen:
+            raise ValueError("calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on")
+        set_follow(True, who, client)
+
     def _submit_stop(self, kind, page, msg: dict) -> None:
         """A Stop's call on the StopQueue. The caller holds the power Stop's pending token (taken with its admission in `admit`, or for a re-sent
         Stop in _commands); a Stop that joins a waiting call of its kind gives its own back at once (that call's one run gives back the one it holds)."""
@@ -72,7 +80,8 @@ class StopGate:
 
     def _stop_everything_trim(self) -> None:
         """A Stop closes Vision Follow and freezes the host's trim where it is (host.py _retrim): a Stop holds everything. The freeze is
-        cleared only by a new drive's install (RealLive.drive, RealLive.start_trial, as their last step); hold() sets it again."""
+        cleared only by a new drive's install (RealLive.drive, RealLive.start_trial, as their last step); the Stop's trailing hold
+        (`hold(stopped=True)`) sets it again, and every other hold leaves it as it is (round 9 decision 4)."""
         vision, session = getattr(self, "vision", None), getattr(self, "session", None)  # (a test stub may have neither)
         if vision is not None:
             vision.set_follow(False)

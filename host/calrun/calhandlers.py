@@ -59,7 +59,7 @@ def vision_follow(live, page, msg: dict) -> None:
     epoch = live.admitted_epoch()  # (a Stop admitted after this command voids its turning Follow on: admission_guard)
     who = issuer(live, page)
     if msg["on"]:
-        live.admission_guard(epoch, lambda: vc.set_follow(True, *who))
+        live.admission_guard(epoch, lambda: live.follow_on(vc.set_follow, *who))
     else:
         vc.set_follow(False, *who)  # (turning Follow off is never refused)
     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))

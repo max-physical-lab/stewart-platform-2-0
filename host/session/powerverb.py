@@ -84,4 +84,4 @@ def power(live, msg: dict) -> None:
         live.session.drive_power(action, leg=leg)
     finally:
         if action != "enable":
-            live.hold()
+            live.hold(stopped=action == "stop")  # (a power Stop's trailing hold freezes the trim: round 9 decision 4)

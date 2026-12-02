@@ -201,7 +201,7 @@ def stop(live) -> None:
     if watch is not None:
         watch.cancel()
     if _driving(live):
-        live.hold(keep_label=True)
+        live.hold(keep_label=True, stopped=True)
     elif watch is None:
         raise ValueError("Stop: no script is running")
 

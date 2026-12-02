@@ -206,8 +206,8 @@ def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_f
     run(h, 5, drive)
     live.drive("page", drive, None)  # a new drive admitted after the Stop: its install thaws the trim
     run(h, 5, drive)
-    reallive.RealLive.hold(cast(Any, live))  # the Stop's trailing hold
-    assert h.trim_frozen is True, "hold() did not re-assert the freeze"
+    reallive.RealLive.hold(cast(Any, live), stopped=True)  # the Stop's trailing hold (round 9 decision 4: the flag is what freezes)
+    assert h.trim_frozen is True, "the Stop's trailing hold did not re-assert the freeze"
     sent = run(h, 800, Hold(h.setpoint.copy()))
     assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a Stop's hold"
 
@@ -296,3 +296,118 @@ def test_a_stops_freeze_is_written_under_the_runners_lock_the_drive_installs_tha
     runner_lock.release()
     t.join(5)
     assert host.trim_frozen is True and live._stop_epoch == 1, "the Stop's admission did not freeze and bump once the lock was free"
+
+
+def _real(h, *, ready=None):
+    """A real RealLive (its constructor's fields) on a stub session around the host `h`: the holds, the start and the adopt read only these."""
+    from tests.livestub import real_live
+
+    def unready():
+        raise RuntimeError("probe: not ready")
+
+    s = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock(), mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}),
+                        host=h, mode="idle", require_on=lambda *a, **k: None, log=SimpleNamespace(add=lambda *a, **k: None),
+                        ready=ready or unready, machine=None, close=lambda stop=False: None)
+    live = real_live(s, lambda msg: None)
+    live.vision = None
+    live.lease = _Lease()  # (a lease is a weak key: leasing.py)
+    return live
+
+
+class _Lease:
+    holder = None
+
+
+def test_a_hold_that_is_not_a_stop_leaves_the_freeze_as_it_is(rig_json):
+    """Round 9 decision 4: only a Stop freezes the trim (its trailing hold passes `stopped`). A watchdog's hold on an UNFROZEN trim leaves it
+    unfrozen, so the trim keeps repairing the held machine (user 11-30: in any mode except after a Stop); a hold on a frozen trim leaves it
+    frozen (a hold re-asserts nothing and thaws nothing)."""
+    from host.session.host import Hold
+
+    h, _ = _drive_host(rig_json, 0.05)
+    live = _real(h)
+    live.hold("page #1 no longer leads (the lease is None)")  # the watchdog's, no Stop
+    assert h.trim_frozen is False, "a watchdog hold froze an unfrozen trim (only a Stop may)"
+    run(h, 200, Hold(h.setpoint.copy()))
+    assert h.trim is not None and np.abs(h.trim).max() > 0, "a held machine's trim does not repair after a non-Stop hold"
+
+    h.trim_frozen = True  # a Stop's freeze, then a watchdog hold
+    live.hold("the watchdog again")
+    assert h.trim_frozen is True, "a non-Stop hold thawed a frozen trim"
+
+
+def test_a_stops_trailing_hold_freezes_the_trim(rig_json):
+    """Round 9 decision 4: the Stop's own hold (its `stopped` flag) freezes the trim, after a drive that thawed it (the freeze is the hold's)."""
+    h, _ = _drive_host(rig_json, 0.05)
+    live = _real(h)
+    assert h.trim_frozen is False
+    live.hold(keep_label=True, stopped=True)
+    assert h.trim_frozen is True, "a Stop's trailing hold did not freeze the trim"
+
+
+def test_an_adopt_hold_does_not_freeze_an_unfrozen_trim(rig_json):
+    """Round 9 decision 4: the adopt's hold is not a Stop: the adopted session's trim is not frozen by it (it was not frozen before)."""
+    h, _ = _drive_host(rig_json, 0.05)
+    live = _real(h)
+    h2, _ = _drive_host(rig_json, 0.05)
+    new = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock(), mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}),
+                          host=h2, mode="idle", log=SimpleNamespace(add=lambda *a, **k: None), machine=None, close=lambda stop=False: None)
+    live.adopt(cast(Any, new), SimpleNamespace(kind="platform"), None)
+    assert h2.trim_frozen is False, "the adopt's hold froze the adopted trim"
+
+
+def test_a_start_trial_that_fails_keeps_the_freeze_it_had_and_creates_none(rig_json):
+    """Round 9 M3: start_trial's failure leaves the freeze as it was (the re-freeze applies only where a Stop had frozen it). Before the thaw
+    (the last step) nothing changed; a failed start on an unfrozen trim must not create a freeze (realmodes' hold does not either)."""
+    from host.served import reallive
+
+    for before in (False, True):
+        h, _ = _drive_host(rig_json, 0.05)
+        h.trim_frozen = before
+        live = _real(h)  # its ready gate raises
+        p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
+        with pytest.raises(RuntimeError):
+            reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
+        assert h.trim_frozen is before, f"a failed start changed the freeze (it was {before})"
+
+
+def test_follow_cannot_be_on_while_the_trim_is_frozen(rig_json, monkeypatch):
+    """Round 9 decision 4 (the claim, now enforced): a Stop closes Follow and freezes the trim; a Follow turned on after it is refused until a
+    new drive's install thaws the trim (calhandlers.vision_follow -> RealLive.follow_on, under the admission lock). Once thawed, it is allowed."""
+    from host.calrun import calhandlers, calreads
+    from host.camera import visioncal
+
+    h, _ = _drive_host(rig_json, 0.05)
+    live = _real(h)
+    calls: list = []
+    live.vision = SimpleNamespace(set_follow=lambda on, who=None, client=None: calls.append(on))
+    monkeypatch.setattr(calreads, "answer", lambda *a, **k: None)
+    monkeypatch.setattr(visioncal, "verb", lambda live_, msg: {})
+    h.trim_frozen = True
+    with pytest.raises(ValueError, match="froze the trim"):
+        calhandlers.vision_follow(live, 1, {"on": True})
+    assert calls == [], "Follow turned on while the trim was frozen"
+    h.trim_frozen = False  # a new drive's install thawed it
+    calhandlers.vision_follow(live, 1, {"on": True})
+    assert calls == [True], "Follow was refused after the trim was thawed"
+
+
+def test_the_script_stop_and_the_platform_power_stop_each_freeze_the_trim(rig_json, monkeypatch):
+    """Round 9 decision 4: the two Stops' trailing holds pass `stopped` (realscripts.stop: stopScript; powerverb.power: the platform's stop).
+    A power action that is not a Stop (release) does not freeze."""
+    from host.served import realscripts
+    from host.session import powerverb
+
+    h, _ = _drive_host(rig_json, 0.05)
+    live = _real(h)
+    monkeypatch.setattr(realscripts, "_driving", lambda live_: True)
+    realscripts.stop(live)
+    assert h.trim_frozen is True, "stopScript's hold did not freeze the trim"
+
+    h.trim_frozen = False
+    live.session.drive_power = lambda action, leg=None: None  # the platform rig's power action (its G474 answer is not the test's)
+    monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
+    powerverb.power(live, {"type": "power", "action": "release"})
+    assert h.trim_frozen is False, "a release (not a Stop) froze the trim"
+    powerverb.power(live, {"type": "power", "action": "stop"})
+    assert h.trim_frozen is True, "the platform power Stop's hold did not freeze the trim"

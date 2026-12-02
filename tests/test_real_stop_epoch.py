@@ -30,7 +30,7 @@ HOME = np.asarray(stream_home(), float)
 
 
 def _session():
-    host = SimpleNamespace(mode=None, setpoint=HOME.copy(), t=0.0, trim=None, lost=None, measured=lambda: HOME.copy())
+    host = SimpleNamespace(mode=None, setpoint=HOME.copy(), t=0.0, trim=None, lost=None, measured=lambda: HOME.copy(), trim_frozen=False)  # (a Host's)
     runner = SimpleNamespace(lock=threading.RLock(), rate=100.0, next=0.0, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1},
                              sensor_fault=None)
     plant = SimpleNamespace(home=HOME, signature="sig", rig={}, ball=None)
@@ -174,21 +174,29 @@ def test_a_stop_while_the_worker_is_made_cancels_the_start_before_it_certifies(m
     assert answers == [None] and certified_calls == [] and live.planning is None
 
 
-def test_a_stop_between_the_install_and_the_trial_leaves_no_driving_balance(monkeypatch):
-    """A Balance installed under the lock whose trial then refuses (a Stop came): the machine is held, not left driving the Balance."""
+def test_a_stop_that_comes_during_the_install_waits_for_its_lock_then_holds_the_balance(monkeypatch):
+    """Round 9 (nit 5): a Stop's admission takes the runner's lock first, where the Balance's install holds it. A Stop that comes meanwhile
+    waits, is admitted after the install's check (so that start is not voided), and then holds the Balance: it is never left driving."""
     from host.session.host import Hold
 
     live, _ = _live(monkeypatch, lambda live_: None)
     _balance_fakes(monkeypatch, live)
+    stops: list[threading.Thread] = []
 
-    def trial_after_a_stop(page, p, rec, sig, epoch=None):
-        _stop_from_build(live)  # a Stop lands after the install
-        live.check_stop(epoch)
+    def trial_while_a_stop_waits(page, p, rec, sig, epoch=None):
+        th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: blocked on the install's lock
+        stops.append(th)
+        th.start()
+        time.sleep(0.1)
+        live.check_stop(epoch)  # the install's check: no Stop admitted yet, so the start is not voided here
 
-    monkeypatch.setattr(live, "start_trial", trial_after_a_stop)
-    with pytest.raises(ValueError, match="a Stop came"):
-        realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
-    assert isinstance(live.session.host.mode, Hold), "the Balance is not left installed"
+    monkeypatch.setattr(live, "start_trial", trial_while_a_stop_waits)
+    realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
+    stops[0].join(5)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and live._stop_queue._busy:
+        time.sleep(0.005)
+    assert isinstance(live.session.host.mode, Hold), "the Balance is left installed after the Stop"
 
 
 def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeypatch):

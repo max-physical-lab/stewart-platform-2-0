@@ -14,6 +14,7 @@ import pytest
 from host.camera import visioncal, visiontrim
 from host.calrun import calhandlers
 from host.served.reallive import RealLive
+from host.served.realstopgate import StopGate
 
 
 class _Live:
@@ -23,6 +24,7 @@ class _Live:
         self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False),
                                        calib=SimpleNamespace(rev=None))
         self.vision = _VisionCal(self)
+        self.follow_on = StopGate.follow_on.__get__(self)  # (the real refusal: a Follow on while the trim is frozen)
 
     def admitted_epoch(self) -> int:  # (the camera thread runs no command: the current count, as reallive.admitted_epoch)
         return self.stop_epoch if self.epoch is None else self.epoch

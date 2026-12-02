@@ -406,6 +406,7 @@ class RealLive(StopGate):
         with s.runner.lock:
             self.check_stop(epoch)
             h = s.host
+            frozen = h.trim_frozen  # (a failure leaves the freeze as it was: a start creates none; round 9 M3, decision 4)
             try:
                 tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
                 plant = s.ready()[0]
@@ -419,15 +420,17 @@ class RealLive(StopGate):
                 # fallible one above, so a start that fails leaves the freeze (round 7 P2: a raise after an early thaw held a free trim)
                 h.trim_frozen = False
             except BaseException:
-                h.trim_frozen = True
+                h.trim_frozen = frozen
                 raise
 
-    def hold(self, why: str | None = None, keep_label: bool = False) -> None:
+    def hold(self, why: str | None = None, keep_label: bool = False, stopped: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
-        the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle."""
+        the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle. `stopped`: a Stop's trailing hold,
+        the one hold that freezes the trim (round 9 decision 4); any other leaves the trim's freeze as it is."""
         s = self.session
         with s.runner.lock:
-            s.host.trim_frozen = True  # the Hold transition owns the freeze: a held machine's trim does not move until a NEW drive is installed (drive)
+            if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
+                s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
             m = s.host.mode
             done = isinstance(m, ScriptRun) and m.over(s.host.t)
             if done and isinstance(m, ScriptRun):
