@@ -12,6 +12,8 @@
 //             increments in any state (a move, Stream, Balance, Auto); the line under it says its last increments
 //   Download  every row this page has seen, as JSON or CSV
 // The page computes nothing: the rows are the host's (cal.vision {since}), polled while the window shows this mode.
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
 import { LEGS } from '../common.js';
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
@@ -25,8 +27,8 @@ const FAST_MS = 250; // the reads while the host is busy (its progress), instead
 const GAP = 5; // s: Live measures every ~1 s (FRAMES at 10 Hz and a judge); rows further apart are separate measurements, not one line
 const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
 
-/** @param {{ send: (m: object) => void, onRefuse?: (r: { message: string }) => void }} o (onRefuse: a poll the host's rows refuse) */
-export function visionCal({ send, onRefuse }) {
+/** @param {{ send: (m: object) => void, onRefuse?: (r: { message: string }) => void, gate?: import('../gate/gate.js').Gate }} o (onRefuse: a poll the host's rows refuse; gate: the page's) */
+export function visionCal({ send, onRefuse, gate = openGate() }) {
   const rows = []; // every row seen, oldest first (the host's)
   let since = null, trustPx = 2, limit = 0.6, fast = 0;
   const feed = makeFeed(MIN_SPAN, Infinity); // every row this page has seen (the host keeps the last hour; its log keeps all)
@@ -70,6 +72,7 @@ export function visionCal({ send, onRefuse }) {
   const calib = tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply');
   const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
+  bindLock(calib, gate, 'calrun.vision.apply'); // the Calibrate button (the follow switch is a toggle: not bound here)
   const tauBtn = tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau');
   const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');

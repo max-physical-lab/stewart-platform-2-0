@@ -26,7 +26,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, gate, onL
   let caps = null, hostDock = null, ball = null, lastUi = null, isPaused = false, shownDone = null, dock = null; // hostDock: hello.sim.disturb.dock (isPaused: the gate's, from its first change)
   const radius = app.rig.platform.radius, here = () => ball;
   const loads = makeLoads(app.v, app.rig);
-  const card = disturbCard(desk, send, { onSet: (p) => set(p), onSay: (t, tone) => hud.result(t, tone) });
+  const card = disturbCard(desk, send, { onSet: (p) => set(p), onSay: (t, tone) => hud.result(t, tone), gate });
   const picker = makePicker(app.v, loads, radius, app.parts, here);
   const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
   const ctx = {

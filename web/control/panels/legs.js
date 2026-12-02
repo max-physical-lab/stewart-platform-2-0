@@ -2,6 +2,8 @@
 // command and difference; a run (arrive, roundtrip to a theta, pause, resume) and a move of all six. The calibration writes (the trim per
 // leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
 // the host's verb rows (through cmd.run, proto/cmd.js); this file is the DOM only. The host answers with frame.legs.note.
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
 import { button, el, num, numberField, show, table } from '../ui.js';
 import { LEGS } from '../common.js';
 import { legRows, moveCmd, pauseCmd, runText, startCmd } from '../bench/legs.js';
@@ -20,7 +22,7 @@ const limitsProblem = (lim) => {
 };
 
 /** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
-export function legsPanel(desk, send) {
+export function legsPanel(desk, send, gate = openGate()) {
   const say = el('p', { class: 'line' }, '');
   // one row per leg, no head (the row head is the leg); each cell is set from the frame. Unstyled before the kit's table: now the ui table look.
   // The column labels are the kit's contract (a column needs one) and are not drawn here: head false leaves no thead, and the kit sets no
@@ -50,11 +52,11 @@ export function legsPanel(desk, send) {
   }
 
   const controls = el('div', { class: 'legs-controls' },
-    button('arrive', () => attempt(() => startCmd({ mode: 'arrive', to: to.get(), peak: peak.get() }))),
-    button('roundtrip', () => attempt(() => startCmd({ mode: 'roundtrip', to: to.get(), peak: peak.get() }))),
-    button('move all', () => attempt(() => moveCmd('all', to.get(), Math.min(1, peak.get() / (lim?.peakMaxDegS ?? NaN)), lim))),
-    button('pause', () => attempt(() => pauseCmd(false))),
-    button('resume', () => attempt(() => pauseCmd(true))));
+    bindLock(button('arrive', () => attempt(() => startCmd({ mode: 'arrive', to: to.get(), peak: peak.get() }))), gate, 'script'),
+    bindLock(button('roundtrip', () => attempt(() => startCmd({ mode: 'roundtrip', to: to.get(), peak: peak.get() }))), gate, 'script'),
+    bindLock(button('move all', () => attempt(() => moveCmd('all', to.get(), Math.min(1, peak.get() / (lim?.peakMaxDegS ?? NaN)), lim))), gate, 'move'),
+    bindLock(button('pause', () => attempt(() => pauseCmd(false))), gate, 'script.pause'),
+    bindLock(button('resume', () => attempt(() => pauseCmd(true))), gate, 'script.resume'));
   const root = el('div', { class: 'legs-bench' }, grid.root, el('label', {}, 'to ', to.input, ' deg, peak ', peak.input, ' deg/s'), controls, run, say);
   const card = desk.add({ id: 'legs', kind: 'card', title: 'Legs (crank-level)', sizes: ['m'], widths: { m: 300 }, body: [root] });
   let has = false; // the frames carry legs (the crank-level rig): the card wants to show. Through card.show, so its × and Components

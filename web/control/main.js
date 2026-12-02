@@ -80,8 +80,11 @@ function build(app, link, first) {
   const lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
   // ---- windows, in the order a phone stacks them ----
+  // the one gate (gate/gate.js; facts read at each ask, lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
+  const gate = createGate(() => ({ up: link.up(), paused: pause.paused(), off, lead: lease.view().lead, readiness: ready, row: rowOf }));
+  const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
-  const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send);
+  const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send, gate);
   let pose = null, inspect = null;
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); cmd.run(link.send, 'move', null, { target, speed }, (r) => refusals.refused(r)); },
     getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
@@ -99,16 +102,13 @@ function build(app, link, first) {
   const camera = orbit(app.v);
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
-  // the one gate (gate/gate.js; facts read at each ask, lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
-  const gate = createGate(() => ({ up: link.up(), paused: pause.paused(), off, lead: lease.view().lead, readiness: ready, row: rowOf }));
-  const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && !sendWhy(),
     why: () => (slider(mode) ? sendWhy() : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => move.escape()); // Escape: a pending Go is dropped, never sent
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
-  const script = scriptCard(link.send);
+  const script = scriptCard(link.send, gate);
   const sw = modeSwitch({ modes: modeList(first), onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control
   const poseCtl = poseControl(desk, { sw, pose, script });
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
@@ -117,7 +117,7 @@ function build(app, link, first) {
   const catcher = makeCatch(app, { sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, gate, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed, twin }); // the sim beside the real machine (compare/shadow.js): nothing built without one
-  const calib = calibratePanel(desk, { send: link.send }); // the Calibration windows and reads (calibrate/panel.js)
+  const calib = calibratePanel(desk, { send: link.send, gate }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk); const pal = palette({ verbs: () => first.verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
   const calOn = () => calib.active(!desk.tabs.isAway('calibrate')); desk.tabs.onChange(calOn); calOn(); // its reads while it is on the desk
   document.body.append(pal.root); document.addEventListener('keydown', pal.shortcut);
@@ -185,7 +185,7 @@ function build(app, link, first) {
     }
   }
 
-  bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button,
+  bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
     onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),

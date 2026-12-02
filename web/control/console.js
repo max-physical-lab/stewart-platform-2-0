@@ -11,6 +11,7 @@
 //             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
+import { bindLock } from './gate/bind.js';
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
 import { slider } from 'hwc/ui/index.js';
@@ -24,7 +25,7 @@ const NO_LOAD = 'no load is acting: nothing to end';
 // onGhost(on); onRate(k); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause
 // (pause.js); machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
 export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onReset, show, pause,
-  machine = null, lease = null, tabs = null, palette = null }) {
+  machine = null, lease = null, tabs = null, palette = null, gate = null }) {
   const row = (cls, label, ...c) => el('div', { class: `row ${cls}` }, label == null ? null : el('b', {}, label), ...c);
 
   // ---- End loads (a sim's) ----
@@ -41,6 +42,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     valuetext: (x) => rateText(2 ** x), attrs: { id: 'rate' }, limit: (x) => settle(x, logMax),
     onInput: (x) => show_(2 ** x), onChange: (x) => ask(x) });
   const rate = tag(sl.range, 'sim.timescale', 'bar.rate');
+  if (gate) bindLock(rate, gate, 'sim.timescale'); // the TIME slider waits for the lease only (taken while paused)
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
   let kMax = null, top = 2, held = false; // top: the ceiling, log2; held: a hand on it (the asked rate: proto/inflight.js)
   const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };

@@ -6,12 +6,14 @@ import { busy, button, checkbox, el, note, select, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
 import { inflight } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
+import { bindLock } from './gate/bind.js';
+import { openGate } from './gate/gate.js';
 
 const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
 // Small: the script and Run / Stop; medium, what it does and loop. Its mini (the card's head): its name, and whether it runs.
 // send(msg): to the host (link.js).
-export function scriptCard(send) {
+export function scriptCard(send, gate = openGate()) {
   // mine: the script this page ran and has not stopped (only that one loops); Run's wait is the store's (inflight 'script')
   let scripts = {}, mine = null;
   const describe = note(), status = note();
@@ -46,9 +48,11 @@ export function scriptCard(send) {
     cmd.run(send, 'stopScript', null, {}, (r) => failed(r.message)); // whoever started it: Stop stops the host's script
   }
 
+  const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop waits for the link only
+  bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, runBtn, tag(button('Stop', stop), 'stopScript', 'script.stop')), status.root),
+      el('div', { class: 'cells two' }, runBtn, stopBtn), status.root),
     mini,
     // hello.scripts: name -> label
     configure(list) {

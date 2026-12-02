@@ -2,6 +2,8 @@
 // the fit of recorded boards (calrun.fit: step over recording names) and the lens record (calrun.lens.record: a name and seconds; no
 // machine moves). The host runs one job at a time and says so (its refusal). The fit's steps and the record's seconds are the host's
 // (hello.verbs: the row's choices, bounds and default), read when the card updates: the card is built before the hello arrives.
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
 import { button, el, note, select, tag, textField } from '../ui.js';
 import { heading } from './legs.js';
 import { rowOf } from '../verbmsg.js';
@@ -15,8 +17,8 @@ const FIT_TAG = {
   geom: (b) => tag(b, 'calrun.fit', 'cal-fit-geom'),
 };
 
-/** @param {{ send: (m: object) => void }} o */
-export function jobCard({ send }) {
+/** @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
+export function jobCard({ send, gate = openGate() }) {
   const line = el('p', { class: 'cal-note' }, 'no calibration job');
   // a refused press is said on this card's own line (the job line is repainted by each poll, so it is not used for that)
   const said = note(), refuse = (r) => said.set(r.message, 'bad');
@@ -25,6 +27,7 @@ export function jobCard({ send }) {
   const fit = FIT_TAG.lens(button('Fit', () => { said.set(''); cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }, refuse); }, { size: 'sm', title: 'fit the recorded boards with this step' }));
   const name = textField({ label: { text: 'lens name', hidden: true }, placeholder: 'lens name', attrs: { class: 'cal-field grow' } });
   const rec = tag(button('Record lens', () => { said.set(''); cmd.run(send, 'calrun', 'lens.record', { name: name.get() }, refuse); }, { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record');
+  bindLock(fit, gate, 'calrun.fit'); bindLock(rec, gate, 'calrun.lens.record');
   const root = el('section', { class: 'cal-job' }, heading('Fit'), line, el('div', { class: 'cal-row' }, step.root, recs.root, fit),
     el('div', { class: 'cal-row' }, name.root, rec), said.root);
   // the step list is the fit row's enum: filled once the hello's rows are there (a no-op after, and while the list is unchanged);

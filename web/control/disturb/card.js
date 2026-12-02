@@ -3,6 +3,8 @@
 // fields (the preset's time shape, where, copy as command) and what the host measured of each load. Below: the charts.
 // The kind (Hit | Hold | Sine | Wind) and the cap are the view's (view.js): the card shows them and reports the cap.
 // End loads is in the head (the title row), so it shows with the dock closed; the window's width is the dock's (guia.js).
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
 import { timeChart } from '../chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, lockNode, note, put, slider, tag } from '../ui.js';
@@ -14,7 +16,7 @@ const vec = (v, d = 0) => (v ? v.map((x) => num(x, d)).join(', ') : '–');
 
 // desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
 // (Copy's word), shown on the line under the view: the card's body folds away in the dock, where Copy is too
-export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a) => {} } = {}) {
+export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a) => {}, gate = openGate() } = {}) {
   const status = note();
   let kinds = {}, limits = {}, massMax = 1, name = null, edits = {}, pct = 100, last = null;
   const capSlider = slider({ label: 'Cap', unit: '%', min: 0, max: 100, step: 1, value: pct,
@@ -23,7 +25,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const sizeBox = el('div', {}, capSlider.root, capNote);
   const fieldsBox = el('div', { 'data-min': 'm' });
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
-  const apply = tag(button('Apply', () => fire(), { variant: 'primary' }), 'sim.disturb', 'disturb.add');
+  const apply = bindLock(tag(button('Apply', () => fire(), { variant: 'primary' }), 'sim.disturb', 'disturb.add'), gate, 'sim.disturb');
   const endAll = () => { status.set(''); cmd.run(send, 'sim', 'undisturb', {}, (r) => status.set(r.message, 'bad')); };
   const stop = tag(button('End loads', () => endAll(), { title: 'end every load and take the weight off (always on)',
     attrs: { 'aria-label': 'End loads', 'data-c': 'also' } }), 'sim.undisturb', 'disturb.off');

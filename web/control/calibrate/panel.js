@@ -5,6 +5,7 @@
 // The bring-up's step list is the agent's (cal next, ident.bringup), not on the page. This module only reads while the window is on the
 // desk (active(on)): the mode's reads poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in
 // through reply(m) (link.js).
+import { openGate } from '../gate/gate.js';
 import { has } from '../status.js';
 import { el, note, seg } from '../ui.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
@@ -17,14 +18,14 @@ import { visionCal } from './vision.js';
 const POLL_MS = 1500;
 const KEY = 'stewart.calibrate.mode';
 
-/** @param {object} desk (the library's desk: win/desk.js, library.js) @param {{ send: (m: object) => void }} o */
-export function calibratePanel(desk, { send }) {
+/** @param {object} desk (the library's desk: win/desk.js, library.js) @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
+export function calibratePanel(desk, { send, gate = openGate() }) {
   let st = null, job = null, on = false, timer = 0, hasVision = false;
   let mode = (() => { try { return localStorage.getItem(KEY) === 'vision' ? 'vision' : 'manual'; } catch { return 'manual'; } })();
   const rev = () => st?.rev;
   // the remembered mode shows only where the machine has the camera: the memory survives a page without it (a Vision-less first paint does not overwrite it)
   const shown = () => (hasVision ? mode : 'manual');
-  const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send });
+  const legs = legsCard({ send, rev, gate }), hist = historyCard({ send, rev, gate }), jobs = jobCard({ send, gate });
   const said = note(); // the Manual section's status line: a poll the host's rows refuse says so here, once (not on the Now panel every POLL_MS)
   const manualSink = { say: (msg) => said.set(msg, msg ? 'bad' : undefined) };
   // the refused reads, by action, each with its text: a sink shows the last one still refused on it, so a recovered read leaves the
@@ -34,7 +35,7 @@ export function calibratePanel(desk, { send }) {
   const showOn = (s) => { const left = [...refusals].filter(([a]) => sinkOf(a) === s); s.say(left.at(-1)?.[1] ?? ''); };
   const refuse = (action) => (r) => { refusals.delete(action); refusals.set(action, r.message); showOn(sinkOf(action)); };
   const forget = () => { refusals.clear(); manualSink.say(''); vision.say(''); };
-  const vision = visionCal({ send, onRefuse: refuse('vision') });
+  const vision = visionCal({ send, onRefuse: refuse('vision'), gate });
   const manual = el('section', { class: 'cal-manual' }, said.root, legs.root, hist.root, jobs.root);
   const modes = seg({ options: [
     { id: 'manual', label: 'Manual', title: 'the calibration file: zero, turns, current, trims, its history', attrs: { 'data-mode': 'manual' } },

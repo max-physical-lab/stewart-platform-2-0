@@ -29,6 +29,7 @@ export function reasonOf(f, row) {
   return null;
 }
 
+/** @typedef {{ why: (key: any) => string | null, facts: () => any, on: (fn: () => void) => () => void, changed: () => void }} Gate */
 // the gate: why(key) with key a verb row, {type, action}, 'type' / 'type.action', or 'mode:NAME' (a mode's readiness, after the rest)
 export function createGate(facts) {
   const subs = new Set();
@@ -52,3 +53,6 @@ export function createGate(facts) {
     changed() { for (const fn of subs) fn(); },
   };
 }
+
+// a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
+export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness: null, row: () => null }));

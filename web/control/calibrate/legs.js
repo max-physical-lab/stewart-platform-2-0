@@ -3,6 +3,8 @@
 // per leg (calrun.trim: an increment taken in any state, a move, Stream, Balance or Auto too: host/calrun/caltrim.py; presses add up, each
 // one sent as it is pressed). Calibration writes live here only (the Legs card owns motion). Each message is built by
 // verbMsg from the host's verb row (its bounds and defaults, never copied here); a refusal comes back as the host's words (refusals.js).
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
 import { LEGS } from '../common.js';
 import { UNKNOWN, button, el, int, numberField, signed, table, tag } from '../ui.js';
 import { rowOf } from '../verbmsg.js';
@@ -22,8 +24,8 @@ export const CURRENT_BOX = { min: 100, max: 3000, value: 1000 };
 /** a small caps heading with what belongs on its right (calibrate.css .cal-h) */
 export const heading = (text, ...right) => el('div', { class: 'cal-h' }, el('h3', {}, text), ...right);
 
-/** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
-export function legsCard({ send, rev }) {
+/** @param {{ send: (m: object) => void, rev: () => (number | undefined), gate?: import('../gate/gate.js').Gate }} o */
+export function legsCard({ send, rev, gate = openGate() }) {
   const say = el('p', { class: 'cal-note' }, '');
   // the rows are the hello's (read when used: this card is built before the hello arrives); a message is built from its row and sent; a
   // value the row's bounds refuse is said here, not sent (the host would refuse it too)
@@ -52,8 +54,10 @@ export function legsCard({ send, rev }) {
   ma.input.addEventListener('change', () => { if (blank) { out('calrun', 'current', { ma: NaN }); blank = false; } });
   const cur = tag(button('Set', () => out('calrun', 'current', { ma: blank ? NaN : ma.get() }), { size: 'sm', title: 'the drives\' run current (drives off)' }),
     'calrun.current', 'cal-current');
+  bindLock(cur, gate, 'calrun.current');
   const zero = tag(button('Zero all legs', () => out('calrun', 'zero.apply', { source: 'manual', legs: 'all', expect_rev: rev() }),
     { variant: 'primary', size: 'sm', title: 'zero every leg where it stands (the file\'s rev you see)' }), 'calrun.zero.apply', 'cal-zero-apply-manual');
+  bindLock(zero, gate, 'calrun.zero.apply');
   const status = tag(button('Reload', () => out('cal', 'status'), { variant: 'quiet', size: 'sm', title: 'read the calibration file now' }),
     'cal.status', 'cal-header');
   // one row per leg (the kit's table; the cal-legtable look is kept on top of it); the trim cell holds the − and + pair
@@ -70,6 +74,7 @@ export function legsCard({ send, rev }) {
       attrs: { 'aria-label': `leg ${i} trim −${TRIM}°` } }), 'calrun.trim', `cal-trim-${i}-`);
     const up = tag(button('+', () => out('calrun', 'trim', { leg: i, deg: TRIM }), { size: 'sm', title: `leg ${i}: +${TRIM}° (any state: the leg moves by it)`,
       attrs: { 'aria-label': `leg ${i} trim +${TRIM}°` } }), 'calrun.trim', `cal-trim-${i}+`);
+    bindLock(down, gate, 'calrun.trim'); bindLock(up, gate, 'calrun.trim'); // a trim waits for the pause and another page's lease (the drives may be off)
     grid.cell(i, 'trim').append(el('span', { class: 'cal-trim' }, down, up));
   }
   const root = el('section', { class: 'cal-legs' },

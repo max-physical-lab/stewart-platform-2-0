@@ -1,6 +1,8 @@
 // The Calibrate card's history: the file's revs (cal.history: rev, at, actor, reason, keys), what a
 // rev changed (cal.diff: the keys' old and new values, the row is its control: cal-history), and Restore (calrun.restore: the file as it
 // was at a rev, as a new rev; off only). Restore is two presses, the way the Release is; the host says what it refuses.
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
 import { button, el, tag } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 import { heading } from './legs.js';
@@ -13,8 +15,8 @@ const when = (at) => {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-/** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
-export function historyCard({ send, rev }) {
+/** @param {{ send: (m: object) => void, rev: () => (number | undefined), gate?: import('../gate/gate.js').Gate }} o */
+export function historyCard({ send, rev, gate = openGate() }) {
   const list = el('ul', { class: 'cal-hist' }), words = el('pre', { class: 'cal-diff', hidden: '' });
   // a refused command is said on this card (its words line), as the host says it
   const refused = (r) => { words.textContent = r.message; words.hidden = false; };
@@ -46,6 +48,7 @@ export function historyCard({ send, rev }) {
           restore.textContent = 'Restore'; restore.classList.remove('danger');
           cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (r) => { words.textContent = r.message; words.hidden = false; });
         }, { variant: 'quiet', size: 'sm', title: `the file as it was at rev ${r.rev}, as a new rev (drives off)` }), 'calrun.restore', 'cal-restore');
+        bindLock(restore, gate, 'calrun.restore');
         const meta = [when(r.at), r.actor, `${n} key${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
         li.append(diff, el('div', { class: 'cal-what' }, el('span', { class: 'why', title: r.reason ?? '' }, r.reason ?? '—'), el('span', { class: 'meta' }, meta)), restore);
         return li;
