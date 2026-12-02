@@ -160,9 +160,11 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       target.forget(); // and its answers (asked anew when main.js sets the mode again: redraw)
-      if (h.every((x, k) => x === home[k]) && reach.every((v, i) => v.every((x, k) => x === extent[i][k]))) return;
+      // a reach with a missing or non-finite extreme keeps the last one: a span needs finite ends (the slider refuses NaN, and so would the ranges box)
+      const usable = reach.every((v) => v.length === AXES.length && v.every(Number.isFinite));
+      if (h.every((x, k) => x === home[k]) && (!usable || reach.every((v, i) => v.every((x, k) => x === extent[i][k])))) return;
       home = [...h];
-      extent = reach.map((v) => [...v]);
+      if (usable) extent = reach.map((v) => [...v]);
       sliders.forEach((s, k) => s.span(...ends(k)));
       place(pose);
       readout(); // the bands (drawn from home) are asked again by the redraw that follows every hello
