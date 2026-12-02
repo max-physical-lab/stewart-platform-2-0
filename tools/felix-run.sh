@@ -102,6 +102,11 @@ main() {
     || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
 
   assets_
+  ins_sha=  # the digest of each shipped input, as shipped: a rerun ships the same bytes or refuses (rerun_main)
+  if [ -n "$ins" ]; then
+    . "$(dirname "$0")/plat.sh"
+    for p in $ins; do ins_sha="$ins_sha $(plat_sha256 "$top/$p" | cut -d' ' -f1)"; done
+  fi
   if [ -n "$ins" ]; then  # same tar | ssh as assets_ (macOS openrsync cannot push)
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $ins | ssh_ "$target" "tar -C $run -xf -" || { echo "felix-run: could not ship$ins" >&2; exit 69; }
     echo "felix-run: shipped$ins" >&2
@@ -120,7 +125,7 @@ main() {
   job="cd $(q "$run") && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
   mkdir -p "$(dirname "$mirror")"
   [ -z "${SP2_RUN_STARTED:-}" ] || : >"$SP2_RUN_STARTED"  # from here the job may have run: tools/run.sh does not run it again here
-  rjob start "$id" "$run" "$ref" "$short" "$n" "$gb" "$cmd" "$job" "$ins" "$@" >/dev/null || {
+  rjob start "$id" "$run" "$ref" "$short" "$n" "$gb" "$cmd" "$job" "$ins" "$ins_sha" "$@" >/dev/null || {
     # The start may have run on felix before its reply was lost: a record means the job is there, so it is attached, never cleaned up.
     # Only a definite "no record" (ssh answered) lets the worktree go.
     if ssh_ "$target" "test ! -d ~/sp2-state/runs/$id"; then echo "felix-run: the job did not start on $target_name" >&2; exit 1; fi
@@ -179,6 +184,8 @@ finish() {
   done
   case $st in
     "done "*) status=${st#done }; status=${status%% *}; coll=${st##* } ;;
+    lost*) status=1; coll=0  # no rc and no live group: nothing reruns it by itself, so say so and how (the record is kept for it)
+      echo "felix-run: the job on $target_name is lost (no rc, not running: the machine rebooted or the job died with it). Rerun it: sh tools/felix-run.sh --rerun $id" >&2 ;;
     *) status=1; coll=0; echo "felix-run: the job on $target_name has no rc: $st" >&2 ;;
   esac
   if [ $# -gt 0 ] && [ "$coll" = 0 ]; then
@@ -263,6 +270,19 @@ rerun_main() {
   meta=$(mktemp "${TMPDIR:-/tmp}/felix-run-meta.XXXXXX")
   rjob meta "$id" >"$meta"
   ref=$(jq -r .sha "$meta") n=$(jq -r .n "$meta") gb=$(jq -r .gb "$meta") cmd=$(jq -r .cmd "$meta")
+  # The inputs: the rerun ships what is in this checkout now, so each must still be the bytes the job started with (its digest in the record),
+  # or the rerun is a different job. Refused otherwise; the record of a job started before digests were kept has none, so it is refused too.
+  . "$(dirname "$0")/plat.sh"
+  top=$(git rev-parse --show-toplevel) || exit 2
+  i=0
+  while [ "$i" -lt "$(jq '.ins | length' "$meta")" ]; do
+    p=$(jq -r ".ins[$i]" "$meta") want=$(jq -r ".ins_sha[$i] // empty" "$meta")
+    have=$(plat_sha256 "$top/$p" 2>/dev/null | cut -d' ' -f1)
+    [ -n "$want" ] && [ "$want" = "$have" ] || {
+      echo "felix-run: --rerun $id refused: input $p is not the bytes the job started with (changed here, missing, or no digest recorded): a rerun would be a different job; start it fresh with sh tools/felix-run.sh" >&2
+      rm -f "$meta"; exit 1; }
+    i=$((i + 1))
+  done
   if [ -n "$gb" ]; then set -- -m "$gb"; else set --; fi
   while IFS= read -r p; do [ -z "$p" ] || set -- "$@" -i "$p"; done <<EOF
 $(jq -r '.ins[]' "$meta")

@@ -163,6 +163,6 @@ def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path
     cmd = 'cd x\nmake\tall "quoted" back\\slash'
     env = {**os.environ, "HOME": str(home)}
     subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "start", "rr-1", "/nonexistent", "deadbeef", "deadbee", "1", "",
-                    cmd, "true", ""], check=True, env=env, capture_output=True, text=True)
+                    cmd, "true", "", ""], check=True, env=env, capture_output=True, text=True)
     meta = subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "meta", "rr-1"], check=True, env=env, capture_output=True, text=True).stdout
     assert json.loads(meta)["cmd"] == cmd

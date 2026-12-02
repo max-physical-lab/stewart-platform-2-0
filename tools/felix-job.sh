@@ -1,8 +1,9 @@
 #!/bin/sh
 # sh tools/felix-job.sh <verb> …: the felix-side half of tools/felix-run.sh, run over ssh with this file on stdin
 # (`ssh … "sh -s -- <verb> …" < tools/felix-job.sh`: the client's copy always runs, whatever commit the job is). Verbs:
-#   start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> <ins> [path …]  launch the job detached; prints "started <id> pgid <pid>"
-#       (<ins>: the gitignored inputs shipped with it, space-separated, for a rerun; "" when none)
+#   start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> <ins> <ins_sha> [path …]  launch the job detached; prints "started <id> pgid <pid>"
+#       (<ins>: the gitignored inputs shipped with it, space-separated, for a rerun; <ins_sha>: their sha256 digests in the same order, as shipped;
+#       "" when none)
 #   follow <id> <offset>  the log from byte <offset> on, until the job is over (rc written, or gone without one)
 #   status <id>           "running - <c>" | "done <rc> <c>" | "lost - <c>"; c=1 once collected (outputs fetched, or cancelled)
 #   cancel <id> <signal>  send that signal (2 INT, 15 TERM) to the job's group, KILL after a grace; rc = 128+signal unless it had ended; marked collected
@@ -29,8 +30,8 @@ state() {
 }
 
 start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
-  id=$1 run=$2 sha=$3 short=$4 n=$5 gb=$6 cmd=$7 job=$8 ins=$9
-  shift 9
+  id=$1 run=$2 sha=$3 short=$4 n=$5 gb=$6 cmd=$7 job=$8 ins=$9 ins_sha=${10}
+  shift 10
   d=$(rec "$id")
   mkdir -p "$d" || exit 1
   {
@@ -46,6 +47,10 @@ start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
     printf ' "ins": ['
     sep=
     for p in $ins; do printf '%s"%s"' "$sep" "$(jesc "$p")"; sep=,; done
+    printf "%s\n" '],'
+    printf ' "ins_sha": ['
+    sep=
+    for h in $ins_sha; do printf '%s"%s"' "$sep" "$h"; sep=,; done
     printf "%s\n" '],'
     printf ' "outs": ['
     sep=
