@@ -74,6 +74,7 @@ def test_the_range_check_finds_the_uncovered_fix_and_passes_the_covered_one(repo
     _commit(repo, "fix B", "Fixes #2", {"host/x.py": "a = 3\n", "tests/test_x.py": "def test_x():\n    pass\n"})
     head = _git(repo, "rev-parse", "HEAD")
     import os
+
     cwd = os.getcwd()
     os.chdir(repo)
     try:
@@ -86,6 +87,7 @@ def test_the_range_check_finds_the_uncovered_fix_and_passes_the_covered_one(repo
 
 def test_an_empty_range_passes(repo, capsys):
     import os
+
     head = _git(repo, "rev-parse", "HEAD")
     cwd = os.getcwd()
     os.chdir(repo)

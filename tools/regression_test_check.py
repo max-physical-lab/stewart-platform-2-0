@@ -1,6 +1,6 @@
 """#156: a bug-fix commit must bring its regression test. For each commit in a range whose message says `Fixes #N` and that changes
-production code (any file that is not under tests/ or docs/ and not *.md), the commit must also change a test file (under tests/, or a
-test_*.py / *.test.mjs / *.test.cjs file) or carry a `No-test: <reason>` trailer. Otherwise the check fails, naming the commit.
+production code (any file outside tests/, docs/ and .github/ that is not prose, a lockfile or an image), the commit must also change a test file (under tests/, or a
+test file: test_*.py, or a node test file under tests) or carry a `No-test: <reason>` trailer. Otherwise the check fails, naming the commit.
 
     uv run python -I tools/regression_test_check.py <base> <head>      # the commits of base..head
     exit 0 every fix commit is covered; 1 a commit is not (named on stderr); 2 usage or git failure
@@ -47,8 +47,7 @@ def violation(c: Commit) -> str | None:
         return None
     if (m := NO_TEST.search(c.message)) and m.group(1).strip():
         return None
-    return (f"{c.sha[:12]} {c.subject!r}: a fix (Fixes #N) changes production code ({', '.join(prod[:3])}) "
-            "with no test file changed: add a regression test, or a `No-test: <reason>` trailer")
+    return f"{c.sha[:12]} {c.subject!r}: a fix (Fixes #N) changes production code ({', '.join(prod[:3])}) with no test file changed: add a regression test, or a `No-test: <reason>` trailer"
 
 
 def commits(base: str, head: str) -> list[Commit]:
@@ -58,8 +57,7 @@ def commits(base: str, head: str) -> list[Commit]:
     for sha in rev.stdout.split():
         msg = subprocess.run(["git", "log", "-1", "--format=%B", sha], capture_output=True, text=True, check=True).stdout
         subject = msg.splitlines()[0] if msg else ""
-        files = subprocess.run(["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--root", sha],
-                               capture_output=True, text=True, check=True).stdout.split()
+        files = subprocess.run(["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--root", sha], capture_output=True, text=True, check=True).stdout.split()
         out.append(Commit(sha, subject, msg, tuple(files)))
     return out
 

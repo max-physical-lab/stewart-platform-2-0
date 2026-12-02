@@ -1,5 +1,5 @@
 """#123: the CI checkout's built products (copied from felix main, never written there) are judged by source.assetsfresh; a stale one
-whose rebuild is cheap is rebuilt in this checkout and judged again. Cheap means delivery.json only (`host.session.delivery`, ~86 s; the
+whose rebuild is cheap is rebuilt in this checkout and judged again. Cheap means the delivery JSON only (`host.session.delivery`, ~86 s; the
 source/assetsfresh.py refusal names its command). Every other stale product (motion space, build, provenance) is expensive and is
 left stale: the caller fails with the judge's lines, which name the fix.
 
@@ -17,7 +17,7 @@ from collections.abc import Callable
 
 JUDGE = ["uv", "run", "python", "-m", "source.assetsfresh"]
 DELIVERY_REBUILD = ["uv", "run", "python", "-m", "host.session.delivery"]
-# a refusal naming delivery.json only: the provenance report's `delivery.json  stale: ...` line, or the gate's `stale assets (check: delivery,`
+# a refusal naming the delivery JSON only: the provenance report's delivery stale line, or the gate's `stale assets (check: delivery,`
 CHEAP = re.compile(r"^(delivery\.json\s+stale:|stale assets \(check: delivery,)")
 
 Judge = Callable[[], tuple[int, str]]

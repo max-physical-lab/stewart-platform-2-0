@@ -1,11 +1,13 @@
-"""tools/ci_products.py (#123): only a stale delivery.json is rebuilt in the CI checkout, then judged again; any other stale product
+"""tools/ci_products.py (#123): only a stale delivery JSON is rebuilt in the CI checkout, then judged again; any other stale product
 stays stale with its reason; a crashed judge is exit 2. The judge and the rebuild are the fakes here; the line formats are the judge's."""
 
 from tools import ci_products as cp
 
 DELIVERY_REPORT = "delivery.json      stale: timing (the timing model changed) abc123 (host.session.delivery; `npm run delivery`)"
-DELIVERY_GATE = ("stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
-                 "on felix): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`")
+DELIVERY_GATE = (
+    "stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
+    "on felix): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`"
+)
 SPACE = "stale assets (check: motion space, source/assetsfresh.py constrained): stewart.xml is not constrained: run `npm run space`"
 
 
@@ -16,6 +18,7 @@ def sequence(*results):
     def judge():
         calls.append(1)
         return next(it)
+
     judge.calls = calls
     return judge
 

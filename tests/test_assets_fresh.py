@@ -27,6 +27,7 @@ def test_fresh_passes(ok):
 def test_motion_space_refusal_names_the_check_and_space(ok, monkeypatch):
     def refuse(xml):
         raise RuntimeError("stewart.xml is not constrained by assets/motion_space.json (old vs new): run `npm run space`")
+
     monkeypatch.setattr(assetsfresh, "constrained", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: motion space") and "npm run space" in line and "\n" not in line
@@ -35,19 +36,22 @@ def test_motion_space_refusal_names_the_check_and_space(ok, monkeypatch):
 def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
     def refuse(product, path=None, **k):
         raise RuntimeError("assets/build is stale (cad/hardware.json changed since abc made it): run `npm run assets`")
+
     monkeypatch.setattr(provenance, "check", refuse)
     line = assetsfresh.stale() or ""
     assert "build content hashes" in line and "npm run assets" in line and "\n" not in line
 
 
-
 def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
     """A firmware commit makes delivery JSON stale: the gate says so once (before, every plant test errored)."""
+
     def refuse(path=None):
         raise RuntimeError("delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`")
+
     monkeypatch.setattr(assetsfresh, "delivery_check", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: delivery") and "npm run delivery" in line and "\n" not in line
+
 
 def test_the_runtime_order_is_kept(ok, monkeypatch):
     """The motion space is read first, then the build."""
@@ -61,6 +65,7 @@ def test_the_runtime_order_is_kept(ok, monkeypatch):
 def test_no_mtime_anywhere_in_the_check():
     """The check reads no file times (its docstring says so; the code does not)."""
     import ast
+
     tree = ast.parse(Path(assetsfresh.__file__).read_text())
     tree.body = [n for n in tree.body if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str))]
     code = ast.unparse(tree)  # (the docstrings say "mtime"; the code must not)
@@ -78,6 +83,7 @@ def test_a_drifted_motion_space_signature_refuses_in_the_gate_and_the_plant_alik
     """The rig, catalog or joint tables moved on since motion_space JSON was computed: the push gate's main() exits 1 with the line the
     Plant's admit() raises (plant/fresh.py), so both ask the same judgement."""
     from plant.fresh import admit
+
     xml = tmp_path / "stewart.xml"
     xml.write_text("<mujoco/>")
     monkeypatch.setattr(paths, "ASSETS", tmp_path)
@@ -93,6 +99,7 @@ def test_the_built_model_loader_refuses_with_the_judges_line(monkeypatch, tmp_pa
     """tests/built.py: a test that loads the built model fails with the judge's line instead of loading a stale model; a fresh judge
     lets it load. The judge's answer is remembered per process, so the cache is cleared around the stub."""
     from tests import built
+
     (tmp_path / "stewart.xml").write_text("<mujoco/>")
     monkeypatch.setattr(built, "ASSETS", tmp_path)
     try:
@@ -136,6 +143,7 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
     import numpy as np
 
     from space import terms
+
     assert terms.SLACK  # the signature holds the meshes' key (space/limits.py slacked)
     for f in signature.INPUTS:
         (tmp_path / f).write_text("{}")
@@ -153,11 +161,12 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
     import zipfile
 
     from space import scene
+
     np.savez_compressed(tmp_path / "collision.npz", key=np.array("k" * 4000))
     good = bytearray((tmp_path / "collision.npz").read_bytes())
     info = zipfile.ZipFile(tmp_path / "collision.npz").getinfo("key.npy")
     h = info.header_offset  # the member's local header: 30 bytes, then its name and extra field, then its data
-    data = h + 30 + int.from_bytes(good[h + 26:h + 28], "little") + int.from_bytes(good[h + 28:h + 30], "little")
+    data = h + 30 + int.from_bytes(good[h + 26 : h + 28], "little") + int.from_bytes(good[h + 28 : h + 30], "little")
     refused = 0
     for at in range(data, data + info.compress_size):
         bad = bytearray(good)
@@ -191,16 +200,15 @@ def test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing():
     assert {"firmware/g474/src/hal_core.c", "firmware/g474/src/hal_can.c"} <= set(timing()["firmware"])
 
 
-
 def test_a_fresh_clone_judges_absent_terms_as_a_refusal_not_a_crash(monkeypatch, tmp_path, capsys):
-    """#167: a peer's copy judged on a checkout without the built servo.json (its timing terms read it) is absent here: the judge
+    """#167: a peer's copy judged on a checkout without the built servo JSON (its timing terms read it) is absent here: the judge
     exits 1 with the line that names the file, and never the traceback of exit 2 (tools/assets-pull.sh reads exit 2 as a bug)."""
-    entry = {"producer": "host.session.delivery", "rerun": "npm run delivery", "commit": "abc", "roots": [], "code": "c",
-             "inputs": {}, "terms": {}, "platform": "p"}
+    entry = {"producer": "host.session.delivery", "rerun": "npm run delivery", "commit": "abc", "roots": [], "code": "c", "inputs": {}, "terms": {}, "platform": "p"}
     monkeypatch.setattr(provenance, "read", lambda path=None: {"delivery.json": entry})
 
     def absent(product, assets=None):
         raise FileNotFoundError(2, "No such file or directory", "web/assets/servo.json")
+
     monkeypatch.setattr(provenance, "terms_now", absent)
     (tmp_path / "provenance.json").write_text("{}")
     (tmp_path / "stewart.xml").write_text("<mujoco/>")
@@ -223,6 +231,7 @@ def test_the_delivery_terms_are_read_from_the_judged_directory(monkeypatch, tmp_
     """#166: a peer's copy is judged by its own servo, stewart and rig (timing(assets)), not this checkout's: the judged directory's
     files are the ones the terms hash and load."""
     from host.machine import timing as timing_mod
+
     seen = {}
     monkeypatch.setattr(timing_mod, "load", lambda path=None: (seen.setdefault("servo", path) and {"k": 1}, {}))
     for name in ("stewart.xml", "rig.json", "servo.json"):

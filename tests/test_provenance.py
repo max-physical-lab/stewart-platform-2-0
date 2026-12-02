@@ -53,8 +53,7 @@ def test_limits_swept_under_other_terms_are_refused(at, monkeypatch):
     from space import limits
     from space.terms import limits_terms
 
-    provenance.record("joint_limits.json", "space limits", "npm run limits", ["space/limits.py"], [],
-                      {**limits_terms(), "step": limits.STEP / 2})
+    provenance.record("joint_limits.json", "space limits", "npm run limits", ["space/limits.py"], [], {**limits_terms(), "step": limits.STEP / 2})
     with pytest.raises(RuntimeError, match=r"joint_limits.json is stale \(term step"):
         limits.Limits({"signature": "", "table": []}, {})
 
@@ -150,8 +149,7 @@ def test_a_staged_copys_built_inputs_are_read_under_its_own_checkout(tmp_path):
     rig = stage / "web" / "assets" / "rig.json"
     rig.write_text('{"r": 1}')
     prov = stage / "web" / "assets" / "provenance.json"
-    entry = {"producer": "p", "rerun": "npm run x", "commit": "c", "roots": [], "code": "x", "terms": {}, "platform": "p",
-             "inputs": {"web/assets/rig.json": provenance.content(rig)}}
+    entry = {"producer": "p", "rerun": "npm run x", "commit": "c", "roots": [], "code": "x", "terms": {}, "platform": "p", "inputs": {"web/assets/rig.json": provenance.content(rig)}}
     prov.write_text(json.dumps({"x.json": entry}))
     assert provenance.stale("x.json", path=prov) == []
     rig.write_text('{"r": 2}')
