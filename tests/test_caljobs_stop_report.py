@@ -64,3 +64,10 @@ def test_cancel_report_names_the_running_job_for_the_page(fresh, tmp_path, monke
     assert fresh.cancel_report()["text"] == "calibration job cal-13 (fit lens) stopped at selfcal 10%: nothing was written to the calibration file"
     job.state = "stopped"  # the reader reaps the child and labels it, as on a real kill
     assert fresh.cancel_report() is None, "nothing left running: no report"
+
+
+def test_two_stops_of_one_job_report_it_once(fresh, tmp_path):
+    """Round 19 #223: the reader has not reaped the child yet when the second Stop comes: the job is reported once, the second Stop gets None."""
+    job = _job(fresh, tmp_path, rev_before=7, rev_now=8, stage="lens fit", fraction=0.42)
+    first, second = job.stop(), job.stop()
+    assert first is not None and second is None

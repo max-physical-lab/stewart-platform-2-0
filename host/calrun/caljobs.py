@@ -140,7 +140,7 @@ class Job:
         exited on its own keeps the state it ended in (a Stop after the end is no Stop of this job). -> the report for the page (stop_report:
         which job, at what stage, what the calibration file took), or None: no job was stopped."""
         with self._lock:
-            if self.proc is None or self.state != "running" or self.proc.poll() is not None:
+            if self.stopped or self.proc is None or self.state != "running" or self.proc.poll() is not None:  # (a second Stop: already reported)
                 return None
             self.stopped = True
         kill_group(self.proc.pid)  # (the reader thread reaps the leader)
