@@ -25,8 +25,14 @@ export const CONFIRM = Object.freeze({
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
   'power.stop': { by: 'none', timeout: 'ask', rearm: true, stop: true }, // E-stop: never dropped; a repeat is sent (the host brakes again)
   // the leg booted: frame.power_can.reboot is the legs a reboot takes (host/safety/powerrules.py reboot_legs: the angle unknown, the drive off);
-  // a leg that left it has its angle back. Its row is an object only while a reboot is allowed (else the refusal's code, a string)
-  'power.reboot': { by: 'frame', timeout: 'reboot', shown: (f, v) => { const r = f.power_can?.reboot; return r != null && typeof r === 'object' && !r.legs.includes(v.leg); } },
+  // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
+  // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other
+  // code (state_not_allowed) confirms nothing. Pinned by tests/power_can_reboot.json (the host's own encoding)
+  'power.reboot': { by: 'frame', timeout: 'reboot', shown: (f, v) => {
+    const r = f.power_can?.reboot;
+    if (r === 'nothing_to_reboot') return true;
+    return r != null && typeof r === 'object' && !r.legs.includes(v.leg);
+  } },
   'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.holder === v.you }, // this page (its id, hello.you) holds the lease
   move: { by: 'reply', timeout: 'planning' }, // the host's planned reply (move.js), or its refusal
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)

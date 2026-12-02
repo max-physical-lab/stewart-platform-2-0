@@ -1,0 +1,111 @@
+[
+  {
+    "name": "leg 2 disabled, angle unknown: the one leg a reboot takes",
+    "view": {
+      "state": "off",
+      "drives": [
+        "off",
+        "off",
+        "off",
+        "off",
+        "off",
+        "off"
+      ],
+      "qok": 59
+    },
+    "reboot": {
+      "legs": [
+        2
+      ]
+    }
+  },
+  {
+    "name": "legs 2 and 3 disabled, angles unknown",
+    "view": {
+      "state": "off",
+      "drives": [
+        "off",
+        "off",
+        "off",
+        "off",
+        "off",
+        "off"
+      ],
+      "qok": 51
+    },
+    "reboot": {
+      "legs": [
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "name": "leg 2 booted, leg 3 still unknown",
+    "view": {
+      "state": "off",
+      "drives": [
+        "off",
+        "off",
+        "off",
+        "off",
+        "off",
+        "off"
+      ],
+      "qok": 55
+    },
+    "reboot": {
+      "legs": [
+        3
+      ]
+    }
+  },
+  {
+    "name": "every angle known: the last leg has booted",
+    "view": {
+      "state": "off",
+      "drives": [
+        "off",
+        "off",
+        "off",
+        "off",
+        "off",
+        "off"
+      ],
+      "qok": 63
+    },
+    "reboot": "nothing_to_reboot"
+  },
+  {
+    "name": "leg 2 unknown but its drive is on (fault): not a reboot leg",
+    "view": {
+      "state": "fault",
+      "drives": [
+        "off",
+        "off",
+        "on",
+        "off",
+        "off",
+        "off"
+      ],
+      "qok": 59
+    },
+    "reboot": "nothing_to_reboot"
+  },
+  {
+    "name": "leg 2 unknown while the machine is on: the reboot is not allowed",
+    "view": {
+      "state": "on",
+      "drives": [
+        "on",
+        "on",
+        "on",
+        "on",
+        "on",
+        "on"
+      ],
+      "qok": 59
+    },
+    "reboot": "state_not_allowed"
+  }
+]
