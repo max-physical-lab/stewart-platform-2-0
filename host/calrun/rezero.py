@@ -345,7 +345,7 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
 def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     """The committed calibration in memory (under R; O(1)): the session's and the machine's calibration take `new` at the file's rev, and the
     host's running zero becomes `new`'s zero plus every trim that landed on top of the file's zero since the stage (`host.cal` less `base`'s
-    zero, per leg), so an operator's trim is neither lost nor overwritten by the re-zero (docs/pitfalls.md#staged-rezero)."""
+    zero, per leg), so an operator's trim is neither lost nor overwritten by the re-zero (#230)."""
     m, host = session.machine, session.host
     running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
     session.calib = m.calib = replace(new, rev=doc["rev"])

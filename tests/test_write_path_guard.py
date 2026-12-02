@@ -61,11 +61,6 @@ EXEMPT = {
     ("host/calrun/caltrim.py", "_drain"): "the caltrim worker's loop: it runs save_snapshot (exempt above), and nothing else",
     (
         "host/calrun/rezero.py",
-        "rezero",
-    ): "a re-zero: its caller (calwrites.zero_from_truth) holds the engine's lock and passes the Stop count through StopAdmission.commit before the first move; nothing here is admitted on its own",
-    ("host/calrun/rezero.py", "zero_round"): "one round of rezero (see rezero): under the same lock, after the caller's Stop check",
-    (
-        "host/calrun/rezero.py",
         "_undo_failed",
     ): "rezero's failure path for a non-Stop failure before its commit: undoes ORIGIN under the caller's lock; reached only from rezero (see rezero), never on a Stop",
     ("host/calrun/zerocheck.py", "run"): "the zero check, by a still taken after a re-zero: marks the zeros verified; no leg moves and no zero or current is written",
@@ -76,7 +71,6 @@ EXEMPT = {
     ("host/tools/calcli.py", "main"): "the operator CLI's dispatch (its writes are the cmd_* functions above)",
     ("host/camera/visioncal.py", "_store_tau"): "writes the vision lag tau into the file: no zero and no current moves, so no Stop voids it",
     ("host/calrun/rezero.py", "_hold"): "rezero's journal hold after an unknown outcome: recovery of a commit already attempted",
-    ("host/calrun/rezero.py", "_commit_zero"): "the commit point: called only as the guarded commit of _zero_round (a caller without a guard holds the engine's or runner's lock itself)",
     ("host/calrun/rezero.py", "reconcile"): "the next open settles a journal entry: a recovery, not a command",
     ("host/calrun/zerocheck.py", "_mark"): "marks zeros as verified by a still the vision already took: no leg moves and no zero or current is written, so a Stop has nothing to void",
     (
@@ -92,6 +86,9 @@ EXEMPT = {
     ("host/tools/calcli.py", "cmd_restore"): "the operator CLI, run by hand against a file: no served machine runs in this process, so no Stop admission exists",
     ("host/tools/calcli.py", "cmd_restamp"): "the operator CLI (restamp the geometry): the same as cmd_restore",
     ("host/tools/calcli.py", "cmd_trim_discard"): "the operator CLI (discard trim_pending): the same as cmd_restore",
+    ("host/calrun/calwrites.py", "_roll_back_zero"): "the undo of a trim whose publish was refused (a Stop came during its file write, or the engine's zero moved under the stage): it restores the zero the file held before the command; the refused publish is what the Stop check decided, so no Stop has anything left to void",
+    ("host/calrun/calwrites.py", "_roll_back_current"): "the undo of a current whose publish a Stop refused: it restores the current_ma the file held before the command; nothing is sent to the G474",
+    ("host/calrun/rezero.py", "_revert_published"): "the undo of a committed re-zero that a Stop voided before its publish: the G474's relabel goes back to the whole turns it read before (nothing moves) and the file's legs return to the base",
 }
 
 
@@ -102,10 +99,10 @@ PROVEN = {
     ("host/calrun/caltrim.py", "_update_with_retry"): "publish",
     ("host/calrun/caltrim.py", "save_snapshot"): "delegates",
     ("host/calrun/caltrim.py", "_drain"): "delegates",
-    ("host/calrun/rezero.py", "rezero"): "guarded",
-    ("host/calrun/rezero.py", "zero_round"): "guarded",
     ("host/calrun/rezero.py", "_undo_failed"): "guarded",
-    ("host/calrun/rezero.py", "_commit_zero"): "guarded",
+    ("host/calrun/calwrites.py", "_roll_back_zero"): "guarded",
+    ("host/calrun/calwrites.py", "_roll_back_current"): "guarded",
+    ("host/calrun/rezero.py", "_revert_published"): "guarded",
     ("host/camera/visioncal.py", "measure_tau"): "non_machine",
     ("host/camera/visioncal.py", "verb"): "non_machine",
     ("host/camera/visioncal.py", "_store_tau"): "non_machine",
