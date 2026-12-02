@@ -306,3 +306,12 @@ def test_process_pools_are_built_only_in_the_owner() -> None:
     assert POOL_OWNER in built, "the owner constructs no pool: the detector sees nothing"
     elsewhere = {f: ls for f, ls in built.items() if f != POOL_OWNER}
     assert not elsewhere, f"build pools with core.procpool.pool(n, initializer=...): {elsewhere}"
+
+
+def test_no_test_skips_on_a_missing_package() -> None:
+    """A test never skips on importorskip: every package pyproject declares is required, and a skip would make the test that
+    needs it vanish silently. A missing one fails its tests (test_owner.py imports serial directly)."""
+    hits = [f for f in tracked(".py") if f.startswith("tests/") and any(
+        isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip"
+        for n in ast.walk(ast.parse((ROOT / f).read_text())))]
+    assert not hits, f"importorskip hides a missing required package (import it directly): {hits}"

@@ -8,6 +8,7 @@ import sys
 import time
 
 import pytest
+import serial  # noqa: F401 (pyserial is required: a missing one fails this module, never skips)
 
 from core import owner
 from host.link.linkio import LinkClosed, SerialTransport
@@ -33,7 +34,6 @@ def _note(pid, label="host.server real:/dev/x", device="/dev/x"):
 
 
 def test_busy_error_names_owner(other):
-    pytest.importorskip("serial")
     _master, slave = os.openpty()
     dev = os.ttyname(slave)
     first = SerialTransport(dev)  # the winner holds the port (exclusive)
