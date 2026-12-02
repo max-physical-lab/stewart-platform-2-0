@@ -225,6 +225,28 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract():
     assert missing == [], "\n".join(missing)
 
 
+# a `host.X` read in the control page: the frame's host block (`host` or a name bound to it: the instruments, the balls, the camera).
+# DOM names that also go by `host` (a canvas's parent, a stage's host element) are not frame keys
+DOM_HOST = {"addEventListener", "append", "left", "top"}
+# frame host keys the page reads that no frame emits (a dead read: the page sees undefined): named here with the reason, never silently
+NO_PRODUCER = {"cam": "camera.js: no frame emits host.cam (the camera panel's 'live' reads undefined); a separate issue"}
+
+
+def test_every_host_key_the_control_page_reads_is_in_the_frame_contract():
+    """Every `host.X` read in web/control names a key the frame's host block has (page.schema.json frame_host). `host.rules` was read by
+    the instruments and the balls since 4f292ee9 while no frame carried it: the page threw on every first frame (#179). The scan reads the
+    whole page, so any alias of the frame's host object is checked, not only `f.host`."""
+    props = SCHEMA["$defs"]["frame_host"]["properties"]
+    missing: list[str] = []
+    for path in sorted((ROOT / "web" / "control").rglob("*.js")):
+        for m in re.finditer(r"\bhost\.([A-Za-z_]\w*)", path.read_text()):
+            key = m.group(1)
+            if key in props or key in DOM_HOST or key in NO_PRODUCER:
+                continue
+            missing.append(f"{path.relative_to(ROOT)}: host.{key}")
+    assert missing == [], "\n".join(missing)
+
+
 def test_the_stall_guard_fails_on_an_unchanging_state_however_many_frames_arrive():
     """The drive wait's guard: a state that stays the same for STALL_S fails, with the reason, while frames keep arriving."""
     now = [0.0]

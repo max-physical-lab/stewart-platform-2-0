@@ -17,11 +17,11 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
   const eye = cameraPanel(desk, app);
   const sample = (f, host, goal, mode, h) => {
     const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
-    const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.rules.setpoint), b = catcher.ball();
+    const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();
     feed.push({ ...disturbs.sample(f), ...shadow.sample(f), t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
       loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
       dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est ? Math.hypot(...host.est.pos) : null });
-    const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.rules.setpoint);
+    const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
     now.update({ status: catcher.status(status(f, { mode, goal, ...balanceInputs(h) })), progress: progress(f), dist: toGoal,
       deg: toDeg, t: host.t });
     timeline.update(feed.hist.last(), lag);

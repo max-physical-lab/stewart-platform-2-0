@@ -668,6 +668,10 @@
         "walking": {
           "type": "boolean"
         },
+        "recording": {
+          "description": "the recording this host runs, or null (host/served/realsessionrec.py state): its name, kind (session or script) and t (s since it began).",
+          "type": ["object", "null"]
+        },
         "certifying": {
           "description": "a certification a command waits for (host/safety/certify.py Watch): kind and name always; move and mode for a Go (and mode for Balance); its stage and percent (the percent never goes back within one start: its worker calls share the whole).",
           "type": [

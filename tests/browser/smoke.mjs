@@ -115,6 +115,19 @@ try {
     };
     requestAnimationFrame(sample);
   }));
+  // 6. a second page on the same host, opened after this one entered Script mode, gets its first frame (#179: the page read a frame key
+  // no frame carried, so every page after a Script mode failed its first frame): the loader is removed (the first frame is up) and no page error
+  const ctx2 = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const page2 = await ctx2.newPage();
+  const errors2 = [];
+  page2.on('pageerror', (e) => errors2.push(String(e)));
+  await page2.goto(`${BASE}/control.html`);
+  await page2.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 180000 }).catch(async (e) => {
+    const failed = await page2.evaluate(() => document.getElementById('loading')?.innerText ?? '');
+    throw new Error(`the second page's first frame never came up (${String(e.message).split('\n')[0]}): ${failed.replace(/\s+/g, ' ').slice(0, 200)}`);
+  });
+  await ctx2.close();
+  if (errors2.length) throw new Error(`second page errors: ${errors2.slice(0, 3).join(' | ')}`);
   const { first, timeline } = await page.evaluate(() => ({ first: window.__first, timeline: window.__timeline }));
   if (!first) throw new Error('no visible change after the Run press');
   if (first.frame > 1) throw new Error(`first visible feedback ${first.frame} frames after the press (limit 1)`);
