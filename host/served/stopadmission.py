@@ -1,7 +1,8 @@
 """The served machine's Stop admission (host/served/reallive.py owns one, `RealLive.stops`): the Stop count, the pending Stop tokens and the
 epochs of the admitted commands, under one lock (`lock`, the admission lock), and a Stop's two effects at admission (the trim's freeze and
-Follow's close), made through the `trim` collaborator the session gives. It reads no other state and takes no other lock: a caller that holds
-the engine's or the runner's lock takes `lock` inside it, never the reverse (a Stop's admission waits for nothing else)."""
+Follow's close), made through the `trim` collaborator the session gives. It reads no other state and takes no other lock except one: the Stop's
+Follow close (TrimFreeze.close_and_freeze -> vision.set_follow -> the Follow's lock V) runs under `lock`, so the order is S -> V (never V -> S).
+A caller that holds the engine's or the runner's lock takes `lock` inside it, never the reverse (round 11 doc fix; order R->S, CAL->S, S->V)."""
 
 from __future__ import annotations
 

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import threading
 import time
+
+import pytest
 from types import SimpleNamespace
 from typing import Any
 
@@ -117,3 +119,41 @@ def test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_retu
     _settle(live)
     _assert_never_lost(live, _frames, sent, told=False)
     assert live.stops.admit("later", "drive-key", False, drive, frozenset({"power"})) is None, "a later drive is refused: a token leaked"
+
+
+def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop(monkeypatch):
+    """Round 10 INJ4 (proof, no change needed): the watchdog's hold raises, its failure path's hold raises too. The exception leaves the watchdog
+    thread, and the thread guard ends the session (`_die`): the shutdown tells the drives stop, the pages are told fatally, and no Stop token is
+    left pending. Nothing a Stop admitted is lost, and no drive is left running unheld."""
+    live, frames, _sent = _served(monkeypatch)
+    closed: list[str] = []
+    live._shutdown = lambda: closed.append("shutdown: drives told stop")
+    live.session = SimpleNamespace(host=SimpleNamespace(mode=object(), trim_frozen=False), machine=None,
+                                   runner=SimpleNamespace(lock=threading.RLock()), log=SimpleNamespace(add=lambda *a, **k: None))
+    live.started_by, live.lease = 1, SimpleNamespace(holder=2)  # a page no longer leads a non-Hold mode: the watchdog holds it
+
+    def boom(*a, **k):
+        raise RuntimeError("hold broke")
+
+    live.hold = boom
+
+    class OneTick:  # the watchdog's loop: one pass, then its stop
+        def __init__(self):
+            self.n = 0
+
+        def wait(self, t):
+            self.n += 1
+            return self.n > 1
+
+        def set(self):
+            pass
+
+    live._stop = OneTick()
+    with pytest.raises(RuntimeError, match="hold broke"):
+        live._guarded(live._watch, "watchdog")()  # (the guard re-raises after it ends the session, as the thread would)
+    end = time.monotonic() + 2.0
+    while not closed and time.monotonic() < end:
+        time.sleep(0.005)
+    assert live.fatal and closed == ["shutdown: drives told stop"], "the session did not end with the drives told stop"
+    assert live.stops.tokens == 0
+    assert any(f.get("type") == "fatal" for f in frames), "the pages were not told fatally"

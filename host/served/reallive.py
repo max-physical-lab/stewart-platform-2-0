@@ -8,7 +8,10 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
 - commands: the hub's loop never waits on the G474's reply (a power action takes up to REPLY_TIMEOUT), they run here, Release first
   (hwc.serve.inbox). A Stop is not queued behind a wait: host/served/realstops.py runs it on a thread of its own at once, so an Enable that is
   waiting for its reply never delays it. A platform Stop sends the G474 stop before any lock, and its trailing hold waits for the runner's lock
-  at most STOP_WAIT_S (host/session/powerverb.py); what was queued before a Stop is dropped by the inbox, as in the simulated session;
+  at most STOP_WAIT_S (host/session/powerverb.py); what was queued before a Stop is dropped by the inbox, as in the simulated session. The one
+  exception: when the Stop's thread cannot start (realstops._spawn), the Stop runs inline on the hub's command thread, and that wait is then
+  bounded by a power Stop's G474 reply and trailing lock wait (REPLY_TIMEOUT 0.5 s + STOP_WAIT_S 0.2 s, ~0.7 s); a script Stop waits for the
+  runner's lock (the tick's short hold). The fallback is pinned by tests/test_stop_never_lost.py (test_a_stop_whose_thread_cannot_start_still_stops);
 - the drive and its watchdog (`drive`, `_watch` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
   Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's close(stop=True) are behind it).
 - companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
