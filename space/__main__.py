@@ -1,22 +1,22 @@
 """The motion space's command line (uv run python -m space <command> …).
 
-    collide cad | <pose> …   collision report at each pose from zero (pose 0):
-                             part names, kinds, clearances
-    limits [out JSON]        sweep every joint's geometric range and the partners
-                             of A and R3 at the clearance -> joint_limits JSON (generated in web/assets/)
-    clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
-                             pair -> web/assets/clearance.npz (space/cleartables.py; kept
-                             when the file was made from the same inputs and code)
-    space [--workers N] [out JSON]   the extremes and home -> motion_space JSON (generated in web/assets/)
-                             --explorers K --explore-n N: K random trees of
-                             N steps each (default K 6, N 400: the assets' search; trees 1–6 are its
-                             trees, grown further); another K or N writes nowhere in web/assets
-    reach <pose> [--kinematic] [--no-err]   walk from zero (pose 0) straight to the
-                             pose: where it stops and why; then from there each
-                             axis's feasible interval (slice: certified, or IK and
-                             tables only with --kinematic); the machine's space
-                             (the operational error), or the design's geometry
-                             with --no-err
+collide cad | <pose> …   collision report at each pose from zero (pose 0):
+                         part names, kinds, clearances
+limits [out JSON]        sweep every joint's geometric range and the partners
+                         of A and R3 at the clearance -> joint_limits JSON (generated in web/assets/)
+clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
+                         pair -> web/assets/clearance.npz (space/cleartables.py; kept
+                         when the file was made from the same inputs and code)
+space [--workers N] [out JSON]   the extremes and home -> motion_space JSON (generated in web/assets/)
+                         --explorers K --explore-n N: K random trees of
+                         N steps each (default K 6, N 400: the assets' search; trees 1–6 are its
+                         trees, grown further); another K or N writes nowhere in web/assets
+reach <pose> [--kinematic] [--no-err]   walk from zero (pose 0) straight to the
+                         pose: where it stops and why; then from there each
+                         axis's feasible interval (slice: certified, or IK and
+                         tables only with --kinematic); the machine's space
+                         (the operational error), or the design's geometry
+                         with --no-err
 """
 
 from __future__ import annotations
@@ -61,8 +61,7 @@ def collide(args: list) -> None:
             st = place.pose_state(r)
         t = time.perf_counter()
         rep = C.check(st)
-        print(f"\n== {arg}  ({1e3 * (time.perf_counter() - t):.0f} ms)  collisions {len(rep['collisions'])}, "
-              f"min clearance {rep['min_clearance']:.2f} mm")
+        print(f"\n== {arg}  ({1e3 * (time.perf_counter() - t):.0f} ms)  collisions {len(rep['collisions'])}, min clearance {rep['min_clearance']:.2f} mm")
         for c in rep["collisions"]:
             print(f"  X {c['kind']:<11} {c['a']}  <->  {c['b']}  ({c['count']} segs)")
         for n in rep["near"][:8]:
@@ -82,12 +81,11 @@ def limits(args: list) -> None:
     table = sweep_limits(C, lambda leg, r: print(f"leg {leg} {r['joint']:<2}  min {fmt(r['min'])}  max {fmt(r['max'])}"))
     print(f"joints swept in {time.perf_counter() - t:.1f} s")
     t = time.perf_counter()
-    partners = sweep_partners(C, Platform(scene.rig), CLEAR, lambda leg, r: print(
-        f"leg {leg} {r['joint']:<2} partners  min {fmt(r['min'])}  max {fmt(r['max'])}"))
+    partners = sweep_partners(C, Platform(scene.rig), CLEAR, lambda leg, r: print(f"leg {leg} {r['joint']:<2} partners  min {fmt(r['min'])}  max {fmt(r['max'])}"))
     print(f"partners swept in {time.perf_counter() - t:.1f} s")
-    out.write_text(pretty({"signature": leg_signature(scene.rig), "table": table, "partners": {
-        "signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners}}),
-        encoding="utf-8")
+    out.write_text(
+        pretty({"signature": leg_signature(scene.rig), "table": table, "partners": {"signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners}}), encoding="utf-8"
+    )
     if out == DEFAULT_LIMITS:  # the asset: who swept it, under which terms (source/provenance.py)
         provenance.record(out.name, "space limits", "npm run limits", ["space/limits.py"], [], limits_terms())
 
@@ -109,13 +107,13 @@ def reach(args: list) -> None:
     kin_only, err = "--kinematic" in args, None if "--no-err" in args else ERR
     scene = load_scene()
     from .limits import Limits
+
     limits = Limits.from_assets(scene.rig, scene.catalog)
     sp = Space(scene.rig, None if kin_only else Collider(scene), limits, err=err)
     P, f = sp.platform(), lambda x: fixed(x, 3)
     t = time.perf_counter()
     r = sp.segment(P, pose)
-    print(f"stopped at u = {f(r['u'])}: [{','.join(map(f, r['pose']))}]\n  {stop_text(r['stop'])}" if r["stop"]
-          else f"reached [{','.join(map(f, r['pose']))}]")
+    print(f"stopped at u = {f(r['u'])}: [{','.join(map(f, r['pose']))}]\n  {stop_text(r['stop'])}" if r["stop"] else f"reached [{','.join(map(f, r['pose']))}]")
     note = ("   (kinematic only)" if kin_only else "") + (f"   (error {err['e']} mm)" if err else "")
     print(f"\naxis        min                                  max{note}")
     for k, name in enumerate(["x mm", "y mm", "z mm", "roll°", "pitch°", "yaw°"]):
@@ -135,6 +133,7 @@ if __name__ == "__main__":
     elif cmd in ("space", "clearance"):
         from .cores import workers
         from .pipeline import motion_space
+
         def flag(name):
             if name not in rest:
                 return None
@@ -142,8 +141,9 @@ if __name__ == "__main__":
             if at + 1 >= len(rest) or not (rest[at + 1].isascii() and rest[at + 1].isdigit()) or int(rest[at + 1]) < 1:
                 sys.exit(f"{name}: a positive integer")
             v = int(rest[at + 1])
-            del rest[at:at + 2]
+            del rest[at : at + 2]
             return v
+
         n = flag("--workers")
         trees, steps = flag("--explorers"), flag("--explore-n")
         budget = trees is not None or steps is not None
@@ -151,7 +151,11 @@ if __name__ == "__main__":
             sys.exit(__doc__)
         if cmd == "clearance":
             from .cleartables import build
+            from .clearstamp import ROOT as ROOT_CLEAR, clearance_terms
+
             r = build(n or workers(), CLEAR)
+            # the tables' record, built or kept: the freshness judge refuses them when their code changes (#216)
+            provenance.record("clearance.npz", "space clearance", "npm run clearance", [ROOT_CLEAR], [], clearance_terms(CLEAR))
             if r.get("skipped"):
                 print(f"{r['tables']} tables up to date in {r['path']} (their inputs unchanged; delete it to remake them)")
             else:

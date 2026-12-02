@@ -253,6 +253,7 @@ def upgrade(path: Path | None = None) -> list[str]:
 TERMS = {  # product -> "module:function" giving its terms now: the module that owns them, imported where they are asked for
     "joint_limits.json": "space.terms:limits_terms",
     "delivery.json": "host.machine.timing:timing",
+    "clearance.npz": "space.clearstamp:clearance_terms",  # the code its tables were made by (#216)
 }
 
 

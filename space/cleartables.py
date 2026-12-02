@@ -37,7 +37,7 @@ _work: tuple[Collider, list[cl.Spec], tuple[np.ndarray, np.ndarray]] | None = No
 
 
 @cache
-def _code() -> str:
+def code() -> str:
     """The code that makes the tables: the repo modules this file imports, transitively, as syntax trees (a comment, a
     docstring or an annotation is no change; a constant or a line of logic is)."""
     return closure.code_fingerprint(sorted(closure.imports([closure.relative(__file__)])))
@@ -47,10 +47,9 @@ def signature(rig, catalog, margin) -> str:
     """What the tables are made of, so that equal signatures mean equal tables: the rig and the catalog as read (the
     geometry of every part and joint, the placement, the names the pairs are keyed by), the collision meshes (mesh_key:
     their vertices, faces, slack and certificates), the margin, the build's rules (space/clearance.py VERSION, DEPTH,
-    OUTER; its other constants are in _code), the code (_code) and the versions of the libraries that compute the
+    OUTER; its other constants are in code), the code (code) and the versions of the libraries that compute the
     distances (coal) and the frames (numpy)."""
-    return fnv(stringify([rig, catalog, mesh_key(), margin, cl.VERSION, cl.DEPTH, cl.OUTER, _code(),
-                          version("coal"), version("numpy")]))
+    return fnv(stringify([rig, catalog, mesh_key(), margin, cl.VERSION, cl.DEPTH, cl.OUTER, code(), version("coal"), version("numpy")]))
 
 
 def _stored(path) -> tuple[str, float, int] | None:
@@ -65,6 +64,7 @@ def _stored(path) -> tuple[str, float, int] | None:
 def _init(margin, inner):
     global _work
     from .collide import Collider
+
     C = Collider(load_scene())
     _work = C, cl.specs(C, margin), inner
 
@@ -81,6 +81,7 @@ def build(workers: int, margin: float, out=None, log=print) -> dict:
     """Every table -> web/assets/clearance.npz (or out), unless the file there already carries this signature and margin
     ({skipped, tables, path}); else {tables, nodes, queries, seconds}."""
     from .collide import Collider
+
     scene = load_scene()
     path = out or ASSETS / FILE
     sig = signature(scene.rig, scene.catalog, margin)
@@ -100,13 +101,18 @@ def build(workers: int, margin: float, out=None, log=print) -> dict:
     rows = [got[j] for j in range(len(specs))]
     root = np.concatenate([[0], np.cumsum([len(g[0]) for g in rows])])
     names = np.array([f"{C.names[C.pairs[s.n][0]]}\t{C.names[C.pairs[s.n][1]]}" for s in specs])
-    data = {"signature": np.array(sig), "margin": np.array(margin),
-            "names": names, "joints": np.array([[*s.a, *s.b] for s in specs], np.int64),
-            "base": np.array([s.base for s in specs]), "root": root[:-1],
-            "child": np.concatenate([g[0] for g in rows]), "inner": np.stack(inner)}
+    data = {
+        "signature": np.array(sig),
+        "margin": np.array(margin),
+        "names": names,
+        "joints": np.array([[*s.a, *s.b] for s in specs], np.int64),
+        "base": np.array([s.base for s in specs]),
+        "root": root[:-1],
+        "child": np.concatenate([g[0] for g in rows]),
+        "inner": np.stack(inner),
+    }
     np.savez_compressed(path, **data)
-    return {"tables": len(specs), "nodes": int(root[-1]), "queries": int(sum(g[1] for g in rows)),
-            "seconds": time.perf_counter() - t0}
+    return {"tables": len(specs), "nodes": int(root[-1]), "queries": int(sum(g[1] for g in rows)), "seconds": time.perf_counter() - t0}
 
 
 def require(scene, margin: float, path=None) -> None:
@@ -161,5 +167,4 @@ class Tables:
             if n is None:
                 raise ValueError(f"{path.name}: no pair {key!r} in this collider")
             tab[n] = t
-        return cls(len(C.pairs), d["joints"].astype(np.int64), d["base"].astype(float), d["root"].astype(np.int64),
-                   d["child"].astype(np.int32), tab)
+        return cls(len(C.pairs), d["joints"].astype(np.int64), d["base"].astype(float), d["root"].astype(np.int64), d["child"].astype(np.int32), tab)

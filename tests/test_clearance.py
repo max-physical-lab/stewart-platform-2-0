@@ -84,8 +84,7 @@ def test_the_query_meets_only_clear_cells(setup):
         for _ in range(10):
             qa, qb = rng.uniform(-math.pi, math.pi, 2)
             ha, hb = rng.uniform(0, 0.05, 2)
-            want = all(c == cl.CLEAR for c, a0, b0, s in leaves
-                       if a0 <= qa + ha and qa - ha <= a0 + s and b0 <= qb + hb and qb - hb <= b0 + s)
+            want = all(c == cl.CLEAR for c, a0, b0, s in leaves if a0 <= qa + ha and qa - ha <= a0 + s and b0 <= qb + hb and qb - hb <= b0 + s)
             inside = -math.pi <= qa - ha and qa + ha <= math.pi and -math.pi <= qb - hb and qb + hb <= math.pi
             assert clear(T.root[t], T.child, qa, qb, ha, hb, *stack) == (want and inside)
 
@@ -113,6 +112,7 @@ def test_a_build_of_these_inputs_is_kept_not_remade(tmp_path, monkeypatch):
 
     def remade(*a, **k):
         raise AssertionError("build() remade tables whose inputs did not change")
+
     monkeypatch.setattr(cleartables.procpool, "pool", remade)
     r = build(1, CLEAR, out=tmp_path / FILE)
     assert r["skipped"] and r["tables"] == len(d["names"])
@@ -129,13 +129,12 @@ def test_each_input_the_tables_read_is_in_the_signature(monkeypatch):
     joint = rig2["legs"][0]["joints"][0]
     joint["point"] = list(np.asarray(joint["point"], float) + 1e-3)
     base = signature(rig, cat, CLEAR)
-    changed = {"margin": signature(rig, cat, CLEAR + 0.01), "catalog": signature(rig, cat2, CLEAR),
-               "rig": signature(rig2, cat, CLEAR)}
+    changed = {"margin": signature(rig, cat, CLEAR + 0.01), "catalog": signature(rig, cat2, CLEAR), "rig": signature(rig2, cat, CLEAR)}
     with monkeypatch.context() as m:
         m.setattr(cleartables, "mesh_key", lambda: "another-meshes")
         changed["meshes"] = signature(rig, cat, CLEAR)
     with monkeypatch.context() as m:
-        m.setattr(cleartables, "_code", lambda: "another-code")
+        m.setattr(cleartables, "code", lambda: "another-code")
         changed["code"] = signature(rig, cat, CLEAR)
     assert all(s != base for s in changed.values()), changed
     assert signature(rig, cat, CLEAR) == base
