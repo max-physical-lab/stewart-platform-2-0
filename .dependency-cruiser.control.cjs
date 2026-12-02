@@ -5,6 +5,7 @@
 // A window's shared code lives in a support folder (notice/, gate/, proto/, chart/, window/); two windows sharing
 // code through each other would make one window's build depend on another's. The window folders are listed once here.
 const WINDOWS = ['win', 'disturb', 'catch', 'calibrate', 'compare'];
+const SUPPORT = ['notice', 'gate', 'proto', 'chart', 'window'];
 const windowRules = WINDOWS.map((w) => ({
   name: `no-cross-window-${w}`,
   comment: `window folder ${w}/ must not import another window folder: move shared code to a support folder (notice/, gate/, proto/, chart/, window/)`,
@@ -23,6 +24,13 @@ module.exports = {
       to: { circular: true },
     },
     ...windowRules,
+    {
+      name: 'no-support-imports-window',
+      comment: 'a support folder (notice/, gate/, proto/, chart/, window/) is shared by the windows, so it must not import a window folder: the window would then be a dependency of its own support code',
+      severity: 'error',
+      from: { path: `^web/control/(${SUPPORT.join("|")})/` },
+      to: { path: `^web/control/(${WINDOWS.join("|")})/` },
+    },
   ],
   options: { doNotFollow: { path: 'node_modules' }, moduleSystems: ['es6'] },
 };
