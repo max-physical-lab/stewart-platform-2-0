@@ -3,6 +3,7 @@
 // through every outcome on a fake clock, and a re-press of a command still asking is not sent twice.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { CONFIRM, confirmOf, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
@@ -163,7 +164,7 @@ test('the host\'s refusal ends the wait where its words are shown (refusals.js â
 test('the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5â€“27 s first', () => {
   assert.equal(policy.inflight.ask, 2000);
   assert.equal(policy.inflight.planning, 120000);
-  assert.equal(policy.inflight.reboot, 25000, 'a Reboot waits for the leg to boot: the host gives a leg 25 s (recover.py TIMEOUT)');
+  assert.equal(policy.inflight.reboot, 27000, 'a Reboot waits for the leg to boot: the host gives a leg 25 s (recover.py TIMEOUT), the page 2 s more (policy.js)');
   assert.equal(confirmOf('power.reboot').timeout, 'reboot');
   assert.equal(confirmOf('move').timeout, 'planning', 'a Go waits for its planned reply, not the 2 s lapse');
   assert.equal(confirmOf('script').timeout, 'planning', 'a Run waits for the frame that shows it, through its certification');
@@ -219,4 +220,12 @@ test('a refusal ends a Stop wait, so the next press sends at once (no collapse b
   s.reply('power.stop'); // not asking: a reply ends nothing
   s.resolve('stopScript', 'shown');
   assert.equal(s.begin('stopScript', {}), true, 'answered: the next press is sent');
+});
+
+test('policy.inflight.reboot outlasts the host\'s give-up (recover.py TIMEOUT, tests/host_timeouts.json): the host answers before the page gives up', () => {
+  // the page counts from its send, the host from the receipt (later): a page wait equal to the host's TIMEOUT could lapse just before the
+  // host's give-up arrives. The page waits longer, by a margin for the link's transit (2 s).
+  const { recover_timeout_ms } = JSON.parse(readFileSync(new URL('./host_timeouts.json', import.meta.url), 'utf8'));
+  assert.ok(policy.inflight.reboot > recover_timeout_ms, `reboot ${policy.inflight.reboot} ms must exceed the host's ${recover_timeout_ms} ms give-up`);
+  assert.ok(policy.inflight.reboot - recover_timeout_ms <= 5000, 'and by a margin, not a guess: at most 5 s more');
 });

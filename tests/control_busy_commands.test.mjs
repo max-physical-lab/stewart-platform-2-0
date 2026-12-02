@@ -112,7 +112,7 @@ test('power.release: two presses (the first arms, no busy); the second is busy a
   assert.equal(rel.textContent, 'Release');
 });
 
-test('power.reboot: the leg asked is busy until the frame shows it booted (no longer among the legs a reboot takes), else the host\x27s give-up (25 s)', () => {
+test('power.reboot: the leg asked is busy until the frame shows it booted (no longer among the legs a reboot takes), else the host\x27s give-up (its TIMEOUT, then the page margin)', () => {
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] });
@@ -132,7 +132,7 @@ test('power.reboot: the leg asked is busy until the frame shows it booted (no lo
   CLK.advance(policy.inflight.ask);
   assert.equal(busy(r2), true, 'no frame at the 2 s lapse: the reboot is still going, so it still asks');
   CLK.advance(policy.inflight.reboot - policy.inflight.ask);
-  assert.equal(busy(r2), false, 'the host gives up at 25 s: the lapse ends it');
+  assert.equal(busy(r2), false, 'the host gives up at its TIMEOUT: the page lapse ends it');
 });
 
 test('power.reboot: the last leg to boot confirms: the host then writes its row as the string nothing_to_reboot, not an object', () => {
