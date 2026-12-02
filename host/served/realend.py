@@ -64,27 +64,31 @@ class SessionEnd:
 
         with self.o._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
             with self.o.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made
-                if self.o._closed:
-                    return
+                first = not self.o._closed  # (a second end, after an orderly shutdown, closes nothing: it still reaches the fatal exit below, #231)
                 self.o._closed = True
-                tries = [c for c in self.o.companions if isinstance(c, Relink)]
+                tries = [c for c in self.o.companions if isinstance(c, Relink)] if first else []
                 for c in tries:
                     c.request_stop()
-            self.o.pending_stop = self.o._stop_companions()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
-            with self.o.swap:
-                try:
-                    realsessionrec.finish(self.o, "closed")  # (best effort: the process may end before its worker has written)
-                    self.o.session.close(stop=True)
-                except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
-                    jsonlog.event(_LOG, logging.ERROR, "shutdown_close_failed", f"shutdown: closing the session failed: {type(e).__name__}: {e}")
-                finally:
-                    if self.o.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
-                        jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept")
-                    else:
-                        self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
+            if first:
+                self._close_once()
             realmodes.join_finishers(realmodes.close_finishers(self.o))  # the trial finishes still running: their evidence first (bounded); none starts after
             self.o.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         from . import reallive  # lazy: FATAL_EXIT is the server's, set on that module (host/server.py)
 
         if self.o.fatal and reallive.FATAL_EXIT is not None:
             reallive.FATAL_EXIT()
+
+    def _close_once(self) -> None:
+        """The companions' stop, the session's close, the port's release: once per session (shutdown's first end, under `_closing`)."""
+        self.o.pending_stop = self.o._stop_companions()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
+        with self.o.swap:
+            try:
+                realsessionrec.finish(self.o, "closed")  # (best effort: the process may end before its worker has written)
+                self.o.session.close(stop=True)
+            except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
+                jsonlog.event(_LOG, logging.ERROR, "shutdown_close_failed", f"shutdown: closing the session failed: {type(e).__name__}: {e}")
+            finally:
+                if self.o.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
+                    jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept")
+                else:
+                    self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)

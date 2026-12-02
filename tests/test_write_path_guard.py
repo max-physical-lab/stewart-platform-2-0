@@ -53,11 +53,11 @@ EXEMPT = {
     (
         "host/calrun/caltrim.py",
         "save_snapshot",
-    ): "persists the in-memory zero under the runner's lock, snapshot and write in one section (round 18 #210): the value written is the current one, and a Stop's hold waits for that lock, so no Stop check is needed",
+    ): "persists the zero in two steps (round 19 #217): the store write runs OUTSIDE the runner lock (through _update_with_retry), then a compare-and-publish under it re-publishes if the running zero changed; a Stop's hold waits for the lock, and the write is the zero the machine held at its snapshot, so no Stop check is needed",
     (
         "host/calrun/caltrim.py",
         "_update_with_retry",
-    ): "the store write of save_snapshot's optimistic publish, called WITHOUT the runner's lock (round 19 #217): it writes the running zero it was given; save_snapshot re-publishes under the lock when the running zero changed, so the stale write is never kept",
+    ): "the optimistic store write of save_snapshot, called WITHOUT the runner lock (round 19 #217). Known crash window (#232): between this write and the compare-and-publish the file holds the stale zero while host.cal holds the committed one, so a crash there restarts on the stale zero; no test covers it",
     ("host/calrun/caltrim.py", "_drain"): "the caltrim worker's loop: it runs save_snapshot (exempt above), and nothing else",
     (
         "host/calrun/rezero.py",

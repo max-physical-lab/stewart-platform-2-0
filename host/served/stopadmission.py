@@ -149,8 +149,8 @@ class StopAdmission:
     def commit(self, epoch: int | None, writer_lock, write: Callable[[], Any], *, trim: bool = False) -> Any:
         """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current/trim,
         caltrim, rezero's round, Follow). It takes `writer_lock` itself (the runner's R, which is the engine's lock on the crank rig), then
-        the admission lock S briefly for the Stop check (`trim`: the trim's check, freeze included), then runs `write()` to its end in that
-        same critical section. The writer passes its lock; it never holds the check and the write apart. There is no second check and no rollback.
+        the admission lock S briefly for the Stop check (`trim`: the trim's check, freeze included), then RELEASES S and runs `write()` to
+        its end while still holding R (S is not held during the write). The writer passes its lock; it never holds the check and the write apart. There is no second check and no rollback.
 
         Linearization (why nothing is rolled back). A Stop is two steps: its admission (under `lock`: the epoch bump, the token, the freeze and
         Follow's close) and its run (the G474 stop goes out before any lock, then the Stop's hold takes the writer's lock R, the one `write`
