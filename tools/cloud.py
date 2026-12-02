@@ -2,7 +2,7 @@
 """The lab's cloud tier, by hand: one AWS Batch job on a Spot box (deploy/cloud/: scale-to-zero, minvCpus 0) per `submit`.
 Money rules are in deploy/cloud/batch.yaml (Spot only, 14-day expiry, nothing always-on); this file only runs them.
 
-  uv run python tools/cloud.py submit [--vcpus N] [--mem-gb G] [-o path …] -- <cmd…>
+  uv run python tools/cloud.py submit [--vcpus N] [--mem-gb G] [--timeout-s S] [-o path …] -- <cmd…>
         bundle this checkout's HEAD + web/assets + cad/out (uploaded once per code+products), submit the job; prints its id
         -o paths (repo-relative, files or dirs) come back with `fetch`; the command runs with the synced venv first on PATH
   uv run python tools/cloud.py status [id]            one job (attempts, exit code, wall time) or the active and recent jobs
@@ -10,7 +10,8 @@ Money rules are in deploy/cloud/batch.yaml (Spot only, 14-day expiry, nothing al
   uv run python tools/cloud.py fetch <id>             outputs back under design/out/cloud/<id>/ (exit_code beside them)
   uv run python tools/cloud.py cancel <id>            cancel a queued job, terminate a running one
   uv run python tools/cloud.py capacity               compute environment, running instances, spot price now, month-to-date cost
-Limits: vCPUs <= 32 and memory <= 60 GB (one c8g/c7g.8xlarge); 3 attempts (a spot reclaim is retried, a command exit is final); 6 h cap.
+Limits: vCPUs <= 32 and memory <= 60 GB (one c8g/c7g.8xlarge); 3 attempts (a spot reclaim is retried, a command exit is final);
+the attempt timeout defaults to 3600 s and is set per submit with --timeout-s (at most 6 h).
 Needs the `aws` CLI with the lab profile, zstd on this Mac, and the stack up (deploy/cloud/up.sh). SP2_CLOUD_REPO overrides the checkout."""
 
 from __future__ import annotations
@@ -32,7 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MAX_VCPUS = 32
 MAX_MEM_GB = 60
 ATTEMPTS = 3
-TIMEOUT_S = 21600
+TIMEOUT_S = 3600  # the default; --timeout-s overrides per submit (the job definition's default is the same)
+MAX_TIMEOUT_S = 21600
 ACTIVE = ("SUBMITTED", "PENDING", "RUNNABLE", "STARTING", "RUNNING")
 JOB_ID = re.compile(r"^[0-9a-f-]{36}$")  # a Batch job id (a UUID); it names a directory here, so it is checked
 
@@ -50,7 +52,8 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def submit_payload(name: str, queue: str, jobdef: str, bucket: str, key: str, script: str, vcpus: int, mem_mb: int) -> dict:
+def submit_payload(name: str, queue: str, jobdef: str, bucket: str, key: str, script: str, vcpus: int, mem_mb: int,
+                   timeout_s: int = TIMEOUT_S) -> dict:
     return {
         "jobName": name,
         "jobQueue": queue,
@@ -63,7 +66,7 @@ def submit_payload(name: str, queue: str, jobdef: str, bucket: str, key: str, sc
         "retryStrategy": {"attempts": ATTEMPTS, "evaluateOnExit": [
             {"action": "RETRY", "onStatusReason": "Host EC2*"},
             {"action": "EXIT", "onExitCode": "*"}]},
-        "timeout": {"attemptDurationSeconds": TIMEOUT_S},
+        "timeout": {"attemptDurationSeconds": timeout_s},
         "tags": aws.LAB_TAG,
         "propagateTags": True,
     }
@@ -75,6 +78,8 @@ def cmd_submit(a: argparse.Namespace) -> None:
         die("submit needs a command after --")
     if not 1 <= a.vcpus <= MAX_VCPUS or not 1 <= a.mem_gb <= MAX_MEM_GB:
         die(f"limits: 1..{MAX_VCPUS} vCPUs and 1..{MAX_MEM_GB} GB (one 32-vCPU Spot box)")
+    if not 60 <= a.timeout_s <= MAX_TIMEOUT_S:
+        die(f"limits: the attempt timeout is 60..{MAX_TIMEOUT_S} s")
     try:
         outputs = [bundle.normalize_output(o) for o in a.o]
     except ValueError as e:
@@ -94,10 +99,10 @@ def cmd_submit(a: argparse.Namespace) -> None:
             aws.upload(local, f"s3://{out['BucketName']}/{key}")
         uploaded = True
     payload = submit_payload(f"mpl-{sha[:7]}-{int(dt.datetime.now().timestamp())}", out["JobQueue"], out["JobDefinition"],
-                             out["BucketName"], key, bundle.job_script(cmd, outputs), a.vcpus, a.mem_gb * 1024)
+                             out["BucketName"], key, bundle.job_script(cmd, outputs), a.vcpus, a.mem_gb * 1024, a.timeout_s)
     res = aws.call_json("batch", "submit-job", "--cli-input-json", json.dumps(payload))
     print(json.dumps({"id": res["jobId"], "name": res["jobName"], "bundle": key, "bundle_uploaded": uploaded,  # type: ignore[index]
-                      "vcpus": a.vcpus, "mem_gb": a.mem_gb, "outputs": outputs}, indent=1))
+                      "vcpus": a.vcpus, "mem_gb": a.mem_gb, "timeout_s": a.timeout_s, "outputs": outputs}, indent=1))
 
 
 def describe(job_id: str) -> dict:
@@ -183,6 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     sm = sub.add_parser("submit")
     sm.add_argument("--vcpus", type=int, default=MAX_VCPUS)
     sm.add_argument("--mem-gb", type=int, default=56)
+    sm.add_argument("--timeout-s", type=int, default=TIMEOUT_S)
     sm.add_argument("-o", action="append", default=[])
     sm.add_argument("cmd", nargs=argparse.REMAINDER)
     st = sub.add_parser("status")

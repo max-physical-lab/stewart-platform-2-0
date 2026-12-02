@@ -141,11 +141,22 @@ def test_submit_uploads_a_new_bundle_and_submits_with_the_limits(tmp_path):
     assert {"type": "MEMORY", "value": str(56 * 1024)} in ov["resourceRequirements"]
     assert payload["retryStrategy"]["attempts"] == 3
     assert {"action": "RETRY", "onStatusReason": "Host EC2*"} in payload["retryStrategy"]["evaluateOnExit"]
-    assert payload["timeout"] == {"attemptDurationSeconds": 21600}
+    assert payload["timeout"] == {"attemptDurationSeconds": 3600}  # the default cap
     assert payload["jobQueue"] == "mpl-cloud" and payload["tags"] == {"lab": "max-physical-lab"}
     assert {"name": "CLOUD_BUCKET", "value": "max-physical-lab-cloud-test"} in ov["environment"]
     assert ov["command"][:2] == ["sh", "-c"] and "design/out/x" in ov["command"][2]
     assert json.loads(r.stdout)["bundle_uploaded"] is True
+
+
+def test_submit_timeout_is_overridable_and_bounded(tmp_path):
+    f = Fake(tmp_path)
+    repo = make_repo(tmp_path)
+    f.answer("s3api_head-object", "{}", rc=0)
+    assert cloud_run(f, repo, "submit", "--timeout-s", "7200", "--", "true").returncode == 0
+    sub = f.find("batch", "submit-job")[-1]
+    payload = json.loads(sub[sub.index("--cli-input-json") + 1])
+    assert payload["timeout"] == {"attemptDurationSeconds": 7200}
+    assert cloud_run(f, repo, "submit", "--timeout-s", "999999", "--", "true").returncode == 1
 
 
 def test_submit_reuses_an_existing_bundle(tmp_path):

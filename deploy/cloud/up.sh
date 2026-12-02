@@ -7,5 +7,5 @@ REGION=ap-northeast-1
 aws cloudformation validate-template --region "$REGION" --template-body file://batch.yaml >/dev/null
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-file batch.yaml \
     --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset \
-    --tags lab=max-physical-lab --parameter-overrides "MaxvCpus=${SP2_CLOUD_MAX_VCPUS:-32}"
+    --tags lab=max-physical-lab --parameter-overrides "MaxvCpus=${SP2_CLOUD_MAX_VCPUS:-32}" "JobTimeoutSeconds=${SP2_CLOUD_JOB_TIMEOUT_S:-3600}"
 aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --query 'Stacks[0].Outputs' --output table

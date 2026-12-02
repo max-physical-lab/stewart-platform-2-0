@@ -89,7 +89,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第�
 - 基礎設施 `deploy/cloud/batch.yaml`（AWS Batch，Spot，`c8g`／`c7g.8xlarge`，minvCpus 0，maxvCpus 32，ap-northeast-1）：`deploy/cloud/up.sh` 部署、`down.sh` 歸零（`--delete` 刪 stack）。
 - 錢（使用者：只花 AWS credits）：Spot 限定；無 NAT、LB、按需、EIP；S3 與 log 14 天過期；資源皆 `lab=max-physical-lab`。`capacity` 看月初至今 net（扣 credits）與 gross。
 - Bundle：HEAD（`git archive`）＋ `web/assets`、`cad/out`，S3 key `bundles/<sha>-<產物摘要>.tar.zst`，同一組只上傳一次；需本機 `zstd`。容器內 `uv sync --frozen` 後以 venv 為 PATH 執行 cmd，`-o` 產物與 exit code 寫回 `runs/<id>/`。
-- 限制：≤ 32 vCPU、≤ 60 GB、3 次嘗試（spot 收回重試；指令非零結束不重試）、6 h 上限。測試 `tests/test_cloud.py`（fake `aws`，不連 AWS）。
+- 限制：≤ 32 vCPU、≤ 60 GB、3 次嘗試（spot 收回重試；指令非零結束不重試）；每次嘗試的時限預設 3600 s（`submit --timeout-s` 可調，上限 6 h），hung 的工作到時即被 Batch 停掉。測試 `tests/test_cloud.py`（fake `aws`，不連 AWS）。
 
 ## 重運算只在 felix（使用者 2026-10-29）
 

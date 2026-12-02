@@ -21,8 +21,8 @@ Parameters:
     Default: ghcr.io/astral-sh/uv:python3.13-bookworm
   JobTimeoutSeconds:
     Type: Number
-    Default: 21600
-    Description: Hard cap per attempt; a runaway job cannot run past it.
+    Default: 3600
+    Description: Default cap per attempt (a submit may set its own); a hung job cannot hold the box past it.
 
 Resources:
   LogGroup:
