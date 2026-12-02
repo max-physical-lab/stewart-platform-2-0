@@ -50,7 +50,8 @@ def linear_reads(stream, v=1.0, t0=0.0, t1=3.0, hz=67.0):
         stream.hist.feed(SimpleNamespace(t=stamps, q=v * stamps))
 
 
-def det(seq, mono, ids=range(40)):
+def det(seq, mono, ids=None):  # (ruff B008: no call in a default; the 40 ids are the default)
+    ids = tuple(range(40)) if ids is None else ids
     return {"seq": seq, "mono": mono, "wall": 1_700_000_000.0 + mono, "ids": list(ids), "px": [[0.0, 0.0]] * len(list(ids))}
 
 
