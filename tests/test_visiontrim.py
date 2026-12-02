@@ -20,8 +20,7 @@ RATE = 15.0  # camd's detections, Hz
 
 
 def _session(host):
-    return SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()),
-                           calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
+    return SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
 
 
 def _row(t, e_deg, trusted=True):
@@ -69,7 +68,7 @@ def test_noise_alone_trims_nothing():
 
 def _vt(monkeypatch):
     calls = []
-    monkeypatch.setattr(caltrim, "trim", lambda live, leg, deg, origin=None, check=None: calls.append((leg, deg)))  # (the real signature: the origin and the stop check)
+    monkeypatch.setattr(caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None: calls.append((leg, deg)))  # (the real signature: the origin and the admission epoch)
     clock = [0.0]
     vt = VT.VisionTrim(live_stub(), clock=lambda: clock[0])
     vt.set_on(True)

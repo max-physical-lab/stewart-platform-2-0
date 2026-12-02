@@ -99,7 +99,7 @@ class VisionTrim:
         done: list[int] = []
         for i in fix:
             try:
-                caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), check=lambda: self.live.stops.trim_check(epoch))
+                caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), epoch=epoch)
             except ValueError:  # a Stop since this batch's first row voided the rest (check_stop): counted and never raised; the legs already
                 # applied stay in the ledger (they moved the zeros), and only the legs not applied are voided (round 9 nit 6)
                 self.counts["voided"] += len(fix) - len(done)

@@ -172,12 +172,14 @@ class _Operation:
     unknown: str | None = None
 
 
-def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0, origin: dict | None = None) -> dict:
+def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0, origin: dict | None = None, guard=None) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
-    anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock)."""
+    anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock).
+    `guard(fn)` (the admission helper, RealLive.stops.admission_guard): runs the commit `fn` under the Stop check, so a Stop admitted during the
+    write waits for the commit and one admitted before it refuses it; a refusal raises here, and the rollback below undoes the ORIGIN already sent."""
     legs = sorted(set(int(i) for i in legs))
     origin = origin_of("unknown", verb="rezero") if origin is None else origin  # (every caller names its source; see calstore.origin_of)
     if not legs or any(not 0 <= i < N for i in legs):
@@ -194,7 +196,7 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
     try:
         for r in range(3):
             q = q0 if r == 0 else _still(session)
-            result, miss = _zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0)
+            result, miss = _zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, guard)
             if result is not None:
                 return result
             misses.append(miss)
@@ -230,7 +232,9 @@ def settle_for_zero(session) -> None:
         raise ValueError(f"rezero: not while {state} (off or stopped)")
 
 
-def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
+def _zero_round(
+    session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int], guard=None
+) -> tuple[dict | None, np.ndarray]:
     """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
     how far each leg read from its truth)."""
     m = session.machine
@@ -257,7 +261,8 @@ def _zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
         return None, miss
-    doc = _commit_zero(session, store, op, op_id, legs, new, origin)
+    commit = lambda: _commit_zero(session, store, op, op_id, legs, new, origin)
+    doc = commit() if guard is None else guard(commit)
     return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs], "rev": doc["rev"]}, miss
 
 

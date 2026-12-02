@@ -33,7 +33,7 @@ def test_a_platform_trim_after_a_stop_is_refused_and_writes_nothing():
     live, host = _live()
     _stop(live)
     with pytest.raises(ValueError, match="froze the trim"):
-        caltrim.trim(live, 0, 1.0, check=lambda: live.stops.trim_check(live.stops.epoch))
+        caltrim.trim(live, 0, 1.0, epoch=live.stops.epoch)
     assert host.cal is None, "a refused trim changed the zero"
 
 

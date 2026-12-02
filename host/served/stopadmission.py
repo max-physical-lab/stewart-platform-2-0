@@ -141,11 +141,13 @@ class StopAdmission:
         if self._trim.frozen():
             raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
 
-    def admission_guard(self, epoch: int | None, fn):
-        """`fn` under the admission lock with the Stop check: a Stop's admission takes that lock too, so a Follow turned on here is either before
-        the Stop's close (which then closes it) or refused (the Stop came first)."""
+    def admission_guard(self, epoch: int | None, fn, *, trim: bool = False):
+        """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current, caltrim,
+        the vision job, Follow): `fn` runs under the admission lock after the Stop check (`trim`: the trim's check, freeze included). A Stop's
+        admission takes that lock too, so a Stop admitted during `fn` waits for it, and one admitted before it refuses `fn` (ValueError, nothing
+        written). Callers hold the runner's or the engine's lock first (order R->S, CAL->S); `fn` takes no other lock but the Follow's."""
         with self.lock:
-            self.check(epoch)
+            (self.trim_check if trim else self.check)(epoch)
             return fn()
 
     def follow_on(self, set_follow, who, client) -> None:

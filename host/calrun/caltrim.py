@@ -16,7 +16,6 @@ session ran (11-30, real machine: leg 1's −18° knock written twice, −44.5°
 
 from __future__ import annotations
 
-import contextlib
 import queue
 import threading
 import time
@@ -33,30 +32,31 @@ _worker: threading.Thread | None = None
 _start = threading.Lock()
 
 
-def trim(live, leg: int, deg: float, origin: dict | None = None, check=None) -> str:
+def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | None = None) -> str:
     """Leg `leg` moves by `deg` crank degrees: its zero by −deg (the host sends q − zero), now in memory, then in the file. `origin`
-    (origin_of) is who asked for it: the page's trim, or the vision follow's loop. `check` (under the runner's lock, before the zero is
-    changed) refuses an increment a Stop has voided (the caller's admitted epoch: calwrites, visiontrim)."""
+    (origin_of) is who asked for it: the page's trim, or the vision follow's loop. `epoch` (the Stop count the caller was admitted under) is
+    checked by the one admission helper, under the runner's lock: a Stop since refuses the increment, a trim a Stop froze too."""
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
         raise ValueError("trim: a leg (0-5) and a step in degrees (not 0)")
     s = live.session
     dz = -np.radians(deg)
-    with s.runner.lock, _admission(live):  # lock order: the runner's, then the admission lock (a Stop's admission takes only that one)
-        if check is not None:
-            check()  # (a Stop since the caller was admitted: the zero stays as it is)
+
+    def write() -> None:
         cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
         cal[leg] += dz
-        s.host.cal = cal  # the check and this write are one step against a Stop's admission (round 7 P3): it lands before the check or after this
+        s.host.cal = cal
+
+    with s.runner.lock:  # lock order: the runner's, then the admission lock (inside admission_guard)
+        _guarded(live, epoch, write)
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
     post_job((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
     return f"leg {leg} {deg:+g}°"
 
 
-def _admission(live):
-    """The admission lock a Stop's admission holds (RealLive.stops); a test's stub sets `stops = None` and takes none."""
-    stops = live.stops
-    return contextlib.nullcontext() if stops is None else stops.lock
+def _guarded(live, epoch: int | None, write) -> None:
+    """The write under the admission helper (RealLive.stops: a test's stub has one too: stops_for)."""
+    live.stops.admission_guard(epoch, write, trim=True)
 
 
 def post_job(job) -> None:

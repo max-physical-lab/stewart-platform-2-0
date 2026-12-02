@@ -131,10 +131,11 @@ def _roll_back(eng: Engine, written, prev_zero, origin) -> calmodel.Calib:
         raise _conflict(e) from e
 
 
-def current(eng: Engine, ma: list[float], origin: dict | None = None) -> str:
+def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None, epoch: int | None = None) -> str:
     """The drives' working current (calibration `current_ma`, mA, six legs). The G474 takes it in a CONFIG, and a CONFIG only while it is off
     (firmware rule: the wiring is never re-mapped under power), so only then; the Enable after boots the drives with it (RAM only).
-    The check, the store write and the CONFIG are one step under eng.lock: a refusal comes before the file changes."""
+    The check, the store write and the CONFIG are one step under eng.lock: a refusal comes before the file changes. The commit (the store write,
+    the adoption, the CONFIG) runs under the admission helper with the command's `epoch`: a Stop since refuses it, nothing written."""
     s, m = eng.s, eng.m
     with eng.lock:
         st = m.status()
@@ -145,27 +146,44 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None) -> str:
         vals = [int(round(x)) for x in ma]
         if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
             raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
-        try:
-            doc = _calib.store_write(
-                s.calib,
-                "host:current",
-                f"current {vals}",
-                lambda d: d.update(current_ma=list(vals)),
-                ("current_ma",),
-                lock_timeout=LOCK_WAIT_S,
-                origin=origin or origin_of("current", verb="calrun.current"),
-            )
-        except Conflict as e:
-            raise _conflict(e) from e
-        new = _calib.adopt(s.calib, doc, s.calib.zero)
-        s.calib = m.calib = new
-        m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib)
+
+        def commit() -> None:
+            try:
+                doc = _calib.store_write(
+                    s.calib,
+                    "host:current",
+                    f"current {vals}",
+                    lambda d: d.update(current_ma=list(vals)),
+                    ("current_ma",),
+                    lock_timeout=LOCK_WAIT_S,
+                    origin=origin or origin_of("current", verb="calrun.current"),
+                )
+            except Conflict as e:
+                raise _conflict(e) from e
+            new = _calib.adopt(s.calib, doc, s.calib.zero)
+            s.calib = m.calib = new
+            m.set_calib(new)  # (the supervision sends the CONFIG to the off G474 at once: RealMachine.set_calib)
+
+        if stops is None:
+            commit()
+        else:
+            stops.admission_guard(epoch, commit)
         eng.task = f"current {vals}"
         eng.log("current", vals)
     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it"
 
 
-def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expect_rev: int | None, keep_fraction: bool = False, source: str = "manual", origin: dict | None = None) -> str:
+def zero_apply(
+    eng: Engine,
+    legs: list[int],
+    truth_deg: list[float] | None,
+    expect_rev: int | None,
+    keep_fraction: bool = False,
+    source: str = "manual",
+    origin: dict | None = None,
+    stops=None,
+    epoch: int | None = None,
+) -> str:
     """calrun.zero.apply{source:"manual"}: make `legs` read `truth_deg` (theta, deg; the page's operator measured them). Refused unless the
     machine is off or stopped and the file's rev is `expect_rev`. The only route to host/calrun/rezero.py's rezero.
     source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
@@ -175,7 +193,18 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     # inside it. Measured on oscar, 2026-12-01 (calstore's CalStore.update, fullsync): median 10-14 ms, p99 16 ms quiet and 39-66 ms at
     # load ~110, max 143 ms under load. So the 1 kHz tick waits for the write each time a zero is applied; rezero's own compute is not timed.
     # The 0.05 s here is the wait for calstore's lock only (a contended lock is refused, not waited on).
-    out = zero_from_truth(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05, origin or origin_of(source, verb="calrun.zero.apply"))
+    out = zero_from_truth(
+        eng.s,
+        legs,
+        None if truth_deg is None else to_crank("crank", truth_deg),
+        expect_rev,
+        keep_fraction,
+        source,
+        0.05,
+        origin or origin_of(source, verb="calrun.zero.apply"),
+        stops=stops,
+        epoch=epoch,
+    )
     eng.zero_deg = np.degrees(eng.s.calib.zero_error)
     if eng.ramp_deg and eng.ramp_deg.get("trim"):  # a trim ramp under way (a Stop or a fault left it): the zero just written is the truth, the
         eng.ramp_deg = None  # ramp's remainder must not resume on it later. Defensive: the tick's do_stop drops a ramp too, but a tick may not run
@@ -199,9 +228,20 @@ def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None
 
     legs = legs_of(msg["legs"])
     s = live.session
-    with s.runner.lock:  # (the command thread may wait for the tick's lock; the check and the write are one step under it)
-        live.stops.check(epoch)
-        out = zero_from_truth(s, legs, msg.get("truth_deg"), expect_rev(msg), msg.get("keep_fraction") is True, msg["source"], 10.0, origin or origin_of(msg["source"], verb="calrun.zero.apply"))
+    with s.runner.lock:  # (the command thread may wait for the tick's lock)
+        live.stops.check(epoch)  # (early: a voided command moves nothing; the commit is guarded again in rezero)
+        out = zero_from_truth(
+            s,
+            legs,
+            msg.get("truth_deg"),
+            expect_rev(msg),
+            msg.get("keep_fraction") is True,
+            msg["source"],
+            10.0,
+            origin or origin_of(msg["source"], verb="calrun.zero.apply"),
+            stops=live.stops,
+            epoch=epoch,
+        )
     return f"zeroed {legs}: turns {out['turns']}, rev {out['rev']}"
 
 
@@ -211,7 +251,9 @@ def expect_rev(msg: dict) -> int | None:
     return None if rev is None else int(rev)
 
 
-def zero_from_truth(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float, origin: dict | None = None) -> dict:
+def zero_from_truth(
+    s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float, origin: dict | None = None, stops=None, epoch: int | None = None
+) -> dict:
     """Both rigs' zero.apply on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model)."""
     st = s.machine.status()
     if st.state not in ("off", "stopped"):
@@ -229,7 +271,8 @@ def zero_from_truth(s, legs: list[int], truth_deg, expect_rev: int | None, keep_
     else:
         truth = np.radians(np.asarray(truth_deg, float))
     try:
-        return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin)
+        guard = None if stops is None else (lambda fn: stops.admission_guard(epoch, fn))  # (the commit point, under the Stop check: see rezero)
+        return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin, guard=guard)
     except Conflict as e:
         raise _conflict(e) from e
 
@@ -242,7 +285,11 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
     try:
-        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore"))
+        # (the commit under the admission helper with the command's epoch: a Stop admitted since refuses it; a Stop during it waits for it)
+        doc = live.stops.admission_guard(
+            live.admitted_epoch(),
+            lambda: s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore")),
+        )
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
     return {"rev": doc.get("rev")}
@@ -261,7 +308,7 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
         from host.calrun import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)  # lazy: keeps host.server startup unchanged
 
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
-        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.stops.trim_check(epoch))
+        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, epoch=epoch)
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank
@@ -269,20 +316,22 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
         epoch = live.admitted_epoch()
         return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.stops.trim_check(epoch), admission=live.stops.lock)
     if action == "current":  # likewise (see current)
-        return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org)
+        return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org, stops=live.stops, epoch=live.admitted_epoch())
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.
     # The tick stalls for that write (the known stall: see calwrites.zero_apply)
     epoch = live.admitted_epoch()  # (a Stop admitted after this zero.apply voids it: checked under the lock, before anything is written)
     with eng.lock:
-        live.stops.check(epoch)
+        live.stops.check(epoch)  # (early: a voided command moves nothing; the commit is guarded again in rezero)
         if msg.get("source") == "skip":
             if skip is None:
                 raise ValueError("zero.apply source skip: no skip writer on this path")
-            return skip(live, eng, msg, origin=org)
+            return skip(live, eng, msg, origin=org, epoch=epoch)
         if msg.get("source") not in ("manual", "landing"):
             raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual, landing or skip")
         rev = msg.get("expect_rev")
-        return zero_apply(eng, legs_of(msg["legs"]), msg.get("truth_deg"), None if rev is None else int(rev), msg.get("keep_fraction") is True, source=msg["source"], origin=org)
+        return zero_apply(
+            eng, legs_of(msg["legs"]), msg.get("truth_deg"), None if rev is None else int(rev), msg.get("keep_fraction") is True, source=msg["source"], origin=org, stops=live.stops, epoch=epoch
+        )
 
 
 def settle_trim(eng: Engine) -> bool:

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import threading
 from types import SimpleNamespace
+
+from tests.livestub import stops_for
 from typing import Any, cast
 
 import numpy as np
@@ -109,8 +111,10 @@ def _probe_platform_trim(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, caltrim, "post_job")  # the platform rig's trim: no machine state at all
 
     def fn(state):
-        s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None))
-        caltrim.trim(SimpleNamespace(session=s, stops=None), 0, 1.0)
+        s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False))
+        live = SimpleNamespace(session=s)
+        live.stops = stops_for(live)
+        caltrim.trim(live, 0, 1.0)
 
     return fn
 

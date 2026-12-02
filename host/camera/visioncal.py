@@ -50,6 +50,7 @@ class VisionCal:
     def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None):
         self.live = live
         self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
+        self.epoch: int | None = None  # the Stop count the last calibrate was admitted under (visionzero._voided)
         self.store_path = store_path or str(calib.default_path())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
@@ -182,11 +183,11 @@ class VisionCal:
         """The zeros check (host/calrun/zerocheck.py) on the thread; ValueError while it is busy."""
         self._ask("zerocheck")
 
-    def calibrate(self, who: str | None = None, client: str | None = None) -> None:
+    def calibrate(self, who: str | None = None, client: str | None = None, epoch: int | None = None) -> None:
         """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy.
-        `who`/`client`: the page that asked (the write records it)."""
+        `who`/`client`: the page that asked (the write records it). `epoch`: the Stop count the command was admitted under (a Stop since cancels it)."""
         self._ask("calibrate")
-        self.issuer = (who, client)
+        self.issuer, self.epoch = (who, client), epoch
 
     def _ask(self, job: str) -> None:
         if self.busy or self._asked.is_set():
@@ -224,7 +225,7 @@ class VisionCal:
             self.busy, self.progress = True, {"job": job, "step": "", "k": 0, "n": 1}
             try:
                 if job == "calibrate":
-                    self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer)}
+                    self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
                     zerocheck.run(self)  # the re-zero's zeros, checked by a still taken after it
                 elif job == "zerocheck":
                     zerocheck.run(self)

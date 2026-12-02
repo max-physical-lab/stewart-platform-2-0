@@ -33,20 +33,23 @@ from host.calrun.calreads import store
 AGREE = 4 * math.sqrt(2) * SIGMA_STILL  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved
 
 
-def calibrate(vc, issuer: tuple = (None, None)) -> dict:
+def calibrate(vc, issuer: tuple = (None, None), epoch: int | None = None) -> dict:
     """The job on the vision thread (vc: host/camera/visioncal.py VisionCal); its result: {ok, msg, legs, before, after, rev}. Never raises.
-    `issuer`: (who, client) of the page that asked; the re-zero records it with the camera model it measured the legs by."""
+    `issuer`: (who, client) of the page that asked; the re-zero records it with the camera model it measured the legs by. `epoch`: the Stop
+    count the command was admitted under: a Stop since (during the stills, or before the re-zero's commit) stops the job before it writes."""
     try:
-        return _run(vc, issuer)
+        return _run(vc, issuer, epoch)
     except Exception as e:  # noqa: BLE001 (a refusal, a conflict, a link error: said in the result; the machine is as rezero left it)
         return {"ok": False, "msg": f"{type(e).__name__}: {e}" if not isinstance(e, ValueError) else str(e)}
 
 
-def _run(vc, issuer: tuple) -> dict:
+def _run(vc, issuer: tuple, epoch: int | None = None) -> dict:
     s = vc.live.session
     rev = s.calib.rev
     a = trusted_still(vc, "still 1 of 2")
+    _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
     b = trusted_still(vc, "still 2 of 2")
+    _voided(vc, epoch)
     ea, eb = np.asarray(a["e_deg"]), np.asarray(b["e_deg"])
     if (d := np.abs(ea - eb)).max() > AGREE:
         return {"ok": False, "msg": f"the two stills disagree by {d.max():.2f}° (> {AGREE:.2f}°): the plate or the board moved; measure again"}
@@ -61,7 +64,9 @@ def _run(vc, issuer: tuple) -> dict:
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
-    out = calwrites.zero_from_truth(s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)))
+    out = calwrites.zero_from_truth(
+        s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)), stops=vc.live.stops, epoch=epoch
+    )  # (the commit point under the Stop check, as every zero: see rezero)
     after = trusted_still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
@@ -73,6 +78,14 @@ def _run(vc, issuer: tuple) -> dict:
         "rev": out["rev"],
         "msg": words + (f"; legs {off} still off by {LIMIT}° or more" if off else f"; every leg now within {LIMIT}°"),
     }
+
+
+def _voided(vc, epoch: int | None) -> None:
+    """The job's Stop check before each of its steps: a Stop admitted since the command (`epoch`) cancels the job (ValueError, caught by
+    calibrate: the answer says so, nothing is written). The same check every writer makes (RealLive.stops.check)."""
+    stops = getattr(vc.live, "stops", None)
+    if stops is not None:
+        stops.check(epoch)
 
 
 def camera_model(session=None) -> dict:

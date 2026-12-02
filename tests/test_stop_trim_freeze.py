@@ -58,15 +58,13 @@ class _Live:
 
 
 def test_a_trim_whose_stop_came_after_its_admission_changes_no_zero():
-    live = _Live(epoch=0)
-    epoch = live.admitted_epoch()
-    live.epoch += 1  # a Stop lands after the command was admitted
-    try:
-        caltrim.trim(live, 0, 2.0, check=lambda: live.check_stop(epoch))
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("a voided trim was taken")
+    live = SimpleNamespace(session=session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None)), vision=None)
+    live.stops = stops_for(live)
+    epoch = live.stops.admitted_epoch(None)  # the command's admission
+    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop lands after it
+    live.stops.give_token()
+    with pytest.raises(ValueError, match="Stop came"):
+        caltrim.trim(live, 0, 2.0, epoch=epoch)
     assert live.session.host.cal is None, "the zero moved after a Stop"
 
 
@@ -268,22 +266,36 @@ def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_
     then the zero was written. The check and the write now hold the admission lock too: a Stop waits for the write, and sees the zero."""
     seen: dict = {}
     done = threading.Event()
-    live = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None), calib=SimpleNamespace(rev=None)))
+
+    class Host:
+        trim_frozen = False
+
+        def __init__(self):
+            self._cal = None
+
+        @property
+        def cal(self):
+            return self._cal
+
+        @cal.setter
+        def cal(self, value):
+            """The zero's write: a Stop tries its admission now, under the same lock; it must wait for the write."""
+
+            def stop_admission():
+                with live.stops.lock:
+                    seen["cal_at_admission"] = host.cal
+                done.set()
+
+            threading.Thread(target=stop_admission, daemon=True).start()
+            done.wait(0.3)
+            seen["admitted_during_write"] = done.is_set()
+            self._cal = value
+
+    host = Host()
+    live = SimpleNamespace(session=session_stub(host=host, calib=SimpleNamespace(rev=None)), vision=None)
     live.stops = stops_for(live)
-
-    def stop_admission():
-        with live.stops.lock:
-            seen["cal_at_admission"] = live.session.host.cal
-        done.set()
-
-    def check():
-        t = threading.Thread(target=stop_admission, daemon=True)
-        t.start()
-        t.join(0.3)
-        seen["admitted_during_check"] = done.is_set()
-
-    caltrim.trim(live, 0, 2.0, check=check)
-    assert seen["admitted_during_check"] is False, "a Stop was admitted between an increment's check and its zero write"
+    caltrim.trim(live, 0, 2.0)
+    assert seen["admitted_during_write"] is False, "a Stop was admitted between an increment's check and its zero write"
     assert done.wait(5), "the Stop was never admitted"
     assert seen["cal_at_admission"] is not None, "the Stop was admitted before the increment's zero was written"
 

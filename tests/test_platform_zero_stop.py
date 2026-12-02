@@ -21,7 +21,7 @@ MSG = {"type": "calrun", "legs": [0], "source": "manual", "truth_deg": [0.0] * 6
 
 def test_a_platform_zero_admitted_before_a_stop_writes_nothing(monkeypatch):
     wrote: list = []
-    monkeypatch.setattr(calwrites, "_zero", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6, "rev": 2})
+    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6, "rev": 2})
     live = _platform(admitted=0)
     live.stops.epoch += 1  # a Stop came after the zero.apply was admitted (epoch 0)
     with pytest.raises(ValueError, match="Stop came"):
@@ -31,7 +31,7 @@ def test_a_platform_zero_admitted_before_a_stop_writes_nothing(monkeypatch):
 
 def test_a_platform_zero_admitted_after_a_stop_writes(monkeypatch):
     wrote: list = []
-    monkeypatch.setattr(calwrites, "_zero", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6, "rev": 2})
+    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6, "rev": 2})
     live = _platform(admitted=0)
     live.stops.epoch += 1
     live.admitted_epoch = lambda: live.stops.epoch  # admitted after the Stop
