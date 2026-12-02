@@ -112,15 +112,18 @@ class LinkCore:
         with self.lock:
             self.lost, self.up = None, True
 
-    def _mark_lost(self, why: str) -> tuple[bool, wire.StatusMsg | None]:
-        """The link is lost (the first call wins). (True, the newest STATUS) if this call declared it, (False, None) if it was lost already.
-        NOT_OPENED is no loss yet: the first real reason replaces it (a reader that dies before any connect is declared with its own reason)."""
+    def _mark_lost(self, why: str) -> tuple[bool, wire.StatusMsg | None, bool]:
+        """The link is lost (the first call wins). (True, the newest STATUS, opened) if this call declared it, (False, None, True) if it was
+        lost already. `opened` is False for a loss before any pipe was opened (NOT_OPENED and no pipe: a reader that died before the first
+        connect): nothing was open, so it is not counted as a loss. NOT_OPENED is no loss yet: the first real reason replaces it."""
         with self.lock:
             if self.lost is not None and self.lost != NOT_OPENED:
-                return False, None
+                return False, None, True
+            opened = self.lost != NOT_OPENED or self.tp is not None
             self.lost, self.up = why, False
-            self.stats["losses"] += 1
-            return True, self.msg
+            if opened:
+                self.stats["losses"] += 1
+            return True, self.msg, opened
 
     def _drop_pipe(self) -> None:
         tp, self.tp = self.tp, None

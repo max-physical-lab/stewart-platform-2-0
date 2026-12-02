@@ -206,8 +206,13 @@ class Supervisor:
         """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go. The stop is written before
         anything is logged (a log that fails must not cost it). `force_stop`: say it whatever the last STATUS was."""
         link = self.link
-        declared, msg = link._mark_lost(why)
+        declared, msg, opened = link._mark_lost(why)
         if not declared:
+            return
+        if not opened:  # no pipe was ever opened (a reader that died before the first connect): the reason is the record. No stop
+            link.log.add("lost", why=why, was=None)  # (there is no pipe), no snapshot (no link to explain), no loss counted
+            with link.cond:
+                link.cond.notify_all()
             return
         was = None if msg is None else msg.status.state
         due, stop_err = self.stop_due(msg, force_stop) and not self.closing, None

@@ -26,3 +26,10 @@ def test_a_reader_that_dies_of_a_base_exception_is_declared_lost_and_reader_fail
     assert not m.thread.is_alive()
     assert m.reader_failed == "the link reader thread died: Boom: reader gone"
     assert m.lost is not None and "reader gone" in m.lost
+    # no pipe was ever opened: the reason is the one `lost` event (was None); no stop, no fault snapshot, and no loss counted
+    kinds = [ev["kind"] for ev in m.link.log.ring]
+    assert "stop" not in kinds and "stop_failed" not in kinds, kinds
+    assert "fault_snapshot" not in kinds and "fault_snapshot_skipped" not in kinds, kinds
+    lost = [ev for ev in m.link.log.ring if ev["kind"] == "lost"]
+    assert len(lost) == 1 and lost[0]["was"] is None and "reader gone" in lost[0]["why"], lost
+    assert m.link.stats["losses"] == 0
