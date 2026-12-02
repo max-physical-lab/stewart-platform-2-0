@@ -233,7 +233,7 @@ def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name
     v = verbs.find({"type": "move"})
     assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig
     assert verbs.allowed(v, "real", verbs.CRANK) is None and verbs.allowed(v, "real", verbs.PLATFORM) is None
-    assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs
+    assert str(verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM)).startswith("not_on_rig")  # the crank rig only
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/calrun/caltrim.py)
     assert str(verbs.allowed(verbs.find({"type": "power", "action": "recover"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
 
