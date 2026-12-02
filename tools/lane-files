@@ -1,0 +1,8 @@
+# The lane files a machine needs to run the lane's room probe (`lane.sh --room`) or its lock checks: shipped over ssh to the other Mac, by
+# tools/run.sh (remote_room), tools/labctl_hosts.py (LANE_FILES) and tools/where.sh (its probe). One list, so the three cannot drift.
+# Each name is a file in tools/. lane.sh sources lane-lib.sh and lane-mem.sh, which source plat.sh; lockf.sh is the lock every probe takes.
+lane.sh
+lane-mem.sh
+plat.sh
+lane-lib.sh
+lockf.sh

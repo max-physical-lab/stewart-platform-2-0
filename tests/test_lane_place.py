@@ -72,7 +72,9 @@ def test_here_full_and_the_other_mac_fits_the_job_runs_there_with_its_arguments(
     (call,) = b.ssh_calls()  # asked once, with this checkout's lane files
     assert FELIX in call and "--room -m 0.5 2" in call
     listing = subprocess.run(["tar", "-tf", str(tmp_path / "ssh-stdin.tar")], capture_output=True, text=True).stdout.split()
-    assert sorted(listing) == ["tools/lane-mem.sh", "tools/lane.sh", "tools/plat.sh"]
+    shared = [f"tools/{line.strip()}" for line in (ROOT / "tools" / "lane-files").read_text().splitlines()  # tools/lane-files (#134)
+              if line.strip() and not line.startswith("#")]
+    assert sorted(listing) == sorted(shared) and "tools/lane-lib.sh" in listing, listing
 
 
 def test_the_relative_directory_is_kept_on_the_other_mac(tmp_path):

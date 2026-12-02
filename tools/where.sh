@@ -63,12 +63,13 @@ tool=where
 . "$here/felix-lib.sh"  # the host table ($oscar, $felix) and ssh_ (tools/felix-lib.sh: jq and deploy/endpoints.json, or it says so and exits 2)
 
 me=$(plat_machine); [ "$me" != unknown ] || me=  # (tools/plat.sh: by the Tailscale IP)
+lane_files=$(sed -e 's/#.*//' -e '/^ *$/d' -e 's|^|tools/|' "$here/lane-files")  # the lane files a probe on the other Mac needs (tools/lane-files)
 for r in oscar felix; do
   if [ "$r" = "$me" ] || { [ -z "$me" ] && [ "$r" = oscar ]; }; then  # no Tailscale IP of either: this machine reports as oscar
     report "$r (here)" "$(probe)"
   else
     host=$oscar; [ "$r" = oscar ] || host=$felix
-    report "$r" "$(cat "$here/plat.sh" "$here/lane-lib.sh" "$0" | ssh_timeout=4 ssh_ "$host" 'sh -s -- --probe' 2>/dev/null)"
+    report "$r" "$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here/.." -cf - tools/where.sh $lane_files 2>/dev/null | ssh_timeout=4 ssh_ "$host" 'd=$(mktemp -d /tmp/sp2-where.XXXXXX) && tar -C "$d" -xf - && sh "$d/tools/where.sh" --probe; r=$?; rm -rf "$d"; exit $r' 2>/dev/null)"
   fi
 done
 # this checkout's web/assets: what felix-run would ship from here (host/tools/assetspair.py: the leaf judge and the pair: fresh or stale, and why)

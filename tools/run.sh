@@ -106,7 +106,7 @@ shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed 
 remote_room() {  # lane.sh --room on the other Mac, from THIS checkout's lane files (shipped over ssh: no checkout of this version needed there)
   local script
   script="d=\$(mktemp -d /tmp/sp2-room.XXXXXX) && tar -C \"\$d\" -xf - && SP2_LANE_MAIN=1 sh \"\$d/tools/lane.sh\" --room ${gb:+-m $gb} $p; r=\$?; rm -rf \"\$d\"; exit \$r"
-  COPYFILE_DISABLE=1 tar --no-xattrs -C "$here/.." -cf - tools/lane.sh tools/lane-mem.sh tools/plat.sh 2>/dev/null |
+  COPYFILE_DISABLE=1 tar --no-xattrs -C "$here/.." -cf - $(sed -e 's/#.*//' -e '/^ *$/d' -e 's|^|tools/|' "$here/lane-files") 2>/dev/null |
     ssh -o BatchMode=yes -o ConnectTimeout=4 "$rhost" "sh -c $(q "$script")" 2>/dev/null
 }
 refuse() {  # refuse <why> [status]: the job runs on neither Mac; the reason on stderr (dry or not), exit status (default 75: busy, this checkout's
