@@ -26,7 +26,7 @@ import logging
 import contextlib
 import math
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from host import jsonlog
@@ -181,34 +181,49 @@ class _Operation:
     committed: bool = False  # the file took the operation (its journal closed): no undo
     moved: bool = False
     unknown: str | None = None
+    publish_hook: Callable[[], None] | None = None  # the caller's part of the publish, under R (calwrites: the crank engine's zero)
 
 
-def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0, origin: dict | None = None) -> dict:
+def rezero(
+    session,
+    truth,
+    legs: Iterable[int] = range(N),
+    path=None,
+    keep_fraction: bool = False,
+    lock_timeout: float = 10.0,
+    origin: dict | None = None,
+    stops=None,
+    epoch: int | None = None,
+    publish_hook: Callable[[], None] | None = None,
+) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
     anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock).
-    The caller holds the engine's (or runner's) lock for the whole call and checks the Stop count before it (calwrites.zero_from_truth through
-    StopAdmission.commit): a Stop admitted during the call waits for that lock in its run, so the operation is linearized before the Stop's
-    hold and nothing here is rolled back on a Stop (round 18: the rollback paths are gone). A failure before the commit undoes the ORIGIN as before."""
+    The runner's lock R is held only for O(1) work (#230): the stills, the settle and read waits, the journal, ORIGIN and the store's writes run
+    outside it; the publish (`_publish`) runs under R through `stops.commit(epoch, R, ...)`, which checks the Stop count `epoch` (the count the
+    command was admitted under) there. A Stop before the journal discards with nothing written; a Stop after the commit reverts it
+    (`_revert_published`): the G474 relabel goes back, the file's legs return to `base`, and nothing is published. A failure before the commit
+    undoes the ORIGIN as before."""
     legs = sorted(set(int(i) for i in legs))
     origin = origin_of("unknown", verb="rezero") if origin is None else origin  # (every caller names its source; see calstore.origin_of)
     if not legs or any(not 0 <= i < N for i in legs):
         raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")
     truth = np.asarray(truth, float)
     m = session.machine
+    _admitted(stops, epoch)
     settle_for_zero(session)
     base = m.calib
     store = CalStore(path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
     q0 = still(session)
     floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
-    op = _Operation()
+    op = _Operation(publish_hook=publish_hook)
     misses: list[np.ndarray] = []
     try:
         for r in range(3):
             q = q0 if r == 0 else still(session)
-            result, miss = zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0)
+            result, miss = zero_round(session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, stops, epoch)
             if result is not None:
                 return result
             misses.append(miss)
@@ -252,7 +267,17 @@ def settle_for_zero(session) -> None:
         raise ValueError(f"rezero: not while {state} (off or stopped)")
 
 
-def zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int]) -> tuple[dict | None, np.ndarray]:
+def _admitted(stops, epoch: int | None) -> None:
+    """The Stop check before this operation writes or moves anything (ValueError: a Stop was admitted since the command). Brief: the admission
+    lock alone (StopAdmission.lock); None: no check (a caller with no command: the tests, the fold)."""
+    if stops is not None:
+        with stops.lock:
+            stops.check(epoch)
+
+
+def zero_round(
+    session, store: CalStore, op: _Operation, legs: list[int], truth, q, keep_fraction: bool, origin: dict, base: Calib, floor0: dict[int, int], stops=None, epoch: int | None = None
+) -> tuple[dict | None, np.ndarray]:
     """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
     how far each leg read from its truth)."""
     m = session.machine
@@ -261,11 +286,13 @@ def zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth,
         have = q + m.calib.zero_error
         want = have + np.round((truth - have) / TURN) * TURN
     k_of, new = plan(m.calib, q, want, legs)
+    _admitted(stops, epoch)  # (a Stop before the journal: nothing is written)
     doc = store.begin(
         "rezero", ACTOR, _payload(legs, k_of, want, new, floor0), expect_rev=base.rev, op_id=op.op_id, seed=None if store.path.exists() else base.to_json(), origin=origin
     )  # (the file's first version: the base, as it was)
     op_id = doc["pending"]["id"]
     op.op_id = op_id
+    _admitted(stops, epoch)  # (a Stop after the journal, before the relabel: the undo closes the journal; nothing moved)
     try:
         m.origin(k_of, origin=origin)
     except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)
@@ -279,14 +306,14 @@ def zero_round(session, store: CalStore, op: _Operation, legs: list[int], truth,
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
         return None, miss
-    doc = _commit_zero(session, store, op, op_id, legs, new, origin)
+    doc = _commit_zero(session, store, op, op_id, legs, new, origin, base, floor0, stops, epoch)
     return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs], "rev": doc["rev"]}, miss
 
 
-def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, origin: dict) -> dict:
-    """Commit the operation to the file, then the session and the G474 take the new calibration. A commit that raised is settled by
-    what the file holds (_landed): done when it landed, held when unknown, raised when it did not."""
-    m = session.machine
+def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, origin: dict, base: Calib, floor0: dict[int, int], stops=None, epoch: int | None = None) -> dict:
+    """Commit the operation to the file (a store write, outside R), then publish it in memory under R (`_publish`, through the Stop check).
+    A commit that raised is settled by what the file holds (_landed): done when it landed, held when unknown, raised when it did not. A Stop
+    that came since the command was admitted voids a committed operation that is not yet published: `_revert_published` puts it back."""
     try:
         doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}", origin=origin)
     except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
@@ -296,14 +323,52 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
         if state != "landed" or landed is None:
             raise
         doc = landed
-    op.committed = True  # (the journal is closed: a failure after this point is not undone; see rezero)
+    op.committed = True  # (the journal is closed: a failure before the publish is reverted below, not undone by the journal; see rezero)
+
+    def publish() -> None:
+        _publish(session, new, doc, base)
+        if op.publish_hook is not None:
+            op.publish_hook()
+
+    try:
+        if stops is None:
+            with session.runner.lock:
+                publish()
+        else:
+            stops.commit(epoch, session.runner.lock, publish)  # the Stop check, then the publish, under R
+    except ValueError:
+        _revert_published(session, store, base, legs, floor0, origin, op_id)  # a Stop came since the command: nothing is published, the file goes back
+        raise
+    return doc
+
+
+def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
+    """The committed calibration in memory (under R; O(1)): the session's and the machine's calibration take `new` at the file's rev, and the
+    host's running zero becomes `new`'s zero plus every trim that landed on top of the file's zero since the stage (`host.cal` less `base`'s
+    zero, per leg), so an operator's trim is neither lost nor overwritten by the re-zero (docs/pitfalls.md#staged-rezero)."""
+    m, host = session.machine, session.host
+    running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
     session.calib = m.calib = replace(new, rev=doc["rev"])
     m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/calrun/zerocheck.py)
     if session.keeper is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
         session.keeper.seed(session.calib, doc["rev"])
-    with session.runner.lock:
-        session.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
-    return doc
+    host.cal = running if np.abs(running).max() > 0 else None
+
+
+def _revert_published(session, store: CalStore, base: Calib, legs: list[int], floor0: dict[int, int], origin: dict, op_id: str) -> None:
+    """A committed re-zero that a Stop voided before its publish: the G474's frame goes back to `floor0` (nothing moves), and the file's legs
+    are written back to `base` (a new rev, which the session adopts so the next write does not conflict). A failure here holds Enable (the
+    machine and the file may disagree until reconcile)."""
+    m = session.machine
+    rolling = {**origin, "verb": "rollback"}
+    try:
+        m.origin(floor0, origin=rolling)
+        m.calib = replace(m.calib, zero=base.zero)
+        doc = store.update(ACTOR, f"rezero {op_id} reverted: a Stop came before it was published", _set_legs(legs, base), origin=rolling)
+    except Exception as e:  # noqa: BLE001 the revert failed: the outcome is held until reconcile, and the error is the caller's refusal
+        _hold(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", ACTOR, origin)
+        return
+    session.calib = m.calib = replace(base, rev=doc["rev"])
 
 
 def _valid(machine) -> bool:

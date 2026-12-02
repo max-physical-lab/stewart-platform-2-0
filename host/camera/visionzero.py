@@ -64,13 +64,12 @@ def _run(vc, issuer: tuple, epoch: int | None = None) -> dict:
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
-    # The stills above are taken outside every lock; the re-zero is the writer's critical section: the runner's lock is held across the
-    # calibration-rev check (the generation compare: a writer that changed the file since the stills refuses here), the machine's checks and
-    # the commit, and the Stop admission (epoch) is checked under it (StopAdmission.commit). A Stop waits for this lock, so it linearizes after.
-    with s.runner.lock:
-        out = calwrites.zero_from_truth(
-            s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)), stops=vc.live.stops, epoch=epoch
-        )
+    # The stills and the re-zero run outside the runner's lock (#230): the calibration-rev check (the generation compare: a writer that changed
+    # the file since the stills refuses), the machine's checks, the journal and the store write are staged; the publish takes the lock, and
+    # the Stop admission (epoch) is checked under it (rezero, through StopAdmission.commit). A Stop during the stage discards the job.
+    out = calwrites.zero_from_truth(
+        s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)), stops=vc.live.stops, epoch=epoch
+    )
     after = trusted_still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
