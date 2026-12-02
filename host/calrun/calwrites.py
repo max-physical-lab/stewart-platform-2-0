@@ -134,6 +134,8 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05,
                 origin or origin_of(source, verb="calrun.zero.apply"))
     eng.zero_deg = np.degrees(eng.s.calib.zero_error)
+    if eng.ramp_deg and eng.ramp_deg.get("trim"):  # a trim ramp under way (a Stop or a fault left it): the zero just written is the truth, the
+        eng.ramp_deg = None  # ramp's remainder must not resume on it later (item 7: the trim's rest is dropped, not replayed on the new zero)
     eng.log(f"zero.apply source={source}: legs {legs}")
     return f"zeroed {legs}: turns {out['turns']}"
 
@@ -226,7 +228,9 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
         return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org)
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.
     # The tick stalls for that write (the known stall: see calwrites.zero_apply)
+    epoch = live.admitted_epoch()  # (a Stop admitted after this zero.apply voids it: checked under the lock, before anything is written)
     with eng.lock:
+        live.check_stop(epoch)
         if msg.get("source") == "skip":
             if skip is None:
                 raise ValueError("zero.apply source skip: no skip writer on this path")
