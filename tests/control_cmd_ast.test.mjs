@@ -39,7 +39,7 @@ const DYNAMIC_ALLOW = {
   },
   'disturb/guia.js': { 'badges[g]': 'a DOM badge by the guide\'s own name, a local table of elements; never a message' },
   'disturb/model.js': {
-    'fields[key]': 'command(): the card\'s own edited fields (its FIELDS names) into cmd.build; verbMsg refuses a null and skips type and action',
+    'fields[key]': 'command(): the card\'s own edited fields (its FIELDS names) into cmd.build; a null on a declared arg is left out or refused as its row says, an open row refuses it (verbmsg.js)',
   },
   'ghost.js': {
     'mounts[b.i]': 'a three.js mesh by leg index in a local table; never a message',
@@ -69,6 +69,12 @@ const isLit = (v) => (v.type === 'Literal' && (typeof v.value === 'string' || ty
 const strOf = (v) => (v.type === 'Literal' && typeof v.value === 'string' ? v.value : v.type === 'TemplateLiteral' && v.expressions.length === 0 ? v.quasis[0].value.cooked : null);
 const JSON_TYPE_KEY = /["']type["']\s*[:\u0000]/; // a string spelling a quoted key (\u0000: a dynamic piece, which may be the colon)
 const memberName = (m) => (m.computed ? strOf(m.property) : m.property.name);
+// the member targets a pattern or a for head writes: [m.type] = x, ({ a: m[k] } = y), for (m.type of xs), m.type++
+const targetsOf = (pat) => (!pat ? [] : pat.type === 'MemberExpression' ? [pat]
+  : pat.type === 'ArrayPattern' ? pat.elements.flatMap(targetsOf)
+  : pat.type === 'ObjectPattern' ? pat.properties.flatMap((p) => targetsOf(p.type === 'RestElement' ? p.argument : p.value))
+  : pat.type === 'RestElement' ? targetsOf(pat.argument)
+  : pat.type === 'AssignmentPattern' ? targetsOf(pat.left) : []);
 const PLACEHOLDER = '\u0000';
 // the text a string-building chain spells, its dynamic pieces as a placeholder
 const pieceText = (p) => (p.type === 'Literal' && typeof p.value === 'string' ? p.value
@@ -106,15 +112,26 @@ export function rawMessages(src, file = '') {
         add(node, p.shorthand ? 'a shorthand type key' : 'a type key');
         break;
       }
-    } else if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
-      if (memberName(node.left) === 'type') add(node, 'assigns a .type member');
-      else if (node.left.computed && !isLit(node.left.property)) add(node, 'assigns a member by a key that is not a literal', src.slice(node.left.start, node.left.end));
+    } else if (node.type === 'PropertyDefinition') { // a class field: type = 'x' is a key of the instance, sent as a message by JSON
+      if (keyName(node) === 'type') add(node, 'a class field named type');
+      else if (node.computed && !isLit(node.key)) add(node, 'a computed key that is not a literal', `[${src.slice(node.key.start, node.key.end)}]`);
+    } else if (['AssignmentExpression', 'ForOfStatement', 'ForInStatement', 'UpdateExpression'].includes(node.type)) {
+      // a write to a member: by assignment, by destructuring, by a for head, or by ++ (memberWrite: the name type, or a key not literal)
+      const pats = node.type === 'AssignmentExpression' || node.type.startsWith('For') ? node.left : node.argument;
+      for (const m of targetsOf(pats)) {
+        if (memberName(m) === 'type') add(node, 'assigns a .type member');
+        else if (m.computed && !isLit(m.property)) add(node, 'assigns a member by a key that is not a literal', src.slice(m.start, m.end));
+      }
     } else if (node.type === 'ArrayExpression' && node.elements.length === 2 && node.elements[0] && strOf(node.elements[0]) === 'type') {
       add(node, 'a [type, value] pair');
     } else if (node.type === 'CallExpression' || node.type === 'NewExpression') {
       const callee = node.callee;
       const name = callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' ? callee.property.name : '';
       if ((name === 'defineProperty' || name === 'set') && node.arguments[1] && strOf(node.arguments[1]) === 'type') add(node, 'defines a type key by name');
+      // code built from text (eval, Function) and JSON.parse of text that is not a literal (a key may be a variable) are not read: forbidden
+      if (name === 'eval' || name === 'Function') add(node, 'code built from text (eval, Function): a message can be made as code');
+      if (node.type === 'CallExpression' && callee.type === 'MemberExpression' && callee.object.name === 'JSON' && memberName(callee) === 'parse'
+        && !isStr(node.arguments[0] ?? { type: 'Identifier' })) add(node, 'JSON.parse of text that is not a literal (a key may be a variable)');
       const reflective = callee.type === 'MemberExpression' && ['Reflect', 'Object'].includes(callee.object.name) && ['set', 'defineProperty'].includes(callee.property.name);
       if (reflective && node.arguments[1] && !isLit(node.arguments[1])) add(node, 'defines a key by a name that is not a literal');
       if (name === 'fromEntries' || (node.type === 'NewExpression' && callee.name === 'Map')) {
@@ -289,4 +306,38 @@ test('each dynamic-key allowance is used by a real form, so a stale or mistyped 
   for (const [file, byText] of Object.entries(DYNAMIC_ALLOW)) {
     for (const text of Object.keys(byText)) assert.ok(used.has(`${file}|${text}`), `${file}: "${text}" matches no form (stale)`);
   }
+});
+
+test('the scan reads the evasions a page could use to hand-make a message: a class field, a destructuring target, a JSON text with a variable key, code from text', () => {
+  const evasions = [
+    "class C { type = 'x'; }", // a class field: an instance's own key, sent as JSON
+    "class C { static type = 'x'; }", // ...static or not
+    "class C { [k] = x; }", // a computed field whose key is not a literal
+    "[m.type] = ['x'];", // a destructuring write to a member
+    "({ a: m.type } = y);", // ...in an object pattern
+    "[m[k]] = [x];", // ...by a key that is not a literal
+    "for (m.type of xs) { }", // a for head writing a member
+    "m.type++;", // an update of a member
+    "const s = JSON.parse('{\"' + k + '\":\"x\"}');", // a JSON text whose key is a variable
+    "const s = JSON.parse(text);", // any JSON.parse of a non-literal text
+    "const f = new Function('return {type:\"x\"}');", // a message built as code
+    "const v = eval('({type: 1})');", // ...or by eval
+  ];
+  for (const f of evasions) assert.ok(hitsOf(f).length >= 1, `not read: ${f}`);
+});
+
+test('a literal JSON text, a folded JSON text that spells no key, and a destructuring that reads are not messages', () => {
+  const quiet = ["const s = JSON.parse('{\"name\":\"x\"}');", 'const { type: t } = m;', '[a, b] = [m.type, m.kind];', 'for (const x of m.type) { }'];
+  for (const f of quiet) assert.deepEqual(hitsOf(f), [], f);
+});
+
+test('the premise of the verbmsg allowance: the host verb table declares no arg named type or action (verb_rows.json and verbtable.py)', () => {
+  const declared = [];
+  for (const r of JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'))) declared.push(...Object.keys(r.args ?? {}));
+  const table = readFileSync(new URL('../host/contract/verbtable.py', import.meta.url), 'utf8');
+  for (const m of table.matchAll(/args\(\s*"([^"]*)"\s*\)/g)) {
+    for (const tok of m[1].split(/\s+/).filter(Boolean)) declared.push(tok.split(':')[0].replace(/\?$/, '')); // name?:type[bounds]
+  }
+  assert.ok(declared.length > 40, `the scan read the declarations (${declared.length})`);
+  assert.deepEqual(declared.filter((n) => n === 'type' || n === 'action'), []);
 });
