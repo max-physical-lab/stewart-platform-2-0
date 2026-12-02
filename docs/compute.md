@@ -60,6 +60,13 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決：現在放不放得進�
 
 **記帳補一刀（macOS）**：`ps rss` 不含被壓縮的頁面（實測 footprint 1.5 GB、其中 1.3 GB 已壓縮，RSS 讀得更低）。`lane-mem.sh` 對每個行程收 max(RSS, phys_footprint)：`plat_footprint`＝`top -l 1 -stats pid,mem` 的 MEM 欄（與 `footprint(1)` 一致），一次呼叫約 0.4 s 含全部行程，由 `foot_snap` 快取 `SP2_LANE_FOOT_TTL_S`（5）s 於 `$SP2_LANE_DIR/foot.snap`。Linux 不變（RSS）；看門狗的「換回來要多少」仍用 RSS（停住的工作 footprint 不會隨壓縮下降）。測試：`tests/test_lane_place.py`（假 ssh、假 felix-run）、`tests/test_lane_room.py`。
 
+## 續跑與登記：`stages.py jobs`／`resume`（`tools/jobrec.py`）
+
+- 每個 pipeline run（`stages.py run NAME`，即 `npm run assets` 等）在 `$SP2_STATE_DIR/jobs/<NAME>-<sha12>-<時間>-<pid>.json` 留一份持久記錄（每個 stage 轉換寫一次）：checkout、sha、lane 請求（lane.sh 匯出 `SP2_LANE_REQUEST`）、各 stage 結果、runner 的 pid／啟動時間／開機時間。`exec` 是一次性指令，不記、不續跑。
+- `uv run python tools/stages.py jobs [--json]`：全部記錄一張表（狀態、runner 是否活著、目前 stage、耗時、心跳、CPU、閒置、log）。
+- `uv run python tools/stages.py resume [--dry]`：runner 已死（pid 不在或開機時間變了）且狀態 running／queued 的記錄，在原 checkout、同一 sha 下，從第一個未以 rc 0 完成的 stage 起，分離執行（lane 請求照舊）；舊記錄標 `resumed`。checkout 已換 sha 或 stages 變了 → `interrupted (stale …)`，不跑。只續跑 PIPELINES 內的名字。
+- felix 開機／登入時由 `com.stewart2.resume`（`deploy/launchd/com.stewart2.resume.plist.in`，RunAtLoad）跑一次 `resume`；安裝：`sh deploy/install.sh resume`（felix 上由管家執行）。
+
 ## felix
 
 felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）是第二條 lane：與 oscar 同一支 `tools/lane.sh`（24 槽、記憶體閘），所以 RL 訓練等 lane 外的 process 也算進它的可用記憶體。即時 sim hub（Playground，:8730）常駐 felix（launchd，見 [`entrypoints.md`](entrypoints.md)）。

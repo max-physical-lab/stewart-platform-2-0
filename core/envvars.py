@@ -40,6 +40,7 @@ REGISTRY: dict[str, str] = {
     "SP2_LANE_GB": "GB a lane job holds at its peak; the default is the lane's own (tools/lane.sh)",
     "SP2_LANE_GRANT": "set on a job run with its lane grant: its worker count is not admitted again (space/cores.py)",
     "SP2_LANE_HELD": "slots the lane granted its job; a lane.sh inside it runs in that grant (tools/lane.sh)",
+    "SP2_LANE_REQUEST": "the lane request this job was admitted under, \"<GB> <processes>\", as given: a pipeline run records it to rerun under the same lane (tools/lane.sh, tools/jobrec.py)",
     "SP2_LANE_MAIN": "set by the hand-over to the main checkout's lane.sh, and by the lane's own tests (tools/lane.sh)",
     "SP2_LANE_MAXPAUSE_S": "seconds after which a paused lane job is resumed whatever the paging (default 900) (tools/lane-mem.sh)",
     "SP2_LANE_MEMHINT_S": "seconds a memory wait lasts before the hint is printed (default 300) (tools/lane.sh)",

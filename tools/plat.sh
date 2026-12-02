@@ -28,6 +28,7 @@
 #   plat_mtime <file>    modification time, epoch seconds (0: missing)
 #   plat_size <file>     size in bytes (0: missing)
 #   plat_sha256 [file …] sha256sum or shasum -a 256 (whichever exists): "<sha256>  <file>" lines
+#   plat_boottime        the machine's boot time, epoch seconds (macOS kern.boottime; Linux /proc/stat btime); empty when unknown
 # SP2_PLAT_OS=darwin|linux forces the branch. `nproc --all`: plain nproc obeys OMP_NUM_THREADS (=1 in the
 # test env) and reported a 1-CPU box.
 case ${SP2_PLAT_OS:-$(uname -s)} in
@@ -133,6 +134,9 @@ plat_size() {
 }
 plat_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
+}
+plat_boottime() {  # the machine's boot time, epoch seconds (whole): a record of a job says which boot it ran in (tools/jobrec.py); empty when unknown
+  if [ "$_plat" = darwin ]; then sysctl -n kern.boottime | sed -n 's/.*sec = \([0-9]*\).*/\1/p'; else awk '/^btime/ { print $2 }' /proc/stat; fi
 }
 
 # Opt-in switches are ON only for a value other than empty, 0, false, no or off. Every tool tests them with `[ -n "${SP2_<NAME>:-}" ]`,

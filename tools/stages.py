@@ -45,6 +45,7 @@ PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is d
 
 from core.proc import group_alive, kill_group, leader_start
 from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
+import jobrec
 
 SPACE = [  # the motion space and what is derived from it (was `npm run space`, one && chain)
     "npm run limits",
@@ -114,6 +115,7 @@ class Status:
             {"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)]}
 
     def save(self) -> None:
+        self.data["heartbeat"] = _now()  # (the jobs table reads its age: a runner whose tick stopped is not making progress)
         _write_status(self.path, self.data)
 
 
@@ -312,7 +314,7 @@ def reap_orphans() -> list[str]:
 
 
 def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.0, stall_min: float = 30.0, ident: str | None = None,
-        allow_dup: bool = False, cwd: Path = ROOT) -> int:
+        allow_dup: bool = False, cwd: Path = ROOT, record: bool = False, resume_of: str | None = None, record_id: str | None = None) -> int:
     """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
     registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) at the same commit and reported
     at another, unless `allow_dup`. First reaps what dead runners left running (reap_orphans)."""
@@ -328,27 +330,47 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
         if same:
             return DUP_RC
     reg = register(name, ident, out, ROOT, {"commit": st.data["commit"]})
+    rec, carry = None, None
     try:
-        return _run_stages(st, cmds, out, first, tick, stall_min, cwd)
+        if record:  # a pipeline run is durable (state/jobs, tools/jobrec.py): a reboot leaves what `resume` needs
+            sha = jobrec.head_sha(cwd)
+            if resume_of:
+                carry, why = jobrec.carried(resume_of, sha, cmds, first)
+            if resume_of and carry is None:
+                jobrec.start(name, sha, cwd, out / "status.json", *jobrec.rerun(), st.data["stages"], first, rid=record_id, resume_of=resume_of,
+                             state="interrupted", note=why)
+                say(f"[{name}] not resumed: {why}")
+                return jobrec.STALE_RC
+            prefix, lane = jobrec.rerun()
+            rec = jobrec.start(name, sha, cwd, out / "status.json", prefix, lane, st.data["stages"], first, rid=record_id, resume_of=resume_of)
+        rc = _run_stages(st, cmds, out, first, tick, stall_min, cwd, rec=rec, carry=carry)
+        jobrec.finish(rec, st.data["state"])
+        return rc
     finally:
         reg.unlink(missing_ok=True)
 
 
-def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT) -> int:
+def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT,
+                rec: dict | None = None, carry: list[dict] | None = None) -> int:
     name = st.data["name"]
-    if first > 1 and (out / "status.json").exists():  # (a resume keeps what the earlier stages recorded)
+    if carry is not None:  # a resume keeps the stages its record finished at rc 0 (jobrec.carried)
+        for s, o in zip(st.data["stages"][: first - 1], carry, strict=True):
+            s.update({k: v for k, v in o.items() if k not in ("n", "cmd", "log")})
+    elif first > 1 and (out / "status.json").exists():  # (a manual --from keeps what the earlier stages recorded)
         old = json.loads((out / "status.json").read_text())
         for s, o in zip(st.data["stages"][: first - 1], old["stages"], strict=False):
             s.update({k: v for k, v in o.items() if k not in ("n", "cmd", "log")})
     st.save()
     for s in st.data["stages"][first - 1:]:
         t0 = time.time()
+        jobrec.progress(rec, st.data["stages"], s["n"])
         rc = run_stage(st, s, out, tick, stall_min * 60, cwd)
         s.update(rc=rc, ended=_now(), elapsed_s=round(time.time() - t0, 1))
         if s["state"] == "running":
             s["state"] = "done" if rc == 0 else "failed"
         if rc != 0 or s["elapsed_s"] > 60 or len(cmds) > 1:  # (a quick one-command job says nothing)
             say(f"[{name}] {s['n']}/{len(cmds)} {s['cmd']}: {s['state']} rc={rc} in {s['elapsed_s']:.0f}s  ({s['log']})")
+        jobrec.progress(rec, st.data["stages"])
         if rc != 0:
             st.data.update(state=s["state"], failed=s["n"], ended=_now())
             st.save()
@@ -379,11 +401,16 @@ def main(argv: list[str] | None = None) -> int:
         i = argv.index("--")
         argv, cmd = argv[:i], argv[i + 1:]
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("verb", choices=("run", "exec", "status", "list", "ps"))
+    ap.add_argument("verb", choices=("run", "exec", "status", "list", "ps", "jobs", "resume"))
     ap.add_argument("name", nargs="?")
     ap.add_argument("--from", dest="first", type=int, default=1)
     ap.add_argument("--stall", type=float, default=30.0, help="minutes without log growth and CPU before a stage is killed")
     ap.add_argument("--tick", type=float, default=30.0, help="seconds between heartbeats")
+    ap.add_argument("--resume-of", help="(internal) the interrupted record this run resumes: its finished stages are kept")
+    ap.add_argument("--record-id", help="(internal) the record this run writes: a resume's queued one")
+    ap.add_argument("--dry", action="store_true", help="resume: say what would be relaunched, change nothing")
+    ap.add_argument("--json", action="store_true", help="jobs: machine-readable")
+    ap.add_argument("--limit", type=int, default=30, help="jobs: the newest N records")
     a = ap.parse_args(argv)
     allow = bool(os.environ.get("SP2_ALLOW_DUP"))
     if a.verb == "list":
@@ -392,6 +419,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.verb == "ps":
         return jobs_table()
+    if a.verb == "jobs":
+        return jobrec.table(a.json, a.limit)
+    if a.verb == "resume":
+        return jobrec.resume(PIPELINES, a.dry)
     if a.verb == "exec":
         if not cmd:
             ap.error("exec needs `-- command …`")
@@ -406,7 +437,8 @@ def main(argv: list[str] | None = None) -> int:
     out = OUT / a.name
     if a.verb == "status":
         return show(a.name, out)
-    return run(a.name, PIPELINES[a.name], out, a.first, a.tick, a.stall, allow_dup=allow)
+    return run(a.name, PIPELINES[a.name], out, a.first, a.tick, a.stall, allow_dup=allow, record=True, resume_of=a.resume_of,
+               record_id=a.record_id)
 
 
 if __name__ == "__main__":
