@@ -55,7 +55,7 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     if name in TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})
         return
-    if why := modegate.refusal(modegate.report(live, live.revisions), name):
+    if why := modegate.refusal(modegate.report(live, live.ready.revs), name):
         raise ValueError(why)
     if name == "idle":
         live.session.set_mode("idle")
@@ -95,7 +95,7 @@ def ladder(live, page, msg: dict) -> None:
 
 
 def readiness(live, page, msg: dict) -> None:
-    live._out({"type": "readiness", "to": page, **modegate.report(live, live.revisions)})
+    live._out({"type": "readiness", "to": page, **modegate.report(live, live.ready.revs)})
 
 
 def mode_verb(live, page, msg: dict) -> None:

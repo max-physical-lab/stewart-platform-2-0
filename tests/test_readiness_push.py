@@ -1,89 +1,190 @@
-"""The readiness document is pushed when it changes (host/served/realframe.py readiness_push, the frame loop in host/served/reallive.py).
+"""The readiness document on the pages' wire: what the live pushes, when, and that a fault in it never reaches the frames.
 
-A page's Balance lock reads hello.readiness and the pushed messages; before this, the host sent the document only in hello and on a
-request, so a power-on (or any later change) left the page's lock reasons frozen until a reconnect. The snapshot is monkeypatched: the
-document is a pure function of it (host/session/modegate.py missing), so the test drives the rules, not the plant."""
+host/served/readypush.py (ReadyPush.push, called by the frame loop in host/served/reallive.py before each frame) sends
+{type: readiness, rev, kind, rig, modes} only when the document's content changed for THIS live (modegate.Revisions). Pose-lost
+text carries the camera's pose and its age, which change every frame: the document must not change with them (the reason stays
+the same words; the frame's host.lost carries the numbers). Every fixture is a real snapshot over a session stand-in, so the
+rules, not a patched document, decide."""
 
 import threading
 import time
 from types import SimpleNamespace
 from typing import Any
 
-from host.served import realframe, reallive
+import pytest
+
+from host.served import readypush, reallive, realframe
 from host.session import modegate
 
 
-def _rep(live):
-    return modegate.report(live, modegate.Revisions())
+
+@pytest.fixture(autouse=True)
+def _state(tmp_path, monkeypatch):
+    """An empty state tree: no calibration, no ladder evidence."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.delenv("SP2_CALIBRATION", raising=False)
 
 
-
-def _snap(power: str) -> modegate.Snapshot:
-    """A real machine, ready for S1 (balance, no camera), its power as given."""
-    return modegate.Snapshot(kind="real", rig="platform", power=power, tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
-
-
-def _live(snap_of) -> SimpleNamespace:
-    """A stand-in for the served live: only what realframe.readiness_push and RealLive._frames read."""
-    return SimpleNamespace(ready_rev=None, late_frames=0, revisions=modegate.Revisions())
+def _session(power: str = "on", lost: str | None = None, camera: dict | None = None, sensor: Any = None) -> SimpleNamespace:
+    """A session stand-in: what modegate.snapshot reads (its status, host, runner, ball, built twin)."""
+    host = SimpleNamespace(lost=lost, lost_camera=camera, mode=None)
+    return SimpleNamespace(host=host, runner=SimpleNamespace(sensor=sensor, failed=None), ball="golf", _twin=None,
+                           status=lambda: SimpleNamespace(state=power))
 
 
-def test_readiness_push_sends_only_a_changed_document(monkeypatch):
-    state = {"power": "off"}
-    monkeypatch.setattr(modegate, "snapshot", lambda _live: _snap(state["power"]))
+def _live(session: Any, stage_max: str | None = "S1") -> Any:
+    """A real machine's live (the attributes modegate.snapshot and ReadyPush read)."""
+    return SimpleNamespace(spec=SimpleNamespace(kind="real"), rig_kind="platform", stage_max=stage_max, session=session,
+                           ready=readypush.ReadyPush())
+
+
+def _pose_lost(age: float, x: float) -> tuple[str, dict]:
+    """host.lost and host.lost_camera as host/session/host.py writes them for a camera-seen, lost pose (the numbers move every frame)."""
+    why = (f"the crank angles have no platform pose; the camera saw the plate at {x:.2f}, 4.12, 65.57 mm, 0.00, 0.00, 0.00 deg "
+           f"({age:.2f} s ago), whose crank angles are approximately 1.00, 2.00 deg")
+    return why, {"pose": [x, 4.12, 65.57, 0.0, 0.0, 0.0], "q_deg": [1.0, 2.0], "age": age}
+
+
+def test_pose_lost_while_the_camera_moves_pushes_once_not_per_frame():
+    """Finding 1: 300 frames of a moving camera and a lost pose push the readiness once: the content (the reason's words) is the same."""
+    pushed: list[dict] = []
     live = _live(None)
-    first = realframe.readiness_push(live)
-    assert first is not None and first["type"] == "readiness"
-    assert first["modes"]["balance"]["ok"] is False and first["modes"]["balance"]["missing"][0]["code"] == "power"
-    assert realframe.readiness_push(live) is None  # unchanged: nothing sent
-    state["power"] = "on"  # the power comes on: the document changes
-    second = realframe.readiness_push(live)
-    assert second is not None and second["rev"] > first["rev"]
-    assert second["modes"]["balance"]["ok"] is True and second["modes"]["balance"]["missing"] == []
-    assert set(second) == {"type", "rev", "kind", "rig", "modes"}  # the hello's readiness and its type
+    for i in range(300):
+        why, cam = _pose_lost(age=i * 0.033, x=-15.0 + i * 0.01)
+        live.session = _session("on", lost=why, camera=cam)
+        live.ready.push(live, pushed.append)
+    readiness = [m for m in pushed if m["type"] == "readiness"]
+    assert len(readiness) <= 2, len(readiness)  # the first document, at most one more
+    pose = next(x for x in readiness[-1]["modes"]["balance"]["missing"] if x["code"] == "pose")
+    assert "no platform pose" in pose["why"] and "camera" in pose["why"]  # a useful reason still reaches the page
 
 
-def test_the_frame_loop_pushes_the_change_and_nothing_between(monkeypatch):
-    """RealLive._frames: a frame, then the readiness when it changed. Power comes on after a few frames; the push follows it, and none
-    comes for the frames in between."""
+def test_a_reason_change_still_pushes_power_off_then_pose_lost():
+    pushed: list[dict] = []
+    live = _live(_session("off"))
+    live.ready.push(live, pushed.append)
+    why, cam = _pose_lost(age=1.0, x=0.0)
+    live.session = _session("on", lost=why, camera=cam)
+    live.ready.push(live, pushed.append)
+    readiness = [m for m in pushed if m["type"] == "readiness"]
+    assert len(readiness) == 2 and readiness[1]["rev"] > readiness[0]["rev"]
+    assert [x["code"] for x in readiness[0]["modes"]["balance"]["missing"]][0] == "power"
+    assert "pose" in [x["code"] for x in readiness[1]["modes"]["balance"]["missing"]]
+
+
+def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monkeypatch):
+    """RealLive._frames: the readiness of a change goes out before the frame of the same slot (the page never sees the frame first), and
+    nothing is sent between two changes."""
     state = {"power": "off"}
-    monkeypatch.setattr(modegate, "snapshot", lambda _live: _snap(state["power"]))
+    monkeypatch.setattr(modegate, "snapshot", lambda _live: modegate.Snapshot(kind="real", rig="platform", power=state["power"],
+                                                                              tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"))
     monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
     out: list[dict] = []
     live: Any = object.__new__(reallive.RealLive)  # the loop's own attributes only (no session, no plant)
-    live._stop, live._out, live.late_frames, live.ready_rev = threading.Event(), out.append, 0, None
-    live.revisions = modegate.Revisions()
+    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
     live.gate = SimpleNamespace(watched=True)
     live.session = SimpleNamespace(runner=SimpleNamespace(failed=None))
     live._die = lambda why: out.append({"type": "fatal", "why": why})
+    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
     thread = threading.Thread(target=live._frames, daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + 5
         while sum(m["type"] == "frame" for m in out) < 5 and time.monotonic() < deadline:
             time.sleep(0.01)
-        assert [m["type"] for m in out].count("readiness") == 1  # the first document, once
         state["power"] = "on"
-        while sum(m.get("type") == "readiness" for m in out) < 2 and time.monotonic() < deadline + 5:
+        while sum(m["type"] == "readiness" for m in out) < 2 and time.monotonic() < deadline + 5:
             time.sleep(0.01)
     finally:
         live._stop.set()
         thread.join(5)
+    kinds = [m["type"] for m in out]
+    assert kinds.count("readiness") == 2, kinds  # the first document, then the change: none for the frames between
+    assert kinds.index("readiness") < kinds.index("frame")
+    second = [i for i, m in enumerate(out) if m["type"] == "readiness"][1]
+    assert out[second + 1]["type"] == "frame"  # the change is followed by the frame it shows
+    assert out[second]["modes"]["balance"]["ok"] is True and not any(m["type"] == "fatal" for m in out)
+
+
+def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch, tmp_path, capsys):
+    """Finding 2: a ladder.json the host cannot read is a readiness refusal (code unreadable, the read error as the reason). The frames go
+    on, nothing is fatal, and the message is printed once, not once per frame."""
+    (tmp_path / "ladder.json").write_text("{not json")
+    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+    out: list[dict] = []
+    session = _session("on", sensor=SimpleNamespace(fault=None, state="live"))  # a live camera: Balance is S2, which reads the ladder
+    live: Any = object.__new__(reallive.RealLive)
+    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
+    live.gate = SimpleNamespace(watched=True)
+    live.session = session
+    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S2"
+    live._die = lambda why: out.append({"type": "fatal", "why": why})
+    thread = threading.Thread(target=live._frames, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 5
+        while sum(m["type"] == "frame" for m in out) < 20 and time.monotonic() < deadline:
+            time.sleep(0.01)
+    finally:
+        live._stop.set()
+        thread.join(5)
+    assert sum(m["type"] == "frame" for m in out) >= 20 and not any(m["type"] == "fatal" for m in out)
     readiness = [m for m in out if m["type"] == "readiness"]
-    assert len(readiness) == 2, [m["type"] for m in out]  # no repeat for the frames between the change
-    assert readiness[0]["modes"]["balance"]["ok"] is False and readiness[1]["modes"]["balance"]["ok"] is True
-    assert readiness[1]["rev"] > readiness[0]["rev"]
-    assert not any(m["type"] == "fatal" for m in out)
+    assert len(readiness) == 1
+    balance = readiness[0]["modes"]["balance"]
+    assert balance["ok"] is False and [x["code"] for x in balance["missing"]] == ["unreadable"]
+    assert "ladder.json" in balance["missing"][0]["why"]  # the read error, named
+    assert capsys.readouterr().err == ""  # a rule's read error is the document's words (unreadable), not a printed failure
+
+
+def test_lives_keep_their_own_revisions():
+    """Finding 6: two lives in one process (an emulator and the real machine) each push their own changes: alternating documents push
+    only when a live's own content changes (the module-global revision made both spam)."""
+    pushed_a: list[dict] = []
+    pushed_b: list[dict] = []
+    on, off = _session("on"), _session("off")
+    a, b = _live(on), _live(off)
+    for _ in range(3):
+        a.ready.push(a, pushed_a.append)
+        b.ready.push(b, pushed_b.append)
+    assert len([m for m in pushed_a if m["type"] == "readiness"]) == 1
+    assert len([m for m in pushed_b if m["type"] == "readiness"]) == 1
+
+
+def test_revisions_move_once_per_content_under_threads():
+    """Finding 6: a live's revision is stamped under its lock: threads repeating one content get one revision."""
+    revs = modegate.Revisions()
+    body = {"kind": "real", "rig": "platform", "modes": {}}
+    got: list[int] = []
+    threads = [threading.Thread(target=lambda: got.extend(revs.stamp(body) for _ in range(200))) for _ in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert set(got) == {1}
 
 
 def test_the_document_revision_moves_with_its_content_only(monkeypatch):
-    snap = {"s": _snap("on")}
-    monkeypatch.setattr(modegate, "snapshot", lambda _live: snap["s"])
     revs = modegate.Revisions()
-    nolive: Any = None
-    a = modegate.report(nolive, revs)
-    b = modegate.report(nolive, revs)
+    live = _live(_session("on"))
+    a = modegate.report(live, revs)
+    b = modegate.report(live, revs)
     assert a["rev"] == b["rev"]
-    snap["s"] = _snap("off")
-    c = modegate.report(nolive, revs)
+    live.session = _session("off")
+    c = modegate.report(live, revs)
     assert c["rev"] > b["rev"]
+    assert set(c) == {"rev", "kind", "rig", "modes"}
+
+
+def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeypatch, capsys):
+    """ReadyPush.push: a failure building the document is printed once per distinct failure, sends nothing, and never raises (the frame goes on)."""
+    def boom(_live, _revs):
+        raise RuntimeError("the document broke")
+
+    monkeypatch.setattr(modegate, "report", boom)
+    out: list[dict] = []
+    live = _live(_session("on"))
+    for _ in range(3):
+        live.ready.push(live, out.append)
+    assert out == []
+    assert capsys.readouterr().err.count("readiness: RuntimeError: the document broke") == 1

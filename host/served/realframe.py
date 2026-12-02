@@ -55,7 +55,7 @@ def hello(live) -> dict:
         cap = 0.0
     return hostframe.hello_of(hostframe.HelloView(
         robot=robotjson.robot_of(live.rig), frame_hz=FRAME_HZ, ctrl_hz=live.session.runner.rate, mode=mode_of(live.session),
-        modes=modereg.hello_modes(), readiness=modegate.report(live, live.revisions), scene=robotjson.SCENE, power=live.session.status().state,
+        modes=modereg.hello_modes(), readiness=modegate.report(live, live.ready.revs), scene=robotjson.SCENE, power=live.session.status().state,
         **emutime.state(live.session.clock), build=BUILD, kind=live.spec.kind, rig=live.rig_kind, spec=str(live.spec),
         device=live.spec.device, shadow=_shadow_hello(live),
         calibrated=plantver.hello(None if live.shadow is None else live.shadow.fit),
@@ -108,16 +108,6 @@ def frame(live) -> dict:
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
         **({"cal": {"skip": live.skip.snapshot()}} if live.skip is not None else {}))
-
-
-def readiness_push(live) -> dict | None:
-    """The readiness message, when the document changed since the last one this live sent (`live.ready_rev`); None when it did not. Called
-    once per frame (reallive._frames), so a change reaches every page within a frame: power, lease, camera, steps, ladder."""
-    doc = modegate.report(live, live.revisions)
-    if doc["rev"] == live.ready_rev:
-        return None
-    live.ready_rev = doc["rev"]
-    return {"type": "readiness", **doc}
 
 
 def _shadow_hello(live) -> dict | None:
