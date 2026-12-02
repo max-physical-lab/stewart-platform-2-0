@@ -100,7 +100,6 @@ def test_declared_globs_and_the_global_files(repo):
     assert len(pick(repo)) == len([f for f in FILES if f.startswith("tests/test_")])
 
 
-
 CONF = FILES["tests/conftest.py"]
 
 
@@ -126,6 +125,7 @@ def test_a_conftest_fixture_change_selects_its_takers_alone(repo):
     conf.write_text(CONF)
     assert len(pick(repo, extra=["tests/conftest.py"])) == every
 
+
 def test_heavy_is_what_the_process_imports(repo, monkeypatch):
     """A machine model through imports or a fixture's: the lane; a file only named (run by another
     process, read as text): not."""
@@ -144,8 +144,7 @@ def test_a_rebuilt_product_is_changed_until_a_passing_run_stamps_it(repo):
     assert pick(repo) == ["test_data.py"]
     affected.stamp()
     assert pick(repo) == []
-    assert "?? .pytest_cache" not in subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True,
-                                                    text=True).stdout  # the stamp is not a change
+    assert "?? .pytest_cache" not in subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True, text=True).stdout  # the stamp is not a change
 
 
 def test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones_importing_its_users(repo):
@@ -189,8 +188,7 @@ def test_the_c_unit_tests_run_when_the_g474_firmware_changes(repo):
 
 def run_c_units(*args: str) -> int:
     """The CLI's exit code, from the real checkout's history (fixed commits: c5c74051 changed firmware/g474)."""
-    return subprocess.run([sys.executable, "-m", "source.affected", "--c-units", *args], cwd=affected.ROOT,
-                          capture_output=True, text=True).returncode
+    return subprocess.run([sys.executable, "-m", "source.affected", "--c-units", *args], cwd=affected.ROOT, capture_output=True, text=True).returncode
 
 
 def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
@@ -203,8 +201,7 @@ def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
 
 def run_heavy(*args: str) -> int:
     """The CLI's exit code for `--heavy` on these test files (paths from the checkout's root)."""
-    return subprocess.run([sys.executable, "-m", "source.affected", "--heavy", *args], cwd=affected.ROOT,
-                          capture_output=True, text=True).returncode
+    return subprocess.run([sys.executable, "-m", "source.affected", "--heavy", *args], cwd=affected.ROOT, capture_output=True, text=True).returncode
 
 
 def test_heavy_cli_exit_codes_are_heavy_light_and_error() -> None:
@@ -239,8 +236,7 @@ def head(repo) -> str:
 
 def commit(repo, msg: str) -> str:
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", msg], cwd=repo, check=True,
-                   capture_output=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", msg], cwd=repo, check=True, capture_output=True)
     affected.files.cache_clear()
     return head(repo)
 
@@ -290,3 +286,25 @@ def test_a_failed_c_unit_run_carries_the_firmware_path(repo, tmp_path):
     assert affected.carried(state) == [affected.C_UNITS]
     assert affected.c_units("HEAD..HEAD", affected.carried(state))
     assert affected.carried(tmp_path / "absent.json") == [] and affected.state_sha(tmp_path / "absent.json") == ""
+
+
+def test_a_web_control_change_selects_a_test_that_declares_it(repo):
+    """The page's frame reads (tests/test_page_contract.py) are checked over web/control; a change there alone must select it:
+    the scan reads no module it imports, so only the declared glob reaches it."""
+    (repo / "tests/test_page_contract.py").write_text("SELECTED_BY = ('web/control/*.js',)\n")
+    (repo / "web/control/panels").mkdir(parents=True)
+    (repo / "web/control/panels/camera.js").write_text("export const c = 1;\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "scan"], cwd=repo, check=True, capture_output=True)
+    (repo / "web/control/panels/camera.js").write_text("export const c = 2;\n")
+    assert pick(repo) == ["test_page_contract.py"]
+
+
+def test_the_page_contract_declares_the_control_page_scripts():
+    """Guard: removing the declaration would drop the control page's frame-read check from the push gate (#188 era: a dead read
+    of host.rules passed every gate for two days)."""
+    import ast
+    import fnmatch
+
+    tree = ast.parse((affected.ROOT / "tests/test_page_contract.py").read_text())
+    assert any(fnmatch.fnmatch("web/control/panels/camera.js", g) for g in affected._declared(tree))

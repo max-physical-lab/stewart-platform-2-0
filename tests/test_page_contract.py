@@ -27,6 +27,9 @@ from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
 from host.served import reallive
 
+# every web/ script (fnmatch: * crosses folders): the hello and frame reads are scanned over all of web/, the host reads over web/control
+# (instruments, balls, camera); a change to any of them selects this test (source/affected.py), so a dead read fails the push gate
+SELECTED_BY = ("web/*.js",)
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text())
 
