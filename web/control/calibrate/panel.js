@@ -47,7 +47,9 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   // a read before the hello's rows is not sent (there is no row to build it from yet; the hello's poll follows): quiet until then only;
   // after it, a refusal (a row the host lacks) is the window's status line, keyed by its read: only that read's next reply clears it
   // (the other reads' replies, in the same tick, do not flicker it)
-  const read = (action, values) => cmd.run(send, 'cal', action, values, haveRows() ? refuse(action) : quietBeforeHello);
+  const read = (action, values) => { // a read the gate holds (paused, and not taken: cal.job, cal.next) is not sent; the last reply stands
+    if (!gate.why(`cal.${action}`)) cmd.run(send, 'cal', action, values, haveRows() ? refuse(action) : quietBeforeHello);
+  };
   const reads = () => {
     if (shown() === 'vision') vision.read();
     else { read('status'); read('job'); }

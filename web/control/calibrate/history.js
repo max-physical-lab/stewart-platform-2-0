@@ -1,7 +1,7 @@
 // The Calibrate card's history: the file's revs (cal.history: rev, at, actor, reason, keys), what a
 // rev changed (cal.diff: the keys' old and new values, the row is its control: cal-history), and Restore (calrun.restore: the file as it
 // was at a rev, as a new rev; off only). Restore is two presses, the way the Release is; the host says what it refuses.
-import { bindLock } from '../gate/bind.js';
+import { bindLock, unbindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { button, el, tag } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
@@ -20,24 +20,26 @@ export function historyCard({ send, rev, gate = openGate() }) {
   const list = el('ul', { class: 'cal-hist' }), words = el('pre', { class: 'cal-diff', hidden: '' });
   // a refused command is said on this card (its words line), as the host says it
   const refused = (r) => { words.textContent = r.message; words.hidden = false; };
-  const refresh = tag(button('Reload', () => cmd.run(send, 'cal', 'history', { limit: 50 }, refused), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
-    'cal.history', 'cal-history');
+  const refresh = bindLock(tag(button('Reload', () => cmd.run(send, 'cal', 'history', { limit: 50 }, refused), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
+    'cal.history', 'cal-history'), gate, 'cal.history');
   const root = el('section', { class: 'cal-history-card' }, heading('History', refresh), list, words);
   let armed = null; // the rev a Restore waits to confirm: its second press sends it
   let picked = null; // the row whose diff is shown
+  let bound = []; // the rows' bound nodes: unbound when the rows are redrawn
   return {
     root,
     /** cal.history's data: [{rev, at, actor, reason, keys}], oldest first */
     set(revs) {
+      bound.forEach(unbindLock); bound = [];
       list.replaceChildren(...(revs ?? []).slice().reverse().map((r) => {
         const n = (r.keys ?? []).length;
         const li = el('li', {});
-        const diff = tag(button(`rev ${r.rev}`, () => {
+        const diff = bindLock(tag(button(`rev ${r.rev}`, () => {
           picked?.removeAttribute('aria-current'); // the picked row's state (calibrate.css paints li[aria-current])
           picked = li;
           li.setAttribute('aria-current', 'true');
           cmd.run(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev }, refused);
-        }, { variant: 'quiet', size: 'sm', title: `what rev ${r.rev} changed`, attrs: { class: 'cal-rev' } }), 'cal.diff', 'cal-history');
+        }, { variant: 'quiet', size: 'sm', title: `what rev ${r.rev} changed`, attrs: { class: 'cal-rev' } }), 'cal.diff', 'cal-history'), gate, 'cal.diff');
         const restore = tag(button('Restore', () => {
           if (armed !== r.rev) {
             armed = r.rev; restore.textContent = 'Confirm'; restore.classList.add('danger');
@@ -48,7 +50,7 @@ export function historyCard({ send, rev, gate = openGate() }) {
           restore.textContent = 'Restore'; restore.classList.remove('danger');
           cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (r) => { words.textContent = r.message; words.hidden = false; });
         }, { variant: 'quiet', size: 'sm', title: `the file as it was at rev ${r.rev}, as a new rev (drives off)` }), 'calrun.restore', 'cal-restore');
-        bindLock(restore, gate, 'calrun.restore');
+        bindLock(restore, gate, 'calrun.restore'); bound.push(diff, restore);
         const meta = [when(r.at), r.actor, `${n} key${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
         li.append(diff, el('div', { class: 'cal-what' }, el('span', { class: 'why', title: r.reason ?? '' }, r.reason ?? '—'), el('span', { class: 'meta' }, meta)), restore);
         return li;

@@ -46,7 +46,7 @@ def test_derived_policy_equals_previous_except_listed():
     assert emu.pausing == {("sim", "pause")} and not real.pausing and emu.with_action - real.with_action == {"sim"}
     assert emu.free - real.free == {("sim", "undisturb"), ("sim", "preview")} and real.free <= emu.free  # (every page may end a disturbance, as on the SIM)
     assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)
-    assert verbs.taken("emu") - OLD_TAKEN == {("claim", None), READY, ("ladder", "status"), ("calrun", "job.stop")} and OLD_TAKEN <= verbs.taken("emu")  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation (review 12-02)
+    assert verbs.taken("emu") - OLD_TAKEN == {("claim", None), READY, ("ladder", "status"), ("calrun", "job.stop"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "vision")} and OLD_TAKEN <= verbs.taken("emu")  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02)
     assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {"readiness", "calrun", "fw", "cal", "shadow", "ladder"}  # (no legs type; no rally or return type)
 
 

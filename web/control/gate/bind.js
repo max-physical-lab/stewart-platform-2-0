@@ -1,9 +1,20 @@
-// bindLock(node, gate, key): the control waits for the gate's reason for its verb row (gate.js why), locked and unlocked as the gate
-// moves. It paints at the gate's next change (gate.changed(), which main.js lock() calls on every change): a control built before the
-// first hello is not painted on build, which the loading mask covers. Returns the node, so a build can wrap its button in it.
+// bindLock(node, gate, key): the control waits for the gate's reason for its verb row (gate.js why). It is locked now, at its creation,
+// and again at each gate change (gate.changed(), which main.js lock() calls). A node that is removed from the page (a redrawn row) is
+// unbound by unbindLock(node): its subscription goes with it, so the gate's subscribers stay the page's, not the history of its redraws.
+// Returns the node, so a build can wrap its button in it.
 import { lockNode } from '../ui.js';
 
+const unbinds = new WeakMap(); // node -> its gate subscription's remover
+
 export function bindLock(node, gate, key) {
-  gate.on(() => lockNode(node, gate.why(key), 'bindLock()'));
+  const paint = () => lockNode(node, gate.why(key), 'bindLock()');
+  paint();
+  unbindLock(node); // a node bound again keeps one subscription
+  unbinds.set(node, gate.on(paint));
   return node;
+}
+
+export function unbindLock(node) {
+  unbinds.get(node)?.();
+  unbinds.delete(node);
 }

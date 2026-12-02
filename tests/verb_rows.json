@@ -277,7 +277,7 @@
     "widget": "cal-header",
     "cli": "cal status",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "power": "any",
     "args": {},
@@ -291,7 +291,7 @@
     "widget": "cal-history",
     "cli": "cal history [--limit N]",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "power": "any",
     "args": {
@@ -307,7 +307,7 @@
     "widget": "cal-history",
     "cli": "cal diff A B",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "power": "any",
     "args": {
@@ -354,7 +354,7 @@
     "widget": null,
     "cli": "cal vision [--since T]",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "power": "any",
     "args": {

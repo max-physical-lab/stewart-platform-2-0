@@ -49,13 +49,14 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   const sw = liveSwitch({ titles: { live: 'measure back to back: the timeline', off: 'measure on a press' },
     onChange: (on) => { pressClear(); cmd.run(send, 'cal', 'vision.live', { on }, pressRefuse); } });
   tag(sw.root, 'cal.vision.live', 'cal-vision-live');
+  for (const b of sw.root.querySelectorAll('button')) bindLock(b, gate, 'cal.vision.live'); // each of Live | Off waits for the pause and the lease
   let following = false; // the host's: the button shows it on each reply (paintFollow); a press only asks for the change
   const follow = toggle({ label: 'Follow', size: 'sm', attrs: { class: 'cal-follow' },
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
     onChange: (on) => { follow.set(following); pressClear(); cmd.run(send, 'calrun', 'vision.follow', { on }, pressRefuse); } });
-  tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow');
+  bindLock(tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow'), gate, 'calrun.vision.follow');
   const followLine = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
-  const measure = tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
+  const measure = bindLock(tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure'), gate, 'cal.vision.measure');
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
@@ -73,8 +74,8 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply');
   const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
   bindLock(calib, gate, 'calrun.vision.apply'); // the Calibrate button (the follow switch is a toggle: not bound here)
-  const tauBtn = tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
-    title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau');
+  const tauBtn = bindLock(tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
+    title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau'), gate, 'cal.vision.tau');
   const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
   const busy = progressRow();
   const outcome = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
@@ -130,7 +131,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     put(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
     followLine.dataset.tone = following ? 'ok' : '';
   };
-  const read = () => cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, haveRows() ? onRefuse : quietBeforeHello); // (no row before the hello: quiet; after it, the window's own line)
+  const read = () => { if (!gate.why('cal.vision')) cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, haveRows() ? onRefuse : quietBeforeHello); }; // (a read the gate holds is not sent: the last reply stands) // (no row before the hello: quiet; after it, the window's own line)
   return {
     root,
     /** a poll the host refuses: this card's own line (shown in Vision mode); '' clears it */

@@ -80,8 +80,10 @@ function build(app, link, first) {
   const lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
   // ---- windows, in the order a phone stacks them ----
-  // the one gate (gate/gate.js; facts read at each ask, lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
+  // the one gate (gate/gate.js; facts read at each ask: the lease and the pause made above it; lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
   const gate = createGate(() => ({ up: link.up(), paused: pause.paused(), off, state: powerState, lead: lease.view().lead, readiness: ready, row: rowOf }));
+  const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
+  const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => lock() }); // the session's: every page shows it
   const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send, gate);
@@ -101,7 +103,6 @@ function build(app, link, first) {
   });
   const camera = orbit(app.v);
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
-  const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && !sendWhy(),
     why: () => (slider(mode) ? sendWhy() : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
@@ -136,7 +137,6 @@ function build(app, link, first) {
       if (sent) dropped.arm();
     } });
 
-  const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => lock() }); // the session's: every page shows it
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
   const lock = () => {
     lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready);

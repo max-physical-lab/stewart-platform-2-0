@@ -84,3 +84,80 @@ test('an open gate (a card on its own) locks nothing', () => {
   open.changed();
   assert.equal(locked(node), false);
 });
+
+// the bind's own rules (review items 2, 3): locked at creation; a redrawn row lets go of its subscription; the history's redraws stay bounded
+const { unbindLock } = await import('../web/control/gate/bind.js');
+const { historyCard } = await import('../web/control/calibrate/history.js');
+
+test('bindLock locks at its creation: a control built while paused is not pressable before the next gate change', () => {
+  apply({ paused: true });
+  const node = bindLock(document.createElement('button'), gate, 'calrun.restore'); // a write the host refuses while paused: no change needed to see it
+  assert.equal(locked(node), true);
+  assert.equal(reason(node), WHY.paused);
+  apply({ state: 'off' });
+  assert.equal(locked(node), false, 'and free when the gate is open (Restore needs the drives off)');
+});
+
+test('unbindLock removes the subscription: a removed control is no longer repainted by the gate', () => {
+  const before = gate.subscribers();
+  const node = bindLock(document.createElement('button'), gate, 'sim.timescale');
+  assert.equal(gate.subscribers(), before + 1);
+  unbindLock(node);
+  assert.equal(gate.subscribers(), before);
+  bindLock(node, gate, 'sim.timescale');
+  bindLock(node, gate, 'sim.timescale'); // bound again: one subscription, not two
+  assert.equal(gate.subscribers(), before + 1);
+  unbindLock(node);
+});
+
+test('the history card: 100 redraws leave the gate\'s subscribers where one redraw left them (rows let go of theirs)', () => {
+  const card = historyCard({ send: () => {}, rev: () => 3, gate });
+  const revs = [1, 2, 3].map((rev) => ({ rev, at: 0, actor: 'a', reason: 'r', keys: ['k'] }));
+  card.set(revs);
+  const once = gate.subscribers();
+  for (let i = 0; i < 100; i += 1) card.set(revs);
+  assert.equal(gate.subscribers(), once, 'the redraws do not add subscribers');
+  assert.ok(once >= 3 * 2 + 1, 'each row binds its diff and its Restore, and Reload is bound too');
+});
+
+test('the history\'s Restore is locked while paused the moment its row is drawn (the probe: aria-disabled was null until the next change)', () => {
+  apply({ paused: true });
+  const card = historyCard({ send: () => {}, rev: () => 3, gate });
+  card.set([{ rev: 2, at: 0, actor: 'a', reason: 'r', keys: [] }]);
+  const restore = card.root.querySelectorAll('button').find((b) => b.textContent === 'Restore');
+  assert.equal(locked(restore), true);
+  assert.equal(reason(restore), WHY.paused);
+  const reload = card.root.querySelectorAll('button').find((b) => b.textContent === 'Reload');
+  assert.equal(locked(reload), false, 'Reload is a read the host takes while paused (cal.history)');
+  apply({});
+});
+
+test('the vision card: Measure, Measure τ, Live, Follow and Calibrate wait for the pause (the reads the host refuses while paused)', async () => {
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
+  globalThis.requestAnimationFrame ??= () => 0;
+  const { visionCal } = await import('../web/control/calibrate/vision.js');
+  apply({ paused: true });
+  const card = visionCal({ send: () => {}, onRefuse: () => {}, gate });
+  const by = (label) => card.root.querySelectorAll('button').find((b) => b.textContent === label);
+  for (const label of ['Measure', 'Measure τ', 'Calibrate']) assert.equal(locked(by(label)), true, label);
+  assert.equal(reason(by('Measure')), WHY.paused);
+  assert.equal(locked(by('Live')), true, 'Live waits for the pause');
+  assert.equal(by('Follow') && locked(by('Follow')), true, 'Follow waits for the pause (the emulator refuses it while paused)');
+  apply({});
+  assert.equal(locked(by('Measure')), false);
+});
+
+test('the Calibrate panel\'s poll sends the reads the gate lets through: the status and the history while paused, not the job (not taken)', async (t) => {
+  const { calibratePanel } = await import('../web/control/calibrate/panel.js');
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  globalThis.requestAnimationFrame ??= () => 0;
+  apply({ paused: true });
+  const sent = [];
+  const panel = calibratePanel({ add: () => ({ root: document.createElement('section') }) }, { send: (m) => sent.push(m), gate });
+  t.after(() => panel.active(false));
+  panel.active(true);
+  const actions = sent.filter((m) => m.type === 'cal').map((m) => m.action);
+  assert.ok(actions.includes('status'), 'cal.status is taken while paused (a file read)');
+  assert.equal(actions.includes('job'), false, 'cal.job is not taken while paused: not sent');
+  apply({});
+});
