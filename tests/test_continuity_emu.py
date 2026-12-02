@@ -16,6 +16,7 @@ from host.session import machsel
 from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN
+from tests.calfixtures import verify_zeros
 from tests.waiting import holds_within
 
 ALL = 0x3F  # == host.link.wire.QOK_ALL
@@ -57,6 +58,7 @@ def test_no_last_q_fails_closed_then_seeds(emu):
         s.drive_power("enable")
     before = s.machine.status().q.copy()
     rezero.rezero(s, before, [0])  # a rezero commit is the one seed, and it lifts the hold
+    verify_zeros(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
     lp = _last(s)
@@ -67,6 +69,7 @@ def test_no_last_q_fails_closed_then_seeds(emu):
     with pytest.raises(ValueError, match="no last_q"):
         s.drive_power("enable")
     rezero.rezero(s, before, [0])
+    verify_zeros(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
     s.drive_power("enable")
@@ -78,6 +81,7 @@ def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
     s.clock.sleep(5.0)
     before = s.machine.status().q.copy()
     rezero.rezero(s, before, range(6))  # seeds the reference at the pose the legs stand at
+    verify_zeros(s)
     s.clock.sleep(0.3)
     seq0, mtime0 = _last(s).seq, os.stat(_path(s)).st_mtime_ns
     for leg in range(6):  # a drive silent for >= 1 s
@@ -113,6 +117,7 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
     truth = before.copy()
     truth[3] = SEED_TRUTH_LEG3
     rezero.rezero(s, truth, [3])  # leg 3 reads +1.4 deg: the reference (in the calibration's frame)
+    verify_zeros(s)
     s.clock.sleep(0.3)
     t0 = s.calib.turns[3]
     assert abs(_read(s)[3] - SEED_TRUTH_LEG3) < math.radians(0.05)
@@ -125,6 +130,7 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
         s.drive_power("enable")
     assert s.keeper.held is not None
     rezero.rezero(s, truth, [3], keep_fraction=True)  # the one exit: the zero apply, a commit that seeds the reference
+    verify_zeros(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
     assert s.calib.turns[3] == t0  # the leg's own whole turn (the one it read before the flip): the G474 goes from its flipped turn back to it
@@ -144,6 +150,7 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
     assert st.state in ("off", "stopped"), (st.state, st.fault)  # (rezero's own rule; its refusal does not say why the machine is not)
     before = st.q.copy()
     rezero.rezero(s, before, range(6))
+    verify_zeros(s)
     s.clock.sleep(0.3)
     lp = _last(s)
     off = [float(x) for x in lp.q]
@@ -155,6 +162,7 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
         s.drive_power("enable")
     assert "k=" not in str(err.value)
     rezero.rezero(s, before, range(6))  # the exit: a rezero commit seeds the reference again
+    verify_zeros(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None
 
@@ -171,8 +179,9 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     assert s.keeper.held is not None and "no last_q" in s.keeper.held
     before = _read(s)
     s.calib = s.machine.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/cal/calib.py load)
-    eng = SimpleNamespace(s=s, m=s.machine, zero=None, log=lambda _m: None)  # (zero_apply reads these of the rig's engine)
+    eng = SimpleNamespace(s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None)  # (zero_apply reads these of the rig's engine)
     calwrites.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
+    verify_zeros(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
     assert np.abs(_read(s) - before).max() < 1e-3  # the reads as they were (the whole turns move into the G474's counter: rezero's ORIGIN)

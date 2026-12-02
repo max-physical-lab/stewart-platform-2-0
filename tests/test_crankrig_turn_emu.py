@@ -13,6 +13,7 @@ from host.session import machsel
 from host.calrun import rezero
 from host.cranklevel.rigengine import Engine
 from host.served.realsession import Session
+from tests.calfixtures import verify_zeros
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -56,6 +57,7 @@ def booted(tmp_path, monkeypatch):
     # the whole suite on felix found it in fault at 5 s), so the wait rides through a reconnect rather than reading the state once
     assert s.wait(("stopped", "off"), 60.0), s.machine.status()
     rezero.rezero(s, s.machine.status().q.copy(), range(6))  # the reference where the legs stand (the operator's Confirm landing)
+    verify_zeros(s)
     s.clock.sleep(0.3)
     yield s
     s.close()

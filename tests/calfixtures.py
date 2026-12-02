@@ -32,3 +32,17 @@ def write_cal_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, data: dict[s
 @pytest.fixture
 def cal_file(tmp_path, monkeypatch):
     return write_cal_file(tmp_path, monkeypatch)
+
+
+def verify_zeros(s) -> None:
+    """The zeros check (host/calrun/zerocheck.py run) after a re-zero, on a trusted still that reads the emulator's zeros as true: the
+    emulator's reads are the truth a rezero makes (the camera's error is 0 on the emulator). Enable is refused until this runs."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from host.calrun import zerocheck
+
+    row = {"e_deg": [0.0] * 6, "ok": True, "trusted": True}
+    with mock.patch.object(zerocheck, "trusted_still", lambda vc, label: row):
+        out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+    assert out["ok"], out
