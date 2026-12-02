@@ -111,3 +111,27 @@ def test_a_batch_begun_before_a_stop_writes_no_zero_even_when_it_completes_after
         vt.consume(row)  # the batch completes: its estimate's increment is refused under the lock
     assert live.session.host.cal is None, "a zero was written from rows a Stop voided"
     assert vt.events == type(vt.events)(), "the voided estimate is not recorded as applied"
+
+
+def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monkeypatch):
+    """Gap B: RealLive.command on a Stop calls the Stop's freeze and Follow close (the admission path, not a direct call), and bumps the
+    epoch after them. A mutant that drops the call leaves the trim moving on a held machine."""
+    import threading as _t
+
+    from host.served import realcmd, reallive
+
+    monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
+    monkeypatch.setattr(reallive.verbs, "stop_now_keys", lambda: frozenset({"stop-key"}))
+    seen: dict = {}
+    live: Any = object.__new__(RealLive)
+    live.policy = SimpleNamespace(key=lambda m: "stop-key")
+    live._admitted, live._stopped_here, live._stop_epoch, live._stops = {}, set(), 0, _t.Lock()
+    live.inbox = SimpleNamespace(put=lambda page, msg: [])
+    live._stop_queue = SimpleNamespace(submit=lambda *a: None)
+    live._wake, live._out = _t.Event(), lambda m: None
+    live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False))
+    live.vision = SimpleNamespace(set_follow=lambda on, *a: seen.setdefault("follow", on))
+    live.command({"type": "power", "action": "stop"}, page=1)
+    assert live.session.host.trim_frozen is True, "a Stop through command() did not freeze the trim"
+    assert seen.get("follow") is False, "a Stop through command() did not close Follow"
+    assert live._stop_epoch == 1
