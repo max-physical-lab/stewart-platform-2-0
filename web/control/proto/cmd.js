@@ -66,10 +66,10 @@ function run(send, type, action = null, values = {}, how = null) {
   // one reporter: this call's (its handler, else the page sink); with neither, the link reports it (its onRefused), so it is never dropped
   const reporter = own ?? wire.sink;
   let sent;
-  try { sent = send({ ...msg, ask }, { report: reporter == null }) !== false; } catch (e) { inflight.drop(askKey(type, action, values)); throw e; }
+  try { sent = send({ ...msg, ask }, { report: reporter == null }) !== false; } catch (e) { inflight.drop(askKey(type, action, values), String(e?.message ?? e)); throw e; }
   if (sent) return true;
-  // a send answered false (the link is down): nothing is asking; the refusal goes where a build's does
-  inflight.drop(askKey(type, action, values));
+  // a send answered false (the link is down): nothing is asking; the refusal goes where a build's does; a Stop's cue says why it was not sent
+  inflight.drop(askKey(type, action, values), 'link down');
   reporter?.(refusalOf(type, action, NOT_CONNECTED));
   return false;
 }

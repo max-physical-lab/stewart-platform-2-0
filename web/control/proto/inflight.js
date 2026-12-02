@@ -21,7 +21,7 @@
 // began after the press (its pre is the run live at the press). A busy control's text wins over its owner's edit of it (hwc busy.js).
 import { policy } from '../policy.js';
 
-/** The cue a Stop shows when nothing answers within its ask wait (power.js, scriptcard.js: in their own assertive node). */
+/** The cue text a Stop's lapsed wait gets (stopcue.js: the Power window's cue area). */
 export const STOP_UNANSWERED = 'sent — no answer from the host';
 
 /** The power states in which the machine is not driving: a Stop is answered by a frame in one of them. The host's enable guard is
@@ -52,7 +52,8 @@ export const CONFIRM = Object.freeze({
   } },
   // a Stop is shown when nothing runs and nothing is being certified: a certification the Stop cancels stays on the frame (`certifying`)
   // until its worker call returns, so the frame shows the cancel's end (frame() waits for it, up to policy.inflight.planning)
-  stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => !f.host?.script && !f.host?.certifying }, // Stop is never dropped (a repeat is sent, see stopRepeat)
+  // a frame without host says nothing about the script (undefined: no info, neither shown nor a change of the ask)
+  stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => (f.host ? !f.host.script && !f.host.certifying : undefined) }, // a repeat is sent (stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
   // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the frame shows the machine stopped (STOPPED_STATES).
@@ -104,7 +105,7 @@ export function endWord(...keys) {
   let last = null;
   for (const k of keys) {
     const g = inflight.get(k);
-    if (g && g.state !== 'asking' && (last === null || g.t0 >= last.t0)) last = g;
+    if (g && g.state !== 'asking' && g.state !== 'dropped' && (last === null || g.t0 >= last.t0)) last = g; // a dropped ask ends nothing to say
   }
   if (last === null) return 'done';
   return last.state === 'refused' ? 'refused' : last.state === 'timeout' ? 'timed out' : 'done';
@@ -126,12 +127,13 @@ export function makeInflight(clock = realClock) {
   const subs = new Set();
   const changed = (key) => { for (const fn of [...subs]) fn(key, get(key)); };
   // the command's end: only while it asks (a late timer or reply finds nothing to end)
-  const end = (key, state) => {
+  const end = (key, state, why = null) => {
     const e = map.get(key);
     if (!e || e.state !== 'asking') return false;
     e.stop?.();
     e.stop = null;
     e.state = state;
+    e.why = why; // the reason a refusal or a drop gives (its cue's words), else null
     changed(key);
     return true;
   };
@@ -140,7 +142,10 @@ export function makeInflight(clock = realClock) {
     e.stop?.();
     e.stop = clk.after(Math.max(0, policy.inflight.planning - (clk.now() - e.t0)), () => { if (map.get(key) === e) end(key, 'timeout'); });
   };
-  const get = (key) => { const e = map.get(key); return e ? { key, state: e.state, values: e.values, t0: e.t0, ask: e.ask } : null; };
+  const get = (key) => {
+    const e = map.get(key);
+    return e ? { key, state: e.state, values: e.values, t0: e.t0, ask: e.ask, ...(e.why != null ? { why: e.why } : {}) } : null;
+  };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   const api = {
@@ -185,19 +190,29 @@ export function makeInflight(clock = realClock) {
     /** The host refused the command: refused. Its refusal names the ask (the routing keys: the action, a reboot's leg; and `ask`, the
      *  sequence cmd.run stamped, echoed by host/contract/verbs.py refusal), so it ends exactly that ask. A refusal with no ask, or with
      *  the seq of an older ask of the same key, ends nothing (the wait lapses). */
-    refuse(type, action = null, values = {}, ask = null) {
+    refuse(type, action = null, values = {}, ask = null, why = null) {
       const key = askKey(type, action, values);
       const e = map.get(key);
       if (!Number.isInteger(ask) || ask < 1 || e?.ask !== ask) return false; // an older ask's refusal (or one with no ask) ends nothing
-      return end(key, 'refused');
+      return end(key, 'refused', why);
     },
     /** Ends the wait with an outcome (tests, and the page's own ends): shown | refused | timeout. */
     resolve(key, outcome) { return end(key, outcome); },
     /** The page stops waiting for the command with no outcome (a mode change, a new session, a send that threw). */
-    drop(key) {
+    /** The page did not send the command (the link down, or the send threw): nothing asks. A Stop keeps its entry as `dropped` with the
+     *  reason (its cue says "E-stop not sent: <why>"); any other ask is removed. A Stop that already ended keeps its outcome. */
+    drop(key, why = null) {
       const e = map.get(key);
       if (!e) return;
       e.stop?.();
+      e.stop = null;
+      if (confirmOf(key).stop) {
+        if (e.state !== 'asking') return;
+        e.state = 'dropped';
+        e.why = why;
+        changed(key);
+        return;
+      }
       map.delete(key);
       changed(key);
     },

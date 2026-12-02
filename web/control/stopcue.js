@@ -1,11 +1,24 @@
-// The unanswered Stop cues: one store, keyed by the stop kind (its in-flight key: power.stop, stopScript, and calrun.job.stop once a page
-// sends one; a key is a stop kind when its CONFIRM entry says `stop`). A Stop past its ask wait sets its cue; a shown answer clears it. A
-// refusal or a re-press leaves it (the stop is still unconfirmed). No mode switch touches it: no card owns it. It is rendered in one place,
-// the Power window's cue area (power.js), which is pinned and always on the desk.
+// The unanswered Stop cues: one store, keyed by the stop kind (a key is a stop kind when its CONFIRM entry says `stop`: power.stop,
+// stopScript). Every outcome of a Stop that is not shown sets a sticky cue in the kind's words: its wait lapsed ("no answer from the
+// host"), the host refused it (its reason), or it was never sent (its reason, the link down). Only a shown answer clears the cue (a frame
+// that shows the machine stopped included, inflight.frame's late-shown branch). A re-press leaves it: the stop is still unconfirmed. No
+// mode switch touches it: no card owns it. It is rendered in one place, the Power window's cue area (power.js).
 import { confirmOf, inflight, STOP_UNANSWERED } from './proto/inflight.js';
 
 // the words a cue names its kind by; a kind with no word yet (a Stop a page starts later) is named by its key
 const KIND = Object.freeze({ 'power.stop': 'E-stop', stopScript: 'Script Stop' });
+
+/** The cue text of a Stop's entry e ({key, state, why}), or null while it asks or is shown. */
+export function stopCueText(key, e) {
+  const kind = KIND[key] ?? key;
+  const why = e.why ? String(e.why) : 'no reason given';
+  switch (e.state) {
+    case 'timeout': return `${kind}: ${STOP_UNANSWERED}`;
+    case 'refused': return `${kind} refused: ${why}`;
+    case 'dropped': return `${kind} not sent: ${why}`;
+    default: return null;
+  }
+}
 
 /** The store over an in-flight source (the page's `inflight`; tests pass their own). list(): the cue texts, in the order they were set. */
 export function makeStopCues(src = inflight) {
@@ -13,9 +26,10 @@ export function makeStopCues(src = inflight) {
   const subs = new Set();
   const changed = () => { for (const fn of [...subs]) fn([...cues.values()]); };
   src.on((key, c) => {
-    if (!confirmOf(key).stop) return;
-    if (c?.state === 'timeout' && !cues.has(key)) { cues.set(key, `${KIND[key] ?? key}: ${STOP_UNANSWERED}`); changed(); }
-    else if (c?.state === 'shown' && cues.delete(key)) changed();
+    if (!c || !confirmOf(key).stop) return;
+    if (c.state === 'shown') { if (cues.delete(key)) changed(); return; }
+    const text = stopCueText(key, c);
+    if (text !== null && cues.get(key) !== text) { cues.set(key, text); changed(); }
   });
   return {
     list: () => [...cues.values()],

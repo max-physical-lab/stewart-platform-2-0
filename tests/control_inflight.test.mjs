@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { CONFIRM, STOPPED_STATES, askKey, confirmOf, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
+import { CONFIRM, STOPPED_STATES, askKey, confirmOf, endWord, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
+import { makeStopCues } from '../web/control/stopcue.js';
 import { cmd } from '../web/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
 
@@ -373,4 +374,69 @@ test('a post-press frame in a transitional state keeps an unanswered Stop; fault
     I.frame(I.arrive({ host: { power: { state } } }));
     assert.equal(I.get('power.stop').state === 'shown', answered, `state ${state}`);
   }
+});
+
+// F2: every outcome of a Stop that is not shown (its wait lapsed, the host refused it, it was never sent) leaves a sticky cue in its kind's
+// words. A re-press keeps it; a shown answer clears it; a refusal never clears a cue that already stands (mutant M1).
+const STOP_KINDS = [['power.stop', 'power', 'stop', { host: { power: { state: 'off' } } }], ['stopScript', 'stopScript', null, { host: { script: null } }]];
+const KIND_WORD = { 'power.stop': 'E-stop', stopScript: 'Script Stop' };
+function stopRig() {
+  const clk = fakeClock();
+  const I = makeInflight(clk);
+  return { clk, I, cues: makeStopCues(I) };
+}
+function pressStop(I, key, ask) { assert.equal(I.begin(key, {}, ask), true, `${key}: the press is asked`); }
+const OUTCOMES = {
+  timeout: { run: (r, key, type, action) => r.clk.advance(policy.inflight.ask + 1), text: (k) => `${KIND_WORD[k]}: sent — no answer from the host` },
+  refused: { run: (r, key, type, action, ask) => assert.equal(r.I.refuse(type, action, {}, ask, 'the host is busy'), true), text: (k) => `${KIND_WORD[k]} refused: the host is busy` },
+  dropped: { run: (r, key) => r.I.drop(key, 'link down'), text: (k) => `${KIND_WORD[k]} not sent: link down` },
+};
+for (const [key, type, action, shows] of STOP_KINDS) {
+  for (const [outcome, o] of Object.entries(OUTCOMES)) {
+    test(`${key} ${outcome}: a sticky cue in its words; a re-press keeps it; a shown answer clears it`, () => {
+      const r = stopRig();
+      pressStop(r.I, key, 1);
+      o.run(r, key, type, action, 1);
+      assert.deepEqual(r.cues.list(), [o.text(key)], `${key} ${outcome}: the cue`);
+      pressStop(r.I, key, 2);
+      assert.deepEqual(r.cues.list(), [o.text(key)], `${key} ${outcome}: the re-press (still asking) keeps the cue`);
+      r.I.frame(r.I.arrive(structuredClone(shows)));
+      assert.deepEqual(r.cues.list(), [], `${key} ${outcome}: a shown answer clears it`);
+    });
+  }
+}
+
+test('a refusal never clears a cue that already stands (M1): a re-press refused after a lapse replaces the words, the cue stays', () => {
+  const r = stopRig();
+  pressStop(r.I, 'power.stop', 1);
+  r.clk.advance(policy.inflight.ask + 1);
+  assert.equal(r.cues.list().length, 1, 'the lapse sets the cue');
+  pressStop(r.I, 'power.stop', 2);
+  assert.equal(r.I.refuse('power', 'stop', {}, 2, 'state_not_allowed'), true);
+  assert.deepEqual(r.cues.list(), ['E-stop refused: state_not_allowed'], 'the refusal is in the cue: the stop is still unconfirmed');
+});
+
+test('a Stop refused with no reason still says it is refused (no empty words)', () => {
+  const r = stopRig();
+  pressStop(r.I, 'power.stop', 1);
+  r.I.refuse('power', 'stop', {}, 1);
+  assert.deepEqual(r.cues.list(), ['E-stop refused: no reason given']);
+});
+
+test('a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared', () => {
+  const r = stopRig();
+  pressStop(r.I, 'stopScript', 1);
+  r.I.frame(r.I.arrive({}));
+  assert.equal(r.I.get('stopScript').state, 'asking', 'no info: still asking');
+  r.clk.advance(policy.inflight.ask + 1);
+  assert.equal(r.I.get('stopScript').state, 'timeout');
+});
+
+test('endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)', () => {
+  const I = inflight;
+  assert.equal(I.begin('power.stop', {}, 9001), true);
+  I.drop('power.stop', 'link down');
+  assert.equal(I.get('power.stop').state, 'dropped', 'a Stop not sent stays an entry with its reason');
+  assert.equal(endWord('power.stop'), 'done', 'dropped is not refused, timed out or done-said');
+  I.drop('power.stop');
 });

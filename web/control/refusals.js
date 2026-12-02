@@ -30,7 +30,7 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
   const api = {
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)
     refused(r) {
-      inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask); // the ask it names ends (proto/inflight.js), whichever place shows the words
+      inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask, String(r.message ?? '')); // the ask it names ends (proto/inflight.js), whichever place shows the words; a Stop's cue gets the reason
       if (r.re !== 'stream') { report(r); return; }
       lateStream = r;
       policy.clear(lateTimer);
