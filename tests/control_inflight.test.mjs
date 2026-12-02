@@ -311,3 +311,35 @@ test('an E-stop is not shown by a frame that shows the drives enabling (on or en
   s.frame({ host: { power: { state: 'stopped' } } });
   assert.equal(s.get('power.stop').state, 'shown');
 });
+
+// Round 3 (reviewer stopcue.mjs, step 5): the E-stop's unanswered cue clears when a frame shows the machine stopped, whatever the entry
+// state (asking | timeout | refused). "Stopped" is the host's own set: powerrules STATES enable guard ("off", "stopped"), the states a
+// machine stops in; a transitional state (enabling, clearing, booting) is not stopped.
+test('E-stop: a frame showing the machine stopped confirms the Stop from timeout and from refused (the cue clears)', () => {
+  const clk = fakeClock();
+  const I = makeInflight(clk);
+  const stopped = (state) => ({ host: { power: { state } } });
+  const cue = [];
+  I.on((key, c) => { if (key === 'power.stop') cue.push(c?.state); });
+  I.arrive({ host: { power: { state: 'on' } } });
+  I.begin('power.stop', {}, 1);
+  clk.advance(policy.inflight.ask + 1);
+  assert.equal(I.get('power.stop').state, 'timeout', 'no answer past the ask wait: the cue is set');
+  I.begin('power.stop', {}, 2);
+  I.refuse('power', 'stop', {}, 2);
+  assert.equal(I.get('power.stop').state, 'refused', 'the re-press is refused: the entry is refused');
+  I.frame(I.arrive(stopped('stopped')));
+  assert.equal(I.get('power.stop').state, 'shown', 'a frame showing the machine stopped confirms the Stop from refused');
+  assert.equal(cue.at(-1), 'shown', 'the subscriber (the cue) hears shown last: it clears');
+});
+
+test('E-stop: "stopped" is the host set (off, stopped); transitional states do not confirm a Stop', () => {
+  for (const [state, confirms] of [['off', true], ['stopped', true], ['enabling', false], ['clearing', false], ['booting', false], ['on', false]]) {
+    const clk = fakeClock();
+    const I = makeInflight(clk);
+    I.begin('power.stop', {}, 1);
+    clk.advance(policy.inflight.ask + 1);
+    I.frame(I.arrive({ host: { power: { state } } }));
+    assert.equal(I.get('power.stop').state === 'shown', confirms, `state ${state}`);
+  }
+});

@@ -24,6 +24,10 @@ import { policy } from '../policy.js';
 /** The cue a Stop shows when nothing answers within its ask wait (power.js, scriptcard.js: in their own assertive node). */
 export const STOP_UNANSWERED = 'sent — no answer from the host';
 
+/** The power states a machine stops in: the host's own set (host/safety/powerrules.py STATES, enable: "off", "stopped"). A transitional
+ *  state (booting, enabling, clearing) is not stopped, and "fault" is not a stop the host made. */
+export const STOPPED_STATES = Object.freeze(['off', 'stopped']);
+
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 export const CONFIRM = Object.freeze({
   // a mode is shown when the host's mode is it; a certification of its way in (f.host.certifying) is pending, not the answer: the wait
@@ -48,8 +52,8 @@ export const CONFIRM = Object.freeze({
   stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => !f.host?.script && !f.host?.certifying }, // Stop is never dropped (a repeat is sent, see stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
-  // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the drives are no longer on or enabling (a stopped machine).
-  'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => { const s = f.host?.power?.state; return s != null && s !== 'on' && s !== 'enabling'; } },
+  // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the frame shows the machine stopped (STOPPED_STATES).
+  'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => STOPPED_STATES.includes(f.host?.power?.state) },
   // the leg booted: frame.power_can.reboot is the legs a reboot takes (host/safety/powerrules.py reboot_legs: the angle unknown, the drive off);
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other
@@ -166,8 +170,8 @@ export function makeInflight(clock = realClock) {
           // a Stop that the frame shows winding down a certification: its wait runs to the planning wait from its press (windTo)
           if (c.stop && f?.host?.certifying != null) windTo(key, e);
           if (c.shown(f, e.values, e, clk.now())) end(key, 'shown');
-        } else if (e.state === 'timeout' && c.stop && c.shown(f, e.values, e, clk.now())) {
-          e.state = 'shown'; // a stop the host shows after its wait lapsed: the page says so (its cue clears), it was not lost
+        } else if (e.state !== 'shown' && c.stop && c.shown(f, e.values, e, clk.now())) {
+          e.state = 'shown'; // a stop the host shows after its wait lapsed or was refused: the page says so (its cue clears), it was not lost
           changed(key);
         }
       }
