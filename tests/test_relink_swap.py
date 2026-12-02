@@ -393,32 +393,42 @@ def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_g
 
 
 def _recording(name: str = "r1", *, detach_raises: bool = False) -> SimpleNamespace:
-    """A session recording with five ticks, as the tap leaves it: its detach may raise."""
+    """A session recording with five ticks, as the tap leaves it. Its `calls` record each step the demote makes on it (detach, and the save
+    the test's save_soon makes), so a test sees a step that was skipped, not only the ones that ran; its detach may raise."""
+    calls: list[str] = []
 
     def detach() -> None:
+        calls.append("detach")
         if detach_raises:
             raise OSError("the tap is gone")
 
-    return SimpleNamespace(name=name, t0=0.0, ticks=lambda: 5, detach=detach)
-
-
-def _boom(*a: object, **k: object) -> None:
-    raise OSError("the event log is full")
+    return SimpleNamespace(name=name, t0=0.0, ticks=lambda: 5, detach=detach, calls=calls)
 
 
 def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
-    """A demote with a session recording under way; returns (saved, page frames, session's trace)."""
+    """A demote with a session recording under way. Returns (saved, page frames, session's trace, live). The session's event log records
+    `log.add` into `rec.calls`, and raises when asked; save_soon records the save into `rec.calls` too."""
     from host.served import realrecord
 
     saved: list = []
-    monkeypatch.setattr(realrecord, "save_soon", lambda live, r, ended: saved.append((r.name, ended)))
+
+    def save(live, r, ended):
+        r.calls.append("save")
+        saved.append((r.name, ended))
+
+    monkeypatch.setattr(realrecord, "save_soon", save)
+
+    def log_add(*a: object, **k: object) -> None:
+        rec.calls.append("log.add")
+        if log_add_raises:
+            raise OSError("the event log is full")
+
     out: list = []
     trace: list = []
     absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
     live = RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, out.append, None, 1.0)
     fake = Fake(trace)
-    if log_add_raises:
-        fake.__dict__["log"] = SimpleNamespace(add=_boom)  # (the session's event log, which raises)
+    fake.__dict__["log"] = SimpleNamespace(add=log_add)  # (the session's event log)
     live.session = cast(Any, fake)
     live.session_rec = cast(Any, rec)
     live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
@@ -427,9 +437,11 @@ def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
 
 
 def test_a_demote_whose_recording_log_add_raises_saves_it_and_tells_the_page(monkeypatch):
-    """#176: a raising event-log write during the recording's end is said to the page (an error naming the recording), and the recording
-    is still cleared and saved with what it holds, the session still closed, the port still let go."""
-    saved, out, trace, live = _demote_with_recording(monkeypatch, _recording(), log_add_raises=True)
+    """#176: a raising event-log write is said to the page (an error naming the recording); the recording is saved, the session closed, the
+    port let go. #185: the detach still runs after the raise (each step on its own; a `break` would leave the tap on the closed session)."""
+    rec = _recording()
+    saved, out, trace, live = _demote_with_recording(monkeypatch, rec, log_add_raises=True)
+    assert rec.calls == ["log.add", "detach", "save"], rec.calls
     assert live.session_rec is None and saved == [("r1", "closed")]
     assert [m for m in out if m.get("type") == "error" and "r1" in m.get("message", "")], out
     assert trace == ["closed"] and live.absent and live.serial_token is None
@@ -440,8 +452,21 @@ def test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page(monk
     """#176: the same for a raising detach: the event-log step still runs, the recording is saved with what it has, the page is told."""
     rec = _recording(detach_raises=True)
     saved, out, trace, live = _demote_with_recording(monkeypatch, rec, log_add_raises=False)
+    assert rec.calls == ["log.add", "detach", "save"], rec.calls
     assert live.session_rec is None and saved == [("r1", "closed")]
     assert [m for m in out if m.get("type") == "error" and "r1" in m.get("message", "")], out
+    assert trace == ["closed"] and live.absent and live.serial_token is None
+    assert port_is_unmarked()
+
+
+def test_a_demote_whose_recording_log_add_and_detach_both_raise_still_saves_and_tells_the_page(monkeypatch):
+    """#185: both steps raise: each runs, the recording is saved, and the page is told about both failures (one error frame)."""
+    rec = _recording(detach_raises=True)
+    saved, out, trace, live = _demote_with_recording(monkeypatch, rec, log_add_raises=True)
+    assert rec.calls == ["log.add", "detach", "save"], rec.calls
+    assert live.session_rec is None and saved == [("r1", "closed")]
+    msgs = [m["message"] for m in out if m.get("type") == "error" and "r1" in m.get("message", "")]
+    assert len(msgs) == 1 and "event log is full" in msgs[0] and "tap is gone" in msgs[0], out
     assert trace == ["closed"] and live.absent and live.serial_token is None
     assert port_is_unmarked()
 
