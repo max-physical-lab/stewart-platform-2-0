@@ -810,6 +810,10 @@
         "rig": {
           "type": "string"
         },
+        "to": {
+          "type": "string",
+          "description": "the page a request's reply is for (realcmd.readiness); absent on the broadcast push"
+        },
         "modes": {
           "type": "object",
           "additionalProperties": {
