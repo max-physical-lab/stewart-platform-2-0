@@ -50,7 +50,7 @@ function stateReason(f, row) {
 }
 
 // a stop with no row on this machine (the host publishes its row in hello.verbs; a stop is never locked whether or not it is there)
-export const STOP_ROW = Object.freeze({ lease: 'free', pausedOk: true, stop: true, power: 'any' });
+const STOP_ROW = Object.freeze({ lease: 'free', pausedOk: true, stop: true, power: 'any' });
 const STOP_NAME = /(^|\.)stop$|^stopScript$/; // power.stop, calrun.job.stop, stopScript (the names the host's stop rows carry)
 
 // the reason a row waits for, given the facts: the first of the host's refusals that holds, else null

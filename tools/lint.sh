@@ -12,6 +12,7 @@
 #                           (npm run lint:all) checks everything: before a sweep, or after changing a
 #                           signature other files call. A fixed hit leaves the baseline when
 #                           `uv run basedpyright --writebaseline` rewrites it.
+#   knip                    no unused export under web/, tests/, tools/ (knip.json; #139): an export nothing imports is dead code
 #   basedpyright host/safety  strict (pyproject.toml [tool.basedpyright] strict), on every run: a signature
 #                           elsewhere that the safety code calls changes its types though host/safety is unchanged.
 #
@@ -40,6 +41,7 @@ step tsc npx --no-install tsc -p tsconfig.json
 step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/baseline_guard.py)
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
 step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
+step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
 
 if [ -n "$all" ]; then
   step basedpyright uv run basedpyright

@@ -9,7 +9,7 @@ import { LEGS } from '../common.js';
 import { num } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 
-export const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
+const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 const legOk = (i) => LEGS.includes(i); // the six legs (LEGS): an integer 0..5

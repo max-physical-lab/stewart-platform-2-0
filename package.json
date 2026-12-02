@@ -30,6 +30,7 @@
     "acorn": "8.19.0",
     "dependency-cruiser": "18.8.0",
     "happy-dom": "21.0.4",
+    "knip": "6.45.1",
     "parse5": "8.1.1",
     "playwright-core": "1.64.1",
     "three": "0.160.0",

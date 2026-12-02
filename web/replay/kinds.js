@@ -157,9 +157,9 @@ const generic = {
   },
 };
 
-export const KINDS = { 'sim-ball': simBall, script, session, 'tape-legs': tapeLegs };
+const KINDS = { 'sim-ball': simBall, script, session, 'tape-legs': tapeLegs };
 export const kindOf = (run) => run?.meta?.kind ?? 'sim-ball';
-export const kindFor = (run) => (Object.hasOwn(KINDS, kindOf(run)) ? KINDS[kindOf(run)] : generic);
+const kindFor = (run) => (Object.hasOwn(KINDS, kindOf(run)) ? KINDS[kindOf(run)] : generic);
 
 export function loadRun(run, ctx, p) {
   try {

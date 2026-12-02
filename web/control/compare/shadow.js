@@ -13,7 +13,7 @@ import { cmd } from '../proto/cmd.js';
 import { openGate } from '../gate/gate.js';
 
 export const LAG_FADE = policy.shadow.lagFadeS; // s the shadow may run behind the machine before its ghost fades
-export const OPACITY = 0.22, FADED = 0.08; // the ghost's opacity at rest, and while it lags
+const OPACITY = 0.22, FADED = 0.08; // the ghost's opacity at rest, and while it lags
 const GONE = new Set(['off', 'paused', 'lost']); // states that draw no ghost
 
 // 36 flat numbers, leg-major, as six legs of six joints (the ghost's joints)

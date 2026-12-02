@@ -17,7 +17,7 @@ export function pill(hello, frame) {
 }
 
 // frame -> the LINK row's words {state, tone, where, counts}: pure
-export function linkView(f) {
+function linkView(f) {
   const m = f?.machine, s = f?.host?.link ?? {};
   if (!m) return { state: '–', tone: 'cool', where: '', counts: '' };
   const n = (k) => s[k] ?? 0;

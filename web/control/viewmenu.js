@@ -10,7 +10,7 @@ import { ESC, onEscape } from './pointer.js';
 import { slider } from 'hwc/ui/index.js';
 import { button, el, put, seg, toggle } from './ui.js';
 // the help: groups of items (a heading and a list each)
-export const HELP = [
+const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },
   { title: 'Mouse', items: ['drag ⠿ (top right) to move a panel, hold Shift to snap', '− / + (top left) resize it',
     'drag the view to rotate, right-drag to pan, scroll to zoom', 'click a part for its name'] },

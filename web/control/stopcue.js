@@ -10,7 +10,7 @@ import { confirmOf, STOP_UNANSWERED } from './proto/confirm.js';
 const KIND = Object.freeze({ 'power.stop': 'E-stop', stopScript: 'Script Stop' });
 
 /** The cue text of a Stop's entry e ({key, state, why}), or null while it asks or is shown. */
-export function stopCueText(key, e) {
+function stopCueText(key, e) {
   const kind = KIND[key] ?? key;
   const why = e.why ? String(e.why) : 'no reason given';
   switch (e.state) {

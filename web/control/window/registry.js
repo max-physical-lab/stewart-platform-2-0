@@ -41,7 +41,7 @@ export const WINDOWS = deepFreeze(SOURCE);
 export const WINDOW_IDS = Object.freeze(Object.keys(WINDOWS));
 
 /** the component menu's groups, in their order: each a list of the ids its windows (library: { group, rank }) hold, by rank */
-export const GROUP_ORDER = Object.freeze(['Control', 'Calibration', 'Monitor']);
+const GROUP_ORDER = Object.freeze(['Control', 'Calibration', 'Monitor']);
 export const groupsOf = (windows = WINDOWS) => {
   const out = Object.fromEntries(GROUP_ORDER.map((g) => [g, []]));
   for (const id of Object.keys(windows)) {

@@ -7,8 +7,8 @@
 // target ghost again in the copy's place, every call mirrored (the same pose and joints, the same visibility).
 import { makeGhost } from '../ghost.js';
 
-export const GAP = 0.1; // of the machine's width, between the two (user 11-30: closer than 0.3)
-export const WIDEN = 1.6; // the home view's distance, × (two machines and the gap in the same frame)
+const GAP = 0.1; // of the machine's width, between the two (user 11-30: closer than 0.3)
+const WIDEN = 1.6; // the home view's distance, × (two machines and the gap in the same frame)
 
 /** @param {object} app the page's app ({v, rig, parts}) -> {ghost, intent, offset: THREE.Vector3 (mm, where the copy stands from the real one)} */
 export function twinBeside(app, { build = makeGhost } = {}) {

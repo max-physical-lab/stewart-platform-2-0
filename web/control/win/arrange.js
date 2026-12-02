@@ -9,12 +9,12 @@ import { layoutOf } from '../window/registry.js';
 
 export const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 // a window's own height: a squeezed one's too (its body scrolls: what it would be given room)
-export const tall = (w) => { const h = box(w.root).h; return w.root.style.maxHeight ? h - w.body.clientHeight + w.body.scrollHeight : h; };
+const tall = (w) => { const h = box(w.root).h; return w.root.style.maxHeight ? h - w.body.clientHeight + w.body.scrollHeight : h; };
 // a window's smallest size the desk fits it to: its plan min, else 'c' for the shrink list, else its summary 's' (never folded to 'c')
 export const floor = (ctx, w) => { const m = ctx.cur().min(w.id); return Math.max(1, m ? w.sizes.indexOf(m) : 1); };
 
 // the boxes the shown windows get: a saved one where its anchor puts it, else where the plan has it
-export function boxesOf(ctx, at) {
+function boxesOf(ctx, at) {
   return ctx.shown().map((w) => {
     const b = box(w.root), a = ctx.saved()?.[w.id]?.a, p = at[w.id];
     const [x, y] = a ? fromAnchor(a, b.w, b.h, ctx.view()) : [p?.x ?? 120, p?.y ?? 120];

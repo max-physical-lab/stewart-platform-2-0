@@ -14,7 +14,7 @@
 // One file per form; the role writer is role.js. This index re-exports the page's feedback API and lists the forms.
 export { inlineNote } from './note.js';
 export { progress } from './progress.js';
-export { arming, busy, busyAnnounce, isBusy, stateWord } from './state.js';
+export { stateWord } from './state.js';
 export { liveNode, notice } from './notice.js';
 export { bindReason, reasonLine, reasonSlot } from './reason.js';
 export { LEVEL_ROLE } from './role.js';

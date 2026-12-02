@@ -8,11 +8,7 @@ export const ALLOW = {
     { kind: "title write", text: "node.title = text",
       why: "a transient message's node (the console status line, the Now alarm, the desk toast): a text node, not a kit control; its title is the full message, which the line may cut (the kit's note writes its own title the same way)" },
   ],
-  "web/control/bench/gauge.js": [
-    { kind: "title write", text: "box.title = `the motion space's z: ${num(lo_, 1)} … ${num(hi_, 1)} mm`",
-      why: "the Z gauge's box: a div (the only callers are tests/control_bench.test.mjs, which pass el(); no production page mounts makeGauge, so the gauge is unused code); its title is the motion space's z range, read by hover" },
-  ],
-  "web/control/calibrate/history.js": [
+   "web/control/calibrate/history.js": [
     { kind: "attr key", text: "title: r.reason ?? ''",
       why: "the reason span of a history row: text, not a control; its title is the full reason when the row cuts it short" },
   ],

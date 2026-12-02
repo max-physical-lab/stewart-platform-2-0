@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "web/control/main.js",
+    "web/control/loader.js",
+    "web/control/page.js",
+    "web/replay/main.js",
+    "tests/**/*.{js,mjs}",
+    "tools/**/*.{js,mjs}"
+  ],
+  "project": ["web/**/*.{js,mjs}", "tests/**/*.{js,mjs}", "tools/**/*.{js,mjs}"],
+  "ignore": ["tests/**/*.golden.json", ".hwc-web/**"]
+}

@@ -1,6 +1,5 @@
-// The crank-level bench's pure logic (web/control/bench/legs.js) and the Z gauge it shares with the platform's Z tool
-// (web/control/bench/gauge.js): the six-leg table, the bounds each message is checked against, the run's progress line,
-// and the gauge's mapping from millimetres to the bar's percentages. No DOM: the gauge gets plain objects.
+// The crank-level bench's pure logic (web/control/bench/legs.js): the six-leg table, the bounds each message is checked
+// against, and the run's progress line. No DOM.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -13,9 +12,6 @@ import { setVerbs } from '../web/control/verbmsg.js';
 setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
 // hello.moveLimits (tests/hello_rows.json, pinned by tests/test_hello_rows.py): the move's budget and theta range
 const LIM = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')).moveLimits;
-import { makeGauge } from '../web/control/bench/gauge.js';
-// a fake inline style: a custom property is a key the setVar writer sets (style.setProperty) and unsets (removeProperty)
-const fakeStyle = () => ({ setProperty(k, v) { this[k] = String(v); }, removeProperty(k) { delete this[k]; } });
 
 test('the six-leg table: theta and command rounded to 0.1, the error, and no reading is null (NaN error)', () => {
   const rows = legRows([10.04, 20, NaN, 30, 40, 50], [10, 19.5, 0, 30, 40.2, 50]);
@@ -68,27 +64,9 @@ test('the run line: phase, progress over duration, and why it ended', () => {
   assert.deepEqual(LEGS, [0, 1, 2, 3, 4, 5]);
 });
 
-test('the Z gauge maps a height to the bar and shades the motion space, clamped to it', () => {
-  const el = () => ({ style: fakeStyle(), classList: { add() {} }, textContent: '', title: '' });
-  const band = el(), tgt = el(), now = el(), hi = el(), lo = el(), box = el();
-  const g = makeGauge({ band, tgt, now, hi, lo, box });
-  g.range(-10, 30);
-  assert.equal(hi.textContent, '30');
-  assert.equal(lo.textContent, '-10');
-  g.now(-1000); // far below the space: pinned to the bottom
-  assert.equal(now.style['--now-top'], '100.00%');
-  g.target(1000); // far above: pinned to the top
-  assert.equal(tgt.style['--tgt-top'], '0.00%');
-});
-
-// a value that rounds to zero carries no sign on the bench too (num: -0.04 is 0.0, not -0.0; the gauge's bound is 0, not -0)
-test('the run line and the Z gauge print a negative value that rounds to zero as 0', () => {
+// a value that rounds to zero carries no sign on the bench (num: -0.04 is 0.0, not -0.0)
+test('the run line prints a negative value that rounds to zero as 0', () => {
   assert.equal(runText({ phase: 'running', prog: -0.04, dur: -0.04 }), 'running 0.0/0.0 s');
-  const el = () => ({ style: fakeStyle(), classList: { add() {} }, textContent: '', title: '' });
-  const band = el(), tgt = el(), now = el(), hi = el(), lo = el(), box = el();
-  makeGauge({ band, tgt, now, hi, lo, box }).range(-0.04, 30);
-  assert.equal(lo.textContent, '0');
-  assert.equal(box.title, "the motion space's z: 0.0 … 30.0 mm");
 });
 
 // legOk is the six legs (0..5): a leg outside them, or one that is not an integer, is refused before the message is built

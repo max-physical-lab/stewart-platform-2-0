@@ -66,10 +66,6 @@ const ALLOW_TEXT = {
   'panels/recorder.js': [
     { fn: 'update', lhs: 'put(mini)', rhs: "r ? `● ${num(r.t, 0)} s` : 'idle'", why: 'the Recorder window\'s head readout: a data cell of the recording (its elapsed seconds, or idle)' },
   ],
-  'bench/gauge.js': [
-    { fn: 'range', lhs: 'hi.textContent', rhs: "num(hi_, 0)", why: 'the gauge\'s high end label: a numeric readout of the axis range' },
-    { fn: 'range', lhs: 'lo.textContent', rhs: "num(lo_, 0)", why: 'the gauge\'s low end label: a numeric readout of the axis range' },
-  ],
   'calibrate/history.js': [
     { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore button\'s label (Restore / Confirm / back): a control label, its arming is the kit\'s arming()' },
     { fn: 'set', lhs: 'restore.textContent', rhs: "'Confirm'", why: 'the Restore button\'s label (Confirm while armed): a control label, not a message' },
