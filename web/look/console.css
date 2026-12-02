@@ -78,6 +78,9 @@
 .console .status[data-tone="lock"] { color: var(--warn-ink); } .console .status[data-tone="lock"]::before { color: var(--warn-ink); }
 .console .status[data-tone="said"] { color: var(--soft-ink); } .console .status[data-tone="said"]::before { color: var(--soft-ink); }
 
+/* a collapsed status line (the say line when nothing is said, the lock line while a refusal is said): no box, no dot, no gap (the foot's 2px gap, twice) */
+
+.console .status.collapsed::before { content: none; }
 /* foot: the status, (a phone's Components), Ghost, View ▾, ⌘K */
 .console .foot { gap: 2px; padding-right: var(--space-3); }
 .console .libbtn { display: none; }

@@ -68,16 +68,19 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   // refusal's words are always assertive (the say line is its own node)
   const lockLine = notice({ tag: 'div', className: 'status' });
   const sayLine = notice({ tag: 'div', className: 'status', level: 'assertive' });
-  sayLine.root.hidden = true;
+  // a line steps aside by its class, never by `hidden`: a hidden node leaves the accessibility tree, and both live nodes must exist from load
+  // (web/look/console.css collapses .collapsed: no box, no footprint)
+  const collapse = (node, on) => node.classList.toggle('collapsed', on);
+  collapse(sayLine.root, true);
   let why = null, said = false;
   const paintStatus = () => {
     if (said) return;
     const t = why ?? READY;
     lockLine.show(t);
     lockLine.root.dataset.tone = why ? 'lock' : 'ready';
-    lockLine.root.hidden = false;
+    collapse(lockLine.root, false);
     sayLine.clear();
-    sayLine.root.hidden = true;
+    collapse(sayLine.root, true);
   };
   paintStatus(); // the ready line is there from the start
 
@@ -101,8 +104,8 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   let toolSeg = null; // Drag | Disturb (tools)
   const say = (text) => {
     said = true;
-    lockLine.root.hidden = true;
-    sayLine.root.hidden = false;
+    collapse(lockLine.root, true);
+    collapse(sayLine.root, false);
     sayLine.show(text, { ms: policy.notice.say, onEnd: () => { said = false; paintStatus(); } });
     sayLine.root.dataset.tone = 'said';
   };

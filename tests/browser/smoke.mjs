@@ -54,6 +54,18 @@ try {
   // 3. hello: the live-session banner is gone and the desk is built
   await page.waitForFunction(() => !document.body.innerText.includes('the host went away') && document.querySelectorAll('section.win').length > 0, null, { timeout: 180000 });
 
+  // 3b. the console's two live nodes (the lock line: polite; the say line: assertive) are in the accessibility tree from load: none hidden by
+  // display, visibility or the hidden attribute (a collapsed line keeps its node; web/look/console.css)
+  const liveNodes = await page.evaluate(() => ['status', 'alert'].map((role) => {
+    const n = document.querySelector(`nav.console .status[role="${role}"]`);
+    if (!n) return { role, present: false };
+    const hiddenUp = !!n.closest('[hidden]');
+    const cs = getComputedStyle(n);
+    return { role, present: true, inTree: !hiddenUp && cs.display !== 'none' && cs.visibility !== 'hidden' };
+  }));
+  const absent = liveNodes.filter((n) => !n.present || !n.inTree).map((n) => n.role);
+  if (absent.length) throw new Error(`console live node(s) not in the accessibility tree: ${absent.join(', ')}`);
+
   // 4. every desk window of the registry is on the page and shown
   const windows = await page.evaluate((ids) => ids.map((id) => {
     const s = document.getElementById(`win-${id}`);

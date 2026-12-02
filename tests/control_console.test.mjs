@@ -78,11 +78,13 @@ test('a refusal says its words in the status line (role=alert) and a lock does n
   const lockLine = find(appended[0], (n) => cls(n, 'status') && n.getAttribute('role') === 'status');
   const sayLine = find(appended[0], (n) => cls(n, 'status') && n.getAttribute('role') === 'alert');
   assert.equal(lockLine.textContent, 'ready');
-  assert.equal(sayLine.hidden, true, 'no refusal is said yet');
+  assert.equal(sayLine.hasAttribute('hidden'), false, 'both live nodes are in the tree at load (no hidden attribute)');
+  assert.equal(sayLine.classList.contains('collapsed'), true, 'no refusal is said yet: the say line is collapsed, not hidden');
   b.say('the host refused: out of reach');
   assert.equal(sayLine.textContent, 'the host refused: out of reach');
-  assert.equal(sayLine.hidden, false);
-  assert.equal(lockLine.hidden, true, 'the lock line steps aside while the refusal is said');
+  assert.equal(sayLine.classList.contains('collapsed'), false);
+  assert.equal(lockLine.classList.contains('collapsed'), true, 'the lock line steps aside (collapsed) while the refusal is said');
+  assert.equal(lockLine.hasAttribute('hidden'), false, 'and stays in the tree');
   assert.equal(sayLine.getAttribute('role'), 'alert', 'a refusal is announced (role=alert) on its own node');
   b.lock('Power is off');
   assert.equal(sayLine.textContent, 'the host refused: out of reach', 'the refusal holds over the lock: lock() does not hide what was said (policy.notice.say)');
@@ -235,9 +237,9 @@ test('a refusal says for policy.notice.say, then the lock reason (or ready) show
     t.mock.timers.tick(3999);
     assert.equal(sayLine.textContent, 'the host refused: out of reach', 'still said just before its time');
     t.mock.timers.tick(1);
-    assert.equal(sayLine.hidden, true, 'the refusal cleared: its node steps aside');
+    assert.equal(sayLine.classList.contains('collapsed'), true, 'the refusal cleared: its node steps aside (collapsed, still in the tree)');
     assert.equal(lockLine.textContent, 'Power is off', 'the lock reason is the line again');
-    assert.equal(lockLine.hidden, false);
+    assert.equal(lockLine.classList.contains('collapsed'), false);
     b.lock(null);
     assert.equal(lockLine.textContent, 'ready');
   } finally { t.mock.timers.reset(); }
