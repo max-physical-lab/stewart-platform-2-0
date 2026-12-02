@@ -81,11 +81,8 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
     sites and the welds (inertias explicit: inertiafromgeom false; contacts disabled; no fluid), so
     the meshes do not enter them (not pinned by a test: a check would compile the full model). The meshes were 237 MB of a
     model the host builds twice (the planner, the stream budget), plus their compile."""
-    for el in [*spec.pairs, *spec.excludes, *(g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH),
-               *spec.meshes]:
+    for el in [*spec.pairs, *spec.excludes, *(g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH), *spec.meshes]:
         spec.delete(el)
-
-
 
 
 class Dynamics:
@@ -93,7 +90,7 @@ class Dynamics:
         """rpm_max: the host's motor-speed cap (RPM; default hw/servo.py rpm_cap
         at the machine's supply), what its plans keep every motor under (host/rules/plan.py)."""
         spec = mujoco.MjSpec.from_file(str(xml))
-        servo, fixed = load()  # the fitted drive at the machine's supply (its budget: host/rules/plan.py)
+        servo, fixed = load(Path(xml).parent / "servo.json")  # the fitted drive beside its model (a judged copy's own, #215), at the machine's supply (host/rules/plan.py)
         self.servo = with_vdc(servo, fixed, MACHINE_VDC)
         self.rpm_max = rpm_cap(self.servo, fixed) if rpm_max is None else float(rpm_max)
         if not 0 < self.rpm_max <= F5_RPM_MAX:
@@ -115,8 +112,7 @@ class Dynamics:
         self.crank = np.array([dof(f"{names[0]}{i}") for i in range(n)])
         passive = range(1, len(names))
         self.passive = np.array([[dof(f"{names[k]}{i}") for k in passive] for i in range(n)])
-        self.passive_adr = np.array([[m.jnt_qposadr[m.joint(f"{names[k]}{i}").id] for k in passive]
-                                     for i in range(n)])
+        self.passive_adr = np.array([[m.jnt_qposadr[m.joint(f"{names[k]}{i}").id] for k in passive] for i in range(n)])
         self.crank_adr = np.array([m.jnt_qposadr[m.joint(f"{names[0]}{i}").id] for i in range(n)])
         plate = m.joint("plate")
         self.plate_q, self.plate_v = plate.qposadr[0], plate.dofadr[0]
@@ -139,11 +135,11 @@ class Dynamics:
         quat = np.zeros(4)
         for i, (a, b) in enumerate(self.tips):
             mujoco.mju_mat2Quat(quat, (d.site_xmat[a].reshape(3, 3) @ d.site_xmat[b].reshape(3, 3).T).ravel())
-            r[6 * i:6 * i + 3] = d.site_xpos[a] - d.site_xpos[b]
-            r[6 * i + 3:6 * i + 6] = np.copysign(2.0, quat[0]) * quat[1:]
+            r[6 * i : 6 * i + 3] = d.site_xpos[a] - d.site_xpos[b]
+            r[6 * i + 3 : 6 * i + 6] = np.copysign(2.0, quat[0]) * quat[1:]
             mujoco.mj_jacSite(m, d, pa, ra, a)
             mujoco.mj_jacSite(m, d, pb, rb, b)
-            J[6 * i:6 * i + 3], J[6 * i + 3:6 * i + 6] = pa - pb, ra - rb
+            J[6 * i : 6 * i + 3], J[6 * i + 3 : 6 * i + 6] = pa - pb, ra - rb
         return r, J
 
     def fresh(self) -> Dynamics:
@@ -170,7 +166,7 @@ class Dynamics:
         d.qpos[self.crank_adr] = q
         quat = np.zeros(4)
         mujoco.mju_mat2Quat(quat, pose_rotation(*pose[3:]).ravel())
-        d.qpos[self.plate_q:self.plate_q + 7] = [*(self.center + np.asarray(pose[:3]) * 1e-3), *quat]
+        d.qpos[self.plate_q : self.plate_q + 7] = [*(self.center + np.asarray(pose[:3]) * 1e-3), *quat]
         for start in (d.qpos[self.passive_adr].copy(), self.home):  # far from the last pose: from home
             d.qpos[self.passive_adr] = start
             J = self._close()
@@ -211,7 +207,7 @@ class Dynamics:
         T[self.crank] = np.eye(self.n)
         Jo = Jc[:, self.other]
         T[self.other] = _solve(Jo, -Jc[:, self.crank])
-        P = T[self.plate_v:self.plate_v + 6]
+        P = T[self.plate_v : self.plate_v + 6]
         R = pose_rotation(*pose[3:])
         Jx = np.vstack([P[:3], np.linalg.solve(euler_rates(*pose[3:]), R @ P[3:])])
         Jq = np.linalg.inv(Jx)
@@ -230,7 +226,7 @@ class Dynamics:
             for i, (a, b) in enumerate(self.tips):
                 for site, jp, jr in ((a, pa, ra), (b, pb, rb)):
                     mujoco.mj_jacDot(m, d, jp, jr, d.site_xpos[site], m.site_bodyid[site])
-                jdv[6 * i:6 * i + 3], jdv[6 * i + 3:6 * i + 6] = (pa - pb) @ v, (ra - rb) @ v
+                jdv[6 * i : 6 * i + 3], jdv[6 * i + 3 : 6 * i + 6] = (pa - pb) @ v, (ra - rb) @ v
             acc = np.zeros(m.nv)
             acc[self.other] = _solve(Jo, -jdv)
             out["h"] = T.T @ (d.qfrc_bias - g_tree + Mt @ acc)
