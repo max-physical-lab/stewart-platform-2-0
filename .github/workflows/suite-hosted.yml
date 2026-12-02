@@ -10,6 +10,8 @@ name: suite-hosted
 
 on:
   workflow_dispatch:
+  push:  # TEMPORARY measurement trigger on this branch only: GitHub dispatches a workflow only from the default branch's copy
+    branches: [audit-a3gha]
     inputs:
       shards:
         description: "number of pytest shards, one ubuntu-24.04-arm runner each (1-50)"
@@ -34,7 +36,7 @@ jobs:
       - name: Shard numbers
         id: plan
         env:
-          SHARDS: ${{ inputs.shards }}
+          SHARDS: ${{ inputs.shards || '10' }}
         run: |
           case "$SHARDS" in
             ''|*[!0-9]*) echo "shards must be a number, got '$SHARDS'" >&2; exit 1 ;;
