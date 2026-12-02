@@ -61,7 +61,7 @@ def _classify(accepted: set[str]) -> str:
     raise AssertionError(f"no row field names the accepted states {sorted(accepted)}")
 
 
-def _probe_restore(monkeypatch):
+def _probe_restore(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calwrites, "store")  # calwrites.restore: the state check, then the store
 
     def fn(state):
@@ -70,7 +70,7 @@ def _probe_restore(monkeypatch):
     return fn
 
 
-def _probe_current(monkeypatch):
+def _probe_current(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calwrites._calib, "store_write")
 
     def fn(state):
@@ -80,7 +80,7 @@ def _probe_current(monkeypatch):
     return fn
 
 
-def _probe_zero(monkeypatch):
+def _probe_zero(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calwrites.rezero, "rezero")  # _zero: the state check, then the rezero (both rigs)
 
     def fn(state):
@@ -89,7 +89,7 @@ def _probe_zero(monkeypatch):
     return fn
 
 
-def _probe_crank_trim(monkeypatch):
+def _probe_crank_trim(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calwrites, "_save_zero")  # the crank rig's trim: on, and the rig's theta known (move_plan)
 
     def fn(state):
@@ -100,7 +100,7 @@ def _probe_crank_trim(monkeypatch):
     return fn
 
 
-def _probe_platform_trim(monkeypatch):
+def _probe_platform_trim(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, caltrim, "_post")  # the platform rig's trim: no machine state at all
 
     def fn(state):
@@ -110,7 +110,7 @@ def _probe_platform_trim(monkeypatch):
     return fn
 
 
-def _probe_require_on(monkeypatch):
+def _probe_require_on(monkeypatch, tmp_path=None):
     # stream, move (driving or dry) and the scripts take Session.require_on: the machine on, then the pose known
     def fn(state):
         fake = SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None))
@@ -118,39 +118,70 @@ def _probe_require_on(monkeypatch):
     return fn
 
 
-def _probe_run_mode(monkeypatch):
+def _probe_run_mode(monkeypatch, tmp_path=None):
     # a run mode (stream, move, script): realcmd.mode -> live.session.require_on() (the machine on, the pose known)
     def fn(state):
         realsession.Session.require_on(cast(Any, SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None))))
     return fn
 
 
-def _probe_idle(monkeypatch):
+def _probe_idle(monkeypatch, tmp_path=None):
     # idle (realcmd.mode): no state check at all, so it is taken in every state
     def fn(state):
         return None
     return fn
 
 
-def _probe_crank_stream(monkeypatch):
-    # the crank rig's stream (rigengine.stream_target): no state check; the drives off hold no pose (c_deg None), a stopped one keeps it
+class _Machine:
+    """The machine's status as the engine's tick reads it (the state, the pose); the only thing a test sets by hand."""
+
+    def __init__(self) -> None:
+        self.state, self.q, self.fault = "off", np.zeros(6), None
+
+    def status(self):
+        return SimpleNamespace(state=self.state, q=self.q, fault=self.fault)
+
+
+def _real_engine(monkeypatch, tmp_path, make_run=None):
+    """A real rigengine.Engine (its constructor, its tick): the machine is the fake above; everything the engine does is its own code.
+    The git commit of the code (provenance: each run's header) is not read here: a fixed value."""
+    monkeypatch.setattr(rigengine.provenance, "commit", lambda: {"commit": "test"})
+    m = _Machine()
+    session = SimpleNamespace(machine=m, clock=SimpleNamespace(now=lambda: 0.0), runner=SimpleNamespace(lock=threading.Lock(), attach=lambda _e: None),
+                              calib=SimpleNamespace(zero_error=np.zeros(6)), log=SimpleNamespace(add=lambda *_a, **_k: None))
+    return m, rigengine.Engine(cast(Any, session), runs_dir=str(tmp_path), machine="emu", make_run=make_run)
+
+
+def _tick_to(m, eng, state: str) -> None:
+    """The real ticks that reach `state`: an on tick (the engine holds where the legs are: c_deg set), then the state's own tick (a
+    machine that is not on runs _tick_off: c_deg None, the pending hold dropped). Only the status is set; the engine does the rest."""
+    m.state = "on"
+    eng.tick(0.0, m.status())
+    m.state = state
+    eng.tick(0.02, m.status())
+
+
+def _probe_crank_stream(monkeypatch, tmp_path):
+    # the crank rig's stream (rigengine.stream_target, what the page's Stream sends): refused unless the engine holds a pose, which only
+    # an on tick leaves (a stopped or off tick runs _tick_off, which clears it)
     def fn(state):
-        eng = SimpleNamespace(c_deg=None if state == "off" else np.zeros(6), zero_deg=np.zeros(6), ramp_deg=None, run_live=lambda: False)
-        monkeypatch.setattr(rigengine, "to_crank", lambda *_a, **_k: (_ for _ in ()).throw(Reached()))
-        rigengine.Engine.stream_target(cast(Any, eng), np.zeros(6))
+        monkeypatch.setattr(rigengine, "to_crank", lambda *_a, **_k: (_ for _ in ()).throw(Reached()))  # past the pose check: accepted
+        m, eng = _real_engine(monkeypatch, tmp_path)
+        _tick_to(m, eng, state)
+        eng.stream_target(np.zeros(6))
     return fn
 
 
-def _probe_crank_run(monkeypatch):
-    # the crank rig's run (rigengine.start_run): on or stopped (a stopped one enables itself); then the run is made
+def _probe_crank_run(monkeypatch, tmp_path):
+    # the crank rig's run (rigengine.start_run): its own state check (on or stopped; a stopped one is enabled by the run), then the run is
+    # made: the make_run sentinel. Args are the page's arrive, where the legs are: a valid run for the sentinel to be reached by
+    def made(*_a):
+        raise Reached()
+
     def fn(state):
-        def make_run(*_a):
-            raise Reached()
-        monkeypatch.setattr(rigengine, "parse_start", lambda *_a: SimpleNamespace(peak=1.0))
-        monkeypatch.setattr(rigengine, "size_run", lambda *_a: 1.0)
-        eng = SimpleNamespace(m=SimpleNamespace(status=lambda: SimpleNamespace(state=state, q=np.zeros(6))), theta=lambda _r: np.zeros(6),
-                              run_live=lambda: False, ramp_deg=None, make_run=make_run, run_seq=0)
-        rigengine.Engine.start_run(cast(Any, eng), {})
+        m, eng = _real_engine(monkeypatch, tmp_path, make_run=made)
+        _tick_to(m, eng, state)
+        eng.start_run({"mode": "arrive", "to": [0.0] * 6, "peak": 5.0})
     return fn
 
 
@@ -192,18 +223,18 @@ def _row(type_: str, action: str | None, rig: str | None = None) -> verbs.Verb:
 
 
 @pytest.mark.parametrize("key", sorted(PROBES, key=str))
-def test_a_probed_row_names_the_states_the_host_accepts(monkeypatch, key):
+def test_a_probed_row_names_the_states_the_host_accepts(monkeypatch, tmp_path, key):
     type_, action, rig = key
     row = _row(type_, action, rig)
     states = PROBED_STATES.get(key, STATES)
-    accepted = {s for s in states if _accepted(PROBES[key](monkeypatch), s)}
+    accepted = {s for s in states if _accepted(PROBES[key](monkeypatch, tmp_path), s)}
     for r in ((rig,) if rig else ("platform", "crank-level")):
         assert row.power_for(r) == _classify(accepted), (key, r, sorted(accepted))
 
 
 def test_the_mode_row_is_the_strictest_of_its_values(monkeypatch):
     for name, probe in MODE_VALUES.items():
-        accepted = {s for s in STATES if _accepted(probe(monkeypatch), s)}
+        accepted = {s for s in STATES if _accepted(probe(monkeypatch, None), s)}
         assert accepted == (set(STATES) if name == "idle" else {"on"}), name
     assert _row("mode", None, None).power == "on"
 
@@ -241,7 +272,8 @@ def test_hello_publishes_the_state_need_per_rig():
     by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "crank-level")}
     assert by[("calrun", "trim")]["power"] == "on" and by[("calrun", "zero.apply")]["power"] == "off-or-stopped"
     assert by[("calrun", "current")]["power"] == "off" and by[("power", "enable")]["power"] == "any"
-    assert by[("script", None)]["power"] == "on-or-stopped" and by[("stream", None)]["power"] == "on-or-stopped", "the crank rig's run and stream take a stopped machine"
+    assert by[("script", None)]["power"] == "on-or-stopped", "the crank rig's run takes a stopped machine (start_run, by its real state check)"
+    assert by[("stream", None)]["power"] == "on", "the crank rig's stream refuses a stopped machine (its pose is dropped by the stopped tick)"
     plat0 = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert plat0[("script", None)]["power"] == "on" and plat0[("stream", None)]["power"] == "on"
     assert ("calrun", "current") not in {(r["type"], r["action"]) for r in verbs.hello_verbs("real", "platform")}, "the platform refuses current: no row"

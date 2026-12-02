@@ -44,7 +44,7 @@ _ROWS: tuple[Verb, ...] = (
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand"),
     _power("release", urgent=True, paused_ok=True, summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"),
-    _power("stop", lease="free", urgent=True, stop_now=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
+    _power("stop", lease="free", urgent=True, stop_now=True, stop=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", summary="clear stall trips"),
     Verb("power", "recover", rigs=frozenset({CRANK}), drives=True, cli="power recover",
          summary="the way out of a fault that needs no one at the machine (host/safety/recover.py)"),
@@ -56,9 +56,9 @@ _ROWS: tuple[Verb, ...] = (
          summary="switch the mode; balance on the real machine is a timed trial (secs, scale, record). power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)"),
     Verb("ladder", "status", rigs=BOTH, lease="free", paused_ok=True, cli="ladder",
          summary="the ladder's evidence on this machine: each stage's done scale, allowance and passed"),
-    Verb("stream", None, drives=True, power="on", crank_power="on-or-stopped", coalesced=True, rigs=BOTH, args=args("target:pose|deg6|num"), widget="target.sliders",
+    Verb("stream", None, drives=True, power="on", coalesced=True, rigs=BOTH, args=args("target:pose|deg6|num"), widget="target.sliders",
          cli_why=GESTURE, summary="the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet). "
-                 "Crank rig: a stopped machine is streamed to (its pose is kept); refused while a move or a run is under way (rigengine.stream_target: press-then-refuse, known gap)"),
+                 "Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)"),
     Verb("move", None, drives=True, power="on", rigs=BOTH, args=args("target:pose|deg6|num legs?:legs speed?:num[0,1] dry?:bool"), widget="move.go",
          cli="move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
          summary="Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only"),
@@ -69,7 +69,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="pause the run (holds where it stands; the one script clock on both rigs)"),
     Verb("script", "resume", drives=True, power="on", rigs=BOTH, cli="script resume",
          summary="resume the run (the one script clock on both rigs)"),
-    Verb("stopScript", None, lease="free", paused_ok=True, stop_now=True, widget="script.stop", cli="stop-script", summary="end the running script"),
+    Verb("stopScript", None, lease="free", paused_ok=True, stop_now=True, stop=True, widget="script.stop", cli="stop-script", summary="end the running script"),
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose box?:vec"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes"),
     # ---- the simulated world ----
@@ -116,7 +116,7 @@ _ROWS: tuple[Verb, ...] = (
          cli="cal vision-follow --on|--no-on",
          summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "
                  "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow"),
-    Verb("calrun", "job.stop", rigs=BOTH, drives=True, lease="free", paused_ok=True, cli="cal job-stop",
+    Verb("calrun", "job.stop", rigs=BOTH, drives=True, lease="free", paused_ok=True, stop=True, cli="cal job-stop",
          summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. No page control sends it (decided: a lens record ends at its seconds and a fit ends on its own; the CLI cal job-stop is the operator's stop)"),
     Verb("calrun", "step.run", rigs=BOTH, drives=True, args=args("step:enum(host.calrun.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store"),

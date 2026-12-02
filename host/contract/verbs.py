@@ -72,6 +72,7 @@ class Verb:
     lease: str = "lease"  # "free": every page's; "lease": the holder's (or nobody's: the first command takes it)
     urgent: bool = False  # around the queue (hwc Inbox)
     stop_now: bool = False  # a Stop: on its own thread at once, even while the command thread waits on a certification (host/served/reallive.py)
+    stop: bool = False  # a stop for the page (hello `stop`): every page may send it and the gate never locks it (DV8); a stop is free and paused-ok
     drives: bool = False  # dropped when an urgent one comes after it (type-level)
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
@@ -92,6 +93,7 @@ class Verb:
     def __post_init__(self) -> None:
         for p in (self.power, self.crank_power):
             assert p is None or p in POWER_STATES, f"{self.type}.{self.action}: power {p!r}"
+        assert not self.stop or (self.lease == "free" and self.paused_ok), f"{self.type}.{self.action}: a stop is free and taken paused"
 
     def power_for(self, rig: str) -> str:
         """The machine state this row needs on `rig` (the crank-level rig's override, else `power`)."""
@@ -227,7 +229,7 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
     numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy.
     `choices` (additive) is an enum argument's values, by name (its one list, host/*.py), so a page offers exactly what the host takes."""
     return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
-             "drives": v.drives, "pausedOk": v.paused_ok, "stopNow": v.stop_now, "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
+             "drives": v.drives, "pausedOk": v.paused_ok, "stopNow": v.stop_now, "stop": v.stop, "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
              "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary,
              **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
              **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
