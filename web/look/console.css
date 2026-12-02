@@ -1,3 +1,4 @@
+/* Size: 180 lines, over the 150 target: not split in batch B (no seam measured): one card's rows, states and phone layout. */
 /* The console (control/console.js): one card, fixed at the top right, the same width whatever it shows; every row keeps
    its room (a lock, a refusal, a load never moves a control). The machine's color (SIM sky, EMU amber, REAL red) is its
    badge and its left edge (kinds.css .sys: --kind). A phone: across the top, compact; ⋯ opens the rest. */

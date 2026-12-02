@@ -2,7 +2,7 @@
 // by begin, frame, reply and the lapse; its confirmation table is confirm.js.
 // The one in-flight state of the page's commands (Phase 3a). cmd.run marks a command `asking` when it sends it; the host's frame or reply
 // shows it, the host refuses it, or its wait lapses (policy.inflight): `asking → shown | refused | timeout`. A command is keyed by its verb
-// row: `type`, or `type.action` (a sim's `sim.pause`). CONFIRM says, per command, what confirms it: `by: 'frame'` (shown(frame, values)
+// row: `type`, or `type.action` (a sim's `sim.pause`). CONFIRM (confirm.js) says, per command, what confirms it: `by: 'frame'` (shown(frame, values)
 // on a frame), `by: 'reply'` (the host's reply, passed to reply(key)), or `by: 'none'` (no frame or reply shows it: a refusal or the
 // lapse ends it, and a success is not seen on the wire). `timeout` names the policy wait; `rearm` lets a command that repeats its values
 // (a lease renewal, a drag's target, a range ask, an E-stop) be sent again while it asks. Subscribers (on) hear each change; the page
@@ -12,7 +12,7 @@
 // (seen): a frame with a stamp at or below it is older than the command and confirms nothing. A frame without a stamp is new (a test's).
 // A Stop (stop: true) is confirmed by the frame that shows it stopped (power.stop, stopScript); a Stop a frame shows after its wait lapsed is
 // shown late (frame()), so its cue clears. A Stop whose certification is winding down (the frame shows `certifying`) waits for the wind-down,
-// up to policy.inflight.planning from its press. STOP_UNANSWERED is the cue a Stop shows when nothing answers within its ask wait.
+// up to policy.inflight.planning from its press. STOP_UNANSWERED (confirm.js) is the cue a Stop shows when nothing answers within its ask wait.
 // The commands cmd.run sends are all here. Two sends are not: Disturb's hand sends its sim stream and undisturb messages through its own
 // builder (web/control/disturb/gmodel.js sendBuilt), a continuous hand with no per-message answer; its refusals still reach the card (refusals.js).
 // A busy control (ui.js busyAnnounce while its command asks) swallows its clicks until the ask resolves, so a second press with other
