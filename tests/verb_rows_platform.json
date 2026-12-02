@@ -1,0 +1,1023 @@
+[
+  {
+    "type": "claim",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "lease.chip",
+    "cli": "claim [--who S]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "who?": "str"
+    },
+    "summary": "take or renew the lease (a client sends one each leaseRenewS while it drives)"
+  },
+  {
+    "type": "claim",
+    "action": "take",
+    "lease": "free",
+    "urgent": false,
+    "widget": "lease.take",
+    "cli": null,
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "who?": "str"
+    },
+    "summary": "take the lease now, from whoever holds it (a person's, from the playground)",
+    "guiOnly": [
+      "*"
+    ]
+  },
+  {
+    "type": "readiness",
+    "action": "get",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "readiness [MODE]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "mode?": "enum"
+    },
+    "summary": "which modes may run now, and why not (also hello.readiness)",
+    "choices": {
+      "mode": [
+        "idle",
+        "stream",
+        "move",
+        "script",
+        "balance"
+      ]
+    }
+  },
+  {
+    "type": "power",
+    "action": "enable",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "power.enable",
+    "cli": "power enable",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the drives on, holding where they stand"
+  },
+  {
+    "type": "power",
+    "action": "release",
+    "lease": "lease",
+    "urgent": true,
+    "widget": "power.release",
+    "cli": "power release",
+    "drives": true,
+    "pausedOk": true,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"
+  },
+  {
+    "type": "power",
+    "action": "stop",
+    "lease": "free",
+    "urgent": true,
+    "widget": "power.stop",
+    "cli": "power stop",
+    "drives": true,
+    "pausedOk": true,
+    "stopNow": true,
+    "power": "any",
+    "args": {},
+    "summary": "brake and hold (every page's, never refused here)"
+  },
+  {
+    "type": "power",
+    "action": "clear",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "power.clear",
+    "cli": "power clear",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "clear stall trips"
+  },
+  {
+    "type": "power",
+    "action": "reboot",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "power.reboot",
+    "cli": "power reboot LEG",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "leg": "leg"
+    },
+    "summary": "boot one leg's drive again (its crank angle unknown, its drive off)"
+  },
+  {
+    "type": "mode",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "bar.modes",
+    "cli": "mode NAME [--secs S] [--scale S] [--record NAME] [--base K]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "on",
+    "args": {
+      "mode": "enum",
+      "secs?": "num",
+      "scale?": "num",
+      "record?": "slug",
+      "base?": "str"
+    },
+    "summary": "switch the mode; balance on the real machine is a timed trial (secs, scale, record)",
+    "choices": {
+      "mode": [
+        "idle",
+        "stream",
+        "move",
+        "script",
+        "balance"
+      ]
+    },
+    "valueDefaults": {
+      "mode": {
+        "balance": {
+          "secs": 20.0
+        }
+      }
+    }
+  },
+  {
+    "type": "ladder",
+    "action": "status",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "ladder",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the ladder's evidence on this machine: each stage's done scale, allowance and passed"
+  },
+  {
+    "type": "stream",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "target.sliders",
+    "cli": null,
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "on",
+    "args": {
+      "target": "pose|deg6|num"
+    },
+    "summary": "the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet)"
+  },
+  {
+    "type": "move",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "move.go",
+    "cli": "move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "on",
+    "args": {
+      "target": "pose|deg6|num",
+      "legs?": "legs",
+      "speed?": "num",
+      "dry?": "bool"
+    },
+    "summary": "Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only",
+    "bounds": {
+      "speed": [
+        0.0,
+        1.0
+      ]
+    }
+  },
+  {
+    "type": "script",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "script.run",
+    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "on",
+    "args": {
+      "name?": "str",
+      "traj?": "traj",
+      "dt?": "num",
+      "to?": "num",
+      "peak?": "num",
+      "gate?": "num",
+      "cmd_sha1?": "str",
+      "replay_of?": "str",
+      "params?": "params",
+      "record?": "slug"
+    },
+    "summary": "run a script: a registry script (its params), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it)"
+  },
+  {
+    "type": "script",
+    "action": "pause",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "script pause",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "on",
+    "args": {},
+    "summary": "pause the run (holds where it stands; the one script clock on both rigs)"
+  },
+  {
+    "type": "script",
+    "action": "resume",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "script resume",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "on",
+    "args": {},
+    "summary": "resume the run (the one script clock on both rigs)"
+  },
+  {
+    "type": "stopScript",
+    "action": null,
+    "lease": "free",
+    "urgent": false,
+    "widget": "script.stop",
+    "cli": "stop-script",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": true,
+    "power": "any",
+    "args": {},
+    "summary": "end the running script"
+  },
+  {
+    "type": "ranges",
+    "action": null,
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": null,
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "pose": "pose",
+      "box?": "vec"
+    },
+    "summary": ""
+  },
+  {
+    "type": "fw",
+    "action": "log",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "fw log [--wait S]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "wait?": "num"
+    },
+    "summary": "the G474's console (LOG!: its last lines and counters), read with the drives off"
+  },
+  {
+    "type": "cal",
+    "action": "status",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-header",
+    "cli": "cal status",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the calibration file: rev, zero, turns, trims"
+  },
+  {
+    "type": "cal",
+    "action": "history",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-history",
+    "cli": "cal history [--limit N]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "limit?": "int"
+    },
+    "summary": "the file's revs, newest last (actor, reason, keys)"
+  },
+  {
+    "type": "cal",
+    "action": "diff",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-history",
+    "cli": "cal diff A B",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "a": "int",
+      "b": "int"
+    },
+    "summary": "what changed between two revs (keys: the old and new values)"
+  },
+  {
+    "type": "cal",
+    "action": "job",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal job",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the current calibration job: its state and progress"
+  },
+  {
+    "type": "cal",
+    "action": "next",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal next [--all]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "all?": "bool"
+    },
+    "summary": "the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (host/cal/bringup_steps: next_info, step_list)"
+  },
+  {
+    "type": "cal",
+    "action": "vision",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal vision [--since T]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "since?": "num"
+    },
+    "summary": "the vision calibration: Live or not, and its rows after `since` (per leg true \u2212 read deg, rms, rms_px, corners, why)"
+  },
+  {
+    "type": "cal",
+    "action": "vision.live",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-vision-live",
+    "cli": "cal vision-live --on|--no-on",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "on": "bool"
+    },
+    "summary": "vision calibration Live (measure back to back, a timeline) or Off"
+  },
+  {
+    "type": "cal",
+    "action": "vision.measure",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-vision-measure",
+    "cli": "cal vision-measure",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "one vision measurement now (its row comes in cal.vision)"
+  },
+  {
+    "type": "cal",
+    "action": "vision.still",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal vision-still [--frames N]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "frames?": "int"
+    },
+    "summary": "one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/geomrec.py's stills), or why there is none"
+  },
+  {
+    "type": "cal",
+    "action": "vision.tau",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-vision-tau",
+    "cli": "cal vision-tau",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the camera's time offset \u03c4 from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating motion; a measured \u03c4 is used by the rows from then on (cal.vision's tau: s, sd_s, lag)"
+  },
+  {
+    "type": "calrun",
+    "action": "vision.apply",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-vision-apply",
+    "cli": "cal vision-apply",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision"
+  },
+  {
+    "type": "calrun",
+    "action": "vision.follow",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-vision-follow",
+    "cli": "cal vision-follow --on|--no-on",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "on": "bool"
+    },
+    "summary": "Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow"
+  },
+  {
+    "type": "calrun",
+    "action": "job.stop",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal job-stop",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped"
+  },
+  {
+    "type": "calrun",
+    "action": "step.run",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal step-run STEP NAME",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "step": "enum",
+      "name": "slug"
+    },
+    "summary": "a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store",
+    "choices": {
+      "step": [
+        "validate"
+      ]
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "fit",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-fit-<step>",
+    "cli": "cal fit STEP RECS",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "step": "enum",
+      "recs": "str"
+    },
+    "summary": "a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job",
+    "choices": {
+      "step": [
+        "lens",
+        "selfcal",
+        "baseline",
+        "geom"
+      ]
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "lens.record",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-lens-record",
+    "cli": "cal lens-record NAME [--seconds S]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "name": "slug",
+      "seconds?": "int"
+    },
+    "summary": "camd records a lens run for the hand-held board (no machine moves)",
+    "bounds": {
+      "seconds": [
+        1.0,
+        600.0
+      ]
+    },
+    "defaults": {
+      "seconds": 120.0
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "restore",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-restore",
+    "cli": "cal restore REV --expect-rev N",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "off",
+    "args": {
+      "rev": "int",
+      "expect_rev": "int"
+    },
+    "summary": "the file as it was at a rev, as a new rev (off only)"
+  },
+  {
+    "type": "calrun",
+    "action": "record",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal record STEP [--scale S] [--collect]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "step": "str",
+      "scale?": "num",
+      "collect?": "bool"
+    },
+    "summary": "one bring-up step recorded through the hub into runs/ (host/calrun/calrecord.py RECORDABLE; the others say why not)"
+  },
+  {
+    "type": "calrun",
+    "action": "trim",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-trim-<leg>\u00b1",
+    "cli": "cal trim LEG DEG",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "leg": "leg",
+      "deg": "num"
+    },
+    "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/calrun/caltrim.py; the crank rig: while it is on)",
+    "bounds": {
+      "leg": [
+        0.0,
+        5.0
+      ],
+      "deg": [
+        -2.0,
+        2.0
+      ]
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "current",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-current",
+    "cli": "cal current MA",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "off",
+    "args": {
+      "ma": "ma6"
+    },
+    "summary": "the drives' working current (off only)",
+    "bounds": {
+      "ma": [
+        100.0,
+        3000.0
+      ]
+    },
+    "defaults": {
+      "ma": 1000.0
+    }
+  },
+  {
+    "type": "calrun",
+    "action": "zero.apply",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "cal-zero-apply-<source>",
+    "cli": "cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "off-or-stopped",
+    "args": {
+      "source": "enum",
+      "legs": "legs",
+      "truth_deg?": "deg6",
+      "expect_rev?": "int",
+      "keep_fraction?": "bool"
+    },
+    "summary": "make legs read the given theta (host/calrun/rezero.py: the only re-zero)",
+    "choices": {
+      "source": [
+        "manual",
+        "skip",
+        "landing"
+      ]
+    }
+  },
+  {
+    "type": "shadow",
+    "action": "on",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "shadow on",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the shadow beside this machine: on (tap and child)"
+  },
+  {
+    "type": "shadow",
+    "action": "off",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "shadow off",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the shadow off: the tap comes off, the child idles"
+  },
+  {
+    "type": "sim",
+    "action": "pause",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "bar.pause",
+    "cli": "sim pause --on|--no-on",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "on": "bool"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "timescale",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "bar.rate",
+    "cli": "sim timescale --k K",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "k": "num"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "preview",
+    "lease": "free",
+    "urgent": false,
+    "widget": "pitcher.preview",
+    "cli": "sim preview [k=v \u2026]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "undisturb",
+    "lease": "free",
+    "urgent": false,
+    "widget": "disturb.off",
+    "cli": "sim undisturb [k=v \u2026]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "place",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "pitcher.place",
+    "cli": "sim place [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "drop",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "pitcher.drop",
+    "cli": "sim drop [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "throw",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "pitcher.throw",
+    "cli": "sim throw [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "flick",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "pitcher.flick",
+    "cli": "sim flick [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "push",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "pitcher.push",
+    "cli": "sim push [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "remove",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "pitcher.remove",
+    "cli": "sim remove [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "reset",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "sim reset",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "kind",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "pitcher.kind",
+    "cli": "sim kind NAME",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "kind": "str"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "disturb",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "disturb.add",
+    "cli": "sim disturb [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "sim",
+    "action": "stream",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "disturb.stream",
+    "cli": "sim stream [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "params?": "params"
+    },
+    "summary": "",
+    "open": true
+  },
+  {
+    "type": "power",
+    "action": "recover",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "power recover",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {},
+    "summary": "the way out of a fault that needs no one at the machine (host/safety/recover.py)"
+  },
+  {
+    "type": "calrun",
+    "action": "board.record",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal board-record NAME [--scale K]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "name": "slug",
+      "scale?": "num"
+    },
+    "summary": "the board calibration's still poses, driven by the hub (crank-level rig)"
+  },
+  {
+    "type": "calrun",
+    "action": "skip.watch",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal skip-watch --on|--no-on [--apply]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "power": "any",
+    "args": {
+      "on": "bool",
+      "apply?": "bool"
+    },
+    "summary": "the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic)"
+  }
+]

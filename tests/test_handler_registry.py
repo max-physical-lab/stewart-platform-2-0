@@ -17,10 +17,15 @@ from host.session.policy import REAL_POLICY, admit_common
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def page_rows() -> dict:
-    """The page's rows, one per (type, action): the real machine's (crank-level and platform rigs) and the emulator's (its platform rig)."""
+# the pages' rows, one per (type, action), by which machine's row wins a key that differs by rig (calrun.trim: the crank rig needs on)
+CRANK_FIRST = (("real", "crank-level"), ("real", "platform"), ("emu", "platform"))  # tests/verb_rows.json
+PLATFORM_FIRST = (("real", "platform"), ("emu", "platform"), ("real", "crank-level"))  # tests/verb_rows_platform.json
+
+
+def page_rows(order=CRANK_FIRST) -> dict:
+    """The page's rows: the real machine's (crank-level and platform rigs) and the emulator's (its platform rig), the first of `order` kept."""
     out: dict = {}
-    for kind, rig in (("real", "crank-level"), ("real", "platform"), ("emu", "platform")):
+    for kind, rig in order:
         for r in verbs.hello_verbs(kind, rig):
             out.setdefault((r["type"], r["action"]), r)
     return out
@@ -84,6 +89,8 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
     assert "bounds" not in by[("claim", None)]
     pinned = json.loads((ROOT / "tests" / "verb_rows.json").read_text())
     assert {(r["type"], r["action"]): r for r in pinned} == page_rows()
+    platform = json.loads((ROOT / "tests" / "verb_rows_platform.json").read_text())
+    assert {(r["type"], r["action"]): r for r in platform} == page_rows(PLATFORM_FIRST)
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
@@ -148,3 +155,4 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
 
 if __name__ == "__main__":
     (ROOT / "tests" / "verb_rows.json").write_text(json.dumps(list(page_rows().values()), indent=2) + "\n")
+    (ROOT / "tests" / "verb_rows_platform.json").write_text(json.dumps(list(page_rows(PLATFORM_FIRST).values()), indent=2) + "\n")

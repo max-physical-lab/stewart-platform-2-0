@@ -24,6 +24,7 @@ EMU, REAL = "emu", "real"
 ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
+POWER_STATES = ("any", "on", "off", "off-or-stopped")  # a row's machine-state need (Verb.power)
 ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj", "vec")
 CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
@@ -74,6 +75,8 @@ class Verb:
     drives: bool = False  # dropped when an urgent one comes after it (type-level)
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
+    power: str = "any"  # the machine state the host needs: any | on | off | off-or-stopped (the handler's check; the page's gate reads it)
+    crank_power: str | None = None  # the crank-level rig's, where it differs from `power` (calrun.trim: a platform trim is any state)
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
     needs_device: bool = False  # an absent machine (no G474 plugged in: host/machine/absent.py) refuses it: the verbs that move or calibrate
@@ -85,6 +88,14 @@ class Verb:
     value_defaults: tuple = ()  # (enum arg, its value, arg, default): a pre-fill that holds for one value of an enum arg (mode balance: secs)
     open_args: bool = False  # the message's fields beyond its declared args are the world's (a sim kind's recipe, host/world/recipes.py): the page passes them as given
     summary: str = ""
+
+    def __post_init__(self) -> None:
+        for p in (self.power, self.crank_power):
+            assert p is None or p in POWER_STATES, f"{self.type}.{self.action}: power {p!r}"
+
+    def power_for(self, rig: str) -> str:
+        """The machine state this row needs on `rig` (the crank-level rig's override, else `power`)."""
+        return self.crank_power if rig == CRANK and self.crank_power is not None else self.power
 
     @property
     def key(self) -> tuple[str, str | None]:
@@ -216,7 +227,7 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
     numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy.
     `choices` (additive) is an enum argument's values, by name (its one list, host/*.py), so a page offers exactly what the host takes."""
     return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
-             "drives": v.drives, "pausedOk": v.paused_ok, "stopNow": v.stop_now,  # the page's gate (web/control/gate/gate.js): the host's state refusals
+             "drives": v.drives, "pausedOk": v.paused_ok, "stopNow": v.stop_now, "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
              "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary,
              **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
              **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),

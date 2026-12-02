@@ -9,6 +9,7 @@
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
+    "power": "any",
     "args": {
       "who?": "str"
     },
@@ -24,6 +25,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "who?": "str"
     },
@@ -42,6 +44,7 @@
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
+    "power": "any",
     "args": {
       "mode?": "enum"
     },
@@ -66,6 +69,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the drives on, holding where they stand"
   },
@@ -79,6 +83,7 @@
     "drives": true,
     "pausedOk": true,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"
   },
@@ -92,6 +97,7 @@
     "drives": true,
     "pausedOk": true,
     "stopNow": true,
+    "power": "any",
     "args": {},
     "summary": "brake and hold (every page's, never refused here)"
   },
@@ -105,6 +111,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "clear stall trips"
   },
@@ -118,6 +125,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the way out of a fault that needs no one at the machine (host/safety/recover.py)"
   },
@@ -131,6 +139,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "leg": "leg"
     },
@@ -146,6 +155,7 @@
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the ladder's evidence on this machine: each stage's done scale, allowance and passed"
   },
@@ -159,6 +169,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "on",
     "args": {
       "target": "pose|deg6|num"
     },
@@ -174,6 +185,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "on",
     "args": {
       "target": "pose|deg6|num",
       "legs?": "legs",
@@ -198,6 +210,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "on",
     "args": {
       "name?": "str",
       "traj?": "traj",
@@ -222,6 +235,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "on",
     "args": {},
     "summary": "pause the run (holds where it stands; the one script clock on both rigs)"
   },
@@ -235,6 +249,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "on",
     "args": {},
     "summary": "resume the run (the one script clock on both rigs)"
   },
@@ -248,6 +263,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "wait?": "num"
     },
@@ -263,6 +279,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the calibration file: rev, zero, turns, trims"
   },
@@ -276,6 +293,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "limit?": "int"
     },
@@ -291,6 +309,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "a": "int",
       "b": "int"
@@ -307,6 +326,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the current calibration job: its state and progress"
   },
@@ -320,6 +340,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "all?": "bool"
     },
@@ -335,6 +356,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "since?": "num"
     },
@@ -350,6 +372,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "on": "bool"
     },
@@ -365,6 +388,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "one vision measurement now (its row comes in cal.vision)"
   },
@@ -378,6 +402,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "frames?": "int"
     },
@@ -393,6 +418,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the camera's time offset \u03c4 from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating motion; a measured \u03c4 is used by the rows from then on (cal.vision's tau: s, sd_s, lag)"
   },
@@ -406,6 +432,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision"
   },
@@ -419,6 +446,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "on": "bool"
     },
@@ -434,6 +462,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped"
   },
@@ -447,6 +476,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "step": "enum",
       "name": "slug"
@@ -468,6 +498,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "step": "enum",
       "recs": "str"
@@ -492,6 +523,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "name": "slug",
       "seconds?": "int"
@@ -517,6 +549,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "off",
     "args": {
       "rev": "int",
       "expect_rev": "int"
@@ -533,6 +566,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "name": "slug",
       "scale?": "num"
@@ -549,6 +583,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "step": "str",
       "scale?": "num",
@@ -566,6 +601,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "on",
     "args": {
       "leg": "leg",
       "deg": "num"
@@ -592,6 +628,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "off",
     "args": {
       "ma": "ma6"
     },
@@ -616,6 +653,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "off-or-stopped",
     "args": {
       "source": "enum",
       "legs": "legs",
@@ -642,6 +680,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "on": "bool",
       "apply?": "bool"
@@ -658,6 +697,7 @@
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
+    "power": "on",
     "args": {
       "mode": "enum",
       "secs?": "num",
@@ -693,6 +733,7 @@
     "drives": false,
     "pausedOk": true,
     "stopNow": true,
+    "power": "any",
     "args": {},
     "summary": "end the running script"
   },
@@ -706,6 +747,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "pose": "pose",
       "box?": "vec"
@@ -722,6 +764,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the shadow beside this machine: on (tap and child)"
   },
@@ -735,6 +778,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {},
     "summary": "the shadow off: the tap comes off, the child idles"
   },
@@ -748,6 +792,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "on": "bool"
     },
@@ -764,6 +809,7 @@
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
+    "power": "any",
     "args": {
       "k": "num"
     },
@@ -780,6 +826,7 @@
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -796,6 +843,7 @@
     "drives": false,
     "pausedOk": true,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -812,6 +860,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -828,6 +877,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -844,6 +894,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -860,6 +911,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -876,6 +928,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -892,6 +945,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -908,6 +962,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -924,6 +979,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "kind": "str"
     },
@@ -940,6 +996,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
@@ -956,6 +1013,7 @@
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
+    "power": "any",
     "args": {
       "params?": "params"
     },
