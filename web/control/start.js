@@ -3,6 +3,7 @@
 import { boot } from '../shared/boot.js';
 import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
+import { earlyReadiness } from './earlyready.js';
 
 // The model is tessellated for fabrication (1.3 M triangles; the bearings alone 0.7 M): the page draws it simplified within
 // 0.3 % of each part's extent (0.07 mm on a bearing; hwc/shared/simplify.js), a fraction of the triangles, no visible change.
@@ -16,6 +17,7 @@ export async function start(build) {
   // held: the latest frame before the panels; alarms: the session's errors before them (shown by them)
   let hello = null, ui = null, early = [], drawn = false, held = null;
   const alarms = [];
+  const readyEarly = earlyReadiness(); // the readiness pushed before the panels: applied when they are built
   const tell = (f) => (...a) => { f(...a); draw(); };
   startup.begin('host', 'connecting');
   const link = makeLink({
@@ -25,6 +27,7 @@ export async function start(build) {
       hello = h;
       held = null; // the session's frames are the ones after its hello
       alarms.length = 0; // an earlier session's
+      readyEarly.hello();
       startup.end('host', h.build ? `build ${h.build.slice(0, 7)}` : '');
       if (ui) ui.hello(h); else early.forEach((f) => f());
     },
@@ -33,7 +36,7 @@ export async function start(build) {
     onRanges: (r) => ui?.ranges(r),
     onThrow: (t) => ui?.thrown(t),
     onPreview: (t) => ui?.preview(t),
-    onReadiness: (r) => ui?.readiness(r),
+    onReadiness: (r) => (ui ? ui.readiness(r) : readyEarly.push(r)),
     onCal: (m) => ui?.cal(m),
     onTrial: (t) => ui?.trial(t),
     onRecorded: (r) => ui?.recorded(r),
@@ -55,6 +58,7 @@ export async function start(build) {
   startup.begin('ui');
   ui = build(app, link, hello);
   ui.hello(hello);
+  readyEarly.flush(ui);
   startup.end('ui');
   startup.begin('frame', 'waiting for the host');
   draw();
