@@ -2,6 +2,8 @@
 
 import asyncio
 
+from types import SimpleNamespace
+
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -60,7 +62,7 @@ class _Live:
 
 
 def test_power_read_from_a_real_session_only():
-    assert deployinfo.power_info(None) is None and deployinfo.power_info(object()) is None
+    assert deployinfo.power_info(None) is None and deployinfo.power_info(SimpleNamespace(session=None)) is None
     assert deployinfo.power_info(_Live()) == {"state": "off", "drives": ["off"] * 6}
 
 
