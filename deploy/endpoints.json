@@ -14,7 +14,8 @@
   },
   "jobs": {
     "backup":    "deploy/backup.sh: ~/sp2-state to the cold drive, daily (launchd, no port)",
-    "lanewatch": "tools/lanewatch.sh: demotes the lane jobs while the legs are unsafe (launchd, no port)"
+    "lanewatch": "tools/lanewatch.sh: demotes the lane jobs while the legs are unsafe (launchd, no port)",
+    "resume":    "tools/stages.py resume: relaunches the pipeline runs a reboot interrupted, once at login (launchd, RunAtLoad, no port)"
   },
   "allow": {"oscar": "100.79.106.79", "iphone171": "100.71.198.106"}
 }

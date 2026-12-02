@@ -153,14 +153,14 @@ def test_script_names_come_from_the_endpoint_table(tmp_path):
     usage (64) listing them, and a name holding a | matches nothing."""
     env = {**os.environ, "HOME": str(tmp_path)}
     for script, args, names in (("deploy-felix.sh", ["bogus", "main"], "sim|real|camd"), ("sp2-host.sh", ["bogus"], "sim|real|camd"),
-                                ("install.sh", ["bogus"], "sim|real|camd|backup|lanewatch")):
+                                ("install.sh", ["bogus"], "sim|real|camd|backup|lanewatch|resume")):
         r = subprocess.run(["sh", str(DEPLOY / script), *args], env=env, capture_output=True, text=True, timeout=60)
         assert r.returncode == 64 and f"usage: sh deploy/{script} {names}" in r.stderr, (script, r.stderr)
     lib = f'. "{DEPLOY}/endpoints.sh"; '
     table = str(DEPLOY / "endpoints.json")
     got = {fn: subprocess.run(["sh", "-c", f'{lib}{fn} "{table}"'], capture_output=True, text=True, check=True).stdout.strip()
            for fn in ("sp2_services", "sp2_jobs")}
-    assert got == {"sp2_services": "sim|real|camd", "sp2_jobs": "backup|lanewatch"}, got
+    assert got == {"sp2_services": "sim|real|camd", "sp2_jobs": "backup|lanewatch|resume"}, got
     has = subprocess.run(["sh", "-c", f'{lib}sp2_has "sim|real" "sim|real"; echo $?; sp2_has "sim|real" real; echo $?'],
                          capture_output=True, text=True)
     assert has.stdout.split() == ["1", "0"], has
