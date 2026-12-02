@@ -354,8 +354,9 @@
           "type": "number"
         },
         "driver": {
+          "description": "the page id that holds the lease (hwc Lease.holder, hello.you); null: nobody",
           "type": [
-            "string",
+            "integer",
             "null"
           ]
         },
