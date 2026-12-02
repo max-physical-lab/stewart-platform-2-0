@@ -50,8 +50,6 @@ export const CONFIRM = Object.freeze({
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
   // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the drives are no longer on or enabling (a stopped machine).
   'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => { const s = f.host?.power?.state; return s != null && s !== 'on' && s !== 'enabling'; } },
-  // a stop: never dropped while it asks (its burst guard, stopRepeat); no frame shows it (a success is not seen on the wire)
-  'calrun.job.stop': { by: 'none', timeout: 'ask', rearm: true, stop: true },
   // the leg booted: frame.power_can.reboot is the legs a reboot takes (host/safety/powerrules.py reboot_legs: the angle unknown, the drive off);
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other
@@ -190,8 +188,15 @@ export function makeInflight(clock = realClock) {
       map.delete(key);
       changed(key);
     },
-    /** A new session (hello): the answers to the old one's waits never come, so the asking ones end. Shown ones stay (a loop reads them). */
-    clear() { for (const key of [...map.keys()]) if (api.asking(key)) api.drop(key); },
+    /** A new session (hello): the answers to the old one's waits never come, so the asking ones end. Shown ones stay (a loop reads them).
+     *  A Stop still asking ends as a timeout, not dropped: its unanswered cue must persist (the operator is told it is unconfirmed) until a
+     *  frame shows the machine stopped (frame(): the late-shown branch). Every other ask is dropped (no outcome, nothing to say). */
+    clear() {
+      for (const key of [...map.keys()]) {
+        if (!api.asking(key)) continue;
+        if (confirmOf(key).stop) end(key, 'timeout'); else api.drop(key);
+      }
+    },
     /** The command's entry ({key, state, values, t0}), or null. */
     get,
     /** Whether the command asks now. */

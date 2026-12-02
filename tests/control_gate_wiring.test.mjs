@@ -310,10 +310,20 @@ test('every bindLock takes the page\'s gate (its second argument is the identifi
     if (!g || !ts.isIdentifier(g) || g.text !== 'gate') bad.push(`${file}: bindLock takes ${g ? g.getText() : 'no gate'}, not the page's gate`);
   }
   for (const [file, sf] of parsed) {
+    // the callee is resolved through the import binding: `import { openGate as og }` makes og() an openGate call, and `import * as G` makes G.openGate()
+    const local = new Set(), spaces = new Set();
+    for (const st of sf.statements) {
+      if (!ts.isImportDeclaration(st) || !/\/gate\/gate\.js'$|^'\.\/gate\.js'$/.test(st.moduleSpecifier.getText()) || !st.importClause?.namedBindings) continue;
+      const nb = st.importClause.namedBindings;
+      if (ts.isNamespaceImport(nb)) spaces.add(nb.name.text);
+      else for (const el of nb.elements) if ((el.propertyName ?? el.name).text === 'openGate') local.add(el.name.text);
+    }
+    const isOpenGateCall = (c) => ts.isIdentifier(c.expression) ? local.has(c.expression.text)
+      : ts.isPropertyAccessExpression(c.expression) && ts.isIdentifier(c.expression.expression) && spaces.has(c.expression.expression.text) && c.expression.name.text === 'openGate';
     const visit = (n) => {
       const p = n.parent;
       const dflt = !!p && (ts.isParameter(p) || ts.isBindingElement(p)) && p.initializer === n; // gate = openGate() in a parameter
-      if (ts.isCallExpression(n) && calleeOf(n) === 'openGate' && !dflt) bad.push(`${file}: openGate() outside a default parameter (a fresh open gate, not the page's)`);
+      if (ts.isCallExpression(n) && isOpenGateCall(n) && !dflt) bad.push(`${file}: openGate() outside a default parameter (a fresh open gate, not the page's)`);
       ts.forEachChild(n, visit);
     };
     visit(sf);

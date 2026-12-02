@@ -3,7 +3,7 @@
 // through every outcome on a fake clock, and a re-press of a command still asking is not sent twice.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { CONFIRM, askKey, confirmOf, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
@@ -41,7 +41,6 @@ const CASE = {
   'cal.history': { values: { limit: 50 } },
   'cal.vision': { values: { since: 3 } },
   'power.stop': { values: {}, shows: { host: { power: { state: 'stopped' } } }, notYet: { host: { power: { state: 'on' } } } },
-  'calrun.job.stop': { values: {} },
   'cal.diff': { values: { a: 1, b: 2 } },
   'cal.vision.measure': { values: {} },
   'cal.vision.tau': { values: {} },
@@ -230,13 +229,38 @@ test('policy.inflight.reboot outlasts the host\'s give-up (recover.py TIMEOUT, t
   assert.ok(policy.inflight.reboot - recover_timeout_ms <= 5000, 'and by a margin, not a guess: at most 5 s more');
 });
 
-test('calrun.job.stop is a stop: within stopRepeat a repeat while it asks is the same press (collapsed); at stopRepeat it is sent again (M10)', () => {
+test('calrun.job.stop has no page sender (host verbtable: "No page control sends it"), so the store names no confirm for it', () => {
+  assert.equal(CONFIRM['calrun.job.stop'], undefined, 'a dead entry would pin a sender that does not exist');
+  const walk = (d) => readdirSync(d).flatMap((n) => (statSync(`${d}/${n}`).isDirectory() ? walk(`${d}/${n}`) : n.endsWith('.js') ? [`${d}/${n}`] : []));
+  const root = new URL('../web/control', import.meta.url).pathname;
+  const senders = walk(root).filter((p) => /'calrun',\s*'job\.stop'|'calrun\.job\.stop'/.test(readFileSync(p, 'utf8')));
+  assert.deepEqual(senders, [], 'no page file sends calrun job.stop');
+});
+
+test('reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped', () => {
   const clk = fakeClock(), s = makeInflight(clk);
-  assert.equal(s.begin('calrun.job.stop', {}), true);
-  clk.advance(10);
-  assert.equal(s.begin('calrun.job.stop', {}), false, 'a burst press within stopRepeat: collapsed');
-  clk.advance(policy.inflight.stopRepeat);
-  assert.equal(s.begin('calrun.job.stop', {}), true, 'a repeat at stopRepeat while it asks: sent again (the host brakes again)');
+  const seen = [];
+  s.on((key, c) => seen.push([key, c?.state ?? null]));
+  s.begin('power.stop', {});
+  s.begin('stopScript', {});
+  s.begin('sim.pause', { on: true });
+  clk.advance(100);
+  s.clear();
+  assert.equal(s.get('power.stop').state, 'timeout', 'the unanswered E-stop: a timeout, not gone (the operator is told it is unconfirmed)');
+  assert.equal(s.get('stopScript').state, 'timeout', 'the unanswered Stop: a timeout');
+  assert.equal(s.get('sim.pause'), null, 'a non-stop ask is dropped (no outcome)');
+  assert.ok(seen.some(([k, st]) => k === 'power.stop' && st === 'timeout'), 'the subscribers hear the timeout');
+});
+
+test('after a reconnect the unanswered Stop is cleared by a frame that shows the machine stopped (the late-shown branch)', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  s.begin('power.stop', {});
+  clk.advance(100);
+  s.clear();
+  s.frame({ host: { power: { state: 'on' } } });
+  assert.equal(s.get('power.stop').state, 'timeout', 'a frame still on: not shown');
+  s.frame({ host: { power: { state: 'stopped' } } });
+  assert.equal(s.get('power.stop').state, 'shown', 'the stopped frame shows it: the cue clears');
 });
 
 test('a Stop the frame shows after its wait lapsed is shown late: the page says so (the cue clears), and a frame before the press does not', () => {

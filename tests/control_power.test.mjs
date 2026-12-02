@@ -324,3 +324,19 @@ test('Stop on the script card: the dead-socket cue clears when a frame shows the
     assert.equal(alertText(sc.root), '', 'the cue clears');
   } finally { restore(); }
 });
+
+test('reconnect during an unanswered E-stop keeps the cue (clear is a timeout for a Stop); a stopped frame after the reconnect clears it', () => {
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const { c } = card();
+    c.frame(P('on'), ON);
+    byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
+    fk.advance(2500);
+    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue, before the reconnect');
+    inflight.clear(); // a hello: the new session's answers never come for the old asks
+    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue persists across the reconnect: the stop is still unconfirmed');
+    const f = frameOf('stopped');
+    inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
+    assert.equal(alertText(c.root), '', 'a stopped frame after the reconnect clears it');
+  } finally { restore(); }
+});
