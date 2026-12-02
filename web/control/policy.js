@@ -6,5 +6,8 @@ export const policy = Object.freeze({
     ask: 2000,
     // a Go or a Run: the host certifies and plans before it moves (5–27 s, two certifications: docs/process/449-run-latency.md), with a margin
     planning: 120000,
+    // a Stop or an E-stop pressed again while its previous press is unanswered and this young is one press (a held key or a click burst);
+    // older, the press is sent: the host brakes again. 250 ms: a deliberate second press is never this quick, a burst is
+    stopRepeat: 250,
   }),
 });

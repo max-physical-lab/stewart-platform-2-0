@@ -20,10 +20,10 @@ export const CONFIRM = Object.freeze({
   'sim.pause': { by: 'frame', timeout: 'ask', shown: (f, v) => !!f.paused === v.on },
   'sim.timescale': { by: 'frame', timeout: 'ask', shown: (f, v) => Math.abs(f.k - v.k) < 1e-9 },
   script: { by: 'frame', timeout: 'planning', shown: (f, v) => f.host.script?.name === v.name && f.host.script.elapsed < f.host.script.T },
-  stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script, rearm: true }, // Stop is never dropped (a repeat is sent)
+  stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script, rearm: true, stop: true }, // Stop is never dropped (a repeat is sent, see stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
-  'power.stop': { by: 'none', timeout: 'ask', rearm: true }, // E-stop: never dropped; a repeat is sent (the host brakes again)
+  'power.stop': { by: 'none', timeout: 'ask', rearm: true, stop: true }, // E-stop: never dropped; a repeat is sent (the host brakes again)
   'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.holder === v.you }, // this page (its id, hello.you) holds the lease
   move: { by: 'reply', timeout: 'planning' }, // the host's planned reply (move.js), or its refusal
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)
@@ -76,6 +76,8 @@ export function makeInflight(clock = realClock) {
     begin(key, values = {}) {
       const cur = map.get(key);
       if (cur?.state === 'asking' && !confirmOf(key).rearm && same(cur.values, values)) return false;
+      // a Stop or E-stop: its previous press still unanswered and younger than stopRepeat is the same press (a burst); nothing else gates it
+      if (cur?.state === 'asking' && confirmOf(key).stop && clk.now() - cur.t0 < policy.inflight.stopRepeat) return false;
       cur?.stop?.();
       const e = { state: 'asking', values, t0: clk.now(), stop: null, seen: arrived };
       const ms = policy.inflight[confirmOf(key).timeout];

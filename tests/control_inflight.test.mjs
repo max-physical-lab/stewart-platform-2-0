@@ -108,7 +108,7 @@ test('a re-press of a command still asking is a no-op (begin → false), unless 
     const s = makeInflight(fakeClock());
     s.begin(key, CASE[key].values);
     const again = s.begin(key, CASE[key].values);
-    assert.equal(again, !!CONFIRM[key].rearm, `${key}: the same command again`);
+    assert.equal(again, !!CONFIRM[key].rearm && !CONFIRM[key].stop, `${key}: the same command again (a Stop collapses within stopRepeat: its own test)`);
   }
   const s = makeInflight(fakeClock());
   s.begin('mode', { mode: 'move' });
@@ -165,4 +165,45 @@ test('the waits, pinned: 2 s for a command a frame shows (as the page always lap
   assert.equal(confirmOf('move').timeout, 'planning', 'a Go waits for its planned reply, not the 2 s lapse');
   assert.equal(confirmOf('script').timeout, 'planning', 'a Run waits for the frame that shows it, through its certification');
   assert.equal(confirmOf('sim.pause').timeout, 'ask');
+});
+
+// Stop and E-stop repeat (rearm) but a burst of presses is one: a repeat is collapsed only while the previous identical one is unanswered
+// and younger than policy.inflight.stopRepeat; after that, or once answered or refused, it is sent. No other command's state blocks it.
+test('a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  let sent = 0;
+  for (let i = 0; i < 50; i++) { clk.advance(i === 0 ? 0 : 2); if (s.begin('stopScript', {})) sent++; }
+  assert.equal(sent, 1, '50 presses in 100 ms: one send');
+  clk.advance(policy.inflight.stopRepeat - 1 - clk.now()); // the first press was at 0
+  assert.equal(s.begin('stopScript', {}), false, 'one ms before stopRepeat from the sent press: collapsed');
+  clk.advance(1);
+  assert.equal(s.begin('stopScript', {}), true, 'at stopRepeat: sent again (the host brakes again)');
+});
+
+test('Stop and E-stop are independent: each repeat window is its own', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  assert.equal(s.begin('stopScript', {}), true);
+  assert.equal(s.begin('power.stop', {}), true, 'E-stop is not blocked by a Stop asking');
+  assert.equal(s.begin('power.stop', {}), false, 'an E-stop repeat within its window collapses');
+  s.resolve('stopScript', 'shown');
+  assert.equal(s.begin('stopScript', {}), true, 'a Stop is not blocked by an E-stop asking');
+});
+
+test('a Stop is never blocked by another command asking (a Run, a move, a mode change)', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  s.begin('script', { name: 'sway' }); s.begin('move', { target: [0, 0, 0, 0, 0, 0], speed: 1 }); s.begin('mode', { mode: 'move' });
+  assert.equal(s.begin('stopScript', {}), true, 'Stop while Run, Go and the mode ask: sent');
+  assert.equal(s.begin('power.stop', {}), true, 'E-stop while they ask: sent');
+});
+
+test('a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)', () => {
+  const clk = fakeClock(), s = makeInflight(clk);
+  assert.equal(s.begin('stopScript', {}), true);
+  clk.advance(10);
+  assert.equal(s.refuse('stopScript'), true);
+  assert.equal(s.begin('stopScript', {}), true, 'refused: the next press is sent');
+  clk.advance(5);
+  s.reply('power.stop'); // not asking: a reply ends nothing
+  s.resolve('stopScript', 'shown');
+  assert.equal(s.begin('stopScript', {}), true, 'answered: the next press is sent');
 });

@@ -257,3 +257,32 @@ test('Run: the way home shows as going home (the host holds elapsed at 0 until t
   c.frame(f(5));
   assert.equal(mini.textContent, 'sway done');
 });
+
+test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press', () => {
+  const sent = [];
+  const sc = scriptCard((m) => sent.push(m));
+  sc.configure({ sway: 'sways' });
+  const pc = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
+  pc.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'stop' }] });
+  pc.frame(P('on'), ALLOW);
+  const stop = byVerb(sc.root, 'stopScript'), run = byVerb(sc.root, 'script'), estop = byVerb(pc.root, 'power.stop');
+  const stops = () => sent.filter((m) => m.type === 'stopScript').length;
+  const estops = () => sent.filter((m) => m.type === 'power' && m.action === 'stop').length;
+  for (let i = 0; i < 50; i++) { if (i) CLK.advance(2); click(stop); }
+  assert.equal(stops(), 1, 'a held key or a click burst is one Stop');
+  click(estop);
+  assert.equal(estops(), 1, 'E-stop is not blocked by a Stop asking');
+  for (let i = 0; i < 10; i++) click(estop);
+  assert.equal(estops(), 1, 'an E-stop burst is one E-stop');
+  CLK.advance(policy.inflight.stopRepeat);
+  click(stop);
+  assert.equal(stops(), 2, 'a press at stopRepeat from the first is sent (the host brakes again)');
+  click(run);
+  CLK.advance(policy.inflight.stopRepeat);
+  click(stop);
+  assert.equal(stops(), 3, 'Stop is sent while Run asks');
+  inflight.refuse('stopScript', null); // the host refused it: the next press is sent at once
+  click(stop);
+  assert.equal(stops(), 4, 'a refused Stop does not collapse the next press');
+  assert.equal(busy(run), true, 'Run still asks: Stop did not end it');
+});
