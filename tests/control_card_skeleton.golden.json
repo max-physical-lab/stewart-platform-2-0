@@ -2102,6 +2102,16 @@
          ]
         },
         {
+         "tag": "p",
+         "attrs": {
+          "class": "cal-note cal-outcome",
+          "role": "alert"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
          "tag": "div",
          "attrs": {
           "class": "cal-row"

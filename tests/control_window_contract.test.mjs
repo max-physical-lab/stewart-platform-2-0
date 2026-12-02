@@ -284,10 +284,10 @@ test('ownerIndex: an exact key next to another window\'s prefix of it (x and x.)
   assert.doesNotThrow(() => ownerIndex({ a: { owns: ['x'] }, b: { owns: ['x.y'] } }), 'x.y is not x.');
 });
 
-test('the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library', () => {
+test('the bound window is the contract: gate, refused, cancel, event, status (and owns); the registry keeps layout and library', () => {
   const { defineWindow: d } = makeBinder();
   const w = d('power', { gate() {}, refused() {}, status: statusSlot(() => {}) });
-  assert.deepEqual(Object.keys(w).sort(), ['cancel', 'gate', 'id', 'owns', 'refused', 'status']);
+  assert.deepEqual(Object.keys(w).sort(), ['cancel', 'event', 'gate', 'id', 'owns', 'refused', 'status']);
   assert.throws(() => makeBinder().defineWindow('target', { gate() {}, refused() {}, status: {} }), /status is \{set, clear\}/);
 });
 

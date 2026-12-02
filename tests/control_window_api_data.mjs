@@ -11,7 +11,7 @@ export const SNAPSHOT = {
   'bar': ['configure:function', 'frame:function', 'ghost:function', 'loads:function', 'lock:function', 'root:object', 'say:function', 'tools:function'],
   'built': ['forget:function', 'restarted:function', 'see:function'],
   'bus': ['add:function', 'frame:function', 'hello:function'],
-  'calib': ['status:object', 'active:function', 'hello:function', 'refused:function', 'reply:function'],
+  'calib': ['status:object', 'active:function', 'hello:function', 'refused:function', 'reply:function', 'stopped:function'],
   'camera': ['aim:function', 'controls:object', 'focus:function', 'home:function', 'look:function', 'now:function', 'stop:function', 'turning:function'],
   'catcher': ['ball:function', 'card:object', 'failed:function', 'frame:function', 'hello:function', 'preview:function', 'show:function', 'status:function', 'thrown:function'],
   'collision': ['body:object', 'root:object', 'show:function', 'size:function'],
@@ -56,7 +56,7 @@ export const SNAPSHOT = {
 // view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
 export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
-export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'runs', 'refused', 'error', 'down', 'linkUp'];
+export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'runs', 'refused', 'event', 'error', 'down', 'linkUp'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {
@@ -237,6 +237,7 @@ export const UNITS = {
     'disturbs.failed',
     'shadow.refused',
     'calib.refused',
+    'calib.stopped',
     'recorder.refused',
     'legs.refused',
     'now.alert',
@@ -375,6 +376,10 @@ export const UNITS = {
   'setMode': [
     'modeCtl.set',
   ],
+  'events': [
+    'routeEvent',
+    'now.alert',
+  ],
   'refit': [],
   'return': [
     'bus.hello',
@@ -394,6 +399,7 @@ export const UNITS = {
     'recorder.recorded',
     'recorder.runs',
     'refusals.refused',
+    'events',
     'now.alert',
     'built.restarted',
     'now.reset',

@@ -2,13 +2,14 @@
 //   gate    fn()                        applies the gate's reasons (why(kind), web/control/gate/gate.js) to the window's locks; every window has one
 //   refused fn(text, action, type)      a refusal of a command it owns (route): its words, where the operator sees them; every window has one
 //   cancel  fn() | null                 Escape / a dropped draft (the router's cancel), where the window has one
+//   event   fn(msg) | null              a host event the registry gives it by its type (route: job_stopped); optional, none: the Now panel
 //   status  {set(text, kind), clear()}  the window's one status slot (notice policy consumes it through this interface only)
 // The bus steps (hello, frame) are declared once, in the registry (web/control/window/registry.js BUS) and wired by web/control/main.js's steps: not members here.
 // A binding that misses a member, or names one the contract does not have, throws: the page does not start with a window half-declared.
 // A window is bound once: a second bind of its id throws (makeBinder keeps the set; the page has one binder).
 import { WINDOWS } from './registry.js';
 
-const MEMBERS = Object.freeze(['gate', 'refused', 'cancel', 'status']);
+const MEMBERS = Object.freeze(['gate', 'refused', 'cancel', 'status', 'event']);
 const fn = (f) => typeof f === 'function';
 
 // the status slot for a test (a window's own status is its sink, a notice line): set(text, kind) and clear(); sink(text, kind) is required
@@ -17,6 +18,11 @@ export function statusSlot(sink) {
   let text = '', kind = undefined;
   const set = (t, k) => { text = String(t ?? ''); kind = k; sink(text, kind); };
   return { set, clear: () => set('', undefined), text: () => text };
+}
+
+// the optional members are a function or null (none: null)
+function optionalFns(id, handlers) {
+  for (const k of ['cancel', 'event']) if (handlers[k] != null && !fn(handlers[k])) throw new Error(`defineWindow "${id}": ${k} is a function or null`);
 }
 
 const isPrefix = (k) => k.endsWith('.') || k.endsWith('-');
@@ -53,6 +59,11 @@ export function routeIn(index, re, action, widget) {
 }
 /** the page's route: routeIn over the registry's owners */
 export const route = (re, action, widget) => routeIn(OWNERS, re, action, widget);
+/** a host event with no command behind it (job_stopped): the event of the window its type routes to (route), else fallback(text) (the Now panel). `windows`: the bound Map */
+export function routeEvent(windows, m, fallback) {
+  const id = route(m.type), w = id ? windows.get(id) : null;
+  if (w?.event) w.event(m); else fallback(String(m.message ?? ''));
+}
 
 /**
  * The binder of a registry (`windows`, the page's is WINDOWS): `defineWindow(id, handlers)` and `bindAll(handlers)`, each id bound once.
@@ -66,12 +77,12 @@ export function makeBinder(windows = WINDOWS) {
     if (extra.length) throw new Error(`defineWindow "${id}": not a contract member: ${extra.join(', ')}`);
     if (!fn(handlers.gate)) throw new Error(`defineWindow "${id}": gate is missing (every window says why its controls wait: () => {} if none)`);
     if (!fn(handlers.refused)) throw new Error(`defineWindow "${id}": refused is missing (a refusal of its commands must land somewhere)`);
-    if (handlers.cancel != null && !fn(handlers.cancel)) throw new Error(`defineWindow "${id}": cancel is a function or null`);
+    optionalFns(id, handlers);
     const status = handlers.status; // required: the window's one status line (notice/ inlineNote); no default sink
     if (!status || !fn(status.set) || !fn(status.clear)) throw new Error(`defineWindow "${id}": status is {set, clear}: its sink (a notice line) is required`);
     if (bound.has(id)) throw new Error(`defineWindow "${id}": bound twice (a window is bound once per page)`);
     bound.add(id);
-    return Object.freeze({ id, owns: windows[id].owns, gate: handlers.gate, refused: handlers.refused, cancel: handlers.cancel ?? null, status });
+    return Object.freeze({ id, owns: windows[id].owns, gate: handlers.gate, refused: handlers.refused, cancel: handlers.cancel ?? null, event: handlers.event ?? null, status });
   }
   /** binds every registry entry: `handlers` {id: members}; a missing or extra window throws. -> Map id → window, in registry order */
   function bindAll(handlers) {

@@ -874,6 +874,50 @@
         }
       }
     },
+    "job_stopped": {
+      "description": "{type: job_stopped} the host's report of a Stop that cancelled calibration work (host/calrun/caljobs.py stop_report, sent by host/served/realend.py _cancel_jobs). message: the same words the host logs. job: the job's id (lens-<name> for a lens record). stage: the stage it was in (null before the first). written: whether the calibration file took a new rev (rev_before -> rev_after); false: nothing was written. The Calibrate card's line is built from stage, written and the revs (web/control/calibrate/job.js).",
+      "type": "object",
+      "required": [
+        "type",
+        "message",
+        "job",
+        "stage",
+        "written"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "job_stopped"
+        },
+        "message": {
+          "type": "string"
+        },
+        "job": {
+          "type": "string"
+        },
+        "stage": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "rev_before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rev_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
     "refusal": {
       "description": "{type: refused} the host's answer to a command it refuses (host/contract/verbs.py refusal, built by hwc's refusal plus the routing keys): `re` the command's type, `action` its action when it has one (the page ends that ask by type.action), `leg` a reboot's leg (the page ends that leg's ask: power.reboot.<leg>), `widget` the verb row's widget, `ask` the sequence the page stamped on the command (echoed, so a late refusal ends only its own ask), `code` a stable code when the host gave one. Generated fixtures: tests/fixtures/refusals.json.",
       "type": "object",

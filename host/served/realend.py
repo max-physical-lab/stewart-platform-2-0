@@ -49,8 +49,9 @@ class SessionEnd:
             jsonlog.event(_LOG, logging.ERROR, "job_cancel_failed", f"the Stop could not cancel the calibration job: {type(e).__name__}: {e}")
             return
         if report is not None:
-            jsonlog.event(_LOG, logging.WARNING, "job_stopped", report)
-            self._out({"type": "job_stopped", "message": report})
+            jsonlog.event(_LOG, logging.WARNING, "job_stopped", report["text"], job=report["job"], stage=report["stage"], written=report["written"])
+            # the page's line: its fields (contract: host/schema/page.schema.json $defs.job_stopped); message is the same words as the log's
+            self._out({"type": "job_stopped", "message": report["text"], **{k: report[k] for k in ("job", "stage", "written", "rev_before", "rev_after")}})
 
     def _guarded(self, fn, name: str):
         """The session's thread target under the guard (host/base/threadguard.py): a death of any kind ends the session (a thread that ends

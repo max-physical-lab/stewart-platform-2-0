@@ -6,7 +6,7 @@ import { stateWord } from '../notice/index.js';
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { button, el, select, tag, textField } from '../ui.js';
-import { inlineNote } from '../notice/index.js';
+import { inlineNote, notice } from '../notice/index.js';
 import { heading } from './legs.js';
 import { rowOf } from '../verbmsg.js';
 import { cmd } from '../proto/cmd.js';
@@ -18,6 +18,9 @@ const FIT_TAG = {
   baseline: (b) => tag(b, 'calrun.fit', 'cal-fit-baseline'),
   geom: (b) => tag(b, 'calrun.fit', 'cal-fit-geom'),
 };
+
+// the Stop's outcome in words, from the host's job_stopped fields: 'Job stopped at <stage>. Calibration <not written | rev a -> b>.'
+const stoppedWords = (m) => `Job stopped ${m.stage ? `at ${m.stage}` : 'before its first stage'}. Calibration ${m.written ? `rev ${m.rev_before} -> ${m.rev_after}` : 'not written'}.`;
 
 /** @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
 export function jobCard({ send, gate = openGate() }) {
@@ -34,7 +37,10 @@ export function jobCard({ send, gate = openGate() }) {
   const stop = bindLock(tag(button('Stop job', () => { cmd.run(send, 'calrun', 'job.stop', {}, refuse); }, { size: 'sm',
     title: 'stop the calibration job or the lens record under way (its frames so far kept)' }), 'calrun.job.stop', 'cal-job-stop'), gate, 'calrun.job.stop');
   stop.hidden = true;
-  const root = el('section', { class: 'cal-job' }, heading('Fit'), el('div', { class: 'cal-row' }, line, stop), el('div', { class: 'cal-row' }, step.root, recs.root, fit),
+  // the Stop's outcome: one assertive line (the Stop's result, announced once), kept with no timer until the next job starts
+  const outcome = notice({ level: 'assertive', className: 'cal-note cal-outcome' });
+  let stopReport = null; // { job, ended }: the Stop's report while it stands; ended: the job has been seen to end since
+  const root = el('section', { class: 'cal-job' }, heading('Fit'), el('div', { class: 'cal-row' }, line, stop), outcome.root, el('div', { class: 'cal-row' }, step.root, recs.root, fit),
     el('div', { class: 'cal-row' }, name.root, rec), said.root);
   // the step list is the fit row's enum: filled once the hello's rows are there (a no-op after, and while the list is unchanged);
   // the first step is chosen when the list is filled (as a browser selects the first option)
@@ -49,9 +55,13 @@ export function jobCard({ send, gate = openGate() }) {
   };
   return {
     root,
+    /** the Stop's report (the host's job_stopped, routed here by the registry) */
+    stopped(m) { stopReport = { job: m.job, ended: false }; outcome.show(stoppedWords(m), { level: 'assertive' }); },
     /** cal.job's data: null (none yet) or {jid, state, stage, fraction, log} */
     update(j) {
       steps();
+      // a job that starts (a running one after the Stop's job ended, or another job) clears the Stop's line; a poll still showing the old job does not
+      if (stopReport && j) { if (j.state !== 'running') stopReport.ended = true; else if (stopReport.ended || j.jid !== stopReport.job) { stopReport = null; outcome.clear(); } }
       stop.hidden = j?.state !== 'running';
       stateWord(line, j ? `job ${j.jid} · ${j.state}${j.stage ? ` · ${j.stage}` : ''}${j.fraction == null ? '' : ` · ${Math.round(100 * j.fraction)}%`}`
         : 'no calibration job');

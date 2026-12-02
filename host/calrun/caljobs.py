@@ -135,19 +135,21 @@ class Job:
                 else:
                     self.state = "done" if code == 0 else self._failed(f"failed ({code})")
 
-    def stop(self) -> str | None:
+    def stop(self) -> dict | None:
         """Kill the job's session (SIGTERM, then SIGKILL): its reader ends it as `stopped` once the child is reaped. A child that has already
-        exited on its own keeps the state it ended in (a Stop after the end is no Stop of this job). -> the report for the page: which job
-        was stopped, at what stage, and what the calibration file took (None: no job was stopped)."""
+        exited on its own keeps the state it ended in (a Stop after the end is no Stop of this job). -> the report for the page (stop_report:
+        which job, at what stage, what the calibration file took), or None: no job was stopped."""
         with self._lock:
             if self.proc is None or self.state != "running" or self.proc.poll() is not None:
                 return None
             self.stopped = True
         kill_group(self.proc.pid)  # (the reader thread reaps the leader)
         now = _rev()
-        wrote = f"the calibration file took rev {self.rev_before} -> {now}" if now is not None and now != self.rev_before else "nothing was written to the calibration file"
+        written = now is not None and now != self.rev_before
+        wrote = f"the calibration file took rev {self.rev_before} -> {now}" if written else "nothing was written to the calibration file"
         at = f"at {self.stage} {self.fraction:.0%}" if self.stage else "before its first stage"
-        return f"calibration job {self.jid} ({' '.join(self.argv[-2:])}) stopped {at}: {wrote}"
+        text = f"calibration job {self.jid} ({' '.join(self.argv[-2:])}) stopped {at}: {wrote}"
+        return stop_report(self.jid, self.stage, self.fraction, written, self.rev_before, now, text)
 
     def view(self) -> dict:
         return {"jid": self.jid, "state": self.state, "stage": self.stage, "fraction": self.fraction, "log": str(self.log), "determinate": self.determinate}
@@ -169,7 +171,7 @@ class Jobs:
         self.current = job
         return job
 
-    def stop(self) -> str | None:
+    def stop(self) -> dict | None:
         """Stop the current job, if one runs (the hub's stop: the job's session, not the hub's). -> its report, or None."""
         return None if self.current is None else self.current.stop()
 
@@ -197,13 +199,19 @@ def stop() -> dict | None:
     return job_view()
 
 
-def cancel_report() -> str | None:
+def stop_report(jid: str, stage: str, fraction: float | None, written: bool, rev_before: int | None, rev_after: int | None, text: str) -> dict:
+    """What a Stop reports (round 18 #213; the page's line is built from these fields, not from the text): the job, its stage (None before
+    the first), the calibration file's rev before and after, whether it was written, and the words for the log."""
+    return {"job": jid, "stage": stage or None, "fraction": fraction, "written": written, "rev_before": rev_before, "rev_after": rev_after, "text": text}
+
+
+def cancel_report() -> dict | None:
     """A Stop's cancel of the calibration work under way (round 17 #206, round 18 #213): the lens record is stopped at camd, else the job's
-    session is killed. -> what was stopped and what the calibration file took (the Stop's page is told it), or None: nothing was running."""
+    session is killed. -> the stop report (stop_report) of what was stopped, or None: nothing was running."""
     if LENS.state() == "running":
         _camd("/stop")
         LENS.ended = "stopped"
-        return f"lens record {LENS.name} stopped (its frames kept); the calibration file was not written"
+        return stop_report(f"lens-{LENS.name}", "recording", None, False, None, None, f"lens record {LENS.name} stopped (its frames kept); the calibration file was not written")
     return JOBS.stop()
 
 

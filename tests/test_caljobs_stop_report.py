@@ -40,14 +40,16 @@ def _job(fresh, tmp_path: Path, rev_before, rev_now, stage="", fraction=0.0):
 def test_a_stop_reports_the_job_its_stage_and_what_the_file_took(fresh, tmp_path):
     job = _job(fresh, tmp_path, rev_before=7, rev_now=8, stage="lens fit", fraction=0.42)
     report = job.stop()
-    assert report == "calibration job cal-13 (fit lens) stopped at lens fit 42%: the calibration file took rev 7 -> 8"
+    assert report["text"] == "calibration job cal-13 (fit lens) stopped at lens fit 42%: the calibration file took rev 7 -> 8"
+    assert (report["job"], report["stage"], report["written"], report["rev_before"], report["rev_after"]) == ("cal-13", "lens fit", True, 7, 8)
     assert job.stopped is True
 
 
 def test_a_stop_before_the_first_stage_with_nothing_written_says_so(fresh, tmp_path):
     job = _job(fresh, tmp_path, rev_before=7, rev_now=7)
     report = job.stop()
-    assert report == "calibration job cal-13 (fit lens) stopped before its first stage: nothing was written to the calibration file"
+    assert report["text"] == "calibration job cal-13 (fit lens) stopped before its first stage: nothing was written to the calibration file"
+    assert (report["stage"], report["written"], report["rev_after"]) == (None, False, 7)
 
 
 def test_a_job_that_ended_on_its_own_gives_no_report(fresh, tmp_path):
@@ -59,6 +61,6 @@ def test_a_job_that_ended_on_its_own_gives_no_report(fresh, tmp_path):
 def test_cancel_report_names_the_running_job_for_the_page(fresh, tmp_path, monkeypatch):
     job = _job(fresh, tmp_path, rev_before=7, rev_now=7, stage="selfcal", fraction=0.1)
     fresh.JOBS.current = job
-    assert fresh.cancel_report() == "calibration job cal-13 (fit lens) stopped at selfcal 10%: nothing was written to the calibration file"
+    assert fresh.cancel_report()["text"] == "calibration job cal-13 (fit lens) stopped at selfcal 10%: nothing was written to the calibration file"
     job.state = "stopped"  # the reader reaps the child and labels it, as on a real kill
     assert fresh.cancel_report() is None, "nothing left running: no report"
