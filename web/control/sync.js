@@ -1,3 +1,5 @@
+import { cmd } from './proto/cmd.js';
+
 // Agreeing with the host on shared state (control/main.js): pure, no DOM.
 //
 // pending(): a value this page asked the host to change (the mode, the
@@ -93,4 +95,13 @@ export function machine() {
 export function paused() {
   let dirty = false;
   return { mark() { dirty = true; }, take() { const d = dirty; dirty = false; return d; } };
+}
+
+// askRanges(o): the host's walls for the pose the sliders hold (main.js onAsk, from band.js). Asked only in a slider mode, on a live link,
+// where the host has the ranges verb. A paused session refuses the ask, so it is marked for Resume (paused().take) and nothing is sent.
+// Returns whether it was sent.
+export function askRanges({ slider, up, hasRanges, isPaused, wanted, send, pose, box, onRefused }) {
+  if (!slider || !up || !hasRanges) return false;
+  if (isPaused) { wanted.mark(); return false; }
+  return cmd.run(send, 'ranges', null, { pose, box }, onRefused);
 }

@@ -55,7 +55,7 @@ import { setWords, words } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
-import { adopter, leader, machine, paused, pending } from './sync.js';
+import { adopter, askRanges, leader, machine, paused, pending } from './sync.js';
 import { gateFrom, has, targetHint, whyNot } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
@@ -89,7 +89,7 @@ function build(app, link, first) {
     stream: (p) => stream(p), onDecided: () => move.decision(), // target.js decides when (Stream, the page leading); false: not sent (paused)
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
-      if (slider(mode) && link.up() && has(h, 'ranges')) { if (pause.paused()) wanted.mark(); else cmd.run(link.send, 'ranges', null, { pose: p, box }, (r) => refusals.refused(r)); }
+      askRanges({ slider: slider(mode), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
     },
     tail: move.tail, after: move.notes,
   });
