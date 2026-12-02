@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from host.camera import visioncal
+from tests.livestub import real_live
 from host.calrun import calhandlers
 from host.contract import verbs
 
@@ -44,9 +45,8 @@ def _dispatch(vision: Any, msg: dict, *, crank: Any = None) -> None:
     assert row is not None and row.name == "calrun.vision.follow", "the command is not the calrun.vision.follow row"
     assert verbs.handler_for(calhandlers.REAL, msg) is calhandlers.vision_follow
     from host.served import realcmd
-    from host.served.reallive import RealLive
 
-    live: Any = object.__new__(RealLive)  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
+    live: Any = real_live(None, lambda msg: None)  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
     live.vision, live.crank, live.session = vision, crank, vision.live.session
     live._stop_epoch, live._stops, live._cmd = 0, threading.Lock(), threading.local()
     live.lease, live.policy = None, verbs.policy_for("real")
@@ -78,12 +78,11 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     import threading as _t
 
     from host.cal import zerogate
-    from host.served.reallive import RealLive
 
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda *a, **k: None)
     monkeypatch.setattr(calhandlers, "issuer", lambda live, page: (None, "page #1"))
     monkeypatch.setattr(zerogate, "kick", lambda live: None)
-    live: Any = object.__new__(RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live.vision, live.crank = None, None
     live.session = SimpleNamespace(runner=SimpleNamespace(lock=_t.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False),
                                    calib=SimpleNamespace(rev=None), geom=None)

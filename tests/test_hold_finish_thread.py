@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 from host.served import realmodes, reallive
+from tests.livestub import real_live
 
 
 def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypatch):
@@ -25,7 +26,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
     host = SimpleNamespace(mode=None, setpoint=None, t=1.0, trim=None)
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = SimpleNamespace(host=host, runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
     live.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
     live.meter, live.trial_mark, live.trial_sig, live.hold_tap = None, 0, "sig", None
@@ -33,8 +34,6 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     live.spec = SimpleNamespace(kind="real")
     live.lease = SimpleNamespace(holder=None)
     live._out = emitted.append
-    live._stop = None
-    live._finishers = []
     t0 = time.monotonic()
     reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
     elapsed = time.monotonic() - t0
@@ -44,3 +43,31 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     while not any(m["type"] == "trial" for m in emitted) and time.monotonic() < deadline:
         time.sleep(0.01)
     assert any(m["type"] == "trial" for m in emitted), "the evidence message did not come from the finish thread"
+
+
+def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread(monkeypatch):
+    """Round 9 nit 7: the shutdown closes the finish list and joins what it holds; a hold after that finishes its trial on its own thread (no
+    thread can start after the join), while a hold before it starts a tracked finish thread."""
+    ran_on: list = []
+    monkeypatch.setattr(realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done:
+                        ran_on.append(threading.current_thread()))
+    runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
+    live: Any = real_live(None, lambda m: None)
+    live.session = SimpleNamespace(host=SimpleNamespace(mode=None, setpoint=None, t=1.0, trim=None), runner=runner, mode="trial",
+                                   log=SimpleNamespace(add=lambda *a, **k: None))
+    live.spec = SimpleNamespace(kind="real")
+
+    def trial_ends():
+        live.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+        live.trial_mark, live.trial_sig = 0, "sig"
+        reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
+
+    trial_ends()
+    assert len(live._finishers) == 1, "before the shutdown the finish is a tracked thread of its own"
+    live._finishers[0].join(3)
+    assert ran_on and ran_on[0] is not threading.current_thread(), "the finish ran on the hold's thread"
+    closed = realmodes.close_finishers(live)
+    assert len(closed) == 1, "the close did not hand back the finish it must join"
+    trial_ends()
+    assert ran_on[-1] is threading.current_thread(), "after the close a finish was started on a new thread (after the join)"
+    assert len(live._finishers) == 1, "a finish thread was tracked after the list was closed"

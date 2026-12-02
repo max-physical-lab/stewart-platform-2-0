@@ -16,7 +16,8 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from host.served import readypush, reallive, realframe
+from host.served import readypush, realframe
+from tests.livestub import real_live
 from host.session import modegate
 from tests.readiness_fixtures import _live, _session, _state  # noqa: F401 (_state is autouse)
 
@@ -67,7 +68,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
                                                                               tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"))
     monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
     out: list[dict] = []
-    live: Any = object.__new__(reallive.RealLive)  # the loop's own attributes only (no session, no plant)
+    live: Any = real_live(None, lambda msg: None)  # the loop's own attributes only (no session, no plant)
     live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
     live.gate = SimpleNamespace(watched=True)
     live.session = SimpleNamespace(runner=SimpleNamespace(failed=None))
@@ -100,7 +101,7 @@ def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch
     monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
     out: list[dict] = []
     session = _session("on", sensor=SimpleNamespace(fault=None, state="live"))  # a live camera: Balance is S2, which reads the ladder
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
     live.gate = SimpleNamespace(watched=True)
     live.session = session
@@ -223,7 +224,7 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, capsys
             raise RuntimeError("emit broke")
         out.append(m)
 
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live._stop, live._out, live.late_frames, live.ready = threading.Event(), emit, 0, readypush.ReadyPush()
     live.gate = SimpleNamespace(watched=True)
     live.session = _session("on")

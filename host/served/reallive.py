@@ -90,6 +90,7 @@ class RealLive(StopGate):
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # a Stop runs on its own thread while still waiting in the inbox (ids): the command thread skips them
         self._finishers: list[threading.Thread] = []  # the trial-finish threads (hold): joined, bounded, at the shutdown (FINISH_JOIN_S)
+        self._finish_lock, self._finish_closed = threading.Lock(), False  # the list's lock; closed by the shutdown (realmodes.close_finishers)
         self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop count and the admission table
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
@@ -304,7 +305,7 @@ class RealLive(StopGate):
                               flush=True)
                     else:
                         self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
-            realmodes.join_finishers(self._finishers)  # the trial finishes still running: their evidence first (bounded)
+            realmodes.join_finishers(realmodes.close_finishers(self))  # the trial finishes still running: their evidence first (bounded); none starts after
             self.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()
@@ -456,10 +457,8 @@ class RealLive(StopGate):
             overrun = loop["overruns"] / max(1, loop["ticks"])
             # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
             # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-            finish = threading.Thread(target=self._guarded(lambda: realmodes.finish_trial(self, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done),
-                                                           "trial-finish"), name="trial-finish", daemon=True)
-            self._finishers = [t for t in self._finishers if t.is_alive()] + [finish]
-            finish.start()
+            realmodes.start_finisher(self, self._guarded(lambda: realmodes.finish_trial(self, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done),
+                                                         "trial-finish"))
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:

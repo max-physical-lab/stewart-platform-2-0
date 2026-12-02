@@ -12,6 +12,7 @@ from typing import Any, cast
 import pytest
 
 from host.camera import visioncal, visiontrim
+from tests.livestub import real_live
 from host.calrun import calhandlers
 from host.served.reallive import RealLive
 from host.served.realstopgate import StopGate
@@ -125,7 +126,7 @@ def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monk
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
     monkeypatch.setattr(reallive.verbs, "stop_now_keys", lambda: frozenset({"stop-key"}))
     seen: dict = {}
-    live: Any = object.__new__(RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live.policy = SimpleNamespace(key=lambda m: "stop-key")
     live._admitted, live._stopped_here, live._stop_epoch, live._stops = {}, set(), 0, _t.Lock()
     live.inbox = SimpleNamespace(put=lambda page, msg: [])

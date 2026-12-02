@@ -8,6 +8,7 @@ refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."
 from __future__ import annotations
 
 import math
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -152,6 +153,27 @@ def ladder_status(live) -> dict:
 
 
 FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial finishes still running (a finish: ~260 ms measured, the Ladder's fsync)
+
+
+def start_finisher(live, fn) -> None:
+    """(reallive.hold) a trial's finish on a thread of its own, tracked in `live._finishers` under `live._finish_lock`: the list is rebuilt
+    (finished threads dropped) and the thread started under that one lock. Once the shutdown has closed the list (close_finishers), the finish
+    runs on the caller's thread instead: no thread starts after the join (round 9 nit 7)."""
+    with live._finish_lock:
+        if not live._finish_closed:
+            t = threading.Thread(target=fn, name="trial-finish", daemon=True)
+            live._finishers = [x for x in live._finishers if x.is_alive()] + [t]
+            t.start()
+            return
+    fn()
+
+
+def close_finishers(live) -> list:
+    """(the shutdown) closes the finish list and returns the threads it holds: they are joined (join_finishers), and no finish is started
+    after this (start_finisher runs it on its caller's thread)."""
+    with live._finish_lock:
+        live._finish_closed = True
+        return list(live._finishers)
 
 
 def join_finishers(threads) -> None:

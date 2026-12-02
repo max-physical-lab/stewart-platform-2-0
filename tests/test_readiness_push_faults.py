@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 
-from host.served import readypush, reallive, realframe
+from host.served import readypush, realframe
+from tests.livestub import real_live
 from host.session import modegate
 from tests.readiness_fixtures import _live, _session, _state  # noqa: F401 (_state is autouse)
 
@@ -44,7 +45,7 @@ def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
     monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
     monkeypatch.setattr(modegate, "report", lambda _live, _revs: (_ for _ in ()).throw(RuntimeError("broke")))
     out: list[dict] = []
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
     live.gate = SimpleNamespace(watched=True)
     live.session = _session("on")
@@ -177,7 +178,7 @@ def test_a_hostile_exception_in_the_frame_loop_does_not_kill_the_session(monkeyp
 
     monkeypatch.setattr(modegate, "report", boom)
     out: list[dict] = []
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
     live.gate = SimpleNamespace(watched=True)
     live.session = _session("on")

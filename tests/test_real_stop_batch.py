@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from host.contract import verbs
+from tests.livestub import real_live
 from host.link.linkcore import REPLY_TIMEOUT
 from host.served import reallive
 from host.served.realstops import StopQueue
@@ -41,7 +42,7 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
     monkeypatch.setattr(reallive.realcmd, "run", fake_run)
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"type": "refused", "to": page, "re": msg["type"], "message": why})
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live._out, live._stopped_here, live._stop_epoch, live._admitted = said.append, set(), 0, {}

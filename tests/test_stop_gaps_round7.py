@@ -14,10 +14,11 @@ from typing import Any, cast
 import numpy as np
 
 from host.calrun import calwrites
+from tests.livestub import real_live
 from host.camera import visioncal
 from host.cranklevel import rigverbs
 from host.contract import verbs
-from host.served import realcmd, reallive
+from host.served import realcmd
 from host.session import powerverb
 from tests.test_settle_failure import _engine
 
@@ -29,7 +30,7 @@ def test_a_stop_freezes_and_closes_before_its_epoch_is_bumped(monkeypatch):
     policy = verbs.policy_for("real")
     assert policy.key(stop_msg) in verbs.stop_now_keys(), "the probe message is not a Stop"
     seen: list[int] = []
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live._stop_epoch, live._stops, live._admitted, live._stopped_here = 0, threading.Lock(), {}, set()
     live._wake = threading.Event()
     live.policy = policy

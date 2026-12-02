@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from host.rules.excite import home as stream_home
+from tests.livestub import real_live
 from host.safety import certify
 from host.served import realmodes, realscripts
 
@@ -284,7 +285,7 @@ def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_be
     from host.contract import verbs
 
     assert verbs.stop_now_keys() == {("power", "stop"), ("stopScript", None)}
-    live: Any = object.__new__(reallive.RealLive)  # (a stub: the attributes command reads, set here)
+    live: Any = real_live(None, lambda msg: None)  # (a stub: the attributes command reads, set here)
     started: list = []
     live.policy, live._stop_epoch, live._stopped_here = verbs.policy_for("real"), 0, set()
     live._stops, live._wake = threading.Lock(), threading.Event()

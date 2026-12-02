@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from host.served import reallive
+from tests.livestub import real_live
 from host.safety import certify
 
 
@@ -26,7 +27,7 @@ class _Worker:
 
 def _live(ready):
     """A served session's start, with only what RealLive.start touches: its threads (none to run), and a session whose twin is `ready`."""
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, lambda msg: None)
     live.thread = threading.Thread(target=lambda: None)
     live._others, live.companions = [], []
     live.session = SimpleNamespace(machine=SimpleNamespace(), ready=ready)

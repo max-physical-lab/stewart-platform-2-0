@@ -11,7 +11,8 @@ import time
 import pytest
 
 from host.safety import recover as recover_mod
-from host.served import realcmd, reallive
+from tests.livestub import real_live
+from host.served import realcmd
 from host.session import powerverb, scriptverb, streamverb
 
 
@@ -43,7 +44,7 @@ class FakeCrank:
 
 
 def _live(crank):
-    live = object.__new__(reallive.RealLive)
+    live = real_live(None, lambda msg: None)
     live.crank, live._stop_epoch, live._cmd = crank, 0, threading.local()
     return live
 
