@@ -177,3 +177,9 @@
 
 <a id="stop-linearization"></a>
 - **Stop 不回滾：寫入在 Stop 的 hold 所取的那把鎖下原子完成（round 18 #207–#209、#212）**：一次 Stop 拆成兩步，admission（S 鎖下：epoch+1、token、凍結修正、關閉 Follow）與 run（G474 停機於任何鎖之外，之後 hold 才取寫入者的鎖 R）。寫入者呼叫 `StopAdmission.commit(epoch, lock, write)`，由 commit 自己取寫入者的鎖（R；crank 為 eng.lock）：先在 S 鎖下讀 epoch，再執行 `write()` 至結束，中間沒有第二次檢查、也沒有回滾路徑。線性化論證：(1) 寫入在 admission 之前就檢查過、或 admission 發生於檢查之後但 R 仍被持有時，寫入於 R 下完成，hold 等 R，故寫入線性化在 hold 之前；(2) 寫入晚於 admission，S 讀取即拒絕，什麼都不寫。因此沒有半寫狀態，也就沒有需要撤銷的東西。例外：非 Stop 的失敗（rezero 於 commit 前失敗）仍以 `_undo` 撤回 ORIGIN，而 `op.committed` 之後不撤。長任務（視覺校正、擬合、記錄）每次原子寫入前檢查 epoch，Stop 取消它們。守衛 `tests/test_write_path_guard.py` 只承認帶鎖參數的 `.commit(epoch, lock, write)`，不承認 `.check(`，也不承認沒有鎖的 commit；其極限見該檔 docstring。
+
+## Stop 的時序邊界（round 20 量測）
+- 量測：`live.command(stop)` 經 admission、`powerverb.power`，雙 rig 各 1000 次 Stop（共 2000），R 持有者為 3 個寫入執行緒（每次持 0–40 ms、間隔 0–10 ms）。機器為 stub：G474 的 stop 送出時刻由 `power("stop")` 打點，不含回覆等待。
+- admit → G474 stop 送出：crank p50 0.08 / p99 0.15 / max 0.20 ms；platform p50 0.07 / p99 0.15 / max 0.34 ms（保護邊界，必須 < 50 ms p99：達標）。
+- admit → 狀態套用（hold）與 admit → token 歸還：兩 rig 皆 p50 ≈ 43–45 ms、p99 ≈ 90–93 ms、max ≈ 130–148 ms。這段等待 R（`_stop_state` / `_platform_stop_hold` 執行緒），G474 已在前一步停止，所以只延後狀態套用，不影響保護。
+- 持鎖者長於 hold 的等待上界：R 被寫入者連續持有時，hold 執行緒可能落後數百 ms（未量到上界；寫入者間隔 0 時會飢餓）。
