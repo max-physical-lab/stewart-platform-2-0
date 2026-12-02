@@ -2,8 +2,9 @@
 // replay page's eyecam (web/replay/eyecam.js) and the control page's Camera panel (panels/camera.js). The pinhole and the shot
 // throttle are pure (eyeproj.js); the acrylic's refraction is not rendered. Only the machine and what it would see on it (a
 // ball: userData.inShot) are shot; over it, the host's detection (mark).
-// One WebGL context: rendered into the corner of the main canvas before the main view (viewer.addPass), copied out with
-// drawImage while the drawing buffer is valid; the main view then clears over it.
+// One WebGL context: the view is rendered into the corner of the main canvas just before the main view (viewer.addPass),
+// copied out with drawImage while the drawing buffer is still valid, then the main view clears over it. The pass may be the
+// draw that refreshes the shadow map, without what it hides: fine while nothing outside the model casts a shadow (ghost, heat: none).
 import { setVar } from './style.js';
 import { policy } from './policy.js';
 import { el } from './ui.js';
