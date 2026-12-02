@@ -1,9 +1,9 @@
 # Host-side build of the G474 firmware core (core/*.c: plain C99, no HAL): the unit tests (build/fwtest) and the
 # shared library the Python parity tests load (tests/test_g474c_*.py). The target firmware is built by PlatformIO
-# (platformio.ini). -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
+# (platformio.ini). -D_DEFAULT_SOURCE: glibc hides M_PI under strict -std=c99 (macOS does not), so Linux builds need it. -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
 # Python model does (the parity tests compare bits).
 CC ?= cc
-CFLAGS := -std=c99 -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -Itest $(CFLAGS)
+CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -Itest $(CFLAGS)
 B := build
 CORE := $(wildcard core/*.c)
 OBJ := $(CORE:core/%.c=$(B)/%.o)
