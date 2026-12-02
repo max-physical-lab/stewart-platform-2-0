@@ -5,7 +5,10 @@ crank-level rig; the machine off, on or stopped, with no fault; every leg within
 Then camd records the plate (POST /record, mode plate), the drives are enabled if they are off, and the poses run in blocks of PER_RUN, each
 block a traj from where the legs stand, through the crank engine (engine.start_run). A run that aborts is sent again (RETRIES); any other end
 stops and holds. The legs are released only at pose 0 (HOME_TOL); anywhere else they are stopped and held, and a person decides. camd stops,
-and link.json records the runs and how the record ended. The run is a thread; the verbs see it through `frame.cal` (not yet built)."""
+and link.json records the runs and how the record ended. The run is a thread; the verbs see it through `frame.cal` (not yet built).
+A Stop admitted after the record was admitted ends it `stopped` before it enables or starts any run (`Record._admitted`). The record's end
+(the release at pose 0, or the stop away from it) is not a drive start and is not voided by a Stop: a release is the safe direction, and
+a stop only holds."""
 
 from __future__ import annotations
 
