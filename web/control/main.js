@@ -21,7 +21,6 @@ import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
-import { settler } from './dragmath.js';
 import { makeGhost } from './ghost.js';
 import { hubSwitch } from './hubswitch.js';
 import { ask } from '../shared/inspect.js';
@@ -58,7 +57,9 @@ import { setWords, words } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
-import { adopter, askRanges, leader, machine, paused } from './sync.js';
+import { askRanges } from './sync.js';
+import { createModeController, isSlider } from './state/modeController.js';
+import { createTargetController } from './state/targetController.js';
 import { inflight } from './proto/inflight.js';
 import { certifyingOf } from './proto/certifying.js';
 import { has, targetHint } from './status.js';
@@ -77,37 +78,38 @@ function build(app, link, first) {
   const hubs = hubSwitch(); // top center: SIM | REAL, this tab's machine (hubswitch.js)
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     band: () => [bar?.root, hubs.root, lib?.fab] })); // the console, the switcher, Components: fixed, nothing laid over them
-  // mode: the page's; lead: whether its sliders are the host's target (what it asked the host: proto/inflight.js)
-  let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = []; const store = createPageState({ link: link.up(), ready: first.readiness }); // the shared facts (state/pageState.js)
-  const lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
+  let ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
+  const store = createPageState({ link: link.up(), ready: first.readiness }), modeOf = () => store.get().mode; // the shared facts (state/pageState.js)
+  const target = createTargetController({ streamTo: (p) => cmd.run(link.send, 'stream', null, { target: p }, (r) => refusals.refused(r)), paused: () => pause.paused(), retell: () => pose.retell(), ask: () => pose.ask() });
+  const { lead, wanted, built } = target; // the target as it agrees with the host (state/targetController.js)
 
   // ---- windows, in the order a phone stacks them ----
   // the one gate (gate/gate.js; facts read at each ask: the lease and the pause made above it; lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
   const gate = createGate(() => { const s = store.get(); return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, row: rowOf }; });
   const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
-  const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
+  const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate);
   let pose = null, inspect = null;
-  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); cmd.run(link.send, 'move', null, { target, speed }, (r) => refusals.refused(r)); },
+  const move = movePanel({ running: link.up, go: (at, speed) => { target.sentOwn(); cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r)); },
     getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
   pose = posePanel({
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
     onPose: () => inspect.onPose(),
     stream: (p) => stream(p), onDecided: () => move.decision(), // target.js decides when (Stream, the page leading); false: not sent (paused)
-    onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
+    onSettle: () => { if (slider(modeOf())) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
-      askRanges({ slider: slider(mode), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
+      askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
     },
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
-  const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
+  const slider = isSlider; // the target is the sliders'
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
-  const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && !sendWhy(),
-    why: () => (slider(mode) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
+  const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(modeOf()) && !sendWhy(),
+    why: () => (slider(modeOf()) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
@@ -126,59 +128,33 @@ function build(app, link, first) {
   document.body.append(pal.root); document.addEventListener('keydown', pal.shortcut);
   const { timeline, drives, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }); // panels/instruments.js
   pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
-  const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
-  attachDrag(app, camera, router, { active: () => slider(mode) && !sendWhy(), streaming: () => mode === 'stream', pose: () => pose.pose(),
+  attachDrag(app, camera, router, { active: () => slider(modeOf()) && !sendWhy(), streaming: () => modeOf() === 'stream', pose: () => pose.pose(),
     // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
     // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
-    onDrag: (p) => { pose.follow(p, mode === 'stream' && stream(p)); },
+    onDrag: (p) => { pose.follow(p, modeOf() === 'stream' && stream(p)); },
     // the drop: in Stream the host's walk decides where it ends (dropped: adopted, its walls asked then); in Move the target, settled
     onDrop: (p) => {
-      if (mode !== 'stream') { pose.set(p); return; }
+      if (modeOf() !== 'stream') { pose.set(p); return; }
       const sent = stream(p);
       pose.follow(p, sent);
-      if (sent) dropped.arm();
+      if (sent) target.armDrop(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
     } });
 
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
   const lock = () => { for (const w of W.values()) w.gate(); router.sync(); gate.changed(); }; // every window's locks, in the registry's order (WINDOW_IDS)
-  // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
-  // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
-  const stream = (p) => {
-    if (pause.paused()) return false;
-    dropped.cancel(); lead.sent(); adopt.sent(); cmd.run(link.send, 'stream', null, { target: p }, (r) => refusals.refused(r));
-    return true;
-  };
-  // the host's machine was built anew (another ball on any page, a reset, a restart after a failure): it is at pose 0
-  // with nobody's target. In Stream a page that leads tells its target again; one that does not takes the host's
-  const rebuilt = () => {
-    if (mode !== 'stream') return;
-    if (pose.leads()) pose.retell(); else adopt.enter(mode);
-  };
+  // the target's stream: paused, nothing is sent (state/targetController.js)
+  const stream = (p) => target.stream(p);
+  // the page's mode and its side effects on the windows (state/modeController.js; its table: tests/control_mode_controller.test.mjs)
+  const modeCtl = createModeController({ store, fx: {
+    pick: (m) => poseCtl.select(m), collision: (on) => collision.show(on, 'Streaming or Move'), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
+    nowReset: () => now.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(), inspectClear: () => inspect.clear(),
+    sendMode: (m) => cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)), // the send begins its wait (inflight.js)
+    hint: (m) => pose.hint(targetHint(m, sendWhy(m))), redraw: () => pose.redraw(), streaming: (on) => pose.streaming(on),
+    adoptEnter: (m) => target.enter(m), adoptDrop: () => target.drop(), idle: () => pose.idle(), leads: () => pose.leads(), retell: () => pose.retell() } });
   // m chosen here (send: tell the host) or on another page (shown only)
-  function setMode(m, send = true) {
-    if (m === mode) return;
-    mode = m;
-    store.setMode(m);
-    poseCtl.select(m); // its template: six axes (Stream, Move), the menu (Script), Auto's words, Hold's
-    collision.show(slider(m), 'Streaming or Move');
-    move.show(m === 'move');
-    catcher.show(m === 'balance');
-    now.reset('…');
-    move.cancel();
-    script.cancel();
-    if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
-    if (send) cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)); // the send begins its wait (inflight.js)
-    if (slider(m)) {
-      pose.hint(targetHint(m, sendWhy(m)));
-      pose.redraw(); // the target on the ghost and the sliders, its walls asked
-      pose.streaming(m === 'stream');
-      adopt.enter(m); // the host's target, from its first frame in m: nothing sent
-    } else {
-      pose.idle(); // the ghost is the host's target (frames): no slider question drawn over it
-      pose.streaming(false);
-      adopt.drop();
-    }
-  }
+  // the host's machine was built anew (another ball on any page, a reset, a restart after a failure): nobody's target there
+  const rebuilt = () => modeCtl.rebuilt();
+  const setMode = (m, send = true) => modeCtl.set(m, send);
 
   bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
     onGhost: (on) => ghost.visible(on && powered),
@@ -189,11 +165,11 @@ function build(app, link, first) {
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)
     console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(store.get().ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
-    target: { status: poseCtl.status, gate: () => { pose.lock(mode === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
+    target: { status: poseCtl.status, gate: () => { pose.lock(modeOf() === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(modeOf())) pose.hint(targetHint(modeOf(), sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { status: shadow.status, gate: () => {}, refused: (t) => shadow.refused(t) },
     calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => now.alert(t) }])),
   });
-  const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: () => mode });
+  const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf });
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
   const reload = reloadPrompt(); document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); desk.ready(); // bottom right
@@ -223,7 +199,7 @@ function build(app, link, first) {
           ball?.dispose(); plateTop = m.sim?.plateTop ?? null; ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
         }
         const want = modes.includes(m.mode) ? m.mode : 'idle'; sw.show(want); // the host's: a page never picks one on connect
-        mode = null; store.setMode(null); // the host may hold another mode than this page last chose: set it again
+        store.setMode(null); // the host may hold another mode than this page last chose: set it again
         setMode(want, false);
       },
       frame: (f) => { store.setPower(f.host.power ? f.host.power.state : 'on'); },
@@ -231,17 +207,14 @@ function build(app, link, first) {
     mode: { frame: (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
       const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
-      if (modes.includes(m) && m !== mode) { sw.show(m); setMode(m, false); }
+      if (modes.includes(m) && m !== modeOf()) { sw.show(m); setMode(m, false); }
     } },
     pause: { frame: (f) => {
       if (!f.sim) return;
       const was = pause.paused();
       bar.frame(f.k, f.sim.rtMax ?? null);
       pause.frame(f);
-      if (was && !pause.paused()) { // resumed: the target again (target.js tells it if the page leads), the walls asked meanwhile
-        if (mode === 'stream') pose.retell();
-        if (wanted.take()) pose.ask();
-      }
+      if (was && !pause.paused()) target.resumed(modeOf()); // the target again (a page that leads tells it), the walls asked meanwhile
     } },
     refusals: { frame: () => refusals.frame() },
     world: { frame: (f) => { if (f.sim && built.see(f)) rebuilt(); } },
@@ -253,19 +226,16 @@ function build(app, link, first) {
         shown = { pose: drawn, joints };
       }
     } },
+    // the sliders' target from the host's frame (state/targetController.js frame: whose it is, a settled drop, the ghost); applied here
     adopt: { frame: (f) => {
-      const host = f.host, on = isOn(f);
-      // this page's sliders are the target (in Move also before any page's Go: the host's own is only where it holds; "at target" there said a collapsed machine had arrived)
-      const mine = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
-      const took = slider(mode) && on ? adopt.see(host, mine) : null;
-      if (took) pose.adopt(took);
-      const settled = mode === 'stream' && on ? dropped.see(host.walking ? null : host.target) : null;
-      if (settled && settled.some((x, k) => Math.abs(x - pose.pose()[k]) > 1e-6)) pose.adopt(settled);
-      if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
+      const d = target.frame(f.host, { mode: modeOf(), on: isOn(f), current: pose.pose() });
+      if (d.adopt) pose.adopt(d.adopt);
+      if (d.settle) pose.adopt(d.settle);
+      if (d.ghost) ghost.place(d.ghost[0], d.ghost[1]); // in Stream and Move the sliders are the target (adopted when the host's)
     } },
     ball: { frame: (f) => { if (ball && f.sim) { ball.set(f.sim.ball, f.sim.kind, f.sim.radius); ball.estimate(f.host.est, f.base.pose); } } },
     instruments: { frame: (f) => {
-      sample(f, f.host, slider(mode) ? pose.pose() : f.host.target, mode, h); // the feed, then the instruments' numbers
+      sample(f, f.host, slider(modeOf()) ? pose.pose() : f.host.target, modeOf(), h); // the feed, then the instruments' numbers
       move.progress(f.host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)
       script.frame(f);
     } },

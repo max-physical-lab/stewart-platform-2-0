@@ -76,7 +76,7 @@ test('the plate drag streams every pointer pose itself, before follow(): no Stre
   // follow(p) is ok would stop streaming sure poses. The contract: stream(p) first, its `sent` passed to follow.
   const main = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
   assert.doesNotMatch(main, /(follow|set)\([^)]*\)\.ok/, 'a Stream send gated on follow()/set() .ok');
-  assert.match(main, /pose\.follow\(p, mode === 'stream' && stream\(p\)\)/); // onDrag: streamed, then followed
+  assert.match(main, /pose\.follow\(p, modeOf\(\) === 'stream' && stream\(p\)\)/); // onDrag: streamed, then followed
 });
 
 test('machine: a new one is another kind of ball or a clock gone back (or a restart said so), not a reconnect or a frame on', () => {
