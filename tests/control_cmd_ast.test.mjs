@@ -10,6 +10,12 @@
 // with a non-literal key in Object.fromEntries or a Map. Each of those in web/control is either a message builder's own key (ALLOW below,
 // each with its reason) or it is a list of a page's own state (an index, a window id), and it is not a message.
 // Strings and comments that only name a type, reading `m.type`, and destructuring `{ type }` from a value are not messages.
+// Out of scope BY DESIGN (round 5): the guard stops an ACCIDENTAL hand-written message, not an adversary, so these are documented, not chased:
+//   import() of a data: URL; a member named by concatenation (window['ev' + 'al']); JSON text whose key is a placeholder inside a
+//   template (JSON.parse(`{${k}:1}`)); Object.fromEntries(keys.map(...)) (the pairs come from a call, not a literal pair); a timer given
+//   a variable that holds text (a syntax walk does not know its type); a per-file exact-text allowance (DYNAMIC_ALLOW matches a file's
+//   text, not each site). THE GUARD COVERS THE WEBSOCKET COMMAND PATH: a message that reaches link.send through cmd.run or a row's builder.
+//   The direct fetch('./api/...') calls (shared/inspect.js, web/shared/boot.js) are a separate HTTP path and are not read here.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -22,7 +28,7 @@ const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 const TYPE_ALLOW = {
   'verbmsg.js': 'the one builder: msg = { type: row.type, ... } copies the verb row\'s own type (an expression, never a literal)',
 };
-// the legitimate dynamic keys, by file and the exact source of the member or key (a reason of 20+ characters each; a stale entry fails)
+// the legitimate dynamic keys, by file and the exact source of the member or key (a reason of 40+ characters each; a stale entry fails)
 const REASON_MIN = 40; // a reason says why, in a sentence: shorter is refused (the allowances' check below)
 const reasonOk = (r) => typeof r === 'string' && r.length >= REASON_MIN;
 const DYNAMIC_ALLOW = {
@@ -153,6 +159,8 @@ export function rawMessages(src, file = '') {
       if (JSON_TYPE_KEY.test(unescapeJson(spelled(leaves)))) add(node, 'JSON text with a type key (a string chain)');
     } else if (node.type === 'Identifier' && CODE_NAMES.has(node.name)) {
       add(node, 'code built from text (eval, Function): a reference to it can make a message as code');
+    } else if (node.type === 'MemberExpression' && memberName(node) === 'constructor') { // a call, a new, a read: Function is reached through it
+      add(node, 'a .constructor member: Function is reached through it (code from text)');
     } else if (node.type === 'MemberExpression' && CODE_NAMES.has(memberName(node))) {
       add(node, 'code built from text (eval, Function): a member that names it can make a message as code');
     } else if (node.type === 'Literal' && typeof node.value === 'string' && !inChain.has(node)) {
@@ -384,4 +392,25 @@ test('the three false-positive forms (a swap, a counter, JSON of storage) are dy
   const stored = hitsOf('const v = JSON.parse(localStorage.getItem(KEY));');
   assert.deepEqual(stored.map((h) => h.full), ['JSON.parse(localStorage.getItem(KEY))']);
   for (const h of [...swap, ...count, ...stored]) assert.ok(DYNAMIC.test(h.why), `${h.why} is a route DYNAMIC_ALLOW can take by its text`);
+});
+
+// Round 5 (review): Function reached through any .constructor (an arrow's, a class's), and a timer given a concatenated text
+test('the scan reads Function reached through any .constructor: a call, a new, a read, a computed name', () => {
+  const evasions = [
+    "(()=>{}).constructor('return 1')();", // the arrow's constructor is Function
+    "(function(){}).constructor('send(1)')();",
+    "new (()=>{}).constructor('return 1');",
+    "const F = (()=>{}).constructor; F('return 1');", // an alias read from the member
+    "(()=>{})['constructor']('return 1')();", // a computed name
+    "const C = x.constructor;", // any read of the member
+  ];
+  for (const f of evasions) assert.ok(hitsOf(f).length >= 1, `not read: ${f}`);
+  assert.deepEqual(hitsOf('class C { constructor(a) { this.a = a; } }'), [], 'a class’s constructor method is not a member read');
+});
+
+test('a timer given a concatenated text is read: its code is a string built at run time', () => {
+  assert.ok(hitsOf("setTimeout('send(' + y + ')', 0);").length >= 1, 'a string + variable');
+  assert.ok(hitsOf("setInterval('x' + y, 9);").length >= 1, 'a variable + string');
+  assert.ok(hitsOf('setTimeout(`send(${x})`, 0);').length >= 1, 'a template');
+  assert.deepEqual(hitsOf('setTimeout(() => send(1), 0);'), [], 'a function given to a timer is not text');
 });
