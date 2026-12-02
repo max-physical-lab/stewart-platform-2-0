@@ -298,3 +298,20 @@ test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after 
   assert.equal(stops(), 4, 'a refused Stop does not collapse the next press');
   assert.equal(busy(run), true, 'Run still asks: Stop did not end it');
 });
+
+test('Run: a second press the store holds back keeps the certification the frames showed (cleared only by a Run that is sent)', () => {
+  const sent = [];
+  const c = scriptCard((m) => sent.push(m));
+  c.configure({ sway: 'sways' });
+  const run = byVerb(c.root, 'script');
+  click(run);
+  const cert = (p) => ({ host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'certify', percent: p } } });
+  confirmed(cert(35));
+  c.frame(cert(35));
+  assert.equal(run.textContent, 'planning… 35 %');
+  click(run); // held back: not sent again
+  assert.equal(sent.length, 1);
+  assert.equal(run.textContent, 'planning… 35 %', 'the press changed nothing on the card');
+  c.frame(cert(60)); // the next frame's percent is what it shows
+  assert.equal(run.textContent, 'planning… 60 %');
+});

@@ -30,8 +30,8 @@ export function scriptCard(send) {
   function run() {
     mine = pick.get() ?? '';
     status.set('');
-    cert = null;
-    cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message)); // a Run already waiting is not sent again (inflight)
+    // the certification shown stays until a Run is sent: a press the store holds back (a Run already waiting) changes nothing on the card
+    if (cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message))) cert = null;
   }
   function stop() {
     mine = null; // nothing loops after a Stop, whoever started the script
