@@ -10,7 +10,7 @@ import { defineWindow, makeBinder, ownerIndex, route, routeIn, statusSlot } from
 import { defaultOf, groupsOf, WINDOWS, WINDOW_IDS } from '../web/control/window/registry.js';
 import { makeRefusals } from '../web/control/refusals.js';
 
-const { win } = await buildPage();
+const { win, api } = await buildPage();
 const W = win.W;
 
 test('every registry window is bound on the page, in registry order, with gate, refused and a status slot', () => {
@@ -183,11 +183,11 @@ test('the page\'s desk windows take a size from their layout (the fit may step o
   for (const w of [win.collision, win.catcher.card.win]) assert.ok(['s', 'm', 'l'].includes(w.size()), `size ${w.size()}`);
 });
 
-test('lock() calls every window\'s gate, in the registry order (each gate spied: W\'s entries are replaced by wrapped copies, then restored)', () => {
+test('a change of the gate\'s facts calls every window\'s gate, in the registry order (each gate spied: W\'s entries are replaced by wrapped copies, then restored)', () => {
   const calls = [], originals = [...W];
   try {
     for (const [id, w] of originals) W.set(id, { ...w, gate: () => { calls.push(id); w.gate(); } });
-    win.lock();
+    api.down('gate test'); // the link fact changes: the page's subscriber calls lock() (main.js)
   } finally {
     for (const [id, w] of originals) W.set(id, w);
   }

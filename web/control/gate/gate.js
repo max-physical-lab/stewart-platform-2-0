@@ -78,5 +78,9 @@ export function createGate(facts) {
   };
 }
 
+// The facts the page's gate reads (main.js createGate), as the page's shared state holds them (state/pageState.js). session: each hello
+// (its verb rows may differ); a change of any field re-applies the locks (main.js subscribes with it).
+export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session });
+
 // a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
 export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => null }));

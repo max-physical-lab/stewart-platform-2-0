@@ -30,7 +30,7 @@ import { fail } from './loader.js';
 import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from './modebar.js';
-import { createGate } from './gate/gate.js';
+import { createGate, gateFacts } from './gate/gate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
@@ -67,6 +67,7 @@ import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { legsPanel } from './panels/legs.js';
 import { busFrom } from './bus.js';
+import { createPageState } from './state/pageState.js';
 const BOTH = new URLSearchParams(location.search).get('view') === 'both'; // the real machine and its shadow side by side (host/tools/hubs.py views)
 function build(app, link, first) {
   const twin = BOTH ? twinBeside(app) : null; // Both: the shadow as a whole machine beside this one (compare/twin.js)
@@ -77,15 +78,14 @@ function build(app, link, first) {
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     band: () => [bar?.root, hubs.root, lib?.fab] })); // the console, the switcher, Components: fixed, nothing laid over them
   // mode: the page's; lead: whether its sliders are the host's target (what it asked the host: proto/inflight.js)
-  let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
-  let powerState = 'on', off = false, ready = first.readiness; // the power as the host reports it (hello, then frames): off is not on; which modes may run (hello, readiness)
+  let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = []; const store = createPageState({ link: link.up(), ready: first.readiness }); // the shared facts (state/pageState.js)
   const lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
   // ---- windows, in the order a phone stacks them ----
   // the one gate (gate/gate.js; facts read at each ask: the lease and the pause made above it; lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
-  const gate = createGate(() => ({ up: link.up(), paused: pause.paused(), off, state: powerState, lead: lease.view().lead, readiness: ready, row: rowOf }));
+  const gate = createGate(() => { const s = store.get(); return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, row: rowOf }; });
   const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
-  const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => lock() }); // the session's: every page shows it
+  const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
   const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate);
@@ -158,6 +158,7 @@ function build(app, link, first) {
   function setMode(m, send = true) {
     if (m === mode) return;
     mode = m;
+    store.setMode(m);
     poseCtl.select(m); // its template: six axes (Stream, Move), the menu (Script), Auto's words, Hold's
     collision.show(slider(m), 'Streaming or Move');
     move.show(m === 'move');
@@ -186,20 +187,18 @@ function build(app, link, first) {
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)
-    console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
+    console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(store.get().ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
     target: { status: poseCtl.status, gate: () => { pose.lock(mode === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { status: shadow.status, gate: () => {}, refused: (t) => shadow.refused(t) },
     calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => now.alert(t) }])),
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: () => mode });
-  const reload = reloadPrompt();
-  document.body.append(pause.badge, reload.root);
-  viewCube(app.v, camera); // bottom right
-  desk.ready();
+  store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
+  const reload = reloadPrompt(); document.body.append(pause.badge, reload.root);
+  viewCube(app.v, camera); desk.ready(); // bottom right
   let refit = () => {};
-  const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() });
-  refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
+  const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() }); refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
   const isOn = (f) => !f.host.power || f.host.power.state === 'on'; // off: no target to show, nothing to drive
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
@@ -207,9 +206,9 @@ function build(app, link, first) {
     reload: { hello: (m) => reload.hello(m.build) },
     words: { hello: (m) => { h = m; setWords(m); sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`); poseCtl.hello(m.modes); } },
     lead: { hello: (m) => lead.hello(m.you) },
-    modes: { hello: (m) => { modes = modeNames(m); ready = adoptHello(m); } }, // hello.modes: the host's registry (host/contract/modereg.py MODES)
+    modes: { hello: (m) => { modes = modeNames(m); store.setReady(adoptHello(m)); } }, // hello.modes: the host's registry (host/contract/modereg.py MODES)
     verbs: { hello: (m) => setVerbs(m.verbs) }, // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
-    lease: { hello: (m) => { lease.hello(m); pill.hello(m); }, frame: (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); } },
+    lease: { hello: (m) => { lease.hello(m); pill.hello(m); store.setLease(lease.view().lead); }, frame: (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); store.setLease(lease.view().lead); } },
     power: { hello: (m) => power.hello(m), frame: (f) => power.frame(f.host.power, f.power_can) }, // host/safety/powerrules.py
     inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them
     pitcher: { hello: (m) => catcher.card.win.show(!!has(m, 'sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
@@ -219,15 +218,15 @@ function build(app, link, first) {
     'sim-windows': { hello: (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
     gate: { // the power as the host says it is before the first frame; then the gate, the ball, the mode
       hello: (m) => {
-        powerState = m.power || 'on'; off = powerState !== 'on'; lock();
+        store.setPower(m.power || 'on'); store.setHello(m); // a session is a change: the locks follow (the gate's subscriber)
         if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
           ball?.dispose(); plateTop = m.sim?.plateTop ?? null; ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
         }
         const want = modes.includes(m.mode) ? m.mode : 'idle'; sw.show(want); // the host's: a page never picks one on connect
-        mode = null; // the host may hold another mode than this page last chose: set it again
+        mode = null; store.setMode(null); // the host may hold another mode than this page last chose: set it again
         setMode(want, false);
       },
-      frame: (f) => { powerState = f.host.power ? f.host.power.state : 'on'; off = powerState !== 'on'; lock(); },
+      frame: (f) => { store.setPower(f.host.power ? f.host.power.state : 'on'); },
     },
     mode: { frame: (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
       const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);
@@ -275,12 +274,13 @@ function build(app, link, first) {
 
   return {
     hello: (m) => bus.hello(m), // every (re)connect: the session may be new, or another page's
-    frame: (f) => bus.frame(f), lock, // (lock: the link is back, start.js)
+    frame: (f) => bus.frame(f),
+    linkUp: () => store.setLink(true), // the line is back (start.js): the gate's locks follow
     planned: (p) => move.planned(p), // this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
     preview: (t) => catcher.preview(t), // this page's aim
-    readiness: (r) => { ready = newer(ready, r); lock(); }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
+    readiness: (r) => { store.setReady(newer(store.get().ready, r)); }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
     cal: (m) => calib.reply(m), // the host's cal reads and calrun replies (calibrate/panel.js)
     trial: (t) => now.alert(`trial ${t.stage} ${t.mode} ${t.ended}: ${t.ok ? 'passed' : 'not passed'}`), // the Now panel's line, every page
     recorded: (r) => now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`), // every page: the file is written
@@ -289,7 +289,7 @@ function build(app, link, first) {
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
       if (e.restarted) built.restarted(); // its first frame is the new machine's: rebuilt()
     },
-    down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); lock(); },
+    down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); store.setLink(false); },
   };
 }
 

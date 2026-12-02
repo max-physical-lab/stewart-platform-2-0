@@ -95,7 +95,7 @@ test('after a reconnect a hello with a lower rev replaces the stale document (ad
 // shadowing) makes the wiring unreadable and fails the pin. Deliberate evasion beyond these rules is out of scope: the pins guard
 // against accidental loss of wiring, not against a reader writing declarations to fool them.
 const RUNS_OUT = new Set(['ReturnStatement', 'ThrowStatement', 'BreakStatement', 'ContinueStatement']);
-const NAMES = new Set(['readiness', 'ui', 'ready', 'link']);
+const NAMES = new Set(['readiness', 'ui', 'store', 'link']);
 const parseText = (text) => parse(text, OPTS);
 const fnNamed = (ast, name) => ast.body.find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name)
   ?? ast.body.flatMap((n) => (n.type === 'ExportNamedDeclaration' && n.declaration ? [n.declaration] : []))
@@ -169,8 +169,9 @@ function mainWiring(text) {
   // the windows' steps (main.js `const steps`): the modes' hello is its fn (the order and stage are window/registry.js BUS)
   const steps = direct(build.body).find((s) => s.type === 'VariableDeclaration' && s.declarations[0]?.id?.name === 'steps');
   const handler = propOf(propOf(steps?.declarations[0].init, 'modes'), 'hello');
-  return fnStmts(handler).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'AssignmentExpression'
-    && s.expression.left.name === 'ready' && callee(s.expression.right) === 'adoptHello');
+  // store.setReady(adoptHello(m)): the page's shared state holds the readiness (state/pageState.js)
+  return fnStmts(handler).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'CallExpression'
+    && s.expression.callee.property?.name === 'setReady' && callee(s.expression.arguments[0]) === 'adoptHello');
 }
 
 test('wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)', () => {
@@ -187,7 +188,7 @@ test('wiring (main.js): the modes hello adopts the document (adoptHello), as a r
 const ACCEPTED = "export async function start(build) { const link = makeLink({ onHello: function (h) { readiness?.hello(); }, onReadiness: (r) => { readiness.push(r); } }); ui.hello(hello); readiness.built(ui); }";
 test('accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring', () => {
   assert.deepEqual(startWiring(ACCEPTED), { hello: true, push: true, built: true });
-  const main = "export async function build() { const steps = { modes: { hello: function (m) { modes = modeNames(m); ready = adoptHello(m); } } }; }";
+  const main = "export async function build() { const steps = { modes: { hello: function (m) { modes = modeNames(m); store.setReady(adoptHello(m)); } } }; }";
   assert.ok(mainWiring(main));
 });
 
@@ -215,7 +216,7 @@ test('a second makeLink (a dummy first, the real one unwired) is no wiring at al
   const text = "export async function start(build) { const dummy = makeLink({ onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); readiness.built(ui); }";
   assert.deepEqual(startWiring(text), { hello: false, push: false, built: true });
 });
-test('main.js: a local `let ready` shadowing the adoption fails the pin', () => {
-  const main = "export async function build() { let ready = null; const steps = { modes: { hello: (m) => { let ready = 0; modes = modeNames(m); ready = adoptHello(m); } } }; }";
+test('main.js: a local `store` shadowing the page state fails the pin', () => {
+  const main = "export async function build() { const store = null; const steps = { modes: { hello: (m) => { let store = 0; modes = modeNames(m); store.setReady(adoptHello(m)); } } }; }";
   assert.equal(mainWiring(main), false);
 });

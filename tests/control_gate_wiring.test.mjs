@@ -246,9 +246,9 @@ test('main.js: lock() calls the gate\'s changed() (every page change repaints th
   assert.ok(/gate\.changed\(\)/.test(body), 'lock() calls gate.changed()');
 });
 
-test('start.js: the link coming back calls the page\'s lock, so a Stop is not left locked until the hello', () => {
+test('start.js: the link coming back sets the page\'s link fact (the gate\'s subscriber re-locks), so a Stop is not left locked until the hello', () => {
   const src = readFileSync(join(CONTROL, 'start.js'), 'utf8');
-  assert.ok(/onOpen: tell\(\(\) => \{[^}]*ui\?\.lock\(\)/.test(src), 'onOpen calls ui.lock()');
+  assert.ok(/onOpen: tell\(\(\) => \{[^}]*ui\?\.linkUp\(\)/.test(src), 'onOpen calls ui.linkUp()');
 });
 
 test('the script loop stops with the gate\'s reason, and sends no Run, while the gate holds the Run (paused)', () => {
