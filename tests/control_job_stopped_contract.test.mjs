@@ -1,6 +1,6 @@
 // The job_stopped message agrees across the three places that name it: the host's schema definition (host/schema/page.schema.json
 // $defs.job_stopped), the link's dispatch (web/control/link.js, onJobStopped), and the page's reads (the card's line, job.js; the
-// registry's owner, window/registry.js; the calibrate window's event, page.js). A field the card reads that the schema lacks, or a
+// registry's owner, web/control/window/registry.js; the calibrate window's event, web/control/page.js). A field the card reads that the schema lacks, or a
 // dispatch the link does not make, fails here.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
