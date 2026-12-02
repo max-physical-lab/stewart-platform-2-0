@@ -7,6 +7,8 @@ from __future__ import annotations
 import threading
 import time
 
+import pytest
+
 from host.cranklevel import rigverbs
 from host.contract import verbs
 from host.served import reallive
@@ -156,3 +158,60 @@ def test_a_busy_lock_stop_is_pending_until_its_thread_applies_it_and_returns_bou
             t.join(5)
     assert live.stop_pending() is False, "the waiting Stop's thread did not give its pending state back"
     assert eng.applied == ["stop"], "the waiting Stop was not applied"
+
+
+def test_a_busy_lock_stop_whose_zero_is_not_saved_is_said_to_every_page(monkeypatch):
+    """Round 9 BLOCK 3: the verb returned before the state was applied (the zero held the lock), so the refusal of an unsaved zero is said by
+    the thread that applies it, to every page; the fast path says it as the verb's refusal (pinned by test_settle_failure)."""
+    eng = _Eng()
+
+    def refuse():
+        raise ValueError("Stop: the machine is stopped, but the trim's zero was not saved (disk full)")
+
+    eng.settle_refusal = refuse
+    live, said = _live(monkeypatch, eng)
+    held, release = threading.Event(), threading.Event()
+
+    def zero():
+        with eng.lock:
+            held.set()
+            release.wait(5)
+
+    threading.Thread(target=zero, daemon=True).start()
+    assert held.wait(5)
+    powerverb.power(live, dict(STOP))  # the busy path: returns, the state is applied on the thread
+    release.set()
+    for t in threading.enumerate():
+        if t.name == "crank-stop-state":
+            t.join(5)
+    assert any(m.get("type") == "error" and "was not saved" in m.get("message", "") for m in said), (
+        "the busy-lock Stop's unsaved zero was never said (a silent normal completion)")
+
+
+def test_a_stop_thread_that_does_not_start_gives_its_token_back_and_the_verb_is_refused(monkeypatch):
+    """Round 9 nit 8: a busy-lock Stop whose thread cannot start applies nothing: its pending token goes back at once (the Stop is not pending
+    for good) and the error is the verb's refusal, not swallowed."""
+    eng = _Eng()
+    live, _ = _live(monkeypatch, eng)
+    held, release = threading.Event(), threading.Event()
+
+    def zero():
+        with eng.lock:
+            held.set()
+            release.wait(5)
+
+    threading.Thread(target=zero, daemon=True).start()
+    assert held.wait(5)
+
+    class NoStart:
+        def __init__(self, *a, **k):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(powerverb.threading, "Thread", NoStart)
+    with pytest.raises(RuntimeError, match="can't start new thread"):
+        powerverb.power(live, dict(STOP))
+    assert live.stop_pending() is False, "a Stop whose thread never started stays pending"
+    release.set()
