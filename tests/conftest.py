@@ -1,8 +1,11 @@
 """Fixtures for tests that need the built assets (`npm run build`) or node."""
 
+import functools
 import json
 import os
+import shutil
 import struct
+import subprocess
 import sys
 
 # One BLAS summation order on every machine, set before numpy loads (a multithreaded BLAS sums in an order
@@ -18,7 +21,6 @@ import pytest
 from tests.built import _built, model_path
 
 ROOT = Path(__file__).resolve().parent.parent
-
 
 
 def _uses_plant(args: list[str]) -> bool:
@@ -54,6 +56,7 @@ def pytest_configure(config) -> None:
     _raise_fd_limit()
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
         from tests.kernwarm import ensure
+
         if _uses_plant(config.args):
             ensure()
 
@@ -63,6 +66,7 @@ def js_meshes():
     """A JS-parity module's decisions at the JS's mesh margin (tests/jsfixture.py js_meshes):
     `pytestmark = pytest.mark.usefixtures("js_meshes")`."""
     from tests import jsfixture
+
     yield from jsfixture.js_meshes()
 
 
@@ -92,6 +96,7 @@ def _no_lane_left_running(request):
     yield
     if tmp is not None:
         from tests.lane_harness import reap
+
         reap(tmp)
 
 
@@ -100,6 +105,7 @@ def pytest_xdist_auto_num_workers(config) -> int:
     """`-n auto` (npm test): the cores idle now (space/cores.py); one is no
     workers at all, the suite in this process."""
     from space.cores import workers
+
     n = workers()
     return n if n > 1 else 0
 
@@ -107,6 +113,7 @@ def pytest_xdist_auto_num_workers(config) -> int:
 def _walls() -> list:
     """The wall's child processes (host/safety/wallgate.py: a background session's, one per Safety) still alive."""
     import multiprocessing
+
     return [p for p in multiprocessing.active_children() if p.name == "wall"]
 
 
@@ -138,6 +145,7 @@ def _no_emulator_left_running():
 def golf_offset_run() -> dict:
     """evals.record.record('golf', 'offset'): ~3 s of simulation, read by several modules (never changed by them)."""
     from evals.record import record
+
     return record("golf", "offset")
 
 
@@ -180,6 +188,7 @@ def platform_ik(rig_json):
     commands it); transforms {R: row-major 9, t} mm, bodies[leg][k] the chain
     body k (crank … mount) on its forward chain."""
     from space.tracked_platform import Platform
+
     P = Platform(rig_json)
     T = lambda R, t: {"R": np.asarray(R).reshape(9).tolist(), "t": np.asarray(t).tolist()}
 
@@ -189,10 +198,20 @@ def platform_ik(rig_json):
             P.reset()
             r = P.solve(pose)
             R, t = r.bodies
-            solved.append({"pose": list(pose), "ok": bool(r.ok), "legs": r.legs_ok.tolist(),
-                           "crankDeg": r.crank_deg.tolist(), "Tp": T(*r.Tp), "plate": T(*r.plate), "q": r.q.tolist(),
-                           "bodies": [[T(R[i, k], t[i, k]) for k in range(6)] for i in range(6)]})
+            solved.append(
+                {
+                    "pose": list(pose),
+                    "ok": bool(r.ok),
+                    "legs": r.legs_ok.tolist(),
+                    "crankDeg": r.crank_deg.tolist(),
+                    "Tp": T(*r.Tp),
+                    "plate": T(*r.plate),
+                    "q": r.q.tolist(),
+                    "bodies": [[T(R[i, k], t[i, k]) for k in range(6)] for i in range(6)],
+                }
+            )
         return {"homeQ": P.home_q.tolist(), "solved": solved}
+
     return run
 
 
@@ -204,7 +223,7 @@ def glb_vertices() -> dict:
     off, chunks = 12, {}
     while off < length:
         n, kind = struct.unpack_from("<I4s", data, off)
-        chunks[kind] = data[off + 8:off + 8 + n]
+        chunks[kind] = data[off + 8 : off + 8 + n]
         off += 8 + n
     gltf, blob = json.loads(chunks[b"JSON"]), chunks[b"BIN\x00"]
     out = {}
@@ -222,8 +241,34 @@ def glb_vertices() -> dict:
     return out
 
 
+FELIX_SSH = os.environ.get("SP2_FELIX_SSH", "chenliangyu@100.118.39.104")  # felix's tailnet address (docs/entrypoints.md)
+
+
+@functools.cache
+def _host_has(kind: str) -> str | None:
+    """The reason this host lacks the capability `kind`, or None when it has it (a cached probe: one per run)."""
+    if kind == "macos":
+        return None if sys.platform == "darwin" else f"this host is {sys.platform}, not darwin"
+    if kind not in ("ssh", "felix"):
+        raise ValueError(f"needs_host: unknown capability {kind!r} (macos, ssh, felix)")
+    if shutil.which("ssh") is None or not (Path.home() / ".ssh" / "id_ed25519").exists():
+        return "no ssh client or no ~/.ssh/id_ed25519"
+    if kind == "ssh":
+        return None
+    probe = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", FELIX_SSH, "true"], capture_output=True)
+    return None if probe.returncode == 0 else f"felix does not answer over ssh ({FELIX_SSH})"
+
+
 def pytest_collection_modifyitems(items):
-    """The slow tier (npm test only) gets an hour per test unless it names its own; every other test pyproject's `timeout`."""
+    """The slow tier (npm test only) gets an hour per test unless it names its own; every other test pyproject's `timeout`. A test marked
+    `needs_host(kind, why)` runs only where the host has `kind` (macos, ssh, felix); elsewhere it is skipped with the missing capability named."""
     for item in items:
         if item.get_closest_marker("slow") and not item.get_closest_marker("timeout"):
             item.add_marker(pytest.mark.timeout(3600))
+        for mark in item.iter_markers("needs_host"):
+            kind = mark.args[0]
+            why = _host_has(kind)
+            if why is not None:
+                detail = f" ({mark.args[1]})" if len(mark.args) > 1 else ""
+                item.add_marker(pytest.mark.skip(reason=f"needs the {kind} host capability{detail}: {why}"))
+                break

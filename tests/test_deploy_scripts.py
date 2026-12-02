@@ -35,12 +35,14 @@ def test_plist_templates_render_and_lint(tmp_path):
             assert p["KeepAlive"] == {"SuccessfulExit": False} and p["ExitTimeOut"] == 60 and p["RunAtLoad"]
             assert p["ThrottleInterval"] == (30 if svc == "real" else 10)
             assert p["StandardErrorPath"] == f"/Users/someone/sp2-state/logs/{svc}.err.log"
-        if sys.platform == "darwin":
-            f = tmp_path / f"{svc}.plist"
-            f.write_text(text)
-            assert subprocess.run(["plutil", "-lint", str(f)], capture_output=True).returncode == 0, svc
-    if sys.platform != "darwin":
-        pytest.skip("plutil -lint is macOS's; the plists were parsed with plistlib only")
+
+
+@pytest.mark.needs_host("macos", "plutil -lint is macOS's: the rendered plists must lint there")
+def test_plist_templates_lint_with_plutil(tmp_path):
+    for svc in SERVICES:
+        f = tmp_path / f"{svc}.plist"
+        f.write_text(render(svc))
+        assert subprocess.run(["plutil", "-lint", str(f)], capture_output=True).returncode == 0, svc
 
 
 def shims(tmp: Path, **scripts: str) -> dict:

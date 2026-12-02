@@ -51,6 +51,7 @@ timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instea
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
     "golden: compares against a digest or number recorded per platform (tests/goldens/<source.float_env.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips. Applied by the plugin to every test that requests the `golden` fixture (e.g. test_g474c_dsp.py)",
+    "needs_host(kind, why=''): the test runs a host's own tool or service: kind macos (a darwin-only program: plutil, launchctl, lockf(1) as the platform has it), ssh (an ssh client and ~/.ssh/id_ed25519), felix (felix answering over ssh). Skipped where the host lacks the kind, the skip reason naming the missing capability. Only for tests that cannot run without the capability; a test with a portable fallback carries no marker",
     "timing: RTF or wall-time measurement: only oscar's clock counts (tools/rtf.sh); never moved to the other Mac (tools/lane-pin.sh). A test that asserts a speed (a latency claim: a wall bound of a few multiples of a named latency or budget) carries this marker. The wall bounds in unmarked tests are hang or detach guards (a multiple of a named budget, up to 500x), never speed claims",
 ]
 
