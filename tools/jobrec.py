@@ -49,6 +49,15 @@ def lane_request() -> list[str] | None:
     return ["sh", "tools/lane.sh", "-m", req[0], req[1]] if len(req) == 2 else None
 
 
+def resumes_of(resume_of: str | None) -> int:
+    """The chain count a run resumed from `resume_of` carries: that record's count plus one; 0 for a first run. Stored in the record, so the
+    relaunched runner's own write (start) keeps it: the cap in resume() counts the chain, not one relaunch."""
+    if not resume_of:
+        return 0
+    old = load(resume_of)
+    return (old.get("resumes", 0) if old else 0) + 1
+
+
 def make_id(name: str, sha: str) -> str:
     return f"{name}-{sha[:12]}-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
 
@@ -104,7 +113,8 @@ def start(name: str, sha: str, cwd: Path, status: Path, argv: list[str], lane: s
     rec = {"id": rid or make_id(name, sha), "name": name, "sha": sha, "cwd": str(cwd), "status": str(status),
            "argv": argv + tail(name), "lane": lane, "from": first, "state": state,
            "pid": pid, "pid_started": leader_start(pid), "boot": boot_time(), "started": round(time.time(), 1),
-           "resume_of": resume_of, "resumed_by": None, "current": None, "note": note, "stages": _stage_copy(stages)}
+           "resume_of": resume_of, "resumes": resumes_of(resume_of), "resumed_by": None, "current": None, "note": note,
+           "stages": _stage_copy(stages)}
     save(rec)
     return rec
 
@@ -192,8 +202,7 @@ def resume(pipelines: dict, dry: bool) -> int:
         if k is None:
             _mark(rec, "done", "every stage finished before the runner died", dry)
             continue
-        resumes = rec.get("resumes", 0) + 1
-        if resumes > MAX_RESUMES:
+        if resumes_of(rec["id"]) > MAX_RESUMES:
             _mark(rec, "failed", f"died again after {MAX_RESUMES} resumes: not relaunched", dry)
             continue
         rid = make_id(name, rec["sha"])
@@ -206,10 +215,8 @@ def resume(pipelines: dict, dry: bool) -> int:
         stages = [dict(s) for s in rec["stages"][: k - 1]] + [
             {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k]
         prefix = rec["argv"][: len(rec["argv"]) - len(tail(name))]  # the lane wrapper the run had, if any
-        new = start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"],
-                    state="queued", pid=proc.pid)
-        new.update(resumes=resumes)  # the chain's count: a runner that keeps dying on resume is not relaunched forever
-        save(new)
+        start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"],
+              state="queued", pid=proc.pid)
         rec.update(state="resumed", resumed_by=rid)
         save(rec)
         _say(rec, f"resumed {how} as {rid} (pid {proc.pid})")
