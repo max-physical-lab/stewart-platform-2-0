@@ -433,3 +433,11 @@
 - 修正（2026-12-02 拆分批次）：原表 10 個含 `console.css`（180 行），拆為 `console.css` 140／`viewmenu.css` 14／`console-phone.css` 30 後降為 9；`catch/pitcher.js` 171→165 行，仍 ＞150，保留完整（單一閉包）。本段之後 `web/control` 與 `tests/control_*` 已有變更，表內數字是 b6eb0cbe 的量測，以本修正為準。
 - 「可按但被拒」控件：沒有靜態量法，未量測，只能靠 `tests/control_gate_table.test.mjs` 的表格式測試保證 gate 規則。
 - 「之前」欄標註「計畫盤點」的三列（回饋 17、視窗 API ≥ 8、螢幕閱讀器 2）是 2026-12-02 計畫的盤點數字，當時未重新量測。
+| 451 | ![](451-playground-desk-1440-light.jpg) | Playground 1440×900 light（p10-visual，commit 1c794e36，本機 emu 主機 :8720，乾淨狀態，Script 模式）：右上 console、左欄 POWER／POSE、Pitcher、Disturb、Now、Pose·Cranks 圖表。**缺陷**：「PLAYGROUND · LOADING／first frame · waiting for the host」載入列仍覆蓋桌面中央（截圖時 ≥ 5 s 無進度）。 |
+| 452 | ![](452-playground-desk-1440-dark.jpg) | 同上，dark。載入列仍覆蓋桌面中央；console 與窗口文字對比可讀。 |
+| 453 | ![](453-playground-desk-800-light.jpg) | 800×600 light：頂列「Components」按鈕蓋住 SIM·emu 切換的左半（字樣被截成「e … AL」）；console 卡蓋住 BOTH·real 切換的右緣；載入列蓋住整個桌面中段；底部中央一個深色小膠囊（未識別元件）。 |
+| 454 | ![](454-playground-desk-800-dark.jpg) | 800×600 dark：同 453 的頂列重疊與載入列；POSE·CRANKS 停靠列在左下。 |
+| 455 | ![](455-playground-pitcher-disturb-800-light.jpg) | Pitcher＋Disturb 放上桌（800×600 light）：**Pitcher 窗不可見**（左欄被載入列與 POWER 卡蓋住，應在左側）；Disturb 只露右欄按鈕群（Click/Push/Rim…），窗頭與 Hit/Hold 列被載入列與 console 蓋住。 |
+| 456 | ![](456-playground-pitcher-disturb-800-dark.jpg) | 同 455，dark：Pitcher 仍不可見、Disturb 只露右欄，載入列「first frame: no progress for 13 s」。 |
+| 457 | ![](457-playground-phone-390-light.jpg) | 手機 390×844 light（phone class 已套用）：頂部 SIM·emu／REAL／BOTH 三個切換被 console 卡蓋住下半（「drives off ·」列被截）；載入列蓋住 Monitor 區。POWER 與 POSE CONTROL 在下方可讀。 |
+| 458 | ![](458-playground-phone-390-dark.jpg) | 同 457，dark：同樣的頂列截斷與載入列覆蓋；「no progress for 16 s」。 |
