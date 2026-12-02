@@ -45,8 +45,8 @@ const FIX = {
   'number format': `locale number text by hand: num(v, digits), int(v) or sig(v, n) from ${KIT} (format.js)`,
   'new Option': `an option by hand: select(...) or seg(...) from ${KIT}`,
   'on-class': `a state as the class .on: aria-pressed / aria-checked / aria-expanded / aria-current (toggle(), seg()) from ${KIT}`,
-  setAttribute: `a control's disabled or title by attribute: lockNode(ctrl, why) / retitle(node, title) from ${KIT}`,
-  'attr key': `disabled or title in el()'s attributes: a kit control takes button(..., {title}) or lockNode / retitle from ${KIT}; a text node keeps it as an allow-listed title`,
+  setAttribute: `a control's disabled, title or aria-busy by attribute: lockNode(ctrl, why) / retitle(node, title) / busy(node, text) from ${KIT}`,
+  'attr key': `disabled, title or aria-busy in el()'s attributes: a kit control takes button(..., {title}), lockNode / retitle, or busy(node, text) from ${KIT}; a text node keeps it as an allow-listed title`,
   'Object.assign': `disabled, title or a state class set by Object.assign: lockNode(ctrl, why) / retitle(node, title) from ${KIT}`,
   'disabled write': `a direct disabled write: lockNode(ctrl, why) from ${KIT} (lockNode(ctrl, null) unlocks)`,
   'title write': `a direct title write: retitle(node, title) from ${KIT} (a locked control keeps its reason)`,
@@ -137,7 +137,7 @@ export function scanSource(rel, src) {
     if (tag && TAGS.has(tag)) add(n, tag);
     for (const o of n.arguments.flatMap(objectsOf)) for (const p of o.properties) {
       const k = keyName(p);
-      if (k === 'disabled' || k === 'title') add(p, 'attr key');
+      if (k === 'disabled' || k === 'title' || k === 'aria-busy') add(p, 'attr key');
       else if (k === 'class' && hasOn(strings(p.value))) add(p, 'on-class');
       else if (nodeAttrKind(p)) add(p, nodeAttrKind(p));
     }
@@ -159,7 +159,7 @@ export function scanSource(rel, src) {
     const c = n.callee, name = propName(c);
     const arg0 = staticStr(n.arguments[0])?.toLowerCase();
     if (name === 'setAttribute' || name === 'removeAttribute' || name === 'toggleAttribute') {
-      if (arg0 === 'disabled' || arg0 === 'title') add(n, 'setAttribute');
+      if (arg0 === 'disabled' || arg0 === 'title' || arg0 === 'aria-busy') add(n, 'setAttribute');
       else if (arg0 === 'class' && hasOn(strings(n.arguments[1] ?? n))) add(n, 'on-class');
       else if (name === 'setAttribute' && arg0 === 'role' && ROLES.has(staticStr(n.arguments[1]))) add(n, 'role');
       else if (name === 'setAttribute' && arg0 === 'tabindex') add(n, 'role');
