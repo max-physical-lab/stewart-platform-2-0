@@ -96,14 +96,18 @@ class VisionTrim:
                 return
             self.since = self.clock()
             self._rows = []
+        done: list[int] = []
         for i in fix:
             try:
                 caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), check=lambda: self.live.check_stop(epoch))
-            except ValueError:  # a Stop since this batch's first row voided it (check_stop): the estimate is dropped and counted, never raised
-                self.counts["voided"] += 1
-                return
-        self.counts["applied"] += 1
-        self.events.append({"at": at, "legs": fix, "deg": [round(-float(med[i]), 3) for i in fix]})
+            except ValueError:  # a Stop since this batch's first row voided the rest (check_stop): counted and never raised; the legs already
+                # applied stay in the ledger (they moved the zeros), and only the legs not applied are voided (round 9 nit 6)
+                self.counts["voided"] += len(fix) - len(done)
+                break
+            done.append(i)
+        if done:
+            self.counts["applied"] += 1
+            self.events.append({"at": at, "legs": done, "deg": [round(-float(med[i]), 3) for i in done]})
 
     def snapshot(self) -> dict:
         return {"on": self.on, "counts": dict(self.counts), "events": list(self.events)[-20:], "n": N, "floor_deg": FLOOR}

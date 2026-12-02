@@ -137,3 +137,27 @@ def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monk
     assert live.session.host.trim_frozen is True, "a Stop through command() did not freeze the trim"
     assert seen.get("follow") is False, "a Stop through command() did not close Follow"
     assert live._stop_epoch == 1
+
+
+def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(monkeypatch):
+    """Round 9 nit 6: an estimate whose first leg went in before a Stop voids the rest: the applied leg counts as applied and is an event (the
+    ledger matches the zeros), and only the legs not applied are voided."""
+    import numpy as np
+
+    calls: list[int] = []
+
+    def fake_trim(live, leg, deg, origin=None, check=None):
+        calls.append(leg)
+        if len(calls) == 2:  # a Stop lands before the second leg's check (caltrim.trim's own check raises)
+            raise ValueError("not run: a Stop came since")
+
+    monkeypatch.setattr(visiontrim.caltrim, "trim", fake_trim)
+    live = SimpleNamespace(admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    vt = visiontrim.VisionTrim(live, clock=lambda: 0.0)
+    vt.on = True
+    rows = np.array([[0.5, 0.5, 0, 0, 0, 0]] * visiontrim.N, float)  # two legs well outside their deadband: both are fixed
+    vt._estimate(rows, 0)
+    assert calls == [0, 1], "the estimate's legs were not both tried"
+    assert vt.counts["applied"] == 1, "the leg applied before the Stop is not in the ledger"
+    assert [e["legs"] for e in vt.events] == [[0]], "the events do not match the zeros that moved"
+    assert vt.counts["voided"] == 1, "only the leg not applied is voided"
