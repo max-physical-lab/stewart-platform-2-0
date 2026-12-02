@@ -12,6 +12,7 @@ globalThis.requestAnimationFrame ??= () => 0;
 globalThis.cancelAnimationFrame ??= () => {};
 globalThis.document.addEventListener ??= () => {};
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
+const { impulseOf } = await import('../web/control/disturb/gmodel.js');
 
 const ev = (x, y, shiftKey = false) => ({ pointerId: 1, clientX: x, clientY: y, pointerType: 'mouse', shiftKey });
 const noop = () => {};
@@ -25,7 +26,7 @@ function rig({ xy = [0, 0], capFor = () => 10, cancelOnFail = true, kind = 'hit'
   const P0 = { x: 0, y: 0, z: 0, toArray: () => [0, 0, 0] };
   const picker = { pick: () => ({ key: 'plate', P: P0, xy }), flat: (e) => ({ x: e.clientX, y: e.clientY, toArray: () => [e.clientX, e.clientY, 0] }),
     plateXY: (e) => ({ xy: [e.clientX, e.clientY] }), radiusPx: () => 100 };
-  const loads = { plateNormal: () => ({ negate() { return this; }, toArray: () => [0, 0, 1] }) };
+  const loads = { plateNormal: () => ({ negate: () => ({ toArray: () => [0, 0, -1] }), toArray: () => [0, 0, 1] }) }; // the press pushes down
   const state = { pct: 100, kind, lift: false, dir: 0, twist: 1 };
   const caps = () => ({ stream: { force: capFor(), torque: 1, ball: 10, base: 1 }, hit: { force: 10, torque: 1, ball: 10, base: 1 } });
   const hud = { ring: noop, arrow: noop, twist: noop, ripple: noop, hover: noop,
@@ -41,13 +42,20 @@ const streams = (sent) => sent.filter((m) => m.action === 'stream' && !m.end);
 const isEnd = (m) => m.action === 'stream' && m.end === true;
 const shape = (sent) => sent.map((m) => m.profile ?? (m.end ? 'end' : 'vec'));
 
-test('a tap (no drag): one impulse, its direction the plate’s normal, its size a light tap or more; nothing streams', () => {
+test('a tap (no drag): one impulse, down onto the plate (the normal’s opposite), its size the charge’s impulse; nothing streams', () => {
   const r = rig({ kind: 'hit' });
-  r.hand().claim(ev(0, 0)).up(ev(0, 0));
+  const clock = performance.now;
+  let t = 1000;
+  performance.now = () => t;
+  try {
+    const h = r.hand().claim(ev(0, 0));
+    t += 500; // held half a second
+    h.up(ev(0, 0));
+  } finally { performance.now = clock; }
   assert.equal(r.sent.length, 1);
   assert.equal(r.sent[0].profile, 'impulse');
-  assert.deepEqual(r.sent[0].dir, [0, 0, 1]);
-  assert.ok(r.sent[0].size > 0, 'never zero: a light tap is still felt');
+  assert.deepEqual(r.sent[0].dir, [0, 0, -1]);
+  assert.equal(r.sent[0].size, impulseOf(500, 10), 'the impulse is the charge at the release, the cap 10');
   assert.equal(streams(r.sent).length, 0);
 });
 

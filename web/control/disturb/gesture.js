@@ -6,21 +6,21 @@
 // frequency; Wind sends a gust on release. Shift on release holds in any kind. Every command is a host primitive
 // (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
 // the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (drag.js) never gets it.
+// Kept whole on purpose (Phase 9): one press is one state machine. Its closure state (press, lit, frame, timer, beat, queued, lastSent,
+// refusals) is read and written by every handler here, so a split would share that state across modules. The kind-to-command mapping
+// (what a kind sends, its words, what its release does) is pure and lives in gcommand.js.
 import { policy } from '../policy.js';
-import { DIRS, axisWord, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
+import { DIRS, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
   sendBuilt, streamMsg } from './gmodel.js';
+import { LABEL, clickDirOf, dirWordOf, headOf, liveSay, releaseOf, streamsIn } from './gcommand.js';
 import { analyse } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
 import { ESC, onEscape } from '../pointer.js';
 import { num } from 'hwc/ui/format.js';
-import { sigText } from '../units.js';
+
+export { liveSay }; // the live line’s words (gcommand.js): the tests and the HUD take them from here
 
 const TAU = 2 * Math.PI;
-const LABEL = { hit: 'PUSH', hold: 'HOLD', sine: 'SINE', wind: 'WIND' }; // the words of a drag by kind
-// the HUD's live line while a press loads: the head (TWIST or the kind's word), the level and the cap in the unit, the share of the cap,
-// the direction. Non-finite numbers are the dash (sigText), never NaN in words
-export const liveSay = (head, unit, level, frac, dirText, cap) =>
-  `${head} ${sigText(level, 2)} ${unit} · ${Math.round(100 * frac)} % · ${dirText} · cap ${sigText(cap, 2)} ${unit}`;
 const BALL_ARROW = 30; // mm: the length of the ghost arrow over the ball or the table
 
 // v: viewer; loads: draw.js (plateNormal); hud: ghud.js; picker: gpick.js; router: pointer.js;
@@ -134,7 +134,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     cancelAnimationFrame(frame);
     frame = 0;
     hud.ring(null);
-    if (S().kind === 'wind') return true;
+    if (!streamsIn(S().kind)) return true;
     if (!hand(() => startMsg(p.T, p.hit.xy))) { if (press === p) endPress(false); return false; }
     p.streaming = true;
     beat = policy.every(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, policy.gesture.beat);
@@ -161,41 +161,41 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     else if (L && Q) hud.arrow(p.hit.P.toArray(), Q.toArray(), p.key, { thick: 3 + 9 * frac, red: frac >= 1 }); // tail at the press, head at the cursor
     else hud.arrow(null);
     if (p.key === 'table') hud.ripple(true, frac);
-    if (s.kind !== 'wind' && L) stream(vec);
+    if (streamsIn(s.kind) && L) stream(vec);
     if (press !== p) return; // a refused stream ended the press (the card cancels it): nothing of this move is drawn on a dead press
     if (L) {
-      const dirText = p.T.kind === 'torque' ? (L.dir[2] < 0 ? '−yaw' : '+yaw') : axisWord(L.dir);
-      hud.say(liveSay(p.T.kind === 'torque' ? 'TWIST' : LABEL[s.kind], p.T.unit, L.level, frac, dirText, cap), 'live', frac);
+      const dirText = dirWordOf(p.T.kind === 'torque', L.dir);
+      hud.say(liveSay(headOf(s.kind, p.T.kind === 'torque'), p.T.unit, L.level, frac, dirText, cap), 'live', frac);
     }
     ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f });
   }
   // the click's direction: the plate's normal (down onto it), the rim's twist sign, the ball's and the table's the dock's arrow
-  const clickDir = (p) => (p.key === 'plate' ? loads.plateNormal().negate().toArray() : p.key === 'rim' ? [0, 0, S().twist]
-    : DIRS[S().dir]);
+  const clickDir = (p) => clickDirOf(p.key, { normal: p.key === 'plate' ? loads.plateNormal().negate().toArray() : null, twist: S().twist, dir: DIRS[S().dir] });
   // the release: the level held, the gust sent, or the click's impulse. Its line is cleared after its sends, unless one of them was
   // refused: a refusal says its own line (failed → view.js result) and must stay there
   function gesturesEnd(e) {
     const p = press, s = S(), n = refusals;
     const settle = () => { if (refusals === n) hud.clearSay(); };
-    if (p.loop) { commitLoop(); return; }
-    if (p.pushing) {
-      if (s.kind === 'sine') { endPress(true); if (refusals === n) hud.result('No wiggle detected', 'bad'); return; }
-      if (s.kind === 'wind') { // a gust: the level's size, along the level's direction
-        const L = level(p, e);
-        endPress(false);
-        if (L && L.level > 0) hand(() => noiseMsg(p.T, p.hit.xy, L.level, L.dir, ctx.windS()));
-        settle();
-        return;
-      }
-      if ((s.kind === 'hold' || e.shiftKey) && hold()) return;
+    const a = releaseOf({ kind: s.kind, shift: e.shiftKey, pushing: p.pushing, looped: !!p.loop });
+    if (a === 'loop') { commitLoop(); return; }
+    if (a === 'tap') { // a click: its impulse (a cap of 0 % sends nothing)
+      const J = impulseOf(performance.now() - p.t0, capOf(p.T, 'hit'));
       endPress(true);
+      hud.clearSay();
+      if (J > 0) hand(() => tapMsg(p.T, p.hit.xy, J, clickDir(p)));
+      return;
+    }
+    if (a === 'sine') { endPress(true); if (refusals === n) hud.result('No wiggle detected', 'bad'); return; }
+    if (a === 'gust') { // a gust: the level's size, along the level's direction
+      const L = level(p, e);
+      endPress(false);
+      if (L && L.level > 0) hand(() => noiseMsg(p.T, p.hit.xy, L.level, L.dir, ctx.windS()));
       settle();
       return;
     }
-    const J = impulseOf(performance.now() - p.t0, capOf(p.T, 'hit')); // a cap of 0 % sends nothing
+    if (a === 'hold' && hold()) return; // a refused hold ends the press as a push does
     endPress(true);
-    hud.clearSay();
-    if (J > 0) hand(() => tapMsg(p.T, p.hit.xy, J, clickDir(p)));
+    settle();
   }
 
   function claim(e) {
