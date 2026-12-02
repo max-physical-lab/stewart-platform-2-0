@@ -53,7 +53,7 @@ def test_a_result_the_host_would_refuse_fails_its_own_gate_and_stores_nothing(tm
     f.record("level", ok(sections={"zero": [0.5, 0, 0, 0, 0, 0]}), "real")  # 29 deg of crank: a wrong turn count, not a zero
     assert f.status("level") == "failed" and f.get("zero") is None
     bad = [c for c in f.data["steps"]["level"]["gate"]["checks"] if not c["ok"]]
-    assert bad and "host/cal/calib.py" in bad[0]["name"] and "zero" in bad[0]["value"]
+    assert bad and "host/link/calmodel.py" in bad[0]["name"] and "zero" in bad[0]["value"]
 
 
 def test_real_lands_where_the_host_looks_and_status_says_what_the_host_makes_of_it(tmp_path, monkeypatch, capsys):
@@ -62,7 +62,7 @@ def test_real_lands_where_the_host_looks_and_status_says_what_the_host_makes_of_
     assert path == tmp_path / "hostcal.json" and d == tmp_path / "bringup"
     assert bringup.main(["can", "--real"]) == 3  # no recording yet: it says what to record, nothing is written for the host
     assert bringup.main(["status", "--real"]) == 0
-    assert "host/cal/calib.py:" in capsys.readouterr().out
+    assert "host/cal/calib.py:" in capsys.readouterr().out  # the host's own file name (the status line names the file it reads)
 
 
 PLACEHOLDER = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6, "meta": {"placeholder": True}}
