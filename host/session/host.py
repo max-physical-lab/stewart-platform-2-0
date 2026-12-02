@@ -235,6 +235,8 @@ class Host:
             # correction dropped the whole calibration halfway).
             self.ik.forward(sent + (0.0 if self._target is None else self._target), self.setpoint)
         except ValueError:  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
+            if self.trim_frozen:  # a Stop froze it: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
+                return sent
             self.trim, self.cal, self._trim_v, self.trim_dropped = None, None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
             return self._rebase(sent)
         return sent

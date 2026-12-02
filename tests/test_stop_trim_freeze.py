@@ -411,3 +411,26 @@ def test_the_script_stop_and_the_platform_power_stop_each_freeze_the_trim(rig_js
     assert h.trim_frozen is False, "a release (not a Stop) froze the trim"
     powerverb.power(live, {"type": "power", "action": "stop"})
     assert h.trim_frozen is True, "the platform power Stop's hold did not freeze the trim"
+
+
+def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeypatch):
+    """Round 9 nit 9 (the probe): when the zero error closes on no pose, the host drops the trim and the calibrated zero (a zero no machine could
+    have). Dropped while FROZEN (a Stop holds everything), the held machine is sent its untrimmed angles at the next tick: it moves by the whole
+    trim. A frozen trim is kept (the freeze holds it where it is); the sent angles do not move at the no-pose tick or after it."""
+    from tests.test_host_trim import run as tick_run
+
+    h = Host(rig_json)
+    h.cal = np.array([0.02, 0, 0, 0, 0, 0], float)
+    h.trim = np.array([0.02, 0, 0, 0, 0, 0], float)
+    h.trim_frozen = True
+    before = tick_run(h, 30, Hold(h.setpoint.copy()))
+
+    def no_pose(*a, **k):
+        raise ValueError("probe: no pose closes on this zero")
+
+    monkeypatch.setattr(h.ik, "forward", no_pose)
+    after = tick_run(h, 30, Hold(h.setpoint.copy()))
+    jump = np.abs(np.array(after) - before[-1]).max()  # (the whole series: the drop moved the machine one tick later, not at once)
+    assert jump < 1e-9, f"a frozen trim dropped at a no-pose tick moved the held machine by {jump:.4f} rad"
+    assert h.trim is not None, "a frozen trim was cleared"
+    assert h.trim_frozen is True
