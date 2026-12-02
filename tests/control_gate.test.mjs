@@ -168,7 +168,7 @@ test('Go waits with its reason while gated; Escape drops a pending Go, which is 
   assert.equal(sent.length, 0, 'the Go Escape dropped is never sent');
 });
 
-// the Reboot row (power/reboot.js): each leg's button is the gate's to lock, and keeps its node while the host's legs stay the same
+// the Reboot row (web/control/power/reboot.js): each leg's button is the gate's to lock, and keeps its node while the host's legs stay the same
 // (its focus and its busy wait)
 test('Reboot: each leg is locked by the gate and keeps its button while the legs stay', () => {
   const c = powerCard(desk, () => {}, { clock: () => 0, later: () => 0 });
@@ -184,7 +184,7 @@ test('Reboot: each leg is locked by the gate and keeps its button while the legs
   assert.equal(byLabel(c.root, 'Reboot L1'), b1, 'the same legs: the same button node');
 });
 
-// the landing confirmation (power/landing.js): shown when the host has no record of where the cranks were (no last_q); its first press
+// the landing confirmation (web/control/power/landing.js): shown when the host has no record of where the cranks were (no last_q); its first press
 // arms, a second within ARM_MS sends calrun zero.apply from the landing and hides the row
 test('the landing confirmation: shown on no last_q; the first press arms, the second sends it and hides the row', () => {
   const sent = [];

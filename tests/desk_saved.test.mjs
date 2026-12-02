@@ -1,4 +1,4 @@
-// The desk's saved layout and planners (web/control/win/saved.js, win/arrange.js), characterized on their own: what the user moved is written
+// The desk's saved layout and planners (web/control/win/saved.js, web/control/win/arrange.js), characterized on their own: what the user moved is written
 // under its key and reads back through loadPlan; the windows that went are forgotten; a shrink never takes a window the user sized; the
 // floor is never 'c'; a clear that moves a window saves the layout. desk_layout.test.mjs covers the whole desk.
 import assert from 'node:assert/strict';

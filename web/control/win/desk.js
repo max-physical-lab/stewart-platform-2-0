@@ -2,7 +2,7 @@
 // the saved layout, z, and the relayout queue (queued, missed, resizing, unclear). arrange, add, step and the observers write that queue and z,
 // so they cannot leave the closure without passing the state as mutable getters and setters. The planners moved out (web/control/win/arrange.js) and the
 // saved layout's persistence (web/control/win/saved.js): both are stateless and take this closure's values through a ctx.
-// The control page's desk: every card and panel is a window over the view (look/desk.css). Dragged by its grip or title
+// The control page's desk: every card and panel is a window over the view (hwc/web/look/desk.css). Dragged by its grip or title
 // (web/control/win/drag.js); ⤢/⤡ toggles its two sizes (the smallest open one, the largest), × takes it off (onClose: the Components menu).
 // Math: web/control/win/geometry.js; overlap rules: web/control/win/layout.js. The plan lays the shown ones out (columns and a bottom row) whenever one is
 // shown, hidden or changes height, or the view changes; fit steps the unplaced ones down to fit, resolve moves the unplaced one of
