@@ -11,12 +11,13 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
-from core import durable
+from core import durable, fileid
 from host.cal.calfile import Check
 from host.contract.modereg import MODES
 
@@ -167,6 +168,10 @@ def status(lad: Ladder, sig: str) -> dict[str, object]:
                        for n, st in STAGES.items()}}
 
 
+_loaded: dict[Path, tuple[tuple[int, int, int], list[Entry]]] = {}  # store -> (its file's identity, its entries), the parse _load reuses
+_loaded_lock = threading.Lock()
+
+
 class Ladder:
     """The evidence in `store` (None: nothing is kept; every trial is then passed by nothing), for `machine`'s runs only."""
 
@@ -174,15 +179,26 @@ class Ladder:
         self.store, self.machine = store, machine
 
     def _load(self) -> list[Entry]:
-        if self.store is None or not self.store.exists():
+        """The store's entries (a copy: the caller may change it). Parsed once per file identity (core/fileid.py): the readiness reads it
+        every frame, and a file rewritten by add() or by anything else is read again."""
+        if self.store is None:
             return []
+        key = fileid.identity(self.store)
+        if key is None:
+            return []
+        with _loaded_lock:
+            hit = _loaded.get(self.store)
+        if hit is not None and hit[0] == key:
+            return list(hit[1])
         try:
             doc = json.loads(self.store.read_text())
         except ValueError as e:  # (the reason a readiness refusal shows names the file)
             raise ValueError(f"{self.store}: cannot be read ({e})") from e
         if doc.get("schema") != SCHEMA:
             raise ValueError(f"{self.store}: schema {doc.get('schema')!r}, this host reads {SCHEMA!r}")
-        return doc["entries"]
+        with _loaded_lock:
+            _loaded[self.store] = (key, doc["entries"])
+        return list(doc["entries"])
 
     def add(self, ev: Evidence) -> None:
         if self.store is None:

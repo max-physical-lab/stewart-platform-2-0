@@ -75,6 +75,47 @@ def test_a_calibration_that_reads_feeds_the_gate_its_steps_and_signature(tmp_pat
     assert modegate.snapshot(_live(_session("on"))).sig != sig_a  # what the ladder's evidence must match
 
 
+def test_the_calibration_is_read_once_per_change_of_its_file(tmp_path, monkeypatch):
+    """Finding 7: unchanged bytes are not re-read per frame; a rewritten file (new mtime) is read again."""
+    _cal(tmp_path, ["can"])
+    reads = {"n": 0}
+    real = modegate.CalStore.read
+
+    def counting(self):
+        reads["n"] += 1
+        return real(self)
+
+    monkeypatch.setattr(modegate.CalStore, "read", counting)
+    modegate.snapshot(_live(_session("on")))
+    first = reads["n"]  # (the store's read and the bring-up file's own read: a miss costs these)
+    for _ in range(3):
+        modegate.snapshot(_live(_session("on")))
+    assert reads["n"] == first
+    _cal(tmp_path, [])  # rewritten: no steps now
+    st = os.stat(tmp_path / "calibration.json")
+    os.utime(tmp_path / "calibration.json", ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    assert modegate.snapshot(_live(_session("on"))).steps.get("can") in (None, "todo")
+    assert reads["n"] > first
+
+
+def test_the_ladder_is_parsed_once_per_file_change(tmp_path, monkeypatch):
+    """Finding 7: the ladder's file is parsed once while it is unchanged (every frame reads it through Ladder.passed/done)."""
+    path = tmp_path / "ladder.json"
+    path.write_text(json.dumps({"schema": ladder.SCHEMA, "entries": []}))
+    parses = {"n": 0}
+    real = ladder.json.loads
+
+    def counting(*a, **k):
+        parses["n"] += 1
+        return real(*a, **k)
+
+    monkeypatch.setattr(ladder.json, "loads", counting)
+    lad = Ladder(path, "real")
+    for _ in range(5):
+        lad.done("S2", "abc")
+    assert parses["n"] == 1
+
+
 def test_the_ladder_evidence_is_read_again_when_its_file_changes(tmp_path):
     """Finding 7: the ladder's parse is cached by the file's identity; a trial written by add() shows at once, and a file rewritten by
     anything else is read again (mtime moved)."""

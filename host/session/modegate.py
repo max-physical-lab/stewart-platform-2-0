@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import json
 import threading
+from pathlib import Path
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
-from core import paths
+from core import fileid, paths
 
 if TYPE_CHECKING:
     from host.session.modectx import TiltPlant
@@ -241,14 +242,27 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
                    sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")))
 
 
+_cal_memo: dict[Path, tuple[object, tuple[dict, dict[str, str]]]] = {}  # the calibration's read, by its file's identity and the kind it was read as
+_cal_lock = threading.Lock()
+
+
 def _calibration(kind: str) -> tuple[dict, dict[str, str]]:
-    """The calibration file (its object) and the bring-up steps' status in it. Raises when it cannot be read."""
+    """The calibration file (its object) and the bring-up steps' status in it, read again only when the file changed (core/fileid.py: the
+    readiness reads it every frame). Raises when it cannot be read."""
     from host.cal.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
 
     path = paths.calibration_path()
+    key = (fileid.identity(path), kind)
+    with _cal_lock:
+        hit = _cal_memo.get(path)
+    if hit is not None and hit[0] == key:
+        return hit[1]
     doc = CalStore(path).read()
     cf = CalFile(path, kind=doc.get("kind", kind))
-    return doc, {st: cf.status(st) for st in STEPS}
+    val = (doc, {st: cf.status(st) for st in STEPS})
+    with _cal_lock:
+        _cal_memo[path] = (key, val)
+    return val
 
 
 POSE_CAMERA = ("the crank angles have no platform pose; the camera sees the plate (the host's lost report has its pose and age)")
