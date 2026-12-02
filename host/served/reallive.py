@@ -434,23 +434,29 @@ class RealLive(StopGate):
                 rec.detach()  # (under the tick's lock: no tick is half through the tap)
         if not keep_label:
             s.mode = "idle"
+        done = trial_done
         if tr is not None:
             ended = "done" if trial_done else why or "stopped"
             loop = s.runner.since(mark)
             overrun = loop["overruns"] / max(1, loop["ticks"])
-            # Trade-off: finish() runs on the watchdog thread after the Hold is set above, outside the runner lock, so the stop is not delayed; its
-            # Ladder.add F_FULLFSYNC (up to ~260 ms measured) only lags this thread's next watch tick, never the stop or the tick.
-            ev = realmodes.finish(tr, mt, ended, self.trial_sig, self.spec.kind, realmodes.store_path(self.spec.kind), overrun)
-            self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
-            done = trial_done
-            if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
-                t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
-                ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
+            # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
+            # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
+            threading.Thread(target=self._finish_trial, args=(tr, mt, ended, self.trial_sig, self.spec.kind, overrun, ht, trim, trial_done),
+                             name="trial-finish", daemon=True).start()
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:
             s.log.add("watchdog_hold", why=why)
             self._out({"type": "error", "message": f"holding: {why}"})
+
+    def _finish_trial(self, tr, mt, ended: str, sig: str, kind: str, overrun: float, ht, trim, trial_done: bool) -> None:
+        """A finished trial's evidence (realmodes.finish: the judge and the ladder's write), its message, and the level hold's file: on the
+        trial-finish thread (hold), never under the runner's lock."""
+        ev = realmodes.finish(tr, mt, ended, sig, kind, realmodes.store_path(kind), overrun)
+        self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
+        if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
+            t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
+            ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
 
     def _watch(self) -> None:
         h = self.session.host
