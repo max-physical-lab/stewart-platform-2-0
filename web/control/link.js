@@ -13,6 +13,13 @@
 import { makeLink as makeHwcLink } from 'hwc/operator/link.js';
 import { makeHandOn } from './playout.js';
 import { cmd } from './proto/cmd.js';
+import { inflight } from './proto/inflight.js';
+
+// a frame is stamped when it arrives (inflight.arrive), before playout holds it: a frame received before a command was sent is not
+// taken as its answer when playout hands it on after the press
+export function arrivalStamped(handOn) {
+  return { ...handOn, push: (f) => { inflight.arrive(f); handOn.push(f); } };
+}
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
@@ -23,7 +30,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   const line = makeHwcLink({
     url, now,
-    playout: (deliver) => makeHandOn(deliver, () => performance.now() / 1000),
+    playout: (deliver) => arrivalStamped(makeHandOn(deliver, () => performance.now() / 1000)),
     onHello, onFrame,
     onMessage: (m) => { // what is not a frame is handled in its place among them (hwc orders it after the frames sent before it)
       if (m.type === 'warming') onWarming(m); // while the host builds its session (?progress=1), before the hello

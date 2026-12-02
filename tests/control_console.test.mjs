@@ -180,3 +180,12 @@ test('a double-click on the time scale on a machine that cannot run 1× asks for
   assert.equal(out.textContent, '0.50×', 'the readout shows the fastest');
   assert.notEqual(asked.at(-1), 1, 'not 1×');
 });
+
+test('a new session configures the console: a timescale ask that waits is ended (the hello drops it, the new session\'s rate is shown)', async () => {
+  const { inflight } = await import('../web/control/proto/inflight.js');
+  inflight.clear();
+  inflight.begin('sim.timescale', { k: 2 });
+  bar().configure({ kMax: 8, disturb: false }, 'sim');
+  assert.equal(inflight.asking('sim.timescale'), false, 'the hello ends the old session\'s ask');
+  inflight.clear();
+});

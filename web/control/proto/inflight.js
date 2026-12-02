@@ -3,18 +3,27 @@
 // row: `type`, or `type.action` (a sim's `sim.pause`). CONFIRM says, per command, what confirms it: `by: 'frame'` (shown(frame, values)
 // on a frame), `by: 'reply'` (the host's reply, passed to reply(key)), or `by: 'none'` (no frame or reply shows it: a refusal or the
 // lapse ends it, and a success is not seen on the wire). `timeout` names the policy wait; `rearm` lets a command that repeats its values
-// (a lease renewal, a drag's target, a range ask) be sent again while it asks. Subscribers (on) hear each change; the page repaints on them.
+// (a lease renewal, a drag's target, a range ask, an E-stop) be sent again while it asks. Subscribers (on) hear each change; the page
+// repaints on them.
+// A frame confirms only what was received after the command was sent: playout.js holds frames for the host's pace, so a frame received
+// before the press can be handed on after it. link.js stamps each received frame (arrive), and begin records the last stamp it had
+// (seen): a frame with a stamp at or below it is older than the command and confirms nothing. A frame without a stamp is new (a test's).
+// The commands cmd.run sends are all here. Two sends are not: Disturb's hand sends its sim stream and undisturb messages through its own
+// builder (disturb/gmodel.js sendBuilt), a continuous hand with no per-message answer; its refusals still reach the card (refusals.js).
 import { policy } from '../policy.js';
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 export const CONFIRM = Object.freeze({
-  mode: { by: 'frame', timeout: 'ask', shown: (f, v) => (f.host.certifying?.mode ?? f.host.mode) === v.mode },
+  // a mode is shown when the host's mode is it; a certification of its way in (f.host.certifying) is pending, not the answer: the wait
+  // is the planning one (5–27 s, 449-run-latency), a refusal ends it
+  mode: { by: 'frame', timeout: 'planning', shown: (f, v) => f.host.mode === v.mode },
   'sim.pause': { by: 'frame', timeout: 'ask', shown: (f, v) => !!f.paused === v.on },
   'sim.timescale': { by: 'frame', timeout: 'ask', shown: (f, v) => Math.abs(f.k - v.k) < 1e-9 },
   script: { by: 'frame', timeout: 'planning', shown: (f, v) => f.host.script?.name === v.name && f.host.script.elapsed < f.host.script.T },
-  stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script },
+  stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script, rearm: true }, // Stop is never dropped (a repeat is sent)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
+  'power.stop': { by: 'none', timeout: 'ask', rearm: true }, // E-stop: never dropped; a repeat is sent (the host brakes again)
   'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.who === v.who }, // this page's name holds the lease
   move: { by: 'reply', timeout: 'planning' }, // the host's planned reply (move.js), or its refusal
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)
@@ -25,6 +34,10 @@ export const CONFIRM = Object.freeze({
   'cal.job': { by: 'none', timeout: 'ask', rearm: true },
   'cal.history': { by: 'none', timeout: 'ask', rearm: true },
   'cal.vision': { by: 'none', timeout: 'ask', rearm: true },
+  // a measurement or a diff asked again is the next one: each press is a request (the host's refusal or reply ends it)
+  'cal.diff': { by: 'none', timeout: 'ask', rearm: true },
+  'cal.vision.measure': { by: 'none', timeout: 'ask', rearm: true },
+  'cal.vision.tau': { by: 'none', timeout: 'ask', rearm: true },
   'sim.preview': { by: 'none', timeout: 'ask', rearm: true }, // the pitcher's aim, previewed each time it settles (catch/pitcher.js)
 });
 const NONE = Object.freeze({ by: 'none', timeout: 'ask' });
@@ -41,7 +54,8 @@ const realClock = {
 /** A store of in-flight commands on `clock` ({now(), after(ms, fn) → cancel}). */
 export function makeInflight(clock = realClock) {
   let clk = clock;
-  const map = new Map(); // key -> {state, values, t0, stop}
+  const map = new Map(); // key -> {state, values, t0, stop, seen}
+  let arrived = 0; // the stamp of the last frame received (arrive)
   const subs = new Set();
   const changed = (key) => { for (const fn of [...subs]) fn(key, get(key)); };
   // the command's end: only while it asks (a late timer or reply finds nothing to end)
@@ -63,18 +77,21 @@ export function makeInflight(clock = realClock) {
       const cur = map.get(key);
       if (cur?.state === 'asking' && !confirmOf(key).rearm && same(cur.values, values)) return false;
       cur?.stop?.();
-      const e = { state: 'asking', values, t0: clk.now(), stop: null };
+      const e = { state: 'asking', values, t0: clk.now(), stop: null, seen: arrived };
       const ms = policy.inflight[confirmOf(key).timeout];
       e.stop = clk.after(ms, () => { if (map.get(key) === e) end(key, 'timeout'); });
       map.set(key, e);
       changed(key);
       return true;
     },
-    /** The frame's confirmations: every asking command the frame shows is shown. */
+    /** A frame is received (link.js, before playout holds it): stamped with the receipt order, so a frame older than a press confirms nothing. */
+    arrive(f) { if (f && typeof f === 'object') f.rx = ++arrived; return f; },
+    /** The frame's confirmations: every asking command the frame shows is shown (a frame received before the command was sent is not). */
     frame(f) {
       for (const [key, e] of [...map]) {
         const c = confirmOf(key);
-        if (e.state === 'asking' && c.by === 'frame' && c.shown(f, e.values)) end(key, 'shown');
+        if (e.state !== 'asking' || c.by !== 'frame' || (f.rx != null && f.rx <= e.seen)) continue;
+        if (c.shown(f, e.values)) end(key, 'shown');
       }
     },
     /** The host's reply to the command (a `by: 'reply'` command): shown. */
@@ -91,8 +108,8 @@ export function makeInflight(clock = realClock) {
       map.delete(key);
       changed(key);
     },
-    /** Drops every command (a new session: the host's answers to the old one never come). */
-    clear() { for (const key of [...map.keys()]) api.drop(key); },
+    /** A new session (hello): the answers to the old one's waits never come, so the asking ones end. Shown ones stay (a loop reads them). */
+    clear() { for (const key of [...map.keys()]) if (api.asking(key)) api.drop(key); },
     /** The command's entry ({key, state, values, t0}), or null. */
     get,
     /** Whether the command asks now. */

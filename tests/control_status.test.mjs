@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { balanceInputs, progress, status } from '../web/control/status.js';
 import { makeInflight } from '../web/control/proto/inflight.js';
+import { policy } from '../web/control/policy.js';
 
 // the judge the host sends (tests/hello_rows.json, pinned by tests/test_hello_rows.py), so no test hardcodes settle
 const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8'));
@@ -80,9 +81,12 @@ test('a mode asked for is shown until the host carries it, or until it gives up'
   s.frame({ host: { mode: 'move' } }); // the host has it
   assert.equal(seen('balance'), 'balance'); // later changes (another page) are followed
   s.begin('mode', { mode: 'script' });
-  t = 2200;
+  t = 2200; // a mode's wait is the planning one (a certification of its way in): still asking at the short wait
   for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); }
-  assert.equal(seen('balance'), 'balance'); // never shown by the host: lapsed, follow it
+  assert.equal(seen('balance'), 'script', 'the certification is pending at the short wait: the asked mode is still shown');
+  t = 100 + policy.inflight.planning; // the wait began at t 100: never shown by the host: the planning wait ends it, and the host's mode is followed again
+  for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); }
+  assert.equal(seen('balance'), 'balance'); // lapsed, follow it
 });
 
 test('a page draws its own sliders while the host says the target is its', async () => {

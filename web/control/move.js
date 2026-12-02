@@ -43,7 +43,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     if (!running()) { status.set('not connected to the host', 'bad'); return; }
     status.set('');
     send(getTarget(), speed.get() / 100); // the send begins the wait (inflight.js: planned or refused ends it)
-    planning(null);
+    if (inflight.asking('move')) planning(null); // not painted over a refusal the link gave at once (that ended the wait and cleared the row)
   }
 
   const tail = [el('label', { class: 'speed' }, speed.range, speed.num), goBtn];

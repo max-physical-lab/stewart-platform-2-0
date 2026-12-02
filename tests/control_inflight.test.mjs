@@ -38,6 +38,10 @@ const CASE = {
   'cal.job': { values: {} },
   'cal.history': { values: { limit: 50 } },
   'cal.vision': { values: { since: 3 } },
+  'power.stop': { values: {} },
+  'cal.diff': { values: { a: 1, b: 2 } },
+  'cal.vision.measure': { values: {} },
+  'cal.vision.tau': { values: {} },
   'sim.preview': { values: { shot: [1, 2] } },
 };
 
