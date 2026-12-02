@@ -51,7 +51,7 @@ export function pitchPad(plate, { onAim, onAzimuth }) {
     // the ball where the aim puts it, the hand on the rim at the side, and the line between them (hidden where there is no side)
     draw(shot) {
       const [x, y] = shot.aim, a = shot.azimuth * RAD_PER_DEG, side = shot.by !== 'rest' && shot.distance > 0;
-      ball.setAttribute('cx', x); ball.setAttribute('cy', String(-y));
+      ball.setAttribute('cx', String(x)); ball.setAttribute('cy', String(-y));
       const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
       hand.setAttribute('cx', String(hx)); hand.setAttribute('cy', String(hy));
       way.setAttribute('x1', String(x)); way.setAttribute('y1', String(-y)); way.setAttribute('x2', String(hx)); way.setAttribute('y2', String(hy));
@@ -59,7 +59,7 @@ export function pitchPad(plate, { onAim, onAzimuth }) {
     },
     // the envelope's radius (mm, 0: none) and the label on its rim
     envelope(r_mm) {
-      env.setAttribute('r', r_mm);
+      env.setAttribute('r', String(r_mm));
       envText.setAttribute('y', String(-r_mm - P * 0.04));
     },
   };
