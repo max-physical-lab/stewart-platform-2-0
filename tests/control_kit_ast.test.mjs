@@ -9,6 +9,7 @@
 // innerHTML = html (markup in a variable). A reviewer reads those (scanner header lists them too).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { ALLOW } from './control_kit_allow.mjs';
 import { EXCEPTION_KINDS, controlSources, judge, scanSource } from './control_kit_scan.mjs';
 
@@ -229,4 +230,11 @@ test('[role] a tabindex of -1 in a kit control attrs is not a tab stop (the row 
   assert.deepEqual(kinds("el('li', {tabindex: -1})"), ['role'], 'a hand-made node: any tabindex is a hit');
   assert.deepEqual(kinds('x.tabIndex = -1'), ['role'], 'the property form too');
   assert.deepEqual(kinds("n.setAttribute('tabindex', '-1')"), ['role']);
+});
+
+test('docs/architecture.md names the allow-list size the file has (the guard table row; the count is read, not kept by hand)', () => {
+  const doc = readFileSync(new URL('../docs/architecture.md', import.meta.url), 'utf8');
+  const m = doc.match(/`control_kit_allow\.mjs` 的 `ALLOW`（(\d+) 項/);
+  assert.ok(m, 'the guard table names the count of control_kit_allow.mjs ALLOW');
+  assert.equal(Number(m[1]), Object.values(ALLOW).reduce((n, v) => n + v.length, 0), 'the doc count is the file\'s entries');
 });

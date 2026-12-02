@@ -1,4 +1,4 @@
-// Size: 276 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
+// Size: 279 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it

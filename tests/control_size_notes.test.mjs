@@ -1,6 +1,6 @@
 // The line budget (docs/process/README.md, the ≥150-line table): every page file of 150 lines or more (web/control/**/*.js and
-// web/look/**/*.css) carries a Size note in its first three lines, and the note's count is the file's (within 5 lines: a note is kept
-// current, not exact to the line). A note says "over the 150 target" for a file at 150 or more, "under" for one below it. Issue #192:
+// web/look/**/*.css) carries a Size note in its first three lines, and the note's count is the file's, exact to the line (a note that drifts
+// fails: the count is read from the file, never kept by hand). A note says "over the 150 target" for a file at 150 or more, "under" for one below it. Issue #192:
 // three files over the budget had no note, and the README's count had gone stale.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const BUDGET = 150, TOLERANCE = 5;
+const BUDGET = 150, TOLERANCE = 0;
 const NOTE = /^(?:\/\/|\/\*) Size: (\d+) lines, (over|under) the 150 target/;
 
 function files(dir, ext) {
