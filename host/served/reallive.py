@@ -43,6 +43,7 @@ from host.rules.opening import Opening
 from .realsession import Session
 from host.session.scriptrun import ScriptRun
 from host.session.host import Hold
+from ..safety import certify
 from ..safety.trialmeter import Meter, Trial
 from host.calrun import calrecord
 
@@ -111,6 +112,17 @@ class RealLive:
             t.start()
         for c in self.companions:
             c.start()
+        if not self.absent:  # the certify worker's build starts now, not at the first Run (see _warm_certify)
+            threading.Thread(target=self._warm_certify, name="real-warm", daemon=True).start()
+
+    def _warm_certify(self) -> None:
+        """The certify worker's first call paid its build: ~8.9 s on felix (docs/process/449-run-latency.md: the cold−warm gap of every script
+        equals a zero-length plan_home's cold time). Started here, in the background, so the first Run or Go is not the one that pays it.
+        Nothing waits on it; a failure is printed (the first certification builds it again, and says why it cannot)."""
+        try:
+            certify.worker(self.session.ready()[0].signature)  # (a new worker's child builds in its own process: this returns at once)
+        except Exception as e:  # noqa: BLE001 a warm-up only: the first certification starts the worker again and reports why it cannot
+            print(f"warm-up: the certify worker did not start: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
     @property
     def absent(self) -> bool:
