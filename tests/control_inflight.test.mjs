@@ -183,6 +183,16 @@ test('a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepe
   assert.equal(s.begin('stopScript', {}), true, 'at stopRepeat: sent again (the host brakes again)');
 });
 
+test('stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once', () => {
+  assert.equal(policy.inflight.stopRepeat, 250, 'the window a burst collapses in (policy.js): 250 ms');
+  const clk = fakeClock(), s = makeInflight(clk);
+  assert.equal(s.begin('stopScript', {}), true);
+  clk.advance(300);
+  assert.equal(s.begin('stopScript', {}), true, '300 ms after a sent Stop still asking: a deliberate second press, sent');
+  s.resolve('stopScript', 'shown'); // the host answered
+  assert.equal(s.begin('stopScript', {}), true, 'answered: the next press at once is sent (the collapse needs an unanswered press)');
+});
+
 test('Stop and E-stop are independent: each repeat window is its own', () => {
   const clk = fakeClock(), s = makeInflight(clk);
   assert.equal(s.begin('stopScript', {}), true);
