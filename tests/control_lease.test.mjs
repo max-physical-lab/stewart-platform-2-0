@@ -77,3 +77,25 @@ test('no arming: the chip has no Arm agents button, whatever a hello says (user 
   l.hello({ you: 3, leaseRenewS: 1 });
   assert.ok(!l.root.querySelectorAll('button').some((b) => b.attrs['data-verb'] === 'agent.arm' || b.textContent === 'Arm agents'));
 });
+
+test('the renewal is due each leaseRenewS and at most a quarter late: a claim just before its due time does not wait a whole interval', () => {
+  // the page's timer ticks at its own cadence (hello); a frame at 2001 ms claims (lastClaim 2001); a tick at 4000 ms is 1999 ms later
+  // (not due) and the next tick at 6000 ms claims: a gap of ~2× the interval. The tick must be fast enough that a renewal is never a
+  // whole interval late.
+  let t = 0;
+  const claims = [], timers = [];
+  const l = makeLease({ send: (m) => { if (m.type === 'claim') claims.push(t); }, up: () => true, visible: () => true, clock: () => t,
+    every: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+  l.hello({ you: 3, leaseRenewS: 2 }); // renewMs 2000
+  const renewMs = 2000;
+  const tickMs = timers[0].ms;
+  for (t = 1; t <= 20000; t++) {
+    if (t === 2001) l.frame(F(3)); // a frame at 2001 ms (the page drives): a claim
+    if (t % tickMs === 0) timers[0].fn();
+  }
+  assert.ok(claims.length >= 8, `claims over 20 s: ${claims.length}`);
+  for (let i = 1; i < claims.length; i++) {
+    const gap = claims[i] - claims[i - 1];
+    assert.ok(gap >= renewMs && gap <= renewMs * 1.25, `claims ${i - 1}→${i}: ${gap} ms (renewMs ${renewMs}, a quarter late at most)`);
+  }
+});

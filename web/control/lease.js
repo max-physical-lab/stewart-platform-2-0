@@ -62,7 +62,10 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     hello(m) {
       you = m.you ?? null; renewMs = 1000 * (m.leaseRenewS ?? 1); view = leaseView(null, you); paint();
       clearInterval(timer);
-      timer = every(renew, renewMs); // a paused session sends no frames: the renewals go on without them (each renewal checks its own gap)
+      // a paused session sends no frames: the renewals go on without them (each renewal checks its own gap). The tick is a quarter of the
+      // interval, so a renewal due between two ticks is at most a quarter late (a tick at the interval could land just before the due time
+      // and wait a whole interval more)
+      timer = every(renew, renewMs / 4);
     },
     frame(f) { view = leaseView(f, you); paint(); renew(); },
     renew,
