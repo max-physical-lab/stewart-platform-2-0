@@ -6,7 +6,7 @@
 # fetched whole (cad/out too) and judged by the pair check (host.tools.assetspair: rig.json and stewart.xml close together). The whole copy
 # is unpacked into a staging dir under design/out/ and renamed into place (the same volume). Before the swap the local copy is judged again
 # (a build or another run may have made it fresh meanwhile: kept), and no swap happens while a job of the lane on this Mac runs in this
-# checkout (it may read the products across the two renames). A move that fails puts back what this run moved and exits 1 (a move that
+# checkout (it may read the products across the two renames). A move that fails puts back what this run moved and exits 71 (a move that
 # reports failure after it placed its copy takes that copy back out first); a rollback move that fails keeps the staging dir, which then
 # holds the copies (named in the message).
 # A local copy that is fresh is left alone with no lock taken. A stale one is pulled under the lock (design/out/.assets-pull.lock, one per
@@ -22,8 +22,9 @@
 # Exit:
 #   0   fresh here now; or absent here with no fresh copy there (nothing to protect); or the pull landed (a local cad/out that could not be kept
 #       after the swap is named in a WARNING and kept in the staging dir: the exit says what landed)
-#   1   stale here and the other Mac's copy is not fresh for this checkout (or it has no built assets), or a move into place failed (undone:
-#       the local copies are as they were)
+#   1   stale here and the other Mac's copy is not fresh for this checkout (or it has no built assets)
+#   71  the other Mac's copy is fresh, but a move into place failed: undone (the local copies are as they were), or, when a rollback move
+#       failed too, kept in the staging dir the message names (tools/run.sh places the job on the other Mac, or refuses it)
 #   2   usage
 #   69  stale here and the other Mac not answering ssh in 4 s (kept as it is)
 #   73  the other Mac's copy was NOT judged, for a reason before or outside the judging: the lock could not be taken for a reason other than
@@ -206,7 +207,7 @@ swap_failed() {
   else
     echo "assets: $word; $2: the local copies are as they were"
   fi
-  exit 1
+  exit 71
 }
 # swap: each directory's replaced copy moves into the staging dir (deleted with it on exit). A directory felix has none of is taken out
 # (cad/out only: web/assets is always fetched). A move that fails undoes this run's moves.

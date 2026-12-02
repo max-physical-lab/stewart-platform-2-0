@@ -133,7 +133,7 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
   trap - INT TERM
   if [ ! -e "$started" ] && [ $rc -ne 0 ] && { [ $rc -lt 128 ] || [ $rc -eq 255 ]; }; then
     [ "$forced" = 0 ] || { echo "run: $peer could not start it (SP2_PLACE=$peer: not running it here)" >&2; exit 69; }
-    [ -z "$busy_peer" ] || refuse "$peer could not start it (exit $rc, before the job began), and a lane job of this checkout runs here, so the job is not run on the stale products"
+    [ -z "$busy_peer" ] || refuse "$peer could not start it (exit $rc, before the job began), and $busy_peer, so the job is not run on the stale products"
     echo "run: $peer could not start it (exit $rc, before the job began); running here" >&2
     go_local "fell back"
   fi
@@ -158,7 +158,7 @@ fi
 if [ $forced = 1 ] && [ "$place" = "$me" ]; then go_local "SP2_PLACE=$me"; fi
 # the assets first (header): a stale copy here is replaced by the other Mac's when that is fresh for this checkout; the verdict line
 # (note) is said in the placement's reason. Status 0: fresh here, or absent with nothing fresh there; 75: the other Mac's copy is fresh but
-# a lane job of this checkout runs here (busy_peer); 1 / 69: stale here, nothing to take.
+# a lane job of this checkout runs here (busy_peer); 71: fresh there, the move here failed (busy_peer); 1 / 69: stale here, nothing to take.
 av=$(sh "$here/assets-pull.sh" ${dry:+--dry} "$peer"); ap=$?
 [ -z "$av" ] || note=$av
 if [ $forced = 1 ]; then
@@ -168,21 +168,22 @@ fi
 busy_peer=
 case $ap in
   0) ;;
-  75) busy_peer=1 ;;
+  75) busy_peer="a lane job of this checkout runs here" ;;
+  71) busy_peer="it could not be moved into place here (see the assets line above)" ;;
   73) refuse "$peer's copy was not judged (the lock, its marker, SP2_ASSETS_PULL_WAIT_S or the copy's transfer failed: see the assets line above), and the job is not run on this checkout's stale products" 73 ;;
   74) refuse "the checkout's assets lock is still held by another pull after its wait; $peer's copy was not judged, and the job is not run on this checkout's stale products" 74 ;;
   *) go_local "assets stale here; $peer's copy was not taken" ;;
 esac
 if [ -n "$busy_peer" ]; then  # the job goes to the other Mac or is refused: here it would run on the stale products while the swap waits for the job here
-  why_busy="assets stale here, $peer's copy is fresh but a lane job of this checkout runs here"
+  why_busy="assets stale here, $peer's copy is fresh but $busy_peer"
   shippable || refuse "$why_busy, and $peer cannot take it: $why_not"
   room r "$(remote_room)"
   case $r_fit in
     0 | 1) ;;
     *) refuse "$why_busy, and $peer $([ -n "$r_fit" ] && echo "can never run it" || echo "is not answering")" ;;
   esac
-  if [ "$r_fit" = 1 ]; then go_remote "$peer fits now (its copy is fresh; a lane job of this checkout runs here)"; fi
-  go_remote "$peer $(shortof "$r_fit" "$r_score"); queued there (its copy is fresh; a lane job of this checkout runs here)"
+  if [ "$r_fit" = 1 ]; then go_remote "$peer fits now (its copy is fresh; $busy_peer)"; fi
+  go_remote "$peer $(shortof "$r_fit" "$r_score"); queued there (its copy is fresh; $busy_peer)"
 fi
 
 here_line=$(SP2_LANE_MAIN=1 sh "$here/lane.sh" --room ${gb:+-m "$gb"} "$p" 2>/dev/null)

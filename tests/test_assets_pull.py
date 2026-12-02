@@ -112,7 +112,7 @@ def test_a_move_that_fails_says_so_and_leaves_the_local_copy_as_it_was(tmp_path)
         r = pull(b)
     finally:
         os.chmod(web, 0o755)
-    assert r.returncode == 1 and "could not move web/assets into place" in r.stdout and "local copies are as they were" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 71 and "could not move web/assets into place" in r.stdout and "local copies are as they were" in r.stdout, (r.stdout, r.stderr)
     assert is_stale(b) and (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n" and not (b.repo / "cad" / "out").exists()
     assert staged(b) == []
 
@@ -132,7 +132,7 @@ def test_a_second_move_that_fails_puts_the_first_back(tmp_path):
         r = pull(b)
     finally:
         os.chmod(cad, 0o755)
-    assert r.returncode == 1 and "could not move cad/out into place" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 71 and "could not move cad/out into place" in r.stdout, (r.stdout, r.stderr)
     assert is_stale(b) and (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n"
     assert (b.repo / "cad" / "out" / "local.step").read_text() == "local\n"
 
@@ -195,6 +195,23 @@ def test_a_busy_checkout_sends_the_job_to_felix_in_run_and_in_the_dry_verdict(tm
     assert r.returncode == 0 and "place: felix" in r.stdout and "queued there" in r.stdout, (r.stdout, r.stderr)
 
 
+def test_a_fresh_copy_that_cannot_be_moved_in_here_sends_the_job_to_felix(tmp_path):
+    """assets-pull exit 71 (felix's copy is fresh, the move here failed and was undone): run.sh places the job on felix, never here on the
+    stale products."""
+    if os.geteuid() == 0:
+        pytest.skip("root moves through a read-only directory")
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    web = b.repo / "web"
+    os.chmod(web, 0o555)  # web/assets cannot leave web/: the swap fails and is undone
+    try:
+        r = b.run("-m", "0.5", "2", "sh", "-c", "true")
+    finally:
+        os.chmod(web, 0o755)
+    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and "lane: 2 of" not in r.stderr, (r.stdout, r.stderr)
+    assert "could not be moved into place here" in r.stdout + r.stderr and is_stale(b), (r.stdout, r.stderr)
+
 def test_a_refused_take_back_keeps_the_replaced_copy_in_staging(tmp_path):
     """cad/out cannot be moved, so web/assets is rolled back; that take-back is refused, so the placed copy stays in web/assets and the
     replaced copy is kept in the staging dir (the verdict says the copies are kept)."""
@@ -212,7 +229,7 @@ def test_a_refused_take_back_keeps_the_replaced_copy_in_staging(tmp_path):
         r = pull(b)
     finally:
         os.chmod(cad, 0o755)
-    assert r.returncode == 1 and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 71 and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
     web = b.repo / "web" / "assets"
     assert (web / "rig.json").read_text() == "peer\n" and not (web / "old-web-assets").exists(), sorted(p.name for p in web.iterdir())
     kept = [d for d in staged(b) if d.is_dir()]
@@ -315,7 +332,7 @@ case "$*" in *.assets-pull.*/cad/out\ *) /bin/mv "$@" || exit 1; echo "mv: place
 exec /bin/mv "$@"
 ''')
     r = pull(b)
-    assert r.returncode == 1 and "is in place" in r.stderr and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 71 and "is in place" in r.stderr and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
     assert not (cad / "old-cad-out").exists(), sorted(p.name for p in cad.iterdir())
     assert (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n"
     kept = staged(b)
@@ -374,7 +391,7 @@ def test_a_placed_copy_that_reports_failure_is_taken_back_out_and_the_pair_is_un
 exec /bin/mv "$@"
 ''')
     r = pull(b)
-    assert r.returncode == 1 and "could not move cad/out into place" in r.stdout and "local copies are as they were" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 71 and "could not move cad/out into place" in r.stdout and "local copies are as they were" in r.stdout, (r.stdout, r.stderr)
     assert (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n" and is_stale(b), sorted(p.name for p in (b.repo / "web" / "assets").iterdir())
     assert sorted(p.name for p in cad.iterdir()) == ["local.step"] and (cad / "local.step").read_text() == "local\n"
     assert staged(b) == [], (r.stdout, r.stderr)
