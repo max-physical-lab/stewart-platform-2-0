@@ -149,7 +149,10 @@ class RealLive:
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
         with self.swap:  # the whole swap, the check, the new try and its start: one step against shutdown, which sets `_closed` under this lock
-            realsessionrec.finish(self, "closed")  # (a recording under way is written with what it has: its worker is the old session's)
+            try:  # (a recording under way is written with what it has: its worker is the old session's; best effort, as in the shutdown)
+                realsessionrec.finish(self, "closed")
+            except Exception as e:  # noqa: BLE001 (said, not raised: the swap and the port's release below still follow)
+                print(f"demote: ending the recording failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             old, self.session = self.session, Session.absent(why)
             self.stops.bind(self.session)  # (the freeze outlives the session: round 12 #145)
             try:

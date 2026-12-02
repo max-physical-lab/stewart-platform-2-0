@@ -35,3 +35,12 @@ def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
     from host.served.stopadmission import StopAdmission, TrimFreeze  # lazy: the served session's import is heavy
 
     return StopAdmission(TrimFreeze(live), run=run or (lambda msg: None), answer=lambda p, m, why: None, start=start or (lambda fn: None))
+
+
+def session_stub(**fields: Any) -> SimpleNamespace:
+    """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (its lock, `failed`, the
+    mark and since the verbs read), `log` (`add`), `machine` and `host` (none: no trim to bind). A test passes its own `close` beside it."""
+    import threading
+
+    runner = SimpleNamespace(lock=threading.RLock(), failed=None, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1})
+    return SimpleNamespace(runner=runner, log=SimpleNamespace(add=lambda *a, **k: None), machine=SimpleNamespace(), host=None, **fields)

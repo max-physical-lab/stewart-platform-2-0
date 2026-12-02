@@ -20,6 +20,7 @@ from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
+from tests.livestub import session_stub
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -39,15 +40,15 @@ def state(tmp_path, monkeypatch):
 
 
 class Fake:
-    """A session stand-in: its close appends to `log`, and raises when asked."""
+    """A session stand-in with the real session's teardown surface (tests/livestub.py session_stub): its close appends to `trace`, and raises when asked."""
 
-    def __init__(self, log: list, close_raises: bool = False):
-        self.log, self.close_raises, self.closed = log, close_raises, False
-        self.machine = SimpleNamespace()
+    def __init__(self, trace: list, close_raises: bool = False):
+        self.__dict__.update(vars(session_stub()))
+        self.trace, self.close_raises, self.closed = trace, close_raises, False
 
     def close(self, stop: bool = True) -> None:
         self.closed = True
-        self.log.append("closed")
+        self.trace.append("closed")
         if self.close_raises:
             raise RuntimeError("close failed")
 
@@ -361,3 +362,22 @@ def test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze():
     live.stops.bind(fresh)
     fresh.host.trim_frozen = True
     assert live.stops.freeze.value is True, "a session's freeze is not the machine's"
+
+
+def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_go(monkeypatch, capsys):
+    """The recording's end is best effort (as in the shutdown): a finish that raises is said, and the demote still swaps the session, closes
+    the old one and lets the port go. Before, finish ran outside the close's try, so the raise left the session and its port claim in place."""
+    from host.served import realsessionrec
+
+    def boom(live, ended):
+        raise RuntimeError("the recording's worker is gone")
+
+    log: list = []
+    live = make_live()
+    live.session = cast(Any, Fake(log))
+    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    monkeypatch.setattr(realsessionrec, "finish", boom)
+    live.demote("the cable is pulled")
+    assert "recording" in capsys.readouterr().err
+    assert log == ["closed"] and live.absent and live.serial_token is None
+    assert port_is_unmarked()
