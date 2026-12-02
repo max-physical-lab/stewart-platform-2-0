@@ -196,7 +196,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 |---|---|---|
 | 送出 | `proto/cmd.js`（`cmd.run`） | 唯一的送出路徑。訊息由 verb row 建（`verbmsg.js`，args／bounds／defaults）；建不出或值越界就是本地拒絕，形狀同主機的 refusal |
 | 進行中 | `proto/inflight.js`（表在 `proto/confirm.js`） | 每個命令 `asking → shown｜refused｜timeout`；同一命令同值不重送 |
-| 閘門 | `gate/gate.js`（控件綁定 `gate/bind.js`） | `why(key)`：link、lease、power、paused、readiness、verb 列是否存在；鎖定理由只從這裡來 |
+| 閘門 | `web/control/gate/gate.js`（控件綁定 `web/control/gate/bind.js`） | `why(key)`：link、lease、power、paused、readiness、verb 列是否存在；鎖定理由只從這裡來 |
 | 通知 | `notice/`（`index.js` 列五形式；`role.js` 是唯一寫 role 的地方） | 所有回饋的政策（見〈通知〉） |
 | 視窗 | `window/registry.js`（宣告）、`window/defineWindow.js`（契約、`route`）、`window/card.js`（卡片骨架） | 視窗只宣告一次；拒絕路由、bus、版面都由 registry 衍生 |
 | 頁面狀態 | `state/pageState.js`（store）、`state/modeController.js`、`state/targetController.js` | 跨窗口共享的值只在 store；模式與目標的副作用各有一個 owner |
@@ -234,7 +234,7 @@ host 回應
 
 ### Stop 與 E-stop
 
-- **永不鎖**：停止列（主機 verb row 的 `stop: true`）不因 link、lease、狀態、暫停而鎖（`gate/gate.js` 的 `STOP_ROW`；`tests/control_gate_table.test.mjs` 釘住每一列）。只有 link 已知斷線時在本地拒絕，否則照送。
+- **永不鎖**：停止列（主機 verb row 的 `stop: true`）不因 link、lease、狀態、暫停而鎖（`web/control/gate/gate.js` 的 `STOP_ROW`；`tests/control_gate_table.test.mjs` 釘住每一列）。只有 link 已知斷線時在本地拒絕，否則照送。
 - **連按**：同一個 Stop 在 `policy.inflight.stopRepeat`（250 ms）內重按，視為同一次按壓，不重送。
 - **未回應的 cue**：超過 ask 等待仍沒有答覆，電源窗的 cue 區出現一條 sticky、assertive 的字句（`stopcue.js`；字句「sent — no answer from the host」）。主機拒絕或沒送出，也留下原因。
 - **清除**：只有「已顯示」的答覆清除 cue：幀顯示機器已停（`STOPPED_STATES`：off、stopped、fault），或遲到的已顯示幀（`inflight.frame`）。re-press 不清，模式切換不碰 cue（cue 不屬於任何卡）。

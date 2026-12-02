@@ -156,7 +156,7 @@
 - **收合的狀態行用 `.collapsed` 隱藏，不用 `hidden`／`display:none`**：後者把節點移出無障礙樹，polite／assertive 的播報也跟著消失；`.collapsed` 只把節點絕對定位、裁成 1 px，節點留在無障礙樹裡（`web/look/console.css` 約 line 82–86；`web/control/console.js`）。
 
 <a id="stop-never-locked"></a>
-- **停止列永不鎖**：E-stop 與 Script Stop 不因 link、lease、狀態或暫停而鎖（`gate/gate.js` `STOP_ROW`，`tests/control_gate_table.test.mjs` 釘住每一列）。把停止控件交給 `bindLock` 會讓斷線或他人持有 lease 時按不下去（DV8）。
+- **停止列永不鎖**：E-stop 與 Script Stop 不因 link、lease、狀態或暫停而鎖（`web/control/gate/gate.js` `STOP_ROW`，`tests/control_gate_table.test.mjs` 釘住每一列）。把停止控件交給 `bindLock` 會讓斷線或他人持有 lease 時按不下去（DV8）。
 
 ## 運算（lane 記憶體）
 
