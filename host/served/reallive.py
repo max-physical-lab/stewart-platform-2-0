@@ -35,7 +35,7 @@ from host.base.threadguard import guarded
 from host.session import machsel
 from host.contract import verbs
 from core import paths
-from . import readypush, realcmd, realframe, realmodes, realmove, realrecord, realscripts
+from . import readypush, realcmd, realframe, realhold, realmodes, realmove, realrecord, realscripts
 from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
@@ -450,52 +450,14 @@ class RealLive:
         the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle. `stopped`: a Stop's trailing hold,
         the one hold that freezes the trim (round 9 decision 4): it writes trim_frozen under the runner's lock; any other leaves the trim's freeze as it is."""
         with self.session.runner.lock:
-            end = self.hold_locked(why, stopped)
-        self.hold_after(end, why, keep_label)
+            end = realhold.locked(self, why, stopped)
+        realhold.after(self, end, why, keep_label)
 
     def hold_locked(self, why: str | None, stopped: bool):
-        """The part of `hold` under the runner's lock (the mode, the trial's and recording's hand-over). Returns what `hold_after` needs."""
-        s = self.session
-        if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
-            s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
-        m = s.host.mode
-        done = isinstance(m, ScriptRun) and m.over(s.host.t)
-        if done and isinstance(m, ScriptRun):
-            self.completed = max(self.completed, m.scale)
-        tr, mt, mark = self.trial, self.meter, self.trial_mark
-        sig, kind = self.trial_sig, (self.spec.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
-        self.trial = self.meter = None
-        trial_done = tr is not None and tr.over(s.host.t) and why is None
-        ht, self.hold_tap = self.hold_tap, None
-        trim = None if s.host.trim is None else s.host.trim.copy()
-        if ht is not None:
-            ht.detach()
-        s.host.mode, self.started_by = Hold(s.host.setpoint), None
-        rec, self.recording = self.recording, None
-        if rec is not None:
-            rec.detach()  # (under the tick's lock: no tick is half through the tap)
-        return done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec
+        return realhold.locked(self, why, stopped)
 
     def hold_after(self, end, why: str | None, keep_label: bool) -> None:
-        """The part of `hold` after the runner's lock: the label, the trial's finish (its own thread), the recording's save, the watchdog's word."""
-        s = self.session
-        done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec = end
-        if not keep_label:
-            s.mode = "idle"
-        done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
-        if tr is not None:
-            ended = "done" if trial_done else why or "stopped"
-            loop = s.runner.since(mark)
-            overrun = loop["overruns"] / max(1, loop["ticks"])
-            # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
-            # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-            realmodes.start_finisher(self, self._guarded(lambda: realmodes.finish_trial(self, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done),
-                                                         "trial-finish"))
-        if rec is not None:
-            realrecord.save_soon(self, rec, "done" if done else why or "stopped")
-        if why is not None:
-            s.log.add("watchdog_hold", why=why)
-            self._out({"type": "error", "message": f"holding: {why}"})
+        realhold.after(self, end, why, keep_label)
 
     def _watch(self) -> None:
         h = self.session.host
