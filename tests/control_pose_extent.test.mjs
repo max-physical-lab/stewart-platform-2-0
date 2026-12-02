@@ -67,3 +67,25 @@ test('a changed home with a usable reach moves the box; the same home with a par
   p.redraw();
   assert.deepEqual(asks.at(-1), [WIDER[0], WIDER[1]], 'a null-entry reach keeps the last one, no throw');
 });
+
+// Round 5 (review): a first hello with no usable reach puts the zero-width track at ITS home; a home that moves before a usable reach
+// comes must rebuild that track from the new home (a span from the old one throws: its lo above its hi), and boot says there is no
+// usable reach until one comes.
+const H_ODD = [0.005, 0, 0, 0, 0, 0]; // a home whose offset to the old zero-width track rounds lo above hi
+test('a home that moves before any usable reach rebuilds the zero-width track: no throw, the box stays finite', () => {
+  const asks = [];
+  const p = posePanel({ home: HOME, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: (pose, box) => asks.push(box) });
+  assert.doesNotThrow(() => p.home(H_ODD, PARTIAL));
+  assert.doesNotThrow(() => p.home([0.02, 0, 0, 0, 0, 0], undefined));
+  p.redraw();
+  assert.ok(asks.at(-1).flat().every(Number.isFinite), 'the box is finite');
+  assert.deepEqual(asks.at(-1), [[0.02, 0, 0, 0, 0, 0], [0.02, 0, 0, 0, 0, 0]], 'the zero-width box sits at the new home');
+});
+
+test('boot without a usable reach says so on the panel, and a usable reach clears it', () => {
+  const text = (p) => [...p.root.all()].map((n) => String(n.textContent ?? '')).join('|');
+  const p = posePanel({ home: HOME, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: () => {} });
+  assert.match(text(p), /the machine reports no usable reach: the sliders wait for it/);
+  p.home(HOME, FULL);
+  assert.doesNotMatch(text(p), /no usable reach/, 'a usable reach clears the message');
+});
