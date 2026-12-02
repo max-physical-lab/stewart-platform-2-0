@@ -10,8 +10,6 @@ name: suite-hosted
 
 on:
   workflow_dispatch:
-  push:  # TEMPORARY measurement trigger on this branch only: GitHub dispatches a workflow only from the default branch's copy
-    branches: [audit-a3gha]
     inputs:
       shards:
         description: "number of pytest shards, one ubuntu-24.04-arm runner each (1-50)"
