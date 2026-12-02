@@ -452,3 +452,34 @@ test('F1 follow-up: a post-press frame in a transitional state answers an unconf
   r.I.frame(r.I.arrive({ host: { power: { state: 'stopped' } } }));
   assert.deepEqual(r.cues.list(), [], 'the stopped frame clears the cue');
 });
+
+// NIT 5: the link down ends every ask now. A Run or a Move (planning wait) is dropped with its reason, so its busy control says it at once;
+// a Stop asking ends as a timeout, its cue sticky until a stopped frame (as clear()).
+test('link down: a non-Stop ask ends now as dropped with the reason (its busy control says "not sent: link down", no wait for the lapse)', () => {
+  const clk = fakeClock();
+  const I = inflight; // endWord reads the page's store
+  const restore = I.useClock(clk);
+  I.drop('script'); I.drop('move');
+  assert.equal(I.begin('script', { name: 'sway' }, 1), true);
+  assert.equal(I.begin('move', {}, 2), true);
+  I.down('link down');
+  assert.equal(I.asking('script'), false, 'the Run is no longer asking');
+  assert.equal(I.get('script').state, 'dropped');
+  assert.equal(I.get('move').why, 'link down', 'the reason is kept');
+  assert.equal(endWord('script'), 'not sent: link down', 'the busy control says why, at once');
+  clk.advance(policy.inflight.planning + 1);
+  assert.equal(I.get('script').state, 'dropped', 'no lapse can change it after the link is down');
+  I.drop('script'); I.drop('move'); restore();
+});
+
+test('link down: a Stop asking ends as a timeout and its cue is sticky until a stopped frame', () => {
+  const clk = fakeClock();
+  const I = makeInflight(clk);
+  const cues = makeStopCues(I);
+  assert.equal(I.begin('power.stop', {}, 1), true);
+  I.down('link down');
+  assert.equal(I.get('power.stop').state, 'timeout', 'a Stop that was asking ends as a timeout');
+  assert.deepEqual(cues.list(), ['E-stop: sent — no answer from the host'], 'its cue stays');
+  I.frame(I.arrive({ host: { power: { state: 'off' } } }));
+  assert.deepEqual(cues.list(), [], 'a stopped frame clears it');
+});

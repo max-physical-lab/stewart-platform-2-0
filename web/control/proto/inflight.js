@@ -27,13 +27,17 @@ import { CONFIRM, STOPPED_STATES, askKey, confirmOf, keyOf } from './confirm.js'
 /** The words of the command that just ended, for its busy control's end (busyAnnounce): 'done' (the host showed it), 'refused', or
  *  'timed out'. Of several keys, the one asked last (its entry's t0 is the latest) that is no longer asking; done when none is. An entry
  *  still asking is not an end: it is skipped (a control still asking says its start, not this). */
+/** The end words busy.js types as done | refused | timed out; a dropped non-Stop ask says its reason ("not sent: <why>"), which busy.js shows as
+ *  given: the return is `any` for that reason (hwc's busy type is the union of the three). @param {...string} keys @returns {any} */
 export function endWord(...keys) {
   let last = null;
   for (const k of keys) {
     const g = inflight.get(k);
-    if (g && g.state !== 'asking' && g.state !== 'dropped' && (last === null || g.t0 >= last.t0)) last = g; // a dropped ask ends nothing to say
+    // a dropped Stop ends nothing to say (its cue does); a dropped other ask says why it was not sent (the link down)
+    if (g && g.state !== 'asking' && !(g.state === 'dropped' && confirmOf(k).stop) && (last === null || g.t0 >= last.t0)) last = g;
   }
   if (last === null) return 'done';
+  if (last.state === 'dropped') return `not sent: ${last.why ?? 'dropped'}`;
   return last.state === 'refused' ? 'refused' : last.state === 'timeout' ? 'timed out' : 'done';
 }
 
@@ -147,6 +151,17 @@ export function makeInflight(clock = realClock) {
       }
       map.delete(key);
       changed(key);
+    },
+    /** The link is down: nothing more answers. A Stop asking ends as a timeout (its cue stays until a stopped frame, as clear()); any other ask
+     *  ends now as dropped with the reason (its busy control says "not sent: <why>", no wait for the lapse). */
+    down(why = 'link down') {
+      for (const key of [...map.keys()]) {
+        if (!api.asking(key)) continue;
+        if (confirmOf(key).stop) { end(key, 'timeout'); continue; }
+        const e = map.get(key);
+        e.stop?.(); e.stop = null; e.state = 'dropped'; e.why = why;
+        changed(key);
+      }
     },
     /** A new session (hello): the answers to the old one's waits never come, so the asking ones end. Shown ones stay (a loop reads them).
      *  A Stop still asking ends as a timeout, not dropped: its unanswered cue must persist (the operator is told it is unconfirmed) until a

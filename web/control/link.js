@@ -48,7 +48,10 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
     // ever: a line has been up (a failed redial is not "no host")
     onState: (s, ever) => {
       if (s === 'up') onOpen(); // until the hello: the session may be building
-      else onDown(ever ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
+      else {
+        inflight.down('link down'); // nothing more will answer: the asks end now (proto/inflight.js down)
+        onDown(ever ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
+      }
     },
   });
 
