@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes; core.proc: the group kill both runners share)
 from core import durable
+
 OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
 LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
@@ -57,13 +58,16 @@ SPACE = [  # the motion space and what is derived from it (was `npm run space`, 
 PIPELINES = {
     "space": SPACE,
     "assets": ["npm run build", "npm run servo", *SPACE, "npm run delivery"],  # (was `npm run assets`)
-    "test": ["uv run pytest -q -rs -m '' -n auto --dist worksteal",  # (was `npm test`: pytest && node)
-             "sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs"],
-    "fw-test": ["make -C firmware/g474 test",  # (was `npm run fw:test`)
-                "uv run pytest -q -m '' -n auto tests/test_g474c_dsp.py tests/test_g474c_scenarios.py tests/test_g474c_wire.py tests/test_g474c_app.py "
-                "tests/test_g474c_canbits.py tests/test_g474c_real.py tests/test_g474c_admit.py tests/test_g474c_provision.py tests/test_g474c_safety.py"],
+    "test": [
+        "uv run pytest -q -rs -m '' -n auto --dist worksteal",  # (was `npm test`: pytest && node)
+        "sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
+    ],
+    "fw-test": [
+        "make -C firmware/g474 test",  # (was `npm run fw:test`)
+        "uv run pytest -q -m '' -n auto tests/test_g474c_dsp.py tests/test_g474c_scenarios.py tests/test_g474c_wire.py tests/test_g474c_app.py "
+        "tests/test_g474c_canbits.py tests/test_g474c_real.py tests/test_g474c_admit.py tests/test_g474c_provision.py tests/test_g474c_safety.py",
+    ],
 }
-
 
 
 def tree_info(pid: int) -> tuple[float, bool]:
@@ -111,8 +115,14 @@ def provenance() -> dict:
 class Status:
     def __init__(self, name: str, cmds: list[str], out: Path):
         self.path = out / "status.json"
-        self.data = {"name": name, "pid": os.getpid(), "state": "running", "started": _now(), **provenance(), "stages": [
-            {"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)]}
+        self.data = {
+            "name": name,
+            "pid": os.getpid(),
+            "state": "running",
+            "started": _now(),
+            **provenance(),
+            "stages": [{"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)],
+        }
 
     def save(self) -> None:
         self.data["heartbeat"] = _now()  # (the jobs table reads its age: a runner whose tick stopped is not making progress)
@@ -139,9 +149,14 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
     fh = open(log, "wb")
     try:
         merged = _same_open_file(1, 2)  # the caller ran 2>&1 (or both are one terminal): one pipe keeps the job's own order
-        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=cwd, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT if merged else subprocess.PIPE, start_new_session=True,
-                                env={**os.environ, "PYTHONUNBUFFERED": "1", "SP2_STAGED": "1"})
+        proc = subprocess.Popen(
+            ["sh", "-c", s["cmd"]],
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if merged else subprocess.PIPE,
+            start_new_session=True,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "SP2_STAGED": "1"},
+        )
         # The group is the stage's own session (pgid == its leader's pid). Recorded now, so a runner killed before the next tick still
         # leaves reap_orphans what it needs: the group, and the leader's start time (a pid is reused, the start time is not).
         s.update(pid=proc.pid, pgid=proc.pid, leader_started=leader_start(proc.pid))
@@ -314,8 +329,20 @@ def reap_orphans() -> list[str]:
     return msgs
 
 
-def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.0, stall_min: float = 30.0, ident: str | None = None,
-        allow_dup: bool = False, cwd: Path = ROOT, record: bool = False, resume_of: str | None = None, record_id: str | None = None) -> int:
+def run(
+    name: str,
+    cmds: list[str],
+    out: Path,
+    first: int = 1,
+    tick: float = 30.0,
+    stall_min: float = 30.0,
+    ident: str | None = None,
+    allow_dup: bool = False,
+    cwd: Path = ROOT,
+    record: bool = False,
+    resume_of: str | None = None,
+    record_id: str | None = None,
+) -> int:
     """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
     registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) at the same commit and reported
     at another, unless `allow_dup`. First reaps what dead runners left running (reap_orphans)."""
@@ -326,8 +353,10 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
     ident = ident or f"pipeline:{name}"
     for j in duplicates(ident):
         same = j.get("commit") == st.data["commit"] and not allow_dup
-        say(f"[{name}] {'REFUSED' if same else 'WARNING'}: pid {j['pid']} already runs `{ident}` (commit {j.get('commit')}, since "
-              f"{time.time() - j['started']:.0f}s ago, in {j['cwd']}); status {j['status']}" + ("" if not same else "  (SP2_ALLOW_DUP=1 to run it anyway)"))
+        say(
+            f"[{name}] {'REFUSED' if same else 'WARNING'}: pid {j['pid']} already runs `{ident}` (commit {j.get('commit')}, since "
+            f"{time.time() - j['started']:.0f}s ago, in {j['cwd']}); status {j['status']}" + ("" if not same else "  (SP2_ALLOW_DUP=1 to run it anyway)")
+        )
         if same:
             return DUP_RC
     reg = register(name, ident, out, ROOT, {"commit": st.data["commit"]})
@@ -338,13 +367,12 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
             if resume_of:
                 carry, why = jobrec.carried(resume_of, sha, cmds, first)
             if resume_of and carry is None:
-                jobrec.start(name, sha, cwd, out / "status.json", *jobrec.rerun(), st.data["stages"], first, rid=record_id, resume_of=resume_of,
-                             state="interrupted", note=why)
+                jobrec.start(name, sha, cwd, out / "status.json", *jobrec.rerun(), st.data["stages"], first, rid=record_id, resume_of=resume_of, state="interrupted", note=why)
                 say(f"[{name}] not resumed: {why}")
                 return jobrec.STALE_RC
             prefix, lane = jobrec.rerun()
             rec = jobrec.start(name, sha, cwd, out / "status.json", prefix, lane, st.data["stages"], first, rid=record_id, resume_of=resume_of)
-        rc = _run_stages(st, cmds, out, first, tick, stall_min, cwd, rec=rec, carry=carry)
+        rc = run_stages(st, cmds, out, first, tick, stall_min, cwd, rec=rec, carry=carry)
     except BaseException:  # an exception ends the run for good: its record says failed, not running (else every resume relaunches it)
         jobrec.finish(rec, "failed")
         raise
@@ -357,8 +385,7 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
     return rc
 
 
-def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT,
-                rec: dict | None = None, carry: list[dict] | None = None) -> int:
+def run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT, rec: dict | None = None, carry: list[dict] | None = None) -> int:
     name = st.data["name"]
     if carry is not None:  # a resume keeps the stages its record finished at rc 0 (jobrec.carried)
         for s, o in zip(st.data["stages"][: first - 1], carry, strict=True):
@@ -368,7 +395,7 @@ def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float,
         for s, o in zip(st.data["stages"][: first - 1], old["stages"], strict=False):
             s.update({k: v for k, v in o.items() if k not in ("n", "cmd", "log")})
     st.save()
-    for s in st.data["stages"][first - 1:]:
+    for s in st.data["stages"][first - 1 :]:
         t0 = time.time()
         jobrec.progress(rec, st.data["stages"], s["n"])
         rc = run_stage(st, s, out, tick, stall_min * 60, cwd)
@@ -406,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd = []
     if "--" in argv:  # `exec [options] -- command …`: everything after is the job's own argv
         i = argv.index("--")
-        argv, cmd = argv[:i], argv[i + 1:]
+        argv, cmd = argv[:i], argv[i + 1 :]
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("verb", choices=("run", "exec", "status", "list", "ps", "jobs", "resume"))
     ap.add_argument("name", nargs="?")
@@ -444,8 +471,7 @@ def main(argv: list[str] | None = None) -> int:
     out = OUT / a.name
     if a.verb == "status":
         return show(a.name, out)
-    return run(a.name, PIPELINES[a.name], out, a.first, a.tick, a.stall, allow_dup=allow, record=True, resume_of=a.resume_of,
-               record_id=a.record_id)
+    return run(a.name, PIPELINES[a.name], out, a.first, a.tick, a.stall, allow_dup=allow, record=True, resume_of=a.resume_of, record_id=a.record_id)
 
 
 if __name__ == "__main__":

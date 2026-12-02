@@ -2,7 +2,6 @@
 
 Heavy (a plant a run): go through the lane (`sh tools/lane.sh 4 uv run pytest tests/test_ident_sim.py`)."""
 
-
 import numpy as np
 import pytest
 
@@ -47,14 +46,13 @@ def test_balance_holds_calibrate_the_machine(pool, rig_json):
     eqs = list(pool.map(hold, [(s, k) for s in SEEDS for k in range(len(C.BASES))]))
     cals = {}
     for i, s in enumerate(SEEDS):
-        got = eqs[i * len(C.BASES):(i + 1) * len(C.BASES)]
+        got = eqs[i * len(C.BASES) : (i + 1) * len(C.BASES)]
         assert all(e is not None for e in got), "a ball was not held"
         cals[s] = C.solve(ik, got)
-    jobs = [(s, j, None) for s in SEEDS for j in range(len(C.TESTS))] + \
-           [(s, j, cals[s].zero) for s in SEEDS for j in range(len(C.TESTS))]
+    jobs = [(s, j, None) for s in SEEDS for j in range(len(C.TESTS))] + [(s, j, cals[s].zero) for s in SEEDS for j in range(len(C.TESTS))]
     stands = np.array(list(pool.map(stand, jobs)))
     want = np.array([C.TESTS[j] for s in SEEDS for j in range(len(C.TESTS))] * 2)
-    raw, cal = np.abs(stands - want)[:len(want) // 2], np.abs(stands - want)[len(want) // 2:]
+    raw, cal = np.abs(stands - want)[: len(want) // 2], np.abs(stands - want)[len(want) // 2 :]
     assert raw[:, :3].max() > 1.0 and raw[:, 3:].max() > 0.3  # the injected error shows without it
     assert cal[:, :3].max() < 1.2 and cal[:, 3:].max() < 0.12, (cal[:, :3].max(), cal[:, 3:].max())  # mm, deg
     assert np.sqrt((cal[:, 3:] ** 2).mean()) < 0.05
@@ -77,6 +75,7 @@ def plan_holds(seed):
     from dataclasses import replace
 
     from ident.record import job
+
     w = sim.World(zero=zero(seed), seed=seed)
     return [job(("hold", k, replace(w, seed=w.seed + 1000 * (k + 1)), None)) for k in range(len(C.PLAN))]
 
@@ -98,6 +97,7 @@ def test_the_plan_and_the_camera_poses_are_inside_the_certified_motion_space():
     """The host certifies a pose before commanding it: a base or a camera pose outside the space (with its error ball) would be
     refused on the machine, whatever the sim does."""
     from space.runtime import Space
+
     sp = Space()
     stops = []
     for p in (*C.PLAN, *C.CAM_POSES):
@@ -110,14 +110,15 @@ def test_chain_delay_reads_the_whole_run_of_its_machine(monkeypatch):
     """chain_delay matches each leg's F5 targets from the run's start: its machine keeps every record (a bounded deque drops
     the start of a stream past ~6 s, and the matching then pairs the early ticks with the last F5 silently)."""
     from collections import deque
+
     seen = []
-    real = sim._stream
+    real = sim.run_stream
 
     def spy(*a, **k):
         out = real(*a, **k)
         seen.append(out[3].log)
         return out
 
-    monkeypatch.setattr(sim, "_stream", spy)
+    monkeypatch.setattr(sim, "run_stream", spy)
     sim.chain_delay.__wrapped__(seed=7, seconds=1.0)  # the uncached function
     assert len(seen) == 1 and not isinstance(seen[0], deque) and isinstance(seen[0], list)

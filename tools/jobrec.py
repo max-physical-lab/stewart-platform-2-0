@@ -105,16 +105,46 @@ def rerun() -> tuple[list[str], str | None]:
     return (lane or []), (" ".join(lane[2:]) if lane else None)
 
 
-def start(name: str, sha: str, cwd: Path, status: Path, argv: list[str], lane: str | None, stages: list[dict], first: int, *,
-          rid: str | None = None, resume_of: str | None = None, state: str = "running", note: str | None = None, pid: int | None = None) -> dict:
+def start(
+    name: str,
+    sha: str,
+    cwd: Path,
+    status: Path,
+    argv: list[str],
+    lane: str | None,
+    stages: list[dict],
+    first: int,
+    *,
+    rid: str | None = None,
+    resume_of: str | None = None,
+    state: str = "running",
+    note: str | None = None,
+    pid: int | None = None,
+) -> dict:
     """The record of a run beginning (`pid`: the runner, by default this process; a resume's queued record names the process it
     relaunched). Written at once, so a run that dies before its first stage still leaves a record. `argv` reruns it from the start."""
     pid = pid or os.getpid()
-    rec = {"id": rid or make_id(name, sha), "name": name, "sha": sha, "cwd": str(cwd), "status": str(status),
-           "argv": argv + tail(name), "lane": lane, "from": first, "state": state,
-           "pid": pid, "pid_started": leader_start(pid), "boot": boot_time(), "started": round(time.time(), 1),
-           "resume_of": resume_of, "resumes": resumes_of(resume_of), "resumed_by": None, "current": None, "note": note,
-           "stages": _stage_copy(stages)}
+    rec = {
+        "id": rid or make_id(name, sha),
+        "name": name,
+        "sha": sha,
+        "cwd": str(cwd),
+        "status": str(status),
+        "argv": argv + tail(name),
+        "lane": lane,
+        "from": first,
+        "state": state,
+        "pid": pid,
+        "pid_started": leader_start(pid),
+        "boot": boot_time(),
+        "started": round(time.time(), 1),
+        "resume_of": resume_of,
+        "resumes": resumes_of(resume_of),
+        "resumed_by": None,
+        "current": None,
+        "note": note,
+        "stages": _stage_copy(stages),
+    }
     save(rec)
     return rec
 
@@ -217,19 +247,17 @@ def resume(pipelines: dict, dry: bool) -> int:
         if dry:
             _say(rec, f"would resume {how} as {rid}")
             continue
-        proc = _spawn(argv, cwd, name)
-        stages = [dict(s) for s in rec["stages"][: k - 1]] + [
-            {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k]
+        proc = spawn(argv, cwd, name)
+        stages = [dict(s) for s in rec["stages"][: k - 1]] + [{"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k]
         prefix = rec["argv"][: len(rec["argv"]) - len(tail(name))]  # the lane wrapper the run had, if any
-        start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"],
-              state="queued", pid=proc.pid)
+        start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"], state="queued", pid=proc.pid)
         rec.update(state="resumed", resumed_by=rid)
         save(rec)
         _say(rec, f"resumed {how} as {rid} (pid {proc.pid})")
     return 0
 
 
-def _spawn(argv: list[str], cwd: Path, name: str) -> subprocess.Popen:
+def spawn(argv: list[str], cwd: Path, name: str) -> subprocess.Popen:
     """Relaunch detached (its own session): its own output goes to logs/resume-NAME-<time>.log; the stages write their own logs."""
     logs = paths.logs_dir()
     logs.mkdir(parents=True, exist_ok=True)
@@ -250,13 +278,23 @@ def _row(rec: dict, boot: str, now: float) -> dict:
     cur = next((s for s in st.get("stages", []) if s.get("state") == "running"), None)
     n = len(rec["stages"])
     return {
-        "id": rec["id"], "name": rec["name"], "sha": rec["sha"][:12], "state": rec["state"], "pid": rec.get("pid"),
-        "runner": "alive" if alive(rec, boot) else "dead", "stage": f"{cur['n']}/{n}" if cur else (f"{rec.get('current') or '-'}/{n}"),
-        "stage_name": cur["cmd"] if cur else "", "elapsed_s": round(now - cur["started"], 1) if cur and cur.get("started") else None,
+        "id": rec["id"],
+        "name": rec["name"],
+        "sha": rec["sha"][:12],
+        "state": rec["state"],
+        "pid": rec.get("pid"),
+        "runner": "alive" if alive(rec, boot) else "dead",
+        "stage": f"{cur['n']}/{n}" if cur else (f"{rec.get('current') or '-'}/{n}"),
+        "stage_name": cur["cmd"] if cur else "",
+        "elapsed_s": round(now - cur["started"], 1) if cur and cur.get("started") else None,
         "heartbeat_age_s": round(now - st["heartbeat"], 1) if st.get("heartbeat") else None,
-        "cpu_s": cur.get("cpu_s") if cur else None, "idle_s": cur.get("silent_s") if cur else None,
-        "log": str(Path(rec["status"]).parent / cur["log"]) if cur else None, "lane": rec.get("lane"), "cwd": rec["cwd"],
-        "resumed_by": rec.get("resumed_by"), "note": rec.get("note"),
+        "cpu_s": cur.get("cpu_s") if cur else None,
+        "idle_s": cur.get("silent_s") if cur else None,
+        "log": str(Path(rec["status"]).parent / cur["log"]) if cur else None,
+        "lane": rec.get("lane"),
+        "cwd": rec["cwd"],
+        "resumed_by": rec.get("resumed_by"),
+        "note": rec.get("note"),
     }
 
 
@@ -275,6 +313,8 @@ def table(as_json: bool, limit: int) -> int:
         cpu = f"{r['cpu_s']:.0f}s" if r["cpu_s"] is not None else "-"
         idle = f"{r['idle_s']:.0f}s" if r["idle_s"] is not None else "-"
         extra = f"  -> {r['resumed_by']}" if r["resumed_by"] else (f"  ({r['note']})" if r["note"] else "")
-        print(f"{r['name']:<10} {r['sha']}  {r['state']:<11} runner {r['runner']:<5} stage {r['stage']:<5} {r['stage_name'][:44]:<44} "
-              f"elapsed {el:>7} heartbeat {hb:>5} cpu {cpu:>7} idle {idle:>6}  {r['log'] or ''}{extra}")
+        print(
+            f"{r['name']:<10} {r['sha']}  {r['state']:<11} runner {r['runner']:<5} stage {r['stage']:<5} {r['stage_name'][:44]:<44} "
+            f"elapsed {el:>7} heartbeat {hb:>5} cpu {cpu:>7} idle {idle:>6}  {r['log'] or ''}{extra}"
+        )
     return 0

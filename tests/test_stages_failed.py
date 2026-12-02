@@ -32,7 +32,7 @@ def test_an_exception_in_a_pipeline_marks_its_record_failed(tmp_path, monkeypatc
     def boom(*_a, **_k):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(stages, "_run_stages", boom)
+    monkeypatch.setattr(stages, "run_stages", boom)
     with pytest.raises(RuntimeError):
         stages.run("probe", ["true"], tmp_path / "out", cwd=ROOT, record=True, record_id="probe-exc-1")
     assert jobrec.load("probe-exc-1")["state"] == "failed"
@@ -43,15 +43,14 @@ def test_a_record_that_has_died_max_resumes_times_is_not_relaunched(tmp_path, mo
     dead_pid = subprocess.Popen(["true"])  # a pid that no longer exists once it has exited
     dead_pid.wait()
     stages = [{"n": 1, "cmd": "true", "log": "1.log", "state": "running"}]
-    rec = jobrec.start("probe", jobrec.head_sha(ROOT), ROOT, tmp_path / "status.json", ["uv"], None, stages, 1, rid="probe-cap-1",
-                       state="running", pid=dead_pid.pid)
+    rec = jobrec.start("probe", jobrec.head_sha(ROOT), ROOT, tmp_path / "status.json", ["uv"], None, stages, 1, rid="probe-cap-1", state="running", pid=dead_pid.pid)
     rec["resumes"] = jobrec.MAX_RESUMES
     jobrec.save(rec)
 
     def no_relaunch(*_a, **_k):
         raise AssertionError("relaunched a record that already resumed MAX_RESUMES times")
 
-    monkeypatch.setattr(jobrec, "_spawn", no_relaunch)
+    monkeypatch.setattr(jobrec, "spawn", no_relaunch)
     assert jobrec.resume({"probe": ["true"]}, dry=False) == 0
     assert jobrec.load("probe-cap-1")["state"] == "failed"
 
@@ -70,18 +69,16 @@ def test_the_chain_count_survives_the_relaunch_so_max_resumes_stops_a_resume_loo
     def stages_fresh():
         return [{"n": 1, "cmd": "true", "log": "1.log", "state": "pending"}]
 
-    jobrec.start("probe", "sha-1", tmp_path, tmp_path / "status.json", ["uv"], None,
-                 [{"n": 1, "cmd": "true", "log": "1.log", "state": "running"}], 1, rid="chain-0", state="running", pid=dead.pid)
+    jobrec.start("probe", "sha-1", tmp_path, tmp_path / "status.json", ["uv"], None, [{"n": 1, "cmd": "true", "log": "1.log", "state": "running"}], 1, rid="chain-0", state="running", pid=dead.pid)
     relaunched, booting = [], []
 
     def child(argv, _cwd, _name):  # the relaunched `stages.py run` writes its record after its python starts: after the parent's own write
         rid, resume_of = argv[argv.index("--record-id") + 1], argv[argv.index("--resume-of") + 1]
         relaunched.append(rid)
-        booting.append(lambda: jobrec.start("probe", "sha-1", tmp_path, tmp_path / "status.json", ["uv"], None, stages_fresh(), 1, rid=rid,
-                                            resume_of=resume_of, state="running", pid=dead.pid))
+        booting.append(lambda: jobrec.start("probe", "sha-1", tmp_path, tmp_path / "status.json", ["uv"], None, stages_fresh(), 1, rid=rid, resume_of=resume_of, state="running", pid=dead.pid))
         return SimpleNamespace(pid=dead.pid)
 
-    monkeypatch.setattr(jobrec, "_spawn", child)
+    monkeypatch.setattr(jobrec, "spawn", child)
     ids = iter(range(100))  # (two relaunches in one second from one process would share an id: make each unique)
     monkeypatch.setattr(jobrec, "make_id", lambda name, sha: f"{name}-{sha[:12]}-{next(ids)}")
     for _ in range(jobrec.MAX_RESUMES + 2):

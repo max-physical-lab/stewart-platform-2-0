@@ -19,6 +19,7 @@ import numpy as np
 from core.rig import rig_of
 
 from core.paths import ASSETS
+
 _TYPES = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
 _SIZE = {"SCALAR": 1, "VEC3": 3}
 
@@ -48,8 +49,7 @@ def _accessor(gltf: dict, binary: memoryview, k: int) -> np.ndarray:
     stride = view.get("byteStride", dtype.itemsize * width)
     raw = np.frombuffer(binary, np.uint8, count=(a["count"] - 1) * stride + dtype.itemsize * width, offset=start)
     rows = np.lib.stride_tricks.as_strided(raw, (a["count"], dtype.itemsize * width), (stride, 1))
-    return np.ascontiguousarray(rows).view(dtype).reshape(a["count"], width) if width > 1 else \
-        np.ascontiguousarray(rows).view(dtype).ravel()
+    return np.ascontiguousarray(rows).view(dtype).reshape(a["count"], width) if width > 1 else np.ascontiguousarray(rows).view(dtype).ravel()
 
 
 def load_glb(path: Path) -> dict:
@@ -59,8 +59,8 @@ def load_glb(path: Path) -> dict:
     if magic != 0x46546C67:
         raise ValueError(f"{path}: not a GLB")
     n = struct.unpack_from("<I", data, 12)[0]
-    gltf = json.loads(data[20:20 + n])
-    binary = memoryview(data)[20 + n + 8:]
+    gltf = json.loads(data[20 : 20 + n])
+    binary = memoryview(data)[20 + n + 8 :]
     out = {}
     for node in gltf["nodes"]:
         if "mesh" not in node:
@@ -72,7 +72,7 @@ def load_glb(path: Path) -> dict:
             raise ValueError(f"mesh {node['name']}: want one triangle primitive")
         V = _accessor(gltf, binary, prims[0]["attributes"]["POSITION"]).astype(np.float64)
         idx = prims[0].get("indices")
-        F = (_accessor(gltf, binary, idx).astype(np.int64) if idx is not None else np.arange(len(V)))
+        F = _accessor(gltf, binary, idx).astype(np.int64) if idx is not None else np.arange(len(V))
         out[node["name"]] = Mesh(V, F.reshape(-1, 3))
     return out
 
@@ -100,14 +100,14 @@ def load_collision(path: Path) -> dict:
     reversed faces' turned), from collision.npz (twin/deflection.py write_collision);
     refused if another build or another generator made it (twin/tessellation.py collision_stamp)."""
     from twin.tessellation import collision_stamp
+
     try:
         z = np.load(path)
     except FileNotFoundError:
         raise FileNotFoundError(f"no {path.name} in {path.parent}: npm run build") from None
     with z:
         if "stamp" not in z.files or str(z["stamp"]) != collision_stamp(path.parent / "model.glb"):
-            raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): "
-                             "npm run build, or (meshes unchanged) uv run python -m twin.restamp")
+            raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): npm run build, or (meshes unchanged) uv run python -m twin.restamp")
         if "reversed" not in z.files or "eps" not in z.files:
             raise ValueError(f"{path.name} predates its winding or certificates: npm run build")
         V, F, S, R, voff, foff = z["V"], z["F"], z["S"], z["reversed"], z["voff"], z["foff"]
@@ -117,8 +117,8 @@ def load_collision(path: Path) -> dict:
     F[R] = F[R][:, [0, 2, 1]]
     out = {}
     for n, pid in enumerate(ids):
-        v, f, s = V[voff[n]:voff[n + 1]], F[foff[n]:foff[n + 1]], S[foff[n]:foff[n + 1]]
-        c = (cV[cvoff[n]:cvoff[n + 1]], cF[cfoff[n]:cfoff[n + 1]])
+        v, f, s = V[voff[n] : voff[n + 1]], F[foff[n] : foff[n + 1]], S[foff[n] : foff[n + 1]]
+        c = (cV[cvoff[n] : cvoff[n + 1]], cF[cfoff[n] : cfoff[n + 1]])
         out[pid] = Mesh(v, f, s, (*c, float(eps[n])) if len(c[1]) else (v, f, 0.0))  # no certificate: itself
     return out
 
@@ -127,11 +127,11 @@ def mesh_key(assets: Path = ASSETS) -> str:
     """The meshes the space decides on, as a signature hashes them (space/limits.py
     slacked): collision.npz's key (twin/tessellation.py content_key)."""
     st = (assets / "collision.npz").stat()
-    return _key(assets / "collision.npz", st.st_mtime_ns, st.st_size)
+    return load_key(assets / "collision.npz", st.st_mtime_ns, st.st_size)
 
 
 @lru_cache(maxsize=4)
-def _key(path: Path, mtime: int, size: int) -> str:
+def load_key(path: Path, mtime: int, size: int) -> str:
     with np.load(path) as z:
         if "key" not in z.files:
             raise ValueError(f"{path.name} has no key (built before keys were stored): uv run python -m twin.restamp")
@@ -150,8 +150,7 @@ def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
         held = load_collision(assets / "collision.npz")
         missing = {e["id"] for e in catalog["parts"] if e.get("collide", True) is not False} - set(held)
         if missing:  # the page's meshes are coarser than SLACK_MAX: never decide a colliding part on them
-            raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): "
-                             "npm run build")
+            raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): npm run build")
         parts.update(held)
     return Scene(parts, catalog, rig_of(assets), render=meshes == "render")
 

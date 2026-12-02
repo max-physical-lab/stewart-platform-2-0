@@ -52,8 +52,7 @@ def plant_of(w: World) -> Plant:
 
 
 def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=None) -> Trial:
-    return Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam,
-                 zero=w.zero, cam_off=w.cam, host_cal=cal)
+    return Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam, zero=w.zero, cam_off=w.cam, host_cal=cal)
 
 
 def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
@@ -85,18 +84,18 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
 def stream(w: World, pose_of_t, seconds: float, cal=None, taps=()):
     """The host streaming `pose_of_t` (s from the start -> mm, deg; host/session/host.py Follow) for `seconds`: the Run
     (host/tapes/runlog.py) it leaves."""
-    return _stream(w, pose_of_t, seconds, None, cal, taps)[0]
+    return run_stream(w, pose_of_t, seconds, None, cal, taps)[0]
 
 
 def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
     """As `stream`, a marker camera (`marks`: plate-frame mm, host/sense/marker.py) watching too: (run, markers k × 3 mm,
     camera model)."""
-    run, local, cam, _ = _stream(w, pose_of_t, seconds, marks, cal)
+    run, local, cam, _ = run_stream(w, pose_of_t, seconds, marks, cal)
     assert local is not None and cam is not None
     return run, local, cam
 
 
-def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), keep: int | None = KEEP):
+def run_stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), keep: int | None = KEEP):
     """`keep`: the machine's records' bound (host/emu/record.py); None keeps every entry (a reader of the whole run)."""
     from host.emu.markersensor import MarkerSensor  # lazy: defers coal/cv2/mujoco/numba/scipy
     from host.session.siminproc import assemble  # lazy: defers numba
@@ -105,8 +104,7 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), keep:
     p = plant_of(w)
     t0 = p.t
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
-    sim = assemble(np.random.default_rng(0), plant=p, usb=False, sensor=sensor, events=[(t0 + t, fn) for t, fn in taps],
-                   zero=w.zero, cam_off=w.cam, host_cal=cal, keep=keep)
+    sim = assemble(np.random.default_rng(0), plant=p, usb=False, sensor=sensor, events=[(t0 + t, fn) for t, fn in taps], zero=w.zero, cam_off=w.cam, host_cal=cal, keep=keep)
     machine, host = sim.machine, sim.host
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host, machine)
@@ -123,7 +121,7 @@ def chain_delay(seed: int = 1, seconds: float = 3.0) -> float:
     firmware): each leg's F5 targets, held between F5s, least-squares matched to the host's sent crank targets delayed. Its machine
     keeps the whole run (keep None): a bounded record drops the run's start and the match pairs those ticks with the last F5."""
 
-    run, _, _, machine = _stream(World(seed=seed), excite.excite, seconds, None, keep=None)
+    run, _, _, machine = run_stream(World(seed=seed), excite.excite, seconds, None, keep=None)
     out = []
     for leg in range(run.sent.shape[1]):
         f5 = np.array([(e[0], e[3]) for e in machine.log if e[2] == "f5" and e[1] == leg])
@@ -144,6 +142,7 @@ def shake(w: World, seconds: float = 5.0, marks=None, cal=None):
     """The plate moved by ident/latency.py's multisine with the marker camera watching."""
     from . import latency  # lazy: defers numba
     from host.sense.marker import MARKS  # lazy: defers cv2/numba
+
     return stream_marked(w, latency.excite, seconds, MARKS if marks is None else marks, cal)
 
 
@@ -151,6 +150,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
     """The plate taken through `setpoints` (each reached by a min-jerk move of `move` s and held `hold` s) with the
     marker camera watching: [(setpoint, mean pixels (k, 2) over the hold's last stretch)], the markers and the camera."""
     from host.sense.marker import MARKS  # lazy: defers cv2/numba
+
     sp = [np.asarray(x, float) for x in setpoints]
     seg = move + hold
 
@@ -160,6 +160,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         return prev + (sp[k] - prev) * smoothstep((t - k * seg) / move)
 
     from host.sense.marker import mean_seen  # lazy: defers cv2/numba
+
     run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks, cal)
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):
@@ -189,8 +190,7 @@ def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds:
     return stream(w, lambda t: HOME * smoothstep(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
 
 
-def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5,
-              post: float = 0.4, dt: float = 5e-4):
+def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5, post: float = 0.4, dt: float = 5e-4):
     """The model of a tap: the same hammer as `tap`, the plant's own crank angles every `dt` s instead of the encoders' reads
     (ident/tapfit.py compares a real tap's reads with it at the reads' times). -> (t s from the tap, crank deviation (n, 6)
     rad from the mean before it). A shorter run than `tap`: `lead` s to home, `pre` s still, the tap, `post` s of ring."""
@@ -223,5 +223,3 @@ def world_of(ap, ball: str = "golf", seed: int = 1) -> World:
     lat = ap.tau or TAU_NOMINAL
     cam = CameraSpec(latency=lat) if ap.noise_px is None else CameraSpec(latency=lat, noise_px=ap.noise_px, noise_d_px=ap.noise_px * 5 / 3)
     return World(ball=ball, servo=ap.servo, j0=ap.j0, camera=cam, cam=ap.cam_delta, seed=seed)
-
-

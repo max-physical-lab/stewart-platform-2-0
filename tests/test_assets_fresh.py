@@ -172,7 +172,7 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
         bad = bytearray(good)
         bad[at] ^= 0xFF
         (tmp_path / "collision.npz").write_bytes(bytes(bad))
-        scene._key.cache_clear()  # (the key is remembered per path, mtime and size: a rewrite is read again)
+        scene.load_key.cache_clear()  # (the key is remembered per path, mtime and size: a rewrite is read again)
         try:
             scene.mesh_key(tmp_path)
         except Exception:  # a flip that breaks the member's decode: the judge refuses it with the fix
