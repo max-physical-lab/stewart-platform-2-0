@@ -190,9 +190,9 @@ export const drivers = {
   'disturb.pin': chips,
   'disturb.weight': () => {
     const { link, wire } = line();
-    const icon = document.createElement('div');
+    const icon = document.createElement('div'); // the drop lands off the 0.1 grid: the page rounds it
     const ptr = { pointerId: 1, isPrimary: true, button: 0, target: { closest: () => null }, clientX: 0, clientY: 0, preventDefault() {} };
-    attachWeight(icon, { plateXY: () => ({ xy: [10, 20] }) }, 100, { hover() {} }, { host: document.createElement('div'), enabled: () => true, send: link.send });
+    attachWeight(icon, { plateXY: () => ({ xy: [10.26, 20.04] }) }, 100, { hover() {} }, { host: document.createElement('div'), enabled: () => true, send: link.send });
     icon.listeners.pointerdown.forEach((f) => f(ptr));
     icon.listeners.pointerup.forEach((f) => f(ptr));
     return wire();
@@ -344,6 +344,12 @@ export const drivers = {
     click(r, 'Set');
   }),
   'cal.panel-poll': () => { const { link, wire } = line(); const p = calibratePanel(desk(), { send: link.send }); p.hello({ verbs: [] }); p.active(true); return wire(); },
+  'cal.current-change': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => {
+    const box = r.all().find((n) => n.attrs?.type === 'number' || n.attrs?.class?.includes('num') && n.tagName === 'INPUT');
+    box.value = '';
+    box.dispatch('input'); // blank: the change will be read
+    box.dispatch('change');
+  }),
   'cal.vision-read': () => calibrateDriver((send) => visionCal({ send }), (v) => v.read()),
   'cal.vision-read-since': () => calibrateDriver((send) => { const v = visionCal({ send }); v.update({ rows: [{ at: 1000.5, ok: false, why: 'board not detected' }] }); return v; }, (v) => v.read()),
 };
