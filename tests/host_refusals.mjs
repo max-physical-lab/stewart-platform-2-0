@@ -3,6 +3,8 @@
 // words). A test names the command; the routing keys (action, leg) are the host's, never written here.
 import { readFileSync } from 'node:fs';
 import { makeRefusals } from '../web/control/refusals.js';
+import { bindAll } from '../web/control/window/defineWindow.js';
+import { WINDOWS } from '../web/control/window/registry.js';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/refusals.json', import.meta.url), 'utf8'));
 
@@ -13,9 +15,16 @@ export function hostRefusal(msg) {
   return hit.refusal;
 }
 
-// the page's refusal router, with every place a stub (a refusal's words go to them; a test reads the store, not the place)
-const stub = new Proxy(function stub() {}, { get: () => stub, apply: () => stub });
-const page = makeRefusals({ now: stub, pose: stub, move: stub, script: stub, catcher: stub, power: stub, disturbs: stub, bar: stub, pause: stub, mode: () => 'idle' });
+// the page's refusal router, built the way main.js builds it: every window of the real registry bound (window/defineWindow.js bindAll,
+// the same call main.js makes) with a recording handler, so the router cannot drift from the page's window contract. The words land in
+// `placed` ({id, text, action, type}); a test reads the store, the place only where it is the point.
+export const placed = [];
+const handlers = Object.fromEntries(Object.keys(WINDOWS).map((id) => [id, {
+  gate: () => {},
+  refused: (text, action, type) => { placed.push({ id, text, action, type }); },
+}]));
+const windows = bindAll(handlers);
+const page = makeRefusals({ windows, fallback: (text) => placed.push({ id: 'now', text }), mode: () => 'idle' });
 
 /** The host refuses the command, and the page routes the refusal (its ask ends with the host's keys). */
 export function refuseByHost(msg) {
