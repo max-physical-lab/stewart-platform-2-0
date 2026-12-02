@@ -8,7 +8,7 @@ from hwc import run as hwcrun
 
 from host import client as hc
 from host.rules import robotjson
-from host.served import realsessionrec
+from host.served import realsessionrec, runbundle
 from host.tapes import tape
 
 from tests.realws import emu_server, run, until
@@ -55,6 +55,30 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                 rec = tape.read(str(tmp_path / "tapes" / "s1.tape.jsonl.gz"))
                 assert rec.header["run_kind"] == "session" and (rec.end or {})["log_events"] == len(doc["meta"]["events"])
                 assert live.session_rec is None and live.session.log.observer is None  # the tap is gone
+                (m,) = runbundle.listing()  # the bundle's manifest, written beside the tape by the export
+                assert m["name"] == "s1" and m["kind"] == "session" and m["ended"] == "stopped" and m["events"] == len(doc["meta"]["events"])
+                assert m["tape"]["sha256"] == doc["meta"]["tape"]["sha256"] and not m.get("legacy")
             finally:
                 await off_loop(cl.close)
     run(go(), 400)
+
+
+def test_the_catalogue_lists_a_bundle_and_a_legacy_run_and_a_delete_moves_to_the_trash(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    runs, tapes = tmp_path / "runs", tmp_path / "tapes"
+    runs.mkdir()
+    tapes.mkdir()
+    (runs / "old.json").write_text("{}")  # a run recorded before the manifest: listed from its files
+    (runs / "new.json").write_text("{}")
+    (tapes / "new.tape.jsonl.gz").write_bytes(b"x")
+    doc = {"name": "new", "label": "L", "t": [0.0, 2.5], "meta": {"kind": "session", "machine": "emu", "ended": "stopped", "events": [{}, {}]}}
+    runbundle.write_manifest(tapes / "new.tape.jsonl.gz", runs / "new.json", doc, {"ticks": 9})
+    got = {e["name"]: e for e in runbundle.listing()}
+    assert got["new"]["duration_s"] == 2.5 and got["new"]["events"] == 2 and got["new"]["ticks"] == 9 and got["new"]["tape_present"]
+    assert got["old"]["legacy"] and got["old"]["tape_present"] is False and got["old"]["duration_s"] is None
+    dest = runbundle.trash("new")
+    assert sorted(p.name for p in dest.iterdir()) == ["new.json", "new.manifest.json", "new.tape.jsonl.gz"]
+    assert [e["name"] for e in runbundle.listing()] == ["old"] and not (tapes / "new.tape.jsonl.gz").exists()
+    for bad in ("new", "../x", "a/b"):
+        with pytest.raises(FileNotFoundError):
+            runbundle.trash(bad)

@@ -193,6 +193,20 @@
   "args": {}
  },
  {
+  "verb": "runs.list",
+  "widget": null,
+  "args": {}
+ },
+ {
+  "verb": "runs.delete",
+  "widget": null,
+  "args": {
+   "name": {
+    "type": "slug"
+   }
+  }
+ },
+ {
   "verb": "stopScript",
   "widget": "script.stop",
   "args": {}

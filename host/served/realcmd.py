@@ -17,7 +17,7 @@ from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
 from . import emuadmit
 from host.machine import realmachine
-from host.served import realmodes, realmove, realrecord, realscripts, realsessionrec
+from host.served import realmodes, realmove, realrecord, realruns, realscripts, realsessionrec
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -162,6 +162,7 @@ REAL_HANDLERS = {
     "ladder": ladder,
     "readiness": readiness,
     "rec": realsessionrec.verb,
+    "runs": realruns.verb,
     "script": script,
     "stopScript": stop_script,
     "move": move,

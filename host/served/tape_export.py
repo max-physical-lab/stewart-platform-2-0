@@ -26,6 +26,7 @@ from hwc import run as hwcrun
 from core import paths
 from core.rig import rig_of
 from host.rules import robotjson
+from host.served import runbundle
 from host.rules.rigmap import to_target
 from host.tapes import tape, tapestat
 from host.tapes.tape import TapeFile, json_safe, run_meta
@@ -76,6 +77,11 @@ def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
     path = hwcrun.write(out / f"{doc['name']}.json", doc, robot)
     hwcrun.write_index(out)
     return path
+
+
+def reindex(out: Path | None = None) -> None:
+    """The replay page's list (<runs>/index.json) made again (a run left the folder)."""
+    hwcrun.write_index(paths.runs_dir() if out is None else out)
 
 
 def crank_check(rec: TapeFile) -> float | None:
@@ -203,6 +209,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     out.mkdir(parents=True, exist_ok=True)
     problems = hwcrun.check(doc, robotjson.robot_of(rig))
     written = write_doc(out, doc, rig)
+    runbundle.write_manifest(p, written, doc, rec.end)
     return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "problems": [str(x) for x in problems]}
 
 

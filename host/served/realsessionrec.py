@@ -3,8 +3,8 @@ Stream, a script, a Balance trial, nothing), and keeps the session's event log b
 tap; its files are the one tape and the one hwc.run/1 export, kind `session`).
 
 A script's or a trial's own `record` is the same tap for one run; the two never run at once (host/served/realmodes.py refuse_second_tap): the
-session's tape holds the run. A session recording ends at `stop`, at the length limit `MAX_S` (`ended: "limit"`) or when the machine's session
-ends under it (`ended: "closed"`); its files are made in the certify worker as a script's are (realrecord.save_soon)."""
+session's tape holds the run. A session recording ends at `stop` or at the length limit `MAX_S` (`ended: "limit"`); its files are made in the certify worker as a script's are
+(realrecord.save_soon). Like a script's, a recording the machine's session ends under (a restart, a relink) is not written: the tap is memory."""
 
 from __future__ import annotations
 
