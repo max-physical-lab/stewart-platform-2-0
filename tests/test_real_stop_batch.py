@@ -30,7 +30,7 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
     def fake_run(live, page, msg):
         if gate is not None and not ran:
             gate.wait(5)
-        if silent:
+        if silent and msg["type"] == "power":  # (a silent G474 answers no power action; a script Stop is not slowed)
             time.sleep(silent)
         with lock:
             ran.append((page, msg["type"], msg.get("action")))
@@ -194,3 +194,45 @@ def test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once(monkeypatch):
     live._wake.set()
     t.join(2)
     assert [r[1:] for r in ran] == [("power", "stop")], "run once: by its call, not again by the command thread"
+
+
+def test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on():
+    """A run that raises (a bug, not a refusal) is that call's refusal to its pages; the next Stop still runs (the queue's thread ends
+    with nothing left busy)."""
+    calls: list = []
+    answered: list = []
+
+    def run(msg):
+        calls.append(msg)
+        if len(calls) == 1:
+            raise RuntimeError("a bug in the run")
+        return None
+
+    q = StopQueue(run=run, answer=lambda p, m, why: answered.append((p, why)), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    q.submit(("power", "stop"), 1, POWER_STOP)
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline and q._busy:
+        time.sleep(0.005)
+    q.submit(("power", "stop"), 2, POWER_STOP)
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline and (q._busy or len(calls) < 2):
+        time.sleep(0.005)
+    assert len(calls) == 2, "the next Stop ran"
+    assert answered == [(1, "RuntimeError: a bug in the run")]
+
+
+def test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound(monkeypatch):
+    """100 power stops on a silent link, then a script Stop: the script Stop is not queued behind the flood's whole batch: it runs after the
+    flood's one waiting and one running call, within about two REPLY_TIMEOUT (the E-stop latency)."""
+    live, ran, said = _live(monkeypatch, refuse={("power", "stop"): "the G474 did not answer"}, silent=REPLY_TIMEOUT)
+    for page in range(1, 101):
+        live.command(POWER_STOP, page)
+    t0 = time.monotonic()
+    live.command(STOP_SCRIPT, 500)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and not any(r[1] == "stopScript" for r in ran):
+        time.sleep(0.01)
+    latency = time.monotonic() - t0
+    assert latency < 2 * REPLY_TIMEOUT + 0.3, latency
+    _drain(live, timeout=10)
+    assert sorted(m["to"] for m in said if m.get("re") == "power") == list(range(1, 101)), "every flood page answered"

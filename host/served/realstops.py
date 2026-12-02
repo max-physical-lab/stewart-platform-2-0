@@ -49,16 +49,30 @@ class StopQueue:
         self._start(self._loop)
 
     def _loop(self) -> None:
-        while True:
+        """Runs the waiting calls in order on this thread, until none waits. A call whose run raises is refused to its pages (the same as a
+        refusal: a bug is not a reason to drop the Stop). If anything escapes all the same, the calls still waiting run on a thread of their own,
+        so `_busy` never stays set with nothing running."""
+        try:
+            while True:
+                with self._lock:
+                    if not self._waiting:
+                        self._busy = False
+                        return
+                    call = self._running = self._waiting.pop(0)
+                try:
+                    why = self._run(call.msg)
+                except Exception as e:  # noqa: BLE001 a bug in the run is that call's refusal (its pages are answered below)
+                    why = f"{type(e).__name__}: {e}"
+                with self._lock:  # (a page that sends the same kind now starts a new waiting call, answered by that one)
+                    pages, self._running = call.pages, None
+                if why is not None:
+                    for page in pages:
+                        if page is not None:
+                            self._answer(page, call.msg, why)
+        finally:
             with self._lock:
-                if not self._waiting:
+                self._running = None
+                if self._waiting:  # an error escaped: the rest runs on a thread of its own
+                    self._start(self._loop)
+                else:
                     self._busy = False
-                    return
-                call = self._running = self._waiting.pop(0)
-            why = self._run(call.msg)
-            with self._lock:  # (a page that sends the same kind now starts a new waiting call, answered by that one)
-                pages, self._running = call.pages, None
-            if why is not None:
-                for page in pages:
-                    if page is not None:
-                        self._answer(page, call.msg, why)
