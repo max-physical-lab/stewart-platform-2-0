@@ -1,6 +1,7 @@
-# The static gate on every push and pull request (#159): tools/lint.sh (ruff, tsc, baseline, import layers, depcruise, knip,
-# basedpyright) runs on a GitHub-hosted runner, so nothing relies on someone running `npm run lint` by hand. Static only: no
-# simulator is imported, so it does not need felix.
+# The push gate's static half, on every push and pull request (#159): tools/lint.sh (ruff, tsc, baseline, import layers, depcruise,
+# knip, basedpyright) runs on a GitHub-hosted runner, so nothing relies on someone running `npm run lint` by hand. Static only: no
+# simulator is imported, so it does not need felix. The regression-test check (#156) runs in the same job over the pushed range:
+# a fix commit (Fixes #N) that changes production code must change a test or carry a `No-test:` trailer (tools/regression_test_check.py).
 name: lint
 
 on:
@@ -40,3 +41,14 @@ jobs:
       - name: Lint (npm run lint)
         run: npm run lint
 
+      - name: Regression test for each fix commit (#156)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # a new branch's push carries the zero sha as its before: its range is everything not already on origin/main
+          case "$BASE" in
+            ''|0000000000000000000000000000000000000000) BASE=$(git merge-base origin/main "$HEAD" 2>/dev/null || echo "$HEAD~1") ;;
+          esac
+          uv run python -I tools/regression_test_check.py "$BASE" "$HEAD"
