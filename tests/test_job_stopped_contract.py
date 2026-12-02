@@ -73,9 +73,10 @@ def _card_stop(monkeypatch, setup) -> list[dict]:
 
     monkeypatch.setattr(caljobs, "LENS", caljobs.LensRecord())
     monkeypatch.setattr(caljobs, "JOBS", caljobs.Jobs())
-    monkeypatch.setattr(caljobs, "_camd", lambda path: {})
+    monkeypatch.setattr(caljobs, "camd", lambda path: {})
     monkeypatch.setattr(caljobs, "kill_group", lambda *a, **k: None)
-    monkeypatch.setattr(caljobs, "_UNSENT", [])  # a report kept by one test is not another's
+    while caljobs.cancel_report() is not None:  # a report kept by one test is not another's: drained through the public reader
+        pass
     setup(time)
     sent: list[dict] = []
     live = SimpleNamespace(_out=sent.append)
