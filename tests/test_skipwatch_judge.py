@@ -17,7 +17,15 @@ from host.calrun import skipwatch as SW
 from plant.plant import ASSETS
 
 GOLD = json.loads((Path(__file__).parent / "skipwatch_judge_golden.json").read_text())
-TOL = 1e-12
+# the golden was recorded on macOS; another platform's libm and BLAS differ in the last bits, and the solve amplifies them,
+# so the check is an absolute floor plus a relative tolerance on the golden's value (not a bit or 1e-12 absolute)
+TOL = 1e-12  # absolute floor
+RTOL = 1e-9  # relative to the golden value
+
+
+def _close(got, want) -> bool:
+    got, want = np.asarray(got, float), np.asarray(want, float)
+    return bool(np.all(np.abs(got - want) <= TOL + RTOL * np.abs(want)))
 
 
 @pytest.mark.parametrize("case", range(len(GOLD["cases"])))
@@ -26,9 +34,8 @@ def test_the_judge_matches_the_base_code(case):
     m = SW.Model(json.loads((ASSETS / "rig.json").read_text()), SW.Baseline(**c["baseline"]))
     s, x = c["still"], c["expect"]
     e, rms = m.crank_error(np.array(s["q"]), np.array(s["ids"]), np.array(s["px"]))
-    assert np.abs(e - np.array(x["e"])).max() <= TOL, (e, x["e"])
-    assert abs(rms - x["rms"]) <= TOL
-    assert np.abs(m.L - np.array(x["L"])).max() <= TOL
-    assert np.abs(np.array([m.cam.project(m.cam.center + np.asarray(p), np.eye(3)) for p in [[10.0, -5.0, 40.0], [1.0, 2.0, 3.0]]])
-                  - np.array(x["proj"])).max() <= TOL
-    assert np.abs(np.array([m.cam.f, m.cam.cover_t, m.cam.plate_t, m.cam.plate_top]) - np.array(x["cam"])).max() <= TOL
+    assert _close(e, x["e"]), (e, x["e"])
+    assert _close(rms, x["rms"])
+    assert _close(m.L, x["L"])
+    assert _close([m.cam.project(m.cam.center + np.asarray(p), np.eye(3)) for p in [[10.0, -5.0, 40.0], [1.0, 2.0, 3.0]]], x["proj"])
+    assert _close([m.cam.f, m.cam.cover_t, m.cam.plate_t, m.cam.plate_top], x["cam"])

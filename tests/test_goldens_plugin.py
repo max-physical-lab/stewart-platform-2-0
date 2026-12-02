@@ -1,5 +1,6 @@
-"""tests/goldens.py: the golden fixture fails (never skips) on a platform with no record, records with --force-regen,
-compares exactly after it, and marks the tests that use it `golden` (for -m golden / -m 'not golden')."""
+"""tests/goldens.py: the golden fixture skips with the reason on a platform with no records at all, fails on a golden a
+platform with records lacks, records with --force-regen, compares exactly after it, and marks the tests that use it
+`golden` (for -m golden / -m 'not golden')."""
 
 import pytest
 
@@ -27,7 +28,16 @@ def run(box, *args):
     return box.runpytest_inprocess("-p", "tests.goldens", "-p", "no:cacheprovider", *args)
 
 
-def test_a_platform_without_a_record_fails_loudly(box):
+def test_a_platform_with_no_records_skips_with_the_reason(box):
+    r = run(box)
+    r.assert_outcomes(passed=1, skipped=1)
+    r.stdout.fnmatch_lines(["*no goldens for*record with --force-regen*"])
+
+
+def test_a_platform_with_records_fails_on_a_golden_it_lacks(box, tmp_path):
+    run(box, "--force-regen").assert_outcomes(passed=2)
+    for p in (tmp_path / "goldens").rglob("test_g.x.json"):
+        p.unlink()
     r = run(box)
     r.assert_outcomes(passed=1, failed=1)
     r.stdout.fnmatch_lines(["*no golden for*record with --force-regen*"])

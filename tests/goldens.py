@@ -3,7 +3,8 @@
 A golden is a value (a digest, a number, a list) a test compares against what an earlier run produced.
 Floating-point last bits differ between machines (Accelerate vs OpenBLAS, Darwin libm vs glibc, LLVM
 codegen: source/float_env.py), so goldens live under tests/goldens/<source.float_env.key()>/ and a
-platform is compared with its own. A platform with none FAILS (never skips):
+platform is compared with its own. A platform with no record at all SKIPS with the reason (nothing was recorded there yet);
+a platform that has records FAILS on a golden it lacks, so a deleted record is never silently skipped. Recording:
 
     record with --force-regen on this platform      # e.g. on felix: sh tools/run.sh 1 'uv run pytest --force-regen tests/test_<name>.py'
 
@@ -48,8 +49,10 @@ def golden(request):
             p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
             return
         if not p.exists():
-            pytest.fail(f"no golden for {float_env.key()}: {p.relative_to(DIR.parent.parent)}; "
-                        "record with --force-regen on this platform", pytrace=False)
+            record = f"record with --force-regen on this platform (sh tools/run.sh 1 'uv run pytest --force-regen tests/{module}.py')"
+            if not (DIR / float_env.key()).is_dir():
+                pytest.skip(f"no goldens for {float_env.key()}: {record}")
+            pytest.fail(f"no golden for {float_env.key()}: {p.relative_to(DIR.parent.parent)}; {record}", pytrace=False)
         assert got == json.loads(p.read_text()), f"differs from the {float_env.key()} golden {p.name}"
 
     return check
