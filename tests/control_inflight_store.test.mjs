@@ -144,15 +144,21 @@ test('a shown command is not overwritten: a refusal or the lapse after the answe
   assert.equal(s.get('sim.pause').state, 'shown', 'and its lapse never came');
 });
 
-test('the repeat policy: E-stop and Stop are sent again while they ask; a state change already asking is not sent twice', () => {
+test('the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice', () => {
   const sent = [];
   const send = (m) => sent.push(m);
   cmd.run(send, 'power', 'stop', {});
+  cmd.run(send, 'power', 'stop', {}); // the same press (a burst, inside stopRepeat): not sent again
+  assert.equal(sent.length, 1, 'E-stop: a burst is one press');
+  CLK.advance(policy.inflight.stopRepeat);
   cmd.run(send, 'power', 'stop', {});
-  assert.equal(sent.length, 2, 'E-stop: a repeat is sent (never dropped)');
+  assert.equal(sent.length, 2, 'E-stop: a repeat at stopRepeat is sent (never dropped)');
   cmd.run(send, 'stopScript', null, {});
   cmd.run(send, 'stopScript', null, {});
-  assert.equal(sent.length, 4, 'Stop: a repeat is sent');
+  assert.equal(sent.length, 3, 'Stop: a burst is one press');
+  CLK.advance(policy.inflight.stopRepeat);
+  cmd.run(send, 'stopScript', null, {});
+  assert.equal(sent.length, 4, 'Stop: a repeat at stopRepeat is sent');
   cmd.run(send, 'power', 'reboot', { leg: 2 });
   cmd.run(send, 'power', 'reboot', { leg: 2 });
   assert.equal(sent.filter((m) => m.action === 'reboot').length, 1, 'a reboot already asking is not sent twice');
