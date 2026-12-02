@@ -1,6 +1,6 @@
 """host/session/modegate.py: the readiness document and its one table of codes.
 
-`report(live)` is hello.readiness and the `{type: readiness}` message (realframe.readiness_push sends it when its content changes).
+`report(live)` is hello.readiness and the `{type: readiness}` message (host/served/readypush.py sends it when its content changes).
 `snapshot(live)` reads what the rules need off the live session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
 pure, one list per mode. A machine whose kind is unknown (missing, or not emu or real) is refused every mode (`kind`). The real
 machine and its emulator run the rules: idle, move and script (the S0 modes) at once, the rest through the ladder

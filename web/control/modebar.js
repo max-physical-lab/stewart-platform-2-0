@@ -1,6 +1,6 @@
 // The MODE section's pills from the host: which modes there are (hello.modes: the host's registry,
 // host/contract/modereg.py) and which may run now (hello.readiness, then a {type: 'readiness'} message each time the host's
-// document changes: host/served/realframe.py readiness_push). A mode that may not is disabled, its title the host's words
+// document changes: host/served/readypush.py). A mode that may not is disabled, its title the host's words
 // for what it misses, verbatim; the page decides none of it.
 
 // hello -> [[name, label, summary, group]] (console.js makeConsole's modes), in the host's order
