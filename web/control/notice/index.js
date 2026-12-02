@@ -11,7 +11,7 @@
 //               long; 0 holds until the next show or clear. The console's status row, the Now alarm and the desk's toast are notices.
 //   5 reason    reasonLine(): the one persistent line that says why a control waits (the gate's reason). A card has one; none when it may run.
 // The timings are policy.notice (policy.js), passed by each caller. The live regions are the nodes' own role attribute, set here only (setRole).
-import { busyAnnounce, busy, isBusy, el, note, progressRow, put } from '../ui.js';
+import { arming, busyAnnounce, busy, isBusy, el, note, progressRow, put } from '../ui.js';
 
 export const FORMS = Object.freeze(['note', 'progress', 'state', 'notice', 'reason']);
 export const LEVEL_ROLE = Object.freeze({ polite: 'status', assertive: 'alert' });
@@ -177,4 +177,4 @@ export function reasonLine() {
   };
 }
 
-export { busy, busyAnnounce, isBusy };
+export { arming, busy, busyAnnounce, isBusy };

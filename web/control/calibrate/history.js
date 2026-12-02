@@ -3,7 +3,9 @@
 // was at a rev, as a new rev; off only). Restore is two presses, the way the Release is; the host says what it refuses.
 import { bindLock, unbindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
-import { button, el, tag } from '../ui.js';
+import { arming, button, el, tag } from '../ui.js';
+import { notice } from '../notice/index.js';
+import { policy } from '../policy.js';
 import { cmd } from '../proto/cmd.js';
 import { heading } from './legs.js';
 
@@ -23,7 +25,9 @@ export function historyCard({ send, rev, gate = openGate() }) {
   const refresh = bindLock(tag(button('Reload', () => cmd.run(send, 'cal', 'history', { limit: 50 }, refused), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
     'cal.history', 'cal-history'), gate, 'cal.history');
   const root = el('section', { class: 'cal-history-card' }, heading('History', refresh), list, words);
-  let armed = null; // the rev a Restore waits to confirm: its second press sends it
+  const arm = arming(); // the two presses: the first arms a rev's Restore, the second within policy.notice.arm sends it
+  const armWindow = notice({ ms: policy.notice.arm }); // the armed window's timer (form 4): its end un-arms the button
+  let revert = () => {}; // the armed Restore's label, put back as it was
   let picked = null; // the row whose diff is shown
   let bound = []; // the rows' bound nodes: unbound when the rows are redrawn
   return {
@@ -41,12 +45,14 @@ export function historyCard({ send, rev, gate = openGate() }) {
           cmd.run(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev }, refused);
         }, { variant: 'quiet', size: 'sm', title: `what rev ${r.rev} changed`, attrs: { class: 'cal-rev' } }), 'cal.diff', 'cal-history'), gate, 'cal.diff');
         const restore = bindLock(tag(button('Restore', () => {
-          if (armed !== r.rev) {
-            armed = r.rev; restore.textContent = 'Confirm'; restore.classList.add('danger');
-            setTimeout(() => { if (armed === r.rev) { armed = null; restore.textContent = 'Restore'; restore.classList.remove('danger'); } }, 3000);
+          if (!arm.press(r.rev)) {
+            revert();
+            revert = () => { restore.textContent = 'Restore'; restore.classList.remove('danger'); };
+            restore.textContent = 'Confirm'; restore.classList.add('danger');
+            armWindow.show(`restore rev ${r.rev}?`, { onEnd: () => { revert(); revert = () => {}; arm.disarm(); } });
             return;
           }
-          armed = null;
+          armWindow.clear(); revert(); revert = () => {};
           restore.textContent = 'Restore'; restore.classList.remove('danger');
           cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (r) => { words.textContent = r.message; words.hidden = false; });
         }, { variant: 'quiet', size: 'sm', title: `the file as it was at rev ${r.rev}, as a new rev (drives off)` }), 'calrun.restore', 'cal-restore'), gate, 'calrun.restore');

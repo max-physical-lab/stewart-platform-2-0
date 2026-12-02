@@ -17,5 +17,5 @@ export const policy = Object.freeze({
   }),
   // the notice timings (notice/index.js): how long a transient message holds. A refusal's words say for SAY, a Now alarm for ALARM (a sticky one's
   // until the next), the desk's toast for TOAST. Each is the length the operator needs to read one line.
-  notice: Object.freeze({ say: 4000, alarm: 8000, toast: 2600 }),
+  notice: Object.freeze({ say: 4000, alarm: 8000, toast: 2600, arm: 3000 }),
 });

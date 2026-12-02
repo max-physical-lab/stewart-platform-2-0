@@ -23,7 +23,7 @@ import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
 import { button, el, lockNode, put, retitle, slider } from './ui.js';
-import { inlineNote } from './notice/index.js';
+import { inlineNote, stateWord } from './notice/index.js';
 
 // The axes; each slider's track spans the machine's reach along it: the motion
 // space's certified extremes (hello.space, motion_space.json extents), from home.
@@ -161,7 +161,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     for (const s of sliders) s.lock(why || null);
     lockNode(rest, why || null);
   };
-  return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reachNote.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => put(hint, text),
+  return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reachNote.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => stateWord(hint, text),
     streaming: (on) => { target.streaming(on); retitle(rest, on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'); },
     retell: () => target.retell(), leads: () => target.leads(),
     home(h, reach) { // the same target, read from the new home (and the machine's reach; none: the last one)

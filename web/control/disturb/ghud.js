@@ -7,6 +7,7 @@
 import { token } from 'hwc/shared/tokens.js';
 import { RAD_PER_DEG } from '../../shared/units.js';
 import { el } from '../ui.js';
+import { inlineNote } from '../notice/index.js';
 import { RIM_FRAC } from './gpick.js';
 import { TARGETS } from './gtarget.js';
 
@@ -70,17 +71,18 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   // a popover in the top layer (gestui.css): over the desk's windows, which the Time window would cover under the view
   // (the cap's meter is .gest-meter, not the kit's meter: no label, no track or value cell, and a tick; kept as it was)
   const line = el('div', { class: 'gest-line', popover: 'manual' });
-  const words = el('span', { class: 'gest-words' });
+  const words = inlineNote(1); // the line's words: a result or a refusal is a note (form 1); a live reading is not announced
+  words.root.classList.add('gest-words');
   const fill = el('i', { class: 'fill' });
   const meter = el('span', { class: 'gest-meter' }, fill, el('b', { class: 'tick' }));
-  line.append(words, meter);
+  line.append(words.root, meter);
   document.body.append(line);
   const lineOn = (on) => { if (on !== line.matches(':popover-open')) (on ? line.showPopover() : line.hidePopover()); };
   const put = (t) => { if (words.textContent !== t) words.textContent = t; };
   function show(text, tone, frac) {
     lineOn(true);
     line.dataset.tone = TONES.includes(tone) ? tone : '';
-    put(text);
+    words.set(text, tone === 'ok' || tone === 'bad' ? tone : '');
     meter.hidden = frac === undefined;
     if (frac !== undefined) fill.style.width = `${Math.round(100 * Math.min(1, Math.max(0, frac)))}%`;
   }
@@ -170,8 +172,8 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
     // the line: a live reading (tone 'live'), a result ('ok' | 'bad'), with the cap's meter when frac is given
     say: show,
     // a result or a refusal stays until the next press says otherwise
-    result(text, tone) { line.dataset.say = '1'; show(plainWords(text), tone); },
-    clearSay() { delete line.dataset.say; lineOn(false); },
+    result(text, tone) { show(plainWords(text), tone); },
+    clearSay() { lineOn(false); },
     dispose() { glow(false); cancelAnimationFrame(raf); v.scene.remove(group); line.remove(); },
   };
   return api;

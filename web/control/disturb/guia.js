@@ -8,6 +8,7 @@ import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 import { DIRS, KINDS, axisWord } from './gmodel.js';
 import { button, el, lockNode, num, put, seg, svgFrom, tag, toggle } from '../ui.js';
 import { sigText } from '../units.js';
+import { reasonLine } from '../notice/index.js';
 
 const NAME = { hit: 'Click', push: 'Drag', twist: 'Rim', wind: 'Ball', shake: 'Table', weight: 'Weight', loop: 'Loop' }; // the short labels
 const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap', push: 'Drag on the plate: a push along the drag',
@@ -24,7 +25,7 @@ const face = (svgMarkup, name, ...more) => el('span', { class: 'g-face' }, svgMa
 // weight(el) -> {dispose}, state() -> the view's {kind, lift, dir, twist}, set(patch) (the view's)}
 export function mountDock(ctx) {
   const root = el('div', { class: 'gui gui-a-dock' });
-  const note = el('div', { class: 'g-note', hidden: true });
+  const note = reasonLine(); note.root.classList.add('g-note');
   // the kinds: one seg. A press asks the model (ctx.set); the seg shows what the model holds, so a refused press is re-set to it
   const kinds = seg({ options: KINDS.map(([k, label]) => ({ id: k, label, title: `${label}: ${KIND_TIP[k]}`, attrs: { 'aria-label': `Kind ${label}` }, refire: true })),
     value: ctx.state().kind ?? null, onChange: (k) => { ctx.set({ kind: k }); kinds.set(ctx.state().kind ?? null); }, size: 'sm', label: 'Kind' });
@@ -37,7 +38,7 @@ export function mountDock(ctx) {
   const twistBtn = button('↻ twist', () => ctx.set({ twist: -ctx.state().twist }), { variant: 'quiet',
     title: 'the sign of a click on the rim', attrs: { 'aria-label': '↻ twist: sign' } });
   const mods = el('div', { class: 'g-mods' }, lift.root, dirBtn, twistBtn);
-  root.append(note, kinds.root, mods);
+  root.append(note.root, kinds.root, mods);
   // the tiles' group holds the tiles only; the ± row (weight.js) goes in the .g-tiles wrapper, over the spare cell
   const tiles = el('div', { class: 'g-tiles' });
 
@@ -102,8 +103,8 @@ export function mountDock(ctx) {
     lockNode(dirBtn, why);
     lockNode(twistBtn, why);
     grid.lock(why);
-    note.hidden = !off;
-    note.textContent = why ?? '';
+    note.set(why);
+    note.root.hidden = !off;
   }
   ctx.router.onTool((t) => { toolNow = t; gate(); });
 

@@ -24,7 +24,6 @@ const KIT_FEEDBACK = new Set(['note', 'progressRow']);
 // a timer outside notice/ that is not a message's timer: the file, its exact count and the reason it is there (a ratchet: fewer is fine,
 // more fails)
 const ALLOW_TIMERS = {
-  'calibrate/history.js': { n: 1, why: 'the Restore two-press arming\'s revert (a button\'s own state word, 3 s): Phase 7 moves it into policy.js' },
   'calibrate/panel.js': { n: 1, why: 'the calibration poll (POLL_MS, an interval of reads, not a message)' },
   'calibrate/vision.js': { n: 2, why: 'the vision read\'s fast repeat and the revoked blob URL (a timer for a read and for memory, not a message)' },
   'catch/pitcher.js': { n: 1, why: 'the aim preview\'s debounce (PREVIEW_MS): a command timer, not a message' },
