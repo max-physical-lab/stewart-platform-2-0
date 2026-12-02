@@ -356,7 +356,10 @@ test('the stopped states are the host\'s enable guard plus fault (a deliberate, 
   assert.deepEqual(hostStopped.filter((s) => !STOPPED_STATES.includes(s)), [], 'the host guard is inside the stopped set');
   assert.deepEqual(STOPPED_STATES.filter((s) => !hostStopped.includes(s)), ['fault'], 'fault is the one extra, by decision');
   const power = readFileSync(new URL('firmware/g474/core/fw_power.c', root), 'utf8');
-  assert.match(power, /FW_POWER_STOP[\s\S]{0,260}s == FW_FAULT[\s\S]{0,600}f->braked = true/, 'the firmware brakes on a Stop from fault (the basis of the decision)');
+  // a Stop is taken from fault (stop_from) and every Stop brakes (power_stop), so a Stop from fault brakes
+  assert.match(power, /static bool stop_from\([^)]*\) \{[^}]*s == FW_FAULT/, 'the firmware takes a Stop from fault (the basis of the decision)');
+  assert.match(power, /static bool power_stop\([^)]*\) \{[\s\S]{0,400}?f->braked = true/, 'every Stop the firmware takes brakes');
+  assert.match(power, /FW_POWER_STOP && stop_from\(f, s\)\) return power_stop\(/, 'fw_power routes a Stop through stop_from to power_stop');
 });
 
 test('a post-press frame in a transitional state keeps an unanswered Stop; fault, off and stopped answer it', () => {
