@@ -70,8 +70,7 @@ def start(live, page, msg: dict) -> None:
         walks = watch.worker = certify.worker(p.signature)
         plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
         if not dry:
-            live.drive(page, Go(plan), None, since, epoch)
-            s.mode = "move"
+            live.drive(page, Go(plan), None, since, epoch, label="move")
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
         live.planning = None

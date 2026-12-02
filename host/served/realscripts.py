@@ -183,8 +183,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
         t0 = s.runner.next
         if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
             recording.meta["script_t0"] = t0 + way.T
-        live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch)
-        s.mode = "script"
+        live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch, label="script")
         s.log.add("script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3), accel=round(got.get("accel", 0.0)))
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the start, see stop)
         live.planning = None
