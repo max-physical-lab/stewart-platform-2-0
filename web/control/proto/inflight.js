@@ -22,7 +22,11 @@ export const CONFIRM = Object.freeze({
   mode: { by: 'frame', timeout: 'planning', shown: (f, v) => f.host.mode === v.mode },
   'sim.pause': { by: 'frame', timeout: 'ask', shown: (f, v) => !!f.paused === v.on },
   'sim.timescale': { by: 'frame', timeout: 'ask', shown: (f, v) => Math.abs(f.k - v.k) < 1e-9 },
-  script: { by: 'frame', timeout: 'planning', shown: (f, v) => f.host.script?.name === v.name && f.host.script.elapsed < f.host.script.T },
+  // a run shows as its script (name, elapsed under T); a run that ran and is gone from the next frame finished between two frames: shown
+  script: { by: 'frame', timeout: 'planning', shown: (f, v, e) => {
+    if (f.host.script?.name === v.name) { e.ran = true; return f.host.script.elapsed < f.host.script.T; }
+    return e.ran === true && !f.host.script;
+  } },
   stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script, rearm: true, stop: true }, // Stop is never dropped (a repeat is sent, see stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
@@ -57,6 +61,17 @@ const NONE = Object.freeze({ by: 'none', timeout: 'ask' });
 export function confirmOf(key) { return CONFIRM[key] ?? NONE; }
 /** The key of a command: its type, and its action when it has one. */
 export function keyOf(type, action = null) { return action == null ? type : `${type}.${action}`; }
+/** The words of the command that just ended, for its busy control's end (busyAnnounce): 'done' (the host showed it), 'refused', or
+ *  'timed out'. Of several keys, the one asked last (its entry's t0 is the latest) that is no longer asking; done when none is. */
+export function endWord(...keys) {
+  let last = null;
+  for (const k of keys) {
+    const g = inflight.get(k);
+    if (g && g.state !== 'asking' && (last === null || g.t0 >= last.t0)) last = g;
+  }
+  if (last === null) return 'done';
+  return last.state === 'refused' ? 'refused' : last.state === 'timeout' ? 'timed out' : 'done';
+}
 
 const realClock = {
   now: () => performance.now(),
@@ -92,7 +107,7 @@ export function makeInflight(clock = realClock) {
       // a Stop or E-stop: its previous press still unanswered and younger than stopRepeat is the same press (a burst); nothing else gates it
       if (cur?.state === 'asking' && confirmOf(key).stop && clk.now() - cur.t0 < policy.inflight.stopRepeat) return false;
       cur?.stop?.();
-      const e = { state: 'asking', values, t0: clk.now(), stop: null, seen: arrived };
+      const e = { state: 'asking', values, t0: clk.now(), stop: null, seen: arrived, ran: false };
       const ms = policy.inflight[confirmOf(key).timeout];
       e.stop = clk.after(ms, () => { if (map.get(key) === e) end(key, 'timeout'); });
       map.set(key, e);
@@ -109,7 +124,7 @@ export function makeInflight(clock = realClock) {
         const c = confirmOf(key);
         const rx = stamps.get(f);
         if (e.state !== 'asking' || c.by !== 'frame' || (rx != null && rx <= e.seen)) continue;
-        if (c.shown(f, e.values)) end(key, 'shown');
+        if (c.shown(f, e.values, e)) end(key, 'shown');
       }
     },
     /** The host's reply to the command (a `by: 'reply'` command): shown. */

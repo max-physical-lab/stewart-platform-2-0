@@ -6,7 +6,7 @@
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
 import { ARM_MS, arming, busyAnnounce, button, el, num, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
-import { inflight } from './proto/inflight.js';
+import { endWord, inflight } from './proto/inflight.js';
 
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
 export { ARM_MS }; // a takeover's second press, within this (ui.js)
@@ -39,6 +39,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
   const root = el('div', { class: 'sec lease' }, el('b', {}, 'DRIVER'), word, take);
   // renewMs is 1000 until the hello sets it; renew() does nothing before a hello (`you` is null, so view.mine is false): the 1000 is never used
   let you = null, renewMs = 1000, view = leaseView(null, null), lastClaim = -Infinity, timer = 0;
+  let takeKey = 'claim.take'; // the command the take's busy asks (its end's words)
   const arm = arming(clock); // a hand-over's two presses (ui.js)
 
   const paint = () => {
@@ -47,8 +48,9 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     const m = takeMsg(view), confirming = m?.action === 'take' && arm.live('take');
     take.hidden = !m;
     // a take asks (or a claim of a lapsed lease, while this page does not hold it yet): busy; else the label (not locked)
-    if (inflight.asking('claim.take') || (inflight.asking('claim') && !view.mine)) busyAnnounce(take, 'taking…', 'Take control');
-    else { busyAnnounce(take, null, 'Take control'); take.textContent = confirming ? 'Confirm take' : 'Take control'; }
+    const askKey = inflight.asking('claim.take') ? 'claim.take' : inflight.asking('claim') && !view.mine ? 'claim' : null;
+    if (askKey) { takeKey = askKey; busyAnnounce(take, 'taking…', 'Take control'); }
+    else { busyAnnounce(take, null, 'Take control', endWord(takeKey)); take.textContent = confirming ? 'Confirm take' : 'Take control'; }
   };
   inflight.on((key) => { if (key === 'claim.take' || key === 'claim') paint(); }); // the press, the frame that shows it, a refusal, a lapse
   // a claim each renewal while this page drives and is seen (the hub's lease lapses LEASE s after its last command)

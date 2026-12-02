@@ -4,7 +4,7 @@
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { busyAnnounce, button, checkbox, el, note, select, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
-import { inflight } from './proto/inflight.js';
+import { endWord, inflight } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
@@ -29,7 +29,7 @@ export function scriptCard(send, gate = openGate()) {
   // (a Run already waiting) starts nothing, so the certification it shows stays
   let asked = false;
   const runBtn = tag(button('Run', () => run(), { variant: 'primary' }), 'script', 'script.run');
-  const paintRun = () => (inflight.asking('script') ? busyAnnounce(runBtn, planningLabel(cert), 'Run') : busyAnnounce(runBtn, null, 'Run'));
+  const paintRun = () => (inflight.asking('script') ? busyAnnounce(runBtn, planningLabel(cert), 'Run') : busyAnnounce(runBtn, null, 'Run', endWord('script')));
   inflight.on((key) => {
     if (key !== 'script') return;
     const now = inflight.asking('script');

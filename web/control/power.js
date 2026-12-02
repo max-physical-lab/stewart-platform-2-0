@@ -12,7 +12,7 @@ import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
-import { inflight } from './proto/inflight.js';
+import { endWord, inflight } from './proto/inflight.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -72,7 +72,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   };
   const live = (what) => arm.live(what);
   // the node says busyText while its command asks (inflight), else its label
-  const busyOr = (node, key, busyText, label, name) => { if (inflight.asking(key)) busyAnnounce(node, busyText, name); else { busyAnnounce(node, null, name); node.textContent = label; } };
+  const busyOr = (node, key, busyText, label, name) => { if (inflight.asking(key)) busyAnnounce(node, busyText, name); else { busyAnnounce(node, null, name, endWord(key)); node.textContent = label; } };
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
 
@@ -103,7 +103,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       }
       const asked = inflight.askedValues('power.reboot')?.leg;
       for (const [i, b] of legBtns) {
-        if (asked === i) busyAnnounce(b, 'rebooting…', `Reboot L${i}`); else { busyAnnounce(b, null, `Reboot L${i}`); b.textContent = `Reboot L${i}`; }
+        if (asked === i) busyAnnounce(b, 'rebooting…', `Reboot L${i}`); else { busyAnnounce(b, null, `Reboot L${i}`, endWord('power.reboot')); b.textContent = `Reboot L${i}`; }
         lockNode(b, why || null);
       }
     }

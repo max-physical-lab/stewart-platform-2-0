@@ -1,49 +1,55 @@
-// The control page's busy controls announce their start and end once each (hwc busyAnnounce through ui.js): the take of the lease
-// chip, a Run, a power press. A text update of a busy control says nothing; the page has one status region.
+// The control page's busy controls announce their start and end once each (hwc busyAnnounce through ui.js): the start says the first
+// text, updates say nothing, the end says its outcome. The page has one status region; its messages are written in later tasks (a FIFO).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { install } from './fake_dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 useVerbRows();
 
 install();
 const { makeLease } = await import('../web/control/lease.js');
-const { busyAnnounce, isBusy } = await import('../web/control/ui.js');
+const { busyAnnounce } = await import('../web/control/ui.js');
+beforeEach(() => inflight.clear());
 
-const statusNodes = () => document.body.children.filter((c) => c.getAttribute('role') === 'status');
-const said = () => statusNodes().map((n) => n.textContent);
+const region = () => document.body.children.find((c) => c.getAttribute('role') === 'status');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** the region's text settles on `want` (each message is written in a later task) */
+async function said(want) {
+  const end = Date.now() + 3000;
+  while ((region()?.textContent ?? '') !== want) {
+    if (Date.now() > end) assert.fail(`the region says "${region()?.textContent ?? ''}", not "${want}"`);
+    await wait(3);
+  }
+}
 
-test('busyAnnounce: the start is said once with its first text, updates are not, the end is said once', () => {
+test('busyAnnounce: the start is said once with its first text, updates are not, the end is said once', async () => {
   const b = document.createElement('button');
   busyAnnounce(b, 'planning… 0 %', 'Run');
   busyAnnounce(b, 'planning… 40 %', 'Run');
   busyAnnounce(b, 'planning… 90 %', 'Run');
-  assert.equal(statusNodes().length, 1, 'one status region on the page');
-  assert.equal(said()[0], 'Run: planning… 0 %');
+  await said('Run: planning… 0 %');
+  assert.equal(document.body.children.filter((c) => c.getAttribute('role') === 'status').length, 1, 'one status region on the page');
   busyAnnounce(b, null, 'Run');
-  assert.equal(said()[0], 'Run done');
-  assert.equal(isBusy(b), false);
+  await said('Run done');
+  assert.equal(b.getAttribute('aria-busy'), null);
 });
 
-test('the lease take announces its wait through the page region (the start once, the end once)', () => {
+test('the lease take announces its wait through the page region: the start once, the end once (shown)', async () => {
   let t = 0;
-  const sent = [];
-  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: () => 0 });
+  const l = makeLease({ send: () => {}, clock: () => t, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
   take.dispatch('click');
-  t += 10;
-  take.dispatch('click'); // not the arming's second press in time: armed anew
   t += 100;
   take.dispatch('click');
-  assert.deepEqual(sent.at(-1), { type: 'claim', action: 'take', who: 'playground' });
-  assert.equal(said().at(-1), 'Take control: taking…');
-  const before = said().length;
+  await said('Take control: taking…');
+  const before = region().textContent;
   take.dispatch('click'); // swallowed while busy: nothing said
-  assert.equal(said().length, before);
-  inflight.clear();
-  l.frame({ lease: { holder: 3, who: null, ttl: 4 } });
-  assert.equal(said().at(-1), 'Take control done');
+  await wait(200);
+  assert.equal(region().textContent, before, 'a press while the take waits says nothing');
+  const mine = { lease: { holder: 3, who: null, ttl: 4 } };
+  l.frame(confirmed(mine));
+  await said('Take control done');
 });

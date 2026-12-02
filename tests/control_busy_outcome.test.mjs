@@ -1,0 +1,171 @@
+// The busy controls' ends and their words (ui.js busyAnnounce, proto/inflight.js endWord): each consumer (the lease's Take control, Run,
+// Enable, Release, Reboot) says its start once ("<name>: <text>") and its end once with the outcome of its ask: "done" (the host showed
+// it), "refused", or "timed out". Also the script's end: a Run that finishes between two frames (it ran, then no script) is confirmed.
+import assert from 'node:assert/strict';
+import test, { beforeEach } from 'node:test';
+import { install } from './fake_dom.mjs';
+import { useVerbRows, confirmed } from './control_rows.mjs';
+import { inflight, endWord } from '../web/control/proto/inflight.js';
+import { policy } from '../web/control/policy.js';
+
+install();
+useVerbRows();
+beforeEach(() => inflight.clear());
+const { makeLease, WHO } = await import('../web/control/lease.js');
+const { scriptCard } = await import('../web/control/scriptcard.js');
+const { powerCard } = await import('../web/control/power.js');
+const { ARM_MS } = await import('../web/control/ui.js');
+
+const region = () => document.body.children.find((c) => c.getAttribute('role') === 'status');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** the region's text settles on `want` (each message is written in a later task) */
+async function said(want) {
+  const end = Date.now() + 3000;
+  while ((region()?.textContent ?? '') !== want) {
+    if (Date.now() > end) assert.fail(`the region says "${region()?.textContent ?? ''}", not "${want}"`);
+    await wait(3);
+  }
+}
+const byText = (root, t) => root.querySelectorAll('button').find((b) => b.textContent === t);
+const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.attrs['data-verb'] === v);
+const click = (b) => b.dispatch('click');
+const busy = (b) => b.getAttribute('aria-busy') === 'true';
+const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
+const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
+const HELLO = { powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] };
+const OUTCOMES = ['shown', 'refused', 'timeout'];
+
+// ---- endWord: the words of the command that just ended
+test('endWord: done for a shown command, refused, timed out; the most recent of several keys; done when nothing asked', () => {
+  assert.equal(endWord('script'), 'done', 'no entry: done');
+  inflight.begin('script', { name: 'a' });
+  inflight.resolve('script', 'shown');
+  assert.equal(endWord('script'), 'done');
+  inflight.begin('script', { name: 'a' });
+  inflight.refuse('script', null);
+  assert.equal(endWord('script'), 'refused');
+  inflight.begin('script', { name: 'a' });
+  inflight.resolve('script', 'timeout');
+  assert.equal(endWord('script'), 'timed out');
+  inflight.begin('claim.take', { you: 3 });
+  inflight.resolve('claim.take', 'shown');
+  assert.equal(endWord('claim', 'claim.take'), 'done', 'the later of the two keys');
+});
+
+// ---- the script: a Run that finishes between two frames is confirmed
+test('script: a run that ran and is gone from the next frame (it finished between two frames) confirms the Run; a planning frame before the run does not', () => {
+  inflight.begin('script', { name: 'sway' });
+  inflight.frame({ host: { script: null, certifying: { stage: 'certify', percent: 40 } } });
+  assert.equal(inflight.asking('script'), true, 'planning, no run yet: still asking');
+  inflight.frame({ host: { script: { name: 'sway', elapsed: 5, T: 5 } } });
+  assert.equal(inflight.asking('script'), true, 'at its end, not yet shown as one run ended');
+  inflight.frame({ host: { script: null } });
+  assert.equal(inflight.get('script').state, 'shown', 'it ran, and no script now: shown');
+});
+
+test('script: a run whose frame shows elapsed at its end (no script on the next frame) is shown too', () => {
+  inflight.begin('script', { name: 'sway' });
+  inflight.frame({ host: { script: { name: 'sway', elapsed: 5, T: 5 } } });
+  inflight.frame({ host: { script: null } });
+  assert.equal(inflight.get('script').state, 'shown');
+});
+
+test('script: another script\'s frame does not confirm the Run, and a null script with no run is not a confirmation', () => {
+  inflight.begin('script', { name: 'sway' });
+  inflight.frame({ host: { script: { name: 'other', elapsed: 1, T: 5 } } });
+  inflight.frame({ host: { script: null } });
+  assert.equal(inflight.asking('script'), true, 'the other script ran; the frame after it has no run of ours: a run of ours never showed');
+});
+
+// ---- the consumers: start and end words for each outcome
+for (const outcome of OUTCOMES) {
+  test(`Take control (lease): start "taking…", end "${outcome}"`, async () => {
+    let t = 0;
+    const l = makeLease({ send: () => {}, clock: () => t, every: () => 0 });
+    l.hello({ you: 3, leaseRenewS: 1 });
+    const take = l.root.querySelector('button');
+    l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
+    click(take); t += 100; click(take); // the second press within ARM_MS sends
+    assert.equal(busy(take), true);
+    await said('Take control: taking…');
+    if (outcome === 'shown') { confirmed({ lease: { holder: 3, who: null, ttl: 4 } }); l.frame({ lease: { holder: 3, who: null, ttl: 4 } }); }
+    if (outcome === 'refused') inflight.refuse('claim', 'take');
+    if (outcome === 'timeout') inflight.resolve('claim.take', 'timeout');
+    await said(`Take control ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
+    assert.equal(busy(take), false);
+    assert.equal(WHO, 'playground');
+  });
+
+  test(`Run (script): start "planning…", end "${outcome}"`, async () => {
+    const c = scriptCard(() => {});
+    c.configure({ sway: 'sways' });
+    const run = byVerb(c.root, 'script');
+    click(run);
+    assert.equal(busy(run), true);
+    await said('Run: planning…');
+    if (outcome === 'shown') { confirmed({ host: { script: { name: 'sway', elapsed: 0, T: 5 } } }); confirmed({ host: { script: null } }); }
+    if (outcome === 'refused') inflight.refuse('script', null);
+    if (outcome === 'timeout') inflight.resolve('script', 'timeout');
+    await said(`Run ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
+    assert.equal(busy(run), false);
+  });
+
+  test(`Enable (power): start "enabling…", end "${outcome}"`, async () => {
+    let t = 0;
+    const sent = [];
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } }, (m) => sent.push(m), { clock: () => t, later: () => 0 });
+    c.hello(HELLO);
+    c.frame(P('off'), { ...ON, enable: null });
+    const en = byText(c.root, 'Enable');
+    click(en);
+    assert.equal(busy(en), true);
+    await said('Enable: enabling…');
+    if (outcome === 'shown') { confirmed({ host: { power: { state: 'enabling' } } }); c.frame(P('enabling'), ON); }
+    if (outcome === 'refused') inflight.refuse('power', 'enable');
+    if (outcome === 'timeout') inflight.resolve('power.enable', 'timeout');
+    await said(`Enable ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
+  });
+
+  test(`Release (power): start "releasing…", end "${outcome}"`, async () => {
+    let t = 0;
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
+    c.hello(HELLO);
+    c.frame(P('on'), ON);
+    const rel = byText(c.root, 'Release');
+    click(rel); t += 100; click(rel);
+    assert.equal(busy(rel), true);
+    await said('Release: releasing…');
+    if (outcome === 'shown') { confirmed({ host: { power: { state: 'off' } } }); c.frame(P('off'), ON); }
+    if (outcome === 'refused') inflight.refuse('power', 'release');
+    if (outcome === 'timeout') inflight.resolve('power.release', 'timeout');
+    await said(`Release ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
+  });
+
+  test(`Reboot (power): start "rebooting…", end "${outcome}"`, async () => {
+    let t = 0;
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
+    c.hello(HELLO);
+    const can = { ...ON, reboot: { legs: [1, 2] } };
+    c.frame(P('off'), can);
+    const b1 = byText(c.root, 'Reboot L1');
+    click(b1);
+    assert.equal(busy(b1), true);
+    await said('Reboot L1: rebooting…');
+    if (outcome === 'shown') { confirmed({ power_can: { reboot: { legs: [2] } } }); c.frame(P('off'), { ...can, reboot: { legs: [2] } }); }
+    if (outcome === 'refused') inflight.refuse('power', 'reboot');
+    if (outcome === 'timeout') inflight.resolve('power.reboot', 'timeout');
+    await said(`Reboot L1 ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
+  });
+}
+
+test('Take control of a lapsed lease (its key is claim, not claim.take): the end is refused, named by the key it asked', async () => {
+  const l = makeLease({ send: () => {}, clock: () => 0, every: () => 0 });
+  l.hello({ you: 3, leaseRenewS: 1 });
+  const take = l.root.querySelector('button');
+  l.frame(confirmed({ lease: { holder: 7, who: 'bench', ttl: 0 } }));
+  take.dispatch('click');
+  assert.equal(busy(take), true, 'the one press of a lapsed lease asks (claim)');
+  await said('Take control: taking…');
+  inflight.refuse('claim', null);
+  await said('Take control refused');
+});
