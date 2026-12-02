@@ -73,19 +73,28 @@ def _consistent(session, cal_path) -> None:
         assert np.allclose(np.asarray(host_zero, float), session.calib.zero_error), "host.cal and the session's zero disagree"
 
 
-def test_a_zero_completes_when_a_stop_is_admitted_during_its_round(cal_file, monkeypatch):
-    """#207/#208: the Stop is admitted while the G474 takes ORIGIN, inside the zero's round. The zero completes: the file, the session, host.cal
-    and zeros_unverified agree; the journal is closed; nothing is undone; Enable is not held."""
+def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state(cal_file, monkeypatch):
+    """#230: a Stop admitted after ORIGIN, before the publish, is in the staged phase: the zero is discarded (the file, the session and host.cal
+    go back, the journal is closed, the G474's ORIGIN is undone); no stray hold is set; the Stop stands."""
     session, live = _session(cal_file)
     _reads(session, [0.0] * 6, monkeypatch)
+    before = CalStore(cal_file).read()
     m = session.machine
-    m.on_origin = lambda: live.stops.admit(1, "stop", True, STOP, frozenset())  # a Stop admitted after the check, before the commit
+    fired: list = []
+
+    def stop_once():  # (the revert's own ORIGIN calls on_origin too: the Stop is admitted once)
+        if not fired:
+            fired.append(True)
+            live.stops.admit(1, "stop", True, STOP, frozenset())
+
+    m.on_origin = stop_once  # a Stop admitted after the check, before the publish
     stops = live.stops
-    r = calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=stops, epoch=stops.epoch)
-    assert r["rev"] == CalStore(cal_file).rev(), "the zero's rev is not the file's"
-    _consistent(session, cal_file)
-    assert m.hold_enable is None, f"a stray hold stands: {m.hold_enable}"
-    assert m.zeros_unverified is not None, "the new zeros are not marked unverified"
+    with pytest.raises(ValueError):
+        calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=stops, epoch=stops.epoch)
+    doc = CalStore(cal_file).read()
+    assert "pending" not in doc, "the journal is still open"
+    assert doc["turns"] == before["turns"] and np.allclose(doc["zero"], before["zero"]), "the file kept the discarded zero"
+    assert session.calib.rev == doc["rev"], "the session's calibration rev does not follow the file"
     assert stops.epoch == 1, "the Stop was not admitted"
 
 

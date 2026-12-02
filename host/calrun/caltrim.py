@@ -89,9 +89,7 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
             raise ValueError("no running zero: the host dropped its calibration")
         path, geom = _calib.default_path(), s.geom
         put = _calib.trim_put(cal, calhist.now())
-        doc = _update_with_retry(path, geom, put, reason, origin, rev)  # (the write is conditional on that rev: a re-zero's write since the snapshot is not overwritten)
-        if doc is None:  # the file moved since the snapshot: the snapshot is taken again
-            continue
+        doc = _update_with_retry(path, geom, put, reason, origin)  # (unconditional on the file's rev: a writer since the snapshot is caught by the compare below, and written again)
         with s.runner.lock:  # compare-and-publish: the zero and the rev the file now holds are still the running ones
             if s.host.cal is not None and [float(z) for z in s.host.cal] == cal and s.calib.rev == rev:
                 s.calib = _calib.adopt(s.calib, doc, cal)
@@ -102,15 +100,13 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
     raise Conflict("the running zero kept changing during the save: not published", kind="busy")
 
 
-def _update_with_retry(path, geom, put, reason: str, origin: dict, expect_rev: int | None) -> dict | None:
-    """The store write, conditional on `expect_rev` (the rev the snapshot was taken at), retried while its file lock is busy. None when the
-    file moved since the snapshot (a writer since: the caller takes the snapshot again). Called WITHOUT the runner's lock."""
+def _update_with_retry(path, geom, put, reason: str, origin: dict) -> dict:
+    """The store write, retried while its file lock is busy. Not conditional on the rev: a writer that changed the file since the snapshot
+    (a re-zero's zero) makes the caller's compare-and-publish fail, and the running zero is written again. Called WITHOUT the runner's lock."""
     for k in range(RETRIES):
         try:
-            return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, expect_rev=expect_rev, origin=origin)
+            return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, origin=origin)
         except Conflict as e:
-            if e.kind == "rev":
-                return None
             if e.kind != "locked" or k == RETRIES - 1:
                 raise
             time.sleep(RETRY_S)

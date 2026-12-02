@@ -336,8 +336,8 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
                 publish()
         else:
             stops.commit(epoch, session.runner.lock, publish)  # the Stop check, then the publish, under R
-    except ValueError:
-        _revert_published(session, store, base, legs, floor0, origin, op_id)  # a Stop came since the command: nothing is published, the file goes back
+    except Exception:  # (a Stop since the command refuses the publish: ValueError; any other failure of the publish is reverted the same way)
+        _revert_published(session, store, base, legs, floor0, origin, op_id)  # nothing is published, the file and the G474 go back
         raise
     return doc
 

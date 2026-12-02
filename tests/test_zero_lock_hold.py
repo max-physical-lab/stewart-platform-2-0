@@ -78,8 +78,10 @@ def emu(tmp_path, monkeypatch):
     try:
         assert s.wait(("off", "stopped"), 30), s.status()
         s.clock.sleep(2.0)
-        # the emulator takes its calibration from the emulator (no rev): the store file this session writes is the one the test seeded
-        s.calib = replace(s.calib, rev=CalStore(Path(os.environ["SP2_CALIBRATION"])).read()["rev"])
+        # the emulator takes its calibration from the emulator (no rev): the store file this session writes is the one the test seeded, and it
+        # is made to hold the session's calibration (the two must agree, as in the field: a rollback writes the session's legs back)
+        doc = CalStore(Path(os.environ["SP2_CALIBRATION"])).update("host:save", "the emulator's calibration", lambda d: d.update(turns=list(s.calib.turns), zero=list(s.calib.zero)))
+        s.calib = replace(s.calib, rev=doc["rev"])
         yield s
     finally:
         caltrim.flush()
@@ -245,6 +247,7 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
     s = emu
     live = _live(s)
     before = _cal_path().read_bytes()
+    held = getattr(s.machine, "hold_enable", None)  # (the emulator has no last-pose reference: its Enable hold is there before any Stop)
     msg = {"type": "power", "action": "stop"}
 
     def stop() -> None:
@@ -254,13 +257,14 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
     with pytest.raises(ValueError):
         calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
     assert _cal_path().read_bytes() == before, "a discarded re-zero wrote the store"
-    assert getattr(s.machine, "hold_enable", None) is None
+    assert getattr(s.machine, "hold_enable", None) == held, "the discard set an Enable hold"
 
 
 def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu, monkeypatch):
     s = emu
     live = _live(s)
-    turns, zero = tuple(s.calib.turns), tuple(s.calib.zero)
+    before = CalStore(_cal_path()).read()  # the file as it was (the fixture's session and file agree)
+    held = getattr(s.machine, "hold_enable", None)
     msg = {"type": "power", "action": "stop"}
 
     def stop() -> None:
@@ -270,6 +274,6 @@ def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu
     with pytest.raises(ValueError):
         calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
     doc = CalStore(_cal_path()).read()
-    assert tuple(doc["turns"]) == turns and tuple(doc["zero"]) == pytest.approx(zero), "the file kept the discarded re-zero"
+    assert tuple(doc["turns"]) == tuple(before["turns"]) and tuple(doc["zero"]) == pytest.approx(tuple(before["zero"])), "the file kept the discarded re-zero"
     assert "pending" not in doc, "the journal was left open"
-    assert tuple(s.calib.turns) == turns and getattr(s.machine, "hold_enable", None) is None
+    assert tuple(s.calib.turns) == tuple(before["turns"]) and getattr(s.machine, "hold_enable", None) == held
