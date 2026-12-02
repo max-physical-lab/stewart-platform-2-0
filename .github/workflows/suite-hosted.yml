@@ -1,0 +1,188 @@
+# The whole pytest suite fanned out over GitHub-hosted arm64 runners (public repo: free, unlimited minutes), off the two 16 GB Macs.
+# Manual only (workflow_dispatch): the nightly and the push gate stay on felix (tests.yml). Nothing here re-implements the repo's rules:
+# the build products are felix main's (never rebuilt in CI) and are judged for this commit by source.assetsfresh, the way
+# tools/test-changed.sh judges them; the shards run the default tier (pyproject.toml addopts, -m 'not slow') split by pytest-split.
+#
+#   gh workflow run suite-hosted.yml --ref <branch> -f shards=10
+#
+# A shard that times out or crashes leaves no JUnit file: the report names it missing, it does not pass silently.
+name: suite-hosted
+
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: "number of pytest shards, one ubuntu-24.04-arm runner each (1-50)"
+        required: false
+        default: "10"
+        type: string
+      ref:
+        description: "commit or branch to test (default: the ref the run starts on)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - name: Shard numbers
+        id: plan
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          case "$SHARDS" in
+            ''|*[!0-9]*) echo "shards must be a number, got '$SHARDS'" >&2; exit 1 ;;
+          esac
+          [ "$SHARDS" -ge 1 ] && [ "$SHARDS" -le 50 ] || { echo "shards must be 1-50, got $SHARDS" >&2; exit 1; }
+          echo "count=$SHARDS" >> "$GITHUB_OUTPUT"
+          echo "groups=[$(seq -s, 1 "$SHARDS")]" >> "$GITHUB_OUTPUT"
+
+  products:
+    # felix main's built products, copied (APFS clone, as tests.yml does) into a checkout of the tested ref, then judged there:
+    # source.assetsfresh asks whether they are fresh for this commit's sources. Stale: the job fails with the reason, no shard starts.
+    runs-on: [self-hosted, felix]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Copy felix main's products and judge them for this commit
+        run: |
+          main=$HOME/project/max-physical-lab/stewart-platform-2-0
+          test -d "$main/web/assets" && test -d "$main/cad/out" || { echo "felix main has no web/assets or cad/out: run npm run assets there" >&2; exit 1; }
+          rm -rf web/assets cad/out
+          mkdir -p web cad
+          cp -cR "$main/web/assets" web/assets
+          cp -cR "$main/cad/out" cad/out
+          venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv" | tail -n 1)
+          UV_PROJECT_ENVIRONMENT="$venv" UV_FROZEN=1 UV_NO_SYNC=1 uv run python -m source.assetsfresh \
+            || { echo "stale products for $(git rev-parse --short HEAD): see the lines above (the fix is named there)" >&2; exit 1; }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: products
+          path: |
+            web/assets
+            cad/out
+          include-hidden-files: true  # web/assets/.provenance.lock is part of the products
+          retention-days: 1
+          if-no-files-found: error
+
+  shard:
+    needs: [plan, products]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false  # one shard's failure or hang never cancels the others: every shard reports
+      matrix:
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}
+    env:
+      SHARDS: ${{ needs.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: products
+          path: .
+
+      - name: Install the locked environment
+        run: uv sync --frozen
+
+      - name: Pytest, shard ${{ matrix.group }} of ${{ needs.plan.outputs.count }}
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          mkdir -p test-results
+          # the default tier and the repo's own timeout (pyproject.toml: 600 s per test); no durations file yet, so pytest-split
+          # splits by count (its duration-based algorithm falls back to the average for every test)
+          uv run pytest --splits "$SHARDS" --group "$GROUP" --junitxml="test-results/junit-$GROUP.xml" -q
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-${{ matrix.group }}
+          path: test-results/junit-${{ matrix.group }}.xml
+          retention-days: 7
+          if-no-files-found: warn  # a shard killed by its timeout leaves none: the report says so
+
+  report:
+    needs: [plan, shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: junit-*
+          path: junit
+          merge-multiple: false
+
+      - name: Summary
+        env:
+          SHARDS: ${{ needs.plan.outputs.count }}
+        run: |
+          python3 - "$SHARDS" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, os, sys, xml.etree.ElementTree as ET
+          from collections import Counter, defaultdict
+
+          def file_of(classname):
+              # pytest's JUnit has no file attribute: the module is the dotted path up to its test_*.py part
+              parts = classname.split(".")
+              for i, part in enumerate(parts):
+                  if part.startswith("test_"):
+                      return "/".join(parts[: i]) + "/" + part + ".py" if i else part + ".py"
+              return classname
+
+          shards = int(sys.argv[1])
+          cases, missing = [], []
+          for k in range(1, shards + 1):
+              paths = glob.glob(f"junit/junit-{k}/junit-{k}.xml")
+              if not paths:
+                  missing.append(k)
+                  continue
+              for case in ET.parse(paths[0]).iter("testcase"):
+                  kind = "passed"
+                  for tag, name in (("failure", "failed"), ("error", "errored"), ("skipped", "skipped")):
+                      if case.find(tag) is not None:
+                          kind = name
+                  cases.append((file_of(case.get("classname", "?")), case.get("name", "?"),
+                                float(case.get("time") or 0), kind, case.get("classname", "")))
+
+          print("## suite-hosted report\n")
+          print(f"Shards: {shards}; reports missing: {', '.join(map(str, missing)) or 'none'}\n")
+          counts = Counter(c[3] for c in cases)
+          print(f"Tests: {len(cases)} collected; " + ", ".join(f"{counts[k]} {k}" for k in ("passed", "failed", "errored", "skipped")) + "\n")
+
+          bad = [c for c in cases if c[3] in ("failed", "errored")]
+          by_file = defaultdict(list)
+          for c in bad:
+              by_file[c[0]].append(c)
+          print("### Failures by test file\n")
+          if not bad:
+              print("none\n")
+          for f, items in sorted(by_file.items(), key=lambda kv: -len(kv[1])):
+              print(f"- `{f}`: {len(items)}")
+          print()
+
+          print("### Slowest 20 tests\n")
+          print("| seconds | outcome | test |\n|---:|---|---|")
+          for c in sorted(cases, key=lambda c: -c[2])[:20]:
+              print(f"| {c[2]:.1f} | {c[3]} | `{c[4]}::{c[1]}` |")
+          PY
