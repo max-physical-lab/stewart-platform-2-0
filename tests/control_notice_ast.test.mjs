@@ -86,9 +86,6 @@ const ALLOW_TEXT = {
     { fn: 'update', lhs: 'put(gap)', rhs: "!ball ? 'no ball on the plate' : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` : ball.air ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate'", why: 'the ball dashboard\'s gap readout: a data cell of the ball, not a message' },
     { fn: 'update', lhs: 'put(mini)', rhs: "ball ? `${num(Math.hypot(...ball.pos), 1)} mm off` : 'no ball'", why: 'the ball dashboard\'s mini readout: a data cell of the ball' },
   ],
-  'catch/pitcher.js': [
-    { fn: 'preview', lhs: 'put(outs.where)', rhs: "l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down'", why: 'the aim preview\'s landing output: a readout of the computed landing, a data cell' },
-  ],
   'compare/window.js': [
     { fn: 'frame', lhs: 'put(delay)', rhs: "m.delay == null ? '–' : `${num(m.delay, 1)} ms`", why: 'the shadow delay readout (ms): a data cell of the comparison' },
     { fn: 'frame', lhs: 'put(btn)', rhs: "s && s.state !== 'off' ? 'shadow off' : 'shadow on'", why: 'the shadow toggle\'s label (shadow on / off): a control label' },
