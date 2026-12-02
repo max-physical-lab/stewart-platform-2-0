@@ -152,3 +152,8 @@ for _plat_f in SP2_LOCAL SP2_OSCAR_UNCAPPED SP2_NO_STAGES; do
   case $_plat_v in 0|false|False|FALSE|no|No|NO|off|Off|OFF) unset "$_plat_f" ;; esac
 done
 unset _plat_f _plat_v
+# plat_lockf_cmd <tools dir>: the lockf(1) command word for this platform, for a caller to run as $lockf_cmd -k -s -t 0 <file> <command…>.
+# Darwin: lockf itself (so a process list reads the same as it always did). Linux has no lockf: the tools/lockf.sh shim, run by sh.
+plat_lockf_cmd() {
+  if [ "$_plat" = darwin ]; then echo lockf; else echo "sh $1/lockf.sh"; fi
+}

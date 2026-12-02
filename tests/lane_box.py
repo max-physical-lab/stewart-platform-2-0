@@ -10,7 +10,7 @@ from tests.lane_harness import track
 from tests.waiting import path_appears
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ("run.sh", "felix-lib.sh", "lane-lib.sh", "lane-pin.sh", "lane.sh", "lane-mem.sh", "plat.sh", "assets-pull.sh")
+FILES = ("run.sh", "felix-lib.sh", "lane-lib.sh", "lane-pin.sh", "lane.sh", "lane-mem.sh", "plat.sh", "assets-pull.sh", "lockf.sh")
 FELIX, OSCAR = "chenliangyu@100.118.39.104", "chenliangyu@100.79.106.79"
 FULL, FITS = "1.0", "100"  # this Mac's available GB: under the 2 GB floor + the job; plenty
 

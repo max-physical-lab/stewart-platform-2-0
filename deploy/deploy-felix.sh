@@ -22,8 +22,10 @@
 set -u
 state=${SP2_STATE_DIR:-$HOME/sp2-state}
 mkdir -p "$state/run" "$state/logs"
+. "$(dirname "$0")/../tools/plat.sh"  # plat_lockf_cmd: the lock below runs before the rest of this file
+lockf_cmd=$(plat_lockf_cmd "$(dirname "$0")/../tools")
 if [ -z "${SP2_DEPLOY_LOCKED:-}" ]; then  # 0: one at a time (-t 0: a second one says so at once instead of queueing)
-  SP2_DEPLOY_LOCKED=1 exec lockf -k -t 0 "$state/run/deploy.lock" sh "$0" "$@"
+  SP2_DEPLOY_LOCKED=1 exec $lockf_cmd -k -t 0 "$state/run/deploy.lock" sh "$0" "$@"
 fi
 svc=${1:-} ref=${2:-}
 here=$(cd "$(dirname "$0")" && pwd)

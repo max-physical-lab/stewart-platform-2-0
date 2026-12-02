@@ -53,11 +53,12 @@ set -u
 # SP2_LANE_MAIN is set by the hand-over itself (no loop) and by the lane's own tests, which run this very file.
 _main=$HOME/project/max-physical-lab/stewart-platform-2-0/tools
 if [ -z "${SP2_LANE_MAIN:-}" ]; then  # (lane.sh, and the files it sources: any of them differing hands over)
-  for _f in lane.sh lane-mem.sh plat.sh lane-lib.sh; do
+  for _f in lane.sh lane-mem.sh plat.sh lane-lib.sh lockf.sh; do
     if [ -f "$_main/$_f" ] && ! cmp -s "$_main/$_f" "$(dirname "$0")/$_f"; then SP2_LANE_MAIN=1 exec sh "$_main/lane.sh" "$@"; fi
   done
 fi
 . "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux
+lockf_cmd=$(plat_lockf_cmd "$(dirname "$0")")  # the lockf command word (the slot chain and lane-lib's probe run it)
 . "$(dirname "$0")/lane-lib.sh"  # lane_slot_free: the one per-slot probe (where.sh uses it too)
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 [ -n "${SP2_LANE_SLOTS:-}" ] || SP2_LANE_SLOTS=$(plat_laneslots)
@@ -223,7 +224,7 @@ while :; do
     # Each slot one lockf around the next, the highest first (one order for every job: no cycle). Up to
     # 1 s for each: a waiter's probe holds a slot for a few ms (with -t 0 it failed 2 of
     # 3 admissions in a busy lane); a slot taken since the scan is 75: scan again.
-    (for s in $pick; do set -- lockf -k -s -t 1 "$dir/$s.lock" "$@"; done; exec "$@")
+    (for s in $pick; do set -- $lockf_cmd -k -s -t 1 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
     [ $r -eq 75 ] || exit $r
     job_del  # a slot taken since the scan: not running yet

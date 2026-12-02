@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from tests.assets_pull_box import hold_pull_lock, pull, release_pull_lock, staged
+from tests.assets_pull_box import LOCKF, hold_pull_lock, pull, release_pull_lock, staged
 from tests.lane_box import Box, is_stale, mark_stale, remote_copy
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 from tests.waiting import path_appears
@@ -20,7 +20,7 @@ def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
     lock = b.repo / "design" / "out" / ".assets-pull.lock"
     lock.parent.mkdir(parents=True)
     held, release = tmp_path / "lock-held", tmp_path / "lock-release"
-    holder = subprocess.Popen(["lockf", "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {release} ]; do sleep 0.05; done"])
+    holder = subprocess.Popen(["sh", str(LOCKF), "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {release} ]; do sleep 0.05; done"])
     try:
         path_appears(held, 20)
         p = subprocess.Popen(["sh", str(b.t / "tools" / "assets-pull.sh"), "felix"], cwd=b.repo, env=b.env, stdout=subprocess.PIPE,
@@ -37,13 +37,19 @@ def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
 
 
 def test_a_lock_error_other_than_busy_stops_at_once(tmp_path):
-    """lockf's status 73 (its lock file cannot be opened) is not busy: lockf's own message, then exit 73 (the copy was not judged) with no wait."""
+    """The lock helper's status 73 (its lock file cannot be opened) is not busy: the helper's own message, then exit 73 (the copy was not judged) with no
+    wait. A mode-000 lock file is the real case on every platform (root opens it: skipped)."""
+    if os.geteuid() == 0:
+        pytest.skip("root opens a mode-000 file")
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)
-    Box.write(b.t / "bin" / "lockf", 'echo "lockf: cannot open the lock (test)" >&2\nexit 73\n')
+    lock = b.repo / "design" / "out" / ".assets-pull.lock"
+    lock.parent.mkdir(parents=True)
+    lock.touch()
+    os.chmod(lock, 0o000)
     r = pull(b)
-    assert r.returncode == 73 and "lockf: cannot open the lock (test)" in r.stderr and "cannot take the lock" in r.stderr, (r.stdout, r.stderr)
+    assert r.returncode == 73 and "cannot open the lock file" in r.stderr and "cannot take the lock" in r.stderr, (r.stdout, r.stderr)
     assert "not judged" in r.stderr and "waiting" not in r.stderr and "after" not in r.stderr and "still holds" not in r.stderr, r.stderr
     assert is_stale(b) and staged(b) == [] and b.ssh_calls() == []
 

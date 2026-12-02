@@ -23,6 +23,7 @@
 # SP2_RTF_NO_TASKPOLICY.
 set -u
 . "$(dirname "$0")/plat.sh"
+lockf_cmd=$(plat_lockf_cmd "$(dirname "$0")")  # the lockf command word (the lock below)
 lock=${SP2_RTF_LOCK:-/tmp/sp2-rtf.lock}
 usage() { echo "usage: sh tools/rtf.sh [--quiet-min N] <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 
@@ -53,7 +54,7 @@ if [ "${1:-}" != --inner ]; then
   [ $# -gt 0 ] || usage
   said=
   while :; do
-    SP2_RTF_QUIET=$quiet lockf -k -s -t 0 "$lock" sh "$0" --inner "$@"
+    SP2_RTF_QUIET=$quiet $lockf_cmd -k -s -t 0 "$lock" sh "$0" --inner "$@"
     r=$?
     [ $r -eq 75 ] || exit $r  # the job's own 75 is mapped to 1 inside
     if [ -z "$said" ]; then

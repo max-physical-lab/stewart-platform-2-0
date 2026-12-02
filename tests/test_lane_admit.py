@@ -52,7 +52,7 @@ def test_where_lists_every_stopped_job(tmp_path):
     (lane / "paused").mkdir(parents=True)
     e = env(tmp_path, 8)
     for i in range(2):  # (a script, not sh -c: the parent's own command line must not hold the lockf text, or the lockf reads as nested)
-        (tmp_path / f"job{i}.sh").write_text(f"lockf -k -s -t 1 {lane}/{i}.lock sleep 20.5\n:\n")
+        (tmp_path / f"job{i}.sh").write_text(f"sh {ROOT}/tools/lockf.sh -k -s -t 1 {lane}/{i}.lock sleep 20.5\n:\n")
     shells = [subprocess.Popen(["sh", str(tmp_path / f"job{i}.sh")], env=e) for i in range(2)]
     try:
         for s, why in zip(shells, ("available 1.0 GB under the 2 GB floor", "the machine pages"), strict=True):
@@ -68,7 +68,7 @@ def test_where_lists_every_stopped_job(tmp_path):
     finally:
         for s in shells:
             s.kill()
-        subprocess.run(["pkill", "-f", f"lockf -k -s -t 1 {lane}/"], check=False)
+        subprocess.run(["pkill", "-f", f"{lane}/"], check=False)  # (the lock helper runs as lockf on Darwin, flock on Linux: the lane path names the jobs)
         subprocess.run(["pkill", "-f", "sleep 20.5"], check=False)
 
 

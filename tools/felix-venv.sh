@@ -14,6 +14,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/plat.sh"  # plat_sha256, plat_mtime: one spelling on Darwin and Linux (every checkout that runs this has plat.sh beside it)
+lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform (build below)
 
 key_of() {  # key_of <lock>: the lock's hash
   plat_sha256 "$1" | cut -d' ' -f1
@@ -37,10 +38,10 @@ _build() {  # _build <venv> <key> <bound>: the one build, run under the build lo
 }
 build() {  # build <venv> <key>: one build at a time per key; a waiter says so; the wait itself is bounded
   bound=${SP2_FELIX_SYNC_S:-900}
-  if ! lockf -k -s -t 0 "$1.build.lock" true 2>/dev/null; then
+  if ! $lockf_cmd -k -s -t 0 "$1.build.lock" true 2>/dev/null; then
     echo "venv $2: another run is building it: waiting (its log: $1.log)" >&2
   fi
-  lockf -k -t "$bound" "$1.build.lock" sh "$0" _build "$1" "$2" "$bound" || {
+  $lockf_cmd -k -t "$bound" "$1.build.lock" sh "$0" _build "$1" "$2" "$bound" || {
     echo "venv $2: the build failed, or the wait for the build lock ran out ($bound s)" >&2
     return 1
   }

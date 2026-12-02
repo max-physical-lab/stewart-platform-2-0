@@ -30,12 +30,15 @@ def peer_checkout(b: Box) -> Path:
     return peer
 
 
+LOCKF = Path(__file__).resolve().parent.parent / "tools" / "lockf.sh"  # the lock helper every tool takes its locks through
+
+
 def hold_pull_lock(b: Box) -> subprocess.Popen[bytes]:
     """Another pull of this checkout holds its lock until release_pull_lock touches the lock-release file; returns once it holds it."""
     lock = b.repo / "design" / "out" / ".assets-pull.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     held = b.t / "lock-held"
-    holder = subprocess.Popen(["lockf", "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {b.t / 'lock-release'} ]; do sleep 0.05; done"])
+    holder = subprocess.Popen(["sh", str(LOCKF), "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {b.t / 'lock-release'} ]; do sleep 0.05; done"])
     path_appears(held, 20)
     return holder
 

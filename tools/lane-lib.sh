@@ -7,4 +7,5 @@
 run_marker=/tmp/sp2-run-
 
 # lane_slot_free <lock>: exit 0 when no process holds the slot lock <lock>. lockf -k creates a missing file, -t 0 never waits.
-lane_slot_free() { lockf -k -s -t 0 "$1" true; }
+# $lockf_cmd: the lockf command word (plat_lockf_cmd: lockf on Darwin, the tools/lockf.sh shim on Linux); the sourcing script sets it.
+lane_slot_free() { ${lockf_cmd:-lockf} -k -s -t 0 "$1" true; }

@@ -280,8 +280,8 @@ report() {  # lane.sh --report: this lane's facts, one line each, changing nothi
   done
 }
 memguard_up() {  # one watchdog: in its own session, like guard_up
-  lockf -k -s -t 0 "$dir/memguard.lock" true || return 0
-  (perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' lockf -k -s -t 0 "$dir/memguard.lock" sh "$0" --memguard \
+  ${lockf_cmd:-lockf} -k -s -t 0 "$dir/memguard.lock" true || return 0
+  (perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' ${lockf_cmd:-lockf} -k -s -t 0 "$dir/memguard.lock" sh "$0" --memguard \
     </dev/null >/dev/null 2>&1 &)
 }
 

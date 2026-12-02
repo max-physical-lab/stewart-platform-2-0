@@ -54,6 +54,7 @@ SP2_REMOTE=$peer  # tools/felix-lib.sh's target: the other Mac (its host table a
 . "$here/felix-lib.sh"
 ssh_timeout=4
 . "$here/plat.sh"  # lane-mem.sh's facts (plat_procsnap, plat_pstart, ...), as tools/lane.sh sources them
+lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform (the lock below)
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
 . "$here/lane-mem.sh"  # live_jobs: this Mac's lane's running jobs (dead and recycled pids dropped)
 
@@ -106,13 +107,13 @@ if [ -z "${SP2_ASSETS_PULL_LOCKED:-}" ]; then
   lk="$top/design/out/.assets-pull.lock"
   mark=$(mktemp "${TMPDIR:-/tmp}/sp2-assets-pull.XXXXXX" 2>/dev/null) && rm -f "$mark" ||
     { echo "assets: cannot create the lock marker in ${TMPDIR:-/tmp}; $peer's copy was not judged" >&2; exit 73; }
-  SP2_ASSETS_PULL_LOCKED=1 lockf -k -s -t 0 "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
+  SP2_ASSETS_PULL_LOCKED=1 $lockf_cmd -k -s -t 0 "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
   if [ ! -e "$mark" ]; then
     # lockf's status 75 is busy (-s keeps lockf quiet about busy only; its other messages print); any other failure is a lock error: not busy,
     # the peer's copy is not judged, no wait
     [ "$rc" -eq 75 ] || { echo "assets: cannot take the lock $lk (lockf status $rc); $peer's copy was not judged" >&2; exit 73; }
     echo "assets: another pull of this checkout is running: waiting (up to $wait_s s)" >&2
-    SP2_ASSETS_PULL_LOCKED=1 lockf -k -s -t "$wait_s" "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
+    SP2_ASSETS_PULL_LOCKED=1 $lockf_cmd -k -s -t "$wait_s" "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
     if [ ! -e "$mark" ]; then
       [ "$rc" -eq 75 ] || { echo "assets: cannot take the lock $lk (lockf status $rc); $peer's copy was not judged" >&2; exit 73; }
       echo "assets: no lock on $lk after $wait_s s: another pull still holds it; the other Mac's copy was not judged" >&2
