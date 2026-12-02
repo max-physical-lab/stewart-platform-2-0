@@ -5,17 +5,22 @@ on:
     branches: [main]
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled, deleted]
+  workflow_run:  # a finished test run brings new verdicts for the tests layer
+    workflows: [tests]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
   issues: read
+  actions: read  # the test workflow's JUnit artifacts
   pages: write
   id-token: write
 
+# One run at a time, never cut off mid-deploy; a newer pending run replaces an older pending one and builds the newest state.
 concurrency:
   group: codemap
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   map:
@@ -26,11 +31,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 1
-      - uses: max-physical-lab/codemap@6e34e4bea842d3b977c82420c49110ea280c3d9d # codemap main
+          fetch-depth: 0  # the page replays the whole first-parent history
+      - uses: max-physical-lab/codemap@1bf605b4980f8ff32061081f18dd310eb6604c7e # codemap main
         with:
           config: .github/codemap.toml
           output: _site
+          test-workflow: tests.yml
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
